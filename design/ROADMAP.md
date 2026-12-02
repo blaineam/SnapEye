@@ -29,3 +29,10 @@ plus a capture-card camera, luma key, cue switching, cleaner sound with the user
 It is a mode inside SnapEye, not a separate app (quick mode stays the default). It is cross-platform by design: a shared Rust engine, a wgpu compositor, and native shells, with
 phones and tablets first as cameras and remote controls (a no-install web page, then native apps) and
 then an iPad Studio. See [STUDIO.md](STUDIO.md).
+
+## Web first (decision 2026-12-02)
+
+Everything a browser can do should run in a browser: capture and recording, the phone camera and
+remote pages, then Studio's lighter workflows. The pure crates build to WebAssembly and are shared
+with the apps. See `ARCHITECTURE.md` (Web first). Next after the Windows release: the browser
+capture and recorder page under `docs/`, and the phone-camera page.

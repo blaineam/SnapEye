@@ -146,8 +146,41 @@ sees, lens-corrected, without OBS.
   headset, so a first real-headset run remains a manual step.
 - **Depends on** the video pipeline (0.5): recording is the main use.
 
+## Web first: as much as possible runs in a browser
+
+Decision (owner, 2026-12-02): wherever a browser can do a job, it should, so that SnapEye (quick
+mode and Studio) works from a web page with nothing to install, and so that phones and tablets
+get it for free. The installed app exists for what a browser cannot do.
+
+How: the pure crates (`snapeye-core`: naming, settings, camera layout, audio mixing maths, scaling;
+later the `studio-*` scene, rundown, edit-list and auto-director logic) build to WebAssembly and
+are shared by the web page and the apps, so there is one implementation. The page itself is static
+(served from `docs/`, mirrored by the portfolio), has no server and uploads nothing.
+
+| Job | In a browser | Needs the installed app |
+|---|---|---|
+| Screenshot, record a screen, window or tab | `getDisplayMedia`, drawn to a canvas, saved as PNG/JPEG/WebP; `MediaRecorder` or WebCodecs with an MP4 muxer | Capture without a prompt each time; exclusive-fullscreen games; HDR; hardware-encoder control |
+| Region | Crop the shared frame after capture | Drag a region on the live desktop |
+| Microphone, webcam, overlay, separate webcam file | `getUserMedia`, canvas compositing, a second recorder for the full-resolution file | |
+| System audio | Tab or screen audio where the browser offers it (Chromium) | Whole-computer audio everywhere |
+| Global shortcuts | Only while the page has focus (Document Picture-in-Picture helps) | Shortcuts while another program is in front |
+| Phone as a camera | A web page over WebRTC: no install | Native app for lens choice and background use |
+| Remote control | A web page: already built (`snapeye-remote`) | |
+| Studio: scenes, switching, titles, transitions, keys | WebGPU or canvas compositor, Web Audio mixer, WebCodecs, WebRTC; record in the tab | NDI, capture cards beyond what the browser lists, VST3 |
+| Plugins | Web Audio modules (WAM) and AudioWorklet | VST3 (Sonible and similar) |
+| Stream to YouTube | Not directly (RTMP needs a relay); WHIP where supported | RTMP/SRT from the app |
+| Keyword spotting | Vosk or whisper compiled to WASM, fully local | |
+
+Order: the browser capture and recorder first (it needs no new engine work and covers every
+operating system including Linux, macOS, ChromeOS, iPadOS and Android), the phone-camera page
+beside the remote page, then Studio's lighter workflows in the tab.
+
+The installed app can also serve the web UI: the tray app already serves the remote page, and a
+browser pointed at the computer can then act as Studio's control surface or a camera source.
+
 ## Privacy and security
 
-- No network access, telemetry or accounts. Captures stay local.
+- No telemetry or accounts, and nothing is sent anywhere. The only listener is the optional phone
+  remote (off by default, secret in the link, plain HTTP on the local network). Captures stay local.
 - Clipboard and file writes only on user action.
 - Linux portal restore tokens are stored per-user, mode 0600.

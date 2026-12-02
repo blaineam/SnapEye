@@ -99,6 +99,16 @@ New crates beside the existing ones, so the capture app and Studio share what th
   created on demand. One binary, one process; the `studio-*` crates are linked in but idle until
   the mode is opened.
 
+## Web first
+
+As much of Studio as a browser allows should run in a browser tab: scenes, switching, titles,
+transitions, keys, the mixer (Web Audio), recording, the rundown and the auto-director logic (the
+pure crates compiled to WebAssembly), with cameras from `getUserMedia` and phones joining over
+WebRTC. The installed app adds what a tab cannot: NDI, VST3 plugins, capture cards the browser
+does not list, RTMP/SRT output, running in the background, and hardware encoder control. Same
+engine, same project files, so a show built in the browser opens in the app and the reverse. See
+`ARCHITECTURE.md` (Web first) for the capability table.
+
 ## Platforms: desktop, iPhone and iPad, Android
 
 One Rust engine, native shells on top: the pattern Blip and Glint already use (a Rust core, a JNI

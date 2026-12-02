@@ -37,7 +37,7 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Get SnapEye</h1>
-      <p class="lead">Free, with no ads, accounts or in-app purchases. There is no release yet, so nothing to install today.</p>
+      <p class="lead">Free, with no ads, accounts or in-app purchases. There is no public release yet. A Windows build is working and tested, and the first release is being prepared.</p>
     </div>
   </section>
 
@@ -48,8 +48,9 @@
         <table>
           <thead><tr><th>Where</th><th>For</th><th>Status</th></tr></thead>
           <tbody>
-            <tr><td>Microsoft Store</td><td>Windows 10 and 11</td><td><span class="tag planned">Planned for 1.0</span></td></tr>
-            <tr><td>GitHub Releases</td><td>Windows installer and portable, Linux packages</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>A web page</td><td>Any modern browser, nothing to install</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>Microsoft Store</td><td>Windows 10 and 11</td><td><span class="tag building">Package ready, awaiting the name reservation</span></td></tr>
+            <tr><td>GitHub Releases</td><td>Windows portable zips (x64 and ARM64), which can also install for you with <code>--install</code></td><td><span class="tag building">Ready, first release soon</span></td></tr>
             <tr><td>Flathub (Flatpak)</td><td>Every Linux distribution, SteamOS, Steam Deck</td><td><span class="tag planned">Planned</span></td></tr>
             <tr><td>.deb / .rpm / AppImage</td><td>Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky</td><td><span class="tag planned">Planned</span></td></tr>
             <tr><td>AUR, Nix</td><td>Arch-based, NixOS</td><td><span class="tag planned">Planned</span></td></tr>
@@ -68,7 +69,7 @@
 cd SnapEye
 cargo test --workspace
 cargo run -p snapeye-cli -- doctor</code></pre>
-      <p><code>doctor</code> reports what your system can do. On Windows, screen, window and region capture read "yes" and you can try <code>snapeye shot</code>; elsewhere the capture backends aren't written yet.</p>
+      <p><code>doctor</code> reports what your system can do. On Windows, build and run the app with <code>cargo run -p snapeye-app</code>, or try the command-line tool: <code>snapeye-cli shot</code>, <code>snapeye-cli record --seconds 5</code>. Elsewhere the capture backends aren't written yet.</p>
       <h2>License</h2>
       <p>AGPL-3.0-or-later. You can use, study, change and share it. Changes you share, including a modified version offered as an online service, must stay open under the same terms.</p>
       <h2>Supporting the project</h2>

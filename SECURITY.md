@@ -28,6 +28,8 @@ SnapEye is pre-release. Fixes go to `main` and the latest release only.
 
 ## Design commitments
 
-- No network access, accounts or telemetry.
+- No accounts or telemetry, and nothing is sent anywhere. The only listener is the optional phone
+  remote: off by default, a random 128-bit secret on every request, a safety header on every press,
+  and only the buttons the app lists. It uses plain HTTP, so use it on a network you trust.
 - Captures are written or copied only when the user triggers a capture.
 - Releases are built from tagged source by CI.
