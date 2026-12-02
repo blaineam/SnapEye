@@ -6,8 +6,22 @@ already own, and record or stream the result. It aims to be easier to set up tha
 cover the same ground as Ecamm Live, with a **pre-recorded and edit-afterwards workflow as
 first-class as going live**.
 
-This is a second product on the same engine as the capture app, not a feature of it. SnapEye
-(screenshots, screen recording, webcam overlay) ships first; Studio is the track after it.
+Studio is a **mode of SnapEye, not a separate app**: one download, one install, one Store
+listing. SnapEye has two modes:
+
+- **Quick mode** (the default): the invisible tray app. Screenshots, screen recording, webcam
+  overlay. Light on memory and processor, nothing running that you did not ask for.
+- **Studio mode**: a full broadcast workspace (sources, scenes, switcher, mixer, rundown, stream).
+  Opened from the tray ("Open Studio"), from the Start menu, or with `SnapEye.exe --studio`. A
+  broadcast computer can be set to start straight into Studio at login, optionally with a saved
+  show loaded, and can still be driven from the phone remote.
+
+The two share settings, shortcuts, the recorder and encoders, the phone remote and the installer.
+Studio's engine (the `studio-*` crates) is not started until Studio mode is opened, so quick mode
+pays nothing for it: no threads, no GPU compositor, no audio graph. Leaving Studio returns the
+app to the tray. Quick captures still work while Studio is open (Studio can also record its own
+screen sources).
+
 
 ## Principles
 
@@ -81,7 +95,9 @@ New crates beside the existing ones, so the capture app and Studio share what th
 - `studio-io`: camera and capture-card input, NDI, screen sources, RTMP/SRT out, ISO and program
   recording (reusing the recorder and encoders from the capture app).
 - `studio-auto`: the auto-director, voice-activity detection and keyword spotting.
-- The Tauri shell gets a Studio window: switcher, mixer, rundown, source list.
+- The same Tauri shell and tray gain a Studio window (switcher, mixer, rundown, source list),
+  created on demand. One binary, one process; the `studio-*` crates are linked in but idle until
+  the mode is opened.
 
 ## Platforms: desktop, iPhone and iPad, Android
 
@@ -158,8 +174,9 @@ The same approach that tests the capture app on a hosted runner:
 
 ## Open questions
 
-- Is it a separate app ("SnapEye Studio") or a mode inside SnapEye? Recommendation: separate, because
-  its window, resource use and audience differ, but one repository and one engine.
+- Decided: one app with two modes (quick and Studio), not two apps. The cost to manage is install
+  size and a clear first run: quick mode stays the default and Studio is offered, not forced. If
+  size ever matters, Studio's engine can be loaded as a separate module on first use.
 - Windows first (the church machine), then macOS and Linux, then the phone camera app and the iPad
   Studio. Only the texture import and the encoders are platform-specific; the compositor is shared.
 - Which plugins and capture hardware does the church use, so the first version is tested against

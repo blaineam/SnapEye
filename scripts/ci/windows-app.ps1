@@ -29,6 +29,9 @@ public static class WinList {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+    public static string EdgeOfBar(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return (r.L + 25) + " " + (r.B - 44); }
     public static long Find(string title) {
         long found = 0;
         EnumWindows((h, l) => { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); if (s.ToString() == title && IsWindowVisible(h)) { found = (long)h; return false; } return true; }, IntPtr.Zero);
@@ -89,6 +92,10 @@ Check ($bar -ne [IntPtr]::Zero) 'Ctrl+Shift+5 opens the toolbar' 'the toolbar di
 if ($bar -ne [IntPtr]::Zero) {
     Start-Sleep -Seconds 2
     Snap $bar 'app-toolbar'
+    # Like a person would: click the toolbar's own padding (not a button) so it has the keyboard, then press Esc.
+    $c = [WinList]::EdgeOfBar([int64]$bar) -split ' '
+    & $synth click $c[0] $c[1]
+    Start-Sleep -Milliseconds 500
     & $synth key esc
     Check (Wait-NoWindow 'SnapEye Toolbar') 'Esc closes the toolbar' 'Esc did not close the toolbar'
 }
@@ -162,7 +169,13 @@ function Req([string]$method, [string]$path, $cookie, [string]$body = $null, [bo
     $h = @{}; if ($cookie) { $h['Cookie'] = "snapeye_remote=$cookie" }; if ($mark) { $h['X-SnapEye'] = '1' }
     $a = @{ Uri = "$base$path"; Method = $method; Headers = $h; UseBasicParsing = $true; SkipHttpErrorCheck = $true; MaximumRedirection = 0 }
     if ($body) { $a['Body'] = $body; $a['ContentType'] = 'application/json' }
-    Invoke-WebRequest @a
+    try { Invoke-WebRequest @a }
+    catch {
+        # PowerShell throws on a redirect it was told not to follow; the reply is still in the error.
+        $resp = $_.Exception.Response
+        if (-not $resp) { throw }
+        [pscustomobject]@{ StatusCode = [int]$resp.StatusCode; Headers = @{ 'Set-Cookie' = @($resp.Headers.GetValues('Set-Cookie')) }; Content = '' }
+    }
 }
 if ($up) {
     Check ((Req GET '/' $null).StatusCode -eq 401) 'without the secret nothing is served' 'the page was served without the secret'

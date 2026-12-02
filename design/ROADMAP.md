@@ -26,6 +26,6 @@ plugin chains, titles and transitions, NDI, an auto-director with look-ahead, vo
 standby, an edit list with an editor, music recording, and streaming to YouTube. Pre-recorded
 workflows are as important as live ones. The first slice is built around a church stream (slides
 plus a capture-card camera, luma key, cue switching, cleaner sound with the user's own plugins).
-It is cross-platform by design: a shared Rust engine, a wgpu compositor, and native shells, with
+It is a mode inside SnapEye, not a separate app (quick mode stays the default). It is cross-platform by design: a shared Rust engine, a wgpu compositor, and native shells, with
 phones and tablets first as cameras and remote controls (a no-install web page, then native apps) and
 then an iPad Studio. See [STUDIO.md](STUDIO.md).
