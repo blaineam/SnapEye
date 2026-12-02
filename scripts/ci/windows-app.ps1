@@ -165,17 +165,18 @@ $base = 'http://127.0.0.1:7878'
 $up = $false
 for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Milliseconds 500; try { Invoke-WebRequest "$base/" -UseBasicParsing -SkipHttpErrorCheck | Out-Null; $up = $true } catch {} }
 Check $up 'the remote answers on port 7878 once it is on' 'the remote never started'
+# HttpClient, because Invoke-WebRequest turns a redirect it was told not to follow into an error.
+$handler = [System.Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false
+$http = [System.Net.Http.HttpClient]::new($handler)
 function Req([string]$method, [string]$path, $cookie, [string]$body = $null, [bool]$mark = $true) {
-    $h = @{}; if ($cookie) { $h['Cookie'] = "snapeye_remote=$cookie" }; if ($mark) { $h['X-SnapEye'] = '1' }
-    $a = @{ Uri = "$base$path"; Method = $method; Headers = $h; UseBasicParsing = $true; SkipHttpErrorCheck = $true; MaximumRedirection = 0 }
-    if ($body) { $a['Body'] = $body; $a['ContentType'] = 'application/json' }
-    try { Invoke-WebRequest @a }
-    catch {
-        # PowerShell throws on a redirect it was told not to follow; the reply is still in the error.
-        $resp = $_.Exception.Response
-        if (-not $resp) { throw }
-        [pscustomobject]@{ StatusCode = [int]$resp.StatusCode; Headers = @{ 'Set-Cookie' = @($resp.Headers.GetValues('Set-Cookie')) }; Content = '' }
-    }
+    $m = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$base$path")
+    if ($cookie) { [void]$m.Headers.TryAddWithoutValidation('Cookie', "snapeye_remote=$cookie") }
+    if ($mark) { [void]$m.Headers.TryAddWithoutValidation('X-SnapEye', '1') }
+    if ($body) { $m.Content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json') }
+    $r = $http.SendAsync($m).GetAwaiter().GetResult()
+    $setCookie = @(); $v = $null
+    if ($r.Headers.TryGetValues('Set-Cookie', [ref]$v)) { $setCookie = @($v) }
+    [pscustomobject]@{ StatusCode = [int]$r.StatusCode; Headers = @{ 'Set-Cookie' = $setCookie }; Content = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
 }
 if ($up) {
     Check ((Req GET '/' $null).StatusCode -eq 401) 'without the secret nothing is served' 'the page was served without the secret'
