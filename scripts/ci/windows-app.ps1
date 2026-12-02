@@ -29,6 +29,11 @@ public static class WinList {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    public static long Find(string title) {
+        long found = 0;
+        EnumWindows((h, l) => { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); if (s.ToString() == title && IsWindowVisible(h)) { found = (long)h; return false; } return true; }, IntPtr.Zero);
+        return found;
+    }
     public static string Dump(int pid) {
         var o = new List<string>();
         EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); o.Add(h + " visible=" + IsWindowVisible(h) + " title='" + s + "'"); } return true; }, IntPtr.Zero);
@@ -37,7 +42,7 @@ public static class WinList {
 }
 '@
 # A visible top-level window with exactly this title, or 0.
-function Find([string]$title) { $h = [Win]::FindWindowW($null, $title); if ($h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h)) { return $h } return [IntPtr]::Zero }
+function Find([string]$title) { return [IntPtr][WinList]::Find($title) }
 function Wait-Window([string]$title, [int]$seconds = 30) {
     for ($i = 0; $i -lt $seconds * 4; $i++) { $h = Find $title; if ($h -ne [IntPtr]::Zero) { return $h }; Start-Sleep -Milliseconds 250 }
     return [IntPtr]::Zero
@@ -55,7 +60,9 @@ $env:SNAPEYE_PICK_READY_FILE = $ready
 
 # ---- first run: the settings window explains where SnapEye lives
 $p = Start-Process $app -PassThru
+$t0 = Get-Date
 $settings = Wait-Window 'SnapEye Settings' 60
+Write-Host "    settings window after $([int]((Get-Date) - $t0).TotalSeconds) s"
 Check ($settings -ne [IntPtr]::Zero) 'first run opens the settings window' 'the settings window never appeared (does this machine have WebView2?)'
 if ($settings -eq [IntPtr]::Zero) { Get-Process SnapEye -ErrorAction SilentlyContinue | Out-String | Write-Host; Write-Host '--- app.log'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Write-Host
     Write-Host '--- web view processes'; Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id, MainWindowTitle | Out-String | Write-Host
