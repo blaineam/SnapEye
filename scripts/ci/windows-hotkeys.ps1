@@ -27,6 +27,7 @@ $failures = @()
 function Fail($m) { Write-Host "FAIL  $m"; $script:failures += $m }
 function Pass($m) { Write-Host "ok    $m" }
 
+$env:SNAPEYE_PICK_READY_FILE = Join-Path $env:RUNNER_TEMP 'hk-pick.ready'
 $daemon = Start-Process -FilePath $Exe -ArgumentList 'daemon' -PassThru -NoNewWindow `
     -RedirectStandardOutput $out -RedirectStandardError $err
 try {
@@ -46,8 +47,11 @@ try {
     # Ctrl+Shift+4 = drag an area: the picker opens, we drag, a file of exactly that size appears.
     Start-Sleep -Seconds 2
     $before = @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count
+    $ready = Join-Path $env:RUNNER_TEMP 'hk-pick.ready'
+    Remove-Item $ready -ErrorAction SilentlyContinue
     [Keys]::Chord(0x11, 0x10, 0x34)
-    Start-Sleep -Seconds 4
+    for ($i = 0; $i -lt 120 -and -not (Test-Path $ready); $i++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Milliseconds 300
     & $Synth drag 120 140 520 440
     for ($i = 0; $i -lt 40 -and @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -le $before; $i++) { Start-Sleep -Milliseconds 250 }
     $new = @(Get-ChildItem $desktop -Filter 'SnapEye *.png' | Sort-Object LastWriteTime | Select-Object -Last 1)
@@ -59,8 +63,10 @@ try {
     # Ctrl+Shift+5 = pick a window: Esc cancels and saves nothing.
     Start-Sleep -Seconds 2
     $before = @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count
+    Remove-Item $ready -ErrorAction SilentlyContinue
     [Keys]::Chord(0x11, 0x10, 0x35)
-    Start-Sleep -Seconds 4
+    for ($i = 0; $i -lt 120 -and -not (Test-Path $ready); $i++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Milliseconds 300
     & $Synth key esc
     Start-Sleep -Seconds 2
     if (@(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -eq $before -and (Select-String -Path $out -Pattern 'cancelled' -Quiet)) { Pass 'Ctrl+Shift+5 opens the window picker and Esc cancels without saving' } else { Fail 'Ctrl+Shift+5 / Esc behaved unexpectedly' }

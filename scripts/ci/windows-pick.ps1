@@ -11,9 +11,21 @@ $primary = $displays | Where-Object Primary | Select-Object -First 1
 Write-Host "displays: $(($displays | ForEach-Object { "$($_.W)x$($_.H)@$($_.X),$($_.Y) $($_.Scale)%" }) -join '  |  ')"
 
 # Show the picker, wait for it to build its overlays, then run $Drive, then return what it printed.
+# Start a command that shows the overlay, and wait until the overlay says it is up (it writes a file
+# when it is, instead of us guessing how long freezing the desktop takes on a slow machine).
+function Start-Overlay([string[]]$Arguments, [string]$Name) {
+    $ready = Join-Path $OutDir "$Name.ready"
+    Remove-Item $ready -ErrorAction SilentlyContinue
+    $env:SNAPEYE_PICK_READY_FILE = $ready
+    $c = Start-Capture $snapeye $Arguments $Name
+    Remove-Item Env:\SNAPEYE_PICK_READY_FILE -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 120 -and -not (Test-Path $ready) -and -not $c.Process.HasExited; $i++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Milliseconds 300
+    return $c
+}
+
 function Run-Pick([string[]]$PickArgs, [scriptblock]$Drive, [string]$Name) {
-    $c = Start-Capture $snapeye (@('pick') + $PickArgs) $Name
-    Start-Sleep -Seconds 4          # freeze every display and build the overlays
+    $c = Start-Overlay (@('pick') + $PickArgs) $Name
     & $Drive
     return (Wait-Capture $c 20)
 }
@@ -64,8 +76,7 @@ try {
     Check ($r -eq "window $($target.Id) $title") 'Space switches from area to window mode' "Space toggle: got '$r'"
 
     # A picture of the overlay mid-drag (WGC sees the overlay like any other window).
-    $c = Start-Capture $snapeye @('pick') 'pick8'
-    Start-Sleep -Seconds 4
+    $c = Start-Overlay @('pick') 'pick8'
     & $synth drag ($x) ($y) ($x + 600) ($y + 320) hold
     & $snapeye shot -o "$OutDir/overlay-drag.png" | Out-Null
     & $synth up
@@ -73,8 +84,7 @@ try {
     Check ($r -eq "region $x,$y,600x320") 'dragging with the button held, then releasing' "held drag: got '$r'"
     Check (Test-Path "$OutDir/overlay-drag.png") 'captured a picture of the overlay while dragging' 'no overlay picture'
 
-    $c = Start-Capture $snapeye @('pick', '--window') 'pick9'
-    Start-Sleep -Seconds 4
+    $c = Start-Overlay @('pick', '--window') 'pick9'
     & $synth move $cx $cy
     Start-Sleep -Milliseconds 700
     & $snapeye shot -o "$OutDir/overlay-window.png" | Out-Null
@@ -82,8 +92,7 @@ try {
     [void](Wait-Capture $c 20)
 
     # shot --pick: the picked area comes out as a file of exactly that size, cut from what was on screen.
-    $c = Start-Capture $snapeye @('shot', '--pick', 'region', '-o', "$OutDir/picked.png") 'pick10'
-    Start-Sleep -Seconds 4
+    $c = Start-Overlay @('shot', '--pick', 'region', '-o', "$OutDir/picked.png") 'pick10'
     & $synth drag ($x + 20) ($y + 20) ($x + 460) ($y + 340)
     $r = Wait-Capture $c 20
     Check (Test-Path "$OutDir/picked.png") "shot --pick region wrote a file ($r)" "shot --pick wrote nothing ($r)"

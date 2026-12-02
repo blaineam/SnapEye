@@ -529,6 +529,11 @@ pub fn run(frozen: &[(MonitorInfo, Frame)], windows: Vec<WindowInfo>, mode: Pick
             let _ = SetForegroundWindow(h);
             SetTimer(Some(h), TIMER_ID, 16, None);
         }
+        // For automated tests: say when the overlay is up, so they don't have to guess how long
+        // freezing the desktop takes on a slow machine.
+        if let Ok(path) = std::env::var("SNAPEYE_PICK_READY_FILE") {
+            let _ = std::fs::write(path, "ready");
+        }
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {

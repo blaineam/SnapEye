@@ -19,6 +19,8 @@ function Rec([string]$Name, [string[]]$RecordArgs, [double]$Seconds, [bool]$Flas
     $file = "$OutDir/$Name.mp4"
     Remove-Item $file, $trigger -ErrorAction SilentlyContinue
     $c = Start-Capture $snapeye (@('record', '--display', '0', '--fps', '30', '--no-cursor', '--seconds', "$Seconds") + $RecordArgs + @('-o', $file)) "rec-$Name"
+    # Wait until the recorder says it has started (a slow machine can take seconds), then a second more.
+    for ($i = 0; $i -lt 120 -and -not ((Test-Path $c.Out) -and (Select-String -Path $c.Out -Pattern 'recording to' -Quiet -ErrorAction SilentlyContinue)); $i++) { Start-Sleep -Milliseconds 250 }
     Start-Sleep -Seconds 1
     if ($Flash) { New-Item -ItemType File -Path $trigger | Out-Null }
     if ($Extra) { & $Extra }

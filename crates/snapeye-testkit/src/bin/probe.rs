@@ -346,7 +346,22 @@ mod win {
             let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 32) };
             let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 8) };
             let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 48_000 * 8) };
-            if let Err(e) = unsafe { reader.SetCurrentMediaType(stream, None, &amt) } {
+            // A fresh reader per track, selecting only that track: after one track has been read to
+            // its end the shared reader can't be relied on to hand over the next.
+            let Ok(areader) =
+                (unsafe { MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), attrs.as_ref()) })
+            else {
+                r.check(
+                    false,
+                    String::new(),
+                    format!("could not reopen the file for audio track {k}"),
+                );
+                onsets.push(None);
+                continue;
+            };
+            let _ = unsafe { areader.SetStreamSelection(0xFFFF_FFFE, false) };
+            let _ = unsafe { areader.SetStreamSelection(stream, true) };
+            if let Err(e) = unsafe { areader.SetCurrentMediaType(stream, None, &amt) } {
                 r.check(
                     false,
                     String::new(),
