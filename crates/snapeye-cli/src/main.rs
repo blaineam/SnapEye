@@ -69,6 +69,9 @@ struct RecordArgs {
     /// Default: everything you hear, skipped with a warning if there is no sound device.
     #[arg(long, value_enum)]
     audio: Option<AudioKind>,
+    /// Shift the sound against the picture, in milliseconds (positive = later).
+    #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
+    audio_offset_ms: i32,
     /// With `--audio both`, keep the two on separate tracks instead of mixing them.
     #[arg(long)]
     separate_tracks: bool,
@@ -440,6 +443,7 @@ fn record(a: RecordArgs) -> Res {
         // Only an explicit --audio is strict about the device being there.
         audio_optional: a.audio.is_none(),
         separate_tracks: a.separate_tracks,
+        audio_offset_ms: a.audio_offset_ms,
         ..Default::default()
     };
     let recording = backend.start_recording(&target, &path, &options)?;

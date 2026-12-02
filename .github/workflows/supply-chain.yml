@@ -1,6 +1,6 @@
 name: Supply chain
 # cargo-deny: known vulnerabilities (RustSec), licence compatibility with
-# GPL-3.0-or-later, banned/duplicate crates and unexpected registries.
+# AGPL-3.0-or-later, banned/duplicate crates and unexpected registries.
 # Dependency review: blocks pull requests that add a vulnerable or
 # incompatibly licensed dependency.
 on:

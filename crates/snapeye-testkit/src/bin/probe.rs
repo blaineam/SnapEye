@@ -279,7 +279,12 @@ mod win {
                         seen.len() - 1
                     ),
                 );
-                let travelled = seen[seen.len() - 1] - seen[0];
+                // The bar wraps round at the screen edge, so add up each step modulo the sweep length.
+                let sweep = f64::from(w.saturating_sub(120)).max(1.0);
+                let travelled: f64 = seen
+                    .windows(2)
+                    .map(|p| (p[1] - p[0]).rem_euclid(sweep))
+                    .sum();
                 if let (Some(s), true) = (want_secs, true) {
                     let expect = 300.0 * s;
                     r.check(

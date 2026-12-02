@@ -670,6 +670,7 @@ fn record(
             .map(|g| g.0.audio_streams.clone())
             .unwrap_or_default();
         let target = writer.clone();
+        let audio_offset = i64::from(options.audio_offset_ms) * 10_000;
         engine = Some(audio::Engine::start(
             sources,
             track_plan,
@@ -685,7 +686,9 @@ fn record(
                     buffer.Unlock().map_err(be)?;
                     buffer.SetCurrentLength(pcm.len() as u32).map_err(be)?;
                     sample.AddBuffer(&buffer).map_err(be)?;
-                    sample.SetSampleTime(pts).map_err(be)?;
+                    sample
+                        .SetSampleTime((pts + audio_offset).max(0))
+                        .map_err(be)?;
                     sample.SetSampleDuration(dur).map_err(be)?;
                     let g = target
                         .lock()

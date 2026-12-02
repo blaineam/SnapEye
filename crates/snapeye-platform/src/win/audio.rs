@@ -33,6 +33,14 @@ const BLOCK_FRAMES: i64 = (RATE / 50) as i64; // 20 ms
 const LEAD_FRAMES: i64 = (RATE / 25) as i64; // 40 ms
 
 fn be(e: windows::core::Error) -> Error {
+    if e.code().0 as u32 == 0x8007_0005 {
+        // E_ACCESSDENIED: Windows' privacy settings are blocking this app from the microphone.
+        return Error::Backend(
+            "Windows is blocking microphone access. Turn on \"Let desktop apps access your microphone\" in \
+             Settings > Privacy & security > Microphone, then try again"
+                .into(),
+        );
+    }
     Error::Backend(format!("audio capture failed: {e}"))
 }
 

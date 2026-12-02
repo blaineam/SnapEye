@@ -4,6 +4,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+- Licence is now AGPL-3.0-or-later (was GPL-3.0-or-later), matching the owner's other open-source
+  projects. Contributions come with a grant so the owner can also distribute on app stores.
+
 ### Added
 - Audio recording on Windows: system sound (WASAPI loopback) and the default microphone,
   encoded to AAC in the same MP4, on one mixed track or two separate tracks (falling back to

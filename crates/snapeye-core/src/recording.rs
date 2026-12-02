@@ -23,6 +23,9 @@ pub struct RecordOptions {
     /// If true, a missing audio device is skipped with a warning instead of failing the
     /// recording. For audio that is on by default rather than asked for by name.
     pub audio_optional: bool,
+    /// Move the sound later (positive) or earlier (negative) against the picture, in
+    /// milliseconds, for setups where the screen reaches the capture later than the sound does.
+    pub audio_offset_ms: i32,
 }
 
 impl Default for RecordOptions {
@@ -36,6 +39,7 @@ impl Default for RecordOptions {
             microphone: false,
             separate_tracks: false,
             audio_optional: false,
+            audio_offset_ms: 0,
         }
     }
 }

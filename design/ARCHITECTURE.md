@@ -1,6 +1,6 @@
 # SnapEye architecture
 
-SnapEye is an open-source (GPL-3.0-or-later) screenshot and screen-recording
+SnapEye is an open-source (AGPL-3.0-or-later) screenshot and screen-recording
 tool modeled on Apple's Screenshot utility, for Windows and Linux first,
 macOS later.
 
@@ -12,7 +12,7 @@ macOS later.
 | UI shell | Tauri 2 (Rust + web UI) | Tray, settings, editor and the capture toolbar share one UI across OSes. Packages to MSIX, Flatpak, deb/rpm/AppImage. Region overlay uses transparent per-monitor windows. |
 | Capture | Native per-OS backends behind `CaptureBackend` | Each OS has one right answer (below). No lowest-common-denominator library. |
 | Encoding | OS-provided encoders first | Media Foundation on Windows, GStreamer on Linux. Avoids bundling x264/x265 (patent and Store-policy burden) and uses the GPU. |
-| Licence | GPL-3.0-or-later | Keeps forks open. Compatible with the Microsoft Store (precedent: other GPL apps ship there). Changeable now, before outside contributions arrive. |
+| Licence | AGPL-3.0-or-later | Keeps forks open, matching the owner's other open-source projects (Haven, Ark). Fine for the Microsoft Store; the Mac App Store works because the owner holds the copyright and dual-distributes (see macOS below). |
 
 ## Crates
 
@@ -60,48 +60,36 @@ macOS later.
 - **Packaging**: Flatpak first (works on immutable SteamOS/Bazzite and every
   distro), then deb, rpm, AppImage and an AUR package.
 
-### macOS (later)
-ScreenCaptureKit for capture and audio, AVFoundation for webcam,
-VideoToolbox for encode. The trait seam above is designed so this is one new
-backend, not a rewrite.
+### macOS and the Mac App Store (planned)
 
-## Product shape: install it, forget it
+Apple's Screenshot app already does stills and basic video, so the Mac version is
+only worth shipping where it adds something, and it does: **system audio** (Apple's
+recorder can't capture it), microphone and system audio together on separate
+tracks, a **webcam overlay** with a separate full-resolution webcam file, and the
+same tray-app experience as Windows and Linux.
 
-SnapEye should be an app people install like any other and never think about
-until they need it. The command line stays for scripting and testing, but it is
-not the product.
-
-- **Invisible by default.** One background process with a tray icon (Windows
-  notification area, Linux StatusNotifier). No window at start-up. It can start
-  at login, and the hotkeys work straight away.
-- **A GUI exactly when it's wanted.** Pressing the capture shortcut shows a small
-  floating toolbar over the dimmed screen, like Apple's: Screen, Window, Area,
-  Record, and an Options menu (where to save, timer, microphone, system audio,
-  webcam overlay, show pointer). `Ctrl+Shift+3` and `Ctrl+Shift+4` stay instant
-  for people who know them. After a capture, a thumbnail slides in for a few
-  seconds (click to edit, share or reveal; ignore it and it saves and goes).
-  While recording, only a small tray indicator and a stop control show.
-- **A settings window** from the tray icon for everything else: shortcuts,
-  folder, format, start at login, webcam, audio devices. It closes to the tray.
-- **Easy to get, free.** Distribution follows what Blip, Glint and Enter Space Light do:
-  - *Microsoft Store*: free, one click, auto-updates. An MSIX built in CI with the
-    owner's Partner Center identity (repo variables `SNAPEYE_MSIX_*`), declaring the
-    capabilities it uses (full trust for capture, microphone, webcam). Needs the
-    "SnapEye" name reserved first, the site-wide privacy policy URL, and
-    store-framed screenshots in the nine site languages.
-  - *GitHub Releases* from a `windows-v*` tag: `SnapEye.exe` as both a **portable**
-    app and a **self-installing** one (`--install` copies it to
-    `%LOCALAPPDATA%\Programs\SnapEye`, adds the Start menu entry, Settings > Apps
-    uninstall entry, optional login start and CLI on PATH, all per-user so no
-    administrator prompt; `--uninstall` removes every trace). x64 and ARM64 zips plus
-    `SHA256SUMS.txt`, never marked "Latest" until a full release. CI runs an
-    install/uninstall round trip as a standard user, as Blip's does.
-  - *Linux*: Flatpak (Flathub), deb, rpm, AppImage, AUR. No shell needed to install,
-    configure or use it, and uninstalling leaves nothing behind.
-- **How it's built.** The Tauri shell hosts the same Rust engine the CLI uses;
-  the picker overlay already exists natively and the toolbar and thumbnail are
-  small always-on-top windows. The daemon the CLI runs today becomes the tray
-  process.
+- **Capture.** ScreenCaptureKit (macOS 13+): screen, window and region, HDR, and
+  system audio natively (macOS 15 adds the microphone), with no virtual audio driver.
+  AVFoundation for the camera, VideoToolbox for hardware H.264/HEVC.
+- **Muxing.** AVAssetWriter writes MP4/MOV with several audio tracks, so the
+  "separate tracks" option works there without the fallback Windows needs.
+- **Shell.** The same Rust engine and Tauri shell; menu-bar item (no Dock icon), a
+  Carbon/`RegisterEventHotKey` global shortcut (allowed in the sandbox).
+- **Mac App Store requirements.** App Sandbox with the camera, microphone and
+  user-selected-file entitlements and no network client; the Screen Recording
+  permission handled gracefully (explain, deep-link to System Settings, re-check);
+  a privacy manifest; Apple Distribution signing. Also shipped outside the store as
+  a notarised DMG and a Homebrew cask, like Blip and Glint.
+- **Licence.** The project stays under its public copyleft licence (AGPL-3.0-or-later,
+  as with Haven). A licence binds the people who receive the code, not
+  the copyright owner, so the owner can also distribute their own code through the App
+  Store under Apple's terms (dual-licensing, as with Haven). Two rules keep that true:
+  every outside contribution comes with a grant allowing distribution under other
+  terms (see CONTRIBUTING.md), and every dependency is permissive (`deny.toml`
+  rejects copyleft crates). The Microsoft Store has no such conflict.
+- **Testing.** Screen Recording needs a user-granted permission that hosted CI
+  runners may not give, so macOS capture is verified on a real Mac first (the
+  `selftest` oracle works the same way) and in CI only where permission allows.
 
 ## Pipelines
 
