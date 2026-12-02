@@ -1,0 +1,18 @@
+[package]
+name = "snapeye-platform"
+description = "OS capture backends for SnapEye (Windows, Linux, macOS)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+snapeye-core = { path = "../snapeye-core" }
+
+# Real backends land per-OS behind these target tables (see docs/ROADMAP.md):
+#   windows: windows (Graphics.Capture, D3D11, WASAPI, Media Foundation)
+#   linux:   ashpd (xdg-desktop-portal ScreenCast/GlobalShortcuts), pipewire, gstreamer
+#   macos:   screencapturekit (later)
+
+[lints]
+workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "snapeye-cli"
+description = "Command-line front end for SnapEye (also the test harness for backends)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "snapeye"
+path = "src/main.rs"
+
+[dependencies]
+snapeye-core = { path = "../snapeye-core" }
+snapeye-platform = { path = "../snapeye-platform" }
+
+[lints]
+workspace = true

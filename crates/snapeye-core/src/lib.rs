@@ -1,0 +1,26 @@
+//! Platform-neutral model for SnapEye: what can be captured, how it is
+//! configured, and the traits each OS backend implements.
+
+pub mod backend;
+pub mod hotkey;
+pub mod naming;
+pub mod settings;
+pub mod target;
+
+pub use backend::{Capabilities, CaptureBackend, Frame, PixelFormat};
+pub use settings::Settings;
+pub use target::{CaptureTarget, Rect};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("capture is not supported on this platform: {0}")]
+    Unsupported(&'static str),
+    #[error("permission denied or dismissed by the user")]
+    PermissionDenied,
+    #[error("invalid hotkey: {0}")]
+    InvalidHotkey(String),
+    #[error("{0}")]
+    Backend(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

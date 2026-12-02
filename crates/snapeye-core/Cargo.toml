@@ -1,0 +1,17 @@
+[package]
+name = "snapeye-core"
+description = "Platform-neutral types and traits for SnapEye"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
