@@ -94,6 +94,7 @@ export function detectCapabilities(win) {
     mp4: !!mime && mime.ext === "mp4",
     clipboardImage: !!(win.navigator && win.navigator.clipboard && win.navigator.clipboard.write && win.ClipboardItem),
     audioMix: typeof win.AudioContext !== "undefined",
+    rtc: typeof win.RTCPeerConnection !== "undefined",   // a phone can be a camera
     canvas,
     secure: win.isSecureContext !== false,        // capture needs https or localhost
   };

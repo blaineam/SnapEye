@@ -8,6 +8,7 @@
 // The local engine captures in this browser. The remote engine drives SnapEye running elsewhere
 // (the Windows app serves this same interface).
 
+import { createHostLink } from "./phone.js";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "./lib.js";
 
 const DEFAULTS = {
@@ -20,6 +21,9 @@ const DEFAULTS = {
   mirror: true,
   separate_file: false,
   fps: 30,
+  phone_camera: true,
+  phone_mic: true,
+  phone_stun: false,
 };
 
 // Each option lists what it needs; it is shown only when this browser has it.
@@ -32,6 +36,9 @@ const OPTIONS = (o, cap) => [
   { id: "size", label: "Webcam size", type: "range", value: o.size, min: 10, max: 40, needs: ["screen", "camera", "record", "canvas"] },
   { id: "mirror", label: "Mirror the webcam", type: "toggle", value: o.mirror, needs: ["screen", "camera", "record", "canvas"] },
   { id: "separate_file", label: "Also save the camera's own video", hint: "Full resolution, in a separate file", type: "toggle", value: o.separate_file, needs: ["screen", "camera", "record"] },
+  { id: "phone_camera", label: "Use the phone as the webcam", hint: "When a phone is connected", type: "toggle", value: o.phone_camera, needs: ["rtc", "record"] },
+  { id: "phone_mic", label: "Use the phone's microphone", hint: "When a phone is connected", type: "toggle", value: o.phone_mic, needs: ["rtc", "record"] },
+  { id: "phone_stun", label: "Let a phone connect from another network", hint: "Asks a public server (Google's) for your address. Off keeps everything on your own network.", type: "toggle", value: o.phone_stun, needs: ["rtc"] },
   { id: "fps", label: "Frame rate", type: "select", value: String(o.fps), choices: [["24", "24"], ["30", "30"], ["60", "60"]], needs: ["screen", "record"] },
 ]
   .filter((x) => x.needs.every((k) => cap[k]))
@@ -72,6 +79,9 @@ export function createLocalEngine(win = window) {
   let pending = null;       // a screenshot waiting to be saved: { canvas, url }
   let rec = null;           // the recording in progress
   let tick = null;          // updates the clock while recording
+  let phone = null;         // the phone camera link, made when asked for
+  let phoneUrl = "";
+  const phoneLink = () => (phone ||= createHostLink(win, { stun: opts.phone_stun }));
   const supports = (m) => typeof win.MediaRecorder !== "undefined" && win.MediaRecorder.isTypeSupported(m);
   const format = () => pickMime(supports);
 
@@ -169,11 +179,16 @@ export function createLocalEngine(win = window) {
     try {
       let display, cam = null, mic = null;
       try { display = await share(opts.system_audio); streams.push(display); } catch (e) { return say(friendlyError(e, "screen capture")); }
-      if (opts.webcam || opts.separate_file) {
+      const phoneOn = phone && phone.status === "connected" && phone.stream;
+      if ((opts.webcam || opts.separate_file) && phoneOn && opts.phone_camera && phone.stream.getVideoTracks().length) {
+        cam = new win.MediaStream(phone.stream.getVideoTracks());       // not in `streams`: the phone stays connected
+      } else if (opts.webcam || opts.separate_file) {
         try { cam = await md.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } }); streams.push(cam); }
         catch (e) { say(friendlyError(e, "webcam") + " Recording without it."); }
       }
-      if (opts.microphone) {
+      if (opts.microphone && phoneOn && opts.phone_mic && phone.stream.getAudioTracks().length) {
+        mic = new win.MediaStream(phone.stream.getAudioTracks());
+      } else if (opts.microphone) {
         try { mic = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }); streams.push(mic); }
         catch (e) { say(friendlyError(e, "microphone") + " Recording without it."); }
       }
@@ -266,6 +281,18 @@ export function createLocalEngine(win = window) {
       case "copy": return copyPending();
       case "crop": return crop(arg);
       case "discard": discard(); return say("");
+      case "phone-connect": {
+        if (!cap.rtc) return say("This browser can't connect a phone.");
+        if (phone && phone.status !== "idle") phone.close();
+        phone = null; phoneLink().subscribe(emit);
+        const code = await phone.offer();
+        phoneUrl = new URL("camera/", win.location.href).href + "#o=" + encodeURIComponent(code);
+        return emit();
+      }
+      case "phone-answer":
+        try { await phoneLink().answer(arg); say(""); } catch (e) { say(e.message || String(e)); }
+        return;
+      case "phone-disconnect": if (phone) phone.close(); phoneUrl = ""; return emit();
       case "download": { const it = items.find((i) => i.name === arg); if (it) download(it); return; }
       default: throw new Error(`there is no button called ${id}`);
     }
@@ -290,6 +317,7 @@ export function createLocalEngine(win = window) {
         controls,
         options: recording ? [] : OPTIONS(opts, cap),
         capabilities: cap,
+        phone: cap.rtc ? { status: phone ? phone.status : "idle", url: phone && phone.status !== "idle" ? phoneUrl : "", stream: phone && phone.status === "connected" ? phone.stream : null } : null,
         items: items.slice(),
         preview: pending ? { url: pending.url, width: pending.canvas.width, height: pending.canvas.height } : null,
       };

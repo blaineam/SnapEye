@@ -47,12 +47,32 @@ function render() {
       return li;
     }));
   }
+  renderPhone(s.phone);
   const cap = s.capabilities;
   if (cap) {
     const can = [cap.screen && "capture the screen", cap.camera && "use the camera and microphone", cap.record && (cap.mp4 ? "record MP4" : "record WebM"), cap.clipboardImage && "copy pictures"].filter(Boolean);
     $("caps").textContent = can.length ? `This browser can: ${can.join(", ")}.` : "This browser can't capture anything here.";
   }
 }
+
+let phoneFor = "";
+function renderPhone(ph) {
+  $("phone").hidden = !ph;
+  if (!ph) return;
+  const words = { idle: "Use a phone as a camera and microphone. It connects straight to this computer.", waiting: "Waiting for the phone's code.", connecting: "Connecting...", connected: "Connected. The phone is your webcam and microphone for recordings.", failed: "Couldn't connect. Both devices need to be on the same network." };
+  $("phone-status").textContent = words[ph.status];
+  $("phone-start").hidden = ph.status !== "idle" && ph.status !== "failed";
+  $("phone-link").hidden = !(ph.status === "waiting" || ph.status === "connecting");
+  if (ph.url && ph.url !== phoneFor) { phoneFor = ph.url; $("phone-url").value = ph.url; $("phone-code").value = ""; }
+  const v = $("phone-video");
+  v.hidden = !ph.stream;
+  if (ph.stream && v.srcObject !== ph.stream) v.srcObject = ph.stream;
+  $("phone-off").hidden = ph.status === "idle";
+}
+$("phone-connect").onclick = () => run("phone-connect");
+$("phone-answer").onclick = () => run("phone-answer", $("phone-code").value);
+$("phone-off").onclick = () => run("phone-disconnect");
+$("phone-copy").onclick = async () => { try { await navigator.clipboard.writeText($("phone-url").value); $("status").textContent = "Link copied."; } catch { $("phone-url").select(); } };
 
 function optionRow(o) {
   const row = document.createElement("div");

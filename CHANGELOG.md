@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Browser client (`docs/app`): screenshots with drag-to-crop; recording with microphone, system
+  sound where the browser offers it, a webcam overlay and a separate camera file. Each feature
+  appears only where the browser supports it. Tested in a real Chromium in CI.
+- Phone as a camera: open a link on a phone and it sends its camera and microphone to the
+  computer over WebRTC with no server (a code goes back by hand). Used as the webcam and
+  microphone in recordings. Native iOS and Android apps will speak the same codes.
 - Windows release workflow: push a `windows-vX.Y.Z` tag for x64 and ARM64 portable zips with
   checksums on a GitHub release, plus an unsigned MSIX bundle for the Microsoft Store (see
   `design/RELEASING.md`). The zip is portable: settings stay beside the program.

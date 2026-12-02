@@ -38,7 +38,7 @@ const fakeScreen = () => {
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROMIUM_PATH || undefined,   // CI downloads the matching browser
-  args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
+  args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns"],
 });
 
 async function newPage(init) {
@@ -111,6 +111,54 @@ async function newPage(init) {
   check(near(probe.topLeft, [192, 24, 24]), `the screen is there (${probe.topLeft})`, `top-left is ${probe.topLeft}, wanted red`);
   check(!near(probe.camera, [192, 24, 24]), `the webcam is drawn in the corner (${probe.camera})`, `the corner is still the screen colour ${probe.camera}`);
   await page.context().close();
+}
+
+// ---- a phone as the camera: link, code back, connected, then recorded as the webcam
+{
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: ["camera", "microphone"] });
+  const host = await ctx.newPage();
+  host.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
+  await host.addInitScript(fakeScreen);
+  await host.goto(base);
+  await host.waitForSelector("#controls", { state: "attached" });
+  await host.getByRole("button", { name: "Connect a phone" }).click();
+  await host.waitForFunction(() => window.snapeye.state().phone.url);
+  const url = await host.evaluate(() => window.snapeye.state().phone.url);
+  check(/\/app\/camera\/#o=/.test(url), "the computer shows a link for the phone", `odd link ${url.slice(0, 60)}`);
+  const phone = await ctx.newPage();
+  phone.on("pageerror", (e) => { console.log("phone page error:", e.message); failures++; });
+  await phone.goto(url);
+  await phone.getByRole("button", { name: "Start the camera" }).click();
+  await phone.waitForFunction(() => document.getElementById("code").value.length > 50, null, { timeout: 15000 });
+  const code = await phone.inputValue("#code");
+  check(code.length > 50, `the phone shows a code (${code.length} characters)`, "the phone showed no code");
+  await host.fill("#phone-code", code);
+  await host.getByRole("button", { name: "Connect", exact: true }).click();
+  await host.waitForFunction(() => window.snapeye.state().phone.status === "connected", null, { timeout: 20000 });
+  check(true, "the computer and phone connect", "");
+  await host.waitForFunction(() => { const v = document.getElementById("phone-video"); return v.videoWidth > 0; }, null, { timeout: 15000 });
+  const feed = await host.evaluate(() => { const v = document.getElementById("phone-video"); return [v.videoWidth, v.videoHeight, window.snapeye.state().phone.stream.getAudioTracks().length]; });
+  check(feed[0] > 0 && feed[2] === 1, `the phone's picture arrives (${feed[0]}x${feed[1]}) with sound`, `feed ${feed}`);
+
+  // Record with the phone as the webcam (and its microphone); the page must not ask this computer for a camera.
+  await host.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error("not here"), { name: "NotFoundError" }); }; });
+  for (const [id, v] of [["webcam", true], ["microphone", true], ["system_audio", false]]) await host.evaluate(([i, x]) => window.snapeye.setOption(i, x), [id, v]);
+  await host.getByRole("button", { name: "Start recording" }).click();
+  await host.waitForFunction(() => window.snapeye.state().live, null, { timeout: 15000 });
+  await host.waitForTimeout(3000);
+  await host.getByRole("button", { name: "Stop recording" }).click();
+  await host.waitForFunction(() => window.snapeye.state().items.length >= 1, null, { timeout: 20000 });
+  const probe = await host.evaluate(async () => {
+    const it = window.snapeye.state().items[0];
+    const v = document.createElement("video"); v.muted = true; v.src = it.url;
+    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error("does not decode")); });
+    v.currentTime = 1; await new Promise((r) => (v.onseeked = r));
+    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    const g = c.getContext("2d"); g.drawImage(v, 0, 0);
+    return { size: it.size, camera: Array.from(g.getImageData(c.width - 120, c.height - 80, 1, 1).data.slice(0, 3)) };
+  });
+  check(probe.size > 20000 && probe.camera.some((x, i) => Math.abs(x - [192, 24, 24][i]) > 60), `the phone's picture is in the recording (${probe.camera})`, `corner is ${probe.camera}, size ${probe.size}`);
+  await ctx.close();
 }
 
 // ---- opportunistic: features appear only where the platform has them

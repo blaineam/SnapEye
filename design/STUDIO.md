@@ -112,8 +112,9 @@ engine, same project files, so a show built in the browser opens in the app and 
 ## Platforms: desktop, iPhone and iPad, Android
 
 One Rust engine, native shells on top: the pattern Blip and Glint already use (a Rust core, a JNI
-`cdylib` for Android, native apps elsewhere). Desktop uses the Tauri shell; iOS is SwiftUI over a
-static library; Android is Kotlin over a JNI library. The pure crates (scenes, rundown,
+`cdylib` for Android, native apps elsewhere). Desktop uses the Tauri shell; **iOS is a native SwiftUI
+app and Android a native Kotlin/Compose app (owner decision, never web views)**, each over the shared
+Rust core. A browser is another client of the same interface; see `ARCHITECTURE.md` (Clients). The pure crates (scenes, rundown,
 auto-director, edit list, speech phrases, mixer maths) contain no OS code and are built for the iOS
 and Android targets in CI from the first day, which is the cheapest way to keep them portable.
 

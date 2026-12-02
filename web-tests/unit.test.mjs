@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "../docs/app/lib.js";
+import { decodeCode, encodeCode } from "../docs/app/phone.js";
 import { createRemoteEngine } from "../docs/app/engine.js";
 
 test("file names match the Windows app", () => {
@@ -77,4 +78,18 @@ test("the remote engine has the same shape and talks to the app's API", async ()
   assert.equal(press[2], "1");          // the safety header the app requires
   assert.equal(JSON.parse(press[3]).id, "screen");
   e.stop();
+});
+
+test("a connection code survives the trip through a link", async () => {
+  const sdp = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n" + "a=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\n".repeat(20);
+  const code = await encodeCode({ type: "offer", sdp });
+  assert.match(code, /^[01][A-Za-z0-9_-]+$/);
+  assert.ok(code.length < sdp.length, "it is smaller than the description");
+  assert.deepEqual(await decodeCode(code), { type: "offer", sdp });
+  assert.deepEqual(await decodeCode(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), { type: "offer", sdp });   // pasted with a line break
+});
+
+test("a broken code says so in plain words", async () => {
+  await assert.rejects(decodeCode(""), /doesn't look like a SnapEye code/);
+  await assert.rejects(decodeCode("1AAAA"), /damaged or incomplete/);
 });

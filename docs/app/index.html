@@ -55,6 +55,21 @@
           <div id="shot"><img id="shot-img" alt="The screenshot you just took. Drag on it to crop."><div id="crop-box" hidden></div></div>
         </div>
         <noscript><p>This page needs JavaScript to capture the screen.</p></noscript>
+        <div id="phone" hidden>
+          <h3>Phone camera</h3>
+          <p id="phone-status" class="hint"></p>
+          <div id="phone-start"><button class="btn btn-ghost" id="phone-connect" type="button">Connect a phone</button></div>
+          <div id="phone-link" hidden>
+            <p class="hint">1. Open this link on the phone (send it to yourself, or scan it).</p>
+            <input id="phone-url" readonly aria-label="Link to open on the phone" style="width:100%">
+            <div class="btn-row" style="margin:8px 0"><button class="btn btn-ghost" id="phone-copy" type="button">Copy link</button></div>
+            <p class="hint">2. Paste the code the phone shows here.</p>
+            <textarea id="phone-code" rows="3" style="width:100%" aria-label="Code from the phone"></textarea>
+            <div class="btn-row" style="margin-top:8px"><button class="btn btn-primary" id="phone-answer" type="button">Connect</button></div>
+          </div>
+          <video id="phone-video" autoplay playsinline muted hidden aria-label="The phone's camera" style="width:100%;max-width:420px;border-radius:12px;margin-top:10px"></video>
+          <div class="btn-row" style="margin-top:8px"><button class="btn btn-ghost" id="phone-off" type="button" hidden>Disconnect</button></div>
+        </div>
         <h3 id="items-h" hidden>Saved in this session</h3>
         <ul id="items"></ul>
       </div>

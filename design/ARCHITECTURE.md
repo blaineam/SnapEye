@@ -163,10 +163,22 @@ A client can be its own host or a window onto another host:
   `snapeye-remote`), is a control surface for it. A phone is the same.
 - *Source*: a phone or browser sends its camera and microphone to a host.
 
-So the web UI is written once against that interface (`docs/app/`: `engine.js` has a local engine
-and a remote engine with the same shape), and the apps embed or serve it rather than reimplementing
-screens. Native shells (SwiftUI, Compose, Tauri) are for what the web cannot reach; they are not a
-different product.
+The web UI is written once against that interface (`docs/app/`: `engine.js` has a local engine and a
+remote engine with the same shape).
+
+**The iOS and Android apps are native (owner decision, 2026-12-02): SwiftUI and Kotlin with Jetpack
+Compose, not web views or wrapped web pages.** They implement the same state/press interface and the
+same wire formats natively, so a native client, a browser and the Windows app interoperate:
+
+- Camera, microphone and screen: AVFoundation, ReplayKit and ScreenCaptureKit on Apple platforms;
+  CameraX, Camera2 and MediaProjection on Android. Encoding with VideoToolbox and MediaCodec.
+- The shared Rust core (naming, settings, scene and rundown logic, mixing maths) is linked in through
+  UniFFI (Swift and Kotlin bindings), as Blip does with JNI on Android.
+- Media to a host over WebRTC with the platform's native WebRTC library, speaking the same offer and
+  answer codes as the browser phone-camera page (`docs/app/phone.js`: a JSON `{t, s}` description,
+  deflate-raw compressed, URL-safe base64, prefixed `1` or `0`), so a native phone and a browser phone
+  both work with any host.
+- The Windows app (Tauri) keeps a web UI because it is a desktop shell; the phones do not.
 
 ## Web first: as much as possible runs in a browser
 
