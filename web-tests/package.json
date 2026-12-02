@@ -1,0 +1,13 @@
+{
+  "name": "snapeye-web-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests for the browser client in docs/app (no build step; Node's own test runner, plus Playwright for a real Chromium).",
+  "scripts": {
+    "test": "node --test unit.test.mjs",
+    "e2e": "node e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

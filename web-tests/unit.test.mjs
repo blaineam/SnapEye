@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "../docs/app/lib.js";
+import { createRemoteEngine } from "../docs/app/engine.js";
+
+test("file names match the Windows app", () => {
+  assert.equal(fileName(new Date(2026, 11, 2, 14, 3, 9), "png"), "SnapEye 2026-12-02 at 14.03.09.png");
+});
+
+test("names never overwrite one another", () => {
+  const taken = new Set(["SnapEye a.png", "SnapEye a 2.png"]);
+  assert.equal(uniqueName("SnapEye a.png", taken), "SnapEye a 3.png");
+  assert.equal(uniqueName("SnapEye b.png", taken), "SnapEye b.png");
+});
+
+test("the webcam sits in its corner with an even size and a margin", () => {
+  const r = overlayRect(1920, 1080, "bottom_right", 0.2);
+  assert.deepEqual([r.w % 2, r.h % 2], [0, 0]);
+  assert.equal(r.w, 384);
+  assert.equal(r.x + r.w + 22, 1920);
+  assert.equal(r.y + r.h + 22, 1080);
+  const tl = overlayRect(1920, 1080, "top_left", 0.2);
+  assert.deepEqual([tl.x, tl.y], [22, 22]);
+});
+
+test("a drag becomes a crop in the picture's own pixels, clamped", () => {
+  const shown = { w: 640, h: 360 }, actual = { w: 1920, h: 1080 };
+  assert.deepEqual(cropRect({ x: 64, y: 36 }, { x: 320, y: 180 }, shown, actual), { x: 192, y: 108, w: 768, h: 432 });
+  assert.deepEqual(cropRect({ x: 600, y: 300 }, { x: 900, y: 500 }, shown, actual), { x: 1800, y: 900, w: 120, h: 180 });
+  assert.equal(cropRect({ x: 10, y: 10 }, { x: 11, y: 11 }, shown, actual), null);
+});
+
+test("MP4 is preferred, WebM is the fallback, and none is none", () => {
+  assert.equal(pickMime(() => true).ext, "mp4");
+  assert.equal(pickMime((m) => m.startsWith("video/webm")).ext, "webm");
+  assert.equal(pickMime(() => false), null);
+});
+
+test("the clock reads like a clock", () => {
+  assert.deepEqual([clock(7), clock(723), clock(3723)], ["0:07", "12:03", "1:02:03"]);
+});
+
+test("errors are said in plain words", () => {
+  assert.match(friendlyError({ name: "NotAllowedError" }, "webcam"), /refused/);
+  assert.match(friendlyError({ name: "NotFoundError" }, "microphone"), /No microphone/);
+});
+
+test("features follow what the platform offers", () => {
+  const phone = { navigator: { mediaDevices: { getUserMedia() {} } }, document: { createElement() {} }, isSecureContext: true };
+  const c = detectCapabilities(phone);
+  assert.equal(c.screen, false);       // most phone browsers cannot capture the screen
+  assert.equal(c.camera, true);
+  assert.equal(c.record, false);       // no MediaRecorder in this stand-in
+  const desktop = {
+    navigator: { mediaDevices: { getUserMedia() {}, getDisplayMedia() {} }, clipboard: { write() {} } },
+    ClipboardItem: class {}, AudioContext: class {}, document: { createElement() {} }, isSecureContext: true,
+    MediaRecorder: { isTypeSupported: (m) => m.startsWith("video/mp4") },
+  };
+  const d = detectCapabilities(desktop);
+  assert.deepEqual([d.screen, d.camera, d.record, d.mp4, d.clipboardImage, d.audioMix], [true, true, true, true, true, true]);
+});
+
+test("the remote engine has the same shape and talks to the app's API", async () => {
+  const calls = [];
+  const fake = async (url, init = {}) => {
+    calls.push([url, init.method || "GET", init.headers && init.headers["X-SnapEye"], init.body]);
+    if (url.endsWith("/api/state")) return { status: 200, ok: true, json: async () => ({ title: "SnapEye", status: "Ready", live: false, controls: [{ id: "screen", label: "Take a screenshot" }] }) };
+    return { status: 200, ok: true, json: async () => ({ ok: true }) };
+  };
+  const e = createRemoteEngine("", fake);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(e.state().controls[0].id, "screen");
+  assert.deepEqual(e.state().options, []);
+  await e.press("screen");
+  const press = calls.find((c) => c[0].endsWith("/api/press"));
+  assert.equal(press[1], "POST");
+  assert.equal(press[2], "1");          // the safety header the app requires
+  assert.equal(JSON.parse(press[3]).id, "screen");
+  e.stop();
+});

@@ -146,6 +146,28 @@ sees, lens-corrected, without OBS.
   headset, so a first real-headset run remains a manual step.
 - **Depends on** the video pipeline (0.5): recording is the main use.
 
+## Clients: a browser is a client like any other
+
+A browser is not a cut-down version; it is one more client of SnapEye, as much as the Windows app,
+the iPhone app or the Android app. Every client speaks the same small interface:
+
+- **State**: what to show (`title`, `status`, `live`, a list of `controls` with `id`, `label`,
+  `active`, `primary`; later `options`, `items`, `preview`).
+- **Press**: do something by `id` (with an optional argument), and **set option**.
+- **Media** (Studio): sources and the program feed travel over WebRTC (or SRT, NDI where present).
+
+A client can be its own host or a window onto another host:
+
+- *Standalone*: the browser page runs the capture engine itself (`getDisplayMedia`, `MediaRecorder`).
+- *Remote*: the same page, pointed at the Windows app (which already serves this interface through
+  `snapeye-remote`), is a control surface for it. A phone is the same.
+- *Source*: a phone or browser sends its camera and microphone to a host.
+
+So the web UI is written once against that interface (`docs/app/`: `engine.js` has a local engine
+and a remote engine with the same shape), and the apps embed or serve it rather than reimplementing
+screens. Native shells (SwiftUI, Compose, Tauri) are for what the web cannot reach; they are not a
+different product.
+
 ## Web first: as much as possible runs in a browser
 
 Decision (owner, 2026-12-02): wherever a browser can do a job, it should, so that SnapEye (quick

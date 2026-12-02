@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnapEye in your browser</title>
+<meta name="description" content="Take screenshots and record your screen, microphone and webcam right in your browser. Nothing is installed and nothing is uploaded.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="canonical" href="https://wemiller.com/tools/snapeye/app/">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SnapEye in your browser">
+<meta property="og:description" content="Screenshots and screen recording with webcam overlay, in a web page. Private: it all stays on your device.">
+<meta property="og:url" content="https://wemiller.com/tools/snapeye/app/">
+<meta property="og:image" content="https://wemiller.com/tools/snapeye/og-poster.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/icon-512.png" alt="" width="28" height="28"><span>SnapEye</span></a>
+    <ul>
+      <li><a href="../">Overview</a></li>
+      <li><a href="../features/">Features</a></li>
+      <li><a href="./" aria-current="page">Try it</a></li>
+      <li><a href="../download/">Download</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+    </ul>
+    <a class="btn btn-ghost gh" href="https://github.com/blaineam/SnapEye">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-head">
+    <div class="wrap">
+      <h1>SnapEye in your browser</h1>
+      <p class="lead">Screenshots and screen recordings with your microphone and webcam. Nothing is installed or uploaded; it all happens on this device.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap tool">
+      <div class="panel">
+        <div class="statusbar">
+          <h2 id="title">SnapEye</h2>
+          <div id="status" role="status" aria-live="polite">Loading...</div>
+        </div>
+        <div id="controls" class="btn-row"></div>
+        <div id="stage" hidden>
+          <div id="shot"><img id="shot-img" alt="The screenshot you just took. Drag on it to crop."><div id="crop-box" hidden></div></div>
+        </div>
+        <noscript><p>This page needs JavaScript to capture the screen.</p></noscript>
+        <h3 id="items-h" hidden>Saved in this session</h3>
+        <ul id="items"></ul>
+      </div>
+      <aside class="panel" aria-label="Options">
+        <h3>Options</h3>
+        <div id="options"></div>
+        <p class="hint" id="caps"></p>
+        <p class="hint">Keys on this page: <kbd>S</kbd> screenshot, <kbd>R</kbd> record or stop, <kbd>Enter</kbd> save, <kbd>Esc</kbd> discard.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap prose" style="margin-inline:auto">
+      <h2>What a browser can and can't do</h2>
+      <p>This page offers whatever your browser and device allow, and hides the rest. A desktop browser can capture a screen, window or tab, with sound where it offers it. Most phone browsers can't capture the screen, but can still be a camera or a remote control. The browser asks you to choose what to share every time, which is a safety feature.</p>
+      <p>Shortcuts only work while this page is in front; for shortcuts anywhere, instant capture and recording that never leaves a window open, use <a href="../download/">the SnapEye app</a>. Recordings are saved as MP4 where the browser can write it, otherwise WebM.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>SnapEye &middot; AGPL-3.0-or-later</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="../">Overview</a><a href="../features/">Features</a><a href="./">Try it</a><a href="../download/">Download</a><a href="../faq/">FAQ</a>
+      <a href="https://github.com/blaineam/SnapEye">GitHub</a>
+      <a href="https://github.com/blaineam/SnapEye/blob/main/SECURITY.md">Security</a>
+      <a href="https://wemiller.com/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
