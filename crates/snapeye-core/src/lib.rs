@@ -1,6 +1,7 @@
 //! Platform-neutral model for SnapEye: what can be captured, how it is
 //! configured, and the traits each OS backend implements.
 
+pub mod audio;
 pub mod backend;
 pub mod frame_ops;
 pub mod hdr;

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 ### Added
+- Audio recording on Windows: system sound (WASAPI loopback) and the default microphone,
+  encoded to AAC in the same MP4, on one mixed track or two separate tracks (falling back to
+  one mixed track if the MP4 writer refuses two). Each source is kept on the recording clock:
+  silent loopback gaps are filled, jitter and overlap are trimmed, a fast device clock is caught
+  up. `snapeye record --audio none|system|mic|both [--separate-tracks]`.
+- Video recording on Windows (see below), a `probe` tool that decodes recordings and checks
+  size, frame spacing, motion, audio tracks, tone, and audio/video sync, and CI scenarios
+  including a virtual speaker and microphone.
 - Design for VR eye capture (SteamVR left/right eye, lens-corrected) in `design/ARCHITECTURE.md`; not built yet.
 - Windows screenshot backend (0.2, in progress): screen, window and region capture
   through Windows.Graphics.Capture, per-display and multi-monitor stitching (including

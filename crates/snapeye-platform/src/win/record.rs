@@ -5,7 +5,10 @@
 //! writer converts BGRA to the encoder's input format and uses a hardware
 //! encoder when the machine has one, Microsoft's software encoder otherwise.
 
-use super::{monitors, windows_list};
+use super::{
+    audio::{self, Kind, Source, Track},
+    monitors, windows_list,
+};
 use snapeye_core::{
     recording::{auto_bitrate_kbps, even, RecordOptions, Recording, RecordingSummary},
     CaptureTarget, Error, HdrHandling, Rect, Result,
@@ -40,13 +43,17 @@ use windows::{
             Gdi::HMONITOR,
         },
         Media::MediaFoundation::{
-            IMF2DBuffer, IMFDXGIDeviceManager, IMFMediaType, IMFSinkWriter, MFCreateAttributes,
-            MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateMediaType,
-            MFCreateSinkWriterFromURL, MFCreateVideoSampleFromSurface, MFMediaType_Video,
-            MFShutdown, MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264,
-            MFVideoInterlace_Progressive, MFSTARTUP_FULL, MF_LOW_LATENCY, MF_MT_AVG_BITRATE,
-            MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
-            MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+            IMF2DBuffer, IMFDXGIDeviceManager, IMFMediaType, IMFSinkWriter, MFAudioFormat_AAC,
+            MFAudioFormat_PCM, MFCreateAttributes, MFCreateDXGIDeviceManager,
+            MFCreateDXGISurfaceBuffer, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
+            MFCreateSinkWriterFromURL, MFCreateVideoSampleFromSurface, MFMediaType_Audio,
+            MFMediaType_Video, MFShutdown, MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264,
+            MFVideoInterlace_Progressive, MFSTARTUP_FULL, MF_LOW_LATENCY,
+            MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION, MF_MT_AAC_PAYLOAD_TYPE,
+            MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE,
+            MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
+            MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
+            MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
             MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER,
             MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION,
         },
@@ -216,9 +223,14 @@ fn texture(device: &ID3D11Device, w: u32, h: u32) -> Result<ID3D11Texture2D> {
 struct Writer {
     writer: IMFSinkWriter,
     stream: u32,
+    /// One stream per audio track, in track order.
+    audio_streams: Vec<u32>,
     _manager: IMFDXGIDeviceManager,
 }
 
+type SharedWriter = Arc<Mutex<Shared<Writer>>>;
+
+#[allow(clippy::too_many_arguments)]
 fn create_writer(
     device: &ID3D11Device,
     path: &Path,
@@ -227,6 +239,7 @@ fn create_writer(
     fps: u32,
     kbps: u32,
     hardware: bool,
+    audio_tracks: usize,
 ) -> Result<Writer> {
     // SAFETY: Media Foundation setup with objects we own; every out-parameter is valid.
     unsafe {
@@ -289,10 +302,52 @@ fn create_writer(
         inp.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))
             .map_err(be)?;
         writer.SetInputMediaType(stream, &inp, None).map_err(be)?;
+
+        // Audio: AAC in the file, 16-bit PCM fed in. Every stream has to be added before BeginWriting.
+        let mut audio_streams = Vec::new();
+        for _ in 0..audio_tracks {
+            let aout: IMFMediaType = MFCreateMediaType().map_err(be)?;
+            aout.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                .map_err(be)?;
+            aout.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_AAC)
+                .map_err(be)?;
+            aout.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)
+                .map_err(be)?;
+            aout.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, snapeye_core::audio::RATE)
+                .map_err(be)?;
+            aout.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2).map_err(be)?;
+            aout.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 24_000)
+                .map_err(be)?; // 192 kbit/s
+            aout.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 1)
+                .map_err(be)?;
+            aout.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 0).map_err(be)?; // raw AAC, as MP4 wants
+            aout.SetUINT32(&MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION, 0x29)
+                .map_err(be)?;
+            let s = writer.AddStream(&aout).map_err(be)?;
+            let ain: IMFMediaType = MFCreateMediaType().map_err(be)?;
+            ain.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                .map_err(be)?;
+            ain.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)
+                .map_err(be)?;
+            ain.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)
+                .map_err(be)?;
+            ain.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, snapeye_core::audio::RATE)
+                .map_err(be)?;
+            ain.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2).map_err(be)?;
+            ain.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 4).map_err(be)?;
+            ain.SetUINT32(
+                &MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
+                snapeye_core::audio::RATE * 4,
+            )
+            .map_err(be)?;
+            writer.SetInputMediaType(s, &ain, None).map_err(be)?;
+            audio_streams.push(s);
+        }
         writer.BeginWriting().map_err(be)?;
         Ok(Writer {
             writer,
             stream,
+            audio_streams,
             _manager: manager,
         })
     }
@@ -438,15 +493,48 @@ fn record(
     let kbps = options
         .bitrate_kbps
         .unwrap_or_else(|| auto_bitrate_kbps(w, h, options.fps));
-    let writer = create_writer(
-        &device,
-        path,
-        w,
-        h,
-        options.fps,
-        kbps,
-        options.hardware_encode,
-    )?;
+    // Audio sources first, so a missing microphone fails the recording before anything is created.
+    let mut sources: Vec<Source> = Vec::new();
+    if options.system_audio {
+        sources.push(Source::open(Kind::System)?);
+    }
+    if options.microphone {
+        sources.push(Source::open(Kind::Microphone)?);
+    }
+    let kinds: Vec<Kind> = [
+        options.system_audio.then_some(Kind::System),
+        options.microphone.then_some(Kind::Microphone),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let mut tracks_wanted = if kinds.len() == 2 && options.separate_tracks {
+        2
+    } else {
+        usize::from(!kinds.is_empty())
+    };
+    let make = |tracks: usize| {
+        create_writer(
+            &device,
+            path,
+            w,
+            h,
+            options.fps,
+            kbps,
+            options.hardware_encode,
+            tracks,
+        )
+    };
+    let writer = match make(tracks_wanted) {
+        Ok(w) => w,
+        // Some MP4 writers take only one audio stream: fall back to a single mixed track.
+        Err(_) if tracks_wanted == 2 => {
+            tracks_wanted = 1;
+            make(1)?
+        }
+        Err(e) => return Err(e),
+    };
+    let writer: SharedWriter = Arc::new(Mutex::new(Shared(writer)));
 
     // The latest frame the capture delivered, in a texture of the source's size.
     let (sw, sh) = setup.source;
@@ -552,6 +640,54 @@ fn record(
     let tick = Duration::from_nanos(1_000_000_000 / u64::from(options.fps));
     let tick_100ns = 10_000_000i64 / i64::from(options.fps);
     let start = Instant::now();
+    let start_100ns = audio::now_100ns();
+    let track_plan: Vec<Track> = match (kinds.len(), tracks_wanted) {
+        (0, _) => Vec::new(),
+        (2, 2) => vec![Track::Single(0), Track::Single(1)],
+        (2, _) => vec![Track::Mixed(vec![0, 1])],
+        _ => vec![Track::Single(0)],
+    };
+    let track_names: Vec<String> = match (kinds.len(), tracks_wanted) {
+        (0, _) => Vec::new(),
+        (2, 2) => vec!["system".into(), "microphone".into()],
+        (2, _) => vec!["system + microphone".into()],
+        _ => vec![kinds[0].label().into()],
+    };
+    let mut engine = None;
+    if !sources.is_empty() {
+        for s in &sources {
+            s.start()?;
+        }
+        let streams = writer
+            .lock()
+            .map(|g| g.0.audio_streams.clone())
+            .unwrap_or_default();
+        let target = writer.clone();
+        engine = Some(audio::Engine::start(
+            sources,
+            track_plan,
+            start_100ns,
+            move |track, pts, dur, pcm| {
+                // SAFETY: builds a sample around a copy of the PCM block and hands it to the writer.
+                unsafe {
+                    let sample = MFCreateSample().map_err(be)?;
+                    let buffer = MFCreateMemoryBuffer(pcm.len() as u32).map_err(be)?;
+                    let mut ptr = std::ptr::null_mut();
+                    buffer.Lock(&mut ptr, None, None).map_err(be)?;
+                    std::ptr::copy_nonoverlapping(pcm.as_ptr(), ptr, pcm.len());
+                    buffer.Unlock().map_err(be)?;
+                    buffer.SetCurrentLength(pcm.len() as u32).map_err(be)?;
+                    sample.AddBuffer(&buffer).map_err(be)?;
+                    sample.SetSampleTime(pts).map_err(be)?;
+                    sample.SetSampleDuration(dur).map_err(be)?;
+                    let g = target
+                        .lock()
+                        .map_err(|_| Error::Backend("writer lock poisoned".into()))?;
+                    g.0.writer.WriteSample(streams[track], &sample).map_err(be)
+                }
+            },
+        ));
+    }
     let (mut n, mut dropped) = (0u64, 0u64);
     let mut write_error: Option<Error> = None;
 
@@ -594,7 +730,10 @@ fn record(
                 sample.AddBuffer(&buffer)?;
                 sample.SetSampleTime(n as i64 * tick_100ns)?;
                 sample.SetSampleDuration(tick_100ns)?;
-                writer.writer.WriteSample(writer.stream, &sample)
+                let g = writer
+                    .lock()
+                    .map_err(|_| windows::core::Error::from_hresult(windows::core::HRESULT(-1)))?;
+                g.0.writer.WriteSample(g.0.stream, &sample)
             })()
         };
         match wrote {
@@ -609,11 +748,22 @@ fn record(
         n += 1;
     }
 
+    // Stop audio first: it must not write after the file is finished.
+    let silence_ms = engine.map_or(0, |e| {
+        let ms = e.silence_ms.clone();
+        e.finish();
+        ms.load(Ordering::Relaxed)
+    });
     let _ = pool.RemoveFrameArrived(token);
     let _ = session.Close();
     let _ = pool.Close();
     // SAFETY: finishes the MP4 (writes the index) and releases the file.
-    let finalized = unsafe { writer.writer.Finalize() };
+    let finalized = match writer.lock() {
+        Ok(g) => unsafe { g.0.writer.Finalize() },
+        Err(_) => Err(windows::core::Error::from_hresult(windows::core::HRESULT(
+            -1,
+        ))),
+    };
     if let Some(e) = write_error {
         return Err(e);
     }
@@ -633,6 +783,8 @@ fn record(
         } else {
             "H.264 (software)".into()
         },
+        audio_tracks: track_names,
+        audio_silence_ms: silence_ms,
     })
 }
 

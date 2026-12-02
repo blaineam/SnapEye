@@ -21,12 +21,13 @@ function Rec([string]$Name, [string[]]$RecordArgs, [string[]]$ProbeArgs) {
     $file = "$OutDir/$Name.mp4"
     Remove-Item $file -ErrorAction SilentlyContinue
     $said = (& $snapeye record @RecordArgs -o $file 2>&1 | Out-String).Trim()
-    Write-Host "[$Name] $($said -replace "`r?`n", ' | ')"
-    Check (($LASTEXITCODE -eq 0) -and ($said -match 'recorded')) "$Name: recorded" "$Name: recording failed: $said"
-    if (-not (Test-Path $file)) { Fail "$Name: no file was written"; return }
+    $flat = $said -replace '\r?\n', ' | '
+    Write-Host "[$Name] $flat"
+    Check (($LASTEXITCODE -eq 0) -and ($said -match 'recorded')) "${Name}: recorded" "${Name}: recording failed: $said"
+    if (-not (Test-Path $file)) { Fail "${Name}: no file was written"; return }
     $p = (& $probe $file @ProbeArgs 2>&1 | Out-String).Trim()
     $p -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
-    Check ($LASTEXITCODE -eq 0) "$Name: the video checks out" "$Name: the video failed its checks"
+    Check ($LASTEXITCODE -eq 0) "${Name}: the video checks out" "${Name}: the video failed its checks"
 }
 
 $g = Start-Game $true

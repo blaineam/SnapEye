@@ -13,6 +13,13 @@ pub struct RecordOptions {
     pub show_cursor: bool,
     /// Prefer a GPU encoder; software is the fallback either way.
     pub hardware_encode: bool,
+    /// Record what the computer plays (everything you hear).
+    pub system_audio: bool,
+    /// Record the default microphone.
+    pub microphone: bool,
+    /// With both sources on, keep them on separate audio tracks instead of mixing them.
+    /// Falls back to one mixed track if the file format won't take two.
+    pub separate_tracks: bool,
 }
 
 impl Default for RecordOptions {
@@ -22,6 +29,9 @@ impl Default for RecordOptions {
             bitrate_kbps: None,
             show_cursor: true,
             hardware_encode: true,
+            system_audio: false,
+            microphone: false,
+            separate_tracks: false,
         }
     }
 }
@@ -64,6 +74,10 @@ pub struct RecordingSummary {
     pub dropped: u64,
     /// The encoder that was used, for example "H.264 (software)".
     pub encoder: String,
+    /// What each audio track holds, in file order: "system", "microphone", or "system + microphone".
+    pub audio_tracks: Vec<String>,
+    /// Milliseconds of silence added to keep audio on the clock (a quiet loopback sends no packets).
+    pub audio_silence_ms: u64,
 }
 
 /// A recording in progress.

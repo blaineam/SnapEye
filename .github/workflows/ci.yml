@@ -54,6 +54,16 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check-site.py
 
+  scripts:
+    # The Windows CI scripts are PowerShell; parse them here (PowerShell is on this runner) so a
+    # syntax error is caught in seconds instead of after a long Windows build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pwsh -NoProfile -File scripts/ci/check-syntax.ps1
+
   windows-capture:
     # Takes real screenshots on a Windows runner and keeps them as an artifact, so
     # the capture path is checked on the real OS and the output can be looked at.

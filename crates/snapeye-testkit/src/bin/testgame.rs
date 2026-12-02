@@ -3,6 +3,10 @@
 //!
 //!   testgame --mode borderless|exclusive|exclusive-legacy [--hdr] [--animate] [--seconds N]
 //!
+//! --flash-trigger FILE (with --animate): when FILE appears, 1.5 s later the whole screen turns
+//! white for half a second and, at the same moment, a 440 Hz tone plays for a second, so a
+//! recording's audio and video can be checked for staying in sync. Delete FILE to re-arm.
+//!
 //! --animate draws a dark screen with a white bar sweeping left to right at 300 px/s instead
 //! of the patches, so video recordings can be checked for motion and timing.
 //!
@@ -92,6 +96,9 @@ mod win {
         let mode = arg("--mode").unwrap_or_else(|| "borderless".into());
         let hdr = std::env::args().any(|a| a == "--hdr");
         let animate = std::env::args().any(|a| a == "--animate");
+        let trigger = arg("--flash-trigger").map(std::path::PathBuf::from);
+        let mut armed_at: Option<Instant> = None;
+        let mut tone_started = false;
         let seconds: u64 = arg("--seconds").and_then(|s| s.parse().ok()).unwrap_or(60);
 
         // SAFETY: the whole body is Win32/D3D calls on this thread with objects we own.
@@ -234,7 +241,27 @@ mod win {
                 if start.elapsed() > Duration::from_secs(seconds) {
                     break;
                 }
-                if animate {
+                if let Some(path) = &trigger {
+                    if path.exists() {
+                        armed_at.get_or_insert_with(Instant::now);
+                    } else {
+                        armed_at = None;
+                        tone_started = false;
+                    }
+                }
+                let flashing = armed_at.is_some_and(|t| {
+                    let e = t.elapsed().as_secs_f32();
+                    (1.5..2.0).contains(&e)
+                });
+                if flashing && !tone_started {
+                    tone_started = true;
+                    std::thread::spawn(|| {
+                        let _ = snapeye_testkit::tone::play(440.0, 1.0);
+                    });
+                }
+                if flashing {
+                    context.ClearRenderTargetView(&rtv, &[1.0, 1.0, 1.0, 1.0]);
+                } else if animate {
                     context.ClearRenderTargetView(&rtv, &[0.08, 0.08, 0.08, 1.0]);
                     let span = (w - 120).max(1) as u128;
                     let x = ((start.elapsed().as_millis() * 300 / 1000) % span) as i32;

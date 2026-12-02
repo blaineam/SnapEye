@@ -65,6 +65,12 @@ struct RecordArgs {
     /// Leave the mouse pointer out of the video.
     #[arg(long)]
     no_cursor: bool,
+    /// What to record the sound of: everything you hear, your microphone, both, or nothing.
+    #[arg(long, value_enum, default_value = "system")]
+    audio: AudioKind,
+    /// With `--audio both`, keep the two on separate tracks instead of mixing them.
+    #[arg(long)]
+    separate_tracks: bool,
     /// Use the software encoder even if a GPU encoder exists.
     #[arg(long)]
     software: bool,
@@ -128,6 +134,14 @@ struct ShotArgs {
     /// Image format when saving with a generated name.
     #[arg(long, value_enum)]
     format: Option<Format>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum AudioKind {
+    None,
+    System,
+    Mic,
+    Both,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -366,6 +380,24 @@ fn print_summary(s: &snapeye_core::recording::RecordingSummary) {
         s.fps,
         s.encoder
     );
+    if s.audio_tracks.is_empty() {
+        println!("no audio");
+    } else {
+        println!(
+            "audio: {} track{} ({}){}",
+            s.audio_tracks.len(),
+            if s.audio_tracks.len() == 1 { "" } else { "s" },
+            s.audio_tracks.join(", "),
+            if s.audio_silence_ms > 0 {
+                format!(
+                    ", {} ms of silence added to keep in time",
+                    s.audio_silence_ms
+                )
+            } else {
+                String::new()
+            }
+        );
+    }
     println!("saved {}", s.path.display());
 }
 
@@ -396,6 +428,9 @@ fn record(a: RecordArgs) -> Res {
         fps: a.fps,
         show_cursor: !a.no_cursor,
         hardware_encode: !a.software,
+        system_audio: matches!(a.audio, AudioKind::System | AudioKind::Both),
+        microphone: matches!(a.audio, AudioKind::Mic | AudioKind::Both),
+        separate_tracks: a.separate_tracks,
         ..Default::default()
     };
     let recording = backend.start_recording(&target, &path, &options)?;
@@ -536,6 +571,8 @@ fn daemon() -> Res {
                                     fps: settings.video.fps,
                                     show_cursor: settings.video.show_cursor,
                                     hardware_encode: settings.video.hardware_encode,
+                                    system_audio: settings.video.audio.system_audio,
+                                    microphone: settings.video.audio.microphone,
                                     ..Default::default()
                                 };
                                 backend

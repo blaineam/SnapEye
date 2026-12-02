@@ -65,6 +65,32 @@ ScreenCaptureKit for capture and audio, AVFoundation for webcam,
 VideoToolbox for encode. The trait seam above is designed so this is one new
 backend, not a rewrite.
 
+## Product shape: install it, forget it
+
+SnapEye should be an app people install like any other and never think about
+until they need it. The command line stays for scripting and testing, but it is
+not the product.
+
+- **Invisible by default.** One background process with a tray icon (Windows
+  notification area, Linux StatusNotifier). No window at start-up. It can start
+  at login, and the hotkeys work straight away.
+- **A GUI exactly when it's wanted.** Pressing the capture shortcut shows a small
+  floating toolbar over the dimmed screen, like Apple's: Screen, Window, Area,
+  Record, and an Options menu (where to save, timer, microphone, system audio,
+  webcam overlay, show pointer). `Ctrl+Shift+3` and `Ctrl+Shift+4` stay instant
+  for people who know them. After a capture, a thumbnail slides in for a few
+  seconds (click to edit, share or reveal; ignore it and it saves and goes).
+  While recording, only a small tray indicator and a stop control show.
+- **A settings window** from the tray icon for everything else: shortcuts,
+  folder, format, start at login, webcam, audio devices. It closes to the tray.
+- **Easy to get.** Microsoft Store (one click, auto-updates), a signed installer
+  and `winget install`, Flatpak on Linux, deb/rpm. No shell needed to install,
+  configure or use it, and uninstalling leaves nothing behind.
+- **How it's built.** The Tauri shell hosts the same Rust engine the CLI uses;
+  the picker overlay already exists natively and the toolbar and thumbnail are
+  small always-on-top windows. The daemon the CLI runs today becomes the tray
+  process.
+
 ## Pipelines
 
 Still: backend returns a `Frame`; core crops, encodes (png/jpeg/webp), then

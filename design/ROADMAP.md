@@ -6,7 +6,7 @@
   - verified in CI (`Windows displays`): screen, region, window, JPEG, clipboard; scaling 100/150/175%; two displays left/above/offset (negative coordinates); hotkeys via real key events
   - left: physical-hardware spot check (HDR, mixed-DPI monitors, 200%+ scale, exclusive-fullscreen games), region drag overlay and window picker (arrive with the 0.4 app shell)
 - [ ] 0.3 **Linux stills**: portal ScreenCast over PipeWire, same outputs; Flatpak manifest
-- [ ] 0.4 Tauri shell: tray, region overlay, window picker, settings, post-capture thumbnail
+- [ ] 0.4 **App shell** (invisible tray app, no shell needed): tray icon and start at login, Apple-style capture toolbar with Options, post-capture thumbnail, settings window, installer. See ARCHITECTURE.md "Product shape"
 - [ ] 0.5 **Video**: screen to MP4, hardware encode, system audio + mic as separate tracks
 - [ ] 0.6 Webcam overlay (corner/size) and separate full-res webcam file
 - [ ] 0.7 Game mode: GPU-resident path, perf budget tests, replay buffer

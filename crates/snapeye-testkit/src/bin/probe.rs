@@ -1,10 +1,14 @@
 //! Checks a recorded MP4 by decoding it with Media Foundation.
 //!
 //!   probe FILE [--fps N] [--seconds S] [--size WxH] [--motion]
+//!             [--audio-streams N] [--tone HZ [--tone-stream K]] [--silent-stream K] [--sync]
 //!
 //! Verifies the file opens, the picture is the expected size, the number of frames and their
 //! timestamps match the frame rate and length, and (with --motion) that the white bar drawn by
-//! `testgame --animate` moves steadily left to right through the video.
+//! `testgame --animate` moves steadily left to right through the video. Audio options check
+//! the number of audio tracks, that each runs as long as the video, that a given tone is present
+//! in a track, that a track is silent, and (--sync, with `testgame --flash-at`) that the sound
+//! begins when the screen flashes.
 
 #[cfg(not(windows))]
 fn main() {
@@ -23,11 +27,13 @@ mod win {
         core::PCWSTR,
         Win32::{
             Media::MediaFoundation::{
-                IMFMediaType, MFCreateAttributes, MFCreateMediaType, MFCreateSourceReaderFromURL,
-                MFMediaType_Video, MFShutdown, MFStartup, MFVideoFormat_RGB32, MFSTARTUP_FULL,
-                MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
-                MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
-                MF_VERSION,
+                IMFMediaType, MFAudioFormat_Float, MFCreateAttributes, MFCreateMediaType,
+                MFCreateSourceReaderFromURL, MFMediaType_Audio, MFMediaType_Video, MFShutdown,
+                MFStartup, MFVideoFormat_RGB32, MFSTARTUP_FULL, MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
+                MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS,
+                MF_MT_AUDIO_SAMPLES_PER_SECOND, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE,
+                MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READERF_ENDOFSTREAM,
+                MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_VERSION,
             },
             System::Com::{CoInitializeEx, COINIT_MULTITHREADED},
         },
@@ -136,6 +142,7 @@ mod win {
         }
 
         let (mut stamps, mut bars) = (Vec::<i64>::new(), Vec::<f64>::new());
+        let mut means = Vec::<f64>::new();
         let mut distinct = std::collections::HashSet::<u64>::new();
         loop {
             let (mut flags, mut ts) = (0u32, 0i64);
@@ -173,6 +180,10 @@ mod win {
                 hash = (hash ^ u64::from(*px)).wrapping_mul(1099511628211);
             }
             distinct.insert(hash);
+            let sampled: Vec<u8> = data.iter().step_by(4099).copied().collect();
+            means.push(
+                sampled.iter().map(|b| f64::from(*b)).sum::<f64>() / sampled.len().max(1) as f64,
+            );
             if motion {
                 let (mut sum, mut n) = (0u64, 0u64);
                 for y in (0..h as usize).step_by(8) {
@@ -286,6 +297,170 @@ mod win {
                 ),
                 format!("only {} different pictures in {n} frames", distinct.len()),
             );
+        }
+
+        // ---- audio
+        let want_streams: Option<usize> = arg("--audio-streams").and_then(|s| s.parse().ok());
+        let tone: Option<f64> = arg("--tone").and_then(|s| s.parse().ok());
+        let tone_stream: usize = arg("--tone-stream")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let silent_stream: Option<usize> = arg("--silent-stream").and_then(|s| s.parse().ok());
+        let want_sync = std::env::args().any(|a| a == "--sync");
+        let mut audio_streams: Vec<u32> = Vec::new();
+        for i in 0..16u32 {
+            match unsafe { reader.GetNativeMediaType(i, 0) } {
+                Ok(mt) => {
+                    if unsafe { mt.GetGUID(&MF_MT_MAJOR_TYPE) }.ok() == Some(MFMediaType_Audio) {
+                        audio_streams.push(i);
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        println!("audio tracks: {}", audio_streams.len());
+        if let Some(n) = want_streams {
+            r.check(
+                audio_streams.len() == n,
+                format!("{n} audio track(s)"),
+                format!("{} audio track(s), wanted {n}", audio_streams.len()),
+            );
+        }
+        let video_span = if n >= 2 {
+            (stamps[n - 1] - stamps[0]) as f64 / 1e7
+        } else {
+            0.0
+        };
+        let mut onsets: Vec<Option<f64>> = Vec::new();
+        for (k, &stream) in audio_streams.iter().enumerate() {
+            let amt: IMFMediaType = unsafe { MFCreateMediaType() }.expect("media type");
+            let _ = unsafe { amt.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio) };
+            let _ = unsafe { amt.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float) };
+            let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2) };
+            let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, 48_000) };
+            let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 32) };
+            let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 8) };
+            let _ = unsafe { amt.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 48_000 * 8) };
+            if let Err(e) = unsafe { reader.SetCurrentMediaType(stream, None, &amt) } {
+                r.check(
+                    false,
+                    String::new(),
+                    format!("audio track {k} can't be decoded: {e}"),
+                );
+                onsets.push(None);
+                continue;
+            }
+            let mut pcm: Vec<f32> = Vec::new();
+            let mut first_ts: Option<i64> = None;
+            loop {
+                let (mut flags, mut ts) = (0u32, 0i64);
+                let mut sample = None;
+                if unsafe {
+                    reader.ReadSample(
+                        stream,
+                        0,
+                        None,
+                        Some(&mut flags),
+                        Some(&mut ts),
+                        Some(&mut sample),
+                    )
+                }
+                .is_err()
+                {
+                    break;
+                }
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    break;
+                }
+                let Some(sample) = sample else { continue };
+                let Ok(buf) = (unsafe { sample.ConvertToContiguousBuffer() }) else {
+                    continue;
+                };
+                let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+                if unsafe { buf.Lock(&mut ptr, None, Some(&mut len)) }.is_err() {
+                    continue;
+                }
+                if first_ts.is_none() {
+                    first_ts = Some(ts);
+                }
+                let floats =
+                    unsafe { std::slice::from_raw_parts(ptr as *const f32, len as usize / 4) };
+                // Left channel is enough: the tone and the silence are the same in both.
+                pcm.extend(floats.chunks(2).map(|c| c[0]));
+                let _ = unsafe { buf.Unlock() };
+            }
+            let offset = first_ts.unwrap_or(0) as f64 / 1e7;
+            let secs = pcm.len() as f64 / 48_000.0;
+            let rms = (pcm
+                .iter()
+                .map(|v| f64::from(*v) * f64::from(*v))
+                .sum::<f64>()
+                / pcm.len().max(1) as f64)
+                .sqrt();
+            // First 10 ms window that is clearly not silence.
+            let win = 480usize;
+            let onset = pcm
+                .chunks(win)
+                .position(|c| (c.iter().map(|v| v * v).sum::<f32>() / c.len() as f32).sqrt() > 0.05)
+                .map(|i| offset + (i * win) as f64 / 48_000.0);
+            println!("audio track {k}: {secs:.2}s starting at {offset:.3}s, level {rms:.4}, sound begins at {}", onset.map_or("never".into(), |o| format!("{o:.3}s")));
+            let want_len = want_secs
+                .map(|s| s.min(video_span + 0.5))
+                .unwrap_or(video_span);
+            r.check((secs + offset - video_span).abs() <= 0.25, format!("audio track {k} runs as long as the video ({secs:.2}s vs {video_span:.2}s)"), format!("audio track {k} is {secs:.2}s long but the video is {video_span:.2}s (wanted about {want_len:.2}s)"));
+            if silent_stream == Some(k) {
+                r.check(
+                    rms < 0.003,
+                    format!("audio track {k} is silent, as expected"),
+                    format!("audio track {k} has sound (level {rms:.4}) but should be silent"),
+                );
+            }
+            if let (Some(f), true) = (tone, k == tone_stream) {
+                match onset {
+                    None => r.check(
+                        false,
+                        String::new(),
+                        format!(
+                            "audio track {k} never gets loud: the {f} Hz tone was not recorded"
+                        ),
+                    ),
+                    Some(o) => {
+                        let from = ((o - offset) * 48_000.0) as usize;
+                        let seg = &pcm[from.min(pcm.len())..(from + 24_000).min(pcm.len())];
+                        let w = 2.0 * std::f64::consts::PI * f / 48_000.0;
+                        let (mut re, mut im, mut e) = (0.0f64, 0.0f64, 0.0f64);
+                        for (i, v) in seg.iter().enumerate() {
+                            re += f64::from(*v) * (w * i as f64).cos();
+                            im += f64::from(*v) * (w * i as f64).sin();
+                            e += f64::from(*v) * f64::from(*v);
+                        }
+                        let share = if e > 0.0 {
+                            (2.0 * (re * re + im * im) / seg.len() as f64) / e
+                        } else {
+                            0.0
+                        };
+                        r.check(share > 0.8, format!("audio track {k} carries a clean {f} Hz tone ({:.0}% of its energy)", share * 100.0), format!("audio track {k} is not a clean {f} Hz tone (only {:.0}% of its energy there)", share * 100.0));
+                    }
+                }
+            }
+            onsets.push(onset);
+        }
+        if want_sync {
+            let flash = (1..means.len())
+                .find(|&i| means[i] > 150.0 && means[i - 1] < 100.0)
+                .map(|i| stamps[i] as f64 / 1e7);
+            let heard = onsets.get(tone_stream).copied().flatten();
+            match (flash, heard) {
+                (Some(v), Some(a)) => {
+                    let d = a - v;
+                    r.check(d.abs() <= 0.15, format!("sound and picture are in sync (flash at {v:.3}s, sound at {a:.3}s, {:+.0} ms)", d * 1000.0), format!("sound and picture are {:+.0} ms apart (flash at {v:.3}s, sound at {a:.3}s); allowed 150 ms", d * 1000.0));
+                }
+                _ => r.check(
+                    false,
+                    String::new(),
+                    format!("could not compare sync: flash {flash:?}, sound {heard:?}"),
+                ),
+            }
         }
         if r.failed > 0 {
             println!("{} check(s) failed", r.failed);

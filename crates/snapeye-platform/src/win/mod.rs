@@ -1,6 +1,7 @@
 //! Windows backend: Windows.Graphics.Capture for pixels, Win32 for the list of
 //! displays and windows, `RegisterHotKey` for global shortcuts.
 
+mod audio;
 mod capture;
 pub mod hotkeys;
 pub mod interrupt;
