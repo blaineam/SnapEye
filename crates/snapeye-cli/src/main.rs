@@ -7,7 +7,11 @@ use snapeye_core::{
 use snapeye_output::Delivered;
 mod selftest;
 
-use std::{path::PathBuf, process::ExitCode};
+use std::{
+    path::PathBuf,
+    process::ExitCode,
+    sync::{Arc, Mutex},
+};
 
 /// Screenshots and screen recording. This command line is also the test
 /// harness for the capture backends.
@@ -26,6 +30,8 @@ enum Command {
     List,
     /// Take a screenshot.
     Shot(ShotArgs),
+    /// Record the screen, a window or an area to an MP4 video.
+    Record(RecordArgs),
     /// Show the on-screen picker and print what was chosen (drag a region, or Space then click a window).
     Pick(PickArgs),
     /// Run in the background and take screenshots from the global hotkeys.
@@ -34,6 +40,37 @@ enum Command {
     Selftest(SelftestArgs),
     /// Print the default settings.
     Settings,
+}
+
+#[derive(Args)]
+struct RecordArgs {
+    /// Record one display by number (see `snapeye list`). Default: the main display.
+    #[arg(long, conflicts_with_all = ["window", "region", "pick"])]
+    display: Option<u32>,
+    /// Record a window by id, or `active` for the focused one.
+    #[arg(long, conflicts_with_all = ["region", "pick"])]
+    window: Option<String>,
+    /// Record a rectangle inside one display: x,y,width,height.
+    #[arg(long, conflicts_with = "pick")]
+    region: Option<Rect>,
+    /// Choose the area on screen first.
+    #[arg(long)]
+    pick: bool,
+    /// Stop after this many seconds. Default: until you press Enter.
+    #[arg(long)]
+    seconds: Option<f64>,
+    /// Frames per second.
+    #[arg(long, default_value_t = 60)]
+    fps: u32,
+    /// Leave the mouse pointer out of the video.
+    #[arg(long)]
+    no_cursor: bool,
+    /// Use the software encoder even if a GPU encoder exists.
+    #[arg(long)]
+    software: bool,
+    /// Where to write the video. Default: the Desktop.
+    #[arg(short, long)]
+    output: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -118,6 +155,7 @@ fn main() -> ExitCode {
         Command::Doctor => doctor(),
         Command::List => list(),
         Command::Shot(a) => shot(a),
+        Command::Record(a) => record(a),
         Command::Pick(a) => pick(a),
         Command::Daemon => daemon(),
         Command::Selftest(a) => run_selftest(a),
@@ -304,6 +342,83 @@ fn capture_picked(
     })
 }
 
+type SharedRecording = Arc<Mutex<Option<Box<dyn snapeye_core::recording::Recording>>>>;
+
+/// Stop and finish whatever recording is in `shared`, once, and say what was saved.
+fn finish_shared(shared: &SharedRecording) {
+    let taken = shared.lock().ok().and_then(|mut g| g.take());
+    if let Some(r) = taken {
+        match r.stop() {
+            Ok(summary) => print_summary(&summary),
+            Err(e) => eprintln!("snapeye: {e}"),
+        }
+    }
+}
+
+fn print_summary(s: &snapeye_core::recording::RecordingSummary) {
+    println!(
+        "recorded {:.1}s, {} frames ({} skipped), {}x{} at {} fps, {}",
+        s.duration.as_secs_f64(),
+        s.frames,
+        s.dropped,
+        s.width,
+        s.height,
+        s.fps,
+        s.encoder
+    );
+    println!("saved {}", s.path.display());
+}
+
+fn record(a: RecordArgs) -> Res {
+    use snapeye_core::recording::RecordOptions;
+    let mut backend = snapeye_platform::default_backend();
+    let target = if a.pick {
+        let outcome = backend.pick(PickMode::Region)?;
+        match outcome.picked {
+            Picked::Region(rect) => CaptureTarget::Region { rect },
+            _ => {
+                println!("cancelled");
+                return Ok(());
+            }
+        }
+    } else if let Some(rect) = a.region {
+        CaptureTarget::Region { rect }
+    } else if let Some(w) = &a.window {
+        window_target(backend.as_ref(), w)?
+    } else {
+        CaptureTarget::Screen { monitor: a.display }
+    };
+    let path = match &a.output {
+        Some(p) => p.clone(),
+        None => snapeye_output::new_file_path(&Settings::default(), "mp4")?,
+    };
+    let options = RecordOptions {
+        fps: a.fps,
+        show_cursor: !a.no_cursor,
+        hardware_encode: !a.software,
+        ..Default::default()
+    };
+    let recording = backend.start_recording(&target, &path, &options)?;
+    println!("recording to {} ...", path.display());
+    let shared: SharedRecording = Arc::new(Mutex::new(Some(recording)));
+    // Ctrl+C finishes the file instead of leaving an unplayable one.
+    let for_handler = shared.clone();
+    snapeye_platform::on_interrupt(Box::new(move || {
+        finish_shared(&for_handler);
+        std::process::exit(0);
+    }));
+    match a.seconds {
+        Some(s) => std::thread::sleep(std::time::Duration::from_secs_f64(s.max(0.0))),
+        None => {
+            println!("press Enter to stop (or Ctrl+C)");
+            let mut line = String::new();
+            let _ = std::io::stdin().read_line(&mut line);
+        }
+    }
+    finish_shared(&shared);
+    Ok(())
+}
+
 fn pick(a: PickArgs) -> Res {
     let mut backend = snapeye_platform::default_backend();
     let mode = if a.window {
@@ -390,8 +505,17 @@ fn daemon() -> Res {
         "SnapEye is listening. {} screen, {} drag an area, {} pick a window. Ctrl+C to quit.",
         hk.screen, hk.region, hk.window
     );
-    println!("({} record needs video, which isn't built yet.)", hk.record);
+    println!(
+        "{} starts and stops a recording of the main display.",
+        hk.record
+    );
     let mut backend = snapeye_platform::default_backend();
+    let recording: SharedRecording = Arc::new(Mutex::new(None));
+    let for_handler = recording.clone();
+    snapeye_platform::on_interrupt(Box::new(move || {
+        finish_shared(&for_handler);
+        std::process::exit(0);
+    }));
     while let Some(id) = listener.next() {
         let frame = match id {
             SCREEN => backend
@@ -401,7 +525,42 @@ fn daemon() -> Res {
             REGION => capture_picked(backend.as_mut(), PickMode::Region).map_err(|e| e.to_string()),
             WINDOW => capture_picked(backend.as_mut(), PickMode::Window).map_err(|e| e.to_string()),
             RECORD => {
-                eprintln!("snapeye: recording isn't built yet");
+                let running = recording.lock().ok().is_some_and(|g| g.is_some());
+                match running {
+                    true => finish_shared(&recording),
+                    false => {
+                        let started = snapeye_output::new_file_path(&settings, "mp4")
+                            .map_err(|e| e.to_string())
+                            .and_then(|p| {
+                                let opts = snapeye_core::recording::RecordOptions {
+                                    fps: settings.video.fps,
+                                    show_cursor: settings.video.show_cursor,
+                                    hardware_encode: settings.video.hardware_encode,
+                                    ..Default::default()
+                                };
+                                backend
+                                    .start_recording(
+                                        &CaptureTarget::Screen { monitor: None },
+                                        &p,
+                                        &opts,
+                                    )
+                                    .map(|r| (r, p))
+                                    .map_err(|e| e.to_string())
+                            });
+                        match started {
+                            Ok((r, p)) => {
+                                println!(
+                                    "recording to {} (press the shortcut again to stop)",
+                                    p.display()
+                                );
+                                if let Ok(mut g) = recording.lock() {
+                                    *g = Some(r);
+                                }
+                            }
+                            Err(e) => eprintln!("snapeye: {e}"),
+                        }
+                    }
+                }
                 continue;
             }
             _ => continue,

@@ -1,7 +1,10 @@
 //! A stand-in for a game: a full-screen Direct3D 11 window with known colour
 //! patches, so capture of fullscreen games can be tested.
 //!
-//!   testgame --mode borderless|exclusive|exclusive-legacy [--hdr] [--seconds N]
+//!   testgame --mode borderless|exclusive|exclusive-legacy [--hdr] [--animate] [--seconds N]
+//!
+//! --animate draws a dark screen with a white bar sweeping left to right at 300 px/s instead
+//! of the patches, so video recordings can be checked for motion and timing.
 //!
 //! borderless        a screen-sized window, flip-model swap chain (what most modern games use)
 //! exclusive         flip-model swap chain, then SetFullscreenState(true)
@@ -88,6 +91,7 @@ mod win {
     pub fn run() {
         let mode = arg("--mode").unwrap_or_else(|| "borderless".into());
         let hdr = std::env::args().any(|a| a == "--hdr");
+        let animate = std::env::args().any(|a| a == "--animate");
         let seconds: u64 = arg("--seconds").and_then(|s| s.parse().ok()).unwrap_or(60);
 
         // SAFETY: the whole body is Win32/D3D calls on this thread with objects we own.
@@ -230,9 +234,22 @@ mod win {
                 if start.elapsed() > Duration::from_secs(seconds) {
                     break;
                 }
-                context.ClearRenderTargetView(&rtv, &[1.0, 0.0, 1.0, 1.0]);
-                for (i, v) in patches.iter().enumerate() {
-                    ctx1.ClearView(&rtv, &[*v, *v, *v, 1.0], Some(&[patch_rect(i as i32)]));
+                if animate {
+                    context.ClearRenderTargetView(&rtv, &[0.08, 0.08, 0.08, 1.0]);
+                    let span = (w - 120).max(1) as u128;
+                    let x = ((start.elapsed().as_millis() * 300 / 1000) % span) as i32;
+                    let bar = RECT {
+                        left: x,
+                        top: 0,
+                        right: x + 120,
+                        bottom: h,
+                    };
+                    ctx1.ClearView(&rtv, &[1.0, 1.0, 1.0, 1.0], Some(&[bar]));
+                } else {
+                    context.ClearRenderTargetView(&rtv, &[1.0, 0.0, 1.0, 1.0]);
+                    for (i, v) in patches.iter().enumerate() {
+                        ctx1.ClearView(&rtv, &[*v, *v, *v, 1.0], Some(&[patch_rect(i as i32)]));
+                    }
                 }
                 let _ = swap.Present(1, Default::default());
                 if !announced {

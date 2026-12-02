@@ -83,6 +83,17 @@ pub fn listen_hotkeys(bindings: &[(u32, Hotkey)]) -> Result<HotkeyListener> {
     }
 }
 
+/// Run `handler` once when the user presses Ctrl+C (or closes the console), instead of
+/// letting the process die on the spot. A recording in progress needs this to finish its file.
+pub fn on_interrupt(handler: Box<dyn Fn() + Send + Sync>) {
+    #[cfg(windows)]
+    win::interrupt::install(handler);
+    #[cfg(not(windows))]
+    {
+        let _ = handler;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

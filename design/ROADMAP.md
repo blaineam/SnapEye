@@ -10,6 +10,7 @@
 - [ ] 0.5 **Video**: screen to MP4, hardware encode, system audio + mic as separate tracks
 - [ ] 0.6 Webcam overlay (corner/size) and separate full-res webcam file
 - [ ] 0.7 Game mode: GPU-resident path, perf budget tests, replay buffer
+- [ ] 0.7b **VR eye capture** (SteamVR): pick left or right eye, lens-corrected, still or recording, no OBS; see ARCHITECTURE.md
 - [ ] 0.8 Annotation/markup editor, trim for video
 - [ ] 0.9 Packaging: MSIX + Store listing assets, Flatpak on Flathub, deb/rpm/AppImage/AUR
 - [ ] 1.0 Microsoft Store release

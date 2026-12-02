@@ -1,5 +1,6 @@
 use crate::{
     frame_ops::Placed,
+    recording::{RecordOptions, Recording},
     target::{CaptureTarget, Rect},
     Error, Result,
 };
@@ -119,6 +120,18 @@ pub trait CaptureBackend: Send {
     fn capabilities(&self) -> Capabilities;
     /// Grab a single still of `target`.
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame>;
+
+    /// Start recording `target` to `path` (an `.mp4`). Returns once recording has begun.
+    fn start_recording(
+        &mut self,
+        _target: &CaptureTarget,
+        _path: &std::path::Path,
+        _options: &RecordOptions,
+    ) -> Result<Box<dyn Recording>> {
+        Err(Error::Unsupported(
+            "video recording is not available on this platform yet",
+        ))
+    }
 
     /// Whether a full-screen application is running, and if so which kind.
     fn fullscreen_app(&self) -> FullscreenApp {

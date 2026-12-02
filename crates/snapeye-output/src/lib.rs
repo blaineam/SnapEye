@@ -75,6 +75,16 @@ pub fn target_dir(settings: &Settings) -> Result<PathBuf> {
     }
 }
 
+/// A fresh, never-before-used path for a new file of kind `ext` (for example a video),
+/// named like Apple's, in the folder the settings point at. Nothing is created.
+pub fn new_file_path(settings: &Settings, ext: &str) -> Result<PathBuf> {
+    let dir = target_dir(settings)?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| Error::Backend(format!("could not create {}: {e}", dir.display())))?;
+    let name = naming::file_name("SnapEye", stamp_now(), ext);
+    Ok(naming::unique_path(&dir, &name, |p| p.exists()))
+}
+
 /// Write `frame` into `dir` with the Apple-style name, never overwriting.
 pub fn save_in(dir: &Path, frame: &Frame, format: ImageFormat, stamp: Stamp) -> Result<PathBuf> {
     let bytes = encode(frame, format)?;

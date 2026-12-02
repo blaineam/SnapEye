@@ -6,6 +6,7 @@ pub mod frame_ops;
 pub mod hdr;
 pub mod hotkey;
 pub mod naming;
+pub mod recording;
 pub mod settings;
 pub mod target;
 

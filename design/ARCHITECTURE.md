@@ -92,6 +92,34 @@ Goals: under 3% frame-time impact, 60 to 120 fps, HDR-aware.
 - Replay buffer ("save the last 30 s") is a planned mode on the same ring
   buffer.
 
+## VR capture (SteamVR, per eye)
+
+Goal: pick "left eye" or "right eye" and capture or record exactly what that eye
+sees, lens-corrected, without OBS.
+
+- **Source.** OpenVR's compositor exposes the finished image of each eye:
+  `IVRCompositor::GetMirrorTextureD3D11(eye, ...)` opens a shared D3D11 texture
+  that Valve's header documents as "the undistorted composited image for each
+  eye" (`GetMirrorTextureGL` is the OpenGL equivalent, for Linux). So the lens
+  correction is already done; SnapEye does not need to un-warp anything. OBS's
+  OpenVR capture reads the same surface.
+- **Connecting.** Load `openvr_api` (BSD-3-Clause) at run time and initialise as a
+  *background* application, which can read the mirror but never starts SteamVR or
+  takes over the headset. Only connect while SteamVR is actually running; with no
+  runtime the target is simply unavailable, and `doctor` says why.
+- **Shape in SnapEye.** A new capture target, `CaptureTarget::VrEye { eye }`, whose
+  frames are GPU textures like any other source. It feeds the same encoder as
+  screen capture, so stills and recording (and the webcam overlay and audio) work
+  unchanged. Cropping the black border the mirror includes uses the headset's
+  projection and hidden-area mesh.
+- **Testing without a headset.** SteamVR needs hardware, a Steam login and a large
+  download, so CI cannot run it. Instead CI builds a fake `openvr_api.dll` from
+  Valve's own C header (so the function-table layout is the real one) that serves
+  synthetic per-eye D3D11 textures. That proves the loading, the eye selection and
+  the texture-to-frame path. What it cannot prove is SteamVR's own behaviour on a
+  headset, so a first real-headset run remains a manual step.
+- **Depends on** the video pipeline (0.5): recording is the main use.
+
 ## Privacy and security
 
 - No network access, telemetry or accounts. Captures stay local.

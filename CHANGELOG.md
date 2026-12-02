@@ -5,6 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 ### Added
+- Design for VR eye capture (SteamVR left/right eye, lens-corrected) in `design/ARCHITECTURE.md`; not built yet.
 - Windows screenshot backend (0.2, in progress): screen, window and region capture
   through Windows.Graphics.Capture, per-display and multi-monitor stitching (including
   displays left of or above the primary), global hotkeys through `RegisterHotKey`.

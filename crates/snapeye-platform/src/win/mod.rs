@@ -3,8 +3,10 @@
 
 mod capture;
 pub mod hotkeys;
+pub mod interrupt;
 mod monitors;
 mod overlay;
+mod record;
 mod windows_list;
 
 use snapeye_core::{
@@ -139,6 +141,7 @@ impl CaptureBackend for WindowsBackend {
             window: true,
             region: true,
             hdr: true,
+            video: true,
             global_hotkeys: true,
             notes: vec!["video, audio and webcam are not implemented yet".into()],
             ..Default::default()
@@ -226,6 +229,19 @@ impl CaptureBackend for WindowsBackend {
 
     fn fullscreen_app(&self) -> FullscreenApp {
         fullscreen_app_now()
+    }
+
+    fn start_recording(
+        &mut self,
+        target: &CaptureTarget,
+        path: &std::path::Path,
+        options: &snapeye_core::recording::RecordOptions,
+    ) -> Result<Box<dyn snapeye_core::recording::Recording>> {
+        {
+            let session = capture::Session::new()?;
+            self.check_exclusive(&session, Some(target))?;
+        }
+        record::start(target, path, options, self.hdr)
     }
 
     fn set_hdr_handling(&mut self, handling: HdrHandling) {
