@@ -29,6 +29,15 @@ impl WindowsBackend {
     }
 }
 
+/// True if every pixel is black: a frame that carries nothing to show.
+fn is_black(f: &Frame) -> bool {
+    f.data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
+}
+
 /// Windows' own answer to "is an exclusive Direct3D fullscreen app running?".
 fn fullscreen_app_now() -> FullscreenApp {
     use windows::Win32::UI::Shell::{
@@ -44,16 +53,23 @@ fn fullscreen_app_now() -> FullscreenApp {
 }
 
 impl WindowsBackend {
-    /// Refuse, with an explanation, a capture that would only show what is behind
-    /// an exclusive-fullscreen game (the wallpaper) or a black frame.
-    fn check_exclusive(&self, target: Option<&CaptureTarget>) -> Result<()> {
+    /// If Windows says an exclusive-fullscreen game is running, find out whether it can
+    /// actually be seen. Some "exclusive" games are composed by Windows (fullscreen
+    /// optimisations) and capture fine; true exclusive ones give a black window and a
+    /// desktop with the game missing. Probe the game's own window, and only refuse (with an
+    /// explanation) when that comes back unreadable.
+    fn check_exclusive(
+        &self,
+        session: &capture::Session,
+        target: Option<&CaptureTarget>,
+    ) -> Result<()> {
         if fullscreen_app_now() != FullscreenApp::Exclusive {
             return Ok(());
         }
         let Some((id, rect)) = windows_list::foreground() else {
             return Ok(());
         };
-        let blocked = match target {
+        let affected = match target {
             Some(CaptureTarget::Window { id: wanted }) => *wanted == id,
             Some(CaptureTarget::Screen { monitor: Some(i) }) => monitors::list()
                 .iter()
@@ -62,10 +78,12 @@ impl WindowsBackend {
             // Every display, or the picker (which freezes every display).
             Some(CaptureTarget::Screen { monitor: None }) | None => true,
         };
-        if blocked {
-            Err(Error::ExclusiveFullscreen)
-        } else {
-            Ok(())
+        if !affected {
+            return Ok(());
+        }
+        match session.grab_window(id, None) {
+            Ok(f) if !is_black(&f) => Ok(()),
+            _ => Err(Error::ExclusiveFullscreen),
         }
     }
 
@@ -128,8 +146,8 @@ impl CaptureBackend for WindowsBackend {
     }
 
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame> {
-        self.check_exclusive(Some(target))?;
         let session = capture::Session::new()?;
+        self.check_exclusive(&session, Some(target))?;
         match target {
             CaptureTarget::Window { id } => {
                 // The window's colours come from whichever display it mostly sits on.
@@ -180,8 +198,8 @@ impl CaptureBackend for WindowsBackend {
     }
 
     fn pick(&mut self, mode: PickMode) -> Result<PickOutcome> {
-        self.check_exclusive(None)?;
         let session = capture::Session::new()?;
+        self.check_exclusive(&session, None)?;
         let all = monitors::list();
         // Freeze every display first, so the picker can't appear in what it picks from.
         let mut frozen = Vec::new();

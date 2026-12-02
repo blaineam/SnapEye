@@ -53,9 +53,9 @@ try {
         return ((Near $bg $mag 6) -and (Near $px[0] @($want[0], $want[0], $want[0]) 8) -and (Near $px[1] @($want[1], $want[1], $want[1]) 8) -and (Near $px[2] @($want[2], $want[2], $want[2]) 8))
     }
 
-    if ($exclusive) {
-        # True exclusive fullscreen: no screenshot tool can see it without hooking the game. SnapEye
-        # must say so (and not return a picture of the wallpaper or a black frame).
+    if ($exclusive -and $Mode -eq 'exclusive') {
+        # True exclusive fullscreen (flip-model swap chain): no screenshot tool can see it without
+        # hooking the game. SnapEye must say so, not return a picture of the wallpaper or black.
         $shot = "$OutDir/game-$tag-display.png"
         $said = (& $snapeye shot --display $primary.Index -o $shot 2>&1 | Out-String)
         Check (($LASTEXITCODE -ne 0) -and ($said -match 'exclusive fullscreen')) "exclusive fullscreen is refused with an explanation ($Mode)" "exclusive fullscreen was not refused clearly ($Mode): $said"
@@ -65,6 +65,18 @@ try {
         if ($id) {
             $said = (& $snapeye shot --window $id -o "$OutDir/game-$tag-window.png" 2>&1 | Out-String)
             Check (($LASTEXITCODE -ne 0) -and ($said -match 'exclusive fullscreen')) "the game's window is refused with an explanation too" "window capture of an exclusive game was not refused: $said"
+        }
+    } elseif ($exclusive) {
+        # Windows reports exclusive, but fullscreen optimisations may still compose the game. Either
+        # outcome is acceptable, a wrong picture is not.
+        $shot = "$OutDir/game-$tag-display.png"
+        Remove-Item $shot -ErrorAction SilentlyContinue
+        $said = (& $snapeye shot --display $primary.Index -o $shot 2>&1 | Out-String)
+        if ($LASTEXITCODE -ne 0) {
+            Check ($said -match 'exclusive fullscreen') "reported as exclusive and refused with an explanation ($Mode)" "refused without the explanation ($Mode): $said"
+        } else {
+            $img = [System.Drawing.Bitmap]::new((Resolve-Path $shot).Path); $w = $img.Width; $h = $img.Height; $img.Dispose()
+            Check (Sample $shot $w $h 'display capture') "reported as exclusive but composed by Windows, and captured exactly ($Mode)" "reported as exclusive and returned a WRONG picture ($Mode)"
         }
     } else {
         # Everything else (borderless, and legacy modes Windows composes) must be captured exactly.
