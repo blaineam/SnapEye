@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Windows release workflow: push a `windows-vX.Y.Z` tag for x64 and ARM64 portable zips with
+  checksums on a GitHub release, plus an unsigned MSIX bundle for the Microsoft Store (see
+  `design/RELEASING.md`). The zip is portable: settings stay beside the program.
 - Phone remote (`snapeye-remote`): switch it on in Settings, scan the code with a phone, and a
   page opens with buttons to take a screenshot and start or stop a recording. Off by default; a
   random secret in the link (kept in a cookie after the first visit), a safety header on every
