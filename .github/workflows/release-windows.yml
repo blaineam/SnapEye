@@ -1,0 +1,137 @@
+name: Release (Windows)
+# Builds SnapEye for Windows x64 and ARM64, and packages each as a portable zip and an unsigned MSIX
+# for the Microsoft Store. Push a tag named windows-vX.Y.Z (matching the version in Cargo.toml) to
+# publish a GitHub release; "Run workflow" does everything except publish, as a dry run.
+on:
+  push:
+    tags: ['windows-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    name: build ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: The tag matches the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"').Matches[0].Groups[1].Value
+          if ($env:TAG -ne "windows-v$v") { throw "tag $env:TAG does not match Cargo.toml version $v" }
+      - name: Test (x64 only; ARM64 cannot run here)
+        if: matrix.arch == 'x64'
+        run: cargo test --locked --workspace
+      - name: Build
+        run: cargo build --release --locked -p snapeye-app -p snapeye-cli --target ${{ matrix.target }}
+      - name: Package (portable zip and MSIX)
+        shell: pwsh
+        env:
+          SNAPEYE_MSIX_IDENTITY_NAME: ${{ vars.SNAPEYE_MSIX_IDENTITY_NAME }}
+          SNAPEYE_MSIX_PUBLISHER: ${{ vars.SNAPEYE_MSIX_PUBLISHER }}
+          SNAPEYE_MSIX_PUBLISHER_DISPLAY: ${{ vars.SNAPEYE_MSIX_PUBLISHER_DISPLAY }}
+        run: ./scripts/package-windows.ps1 -Arch ${{ matrix.arch }} -OutDir dist
+      - name: Check the portable zip runs
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $z = Get-ChildItem dist/*-x64.zip | Select-Object -First 1
+          Expand-Archive $z.FullName -DestinationPath unzipped
+          foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe', 'LICENSE', 'README.txt', 'portable.txt') { if (-not (Test-Path "unzipped/$f")) { throw "the zip is missing $f" } }
+          & unzipped/snapeye-cli.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'the command-line tool did not run' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*
+          retention-days: 30
+
+  bundle:
+    name: Store bundle and checksums
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+          merge-multiple: true
+      - name: Bundle the two MSIX files and write checksums
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object { [version]($_.FullName -replace '.*\\bin\\([\d.]+)\\.*', '$1') } | Select-Object -Last 1
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force -Path bundle-in, out | Out-Null
+          Copy-Item parts/*.msix bundle-in
+          & $makeappx.FullName bundle /d bundle-in /p "out/SnapEye-$v-windows.msixbundle" /bv "$v.0" /o
+          if ($LASTEXITCODE -ne 0) { throw 'makeappx bundle failed' }
+          Copy-Item parts/*.zip out
+          Push-Location out
+          Get-ChildItem -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content SHA256SUMS -Encoding ascii
+          Get-Content SHA256SUMS
+          Pop-Location
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: out/*
+          retention-days: 30
+
+  publish:
+    name: Publish the GitHub release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          # The unsigned MSIX files are for the Microsoft Store (which signs them), not for installing
+          # by hand, so they are not attached to the public release.
+          rm -f out/*.msixbundle out/*.msix
+          (cd out && sha256sum ./*.zip > SHA256SUMS && cat SHA256SUMS)
+          cat > notes.md <<'NOTES'
+          ## SnapEye for Windows
+
+          **Portable:** download the zip for your PC (x64 for most; ARM64 for Snapdragon and other
+          ARM PCs), unzip it anywhere and run `SnapEye.exe`. Run `SnapEye.exe --install` to install it
+          for your user (no administrator prompt). Settings stay in the `SnapEyeData` folder beside the
+          program until you install it.
+
+          **Microsoft Store:** the free Store version is the same program.
+
+          Check the download against `SHA256SUMS`. Source and licence (AGPL-3.0-or-later) are in the repository.
+          NOTES
+          gh release create "$TAG" out/* --repo "$REPO" --title "SnapEye ${TAG#windows-v} for Windows" --notes-file notes.md --verify-tag

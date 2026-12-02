@@ -117,11 +117,13 @@ pub fn run() {
         }
         return;
     }
-    if has("--portable") {
-        if let Some(dir) = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(Path::to_path_buf))
-        {
+    // Portable: asked for with --portable, or a file named portable.txt sits next to the program
+    // (the downloadable zip ships one). Settings then live beside the program, not in the profile.
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        if has("--portable") || dir.join("portable.txt").exists() {
             std::env::set_var("SNAPEYE_DATA_DIR", dir.join("SnapEyeData"));
         }
     }
