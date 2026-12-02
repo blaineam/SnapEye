@@ -1,7 +1,7 @@
 //! Types for screen recording. A backend turns a [`CaptureTarget`] into a video
 //! file and hands back a [`Recording`] to stop it.
 
-use crate::{Error, Result};
+use crate::{camera::WebcamOptions, Error, Result};
 use std::{path::PathBuf, time::Duration};
 
 #[derive(Debug, Clone)]
@@ -26,6 +26,8 @@ pub struct RecordOptions {
     /// Move the sound later (positive) or earlier (negative) against the picture, in
     /// milliseconds, for setups where the screen reaches the capture later than the sound does.
     pub audio_offset_ms: i32,
+    /// Overlay a webcam picture in a corner, and optionally keep its full-resolution file.
+    pub webcam: Option<WebcamOptions>,
 }
 
 impl Default for RecordOptions {
@@ -40,6 +42,7 @@ impl Default for RecordOptions {
             separate_tracks: false,
             audio_optional: false,
             audio_offset_ms: 0,
+            webcam: None,
         }
     }
 }
@@ -88,6 +91,12 @@ pub struct RecordingSummary {
     pub audio_silence_ms: u64,
     /// Things that didn't go as asked but didn't stop the recording, for example a missing microphone.
     pub warnings: Vec<String>,
+    /// The camera used, with its picture size, if a webcam was recorded.
+    pub webcam: Option<String>,
+    /// The separate full-resolution webcam file, if one was asked for.
+    pub webcam_file: Option<PathBuf>,
+    /// Camera frames that couldn't be written to the separate file in time.
+    pub webcam_frames_dropped: u64,
 }
 
 /// A recording in progress.

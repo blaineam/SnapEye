@@ -133,6 +133,11 @@ pub trait CaptureBackend: Send {
         ))
     }
 
+    /// Cameras that can be used for the webcam overlay.
+    fn cameras(&self) -> Vec<crate::camera::CameraInfo> {
+        Vec::new()
+    }
+
     /// Whether a full-screen application is running, and if so which kind.
     fn fullscreen_app(&self) -> FullscreenApp {
         FullscreenApp::None

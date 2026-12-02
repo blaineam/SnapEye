@@ -7,16 +7,18 @@
 
 use super::{
     audio::{self, Kind, Source, Track},
+    camera::{self, FileWriter},
     monitors, windows_list,
 };
 use snapeye_core::{
+    camera::{overlay_rect, scale_bgra},
     recording::{auto_bitrate_kbps, even, RecordOptions, Recording, RecordingSummary},
     CaptureTarget, Error, HdrHandling, Rect, Result,
 };
 use std::{
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering},
         mpsc, Arc, Mutex,
     },
     thread::JoinHandle,
@@ -357,6 +359,58 @@ fn create_writer(
     }
 }
 
+/// The camera picture, shrunk and drawn into each recorded frame.
+struct Overlay {
+    latest: Arc<camera::Latest>,
+    rect: Rect,
+    mirror: bool,
+    last_seq: u64,
+    scaled: Vec<u8>,
+}
+
+impl Overlay {
+    /// Draw the newest camera picture into `target` (a recording texture).
+    fn draw(&mut self, ctx: &ID3D11DeviceContext, target: &ID3D11Texture2D) {
+        let seq = self.latest.seq();
+        if seq != self.last_seq {
+            if let Some(f) = self.latest.get() {
+                self.scaled = scale_bgra(
+                    &f.bgra,
+                    f.width,
+                    f.height,
+                    self.rect.width,
+                    self.rect.height,
+                    self.mirror,
+                );
+                self.last_seq = seq;
+            }
+        }
+        if self.scaled.is_empty() {
+            return;
+        }
+        let r = self.rect;
+        let region = D3D11_BOX {
+            left: r.x as u32,
+            top: r.y as u32,
+            front: 0,
+            right: r.x as u32 + r.width,
+            bottom: r.y as u32 + r.height,
+            back: 1,
+        };
+        // SAFETY: `scaled` holds exactly width x height BGRA pixels, matching the region.
+        unsafe {
+            ctx.UpdateSubresource(
+                target,
+                0,
+                Some(&region),
+                self.scaled.as_ptr().cast(),
+                r.width * 4,
+                0,
+            );
+        }
+    }
+}
+
 pub struct WinRecording {
     stop: Arc<AtomicBool>,
     frames: Arc<AtomicU64>,
@@ -547,6 +601,34 @@ fn record(
     };
     let writer: SharedWriter = Arc::new(Mutex::new(Shared(writer)));
 
+    // The webcam, if asked for: open it now so a missing camera fails before recording starts.
+    let webcam_start = Arc::new(AtomicI64::new(i64::MAX));
+    let mut webcam: Option<(camera::Camera, Overlay, Option<FileWriter>, String)> = None;
+    if let Some(wc) = &options.webcam {
+        let (tx, rx) = FileWriter::channel();
+        let cam = camera::open(&wc.camera, wc.separate_file.is_some().then_some(tx))?;
+        let rect = overlay_rect(w, h, cam.width, cam.height, wc.corner, wc.size_fraction);
+        let file = wc.separate_file.as_ref().map(|path| {
+            FileWriter::start(
+                path,
+                cam.width,
+                cam.height,
+                cam.fps,
+                webcam_start.clone(),
+                rx,
+            )
+        });
+        let label = format!("{} ({}x{})", cam.name, cam.width, cam.height);
+        let overlay = Overlay {
+            latest: cam.latest.clone(),
+            rect,
+            mirror: wc.mirror,
+            last_seq: 0,
+            scaled: Vec::new(),
+        };
+        webcam = Some((cam, overlay, file, label));
+    }
+
     // The latest frame the capture delivered, in a texture of the source's size.
     let (sw, sh) = setup.source;
     let latest = Shared(texture(&device, sw, sh)?);
@@ -652,6 +734,7 @@ fn record(
     let tick_100ns = 10_000_000i64 / i64::from(options.fps);
     let start = Instant::now();
     let start_100ns = audio::now_100ns();
+    webcam_start.store(start_100ns, Ordering::SeqCst);
     let track_plan: Vec<Track> = match (kinds.len(), tracks_wanted) {
         (0, _) => Vec::new(),
         (2, 2) => vec![Track::Single(0), Track::Single(1)],
@@ -732,6 +815,9 @@ fn record(
             let _g = copy_lock.lock();
             // SAFETY: both textures belong to the multithread-protected device.
             unsafe { context.CopySubresourceRegion(target, 0, 0, 0, 0, &latest.0, 0, Some(&crop)) };
+            if let Some((_, overlay, _, _)) = webcam.as_mut() {
+                overlay.draw(&context, target);
+            }
         }
         // SAFETY: the texture is a valid DXGI surface; the sample wraps it without copying.
         let wrote = unsafe {
@@ -762,6 +848,33 @@ fn record(
         n += 1;
     }
 
+    // Stop the camera, then let its own file finish (it ends when the camera stops sending).
+    let (webcam_label, webcam_file, webcam_dropped) = match webcam.take() {
+        Some((cam, _, file, label)) => {
+            cam.stop();
+            let (path, dropped) = match file {
+                Some(f) => {
+                    let r = f.finish();
+                    (
+                        options
+                            .webcam
+                            .as_ref()
+                            .and_then(|w| w.separate_file.clone()),
+                        match r {
+                            Ok((_, d)) => d,
+                            Err(e) => {
+                                warnings.push(format!("webcam file: {e}"));
+                                0
+                            }
+                        },
+                    )
+                }
+                None => (None, 0),
+            };
+            (Some(label), path, dropped)
+        }
+        None => (None, None, 0),
+    };
     // Stop audio first: it must not write after the file is finished.
     let silence_ms = engine.map_or(0, |e| {
         let ms = e.silence_ms.clone();
@@ -800,6 +913,9 @@ fn record(
         audio_tracks: track_names,
         audio_silence_ms: silence_ms,
         warnings,
+        webcam: webcam_label,
+        webcam_file,
+        webcam_frames_dropped: webcam_dropped,
     })
 }
 

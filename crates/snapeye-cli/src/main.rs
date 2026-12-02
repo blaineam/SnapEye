@@ -32,6 +32,8 @@ enum Command {
     Shot(ShotArgs),
     /// Record the screen, a window or an area to an MP4 video.
     Record(RecordArgs),
+    /// List the webcams this computer has.
+    Cameras,
     /// Show the on-screen picker and print what was chosen (drag a region, or Space then click a window).
     Pick(PickArgs),
     /// Run in the background and take screenshots from the global hotkeys.
@@ -69,6 +71,23 @@ struct RecordArgs {
     /// Default: everything you hear, skipped with a warning if there is no sound device.
     #[arg(long, value_enum)]
     audio: Option<AudioKind>,
+    /// Overlay a webcam in a corner: `default`, a camera's name (see `snapeye cameras`), or
+    /// `test` for a built-in test pattern.
+    #[arg(long)]
+    webcam: Option<String>,
+    /// Which corner the webcam sits in.
+    #[arg(long, value_enum, default_value = "br")]
+    webcam_corner: CornerArg,
+    /// Webcam overlay width as a fraction of the video width (0.05 to 0.5).
+    #[arg(long, default_value_t = 0.2)]
+    webcam_size: f32,
+    /// Flip the webcam overlay left to right, like a mirror.
+    #[arg(long)]
+    webcam_mirror: bool,
+    /// Also save the camera's own full-resolution video. Optionally give the file name; by
+    /// default it goes next to the recording, ending in -webcam.mp4.
+    #[arg(long, num_args = 0..=1, default_missing_value = "")]
+    webcam_file: Option<String>,
     /// Shift the sound against the picture, in milliseconds (positive = later).
     #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
     audio_offset_ms: i32,
@@ -141,6 +160,14 @@ struct ShotArgs {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum CornerArg {
+    Tl,
+    Tr,
+    Bl,
+    Br,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
 enum AudioKind {
     None,
     System,
@@ -174,6 +201,7 @@ fn main() -> ExitCode {
         Command::List => list(),
         Command::Shot(a) => shot(a),
         Command::Record(a) => record(a),
+        Command::Cameras => cameras(),
         Command::Pick(a) => pick(a),
         Command::Daemon => daemon(),
         Command::Selftest(a) => run_selftest(a),
@@ -373,7 +401,42 @@ fn finish_shared(shared: &SharedRecording) {
     }
 }
 
+fn cameras() -> Res {
+    let backend = snapeye_platform::default_backend();
+    let list = backend.cameras();
+    if list.is_empty() {
+        println!("no cameras found (use `--webcam test` to try the overlay with a built-in test pattern)");
+    }
+    for c in list {
+        println!("{}", c.name);
+    }
+    Ok(())
+}
+
+/// `<recording>-webcam.mp4` next to `<recording>.mp4`.
+fn webcam_path_for(recording: &std::path::Path) -> PathBuf {
+    let stem = recording
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    recording.with_file_name(format!("{stem}-webcam.mp4"))
+}
+
 fn print_summary(s: &snapeye_core::recording::RecordingSummary) {
+    if let Some(w) = &s.webcam {
+        println!("webcam: {w}");
+    }
+    if let Some(p) = &s.webcam_file {
+        println!(
+            "webcam file: {}{}",
+            p.display(),
+            if s.webcam_frames_dropped > 0 {
+                format!(" ({} frames dropped)", s.webcam_frames_dropped)
+            } else {
+                String::new()
+            }
+        );
+    }
     println!(
         "recorded {:.1}s, {} frames ({} skipped), {}x{} at {} fps, {}",
         s.duration.as_secs_f64(),
@@ -444,6 +507,27 @@ fn record(a: RecordArgs) -> Res {
         audio_optional: a.audio.is_none(),
         separate_tracks: a.separate_tracks,
         audio_offset_ms: a.audio_offset_ms,
+        webcam: a
+            .webcam
+            .as_deref()
+            .map(|name| snapeye_core::camera::WebcamOptions {
+                camera: snapeye_core::camera::CameraChoice::parse(name),
+                corner: match a.webcam_corner {
+                    CornerArg::Tl => snapeye_core::settings::Corner::TopLeft,
+                    CornerArg::Tr => snapeye_core::settings::Corner::TopRight,
+                    CornerArg::Bl => snapeye_core::settings::Corner::BottomLeft,
+                    CornerArg::Br => snapeye_core::settings::Corner::BottomRight,
+                },
+                size_fraction: a.webcam_size,
+                mirror: a.webcam_mirror,
+                separate_file: a.webcam_file.as_ref().map(|f| {
+                    if f.is_empty() {
+                        webcam_path_for(&path)
+                    } else {
+                        PathBuf::from(f)
+                    }
+                }),
+            }),
         ..Default::default()
     };
     let recording = backend.start_recording(&target, &path, &options)?;

@@ -2,6 +2,7 @@
 //! displays and windows, `RegisterHotKey` for global shortcuts.
 
 mod audio;
+mod camera;
 mod capture;
 pub mod hotkeys;
 pub mod interrupt;
@@ -243,6 +244,10 @@ impl CaptureBackend for WindowsBackend {
             self.check_exclusive(&session, Some(target))?;
         }
         record::start(target, path, options, self.hdr)
+    }
+
+    fn cameras(&self) -> Vec<snapeye_core::camera::CameraInfo> {
+        camera::list()
     }
 
     fn set_hdr_handling(&mut self, handling: HdrHandling) {

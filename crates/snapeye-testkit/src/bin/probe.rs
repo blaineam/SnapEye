@@ -1,6 +1,7 @@
 //! Checks a recorded MP4 by decoding it with Media Foundation.
 //!
 //!   probe FILE [--fps N] [--seconds S] [--size WxH] [--motion]
+//!             [--overlay X,Y,W,H] [--block-motion]
 //!             [--audio-streams N] [--tone HZ [--tone-stream K]] [--silent-stream K] [--sync]
 //!
 //! Verifies the file opens, the picture is the expected size, the number of frames and their
@@ -130,8 +131,10 @@ mod win {
         let cur = unsafe { reader.GetCurrentMediaType(FIRST_VIDEO) }.expect("current type");
         let packed = unsafe { cur.GetUINT64(&MF_MT_FRAME_SIZE) }.unwrap_or(0);
         let (w, h) = ((packed >> 32) as u32, packed as u32);
-        let stride = (unsafe { cur.GetUINT32(&MF_MT_DEFAULT_STRIDE) }.unwrap_or(w * 4) as i32)
-            .unsigned_abs() as usize;
+        let raw_stride = unsafe { cur.GetUINT32(&MF_MT_DEFAULT_STRIDE) }.unwrap_or(w * 4) as i32;
+        let stride = raw_stride.unsigned_abs() as usize;
+        // A negative stride means the first row in memory is the bottom of the picture.
+        let bottom_up = raw_stride < 0;
         println!("video: {w}x{h}, row pitch {stride}");
         if let Some((ew, eh)) = want_size {
             r.check(
@@ -143,6 +146,12 @@ mod win {
 
         let (mut stamps, mut bars) = (Vec::<i64>::new(), Vec::<f64>::new());
         let mut means = Vec::<f64>::new();
+        let mut bar_samples: Vec<[[u8; 3]; 7]> = Vec::new();
+        let overlay: Option<(u32, u32, u32, u32)> = arg("--overlay").and_then(|s| {
+            let v: Vec<u32> = s.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+            (v.len() == 4).then(|| (v[0], v[1], v[2], v[3]))
+        });
+        let block_motion = std::env::args().any(|a| a == "--block-motion");
         let mut distinct = std::collections::HashSet::<u64>::new();
         loop {
             let (mut flags, mut ts) = (0u32, 0i64);
@@ -184,12 +193,28 @@ mod win {
             means.push(
                 sampled.iter().map(|b| f64::from(*b)).sum::<f64>() / sampled.len().max(1) as f64,
             );
-            if motion {
+            // Row `y` of the picture, whichever way up the decoder stored it.
+            let row_at = |y: usize| -> &[u8] {
+                let by = if bottom_up { h as usize - 1 - y } else { y };
+                &data[(by * stride).min(data.len())..((by + 1) * stride).min(data.len())]
+            };
+            if motion || block_motion {
+                // The white bar (or, for the webcam file, the white block in its bottom rows):
+                // where is its centre this frame?
+                let (y0, y1) = if block_motion {
+                    (h as usize * 3 / 4, h as usize * 19 / 20)
+                } else {
+                    (0, h as usize)
+                };
                 let (mut sum, mut n) = (0u64, 0u64);
-                for y in (0..h as usize).step_by(8) {
-                    let row =
-                        &data[(y * stride).min(data.len())..((y + 1) * stride).min(data.len())];
-                    for (x, px) in row.as_chunks::<4>().0.iter().take(w as usize).enumerate() {
+                for y in (y0..y1).step_by(4) {
+                    for (x, px) in row_at(y)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .take(w as usize)
+                        .enumerate()
+                    {
                         if px[0] > 200 && px[1] > 200 && px[2] > 200 {
                             sum += x as u64;
                             n += 1;
@@ -197,6 +222,19 @@ mod win {
                     }
                 }
                 bars.push(if n > 0 { sum as f64 / n as f64 } else { -1.0 });
+            }
+            if let Some((ox, oy, ow, oh)) = overlay {
+                // The middle of each of the seven test-pattern bars, a third of the way down the overlay.
+                let y = (oy + oh * 35 / 100) as usize;
+                let mut got = [[0u8; 3]; 7];
+                let row = row_at(y);
+                for (i, g) in got.iter_mut().enumerate() {
+                    let x = (ox + (ow * (2 * i as u32 + 1)) / 14) as usize;
+                    if let Some(px) = row.get(x * 4..x * 4 + 4) {
+                        *g = [px[2], px[1], px[0]];
+                    }
+                }
+                bar_samples.push(got);
             }
             let _ = unsafe { buf.Unlock() };
         }
@@ -304,6 +342,51 @@ mod win {
             );
         }
 
+        if overlay.is_some() {
+            use snapeye_core::camera::pattern_bar;
+            let mirrored = std::env::args().any(|a| a == "--overlay-mirrored");
+            let frames = bar_samples.len().max(1) as f64;
+            let mut worst = 0.0f64;
+            for i in 0..7 {
+                let want = pattern_bar(if mirrored { 6 - i } else { i });
+                let mean: Vec<f64> = (0..3)
+                    .map(|c| bar_samples.iter().map(|s| f64::from(s[i][c])).sum::<f64>() / frames)
+                    .collect();
+                let off = (0..3)
+                    .map(|c| (mean[c] - f64::from(want[c])).abs())
+                    .fold(0.0, f64::max);
+                worst = worst.max(off);
+                println!(
+                    "    overlay bar {i}: got {:.0},{:.0},{:.0}, wanted {},{},{} (off by {off:.0})",
+                    mean[0], mean[1], mean[2], want[0], want[1], want[2]
+                );
+            }
+            r.check(worst <= 45.0, format!("the webcam overlay shows the test pattern's seven colour bars where expected (worst colour off by {worst:.0})"), format!("the webcam overlay's colours are wrong (worst off by {worst:.0}): wrong place, or not drawn"));
+        }
+        if block_motion {
+            let seen: Vec<f64> = bars.iter().cloned().filter(|b| *b >= 0.0).collect();
+            let sweep = f64::from(w) * 0.88;
+            let travelled: f64 = seen
+                .windows(2)
+                .map(|p| (p[1] - p[0]).rem_euclid(sweep))
+                .sum();
+            let secs = if n >= 2 {
+                (stamps[n - 1] - stamps[0]) as f64 / 1e7
+            } else {
+                0.0
+            };
+            // The test pattern's block moves 6 px per camera frame at 30 frames a second: 180 px/s.
+            let expect = 180.0 * secs;
+            r.check(
+                seen.len() >= n.saturating_sub(n / 10).max(2),
+                format!(
+                    "the moving block is visible in {} of {n} frames",
+                    seen.len()
+                ),
+                format!("the block was found in only {} of {n} frames", seen.len()),
+            );
+            r.check((travelled - expect).abs() <= expect * 0.25 + 40.0, format!("the block travelled {travelled:.0} px in {secs:.1}s (about 180 px/s): the camera file runs at the camera's own pace"), format!("the block travelled {travelled:.0} px in {secs:.1}s, expected about {expect:.0}"));
+        }
         // ---- audio
         let want_streams: Option<usize> = arg("--audio-streams").and_then(|s| s.parse().ok());
         let tone: Option<f64> = arg("--tone").and_then(|s| s.parse().ok());

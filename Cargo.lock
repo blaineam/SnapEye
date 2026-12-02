@@ -724,6 +724,7 @@ dependencies = [
 name = "snapeye-testkit"
 version = "0.1.0"
 dependencies = [
+ "snapeye-core",
  "snapeye-platform",
  "windows",
 ]

@@ -3,6 +3,7 @@
 
 pub mod audio;
 pub mod backend;
+pub mod camera;
 pub mod frame_ops;
 pub mod hdr;
 pub mod hotkey;
