@@ -8,8 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Windows screenshot backend (0.2, in progress): screen, window and region capture
   through Windows.Graphics.Capture, per-display and multi-monitor stitching (including
   displays left of or above the primary), global hotkeys through `RegisterHotKey`.
-  Verified on a hosted Windows 11 runner (full screen, region, window, JPEG, clipboard);
-  not yet on physical multi-monitor or scaled-display hardware.
+  Verified in CI on a Windows desktop: full screen, region, window, JPEG, clipboard, display
+  scaling at 100/150/175 percent, two displays with the second left of, above, or offset from
+  the primary (negative coordinates), and the global hotkeys pressed with real key events.
+- `snapeye selftest`: checks capture sizes equal display sizes in physical pixels, that the
+  stitched desktop agrees with each display alone, regions across display seams and off a
+  display's edge, and the active window. Optional `--expect-*` flags prove the scenario.
+- CI scripts (`scripts/ci/`) that change resolution and scale, add a virtual display (driver
+  and installer pinned by SHA-256), place it, and press hotkeys.
 - `snapeye-output` crate: PNG, JPEG and WebP encoding, Desktop/folder saving with
   Apple-style names that never overwrite, and clipboard copy.
 - CLI: `snapeye list`, `snapeye shot` (display, window, region; Desktop, folder,
