@@ -373,7 +373,16 @@ mod tests {
         let (r, _, _) = start();
         let port = r.port();
         drop(r);
-        assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+        // The listening socket closes a moment after the server thread ends on some systems.
+        let mut closed = false;
+        for _ in 0..40 {
+            if TcpStream::connect(("127.0.0.1", port)).is_err() {
+                closed = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(closed, "the port was still open two seconds after stopping");
     }
 
     #[test]

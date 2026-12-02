@@ -48,4 +48,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   CodeQL (Rust and workflows), cargo-deny, dependency review, OpenSSF
   Scorecard, zizmor, secret scanning with push protection, private
   vulnerability reporting, `SECURITY.md`.
-- CI on Windows, Linux x64 and arm64, macOS, plus an MSRV (1.88) check.
+- CI on Windows, Linux x64 and arm64, macOS, plus an MSRV (1.92, the Tauri app needs it) check.
