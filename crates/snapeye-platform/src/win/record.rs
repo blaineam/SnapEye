@@ -344,6 +344,10 @@ fn create_writer(
             audio_streams.push(s);
         }
         writer.BeginWriting().map_err(be)?;
+        // Measured on Windows: the MP4 writer lists audio tracks in the reverse of the order the
+        // streams were added, so a player's first audio track would be the second source. Hand
+        // the streams out in reverse so track 0 in the file is the first source (system sound).
+        audio_streams.reverse();
         Ok(Writer {
             writer,
             stream,
