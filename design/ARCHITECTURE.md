@@ -180,7 +180,26 @@ same wire formats natively, so a native client, a browser and the Windows app in
   both work with any host.
 - The Windows app (Tauri) keeps a web UI because it is a desktop shell; the phones do not.
 
-## Web first: as much as possible runs in a browser
+## Native first, web second (owner decision, 2026-12-02)
+
+Everything is a native app except the web browser itself. SnapEye's products are the native apps
+(Windows, macOS, Linux, iOS, Android), each with a native user interface over the shared Rust core.
+The browser is a second client: it reaches any device that has no app, and does whatever a browser
+is allowed to do, but it is never where features start and it is not the reference design.
+
+Consequences:
+- A feature is designed and built native first. The web client follows where the browser can do it.
+- The web client is a real app shell (installable, offline, full window), not a web page, but it
+  stays a thin client of the same interface.
+- Native UI per platform: SwiftUI (Apple), Jetpack Compose (Android), and a native desktop UI for
+  Windows and Linux. The current Windows tray app uses Tauri, which draws its windows with a web view;
+  that is interim and to be replaced by native windows (decision pending: see ROADMAP).
+- Feature priority follows this order: Windows native, then Apple and Android native, then Linux
+  native, with the web client filling in beside each.
+
+The table below is what the browser client can do; the native apps do all of it and more.
+
+## What the browser client can do
 
 Decision (owner, 2026-12-02): wherever a browser can do a job, it should, so that SnapEye (quick
 mode and Studio) works from a web page with nothing to install, and so that phones and tablets

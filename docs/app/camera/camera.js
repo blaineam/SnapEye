@@ -4,7 +4,7 @@ import { friendlyError } from "../lib.js";
 const $ = (id) => document.getElementById(id);
 const say = (m, phase) => {
   $("note").textContent = m;
-  if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", review: "Waiting for the computer", connected: "Connected", unsupported: "Unavailable" }[phase]; }
+  if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", review: "Waiting", connected: "Connected", unsupported: "Unavailable" }[phase]; }
 };
 const offerCode = decodeURIComponent((location.hash.match(/[#&]o=([^&]+)/) || [])[1] || "");
 

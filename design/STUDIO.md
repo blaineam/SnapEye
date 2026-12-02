@@ -99,9 +99,9 @@ New crates beside the existing ones, so the capture app and Studio share what th
   created on demand. One binary, one process; the `studio-*` crates are linked in but idle until
   the mode is opened.
 
-## Web first
+## The browser is a second client
 
-As much of Studio as a browser allows should run in a browser tab: scenes, switching, titles,
+Studio is a native app first. The browser follows, and can run as much of Studio as it allows in a tab: scenes, switching, titles,
 transitions, keys, the mixer (Web Audio), recording, the rundown and the auto-director logic (the
 pure crates compiled to WebAssembly), with cameras from `getUserMedia` and phones joining over
 WebRTC. The installed app adds what a tab cannot: NDI, VST3 plugins, capture cards the browser

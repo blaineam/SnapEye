@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SnapEye phone camera</title>
 <meta name="description" content="Use this phone as a camera and microphone for SnapEye on your computer. The picture goes straight to your computer; nothing is uploaded.">
 <meta name="theme-color" content="#4f46e5">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../app.css">
 <style>
+  .cam-main { flex: 1; min-height: 0; overflow: auto; padding: var(--s4); }
   .cam { max-width: 560px; margin-inline: auto; display: grid; gap: var(--s4); }
   .cam .stage { min-height: 0; padding: var(--s4); gap: var(--s4); }
   #preview { width: 100%; aspect-ratio: 16 / 9; background: #0b0d14; border-radius: var(--r-md); object-fit: cover; }
@@ -27,23 +28,21 @@
   .cam .sub { margin: 4px 0 0; color: var(--muted); }
 </style>
 </head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="../../"><img src="../../assets/icon-512.png" alt="" width="28" height="28"><span>SnapEye</span></a>
-    <ul><li><a href="../">Try it</a></li><li><a href="../../faq/">FAQ</a></li></ul>
-    <a class="btn btn-ghost gh" href="https://github.com/blaineam/SnapEye">GitHub</a>
-  </div>
+<body class="appshell">
+<header class="titlebar">
+  <a class="tb-brand" href="../../" title="SnapEye website"><img src="../../assets/icon-512.png" alt="" width="26" height="26"><span>SnapEye</span></a>
+  <span id="pill" class="pill" data-phase="idle"><i></i><span id="pill-text">Not started</span></span>
+  <span class="grow"></span>
+  <a class="btn2 small quiet" href="../">Open SnapEye</a>
 </header>
 
-<main id="main" class="app">
-  <div class="wrap cam">
+<main id="main" class="cam-main">
+  <div class="cam">
     <header>
       <h1>Use this phone as a camera</h1>
       <p class="sub">The picture and sound go straight to your computer on your network. Nothing is uploaded.</p>
     </header>
-    <div class="bar"><span id="pill" class="pill" data-phase="idle"><i></i><span id="pill-text">Not started</span></span><span id="note" class="note" role="status" aria-live="polite"></span></div>
+    <p id="note" class="note" role="status" aria-live="polite" style="margin:0;min-height:1.4em"></p>
     <div class="stage">
       <video id="preview" autoplay playsinline muted aria-label="What your camera sees"></video>
       <div class="actions">

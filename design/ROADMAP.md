@@ -30,9 +30,10 @@ It is a mode inside SnapEye, not a separate app (quick mode stays the default). 
 phones and tablets first as cameras and remote controls (a no-install web page, then native apps) and
 then an iPad Studio. See [STUDIO.md](STUDIO.md).
 
-## Web first (decision 2026-12-02)
+## Native first, web second (decision 2026-12-02)
 
-Everything a browser can do should run in a browser: capture and recording, the phone camera and
-remote pages, then Studio's lighter workflows. The pure crates build to WebAssembly and are shared
-with the apps. See `ARCHITECTURE.md` (Web first). Next after the Windows release: the browser
-capture and recorder page under `docs/`, and the phone-camera page.
+The native apps are the product; the browser is a second client (see `ARCHITECTURE.md`, Native first).
+Order: the Windows release, then the iOS and Android apps (SwiftUI and Compose over the shared Rust
+core), macOS, Linux, with the web client following each feature where a browser can do it. The
+Windows tray app currently draws its windows with a web view (Tauri); replacing that with native
+windows is the next architectural decision.
