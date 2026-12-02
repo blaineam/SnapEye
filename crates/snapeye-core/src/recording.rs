@@ -20,6 +20,9 @@ pub struct RecordOptions {
     /// With both sources on, keep them on separate audio tracks instead of mixing them.
     /// Falls back to one mixed track if the file format won't take two.
     pub separate_tracks: bool,
+    /// If true, a missing audio device is skipped with a warning instead of failing the
+    /// recording. For audio that is on by default rather than asked for by name.
+    pub audio_optional: bool,
 }
 
 impl Default for RecordOptions {
@@ -32,6 +35,7 @@ impl Default for RecordOptions {
             system_audio: false,
             microphone: false,
             separate_tracks: false,
+            audio_optional: false,
         }
     }
 }
@@ -78,6 +82,8 @@ pub struct RecordingSummary {
     pub audio_tracks: Vec<String>,
     /// Milliseconds of silence added to keep audio on the clock (a quiet loopback sends no packets).
     pub audio_silence_ms: u64,
+    /// Things that didn't go as asked but didn't stop the recording, for example a missing microphone.
+    pub warnings: Vec<String>,
 }
 
 /// A recording in progress.

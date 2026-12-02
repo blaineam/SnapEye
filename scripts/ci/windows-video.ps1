@@ -32,13 +32,13 @@ function Rec([string]$Name, [string[]]$RecordArgs, [string[]]$ProbeArgs) {
 
 $g = Start-Game $true
 try {
-    Rec 'display-30fps' @('--display', '0', '--seconds', '4', '--fps', '30', '--no-cursor') @('--fps', '30', '--seconds', '4', '--size', '1920x1080', '--motion')
-    Rec 'region-720p60-software' @('--region', '100,100,1280,720', '--seconds', '3', '--fps', '60', '--no-cursor', '--software') @('--fps', '60', '--seconds', '3', '--size', '1280x720')
-    Rec 'region-640x360' @('--region', '100,100,640,360', '--seconds', '3', '--fps', '30', '--no-cursor') @('--fps', '30', '--seconds', '3', '--size', '640x360')
-    Rec 'region-odd-size' @('--region', '100,100,641,361', '--seconds', '2', '--fps', '30', '--no-cursor') @('--fps', '30', '--size', '640x360')
+    Rec 'display-30fps' @('--display', '0', '--seconds', '4', '--fps', '30', '--no-cursor', '--audio', 'none') @('--fps', '30', '--seconds', '4', '--size', '1920x1080', '--motion')
+    Rec 'region-720p60-software' @('--region', '100,100,1280,720', '--seconds', '3', '--fps', '60', '--no-cursor', '--software', '--audio', 'none') @('--fps', '60', '--seconds', '3', '--size', '1280x720')
+    Rec 'region-640x360' @('--region', '100,100,640,360', '--seconds', '3', '--fps', '30', '--no-cursor', '--audio', 'none') @('--fps', '30', '--seconds', '3', '--size', '640x360')
+    Rec 'region-odd-size' @('--region', '100,100,641,361', '--seconds', '2', '--fps', '30', '--no-cursor', '--audio', 'none') @('--fps', '30', '--size', '640x360')
     $win = Get-Windows $snapeye | Where-Object { $_.Title -eq 'SnapEye Test Game' } | Select-Object -First 1
     if ($win) {
-        Rec 'window' @('--window', "$($win.Id)", '--seconds', '3', '--fps', '30', '--no-cursor') @('--fps', '30', '--seconds', '3', '--motion')
+        Rec 'window' @('--window', "$($win.Id)", '--seconds', '3', '--fps', '30', '--no-cursor', '--audio', 'none') @('--fps', '30', '--seconds', '3', '--motion')
     } else { Fail 'the test game window is not listed' }
 
     # Start and stop from the global hotkey, as a person would.
@@ -65,7 +65,7 @@ try {
 # A screen that never changes still needs a steady stream of frames.
 $g = Start-Game $false
 try {
-    Rec 'static-screen' @('--display', '0', '--seconds', '3', '--fps', '30', '--no-cursor') @('--fps', '30', '--seconds', '3', '--size', '1920x1080')
+    Rec 'static-screen' @('--display', '0', '--seconds', '3', '--fps', '30', '--no-cursor', '--audio', 'none') @('--fps', '30', '--seconds', '3', '--size', '1920x1080')
 } finally {
     if (-not $g.Process.HasExited) { Stop-Process -Id $g.Process.Id -Force }
 }

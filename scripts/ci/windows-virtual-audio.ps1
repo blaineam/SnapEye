@@ -7,7 +7,7 @@ $downloads = @(
     @{ Name = 'nefcon.zip'; Url = 'https://github.com/nefarius/nefcon/releases/download/v1.14.0/nefcon_v1.14.0.zip';
        Sha = 'A15557DA24A9EFCA203158DE3B43B0EAF982DB231F0194031F1ED428BC13E669' },
     @{ Name = 'audio.zip'; Url = 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualAudioDriver-x86.Driver.Only.zip';
-       Sha = 'AD5C773DEABE850FAF89BAFB4A62DED266FE6069AA07FC6F61C154E7FCB1A825' }
+       Sha = 'AD5C773DEABE850FAC89BAFB4A62DED266FE6069AA07FC6F61C154E7FCB1A825' }
 )
 $work = Join-Path $env:RUNNER_TEMP 'vad'
 New-Item -ItemType Directory -Force -Path $work | Out-Null

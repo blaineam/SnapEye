@@ -494,20 +494,27 @@ fn record(
         .bitrate_kbps
         .unwrap_or_else(|| auto_bitrate_kbps(w, h, options.fps));
     // Audio sources first, so a missing microphone fails the recording before anything is created.
+    let mut warnings: Vec<String> = Vec::new();
     let mut sources: Vec<Source> = Vec::new();
-    if options.system_audio {
-        sources.push(Source::open(Kind::System)?);
+    let mut kinds: Vec<Kind> = Vec::new();
+    for (wanted, kind) in [
+        (options.system_audio, Kind::System),
+        (options.microphone, Kind::Microphone),
+    ] {
+        if !wanted {
+            continue;
+        }
+        match Source::open(kind) {
+            Ok(s) => {
+                sources.push(s);
+                kinds.push(kind);
+            }
+            Err(e) if options.audio_optional => {
+                warnings.push(format!("{} audio skipped: {e}", kind.label()))
+            }
+            Err(e) => return Err(e),
+        }
     }
-    if options.microphone {
-        sources.push(Source::open(Kind::Microphone)?);
-    }
-    let kinds: Vec<Kind> = [
-        options.system_audio.then_some(Kind::System),
-        options.microphone.then_some(Kind::Microphone),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
     let mut tracks_wanted = if kinds.len() == 2 && options.separate_tracks {
         2
     } else {
@@ -785,6 +792,7 @@ fn record(
         },
         audio_tracks: track_names,
         audio_silence_ms: silence_ms,
+        warnings,
     })
 }
 

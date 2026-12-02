@@ -83,9 +83,21 @@ not the product.
   While recording, only a small tray indicator and a stop control show.
 - **A settings window** from the tray icon for everything else: shortcuts,
   folder, format, start at login, webcam, audio devices. It closes to the tray.
-- **Easy to get.** Microsoft Store (one click, auto-updates), a signed installer
-  and `winget install`, Flatpak on Linux, deb/rpm. No shell needed to install,
-  configure or use it, and uninstalling leaves nothing behind.
+- **Easy to get, free.** Distribution follows what Blip, Glint and Enter Space Light do:
+  - *Microsoft Store*: free, one click, auto-updates. An MSIX built in CI with the
+    owner's Partner Center identity (repo variables `SNAPEYE_MSIX_*`), declaring the
+    capabilities it uses (full trust for capture, microphone, webcam). Needs the
+    "SnapEye" name reserved first, the site-wide privacy policy URL, and
+    store-framed screenshots in the nine site languages.
+  - *GitHub Releases* from a `windows-v*` tag: `SnapEye.exe` as both a **portable**
+    app and a **self-installing** one (`--install` copies it to
+    `%LOCALAPPDATA%\Programs\SnapEye`, adds the Start menu entry, Settings > Apps
+    uninstall entry, optional login start and CLI on PATH, all per-user so no
+    administrator prompt; `--uninstall` removes every trace). x64 and ARM64 zips plus
+    `SHA256SUMS.txt`, never marked "Latest" until a full release. CI runs an
+    install/uninstall round trip as a standard user, as Blip's does.
+  - *Linux*: Flatpak (Flathub), deb, rpm, AppImage, AUR. No shell needed to install,
+    configure or use it, and uninstalling leaves nothing behind.
 - **How it's built.** The Tauri shell hosts the same Rust engine the CLI uses;
   the picker overlay already exists natively and the toolbar and thumbnail are
   small always-on-top windows. The daemon the CLI runs today becomes the tray

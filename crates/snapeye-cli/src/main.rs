@@ -66,8 +66,9 @@ struct RecordArgs {
     #[arg(long)]
     no_cursor: bool,
     /// What to record the sound of: everything you hear, your microphone, both, or nothing.
-    #[arg(long, value_enum, default_value = "system")]
-    audio: AudioKind,
+    /// Default: everything you hear, skipped with a warning if there is no sound device.
+    #[arg(long, value_enum)]
+    audio: Option<AudioKind>,
     /// With `--audio both`, keep the two on separate tracks instead of mixing them.
     #[arg(long)]
     separate_tracks: bool,
@@ -380,6 +381,9 @@ fn print_summary(s: &snapeye_core::recording::RecordingSummary) {
         s.fps,
         s.encoder
     );
+    for warning in &s.warnings {
+        eprintln!("snapeye: {warning}");
+    }
     if s.audio_tracks.is_empty() {
         println!("no audio");
     } else {
@@ -428,8 +432,13 @@ fn record(a: RecordArgs) -> Res {
         fps: a.fps,
         show_cursor: !a.no_cursor,
         hardware_encode: !a.software,
-        system_audio: matches!(a.audio, AudioKind::System | AudioKind::Both),
-        microphone: matches!(a.audio, AudioKind::Mic | AudioKind::Both),
+        system_audio: matches!(
+            a.audio.unwrap_or(AudioKind::System),
+            AudioKind::System | AudioKind::Both
+        ),
+        microphone: matches!(a.audio, Some(AudioKind::Mic | AudioKind::Both)),
+        // Only an explicit --audio is strict about the device being there.
+        audio_optional: a.audio.is_none(),
         separate_tracks: a.separate_tracks,
         ..Default::default()
     };
@@ -573,6 +582,7 @@ fn daemon() -> Res {
                                     hardware_encode: settings.video.hardware_encode,
                                     system_audio: settings.video.audio.system_audio,
                                     microphone: settings.video.audio.microphone,
+                                    audio_optional: true,
                                     ..Default::default()
                                 };
                                 backend

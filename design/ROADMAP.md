@@ -12,7 +12,7 @@
 - [ ] 0.7 Game mode: GPU-resident path, perf budget tests, replay buffer
 - [ ] 0.7b **VR eye capture** (SteamVR): pick left or right eye, lens-corrected, still or recording, no OBS; see ARCHITECTURE.md
 - [ ] 0.8 Annotation/markup editor, trim for video
-- [ ] 0.9 Packaging: MSIX + Store listing assets, Flatpak on Flathub, deb/rpm/AppImage/AUR
+- [ ] 0.9 Packaging (free: Store MSIX + GitHub exe/portable like Blip; see ARCHITECTURE.md "Product shape"): MSIX + Store listing assets, Flatpak on Flathub, deb/rpm/AppImage/AUR
 - [ ] 1.0 Microsoft Store release
 - [ ] later macOS backend (ScreenCaptureKit)
 
