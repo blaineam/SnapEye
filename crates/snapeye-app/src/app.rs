@@ -56,6 +56,9 @@ pub struct AppState {
     hotkey_gen: AtomicU64,
     busy: AtomicBool,
     record_item: Mutex<Option<MenuItem<Wry>>>,
+    /// The phone remote while it is switched on, and why it could not start if it could not.
+    remote: Mutex<Option<snapeye_remote::Remote>>,
+    remote_error: Mutex<Option<String>>,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -144,6 +147,8 @@ pub fn run() {
             hotkey_gen: AtomicU64::new(1),
             busy: AtomicBool::new(false),
             record_item: Mutex::new(None),
+            remote: Mutex::new(None),
+            remote_error: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
@@ -154,12 +159,19 @@ pub fn run() {
             get_toast,
             reveal,
             list_cameras,
+            get_remote,
+            new_remote_token,
         ])
         .setup(move |app| {
+            log_line("setup: starting");
             build_tray(app.handle())?;
+            log_line("setup: tray built");
             start_hotkeys(app.handle().clone());
+            apply_remote(app.handle());
             if show_settings {
+                log_line("setup: opening settings");
                 open_settings(app.handle());
+                log_line("setup: settings requested");
             }
             Ok(())
         })
@@ -683,10 +695,17 @@ fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::V
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+fn save_settings(app: AppHandle, mut settings: Settings) -> Result<(), String> {
+    // The settings window never sees or sets the secret, so a stale copy cannot undo a new one.
+    let old = state(&app).settings.lock().unwrap().remote.clone();
+    settings.remote.token = old.token.clone();
     snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
     let login = settings.start_at_login;
+    let remote_changed = (old.enabled, old.port) != (settings.remote.enabled, settings.remote.port);
     *state(&app).settings.lock().unwrap() = settings;
+    if remote_changed {
+        apply_remote(&app);
+    }
     state(&app).hotkey_gen.fetch_add(1, Ordering::SeqCst);
     if let Ok(exe) = std::env::current_exe() {
         // Only an installed copy registers itself to start with Windows.
@@ -760,4 +779,103 @@ fn list_cameras() -> Vec<String> {
         .into_iter()
         .map(|c| c.name)
         .collect()
+}
+
+// ---------------------------------------------------------------- phone remote
+
+/// What the phone page shows and presses.
+struct Bridge(AppHandle);
+
+impl snapeye_remote::Controller for Bridge {
+    fn state(&self) -> serde_json::Value {
+        let elapsed = state(&self.0)
+            .recording
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|a| a.started.elapsed().as_secs());
+        let status = match elapsed {
+            Some(s) => format!("Recording {}:{:02}", s / 60, s % 60),
+            None => "Ready".to_owned(),
+        };
+        serde_json::json!({
+            "title": "SnapEye",
+            "status": status,
+            "live": elapsed.is_some(),
+            "controls": [
+                {"id": "screen", "label": "Take a screenshot", "primary": true},
+                {"id": "record", "label": if elapsed.is_some() { "Stop recording" } else { "Start recording" }, "active": elapsed.is_some()},
+            ],
+        })
+    }
+
+    fn press(&self, id: &str) -> Result<(), String> {
+        match id {
+            "screen" | "record" => {
+                handle_action(&self.0, id);
+                Ok(())
+            }
+            other => Err(format!("there is no button called {other}")),
+        }
+    }
+}
+
+/// Start, restart or stop the phone remote to match the settings.
+fn apply_remote(app: &AppHandle) {
+    let st = state(app);
+    *st.remote.lock().unwrap() = None; // stops the old one and frees its port
+    *st.remote_error.lock().unwrap() = None;
+    let mut settings = st.settings.lock().unwrap().clone();
+    if !settings.remote.enabled {
+        return;
+    }
+    if settings.remote.token.is_empty() {
+        settings.remote.token = snapeye_remote::new_token();
+        if let Err(e) = snapeye_output::save_settings(&settings) {
+            log_line(&format!("could not save the remote's secret: {e}"));
+        }
+        st.settings.lock().unwrap().remote.token = settings.remote.token.clone();
+    }
+    match snapeye_remote::Remote::start(
+        settings.remote.port,
+        &settings.remote.token,
+        std::sync::Arc::new(Bridge(app.clone())),
+    ) {
+        Ok(r) => *st.remote.lock().unwrap() = Some(r),
+        Err(e) => {
+            let msg = format!(
+                "The phone remote couldn't start on port {}: {e}",
+                settings.remote.port
+            );
+            log_line(&msg);
+            *st.remote_error.lock().unwrap() = Some(msg);
+        }
+    }
+}
+
+/// What the settings window shows for the remote: the link to open, and a code to scan.
+#[tauri::command]
+fn get_remote(app: AppHandle) -> serde_json::Value {
+    let st = state(&app);
+    let remote = st.remote.lock().unwrap();
+    let Some(r) = remote.as_ref() else {
+        return serde_json::json!({"running": false, "error": st.remote_error.lock().unwrap().clone()});
+    };
+    let token = st.settings.lock().unwrap().remote.token.clone();
+    let Some(ip) = snapeye_remote::lan_ip() else {
+        return serde_json::json!({"running": true, "error": "This computer isn't on a network a phone can reach."});
+    };
+    let url = snapeye_remote::pairing_url(ip, r.port(), &token);
+    serde_json::json!({"running": true, "url": url, "qr": snapeye_remote::qr_svg(&url)})
+}
+
+/// Make a new secret, so phones paired before can no longer connect.
+#[tauri::command]
+fn new_remote_token(app: AppHandle) -> Result<(), String> {
+    let mut settings = state(&app).settings.lock().unwrap().clone();
+    settings.remote.token = snapeye_remote::new_token();
+    snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
+    *state(&app).settings.lock().unwrap() = settings;
+    apply_remote(&app);
+    Ok(())
 }

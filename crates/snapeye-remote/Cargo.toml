@@ -1,0 +1,17 @@
+[package]
+name = "snapeye-remote"
+description = "SnapEye: a small web remote control served on the local network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tiny_http = "0.12"
+serde_json.workspace = true
+getrandom = "0.3"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+[lints]
+workspace = true

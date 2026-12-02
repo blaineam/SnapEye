@@ -63,6 +63,15 @@ pub struct Hotkeys {
     pub record: Hotkey,
 }
 
+/// The phone remote: a page on the local network that drives the app. Off until turned on.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteSettings {
+    pub enabled: bool,
+    pub port: u16,
+    /// The secret in the pairing link. Made by the app the first time the remote is switched on.
+    pub token: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     /// Start with the computer (the app lives in the tray).
@@ -76,6 +85,7 @@ pub struct Settings {
     pub image_format: ImageFormat,
     pub video: VideoSettings,
     pub hotkeys: Hotkeys,
+    pub remote: RemoteSettings,
 }
 
 impl Default for Settings {
@@ -110,6 +120,11 @@ impl Default for Settings {
                 region: hk("Ctrl+Shift+4"),
                 window: hk("Ctrl+Shift+5"),
                 record: hk("Ctrl+Shift+6"),
+            },
+            remote: RemoteSettings {
+                enabled: false,
+                port: 7878,
+                token: String::new(),
             },
         }
     }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-app"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-remote", "crates/snapeye-app"]
 
 [workspace.package]
 version = "0.1.0"

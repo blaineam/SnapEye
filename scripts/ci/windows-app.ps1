@@ -21,6 +21,21 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
 }
 '@
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text; using System.Collections.Generic;
+public static class WinList {
+    delegate bool Cb(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Cb cb, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    public static string Dump(int pid) {
+        var o = new List<string>();
+        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); o.Add(h + " visible=" + IsWindowVisible(h) + " title='" + s + "'"); } return true; }, IntPtr.Zero);
+        return string.Join("\n", o);
+    }
+}
+'@
 # A visible top-level window with exactly this title, or 0.
 function Find([string]$title) { $h = [Win]::FindWindowW($null, $title); if ($h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h)) { return $h } return [IntPtr]::Zero }
 function Wait-Window([string]$title, [int]$seconds = 30) {
@@ -42,7 +57,11 @@ $env:SNAPEYE_PICK_READY_FILE = $ready
 $p = Start-Process $app -PassThru
 $settings = Wait-Window 'SnapEye Settings' 60
 Check ($settings -ne [IntPtr]::Zero) 'first run opens the settings window' 'the settings window never appeared (does this machine have WebView2?)'
-if ($settings -eq [IntPtr]::Zero) { Get-Process SnapEye -ErrorAction SilentlyContinue | Out-String | Write-Host; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Write-Host; Finish }
+if ($settings -eq [IntPtr]::Zero) { Get-Process SnapEye -ErrorAction SilentlyContinue | Out-String | Write-Host; Write-Host '--- app.log'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Write-Host
+    Write-Host '--- web view processes'; Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id, MainWindowTitle | Out-String | Write-Host
+    Write-Host '--- windows of SnapEye'; [WinList]::Dump($p.Id) | Write-Host
+    & $cli shot --display 0 -o "$OutDir/app-failed.png" 2>&1 | Out-Null
+    Finish }
 Start-Sleep -Seconds 2
 Snap $settings 'app-settings'
 Check (Test-Path (Join-Path $data 'settings.json')) 'settings were saved to the data folder' 'no settings.json was written'
@@ -118,6 +137,59 @@ Check ($again -ne [IntPtr]::Zero) 'starting SnapEye again opens its settings' 'a
 Start-Sleep -Seconds 2
 Check ((Running).Count -le $count) "and no second copy keeps running ($((Running).Count) process(es), was $count)" 'a second copy is running'
 if ($again -ne [IntPtr]::Zero) { Close-Window $again }
+
+# ---- the phone remote: off by default, then on, driven over HTTP like a phone would
+Check ($null -ne (Get-NetTCPConnection -LocalPort 7878 -State Listen -ErrorAction SilentlyContinue) -eq $false) 'the phone remote is off until it is turned on' 'port 7878 was open before the remote was enabled'
+Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
+$token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+$cfg = Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
+$cfg.remote.enabled = $true; $cfg.remote.token = $token
+$cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
+$p = Start-Process $app -ArgumentList '--background' -PassThru
+$base = 'http://127.0.0.1:7878'
+$up = $false
+for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Milliseconds 500; try { Invoke-WebRequest "$base/" -UseBasicParsing -SkipHttpErrorCheck | Out-Null; $up = $true } catch {} }
+Check $up 'the remote answers on port 7878 once it is on' 'the remote never started'
+function Req([string]$method, [string]$path, $cookie, [string]$body = $null, [bool]$mark = $true) {
+    $h = @{}; if ($cookie) { $h['Cookie'] = "snapeye_remote=$cookie" }; if ($mark) { $h['X-SnapEye'] = '1' }
+    $a = @{ Uri = "$base$path"; Method = $method; Headers = $h; UseBasicParsing = $true; SkipHttpErrorCheck = $true; MaximumRedirection = 0 }
+    if ($body) { $a['Body'] = $body; $a['ContentType'] = 'application/json' }
+    Invoke-WebRequest @a
+}
+if ($up) {
+    Check ((Req GET '/' $null).StatusCode -eq 401) 'without the secret nothing is served' 'the page was served without the secret'
+    Check ((Req GET '/api/state' 'wrong').StatusCode -eq 401) 'a wrong secret is refused' 'a wrong secret was accepted'
+    $r = Req GET "/?t=$token" $null
+    Check ($r.StatusCode -eq 303 -and ($r.Headers['Set-Cookie'] -join ';') -like "*snapeye_remote=$token*") 'the pairing link sets the cookie' "the pairing link gave $($r.StatusCode)"
+    $page = Req GET '/' $token
+    Check ($page.StatusCode -eq 200 -and $page.Content -like '*SnapEye Remote*') 'the remote page loads for a paired phone' "the page gave $($page.StatusCode)"
+    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
+    Check ($st.controls.Count -ge 2 -and -not $st.live) 'it lists the buttons and says ready' "unexpected state: $($st | ConvertTo-Json -Compress)"
+    Check ((Req POST '/api/press' $token '{"id":"screen"}' $false).StatusCode -eq 403) 'a press without the safety header is refused' 'a press without the header was accepted'
+    Check ((Req POST '/api/press' $token '{"id":"quit"}').StatusCode -eq 422) 'a button the app does not offer is refused' 'an unknown button was accepted'
+    Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Check ((Req POST '/api/press' $token '{"id":"screen"}').StatusCode -eq 200) 'pressing "Take a screenshot" is accepted' 'the screenshot press failed'
+    $png = $null
+    for ($i = 0; $i -lt 40 -and -not $png; $i++) { Start-Sleep -Milliseconds 250; $png = Get-ChildItem $desktop -Filter 'SnapEye *.png' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+    Check ($null -ne $png) 'and the picture is saved' 'no picture was saved'
+    Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Start recording" is accepted' 'the record press failed'
+    Start-Sleep -Seconds 3
+    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
+    Check ($st.live -and $st.status -like 'Recording*') "the page shows it is recording ($($st.status))" "the page did not show recording: $($st | ConvertTo-Json -Compress)"
+    Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Stop recording" is accepted' 'the stop press failed'
+    $mp4 = $null
+    for ($i = 0; $i -lt 80 -and -not $mp4; $i++) { Start-Sleep -Milliseconds 250; $mp4 = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+    Check ($null -ne $mp4) 'and the recording is saved' 'no recording was saved'
+    $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1
+    if ($lan) {
+        try { $x = Invoke-WebRequest "http://$($lan.IPAddress):7878/" -UseBasicParsing -SkipHttpErrorCheck -TimeoutSec 5; Write-Host "    (info) reachable on the network address $($lan.IPAddress): HTTP $($x.StatusCode)" }
+        catch { Write-Host "    (info) not reachable on $($lan.IPAddress): $($_.Exception.Message)" }
+    }
+}
+Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
+Check ($null -eq (Get-NetTCPConnection -LocalPort 7878 -State Listen -ErrorAction SilentlyContinue)) 'and the port is released when the app quits' 'the port stayed open'
 
 # ---- quit: stop it before the install test
 Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force

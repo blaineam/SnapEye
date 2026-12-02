@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Phone remote (`snapeye-remote`): switch it on in Settings, scan the code with a phone, and a
+  page opens with buttons to take a screenshot and start or stop a recording. Off by default; a
+  random secret in the link (kept in a cookie after the first visit), a safety header on every
+  press, and only the buttons the app lists. The same page and server will drive Studio.
 - Audio recording on Windows: system sound (WASAPI loopback) and the default microphone,
   encoded to AAC in the same MP4, on one mixed track or two separate tracks (falling back to
   one mixed track if the MP4 writer refuses two). Each source is kept on the recording clock:
