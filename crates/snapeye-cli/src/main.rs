@@ -4,6 +4,8 @@ use snapeye_core::{
     CaptureBackend, CaptureTarget, Rect, Settings,
 };
 use snapeye_output::Delivered;
+mod selftest;
+
 use std::{path::PathBuf, process::ExitCode};
 
 /// Screenshots and screen recording. This command line is also the test
@@ -25,8 +27,26 @@ enum Command {
     Shot(ShotArgs),
     /// Run in the background and take screenshots from the global hotkeys.
     Daemon,
+    /// Check that capture is geometrically right on this machine's displays.
+    Selftest(SelftestArgs),
     /// Print the default settings.
     Settings,
+}
+
+#[derive(Args)]
+struct SelftestArgs {
+    /// Fail unless this many displays are present.
+    #[arg(long)]
+    expect_displays: Option<usize>,
+    /// Fail unless every display is at this scale (100, 125, 150...).
+    #[arg(long)]
+    expect_scale: Option<u32>,
+    /// Fail unless a display sits left of or above the primary.
+    #[arg(long)]
+    expect_negative_origin: bool,
+    /// Also save each display's capture into this folder.
+    #[arg(long)]
+    save: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -74,6 +94,7 @@ fn main() -> ExitCode {
         Command::List => list(),
         Command::Shot(a) => shot(a),
         Command::Daemon => daemon(),
+        Command::Selftest(a) => run_selftest(a),
         Command::Settings => {
             println!("{:#?}", Settings::default());
             Ok(())
@@ -210,6 +231,50 @@ fn shot(a: ShotArgs) -> Res {
         Delivered::File(p) => println!("saved {}", p.display()),
         Delivered::Clipboard => println!("copied to the clipboard"),
     }
+    Ok(())
+}
+
+fn run_selftest(a: SelftestArgs) -> Res {
+    let mut backend = snapeye_platform::default_backend();
+    let checks = selftest::run(
+        backend.as_mut(),
+        selftest::Expect {
+            monitors: a.expect_displays,
+            scale_percent: a.expect_scale,
+            negative_origin: a.expect_negative_origin,
+        },
+    );
+    let mut failed = 0;
+    for c in &checks {
+        println!(
+            "{}  {}: {}",
+            if c.ok { "ok  " } else { "FAIL" },
+            c.name,
+            c.detail
+        );
+        failed += usize::from(!c.ok);
+    }
+    if let Some(dir) = a.save {
+        std::fs::create_dir_all(&dir)?;
+        for m in backend.monitors() {
+            if let Ok(f) = backend.capture_still(&CaptureTarget::Screen {
+                monitor: Some(m.index),
+            }) {
+                let bytes = snapeye_output::encode(&f, ImageFormat::Png)?;
+                std::fs::write(dir.join(format!("display-{}.png", m.index)), bytes)?;
+            }
+        }
+        if let Ok(f) = backend.capture_still(&CaptureTarget::Screen { monitor: None }) {
+            std::fs::write(
+                dir.join("all-displays.png"),
+                snapeye_output::encode(&f, ImageFormat::Png)?,
+            )?;
+        }
+    }
+    if failed > 0 {
+        return Err(format!("{failed} of {} checks failed", checks.len()).into());
+    }
+    println!("all {} checks passed", checks.len());
     Ok(())
 }
 

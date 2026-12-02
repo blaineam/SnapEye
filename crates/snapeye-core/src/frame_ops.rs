@@ -46,6 +46,38 @@ impl Frame {
         })
     }
 
+    /// Fraction (0.0 to 1.0) of pixels whose channels each differ by at most
+    /// `tolerance` from the same pixel of `other`. Zero if the sizes differ.
+    /// Lets tests compare two captures of a screen that keeps changing a little
+    /// (clock, cursor, blinking caret).
+    pub fn similarity(&self, other: &Frame, tolerance: u8) -> f64 {
+        if (self.width, self.height) != (other.width, other.height) || self.format != other.format {
+            return 0.0;
+        }
+        let total = self.width as usize * self.height as usize;
+        if total == 0 {
+            return 1.0;
+        }
+        let mut same = 0usize;
+        for row in 0..self.height as usize {
+            let a = &self.data[row * self.stride..row * self.stride + self.width as usize * BPP];
+            let b =
+                &other.data[row * other.stride..row * other.stride + other.width as usize * BPP];
+            same += a
+                .as_chunks::<BPP>()
+                .0
+                .iter()
+                .zip(b.as_chunks::<BPP>().0)
+                .filter(|(p, q)| {
+                    p.iter()
+                        .zip(q.iter())
+                        .all(|(x, y)| x.abs_diff(*y) <= tolerance)
+                })
+                .count();
+        }
+        same as f64 / total as f64
+    }
+
     /// Pixels as tightly packed RGBA, whatever the source order.
     pub fn to_rgba(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.width as usize * self.height as usize * BPP);
@@ -140,6 +172,17 @@ mod tests {
         let f = solid(4, 4, [1, 1, 1, 255]);
         let c = f.crop(Rect::new(3, 3, 5, 5)).unwrap();
         assert_eq!((c.width, c.height), (1, 1));
+    }
+
+    #[test]
+    fn similarity_tolerates_small_noise_and_rejects_size_changes() {
+        let a = solid(4, 4, [100, 100, 100, 255]);
+        let mut b = solid(4, 4, [103, 100, 100, 255]);
+        assert_eq!(a.similarity(&b, 4), 1.0);
+        assert_eq!(a.similarity(&b, 2), 0.0);
+        b.data[0] = 200; // one pixel of sixteen is far off
+        assert_eq!(a.similarity(&b, 4), 15.0 / 16.0);
+        assert_eq!(a.similarity(&solid(2, 2, [100, 100, 100, 255]), 4), 0.0);
     }
 
     #[test]

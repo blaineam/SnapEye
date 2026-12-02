@@ -4,12 +4,23 @@ use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 
 const MONITORINFOF_PRIMARY: u32 = 1;
 
 struct Found {
     info: MonitorInfo,
     handle: isize,
+}
+
+/// 100 for 96 dpi, 150 for 144 dpi and so on; 100 if Windows won't say.
+fn scale_percent(monitor: HMONITOR) -> u32 {
+    let (mut x, mut y) = (0u32, 0u32);
+    // SAFETY: out-parameters are valid for the call.
+    match unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) } {
+        Ok(()) if x > 0 => ((x * 100 + 48) / 96 + 2) / 5 * 5, // nearest 5%
+        _ => 100,
+    }
 }
 
 unsafe extern "system" fn collect(
@@ -38,6 +49,7 @@ unsafe extern "system" fn collect(
                     (r.bottom - r.top) as u32,
                 ),
                 primary: mi.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+                scale_percent: scale_percent(monitor),
             },
             handle: monitor.0 as isize,
         });

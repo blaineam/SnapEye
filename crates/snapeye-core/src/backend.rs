@@ -46,6 +46,8 @@ pub struct MonitorInfo {
     pub name: String,
     pub rect: Rect,
     pub primary: bool,
+    /// Display scaling, as Windows shows it: 100, 125, 150...
+    pub scale_percent: u32,
 }
 
 /// A top-level window that can be captured.
