@@ -400,6 +400,11 @@ mod win {
                 if unsafe { buf.Lock(&mut ptr, None, Some(&mut len)) }.is_err() {
                     continue;
                 }
+                // Skip empty buffers (the reader can hand over a zero-length one).
+                if ptr.is_null() || len < 8 {
+                    let _ = unsafe { buf.Unlock() };
+                    continue;
+                }
                 if first_ts.is_none() {
                     first_ts = Some(ts);
                 }
