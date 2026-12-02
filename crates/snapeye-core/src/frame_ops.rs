@@ -14,7 +14,7 @@ impl Frame {
     pub fn black(width: u32, height: u32, format: PixelFormat, pts_us: u64) -> Frame {
         let stride = width as usize * BPP;
         let mut data = vec![0u8; stride * height as usize];
-        for px in data.chunks_exact_mut(BPP) {
+        for px in data.as_chunks_mut::<BPP>().0 {
             px[3] = 255;
         }
         Frame {
@@ -54,7 +54,7 @@ impl Frame {
             match self.format {
                 PixelFormat::Rgba8 => out.extend_from_slice(line),
                 PixelFormat::Bgra8 => {
-                    for px in line.chunks_exact(BPP) {
+                    for px in line.as_chunks::<BPP>().0 {
                         out.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
                     }
                 }
@@ -116,8 +116,8 @@ mod tests {
 
     fn solid(w: u32, h: u32, px: [u8; 4]) -> Frame {
         let mut f = Frame::black(w, h, PixelFormat::Bgra8, 0);
-        for p in f.data.chunks_exact_mut(BPP) {
-            p.copy_from_slice(&px);
+        for p in f.data.as_chunks_mut::<BPP>().0 {
+            *p = px;
         }
         f
     }
@@ -162,10 +162,10 @@ mod tests {
             },
         ];
         let f = compose(&pieces, Rect::new(0, 0, 5, 1)).unwrap();
-        let px: Vec<&[u8]> = f.data.chunks_exact(4).collect();
-        assert_eq!(px[0], &[1, 0, 0, 255]);
-        assert_eq!(px[2], &[0, 0, 0, 255], "gap is black");
-        assert_eq!(px[4], &[0, 2, 0, 255]);
+        let px = f.data.as_chunks::<4>().0;
+        assert_eq!(px[0], [1, 0, 0, 255]);
+        assert_eq!(px[2], [0, 0, 0, 255], "gap is black");
+        assert_eq!(px[4], [0, 2, 0, 255]);
     }
 
     #[test]

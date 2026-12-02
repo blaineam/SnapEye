@@ -8,7 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Windows screenshot backend (0.2, in progress): screen, window and region capture
   through Windows.Graphics.Capture, per-display and multi-monitor stitching (including
   displays left of or above the primary), global hotkeys through `RegisterHotKey`.
-  Not yet verified on a physical Windows machine.
+  Verified on a hosted Windows 11 runner (full screen, region, window, JPEG, clipboard);
+  not yet on physical multi-monitor or scaled-display hardware.
 - `snapeye-output` crate: PNG, JPEG and WebP encoding, Desktop/folder saving with
   Apple-style names that never overwrite, and clipboard copy.
 - CLI: `snapeye list`, `snapeye shot` (display, window, region; Desktop, folder,
@@ -24,4 +25,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   CodeQL (Rust and workflows), cargo-deny, dependency review, OpenSSF
   Scorecard, zizmor, secret scanning with push protection, private
   vulnerability reporting, `SECURITY.md`.
-- CI on Windows, Linux x64 and arm64, macOS, plus an MSRV (1.80) check.
+- CI on Windows, Linux x64 and arm64, macOS, plus an MSRV (1.88) check.

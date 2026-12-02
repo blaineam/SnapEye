@@ -89,10 +89,17 @@ mod tests {
 
     #[test]
     fn placeholder_reports_nothing_and_errors() {
-        let mut b = default_backend();
+        // The placeholder itself, so this holds on every OS regardless of
+        // which real backend `default_backend` picks.
+        let mut b = UnimplementedBackend { os: "test" };
         assert!(!b.capabilities().screen);
         assert!(b
             .capture_still(&CaptureTarget::Screen { monitor: None })
             .is_err());
+    }
+
+    #[test]
+    fn default_backend_reports_a_name() {
+        assert!(!default_backend().name().is_empty());
     }
 }

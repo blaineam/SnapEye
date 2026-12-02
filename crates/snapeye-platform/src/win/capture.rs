@@ -190,7 +190,7 @@ impl Session {
         }
         // Windows leaves alpha undefined for screen content; make it opaque
         // so PNGs and the clipboard don't come out transparent.
-        for px in data.chunks_exact_mut(4) {
+        for px in data.as_chunks_mut::<4>().0 {
             px[3] = 255;
         }
         Ok(Frame {

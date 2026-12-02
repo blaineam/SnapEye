@@ -38,7 +38,9 @@ pub fn encode(frame: &Frame, format: ImageFormat) -> Result<Vec<u8>> {
             .map_err(fail)?,
         ImageFormat::Jpeg => {
             let rgb: Vec<u8> = rgba
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .flat_map(|p| [p[0], p[1], p[2]])
                 .collect();
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92)
