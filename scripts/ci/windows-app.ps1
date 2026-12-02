@@ -236,7 +236,8 @@ Check (-not $inst.HasExited) 'the installed copy runs' 'the installed copy exite
 (Start-Process "$dirI\SnapEye.exe" -ArgumentList '--uninstall', '--quiet' -PassThru).WaitForExit(60000) | Out-Null
 Start-Sleep -Seconds 9
 Check ((Running).Count -eq 0) 'uninstalling stopped the running copy' 'SnapEye is still running after uninstall'
-Check (-not (Test-Path "$dirI\SnapEye.exe")) 'the files are gone' 'files were left behind'
+$left = @(Get-ChildItem $dirI -ErrorAction SilentlyContinue)
+Check ($left.Count -eq 0) 'the files are gone' "files were left behind: $($left.Name -join ', ')"
 Check (-not (Test-Path $unKey)) 'the Settings > Apps entry is gone' 'the Settings > Apps entry is still there'
 Check (-not ((Get-ItemProperty HKCU:\Environment).Path -like "*Programs\SnapEye*")) 'the PATH entry is gone' 'the PATH entry is still there'
 Check (-not (Test-Path $link)) 'the Start menu shortcut is gone' 'the Start menu shortcut is still there'

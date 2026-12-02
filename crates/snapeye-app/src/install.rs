@@ -320,7 +320,9 @@ pub fn uninstall(keep_data: bool) -> Result<(), String> {
                 dir.display()
             ),
         ])
-        .creation_flags(CREATE_NO_WINDOW | DETACHED)
+        // Not inside the folder it is about to delete, or the folder could not be removed.
+        .current_dir(std::env::temp_dir())
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn();
     let _ = PCWSTR::null();
     Ok(())
