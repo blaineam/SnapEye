@@ -5,6 +5,7 @@ The site is mirrored by another site under a sub-path, so it must work from
 any base URL. This fails on:
   * root-relative links (href="/x") and links to local files that don't exist
   * pages missing <title>, a description, a canonical link, or og:image
+  * meta descriptions over 160 characters (the host site trims them)
   * images without alt text (empty alt is fine for decoration)
   * duplicate ids within a page
   * yellow/gold/amber colours (a house rule for this project)
@@ -75,6 +76,8 @@ def main() -> int:
                 errors.append(f"{rel}: missing meta {key}")
         if not p.canonical:
             errors.append(f"{rel}: missing canonical link")
+        if len(p.meta.get("description", "")) > 160:
+            errors.append(f"{rel}: meta description is {len(p.meta['description'])} characters (max 160)")
         dupes = {i for i in p.ids if p.ids.count(i) > 1}
         if dupes:
             errors.append(f"{rel}: duplicate ids {sorted(dupes)}")
