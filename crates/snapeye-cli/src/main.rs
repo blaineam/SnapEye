@@ -184,6 +184,14 @@ fn list() -> Res {
             }
         );
     }
+    println!(
+        "Fullscreen: {}",
+        match backend.fullscreen_app() {
+            snapeye_core::FullscreenApp::None => "none",
+            snapeye_core::FullscreenApp::Composed => "composed (capturable)",
+            snapeye_core::FullscreenApp::Exclusive => "exclusive (not capturable)",
+        }
+    );
     println!("Windows:");
     for w in backend.windows() {
         println!(

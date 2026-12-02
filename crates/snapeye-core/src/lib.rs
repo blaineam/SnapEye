@@ -10,8 +10,8 @@ pub mod settings;
 pub mod target;
 
 pub use backend::{
-    Capabilities, CaptureBackend, Frame, HdrHandling, MonitorInfo, PickMode, PickOutcome, Picked,
-    PixelFormat, WindowInfo,
+    Capabilities, CaptureBackend, Frame, FullscreenApp, HdrHandling, MonitorInfo, PickMode,
+    PickOutcome, Picked, PixelFormat, WindowInfo,
 };
 pub use settings::Settings;
 pub use target::{CaptureTarget, Rect};
@@ -20,6 +20,11 @@ pub use target::{CaptureTarget, Rect};
 pub enum Error {
     #[error("capture is not supported on this platform: {0}")]
     Unsupported(&'static str),
+    #[error(
+        "a game is running in exclusive fullscreen, which Windows doesn't let any screenshot tool see. \
+         Switch the game to borderless (or windowed fullscreen) in its video settings and try again"
+    )]
+    ExclusiveFullscreen,
     #[error("permission denied or dismissed by the user")]
     PermissionDenied,
     #[error("invalid hotkey: {0}")]

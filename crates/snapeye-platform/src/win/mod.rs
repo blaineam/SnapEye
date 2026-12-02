@@ -9,8 +9,8 @@ mod windows_list;
 
 use snapeye_core::{
     frame_ops::{compose, Placed},
-    Capabilities, CaptureBackend, CaptureTarget, Error, Frame, HdrHandling, MonitorInfo, PickMode,
-    PickOutcome, Rect, Result, WindowInfo,
+    Capabilities, CaptureBackend, CaptureTarget, Error, Frame, FullscreenApp, HdrHandling,
+    MonitorInfo, PickMode, PickOutcome, Rect, Result, WindowInfo,
 };
 
 pub struct WindowsBackend {
@@ -29,7 +29,46 @@ impl WindowsBackend {
     }
 }
 
+/// Windows' own answer to "is an exclusive Direct3D fullscreen app running?".
+fn fullscreen_app_now() -> FullscreenApp {
+    use windows::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
+        QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
+    // SAFETY: no arguments beyond the return value.
+    match unsafe { SHQueryUserNotificationState() } {
+        Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN => FullscreenApp::Exclusive,
+        Ok(s) if s == QUNS_BUSY || s == QUNS_PRESENTATION_MODE => FullscreenApp::Composed,
+        _ => FullscreenApp::None,
+    }
+}
+
 impl WindowsBackend {
+    /// Refuse, with an explanation, a capture that would only show what is behind
+    /// an exclusive-fullscreen game (the wallpaper) or a black frame.
+    fn check_exclusive(&self, target: Option<&CaptureTarget>) -> Result<()> {
+        if fullscreen_app_now() != FullscreenApp::Exclusive {
+            return Ok(());
+        }
+        let Some((id, rect)) = windows_list::foreground() else {
+            return Ok(());
+        };
+        let blocked = match target {
+            Some(CaptureTarget::Window { id: wanted }) => *wanted == id,
+            Some(CaptureTarget::Screen { monitor: Some(i) }) => monitors::list()
+                .iter()
+                .any(|m| m.index == *i && m.rect.intersect(&rect).is_some()),
+            Some(CaptureTarget::Region { rect: r }) => r.intersect(&rect).is_some(),
+            // Every display, or the picker (which freezes every display).
+            Some(CaptureTarget::Screen { monitor: None }) | None => true,
+        };
+        if blocked {
+            Err(Error::ExclusiveFullscreen)
+        } else {
+            Ok(())
+        }
+    }
+
     /// SDR white level to tone-map with, if this display is in HDR mode.
     fn hdr_white(&self, m: &MonitorInfo) -> Option<u32> {
         (m.hdr && self.hdr == HdrHandling::ToneMap).then_some(m.sdr_white_nits)
@@ -89,6 +128,7 @@ impl CaptureBackend for WindowsBackend {
     }
 
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame> {
+        self.check_exclusive(Some(target))?;
         let session = capture::Session::new()?;
         match target {
             CaptureTarget::Window { id } => {
@@ -140,6 +180,7 @@ impl CaptureBackend for WindowsBackend {
     }
 
     fn pick(&mut self, mode: PickMode) -> Result<PickOutcome> {
+        self.check_exclusive(None)?;
         let session = capture::Session::new()?;
         let all = monitors::list();
         // Freeze every display first, so the picker can't appear in what it picks from.
@@ -163,6 +204,10 @@ impl CaptureBackend for WindowsBackend {
             picked,
             frozen: pieces,
         })
+    }
+
+    fn fullscreen_app(&self) -> FullscreenApp {
+        fullscreen_app_now()
     }
 
     fn set_hdr_handling(&mut self, handling: HdrHandling) {

@@ -5,8 +5,8 @@ use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowTextW, IsIconic, IsWindowVisible,
-    GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW, IsIconic,
+    IsWindowVisible, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
 unsafe extern "system" fn collect(hwnd: HWND, data: LPARAM) -> BOOL {
@@ -72,4 +72,25 @@ pub fn list() -> Vec<WindowInfo> {
         let _ = EnumWindows(Some(collect), LPARAM(&mut out as *mut _ as isize));
     }
     out
+}
+
+/// The window with keyboard focus and where it is, whether or not it is a
+/// normal listed window (an exclusive-fullscreen game may not be).
+pub fn foreground() -> Option<(u64, Rect)> {
+    // SAFETY: plain queries.
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return None;
+        }
+        let mut r = RECT::default();
+        GetWindowRect(hwnd, &mut r).ok()?;
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        (w > 0 && h > 0).then(|| {
+            (
+                hwnd.0 as usize as u64,
+                Rect::new(r.left, r.top, w as u32, h as u32),
+            )
+        })
+    }
 }

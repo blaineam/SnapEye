@@ -49,17 +49,11 @@ if ($displays.Count -ge 2) {
 
 # --- window mode: a window with a known title, picked with Space then a click
 $title = 'SnapEye Pick Target'
-$form = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', @"
-Add-Type -AssemblyName System.Windows.Forms
-`$f = New-Object System.Windows.Forms.Form
-`$f.Text = '$title'; `$f.StartPosition = 'Manual'; `$f.Location = New-Object System.Drawing.Point(200, 200); `$f.Size = New-Object System.Drawing.Size(500, 350)
-`$f.TopMost = `$true; `$f.BackColor = [System.Drawing.Color]::DarkSlateBlue
-[System.Windows.Forms.Application]::Run(`$f)
-"@
+$form = Start-Process (Join-Path $Dir 'testwindow.exe') -PassThru -NoNewWindow -ArgumentList '--title', "`"$title`"", '--x', '260', '--y', '240', '--w', '500', '--h', '350'
 try {
     $target = $null
     for ($i = 0; $i -lt 30 -and -not $target; $i++) { Start-Sleep -Milliseconds 500; $target = Get-Windows $snapeye | Where-Object { $_.Title -eq $title } | Select-Object -First 1 }
-    if (-not $target) { Fail 'the test window never appeared'; Finish }
+    if (-not $target) { Write-Host 'windows SnapEye can see:'; Get-Windows $snapeye | ForEach-Object { Write-Host "  $($_.Id) $($_.Title)" }; Fail 'the test window never appeared'; Finish }
     Write-Host "target window: id $($target.Id) $($target.W)x$($target.H) at $($target.X),$($target.Y)"
     $cx = $target.X + [int]($target.W / 2); $cy = $target.Y + [int]($target.H / 2)
 

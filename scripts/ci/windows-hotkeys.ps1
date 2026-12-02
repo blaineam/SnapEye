@@ -1,8 +1,9 @@
 # End-to-end check of the global hotkeys: start the daemon, press the real key
 # combinations with synthetic input, and confirm screenshots appear on the Desktop.
-param([Parameter(Mandatory = $true)][string]$Exe)
+param([Parameter(Mandatory = $true)][string]$Exe, [Parameter(Mandatory = $true)][string]$Synth)
 $ErrorActionPreference = 'Stop'
 
+Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -42,12 +43,27 @@ try {
     $shots = @(Get-ChildItem $desktop -Filter 'SnapEye *.png' -ErrorAction SilentlyContinue)
     if ($shots.Count -ge 1 -and $shots[0].Length -gt 1000) { Pass "Ctrl+Shift+3 saved $($shots[0].Name) ($($shots[0].Length) bytes)" } else { Fail 'Ctrl+Shift+3 produced no screenshot on the Desktop' }
 
-    # Ctrl+Shift+5 = active window. Wait a second so the name (to the second) differs.
+    # Ctrl+Shift+4 = drag an area: the picker opens, we drag, a file of exactly that size appears.
+    Start-Sleep -Seconds 2
+    $before = @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count
+    [Keys]::Chord(0x11, 0x10, 0x34)
+    Start-Sleep -Seconds 4
+    & $Synth drag 120 140 520 440
+    for ($i = 0; $i -lt 40 -and @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -le $before; $i++) { Start-Sleep -Milliseconds 250 }
+    $new = @(Get-ChildItem $desktop -Filter 'SnapEye *.png' | Sort-Object LastWriteTime | Select-Object -Last 1)
+    if (@(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -gt $before) {
+        $img = [System.Drawing.Bitmap]::new($new[0].FullName); $dim = "$($img.Width)x$($img.Height)"; $img.Dispose()
+        if ($dim -eq '400x300') { Pass 'Ctrl+Shift+4 then a drag saved a 400x300 picture' } else { Fail "Ctrl+Shift+4 drag saved a $dim picture, wanted 400x300" }
+    } else { Fail 'Ctrl+Shift+4 then a drag produced no screenshot' }
+
+    # Ctrl+Shift+5 = pick a window: Esc cancels and saves nothing.
     Start-Sleep -Seconds 2
     $before = @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count
     [Keys]::Chord(0x11, 0x10, 0x35)
-    for ($i = 0; $i -lt 40 -and @(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -le $before; $i++) { Start-Sleep -Milliseconds 250 }
-    if (@(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -gt $before) { Pass 'Ctrl+Shift+5 saved the active window' } else { Fail 'Ctrl+Shift+5 produced no screenshot' }
+    Start-Sleep -Seconds 4
+    & $Synth key esc
+    Start-Sleep -Seconds 2
+    if (@(Get-ChildItem $desktop -Filter 'SnapEye *.png').Count -eq $before -and (Select-String -Path $out -Pattern 'cancelled' -Quiet)) { Pass 'Ctrl+Shift+5 opens the window picker and Esc cancels without saving' } else { Fail 'Ctrl+Shift+5 / Esc behaved unexpectedly' }
 
     # Holding the keys must not fire repeatedly (MOD_NOREPEAT).
     Start-Sleep -Seconds 2

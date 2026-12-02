@@ -67,6 +67,19 @@ pub struct WindowInfo {
     pub active: bool,
 }
 
+/// What kind of full-screen application, if any, is running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FullscreenApp {
+    #[default]
+    None,
+    /// Full screen but still composed by the desktop (borderless windows, most
+    /// modern games, presentations): capturable.
+    Composed,
+    /// Exclusive fullscreen: the game owns the display and the desktop isn't
+    /// composing it, so it can't be captured without hooking the game.
+    Exclusive,
+}
+
 /// What to do when a display is in HDR mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HdrHandling {
@@ -106,6 +119,11 @@ pub trait CaptureBackend: Send {
     fn capabilities(&self) -> Capabilities;
     /// Grab a single still of `target`.
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame>;
+
+    /// Whether a full-screen application is running, and if so which kind.
+    fn fullscreen_app(&self) -> FullscreenApp {
+        FullscreenApp::None
+    }
 
     /// Choose how HDR displays are captured. Ignored where there is no HDR.
     fn set_hdr_handling(&mut self, _handling: HdrHandling) {}
