@@ -4,15 +4,18 @@
 mod capture;
 pub mod hotkeys;
 mod monitors;
+mod overlay;
 mod windows_list;
 
 use snapeye_core::{
     frame_ops::{compose, Placed},
-    Capabilities, CaptureBackend, CaptureTarget, Error, Frame, MonitorInfo, Rect, Result,
-    WindowInfo,
+    Capabilities, CaptureBackend, CaptureTarget, Error, Frame, HdrHandling, MonitorInfo, PickMode,
+    PickOutcome, Rect, Result, WindowInfo,
 };
 
-pub struct WindowsBackend;
+pub struct WindowsBackend {
+    hdr: HdrHandling,
+}
 
 impl WindowsBackend {
     pub fn new() -> Self {
@@ -20,7 +23,32 @@ impl WindowsBackend {
         // capture would be blurry or cropped. Fails harmlessly if the
         // process already chose (for example through a manifest).
         capture::make_dpi_aware();
-        WindowsBackend
+        WindowsBackend {
+            hdr: HdrHandling::ToneMap,
+        }
+    }
+}
+
+impl WindowsBackend {
+    /// SDR white level to tone-map with, if this display is in HDR mode.
+    fn hdr_white(&self, m: &MonitorInfo) -> Option<u32> {
+        (m.hdr && self.hdr == HdrHandling::ToneMap).then_some(m.sdr_white_nits)
+    }
+
+    fn grab_monitors(
+        &self,
+        session: &capture::Session,
+        chosen: &[&MonitorInfo],
+    ) -> Result<Vec<Placed>> {
+        chosen
+            .iter()
+            .map(|m| {
+                Ok(Placed {
+                    origin: (m.rect.x, m.rect.y),
+                    frame: session.grab_monitor(m.handle_id()?, self.hdr_white(m))?,
+                })
+            })
+            .collect()
     }
 }
 
@@ -53,6 +81,7 @@ impl CaptureBackend for WindowsBackend {
             screen: true,
             window: true,
             region: true,
+            hdr: true,
             global_hotkeys: true,
             notes: vec!["video, audio and webcam are not implemented yet".into()],
             ..Default::default()
@@ -62,7 +91,23 @@ impl CaptureBackend for WindowsBackend {
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame> {
         let session = capture::Session::new()?;
         match target {
-            CaptureTarget::Window { id } => session.grab_window(*id),
+            CaptureTarget::Window { id } => {
+                // The window's colours come from whichever display it mostly sits on.
+                let white = windows_list::list()
+                    .into_iter()
+                    .find(|w| w.id == *id)
+                    .and_then(|w| {
+                        let c = (
+                            w.rect.x + w.rect.width as i32 / 2,
+                            w.rect.y + w.rect.height as i32 / 2,
+                        );
+                        monitors::list()
+                            .into_iter()
+                            .find(|m| Rect::new(c.0, c.1, 1, 1).intersect(&m.rect).is_some())
+                    })
+                    .and_then(|m| self.hdr_white(&m));
+                session.grab_window(*id, white)
+            }
             CaptureTarget::Screen { monitor } => {
                 let all = monitors::list();
                 let chosen: Vec<_> = match monitor {
@@ -74,7 +119,7 @@ impl CaptureBackend for WindowsBackend {
                 };
                 let region = bounds(chosen.iter().map(|m| m.rect))
                     .ok_or_else(|| Error::Backend("no displays found".into()))?;
-                let pieces = grab_monitors(&session, &chosen)?;
+                let pieces = self.grab_monitors(&session, &chosen)?;
                 compose(&pieces, region)
             }
             CaptureTarget::Region { rect } => {
@@ -88,10 +133,40 @@ impl CaptureBackend for WindowsBackend {
                         "that region is outside every display".into(),
                     ));
                 }
-                let pieces = grab_monitors(&session, &hit)?;
+                let pieces = self.grab_monitors(&session, &hit)?;
                 compose(&pieces, *rect)
             }
         }
+    }
+
+    fn pick(&mut self, mode: PickMode) -> Result<PickOutcome> {
+        let session = capture::Session::new()?;
+        let all = monitors::list();
+        // Freeze every display first, so the picker can't appear in what it picks from.
+        let mut frozen = Vec::new();
+        let mut pieces = Vec::new();
+        for m in &all {
+            let handle = monitors::handle_for(m.index).ok_or_else(|| {
+                Error::Backend("display disappeared while starting the picker".into())
+            })?;
+            let frame = session.grab_monitor(handle, self.hdr_white(m))?;
+            pieces.push(Placed {
+                origin: (m.rect.x, m.rect.y),
+                frame: frame.clone(),
+            });
+            frozen.push((m.clone(), frame));
+        }
+        let picked = overlay::run(&frozen, windows_list::list(), mode);
+        // Let the overlay finish disappearing before anything else is captured.
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        Ok(PickOutcome {
+            picked,
+            frozen: pieces,
+        })
+    }
+
+    fn set_hdr_handling(&mut self, handling: HdrHandling) {
+        self.hdr = handling;
     }
 
     fn monitors(&self) -> Vec<MonitorInfo> {
@@ -101,18 +176,6 @@ impl CaptureBackend for WindowsBackend {
     fn windows(&self) -> Vec<WindowInfo> {
         windows_list::list()
     }
-}
-
-fn grab_monitors(session: &capture::Session, chosen: &[&MonitorInfo]) -> Result<Vec<Placed>> {
-    chosen
-        .iter()
-        .map(|m| {
-            Ok(Placed {
-                origin: (m.rect.x, m.rect.y),
-                frame: session.grab_monitor(m.handle_id()?)?,
-            })
-        })
-        .collect()
 }
 
 /// `MonitorInfo` doesn't carry the OS handle (it is cross-platform), so look

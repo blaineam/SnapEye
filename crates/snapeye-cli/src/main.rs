@@ -1,7 +1,8 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use snapeye_core::{
+    frame_ops::compose,
     settings::{Destination, ImageFormat},
-    CaptureBackend, CaptureTarget, Rect, Settings,
+    CaptureBackend, CaptureTarget, Frame, PickMode, Picked, Rect, Settings,
 };
 use snapeye_output::Delivered;
 mod selftest;
@@ -25,6 +26,8 @@ enum Command {
     List,
     /// Take a screenshot.
     Shot(ShotArgs),
+    /// Show the on-screen picker and print what was chosen (drag a region, or Space then click a window).
+    Pick(PickArgs),
     /// Run in the background and take screenshots from the global hotkeys.
     Daemon,
     /// Check that capture is geometrically right on this machine's displays.
@@ -34,7 +37,17 @@ enum Command {
 }
 
 #[derive(Args)]
+struct PickArgs {
+    /// Start in window mode instead of region mode.
+    #[arg(long)]
+    window: bool,
+}
+
+#[derive(Args)]
 struct SelftestArgs {
+    /// Fail unless exactly this many displays are in HDR mode.
+    #[arg(long)]
+    expect_hdr: Option<usize>,
     /// Fail unless this many displays are present.
     #[arg(long)]
     expect_displays: Option<usize>,
@@ -63,6 +76,9 @@ struct ShotArgs {
     /// Capture a rectangle of the desktop: x,y,width,height.
     #[arg(long)]
     region: Option<Rect>,
+    /// Choose on screen instead: `region` to drag an area, `window` to click a window.
+    #[arg(long, value_enum, conflicts_with_all = ["display", "window", "region"])]
+    pick: Option<PickKind>,
     /// Where to put it. Default: the Desktop.
     #[arg(long, value_enum)]
     to: Option<Dest>,
@@ -75,6 +91,12 @@ struct ShotArgs {
     /// Image format when saving with a generated name.
     #[arg(long, value_enum)]
     format: Option<Format>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum PickKind {
+    Region,
+    Window,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -96,6 +118,7 @@ fn main() -> ExitCode {
         Command::Doctor => doctor(),
         Command::List => list(),
         Command::Shot(a) => shot(a),
+        Command::Pick(a) => pick(a),
         Command::Daemon => daemon(),
         Command::Selftest(a) => run_selftest(a),
         Command::Settings => {
@@ -145,24 +168,32 @@ fn list() -> Res {
     println!("Displays:");
     for m in backend.monitors() {
         println!(
-            "  {}  {}  {}x{} at {},{}{}",
+            "  {}  {}  {}x{} at {},{}  scale {}%{}{}",
             m.index,
             m.name,
             m.rect.width,
             m.rect.height,
             m.rect.x,
             m.rect.y,
-            if m.primary { "  (primary)" } else { "" }
+            m.scale_percent,
+            if m.primary { "  (primary)" } else { "" },
+            if m.hdr {
+                format!("  HDR (SDR white {} nits)", m.sdr_white_nits)
+            } else {
+                String::new()
+            }
         );
     }
     println!("Windows:");
     for w in backend.windows() {
         println!(
-            "  {:<12}{}  {}x{}  {}",
+            "  {:<12}{}  {}x{} at {},{}  {}",
             w.id,
             if w.active { "*" } else { " " },
             w.rect.width,
             w.rect.height,
+            w.rect.x,
+            w.rect.y,
             w.title
         );
     }
@@ -196,8 +227,22 @@ fn window_target(backend: &dyn CaptureBackend, which: &str) -> Result<CaptureTar
 
 fn shot(a: ShotArgs) -> Res {
     let mut backend = snapeye_platform::default_backend();
-    let target = resolve_target(backend.as_ref(), &a)?;
-    let frame = backend.capture_still(&target)?;
+    let frame = if let Some(kind) = a.pick {
+        let mode = match kind {
+            PickKind::Region => PickMode::Region,
+            PickKind::Window => PickMode::Window,
+        };
+        match capture_picked(backend.as_mut(), mode)? {
+            Some(f) => f,
+            None => {
+                println!("cancelled");
+                return Ok(());
+            }
+        }
+    } else {
+        let target = resolve_target(backend.as_ref(), &a)?;
+        backend.capture_still(&target)?
+    };
     println!("captured {}x{}", frame.width, frame.height);
 
     if let Some(path) = &a.output {
@@ -237,6 +282,43 @@ fn shot(a: ShotArgs) -> Res {
     Ok(())
 }
 
+/// Show the picker and capture what was chosen. A region is cut from the frozen
+/// desktop the user was looking at; a window is captured fresh. `None` if cancelled.
+fn capture_picked(
+    backend: &mut dyn CaptureBackend,
+    mode: PickMode,
+) -> Result<Option<Frame>, Box<dyn std::error::Error>> {
+    let outcome = backend.pick(mode)?;
+    Ok(match outcome.picked {
+        Picked::Cancelled => None,
+        Picked::Region(rect) => Some(compose(&outcome.frozen, rect)?),
+        Picked::Window(id) => Some(backend.capture_still(&CaptureTarget::Window { id })?),
+    })
+}
+
+fn pick(a: PickArgs) -> Res {
+    let mut backend = snapeye_platform::default_backend();
+    let mode = if a.window {
+        PickMode::Window
+    } else {
+        PickMode::Region
+    };
+    match backend.pick(mode)?.picked {
+        Picked::Cancelled => println!("cancelled"),
+        Picked::Region(r) => println!("region {r}"),
+        Picked::Window(id) => {
+            let title = backend
+                .windows()
+                .into_iter()
+                .find(|w| w.id == id)
+                .map(|w| w.title)
+                .unwrap_or_default();
+            println!("window {id} {title}");
+        }
+    }
+    Ok(())
+}
+
 fn run_selftest(a: SelftestArgs) -> Res {
     let mut backend = snapeye_platform::default_backend();
     let checks = selftest::run(
@@ -246,6 +328,7 @@ fn run_selftest(a: SelftestArgs) -> Res {
             scale_percent: a.expect_scale,
             scales: a.expect_scales,
             negative_origin: a.expect_negative_origin,
+            hdr: a.expect_hdr,
         },
     );
     let mut failed = 0;
@@ -296,37 +379,32 @@ fn daemon() -> Res {
         (RECORD, hk.record.clone()),
     ])?;
     println!(
-        "SnapEye is listening. {} screen, {} active window. Ctrl+C to quit.",
-        hk.screen, hk.window
+        "SnapEye is listening. {} screen, {} drag an area, {} pick a window. Ctrl+C to quit.",
+        hk.screen, hk.region, hk.window
     );
-    println!(
-        "({} region and {} record need the app window, which isn't built yet.)",
-        hk.region, hk.record
-    );
+    println!("({} record needs video, which isn't built yet.)", hk.record);
     let mut backend = snapeye_platform::default_backend();
     while let Some(id) = listener.next() {
-        let target = match id {
-            SCREEN => CaptureTarget::Screen { monitor: None },
-            WINDOW => match window_target(backend.as_ref(), "active") {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("snapeye: {e}");
-                    continue;
-                }
-            },
-            REGION | RECORD => {
-                eprintln!("snapeye: that shortcut needs the app window, which isn't built yet");
+        let frame = match id {
+            SCREEN => backend
+                .capture_still(&CaptureTarget::Screen { monitor: None })
+                .map(Some)
+                .map_err(|e| e.to_string()),
+            REGION => capture_picked(backend.as_mut(), PickMode::Region).map_err(|e| e.to_string()),
+            WINDOW => capture_picked(backend.as_mut(), PickMode::Window).map_err(|e| e.to_string()),
+            RECORD => {
+                eprintln!("snapeye: recording isn't built yet");
                 continue;
             }
             _ => continue,
         };
-        match backend
-            .capture_still(&target)
-            .map_err(|e| e.to_string())
-            .and_then(|f| snapeye_output::deliver(&f, &settings).map_err(|e| e.to_string()))
-        {
-            Ok(Delivered::File(p)) => println!("saved {}", p.display()),
-            Ok(Delivered::Clipboard) => println!("copied to the clipboard"),
+        match frame {
+            Ok(Some(f)) => match snapeye_output::deliver(&f, &settings) {
+                Ok(Delivered::File(p)) => println!("saved {}", p.display()),
+                Ok(Delivered::Clipboard) => println!("copied to the clipboard"),
+                Err(e) => eprintln!("snapeye: {e}"),
+            },
+            Ok(None) => println!("cancelled"),
             Err(e) => eprintln!("snapeye: {e}"),
         }
     }

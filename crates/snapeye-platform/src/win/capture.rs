@@ -84,16 +84,18 @@ impl Session {
         })
     }
 
-    pub fn grab_monitor(&self, handle: isize) -> Result<Frame> {
+    /// `hdr_white` is the display's SDR white level in nits when it is in HDR mode;
+    /// the frame is then captured in 16-bit float and tone-mapped to SDR.
+    pub fn grab_monitor(&self, handle: isize, hdr_white: Option<u32>) -> Result<Frame> {
         let interop =
             factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().map_err(backend)?;
         // SAFETY: `handle` came from EnumDisplayMonitors in this process.
         let item: GraphicsCaptureItem =
             unsafe { interop.CreateForMonitor(HMONITOR(handle as *mut _)) }.map_err(backend)?;
-        self.grab(&item)
+        self.grab(&item, hdr_white)
     }
 
-    pub fn grab_window(&self, id: u64) -> Result<Frame> {
+    pub fn grab_window(&self, id: u64, hdr_white: Option<u32>) -> Result<Frame> {
         let interop =
             factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().map_err(backend)?;
         // SAFETY: an invalid handle makes this return an error, not crash.
@@ -101,14 +103,18 @@ impl Session {
             unsafe { interop.CreateForWindow(HWND(id as usize as *mut _)) }.map_err(|_| {
                 Error::Backend("that window can't be captured (closed or minimised?)".into())
             })?;
-        self.grab(&item)
+        self.grab(&item, hdr_white)
     }
 
-    fn grab(&self, item: &GraphicsCaptureItem) -> Result<Frame> {
+    fn grab(&self, item: &GraphicsCaptureItem, hdr_white: Option<u32>) -> Result<Frame> {
         let size = item.Size().map_err(backend)?;
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &self.winrt_device,
-            DirectXPixelFormat::B8G8R8A8UIntNormalized,
+            if hdr_white.is_some() {
+                DirectXPixelFormat::R16G16B16A16Float
+            } else {
+                DirectXPixelFormat::B8G8R8A8UIntNormalized
+            },
             2,
             size,
         )
@@ -124,6 +130,8 @@ impl Session {
         // Stills shouldn't flash a border or hide the cursor. Both are only
         // available on newer Windows, so failures are expected and ignored.
         let _ = capture.SetIsBorderRequired(false);
+        // A screenshot shouldn't include the pointer (Apple's doesn't either).
+        let _ = capture.SetIsCursorCaptureEnabled(false);
         capture.StartCapture().map_err(backend)?;
 
         let outcome = rx
@@ -131,7 +139,7 @@ impl Session {
             .map_err(|_| {
                 Error::Backend("Windows delivered no frame (is the screen locked?)".into())
             })
-            .and_then(|_| self.read_frame(&pool));
+            .and_then(|_| self.read_frame(&pool, hdr_white));
 
         let _ = pool.RemoveFrameArrived(token);
         let _ = capture.Close();
@@ -139,7 +147,11 @@ impl Session {
         outcome
     }
 
-    fn read_frame(&self, pool: &Direct3D11CaptureFramePool) -> Result<Frame> {
+    fn read_frame(
+        &self,
+        pool: &Direct3D11CaptureFramePool,
+        hdr_white: Option<u32>,
+    ) -> Result<Frame> {
         let frame = pool.TryGetNextFrame().map_err(backend)?;
         let content = frame.ContentSize().map_err(backend)?;
         let surface = frame.Surface().map_err(backend)?;
@@ -173,18 +185,42 @@ impl Session {
 
         let width = (content.Width.max(0) as u32).min(desc.Width);
         let height = (content.Height.max(0) as u32).min(desc.Height);
-        let row = width as usize * 4;
-        let mut data = Vec::with_capacity(row * height as usize);
-        // SAFETY: Map succeeded, so pData points at RowPitch * Height bytes
-        // that stay valid until Unmap below.
-        unsafe {
-            let base = mapped.pData as *const u8;
-            for y in 0..height as usize {
-                let line = std::slice::from_raw_parts(base.add(y * mapped.RowPitch as usize), row);
-                data.extend_from_slice(line);
+        let (row, data) = if let Some(white) = hdr_white {
+            // 16-bit float scRGB, 8 bytes a pixel, tone-mapped down to ordinary BGRA.
+            let pitch = mapped.RowPitch as usize;
+            let len = pitch * (height as usize).saturating_sub(1) + width as usize * 8;
+            // SAFETY: Map succeeded, so pData points at RowPitch * Height bytes
+            // that stay valid until Unmap below.
+            let converted = unsafe {
+                let src = std::slice::from_raw_parts(mapped.pData as *const u8, len);
+                snapeye_core::hdr::scrgb_to_bgra8(
+                    src,
+                    width as usize,
+                    height as usize,
+                    pitch,
+                    white as f32,
+                )
+            };
+            // SAFETY: matches the Map above.
+            unsafe { self.context.Unmap(&staging, 0) };
+            (width as usize * 4, converted)
+        } else {
+            let row = width as usize * 4;
+            let mut data = Vec::with_capacity(row * height as usize);
+            // SAFETY: Map succeeded, so pData points at RowPitch * Height bytes
+            // that stay valid until Unmap below.
+            unsafe {
+                let base = mapped.pData as *const u8;
+                for y in 0..height as usize {
+                    let line =
+                        std::slice::from_raw_parts(base.add(y * mapped.RowPitch as usize), row);
+                    data.extend_from_slice(line);
+                }
+                self.context.Unmap(&staging, 0);
             }
-            self.context.Unmap(&staging, 0);
-        }
+            (row, data)
+        };
+        let mut data = data;
         if data.is_empty() {
             return Err(Error::Backend("captured an empty frame".into()));
         }

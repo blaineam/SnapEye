@@ -1,6 +1,7 @@
 use crate::{
+    frame_ops::Placed,
     target::{CaptureTarget, Rect},
-    Result,
+    Error, Result,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +34,8 @@ pub struct Capabilities {
     pub system_audio: bool,
     pub microphone: bool,
     pub webcam: bool,
+    /// Handles HDR displays (captures them tone-mapped to SDR).
+    pub hdr: bool,
     /// Can register a global hotkey directly (false on Wayland without the
     /// GlobalShortcuts portal; the app then shows the compositor-binding hint).
     pub global_hotkeys: bool,
@@ -48,6 +51,10 @@ pub struct MonitorInfo {
     pub primary: bool,
     /// Display scaling, as Windows shows it: 100, 125, 150...
     pub scale_percent: u32,
+    /// "Use HDR" is on for this display.
+    pub hdr: bool,
+    /// Brightness of SDR white on this display (80 unless HDR is on).
+    pub sdr_white_nits: u32,
 }
 
 /// A top-level window that can be captured.
@@ -60,11 +67,56 @@ pub struct WindowInfo {
     pub active: bool,
 }
 
+/// What to do when a display is in HDR mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HdrHandling {
+    /// Capture in high dynamic range and tone-map to a normal SDR picture.
+    #[default]
+    ToneMap,
+    /// Ask the system for SDR directly (its own conversion). Mainly for testing.
+    SystemSdr,
+}
+
+/// What the user is choosing with the on-screen picker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickMode {
+    /// Drag a rectangle.
+    Region,
+    /// Point at a window and click.
+    Window,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Picked {
+    Region(Rect),
+    Window(u64),
+    Cancelled,
+}
+
+/// The picker's answer, plus the desktop exactly as it looked when picking
+/// began, so a region can be cut from what the user saw rather than from a
+/// fresh capture that might have changed underneath the overlay.
+pub struct PickOutcome {
+    pub picked: Picked,
+    pub frozen: Vec<Placed>,
+}
+
 pub trait CaptureBackend: Send {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> Capabilities;
     /// Grab a single still of `target`.
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame>;
+
+    /// Choose how HDR displays are captured. Ignored where there is no HDR.
+    fn set_hdr_handling(&mut self, _handling: HdrHandling) {}
+
+    /// Show the on-screen picker (dimmed desktop, drag a region or point at a
+    /// window) and wait for the answer.
+    fn pick(&mut self, _mode: PickMode) -> Result<PickOutcome> {
+        Err(Error::Unsupported(
+            "the on-screen picker is not available on this platform yet",
+        ))
+    }
 
     /// Displays, left to right. Empty if the backend can't enumerate them.
     fn monitors(&self) -> Vec<MonitorInfo> {

@@ -1,0 +1,251 @@
+//! A stand-in for a game: a full-screen Direct3D 11 window with known colour
+//! patches, so capture of fullscreen games can be tested.
+//!
+//!   testgame --mode borderless|exclusive|exclusive-legacy [--hdr] [--seconds N]
+//!
+//! borderless        a screen-sized window, flip-model swap chain (what most modern games use)
+//! exclusive         flip-model swap chain, then SetFullscreenState(true)
+//! exclusive-legacy  bit-blit swap chain, then SetFullscreenState(true): classic exclusive
+//!                   fullscreen (run with fullscreen optimisations disabled to keep it that way)
+//!
+//! Patches along the middle (left to right): 25%, 50% and 100% grey in SDR; in
+//! --hdr (scRGB) they are linear 0.5, 1.0 and 4.0. The rest is magenta.
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("testgame only works on Windows");
+    std::process::exit(2);
+}
+
+#[cfg(windows)]
+fn main() {
+    win::run();
+}
+
+#[cfg(windows)]
+mod win {
+    use std::time::{Duration, Instant};
+    use windows::{
+        core::{w, Interface},
+        Win32::{
+            Foundation::{HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM},
+            Graphics::{
+                Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP},
+                Direct3D11::{
+                    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11DeviceContext1,
+                    ID3D11RenderTargetView, ID3D11Texture2D, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    D3D11_SDK_VERSION,
+                },
+                Dxgi::{
+                    Common::{
+                        DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709, DXGI_FORMAT,
+                        DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
+                        DXGI_SAMPLE_DESC,
+                    },
+                    CreateDXGIFactory1, IDXGIFactory2, IDXGISwapChain1, IDXGISwapChain3,
+                    DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH,
+                    DXGI_SWAP_CHAIN_FULLSCREEN_DESC, DXGI_SWAP_EFFECT_DISCARD,
+                    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT,
+                },
+            },
+            System::LibraryLoader::GetModuleHandleW,
+            UI::{
+                HiDpi::{
+                    SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+                },
+                WindowsAndMessaging::{
+                    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetSystemMetrics,
+                    PeekMessageW, PostQuitMessage, RegisterClassExW, TranslateMessage, MSG,
+                    PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN, WM_DESTROY, WM_QUIT, WNDCLASSEXW,
+                    WS_POPUP, WS_VISIBLE,
+                },
+            },
+        },
+    };
+
+    unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if m == WM_DESTROY {
+            // SAFETY: ends the loop.
+            unsafe { PostQuitMessage(0) };
+            return LRESULT(0);
+        }
+        // SAFETY: default handling.
+        unsafe { DefWindowProcW(h, m, w, l) }
+    }
+
+    fn arg(name: &str) -> Option<String> {
+        let a: Vec<String> = std::env::args().collect();
+        a.iter()
+            .position(|x| x == name)
+            .and_then(|i| a.get(i + 1).cloned())
+    }
+
+    fn fail(what: &str, e: impl std::fmt::Display) -> ! {
+        eprintln!("testgame: {what}: {e}");
+        std::process::exit(1)
+    }
+
+    pub fn run() {
+        let mode = arg("--mode").unwrap_or_else(|| "borderless".into());
+        let hdr = std::env::args().any(|a| a == "--hdr");
+        let seconds: u64 = arg("--seconds").and_then(|s| s.parse().ok()).unwrap_or(60);
+
+        // SAFETY: the whole body is Win32/D3D calls on this thread with objects we own.
+        unsafe {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+            let module = GetModuleHandleW(None).unwrap_or_default();
+            let class = w!("SnapEyeTestGame");
+            RegisterClassExW(&WNDCLASSEXW {
+                cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                lpfnWndProc: Some(wndproc),
+                hInstance: module.into(),
+                lpszClassName: class,
+                ..Default::default()
+            });
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                class,
+                w!("SnapEye Test Game"),
+                WS_POPUP | WS_VISIBLE,
+                0,
+                0,
+                sw,
+                sh,
+                None,
+                None,
+                Some(module.into()),
+                None,
+            )
+            .unwrap_or_else(|e| fail("CreateWindow", e));
+
+            let mut device: Option<ID3D11Device> = None;
+            let mut context: Option<ID3D11DeviceContext> = None;
+            for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+                if D3D11CreateDevice(
+                    None,
+                    driver,
+                    HMODULE::default(),
+                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    None,
+                    D3D11_SDK_VERSION,
+                    Some(&mut device),
+                    None,
+                    Some(&mut context),
+                )
+                .is_ok()
+                {
+                    break;
+                }
+            }
+            let device = device.unwrap_or_else(|| fail("D3D11CreateDevice", "no device"));
+            let context = context.unwrap_or_else(|| fail("D3D11CreateDevice", "no context"));
+
+            let format: DXGI_FORMAT = if hdr {
+                DXGI_FORMAT_R16G16B16A16_FLOAT
+            } else {
+                DXGI_FORMAT_B8G8R8A8_UNORM
+            };
+            let legacy = mode == "exclusive-legacy";
+            let desc = DXGI_SWAP_CHAIN_DESC1 {
+                Width: sw as u32,
+                Height: sh as u32,
+                Format: format,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+                BufferCount: if legacy { 1 } else { 2 },
+                SwapEffect: if legacy {
+                    DXGI_SWAP_EFFECT_DISCARD
+                } else {
+                    DXGI_SWAP_EFFECT_FLIP_DISCARD
+                },
+                Flags: DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH.0 as u32,
+                ..Default::default()
+            };
+            let fs = DXGI_SWAP_CHAIN_FULLSCREEN_DESC {
+                Windowed: true.into(),
+                ..Default::default()
+            };
+            let factory: IDXGIFactory2 =
+                CreateDXGIFactory1().unwrap_or_else(|e| fail("CreateDXGIFactory1", e));
+            let swap: IDXGISwapChain1 = factory
+                .CreateSwapChainForHwnd(&device, hwnd, &desc, Some(&fs), None)
+                .unwrap_or_else(|e| fail("CreateSwapChainForHwnd", e));
+
+            if hdr {
+                match swap.cast::<IDXGISwapChain3>() {
+                    Ok(s3) => {
+                        if let Err(e) = s3.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709) {
+                            eprintln!("testgame: SetColorSpace1 failed: {e}");
+                        }
+                    }
+                    Err(e) => eprintln!("testgame: no IDXGISwapChain3: {e}"),
+                }
+            }
+            if mode == "exclusive" || legacy {
+                match swap.SetFullscreenState(true, None) {
+                    Ok(()) => println!("exclusive fullscreen: entered"),
+                    Err(e) => println!("exclusive fullscreen: refused ({e})"),
+                }
+            }
+            let mut state = false.into();
+            let _ = swap.GetFullscreenState(Some(&mut state), None);
+
+            let back: ID3D11Texture2D = swap.GetBuffer(0).unwrap_or_else(|e| fail("GetBuffer", e));
+            let mut rtv: Option<ID3D11RenderTargetView> = None;
+            device
+                .CreateRenderTargetView(&back, None, Some(&mut rtv))
+                .unwrap_or_else(|e| fail("CreateRenderTargetView", e));
+            let rtv = rtv.unwrap_or_else(|| fail("CreateRenderTargetView", "none"));
+            let ctx1: ID3D11DeviceContext1 =
+                context.cast().unwrap_or_else(|e| fail("DeviceContext1", e));
+
+            let patches: [f32; 3] = if hdr {
+                [0.5, 1.0, 4.0]
+            } else {
+                [0.25, 0.5, 1.0]
+            };
+            let (w, h) = (sw, sh);
+            let patch_rect = |i: i32| RECT {
+                left: w * (1 + 3 * i) / 10,
+                top: h * 4 / 10,
+                right: w * (3 + 3 * i) / 10,
+                bottom: h * 6 / 10,
+            };
+
+            let start = Instant::now();
+            let mut announced = false;
+            let mut msg = MSG::default();
+            'frames: loop {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    if msg.message == WM_QUIT {
+                        break 'frames;
+                    }
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                if start.elapsed() > Duration::from_secs(seconds) {
+                    break;
+                }
+                context.ClearRenderTargetView(&rtv, &[1.0, 0.0, 1.0, 1.0]);
+                for (i, v) in patches.iter().enumerate() {
+                    ctx1.ClearView(&rtv, &[*v, *v, *v, 1.0], Some(&[patch_rect(i as i32)]));
+                }
+                let _ = swap.Present(1, Default::default());
+                if !announced {
+                    announced = true;
+                    println!(
+                        "ready mode={mode} hdr={hdr} fullscreen={} size={sw}x{sh}",
+                        state.as_bool()
+                    );
+                }
+            }
+            if mode == "exclusive" || legacy {
+                let _ = swap.SetFullscreenState(false, None);
+            }
+        }
+    }
+}

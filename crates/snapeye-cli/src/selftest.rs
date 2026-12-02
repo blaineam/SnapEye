@@ -3,7 +3,7 @@
 //! scaling). It needs no human: every check compares captures with each other
 //! or with the sizes the system reports.
 
-use snapeye_core::{CaptureBackend, CaptureTarget, Frame, Rect};
+use snapeye_core::{CaptureBackend, CaptureTarget, Frame, HdrHandling, Rect};
 
 /// What the caller says the display setup should be, so a CI job can prove
 /// the scenario it set up was really in effect.
@@ -14,6 +14,8 @@ pub struct Expect {
     /// Scale of each display in `snapeye list` order (mixed-DPI setups).
     pub scales: Vec<u32>,
     pub negative_origin: bool,
+    /// Fail unless exactly this many displays are in HDR mode.
+    pub hdr: Option<usize>,
 }
 
 pub struct Check {
@@ -109,6 +111,15 @@ pub fn run(backend: &mut dyn CaptureBackend, expect: Expect) -> Vec<Check> {
             "a display sits at a negative position",
             ok,
             "left of or above the primary".into(),
+        );
+    }
+
+    let hdr_displays: Vec<_> = monitors.iter().filter(|m| m.hdr).collect();
+    if let Some(n) = expect.hdr {
+        add(
+            "expected HDR display count",
+            hdr_displays.len() == n,
+            format!("wanted {n}, found {}", hdr_displays.len()),
         );
     }
 
@@ -272,6 +283,46 @@ pub fn run(backend: &mut dyn CaptureBackend, expect: Expect) -> Vec<Check> {
         }
     }
 
+    // HDR: a tone-mapped capture of ordinary desktop content must look like the
+    // system's own SDR conversion, and must not come out black or washed out.
+    for m in &hdr_displays {
+        let target = CaptureTarget::Screen {
+            monitor: Some(m.index),
+        };
+        let mapped = backend.capture_still(&target);
+        backend.set_hdr_handling(HdrHandling::SystemSdr);
+        let system = backend.capture_still(&target);
+        backend.set_hdr_handling(HdrHandling::ToneMap);
+        match (mapped, system) {
+            (Ok(a), Ok(b)) => {
+                let sim = a.similarity(&b, 24);
+                add(
+                    &format!(
+                        "display {} in HDR matches the system's SDR conversion",
+                        m.index
+                    ),
+                    sim >= 0.90,
+                    format!(
+                        "{:.1}% of pixels within tolerance, SDR white {} nits",
+                        sim * 100.0,
+                        m.sdr_white_nits
+                    ),
+                );
+                let mean = mean_brightness(&a);
+                add(
+                    &format!("display {} in HDR is not black", m.index),
+                    mean > 8.0,
+                    format!("mean brightness {mean:.0} of 255"),
+                );
+            }
+            (Err(e), _) | (_, Err(e)) => add(
+                &format!("display {} HDR capture", m.index),
+                false,
+                e.to_string(),
+            ),
+        }
+    }
+
     // The focused window, if there is one.
     if let Some(w) = backend.windows().into_iter().find(|w| w.active) {
         match backend.capture_still(&CaptureTarget::Window { id: w.id }) {
@@ -291,6 +342,19 @@ pub fn run(backend: &mut dyn CaptureBackend, expect: Expect) -> Vec<Check> {
         }
     }
     checks
+}
+
+fn mean_brightness(f: &Frame) -> f64 {
+    let rgba = f.to_rgba();
+    let px = rgba.as_chunks::<4>().0;
+    if px.is_empty() {
+        return 0.0;
+    }
+    let sum: u64 = px
+        .iter()
+        .map(|p| u64::from(p[0]) + u64::from(p[1]) + u64::from(p[2]))
+        .sum();
+    sum as f64 / (px.len() as f64 * 3.0)
 }
 
 #[cfg(test)]
@@ -374,6 +438,8 @@ mod tests {
             rect: Rect::new(x, y, w, h),
             primary,
             scale_percent: 150,
+            hdr: false,
+            sdr_white_nits: 80,
         };
         // A second display to the left, so it has a negative x.
         vec![
@@ -392,6 +458,7 @@ mod tests {
             monitors: Some(2),
             scale_percent: Some(150),
             scales: vec![150, 150],
+            hdr: Some(0),
             negative_origin: true,
         };
         let checks = run(&mut b, expect);
@@ -414,6 +481,8 @@ mod tests {
             rect: Rect::new(x, y, w, h),
             primary,
             scale_percent: 100,
+            hdr: false,
+            sdr_white_nits: 80,
         };
         let mut b = Fake {
             monitors: vec![

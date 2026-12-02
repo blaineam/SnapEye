@@ -3,12 +3,16 @@
 
 pub mod backend;
 pub mod frame_ops;
+pub mod hdr;
 pub mod hotkey;
 pub mod naming;
 pub mod settings;
 pub mod target;
 
-pub use backend::{Capabilities, CaptureBackend, Frame, MonitorInfo, PixelFormat, WindowInfo};
+pub use backend::{
+    Capabilities, CaptureBackend, Frame, HdrHandling, MonitorInfo, PickMode, PickOutcome, Picked,
+    PixelFormat, WindowInfo,
+};
 pub use settings::Settings;
 pub use target::{CaptureTarget, Rect};
 
