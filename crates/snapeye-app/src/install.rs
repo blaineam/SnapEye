@@ -312,14 +312,12 @@ pub fn uninstall(keep_data: bool) -> Result<(), String> {
         }
     }
     // An exe can't delete itself while it runs: a hidden shell removes the folder a moment after we exit.
+    // The command line is passed as written, because cmd has its own rules about quotes.
     let _ = Command::new("cmd")
-        .args([
-            "/C",
-            &format!(
-                "ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"",
-                dir.display()
-            ),
-        ])
+        .raw_arg(format!(
+            "/C ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"",
+            dir.display()
+        ))
         // Not inside the folder it is about to delete, or the folder could not be removed.
         .current_dir(std::env::temp_dir())
         .creation_flags(CREATE_NO_WINDOW)

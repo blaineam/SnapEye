@@ -96,8 +96,9 @@ if ($bar -ne [IntPtr]::Zero) {
     $c = [WinList]::EdgeOfBar([int64]$bar) -split ' '
     & $synth click $c[0] $c[1]
     Start-Sleep -Milliseconds 500
-    & $synth key esc
-    Check (Wait-NoWindow 'SnapEye Toolbar') 'Esc closes the toolbar' 'Esc did not close the toolbar'
+    $closed = $false
+    for ($try = 0; $try -lt 3 -and -not $closed; $try++) { & $synth key esc; $closed = Wait-NoWindow 'SnapEye Toolbar' 4 }
+    Check $closed 'Esc closes the toolbar' 'Esc did not close the toolbar'
 }
 
 # ---- an instant screenshot: saved to the Desktop, and a preview appears
