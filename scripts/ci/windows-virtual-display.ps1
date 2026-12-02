@@ -33,10 +33,11 @@ foreach ($c in $certs) {
 }
 
 $before = [Modes]::Count()
-Push-Location $work
-& (Join-Path $work 'x64\nefconw.exe') install .\VirtualDisplayDriver\MttVDD.inf 'Root\MttVDD'
-if ($LASTEXITCODE -ne 0) { throw "nefconw failed with exit code $LASTEXITCODE" }
-Pop-Location
+# nefconw is a windowless program: calling it directly returns before it finishes,
+# so start it and wait. Its exit code is advisory; what counts is the display appearing.
+$install = Start-Process -FilePath (Join-Path $work 'x64\nefconw.exe') -Wait -PassThru -WorkingDirectory $work `
+    -ArgumentList 'install', '.\VirtualDisplayDriver\MttVDD.inf', 'Root\MttVDD'
+Write-Host "nefconw exit code: $($install.ExitCode)"
 
 for ($i = 0; $i -lt 60 -and [Modes]::Count() -le $before; $i++) { Start-Sleep -Seconds 1 }
 Write-Host "displays now:`n$([Modes]::Describe())"

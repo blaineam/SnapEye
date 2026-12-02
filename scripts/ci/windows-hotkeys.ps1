@@ -65,4 +65,7 @@ try {
 }
 $null = New-Item -ItemType Directory -Force -Path 'shots'
 Copy-Item (Join-Path $desktop 'SnapEye *.png') -Destination 'shots' -ErrorAction SilentlyContinue
+# Be explicit: PowerShell would otherwise exit with the last native command's code,
+# and the "second daemon is refused" check above ends with a deliberate failure.
 if ($failures.Count -gt 0) { exit 1 }
+exit 0
