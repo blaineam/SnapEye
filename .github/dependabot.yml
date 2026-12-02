@@ -1,0 +1,23 @@
+# Updates are grouped (one pull request for the lot), and a new release waits two weeks before it is
+# offered. Security updates are separate and arrive as soon as an alert does. The auto-merge workflow
+# merges only the safe ones once CI passes; see .github/workflows/dependabot-automerge.yml.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+    cooldown:
+      default-days: 14
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      all:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7

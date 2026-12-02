@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnapEye Features</title>
+<meta name="description" content="Everything SnapEye is being built to do: screen, window and region capture, video with system audio and mic, webcam overlay, game capture, and the platforms it targets.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="canonical" href="https://wemiller.com/tools/snapeye/features/">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SnapEye features">
+<meta property="og:description" content="Capture, record, overlay your webcam, and game-capture on Windows and Linux. Open source.">
+<meta property="og:url" content="https://wemiller.com/tools/snapeye/features/">
+<meta property="og:image" content="https://wemiller.com/tools/snapeye/og-poster.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/icon-512.png" alt="" width="28" height="28"><span>SnapEye</span></a>
+    <ul>
+      <li><a href="../">Overview</a></li>
+      <li><a href="./" aria-current="page">Features</a></li>
+      <li><a href="../download/">Download</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+    </ul>
+    <a class="btn btn-ghost gh" href="https://github.com/blaineam/SnapEye">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-head">
+    <div class="wrap">
+      <h1>Features</h1>
+      <p class="lead">What SnapEye is being built to do, and how far along each part is. Nothing here is released yet.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Capture</h2>
+      <div class="grid">
+        <div class="card"><span class="tag planned">Planned</span><h3>Full screen</h3><p>One monitor, or every monitor at once.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Window</h3><p>Pick any window, with or without its shadow and the cursor.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Region</h3><p>Drag a rectangle across any monitor. A live size readout shows the exact pixels.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Where it goes</h3><p>Desktop, a folder you choose, or straight to the clipboard. PNG, JPEG or WebP.</p></div>
+        <div class="card"><span class="tag done">Foundation done</span><h3>Familiar names</h3><p>Files are named like Apple's: <code>SnapEye 2026-12-02 at 14.03.09.png</code>, never overwriting an existing file.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Quick markup</h3><p>A thumbnail after each capture, with simple annotation and trimming for video.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap">
+      <h2>Shortcuts</h2>
+      <div class="grid">
+        <div class="card"><span class="tag done">Foundation done</span><h3>Global hotkeys</h3><p>Defaults of <code>Ctrl+Shift+3</code>, <code>4</code>, <code>5</code> and <code>6</code>. Every one is rebindable, with conflicts caught.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Wayland-aware</h3><p>Uses the desktop's shortcut portal where it exists. Where it doesn't, SnapEye shows the exact command to bind in your compositor.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Video</h2>
+      <div class="grid">
+        <div class="card"><span class="tag planned">Planned</span><h3>Screen recording</h3><p>Screen, window or region to MP4, up to 60 fps by default, with the cursor shown or hidden.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>System audio</h3><p>Everything you hear, or on Windows just one app's sound.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Microphone</h3><p>Narrate over your recording. Mic and system audio stay on separate tracks.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Webcam overlay</h3><p>Put your camera in any corner at the size you like.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Separate webcam file</h3><p>Save the untouched full-resolution camera video alongside, so the overlay never costs you quality.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Hardware encoding</h3><p>NVENC, AMD, Intel and VAAPI encoders, with software as a fallback.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap">
+      <h2>Games</h2>
+      <div class="grid">
+        <div class="card"><span class="tag planned">Planned</span><h3>GPU-to-encoder path</h3><p>Frames never visit the CPU on their way to the encoder, so recording stays out of the way of your frame rate.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>No hooks, no injection</h3><p>SnapEye uses the operating system's own capture. Anti-cheat has nothing to flag, and Microsoft Store rules are met.</p></div>
+        <div class="card"><span class="tag planned">Planned</span><h3>Replay buffer</h3><p>Keep the last 30 seconds in memory and save it when something great happens.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Where it runs</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>System</th><th>How it will ship</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Windows 10 / 11 (x64, ARM64)</td><td>Microsoft Store, GitHub</td><td>First target.</td></tr>
+            <tr><td>SteamOS / Steam Deck</td><td>Flatpak</td><td>Desktop mode and game mode.</td></tr>
+            <tr><td>Ubuntu, Linux Mint, Pop!_OS</td><td>Flatpak, .deb</td><td>Wayland and X11.</td></tr>
+            <tr><td>Debian</td><td>Flatpak, .deb</td><td></td></tr>
+            <tr><td>Raspberry Pi OS</td><td>Flatpak, .deb (arm64)</td><td>Lower default frame rate on Pi 5, which has no hardware video encoder.</td></tr>
+            <tr><td>Fedora</td><td>Flatpak, .rpm</td><td></td></tr>
+            <tr><td>Rocky, AlmaLinux, RHEL 9+</td><td>Flatpak, .rpm</td><td></td></tr>
+            <tr><td>Arch, Manjaro, Bazzite, openSUSE, NixOS</td><td>AUR, Flatpak, Nix</td><td></td></tr>
+            <tr><td>macOS</td><td>Later</td><td>The code is structured so it's one added backend.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption" style="text-align:left">Technical detail: <a href="https://github.com/blaineam/SnapEye/blob/main/design/PLATFORMS.md">platform matrix</a> and <a href="https://github.com/blaineam/SnapEye/blob/main/design/ARCHITECTURE.md">architecture</a>.</p>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap">
+      <h2>Roadmap</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Step</th><th>What lands</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>0.1</td><td>Core model, settings, hotkeys, CLI check, CI on every OS</td><td><span class="tag done">Done</span></td></tr>
+            <tr><td>0.2</td><td>Windows screenshots with hotkeys, to Desktop and clipboard</td><td><span class="tag building">Next</span></td></tr>
+            <tr><td>0.3</td><td>Linux screenshots over PipeWire, Flatpak</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>0.4</td><td>App shell: tray, region overlay, window picker, settings</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>0.5</td><td>Video with system audio and microphone</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>0.6</td><td>Webcam overlay and separate webcam file</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>0.7</td><td>Game mode and replay buffer</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>1.0</td><td>Microsoft Store release</td><td><span class="tag planned">Planned</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <h2>Free and open source.</h2>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="../download/">Get SnapEye</a>
+        <a class="btn btn-ghost" href="../faq/">Read the FAQ</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>SnapEye &middot; GPL-3.0-or-later</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="../">Overview</a><a href="./">Features</a><a href="../download/">Download</a><a href="../faq/">FAQ</a>
+      <a href="https://github.com/blaineam/SnapEye">GitHub</a>
+      <a href="https://github.com/blaineam/SnapEye/blob/main/SECURITY.md">Security</a>
+      <a href="https://wemiller.com/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnapEye</title>
+<meta name="description" content="Open-source screenshots and screen recording for Windows and Linux, in the spirit of Apple's Screenshot app. Free, private, no accounts.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="canonical" href="https://wemiller.com/tools/snapeye/">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SnapEye: screenshots and screen recording for Windows and Linux">
+<meta property="og:description" content="Full screen, window and region capture. Video with system audio and mic. Webcam overlay. Open source, free, private.">
+<meta property="og:url" content="https://wemiller.com/tools/snapeye/">
+<meta property="og:image" content="https://wemiller.com/tools/snapeye/og-poster.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/icon-512.png" alt="" width="28" height="28"><span>SnapEye</span></a>
+    <ul>
+      <li><a href="./" aria-current="page">Overview</a></li>
+      <li><a href="features/">Features</a></li>
+      <li><a href="download/">Download</a></li>
+      <li><a href="faq/">FAQ</a></li>
+    </ul>
+    <a class="btn btn-ghost gh" href="https://github.com/blaineam/SnapEye">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <span class="badge"><b>In development</b> &middot; Windows and Linux first</span>
+      <h1>Screenshots and recording, the way they should feel.</h1>
+      <p class="lead">An open-source take on Apple's Screenshot tool for Windows and Linux. Free, private, and light enough for games.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="download/">Get SnapEye</a>
+        <a class="btn btn-ghost" href="features/">See what it does</a>
+      </div>
+      <figure class="hero-art" style="margin-inline:auto">
+        <svg viewBox="0 0 880 470" role="img" aria-label="Design preview: a screen with a dashed region selection and a floating capture toolbar">
+          <rect x="1" y="1" width="878" height="468" rx="22" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="1" y="1" width="878" height="40" rx="22" fill="var(--surface-2)"/>
+          <rect x="1" y="30" width="878" height="12" fill="var(--surface-2)"/>
+          <circle cx="28" cy="21" r="6" fill="var(--line)"/><circle cx="48" cy="21" r="6" fill="var(--line)"/><circle cx="68" cy="21" r="6" fill="var(--line)"/>
+          <rect x="44" y="76" width="360" height="170" rx="14" fill="var(--surface-2)"/>
+          <rect x="64" y="98" width="170" height="14" rx="7" fill="var(--line)"/>
+          <rect x="64" y="126" width="300" height="10" rx="5" fill="var(--line)"/>
+          <rect x="64" y="148" width="260" height="10" rx="5" fill="var(--line)"/>
+          <rect x="64" y="190" width="120" height="34" rx="17" fill="var(--accent)" opacity=".85"/>
+          <rect x="440" y="76" width="396" height="236" rx="14" fill="var(--surface-2)"/>
+          <circle cx="520" cy="190" r="48" fill="var(--accent-2)" opacity=".35"/>
+          <rect x="590" y="150" width="190" height="14" rx="7" fill="var(--line)"/>
+          <rect x="590" y="178" width="140" height="10" rx="5" fill="var(--line)"/>
+          <rect x="590" y="200" width="170" height="10" rx="5" fill="var(--line)"/>
+          <rect x="44" y="266" width="360" height="100" rx="14" fill="var(--surface-2)"/>
+          <!-- selection -->
+          <rect x="300" y="110" width="400" height="214" fill="var(--accent)" opacity=".08"/>
+          <rect x="300" y="110" width="400" height="214" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="8 6"/>
+          <g fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5">
+            <circle cx="300" cy="110" r="7"/><circle cx="700" cy="110" r="7"/><circle cx="300" cy="324" r="7"/><circle cx="700" cy="324" r="7"/>
+            <circle cx="500" cy="110" r="7"/><circle cx="500" cy="324" r="7"/><circle cx="300" cy="217" r="7"/><circle cx="700" cy="217" r="7"/>
+          </g>
+          <rect x="560" y="334" width="140" height="30" rx="15" fill="var(--text)"/>
+          <text x="630" y="354" text-anchor="middle" font-size="14" font-weight="600" fill="var(--bg)" font-family="system-ui, sans-serif">400 &#215; 214</text>
+          <!-- toolbar -->
+          <g transform="translate(220 388)">
+            <rect width="440" height="64" rx="32" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
+            <g fill="none" stroke="var(--text)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="38" y="22" width="30" height="20" rx="3"/><path d="M48 48h10"/>
+              <rect x="108" y="20" width="30" height="24" rx="3"/><path d="M108 28h30"/>
+              <rect x="178" y="20" width="30" height="24" rx="3" stroke-dasharray="4 4" stroke="var(--accent)"/>
+            </g>
+            <line x1="250" y1="16" x2="250" y2="48" stroke="var(--line)" stroke-width="2"/>
+            <circle cx="296" cy="32" r="14" fill="#e11d48"/>
+            <text x="324" y="38" font-size="15" font-weight="600" fill="var(--text)" font-family="system-ui, sans-serif">Record</text>
+            <text x="394" y="38" font-size="15" fill="var(--muted)" font-family="system-ui, sans-serif">Options</text>
+          </g>
+        </svg>
+        <figcaption class="caption">Design preview. Not a screenshot of the finished app.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="story">
+    <div class="wrap">
+      <div>
+        <div class="kicker">Shortcuts</div>
+        <h2>Keys your fingers already know.</h2>
+        <p>Screen, region, window and record, each one chord away. Change any of them.</p>
+      </div>
+      <div class="art" aria-label="Default keyboard shortcuts">
+        <div class="keyrow"><span>Whole screen</span><span class="keys"><span class="key">Ctrl</span><span class="key">Shift</span><span class="key">3</span></span></div>
+        <div class="keyrow"><span>Drag a region</span><span class="keys"><span class="key">Ctrl</span><span class="key">Shift</span><span class="key">4</span></span></div>
+        <div class="keyrow"><span>Pick a window</span><span class="keys"><span class="key">Ctrl</span><span class="key">Shift</span><span class="key">5</span></span></div>
+        <div class="keyrow"><span>Start recording</span><span class="keys"><span class="key">Ctrl</span><span class="key">Shift</span><span class="key">6</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="story flip">
+    <div class="wrap">
+      <div>
+        <div class="kicker">Recording</div>
+        <h2>Video with the sound you choose.</h2>
+        <p>System audio, your microphone, or both, kept on separate tracks so you can fix the mix later.</p>
+      </div>
+      <div class="art" aria-label="Separate audio tracks">
+        <div class="tracks">
+          <div class="track">Screen<i></i></div>
+          <div class="track">System audio<i></i></div>
+          <div class="track">Microphone<i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="story">
+    <div class="wrap">
+      <div>
+        <div class="kicker">Webcam</div>
+        <h2>Your face in the corner, or on its own.</h2>
+        <p>Overlay the camera in any corner, and optionally save the full-resolution camera video as its own file.</p>
+      </div>
+      <div class="art" aria-label="Webcam overlay corners">
+        <svg viewBox="0 0 400 240" role="img" aria-label="A recording frame with a webcam bubble in the bottom-right corner">
+          <rect x="2" y="2" width="396" height="236" rx="16" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="28" y="30" width="190" height="14" rx="7" fill="var(--line)"/>
+          <rect x="28" y="58" width="260" height="10" rx="5" fill="var(--line)"/>
+          <rect x="28" y="80" width="220" height="10" rx="5" fill="var(--line)"/>
+          <circle cx="324" cy="164" r="50" fill="var(--accent)" opacity=".9"/>
+          <circle cx="324" cy="150" r="16" fill="#fff" opacity=".9"/>
+          <path d="M292 192c6-18 18-26 32-26s26 8 32 26" fill="#fff" opacity=".9"/>
+          <g fill="none" stroke="var(--accent-2)" stroke-width="2.5" stroke-dasharray="5 5" opacity=".8">
+            <circle cx="64" cy="190" r="26"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="story flip">
+    <div class="wrap">
+      <div>
+        <div class="kicker">Games</div>
+        <h2>Light enough to leave running.</h2>
+        <p>Frames go straight from the GPU to the hardware encoder. No hooks, no injection, nothing an anti-cheat will object to.</p>
+      </div>
+      <div class="art" aria-label="Capture pipeline">
+        <svg viewBox="0 0 400 120" role="img" aria-label="Pipeline: game, GPU capture, hardware encoder, file">
+          <g font-family="system-ui, sans-serif" font-size="14" font-weight="600" text-anchor="middle">
+            <rect x="4" y="34" width="84" height="52" rx="12" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/><text x="46" y="65" fill="var(--text)">Game</text>
+            <rect x="110" y="34" width="84" height="52" rx="12" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/><text x="152" y="65" fill="var(--text)">Capture</text>
+            <rect x="216" y="34" width="84" height="52" rx="12" fill="var(--accent)" opacity=".92"/><text x="258" y="65" fill="#fff">GPU encode</text>
+            <rect x="322" y="34" width="74" height="52" rx="12" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/><text x="359" y="65" fill="var(--text)">File</text>
+          </g>
+          <g stroke="var(--muted)" stroke-width="2.4" stroke-linecap="round" fill="none">
+            <path d="M92 60h14M198 60h14M304 60h14"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap center">
+      <h2>Private by construction.</h2>
+      <p class="lead">No account, no network access, no telemetry. Captures go where you send them and nowhere else. The source is open for anyone to check.</p>
+    </div>
+  </section>
+
+  <section class="section faq">
+    <div class="wrap prose" style="margin-inline:auto">
+      <h2>Questions</h2>
+      <details><summary>Can I use it today?</summary><div><p>Not yet. SnapEye is in early development and has no release. The <a href="download/">download page</a> says what is planned and how to follow along or build it yourself.</p></div></details>
+      <details><summary>Which systems will it run on?</summary><div><p>Windows 10 and 11 first, then Linux: SteamOS, Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky and more. macOS comes later.</p></div></details>
+      <details><summary>Does it work on Wayland?</summary><div><p>Yes. On Linux, SnapEye uses the standard desktop portal and PipeWire, so it works on Wayland and X11.</p></div></details>
+      <details><summary>Will it cost anything?</summary><div><p>No. It's free and open source under GPL-3.0-or-later.</p></div></details>
+      <details><summary>Does it send my captures anywhere?</summary><div><p>No. It never touches the network. See the <a href="https://wemiller.com/privacy/">privacy policy</a>.</p></div></details>
+      <p><a href="faq/">All questions &rarr;</a></p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <h2>Follow along, or help build it.</h2>
+      <p class="lead">Star the repo to hear about the first release.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="https://github.com/blaineam/SnapEye">View on GitHub</a>
+        <a class="btn btn-ghost" href="download/">How it will ship</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>SnapEye &middot; GPL-3.0-or-later</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="./">Overview</a><a href="features/">Features</a><a href="download/">Download</a><a href="faq/">FAQ</a>
+      <a href="https://github.com/blaineam/SnapEye">GitHub</a>
+      <a href="https://github.com/blaineam/SnapEye/blob/main/SECURITY.md">Security</a>
+      <a href="https://wemiller.com/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something SnapEye should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task, not just the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like SnapEye to do?
+  - type: textarea
+    id: apple
+    attributes:
+      label: Does Apple's Screenshot app or another tool do this?
+      description: How does it behave there?

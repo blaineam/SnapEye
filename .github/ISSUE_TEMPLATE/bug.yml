@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - SteamOS / Steam Deck
+        - Ubuntu / Mint / Pop!_OS
+        - Debian
+        - Raspberry Pi OS
+        - Fedora
+        - Rocky / Alma / RHEL
+        - Arch-based
+        - Other Linux
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: session
+    attributes:
+      label: Linux only: session and desktop
+      description: Wayland or X11, and the desktop (GNOME, KDE Plasma, gamescope...)
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      description: Matters for video encoding and game capture.
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `snapeye doctor`
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: Any screenshots or logs I attach contain nothing private.
+          required: true

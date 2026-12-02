@@ -1,5 +1,9 @@
 # SnapEye
 
+[![CI](https://github.com/blaineam/SnapEye/actions/workflows/ci.yml/badge.svg)](https://github.com/blaineam/SnapEye/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/blaineam/SnapEye/actions/workflows/codeql.yml/badge.svg)](https://github.com/blaineam/SnapEye/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/blaineam/SnapEye/badge)](https://securityscorecards.dev/viewer/?uri=github.com/blaineam/SnapEye)
+
 Open-source screenshot and screen-recording tool in the spirit of Apple's
 Screenshot app, for **Windows and Linux** (macOS later).
 
@@ -17,8 +21,8 @@ Default shortcuts: `Ctrl+Shift+3` screen, `Ctrl+Shift+4` region,
 ## Status
 
 Early scaffold (0.1). Core model and tests exist; OS backends are next. See
-[docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-and [docs/PLATFORMS.md](docs/PLATFORMS.md).
+[design/ROADMAP.md](design/ROADMAP.md), [design/ARCHITECTURE.md](design/ARCHITECTURE.md)
+and [design/PLATFORMS.md](design/PLATFORMS.md). The marketing site lives in `docs/`.
 
 ```sh
 cargo test --workspace

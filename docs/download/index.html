@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get SnapEye</title>
+<meta name="description" content="SnapEye is free and open source. It has no release yet; see how it will ship to Windows and Linux, and how to build it from source today.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="canonical" href="https://wemiller.com/tools/snapeye/download/">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Get SnapEye">
+<meta property="og:description" content="Free and open source. Windows first, then Linux.">
+<meta property="og:url" content="https://wemiller.com/tools/snapeye/download/">
+<meta property="og:image" content="https://wemiller.com/tools/snapeye/og-poster.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/icon-512.png" alt="" width="28" height="28"><span>SnapEye</span></a>
+    <ul>
+      <li><a href="../">Overview</a></li>
+      <li><a href="../features/">Features</a></li>
+      <li><a href="./" aria-current="page">Download</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+    </ul>
+    <a class="btn btn-ghost gh" href="https://github.com/blaineam/SnapEye">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-head">
+    <div class="wrap">
+      <h1>Get SnapEye</h1>
+      <p class="lead">Free, with no ads, accounts or in-app purchases. There is no release yet, so nothing to install today.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>How it will ship</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Where</th><th>For</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Microsoft Store</td><td>Windows 10 and 11</td><td><span class="tag planned">Planned for 1.0</span></td></tr>
+            <tr><td>GitHub Releases</td><td>Windows installer and portable, Linux packages</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>Flathub (Flatpak)</td><td>Every Linux distribution, SteamOS, Steam Deck</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>.deb / .rpm / AppImage</td><td>Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>AUR, Nix</td><td>Arch-based, NixOS</td><td><span class="tag planned">Planned</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose" style="color:var(--muted)">To hear about the first release, <a href="https://github.com/blaineam/SnapEye">star or watch the repository</a> and choose Releases only.</p>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="wrap prose" style="margin-inline:auto">
+      <h2>Build from source</h2>
+      <p>You need the stable <a href="https://rustup.rs/">Rust</a> toolchain. The workspace builds on Windows, Linux and macOS.</p>
+<pre><code>git clone https://github.com/blaineam/SnapEye
+cd SnapEye
+cargo test --workspace
+cargo run -p snapeye-cli -- doctor</code></pre>
+      <p><code>doctor</code> reports what your system can do. Today every capability reads "no", since the capture backends aren't written yet. That's the work in progress.</p>
+      <h2>License</h2>
+      <p>GPL-3.0-or-later. You can use, study, change and share it. Changes you share must stay open under the same terms.</p>
+      <h2>Supporting the project</h2>
+      <p>If you'd like to help fund it, there's <a href="https://github.com/sponsors/blaineam">GitHub Sponsors</a> and <a href="https://ko-fi.com/wemiller">Ko-fi</a>. It doesn't unlock anything. SnapEye is the same for everyone.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>SnapEye &middot; GPL-3.0-or-later</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="../">Overview</a><a href="../features/">Features</a><a href="./">Download</a><a href="../faq/">FAQ</a>
+      <a href="https://github.com/blaineam/SnapEye">GitHub</a>
+      <a href="https://github.com/blaineam/SnapEye/blob/main/SECURITY.md">Security</a>
+      <a href="https://wemiller.com/privacy/">Privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
