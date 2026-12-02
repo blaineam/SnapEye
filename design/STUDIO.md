@@ -1,0 +1,166 @@
+# SnapEye Studio (design)
+
+A free, open-source production tool for churches, small studios and solo creators: mix
+several cameras and screens, switch between them cleanly, clean up the sound with the plugins you
+already own, and record or stream the result. It aims to be easier to set up than OBS and to
+cover the same ground as Ecamm Live, with a **pre-recorded and edit-afterwards workflow as
+first-class as going live**.
+
+This is a second product on the same engine as the capture app, not a feature of it. SnapEye
+(screenshots, screen recording, webcam overlay) ships first; Studio is the track after it.
+
+## Principles
+
+- Setup in minutes: pick sources, pick a layout, press record. No scene-collection archaeology.
+- Local and private: no accounts, no cloud, no telemetry. Speech recognition runs on the machine.
+- Never surprise the audience: every automatic decision has a safe default, a visible indicator
+  and a manual override.
+- Record first, decide later: every source is kept as its own file, plus a log of every switch,
+  so a mix can be changed after the fact.
+- Open formats out (MP4, WAV/FLAC, FCPXML/EDL, plain JSON for scenes and rundowns).
+
+## What the request maps to
+
+| Wish | Approach | Notes and risks |
+|---|---|---|
+| Mix several cameras, switch between them | Sources (camera, capture card, screen, window, NDI, image/media, text) composed into scenes on the GPU; Preview and Program like a switcher | Capture cards are just cameras to the OS (Media Foundation), so they come for free |
+| NDI cameras | Load the NDI runtime at run time; do not bundle it | NDI's SDK is royalty-free and its headers are MIT, and NDI's docs anticipate open-source projects using dynamic loading, but the binary has its own terms and the GPL community has disputed bundling it. Ask NDI licensing before shipping |
+| Edit a mix or the timing of switches | Record every source as an "ISO" file and the switches as an edit list (JSON). A small editor moves cuts, changes shots and re-renders; export to FCPXML/EDL for Resolve and Premiere | The editor reuses the live compositor, so the render looks identical |
+| Sound plugins (Sonible and others) | A VST3 host: plugin chains per input and on the master bus, running in a separate process so a crashing plugin can't take down the stream | The VST3 SDK has been MIT-licensed since 3.8 (October 2025), so hosting is open to us. Sonible's smart:EQ, smart:comp and similar are VST3 and load in any host; their licences activate per machine and stay the user's own. AU is Mac-only and AAX is Pro Tools-only |
+| Music recording | Multitrack audio: one WAV/FLAC per input, monitoring with plugin chains, overdubs | ASIO for low latency (Steinberg released ASIO under a GPL-compatible licence). WASAPI otherwise |
+| Church workflow: slides plus a capture-card camera, black made transparent | A luma key ("black to transparent") effect on the slides source; the program feed is separate from what the sanctuary screens show, with a window per output | The slides desktop can stay a normal desktop. The key runs on the GPU |
+| Cue controls | A rundown: an ordered list of cues (scene, camera, title, music bed, standby), advanced with a key, MIDI, Stream Deck, or a phone browser page on the local network | The same cues can run on a timer for scripted shows |
+| Title banners, transitions, effects | Lower thirds and titles as small HTML/CSS templates with fill-in fields (name, role), animated in and out; transitions: cut, fade, dip to colour, slide, wipe, stinger (video with alpha) | HTML rendering reuses the webview already in the app |
+| Switch cameras by who is talking, smoothly | Auto-director (below) | The hard part is not disorienting viewers |
+| Lag behind real time so it can choose better | A deliberate delay of the program (audio and video together), 5 to 30 seconds. The director sees the present while the viewer sees the past, so it can choose each 5 to 10 second block with knowledge of what is about to happen | Costs memory: every source is held for the delay length, compressed in hardware |
+| "Please stand by" on a spoken phrase, resume on another | Always-listening local speech recognition for configurable phrases | Below |
+| Stream to YouTube | RTMP(S) out with a hardware H.264 encoder and AAC; SRT and WHIP later; keys held in the OS credential store | Always record the program locally at the same time as a backup |
+
+## Auto-director
+
+Goal: choose the camera by who is speaking and how fast, without whiplash.
+
+- **Inputs.** Each person on their own microphone makes this simple and reliable: a voice-activity
+  level per mic with hysteresis. One shared microphone needs speaker identification, which is
+  harder and comes later; a face and mouth-movement signal from the cameras can sharpen either.
+- **Rules a viewer finds natural.** Minimum shot length (about 4 seconds), a cool-down before
+  returning to a shot, a wide shot when several people talk at once or nobody does, and a
+  preference for the camera that has been cut to least recently, so it doesn't ping-pong.
+- **Look-ahead.** Because the program is delayed, the director scores the next 5 to 10 seconds
+  per camera (who spoke how much, how often the speaker changed) and commits to a shot for that
+  block, switching on a natural pause rather than mid-word.
+- **Manual always wins.** A human cut overrides the director for a set time, then it resumes.
+- **Tuning.** A "pace" slider from calm to lively, and a test mode that replays a recording so the
+  rules can be tried on a past service.
+
+## "Please stand by" by voice
+
+- A small speech recogniser listens (to the program, or to a dedicated control microphone) for
+  phrases the user configures, such as "cut the feed" and "we're back".
+- Recognition of a handful of known phrases is far easier and more reliable than free dictation:
+  grammar-limited recognition (Vosk) or a small whisper.cpp model, both permissively licensed and
+  fully offline. Avoid Porcupine (proprietary) and openWakeWord's pre-trained models (their
+  licence is non-commercial); a custom phrase would need training there anyway.
+- **Safety.** An attention word first ("Studio, cut the feed"), a confidence threshold, an on-screen
+  confirmation that can be cancelled, and the delay buffer gives a second to undo before it airs.
+  Going to standby switches to a standby scene, can duck the microphones, and plays a music bed;
+  resuming returns to the scene that was on.
+
+## Architecture
+
+New crates beside the existing ones, so the capture app and Studio share what they can:
+
+- `studio-core`: sources, scenes, layers, transforms, effects, the rundown and cue model, the edit
+  list. Pure and fully testable.
+- `studio-video`: the GPU compositor, written once on wgpu (Metal, Vulkan, Direct3D 12) so the same
+  shaders run on every platform, plus transitions, keys, titles and delay buffers. Only importing
+  a camera frame as a GPU texture and encoding are platform-specific.
+- `studio-audio`: the mixer graph (inputs, buses, gain, mute, meters), recorders and latency
+  compensation, with plugin hosting behind a `PluginHost` interface: VST3 on desktop, AUv3 on
+  Apple devices, none on Android. The VST3 host runs in its own process.
+- `studio-io`: camera and capture-card input, NDI, screen sources, RTMP/SRT out, ISO and program
+  recording (reusing the recorder and encoders from the capture app).
+- `studio-auto`: the auto-director, voice-activity detection and keyword spotting.
+- The Tauri shell gets a Studio window: switcher, mixer, rundown, source list.
+
+## Platforms: desktop, iPhone and iPad, Android
+
+One Rust engine, native shells on top: the pattern Blip and Glint already use (a Rust core, a JNI
+`cdylib` for Android, native apps elsewhere). Desktop uses the Tauri shell; iOS is SwiftUI over a
+static library; Android is Kotlin over a JNI library. The pure crates (scenes, rundown,
+auto-director, edit list, speech phrases, mixer maths) contain no OS code and are built for the iOS
+and Android targets in CI from the first day, which is the cheapest way to keep them portable.
+
+What a phone or tablet is good for, in order of value for effort:
+
+1. **A camera and microphone for the studio.** The phone sends its picture to Studio over WebRTC
+   (WHIP) or SRT (SRT copes with weak Wi-Fi and cellular), or NDI where the user has it. Two
+   levels: a **web page with no install** (any iPhone or Android phone opens a link and becomes a
+   camera, using the browser's own camera and WebRTC), and a **native app** for better quality,
+   lens choice, running in the background, and recording a full-quality copy on the phone itself
+   (a safety net, and ideal ISO footage for the editor).
+2. **A remote control.** Studio serves a local web page with the cues, the switcher, the mixer and
+   the standby button, so a phone or tablet at the back of the room runs the show. No app needed.
+3. **The full Studio on an iPad** (or a strong Android tablet): realistic for a light setup (a few
+   cameras, a screen, titles, record, stream). Not for the plugin story: VST3 does not exist on
+   iOS or Android, iPad plugins are AUv3 only when the vendor ships one, and Android has no
+   plugin standard. Clean-up chains such as Sonible's stay on the Windows or Mac streaming desktop.
+
+The capture app (screenshots and screen recording) is not planned for mobile: both systems
+already do that well themselves.
+
+Limits to design around:
+
+- **iOS:** system-wide screen capture only through a ReplayKit broadcast extension with a strict
+  memory limit; camera use in the background is restricted; several cameras at once only on
+  devices that support it; a local-network permission prompt; App Store review for streaming and
+  background audio. USB cameras work on iPadOS.
+- **Android:** screen capture needs the user's consent each session and a foreground service;
+  multi-camera support, hardware encoders and audio latency differ by device; playback capture is
+  opt-in per app.
+
+Engine choices that keep this possible: capture and encode behind interfaces, as the capture app
+already does (Media Foundation, ScreenCaptureKit, ReplayKit, VideoToolbox, MediaCodec, VAAPI);
+WebRTC and SRT as the open transports with RTMP for YouTube and NDI optional; audio input through
+a cross-platform layer.
+
+Order: the remote-control page and the phone-camera web page (plain web technology, no app
+review) come right after the church MVP, then the native camera apps, then the iPad Studio.
+
+## Testing without a studio
+
+The same approach that tests the capture app on a hosted runner:
+
+- Cameras: the built-in test-pattern camera, extended to several with distinct patterns, plus a
+  virtual NDI source (the NDI runtime has a test tool).
+- Audio: the virtual speaker and microphone, plus generated speech clips on separate channels so
+  the auto-director can be replayed against known "who spoke when" answers.
+- Plugins: a minimal VST3 test plugin built in CI (a known gain or tone) to prove loading,
+  chains, bypass and crash isolation.
+- Keyword spotting: text-to-speech clips of the configured phrases, plus near-misses and
+  background talk that must not trigger.
+- Delay and sync: the flash-and-beep test already used for the recorder, run through the delay.
+
+## Order of work
+
+1. **Church MVP (Studio 0.1).** Scenes with screen, capture-card/camera and image sources; luma key
+   for the slides; cut and fade with keyboard cues and a rundown; program recording with a local
+   backup; RTMP to YouTube; a mixer with VST3 chains (the Sonible plugins) on microphones and the
+   master; a program delay for A/V sync; separate output windows. This alone fixes the
+   "cleaner live stream sound and clean slide/camera switching" case.
+2. Titles and lower thirds; the full transition set.
+3. ISO recording plus the edit list, then the editor and export to FCPXML/EDL.
+4. NDI in and out.
+5. Auto-director with look-ahead.
+6. Standby and resume by voice.
+7. Multitrack music recording.
+8. SRT/WHIP, a phone remote, Stream Deck and MIDI control.
+
+## Open questions
+
+- Is it a separate app ("SnapEye Studio") or a mode inside SnapEye? Recommendation: separate, because
+  its window, resource use and audience differ, but one repository and one engine.
+- Windows first (the church machine), then macOS and Linux, then the phone camera app and the iPad
+  Studio. Only the texture import and the encoders are platform-specific; the compositor is shared.
+- Which plugins and capture hardware does the church use, so the first version is tested against
+  the real thing (a VST3 scan of the streaming desktop and the capture card's model)?

@@ -42,7 +42,7 @@ $env:SNAPEYE_PICK_READY_FILE = $ready
 $p = Start-Process $app -PassThru
 $settings = Wait-Window 'SnapEye Settings' 60
 Check ($settings -ne [IntPtr]::Zero) 'first run opens the settings window' 'the settings window never appeared (does this machine have WebView2?)'
-if ($settings -eq [IntPtr]::Zero) { Get-Process SnapEye -ErrorAction SilentlyContinue | Out-String | Write-Host; Finish }
+if ($settings -eq [IntPtr]::Zero) { Get-Process SnapEye -ErrorAction SilentlyContinue | Out-String | Write-Host; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Write-Host; Finish }
 Start-Sleep -Seconds 2
 Snap $settings 'app-settings'
 Check (Test-Path (Join-Path $data 'settings.json')) 'settings were saved to the data folder' 'no settings.json was written'

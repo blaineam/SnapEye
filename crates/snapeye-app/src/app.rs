@@ -618,12 +618,32 @@ fn open_settings(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
         .title("SnapEye Settings")
         .inner_size(640.0, 760.0)
         .min_inner_size(520.0, 480.0)
         .center()
         .build();
+    if let Err(e) = built {
+        log_line(&format!("could not open the settings window: {e}"));
+    }
+}
+
+/// Append a line to `app.log` in the data folder (the app has no console to print to).
+fn log_line(line: &str) {
+    if let Some(dir) = snapeye_output::settings_path()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("app.log"))
+        {
+            let _ = writeln!(f, "{line}");
+        }
+    }
 }
 
 /// Show the preview/notice window in the corner for a few seconds.

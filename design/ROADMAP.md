@@ -18,3 +18,14 @@
 
 Open items before 1.0: confirm the "SnapEye" name is clear (trademark and
 Store name reservation), code-signing certificate for GitHub builds, icon.
+
+## Studio track (after SnapEye 1.0)
+
+A second app on the same engine: multi-camera mixing and switching, a rundown with cues, VST3 audio
+plugin chains, titles and transitions, NDI, an auto-director with look-ahead, voice-triggered
+standby, an edit list with an editor, music recording, and streaming to YouTube. Pre-recorded
+workflows are as important as live ones. The first slice is built around a church stream (slides
+plus a capture-card camera, luma key, cue switching, cleaner sound with the user's own plugins).
+It is cross-platform by design: a shared Rust engine, a wgpu compositor, and native shells, with
+phones and tablets first as cameras and remote controls (a no-install web page, then native apps) and
+then an iPad Studio. See [STUDIO.md](STUDIO.md).
