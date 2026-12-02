@@ -75,7 +75,7 @@ public static class Modes {
         else if (side == "left-offset") { x = po.dmPositionX - (int)dm.dmPelsWidth; y = po.dmPositionY + 120; }
         else return "unknown layout " + side;
         dm.dmPositionX = x; dm.dmPositionY = y; dm.dmFields = 0x20; // DM_POSITION
-        int r = ChangeDisplaySettingsEx(other.Value.DeviceName, ref dm, IntPtr.Zero, 0x10001, IntPtr.Zero); // UPDATEREGISTRY | NORESET
+        int r = ChangeDisplaySettingsEx(other.Value.DeviceName, ref dm, IntPtr.Zero, 0x10000001, IntPtr.Zero); // CDS_UPDATEREGISTRY | CDS_NORESET
         if (r != 0) return "set position failed (code " + r + ")";
         r = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero); // apply
         return other.Value.DeviceName + " moved to " + x + "," + y + (r == 0 ? " applied" : " failed (code " + r + ")");
