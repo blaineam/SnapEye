@@ -89,3 +89,78 @@ jobs:
           name: shots-two-displays-${{ matrix.layout }}
           path: shots
           retention-days: 7
+
+  mixed-dpi:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mixed DPI, primary 150 and left 100
+            hv: 1920x1080@0,0,primary
+            vdd: 1920x1080@-1920,0
+            hv_scale: 150
+            vdd_scale: 100
+            expect: "100,150"
+          - name: 4K at 200 percent beside 1080p at 100
+            hv: 1920x1080@3840,0
+            vdd: 3840x2160@0,0,primary
+            hv_scale: 100
+            vdd_scale: 200
+            expect: "200,100"
+          - name: 4K at 300 percent beside 1080p at 100
+            hv: 1920x1080@3840,0
+            vdd: 3840x2160@0,0,primary
+            hv_scale: 100
+            vdd_scale: 300
+            expect: "300,100"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli
+      - name: Add a virtual display
+        run: ./scripts/ci/windows-virtual-display.ps1
+      - name: Arrange the displays
+        run: ./scripts/ci/windows-display-config.ps1 -Vdd "${{ matrix.vdd }}" -Hv "${{ matrix.hv }}"
+      - name: Scale the built-in display ${{ matrix.hv_scale }}%
+        run: ./scripts/ci/windows-dpi.ps1 -Percent ${{ matrix.hv_scale }} -Role hv
+      - name: Scale the virtual display ${{ matrix.vdd_scale }}%
+        run: ./scripts/ci/windows-dpi.ps1 -Percent ${{ matrix.vdd_scale }} -Role vdd
+      - name: List what SnapEye sees
+        run: ./target/debug/snapeye.exe list
+      - name: Selftest
+        run: ./target/debug/snapeye.exe selftest --expect-displays 2 --expect-scales ${{ matrix.expect }} --save shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ strategy.job-index }}-mixed-dpi
+          path: shots
+          retention-days: 7
+
+  hdr-probe:
+    name: HDR probe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add a virtual display
+        run: ./scripts/ci/windows-virtual-display.ps1
+      - name: Driver settings
+        run: |
+          Get-ChildItem C:\VirtualDisplayDriver -ErrorAction SilentlyContinue | Format-Table Name, Length
+          if (Test-Path C:\VirtualDisplayDriver\vdd_settings.xml) { Get-Content C:\VirtualDisplayDriver\vdd_settings.xml | Select-String -Pattern 'HDR|SDR10|colour|count' }
+          Get-PnpDevice -FriendlyName '*Virtual Display*' -ErrorAction SilentlyContinue | Format-List FriendlyName, Status, InstanceId
+      - name: Report HDR state
+        run: |
+          ./scripts/ci/windows-hdr.ps1 -Role vdd
+          ./scripts/ci/windows-hdr.ps1 -Role hv
+      - name: Try enabling HDR
+        continue-on-error: true
+        run: ./scripts/ci/windows-hdr.ps1 -Role vdd -On

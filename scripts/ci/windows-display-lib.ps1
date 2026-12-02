@@ -60,6 +60,33 @@ public static class Modes {
 
     public static int Count() { return Attached().Count; }
 
+    // "vdd" is the virtual display driver's display; "hv" is the built-in (Hyper-V) one.
+    public static string DeviceFor(string role) {
+        foreach (var dd in Attached()) {
+            bool isVdd = dd.DeviceString.IndexOf("Virtual Display", StringComparison.OrdinalIgnoreCase) >= 0;
+            if ((role == "vdd") == isVdd) return dd.DeviceName;
+        }
+        return null;
+    }
+
+    // Stages a mode/position (and optionally primary) for one display; call Commit() after all of them.
+    public static string Configure(string role, int w, int h, int x, int y, bool primary) {
+        var name = DeviceFor(role);
+        if (name == null) return "no display for role " + role;
+        var dm = Fresh(); EnumDisplaySettings(name, CURRENT, ref dm);
+        dm.dmPelsWidth = (uint)w; dm.dmPelsHeight = (uint)h; dm.dmPositionX = x; dm.dmPositionY = y;
+        dm.dmFields = 0x20 | 0x80000 | 0x100000; // DM_POSITION | DM_PELSWIDTH | DM_PELSHEIGHT
+        uint flags = 0x00000001 | 0x10000000;    // CDS_UPDATEREGISTRY | CDS_NORESET
+        if (primary) flags |= 0x00000010;        // CDS_SET_PRIMARY
+        int r = ChangeDisplaySettingsEx(name, ref dm, IntPtr.Zero, flags, IntPtr.Zero);
+        return role + " (" + name + "): " + w + "x" + h + " at " + x + "," + y + (primary ? " primary" : "") + (r == 0 ? " staged" : " FAILED (code " + r + ")");
+    }
+
+    public static string Commit() {
+        int r = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+        return r == 0 ? "applied" : "apply failed (code " + r + ")";
+    }
+
     // Moves the first non-primary display: "left" and "above" butt against the primary;
     // "left-offset" sits to the left but 120 px lower, so the two only partly overlap vertically.
     public static string Layout(string side) {

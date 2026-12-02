@@ -41,6 +41,9 @@ struct SelftestArgs {
     /// Fail unless every display is at this scale (100, 125, 150...).
     #[arg(long)]
     expect_scale: Option<u32>,
+    /// Fail unless the displays have these scales, in `snapeye list` order (like 150,100).
+    #[arg(long, value_delimiter = ',')]
+    expect_scales: Vec<u32>,
     /// Fail unless a display sits left of or above the primary.
     #[arg(long)]
     expect_negative_origin: bool,
@@ -241,6 +244,7 @@ fn run_selftest(a: SelftestArgs) -> Res {
         selftest::Expect {
             monitors: a.expect_displays,
             scale_percent: a.expect_scale,
+            scales: a.expect_scales,
             negative_origin: a.expect_negative_origin,
         },
     );

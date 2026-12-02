@@ -7,10 +7,12 @@ use snapeye_core::{CaptureBackend, CaptureTarget, Frame, Rect};
 
 /// What the caller says the display setup should be, so a CI job can prove
 /// the scenario it set up was really in effect.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone)]
 pub struct Expect {
     pub monitors: Option<usize>,
     pub scale_percent: Option<u32>,
+    /// Scale of each display in `snapeye list` order (mixed-DPI setups).
+    pub scales: Vec<u32>,
     pub negative_origin: bool,
 }
 
@@ -91,6 +93,14 @@ pub fn run(backend: &mut dyn CaptureBackend, expect: Expect) -> Vec<Check> {
                 "wanted {s}%, found {:?}",
                 monitors.iter().map(|m| m.scale_percent).collect::<Vec<_>>()
             ),
+        );
+    }
+    if !expect.scales.is_empty() {
+        let found: Vec<u32> = monitors.iter().map(|m| m.scale_percent).collect();
+        add(
+            "expected per-display scales",
+            found == expect.scales,
+            format!("wanted {:?}, found {found:?}", expect.scales),
         );
     }
     if expect.negative_origin {
@@ -381,6 +391,7 @@ mod tests {
         let expect = Expect {
             monitors: Some(2),
             scale_percent: Some(150),
+            scales: vec![150, 150],
             negative_origin: true,
         };
         let checks = run(&mut b, expect);
@@ -415,8 +426,8 @@ mod tests {
             &mut b,
             Expect {
                 monitors: Some(2),
-                scale_percent: None,
                 negative_origin: true,
+                ..Default::default()
             },
         );
         let failed: Vec<_> = checks
@@ -451,7 +462,7 @@ mod tests {
             Expect {
                 monitors: Some(3),
                 scale_percent: Some(100),
-                negative_origin: false,
+                ..Default::default()
             },
         );
         let bad: Vec<_> = checks

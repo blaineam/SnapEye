@@ -1,8 +1,10 @@
 # Sets the display scale of every active display, as the Settings app does
 # (no sign-out needed). Used by CI to test captures on scaled displays.
 #   windows-dpi.ps1 -Percent 150
-param([Parameter(Mandatory = $true)][int]$Percent)
+#   windows-dpi.ps1 -Percent 200 -Role vdd     (only that display: vdd or hv)
+param([Parameter(Mandatory = $true)][int]$Percent, [ValidateSet('', 'vdd', 'hv')][string]$Role = '')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'windows-display-lib.ps1')
 
 Add-Type -TypeDefinition @'
 using System;
@@ -26,10 +28,14 @@ public static class DisplayScale {
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref GetScale info);
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SetScale info);
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct SourceName { public Header H; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Gdi; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "DisplayConfigGetDeviceInfo")] static extern int GetSourceName(ref SourceName info);
+
     static readonly int[] Steps = { 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500 };
     const int PathSize = 72, ModeSize = 64; // DISPLAYCONFIG_PATH_INFO / MODE_INFO
 
-    public static string Apply(int percent) {
+    public static string Apply(int percent, string only) {
         int target = Array.IndexOf(Steps, percent);
         if (target < 0) throw new ArgumentException("scale must be one of 100,125,150,175,200,...");
         uint np, nm;
@@ -45,6 +51,12 @@ public static class DisplayScale {
                 Adapter = new LUID { Low = BitConverter.ToUInt32(paths, i * PathSize), High = BitConverter.ToInt32(paths, i * PathSize + 4) },
                 Id = BitConverter.ToUInt32(paths, i * PathSize + 8),
             };
+            if (!string.IsNullOrEmpty(only)) {
+                var sn = new SourceName { H = h };
+                sn.H.Type = 1; // GET_SOURCE_NAME
+                sn.H.Size = (uint)Marshal.SizeOf(typeof(SourceName));
+                if (GetSourceName(ref sn) != 0 || !string.Equals(sn.Gdi, only, StringComparison.OrdinalIgnoreCase)) continue;
+            }
             var get = new GetScale { H = h };
             get.H.Type = -3; // GET_DPI_SCALE
             get.H.Size = (uint)Marshal.SizeOf(typeof(GetScale));
@@ -64,5 +76,7 @@ public static class DisplayScale {
 }
 '@
 
-Write-Host (([DisplayScale]::Apply($Percent)).TrimEnd())
+$only = ''
+if ($Role) { $only = [Modes]::DeviceFor($Role); Write-Host "setting $Percent% on $only ($Role)" }
+Write-Host (([DisplayScale]::Apply($Percent, $only)).TrimEnd())
 Start-Sleep -Seconds 3   # let the shell and windows settle on the new scale
