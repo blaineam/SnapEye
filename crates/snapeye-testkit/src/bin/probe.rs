@@ -408,10 +408,15 @@ mod win {
                 if first_ts.is_none() {
                     first_ts = Some(ts);
                 }
-                let floats =
-                    unsafe { std::slice::from_raw_parts(ptr as *const f32, len as usize / 4) };
-                // Left channel is enough: the tone and the silence are the same in both.
-                pcm.extend(floats.chunks(2).map(|c| c[0]));
+                // Read as bytes: the buffer isn't guaranteed to be aligned for f32.
+                let bytes = unsafe { std::slice::from_raw_parts(ptr as *const u8, len as usize) };
+                // Interleaved stereo; the left channel is enough since the tone and the silence are
+                // the same in both.
+                pcm.extend(
+                    bytes
+                        .chunks_exact(8)
+                        .map(|f| f32::from_le_bytes([f[0], f[1], f[2], f[3]])),
+                );
                 let _ = unsafe { buf.Unlock() };
             }
             let offset = first_ts.unwrap_or(0) as f64 / 1e7;
