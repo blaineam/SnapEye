@@ -2,6 +2,8 @@
 
 - [x] 0.1 Workspace, core types, settings, hotkeys, naming, CLI `doctor`, CI on Win/Linux/macOS
 - [ ] 0.2 **Windows stills**: WGC screen/window/region, PNG to Desktop and clipboard, global hotkeys
+  - built: capture, stitching, output, CLI, hotkey registration
+  - left: verify on a real Windows machine, region drag overlay and window picker (arrive with the 0.4 app shell)
 - [ ] 0.3 **Linux stills**: portal ScreenCast over PipeWire, same outputs; Flatpak manifest
 - [ ] 0.4 Tauri shell: tray, region overlay, window picker, settings, post-capture thumbnail
 - [ ] 0.5 **Video**: screen to MP4, hardware encode, system audio + mic as separate tracks

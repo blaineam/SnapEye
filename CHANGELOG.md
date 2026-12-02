@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 ### Added
+- Windows screenshot backend (0.2, in progress): screen, window and region capture
+  through Windows.Graphics.Capture, per-display and multi-monitor stitching (including
+  displays left of or above the primary), global hotkeys through `RegisterHotKey`.
+  Not yet verified on a physical Windows machine.
+- `snapeye-output` crate: PNG, JPEG and WebP encoding, Desktop/folder saving with
+  Apple-style names that never overwrite, and clipboard copy.
+- CLI: `snapeye list`, `snapeye shot` (display, window, region; Desktop, folder,
+  clipboard or an exact file) and `snapeye daemon` (screen and active-window hotkeys).
+- CI job that takes real screenshots on a Windows runner and uploads them.
 - Rust workspace: `snapeye-core` (targets, settings, hotkeys, file naming,
   `CaptureBackend` trait), `snapeye-platform` (placeholder backend),
   `snapeye-cli` (`snapeye doctor`).

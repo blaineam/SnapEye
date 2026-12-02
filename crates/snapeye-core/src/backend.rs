@@ -1,4 +1,7 @@
-use crate::{target::CaptureTarget, Result};
+use crate::{
+    target::{CaptureTarget, Rect},
+    Result,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PixelFormat {
@@ -36,9 +39,38 @@ pub struct Capabilities {
     pub notes: Vec<String>,
 }
 
+/// A display, in physical pixels of the virtual desktop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MonitorInfo {
+    pub index: u32,
+    pub name: String,
+    pub rect: Rect,
+    pub primary: bool,
+}
+
+/// A top-level window that can be captured.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowInfo {
+    pub id: u64,
+    pub title: String,
+    pub rect: Rect,
+    /// Has keyboard focus right now.
+    pub active: bool,
+}
+
 pub trait CaptureBackend: Send {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> Capabilities;
     /// Grab a single still of `target`.
     fn capture_still(&mut self, target: &CaptureTarget) -> Result<Frame>;
+
+    /// Displays, left to right. Empty if the backend can't enumerate them.
+    fn monitors(&self) -> Vec<MonitorInfo> {
+        Vec::new()
+    }
+
+    /// Capturable windows, top-most first.
+    fn windows(&self) -> Vec<WindowInfo> {
+        Vec::new()
+    }
 }

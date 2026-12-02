@@ -1,7 +1,14 @@
 //! Selects the capture backend for the current OS.
 
-use snapeye_core::{Capabilities, CaptureBackend, CaptureTarget, Error, Frame, Result};
+use snapeye_core::{
+    hotkey::Hotkey, Capabilities, CaptureBackend, CaptureTarget, Error, Frame, Result,
+};
 
+pub mod keys;
+#[cfg(windows)]
+mod win;
+
+#[cfg_attr(windows, allow(dead_code))]
 /// Placeholder backend that reports nothing supported. Replaced per-OS as
 /// real backends land; keeps the workspace building on every platform.
 pub struct UnimplementedBackend {
@@ -26,9 +33,54 @@ impl CaptureBackend for UnimplementedBackend {
 }
 
 pub fn default_backend() -> Box<dyn CaptureBackend> {
-    Box::new(UnimplementedBackend {
-        os: std::env::consts::OS,
-    })
+    #[cfg(windows)]
+    {
+        Box::new(win::WindowsBackend::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Box::new(UnimplementedBackend {
+            os: std::env::consts::OS,
+        })
+    }
+}
+
+/// Registered global shortcuts. Dropping it unregisters them.
+pub struct HotkeyListener {
+    #[cfg(windows)]
+    inner: win::hotkeys::Listener,
+}
+
+impl HotkeyListener {
+    /// Block until a shortcut fires; returns the id it was registered with.
+    /// `None` once the listener has stopped.
+    pub fn next(&self) -> Option<u32> {
+        #[cfg(windows)]
+        {
+            self.inner.events.recv().ok()
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    }
+}
+
+/// Register global shortcuts, each with a caller-chosen id.
+pub fn listen_hotkeys(bindings: &[(u32, Hotkey)]) -> Result<HotkeyListener> {
+    #[cfg(windows)]
+    {
+        Ok(HotkeyListener {
+            inner: win::hotkeys::listen(bindings)?,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = bindings;
+        Err(Error::Unsupported(
+            "global hotkeys are not implemented on this platform yet",
+        ))
+    }
 }
 
 #[cfg(test)]

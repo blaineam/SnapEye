@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-platform", "crates/snapeye-cli"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ publish = false
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

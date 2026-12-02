@@ -53,3 +53,40 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check-site.py
+
+  windows-capture:
+    # Takes real screenshots on a Windows runner and keeps them as an artifact, so
+    # the capture path is checked on the real OS and the output can be looked at.
+    # Non-blocking until we know a hosted runner's session always allows capture.
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli
+      - run: mkdir shots
+      - run: ./target/debug/snapeye.exe doctor
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe list
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe shot -o shots/full.png
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe shot --region 0,0,400,300 -o shots/region.png
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe shot --display 0 --format jpg --folder shots
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe shot --window active -o shots/window.png
+        continue-on-error: true
+      - run: ./target/debug/snapeye.exe shot --to clipboard
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-shots
+          path: shots
+          retention-days: 7

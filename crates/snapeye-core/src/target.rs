@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::{fmt, str::FromStr};
 
 /// A rectangle in physical pixels of the virtual desktop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +41,35 @@ impl Rect {
     }
 }
 
+impl FromStr for Rect {
+    type Err = String;
+
+    /// `x,y,width,height`, for example `100,50,800,600` (x and y may be negative).
+    fn from_str(s: &str) -> Result<Self, String> {
+        let bad = || format!("expected x,y,width,height (like 100,50,800,600), got {s:?}");
+        let parts: Vec<&str> = s.split(',').map(str::trim).collect();
+        let [x, y, w, h] = parts.as_slice() else {
+            return Err(bad());
+        };
+        let r = Rect::new(
+            x.parse().map_err(|_| bad())?,
+            y.parse().map_err(|_| bad())?,
+            w.parse().map_err(|_| bad())?,
+            h.parse().map_err(|_| bad())?,
+        );
+        if r.is_empty() {
+            return Err("the region needs a width and height above zero".into());
+        }
+        Ok(r)
+    }
+}
+
+impl fmt::Display for Rect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{},{},{}x{}", self.x, self.y, self.width, self.height)
+    }
+}
+
 /// What the user wants to capture.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -60,6 +90,15 @@ mod tests {
     fn corners_any_direction() {
         let r = Rect::from_corners((100, 80), (10, 20));
         assert_eq!(r, Rect::new(10, 20, 90, 60));
+    }
+
+    #[test]
+    fn parses_regions() {
+        assert_eq!("10,20,300,400".parse(), Ok(Rect::new(10, 20, 300, 400)));
+        assert_eq!(" -5, 0,10,10".parse(), Ok(Rect::new(-5, 0, 10, 10)));
+        assert!("1,2,3".parse::<Rect>().is_err());
+        assert!("1,2,0,4".parse::<Rect>().is_err());
+        assert!("a,b,c,d".parse::<Rect>().is_err());
     }
 
     #[test]

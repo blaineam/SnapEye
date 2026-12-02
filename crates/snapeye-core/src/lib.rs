@@ -2,12 +2,13 @@
 //! configured, and the traits each OS backend implements.
 
 pub mod backend;
+pub mod frame_ops;
 pub mod hotkey;
 pub mod naming;
 pub mod settings;
 pub mod target;
 
-pub use backend::{Capabilities, CaptureBackend, Frame, PixelFormat};
+pub use backend::{Capabilities, CaptureBackend, Frame, MonitorInfo, PixelFormat, WindowInfo};
 pub use settings::Settings;
 pub use target::{CaptureTarget, Rect};
 
