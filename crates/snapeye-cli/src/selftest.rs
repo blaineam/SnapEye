@@ -226,27 +226,39 @@ pub fn run(backend: &mut dyn CaptureBackend, expect: Expect) -> Vec<Check> {
                 Err(e) => add(name, false, e.to_string()),
             }
         }
-        // Hanging off the top-left corner: right size, black outside.
-        let off = Rect::new(all.x - 40, all.y - 30, 100, 80);
-        match backend.capture_still(&CaptureTarget::Region { rect: off }) {
-            Ok(f) => {
-                let corner = f.crop(Rect::new(0, 0, 40, 30));
-                let black = corner
-                    .map(|c| {
-                        c.to_rgba()
-                            .as_chunks::<4>()
-                            .0
-                            .iter()
-                            .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
-                    })
-                    .unwrap_or(false);
-                add(
-                    "a region hanging off the desktop",
-                    (f.width, f.height) == (off.width, off.height) && black,
-                    format!("{}x{}, outside part black: {black}", f.width, f.height),
-                );
+        // Hanging off the top-left corner of the left-most display (the
+        // desktop's own corner can be dead space between displays): the right
+        // size, and black wherever no display is.
+        let lead = monitors
+            .iter()
+            .min_by_key(|m| (m.rect.x, m.rect.y))
+            .map(|m| m.rect);
+        if let Some(lead) = lead {
+            let off = Rect::new(lead.x - 40, lead.y - 30, 100, 80);
+            let outside = Rect::new(lead.x - 40, lead.y - 30, 40, 30);
+            let empty = !rects.iter().any(|r| r.intersect(&outside).is_some());
+            match backend.capture_still(&CaptureTarget::Region { rect: off }) {
+                Ok(f) => {
+                    let black = !empty
+                        || f.crop(Rect::new(0, 0, 40, 30)).is_some_and(|c| {
+                            c.to_rgba()
+                                .as_chunks::<4>()
+                                .0
+                                .iter()
+                                .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
+                        });
+                    add(
+                        "a region hanging off a display's edge",
+                        (f.width, f.height) == (off.width, off.height) && black,
+                        format!("{}x{}, outside part black: {black}", f.width, f.height),
+                    );
+                }
+                Err(e) => add(
+                    "a region hanging off a display's edge",
+                    false,
+                    e.to_string(),
+                ),
             }
-            Err(e) => add("a region hanging off the desktop", false, e.to_string()),
         }
     }
 
@@ -379,6 +391,43 @@ mod tests {
             .collect();
         assert!(failed.is_empty(), "{failed:?}");
         assert!(checks.len() > 8);
+    }
+
+    #[test]
+    fn an_offset_layout_with_dead_space_passes() {
+        // The CI layout: a smaller display to the left and 120 px lower, so the
+        // desktop's top-left corner is dead space no display covers.
+        let mk = |index, x, y, w, h, primary| MonitorInfo {
+            index,
+            name: format!("D{index}"),
+            rect: Rect::new(x, y, w, h),
+            primary,
+            scale_percent: 100,
+        };
+        let mut b = Fake {
+            monitors: vec![
+                mk(0, -800, 120, 800, 600, false),
+                mk(1, 0, 0, 1024, 768, true),
+            ],
+            off_by_one: false,
+        };
+        let checks = run(
+            &mut b,
+            Expect {
+                monitors: Some(2),
+                scale_percent: None,
+                negative_origin: true,
+            },
+        );
+        let failed: Vec<_> = checks
+            .iter()
+            .filter(|c| !c.ok)
+            .map(|c| (&c.name, &c.detail))
+            .collect();
+        assert!(failed.is_empty(), "{failed:?}");
+        assert!(checks
+            .iter()
+            .any(|c| c.name.contains("across two displays")));
     }
 
     #[test]
