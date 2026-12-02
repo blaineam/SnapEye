@@ -1,0 +1,743 @@
+//! The tray app. It lives in the notification area with no window until it is asked for one:
+//! the global shortcuts, the tray menu and the toolbar all end up in `handle_action`. Captures
+//! run on their own threads; the small web pages in `ui/` are only the faces on top.
+
+use crate::install;
+use serde::Serialize;
+use snapeye_core::{
+    camera::{CameraChoice, WebcamOptions},
+    frame_ops::compose,
+    hotkey::Hotkey,
+    recording::{RecordOptions, Recording},
+    settings::{Destination, ImageFormat, Settings},
+    CaptureTarget, Frame, PickMode, Picked,
+};
+use snapeye_output::Delivered;
+use snapeye_platform::{listen_hotkeys, HotkeyWait};
+use std::{
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
+};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Wry,
+};
+
+const TOOLBAR_W: f64 = 680.0;
+const TOOLBAR_H: f64 = 84.0;
+const TOOLBAR_H_OPEN: f64 = 372.0;
+
+struct Active {
+    rec: Box<dyn Recording>,
+    started: Instant,
+}
+
+/// What the little preview window shows after a capture.
+#[derive(Clone, Serialize)]
+struct Toast {
+    /// "image", "video" or "error"
+    kind: String,
+    title: String,
+    detail: String,
+    path: Option<String>,
+    data_url: Option<String>,
+}
+
+pub struct AppState {
+    settings: Mutex<Settings>,
+    recording: Mutex<Option<Active>>,
+    toast: Mutex<Option<Toast>>,
+    /// Bumped whenever the shortcuts change, so the hotkey thread registers the new ones.
+    hotkey_gen: AtomicU64,
+    busy: AtomicBool,
+    record_item: Mutex<Option<MenuItem<Wry>>>,
+}
+
+fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
+    app.state::<AppState>()
+}
+
+/// Show a message box (the app has no console). Skipped when `SNAPEYE_NO_DIALOG` is set.
+fn say(title: &str, text: &str) {
+    use windows::{
+        core::HSTRING,
+        Win32::{
+            Foundation::HWND,
+            UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK},
+        },
+    };
+    if std::env::var_os("SNAPEYE_NO_DIALOG").is_some() {
+        return;
+    }
+    // SAFETY: a plain modal message box.
+    unsafe {
+        MessageBoxW(
+            Some(HWND::default()),
+            &HSTRING::from(text),
+            &HSTRING::from(title),
+            MB_OK | MB_ICONINFORMATION,
+        );
+    }
+}
+
+pub fn run() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |f: &str| args.iter().any(|a| a == f);
+    let quiet = has("--quiet");
+
+    if has("--install") {
+        match install::install(quiet) {
+            Ok(dir) => {
+                if !quiet {
+                    say("SnapEye", &format!("SnapEye is installed in {}.\n\nIt starts with Windows and lives in the notification area. Press Ctrl+Shift+5 for the toolbar.", dir.display()));
+                }
+            }
+            Err(e) => {
+                say("SnapEye could not be installed", &e);
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    if has("--uninstall") {
+        if let Err(e) = install::uninstall(has("--keep-data")) {
+            say("SnapEye could not be fully removed", &e);
+            std::process::exit(1);
+        }
+        if !quiet {
+            say("SnapEye", "SnapEye has been removed.");
+        }
+        return;
+    }
+    if has("--portable") {
+        if let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+        {
+            std::env::set_var("SNAPEYE_DATA_DIR", dir.join("SnapEyeData"));
+        }
+    }
+
+    let first_run = snapeye_output::settings_path()
+        .map(|p| !p.exists())
+        .unwrap_or(false);
+    let settings = snapeye_output::load_settings();
+    if first_run {
+        let _ = snapeye_output::save_settings(&settings);
+    }
+    let show_settings = has("--show-settings") || first_run;
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Starting SnapEye again (from the Start menu, say) brings up its settings.
+            open_settings(app);
+        }))
+        .manage(AppState {
+            settings: Mutex::new(settings),
+            recording: Mutex::new(None),
+            toast: Mutex::new(None),
+            hotkey_gen: AtomicU64::new(1),
+            busy: AtomicBool::new(false),
+            record_item: Mutex::new(None),
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_state,
+            save_settings,
+            action,
+            set_option,
+            toolbar_resize,
+            get_toast,
+            reveal,
+            list_cameras,
+        ])
+        .setup(move |app| {
+            build_tray(app.handle())?;
+            start_hotkeys(app.handle().clone());
+            if show_settings {
+                open_settings(app.handle());
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("SnapEye failed to start")
+        .run(|_app, event| {
+            // The app has no window most of the time; closing the last one must not quit it.
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+                if code.is_none() {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
+
+// ---------------------------------------------------------------- tray
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let record = item("record", "Start recording")?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &item("screen", "Capture screen")?,
+            &item("area", "Capture area")?,
+            &item("window", "Capture window")?,
+            &record,
+            &item("toolbar", "Show toolbar")?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("settings", "Settings...")?,
+            &item("quit", "Quit SnapEye")?,
+        ],
+    )?;
+    *state(app).record_item.lock().unwrap() = Some(record);
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("SnapEye")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| handle_action(app, event.id.as_ref()))
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                open_toolbar(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+fn set_tray_tooltip(app: &AppHandle, text: &str) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
+
+// ---------------------------------------------------------------- actions
+
+/// Everything the user can ask for, from the tray, a shortcut, or the toolbar.
+fn handle_action(app: &AppHandle, name: &str) {
+    match name {
+        "screen" => spawn_capture(app, Kind::Screen),
+        "area" => spawn_capture(app, Kind::Area),
+        "window" => spawn_capture(app, Kind::Window),
+        "record" => {
+            let app = app.clone();
+            std::thread::spawn(move || toggle_record(&app));
+        }
+        "toolbar" => open_toolbar(app),
+        "settings" => open_settings(app),
+        "quit" => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                finish_recording(&app);
+                app.exit(0);
+            });
+        }
+        _ => {}
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Screen,
+    Area,
+    Window,
+}
+
+fn spawn_capture(app: &AppHandle, kind: Kind) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // One capture at a time: a second shortcut press while the picker is open is ignored.
+        if state(&app).busy.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        close_window(&app, "toolbar");
+        let settings = state(&app).settings.lock().unwrap().clone();
+        // Give the toolbar a moment to disappear, then the countdown the user chose.
+        std::thread::sleep(Duration::from_millis(
+            250 + 1000 * u64::from(settings.capture_delay_seconds),
+        ));
+        let outcome = capture(kind);
+        state(&app).busy.store(false, Ordering::SeqCst);
+        match outcome {
+            Ok(Some(frame)) => deliver(&app, &frame, &settings),
+            Ok(None) => {} // cancelled with Esc
+            Err(e) => toast(
+                &app,
+                Toast {
+                    kind: "error".into(),
+                    title: "Couldn't capture".into(),
+                    detail: e,
+                    path: None,
+                    data_url: None,
+                },
+            ),
+        }
+    });
+}
+
+fn capture(kind: Kind) -> Result<Option<Frame>, String> {
+    let mut backend = snapeye_platform::default_backend();
+    match kind {
+        Kind::Screen => backend
+            .capture_still(&CaptureTarget::Screen { monitor: None })
+            .map(Some)
+            .map_err(|e| e.to_string()),
+        Kind::Area => {
+            let outcome = backend.pick(PickMode::Region).map_err(|e| e.to_string())?;
+            match outcome.picked {
+                Picked::Region(rect) => compose(&outcome.frozen, rect)
+                    .map(Some)
+                    .map_err(|e| e.to_string()),
+                _ => Ok(None),
+            }
+        }
+        Kind::Window => {
+            let outcome = backend.pick(PickMode::Window).map_err(|e| e.to_string())?;
+            match outcome.picked {
+                Picked::Window(id) => backend
+                    .capture_still(&CaptureTarget::Window { id })
+                    .map(Some)
+                    .map_err(|e| e.to_string()),
+                _ => Ok(None),
+            }
+        }
+    }
+}
+
+fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
+    match snapeye_output::deliver(frame, settings) {
+        Ok(delivered) => {
+            if !settings.show_thumbnail {
+                return;
+            }
+            let (title, detail, path) = match &delivered {
+                Delivered::File(p) => (
+                    "Screenshot saved".to_string(),
+                    p.display().to_string(),
+                    Some(p.display().to_string()),
+                ),
+                Delivered::Clipboard => (
+                    "Copied to the clipboard".to_string(),
+                    "Paste it anywhere".to_string(),
+                    None,
+                ),
+            };
+            toast(
+                app,
+                Toast {
+                    kind: "image".into(),
+                    title,
+                    detail,
+                    path,
+                    data_url: thumbnail(frame),
+                },
+            );
+        }
+        Err(e) => toast(
+            app,
+            Toast {
+                kind: "error".into(),
+                title: "Couldn't save".into(),
+                detail: e.to_string(),
+                path: None,
+                data_url: None,
+            },
+        ),
+    }
+}
+
+/// A small PNG of the capture, as a `data:` URL for the preview window.
+fn thumbnail(frame: &Frame) -> Option<String> {
+    use base64::Engine;
+    let width = 560u32.min(frame.width);
+    let height = ((u64::from(frame.height) * u64::from(width)) / u64::from(frame.width.max(1)))
+        .max(1) as u32;
+    let small = snapeye_core::camera::scale_bgra(
+        &frame.data,
+        frame.width,
+        frame.height,
+        width,
+        height,
+        false,
+    );
+    let thumb = Frame {
+        width,
+        height,
+        format: frame.format,
+        stride: width as usize * 4,
+        data: small,
+        pts_us: 0,
+    };
+    let png = snapeye_output::encode(&thumb, ImageFormat::Png).ok()?;
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    ))
+}
+
+// ---------------------------------------------------------------- recording
+
+fn record_options(settings: &Settings, with_webcam: bool, path: &Path) -> RecordOptions {
+    let v = &settings.video;
+    let webcam = (with_webcam && v.webcam.overlay).then(|| WebcamOptions {
+        camera: CameraChoice::Default,
+        corner: v.webcam.corner,
+        size_fraction: v.webcam.size_fraction,
+        mirror: false,
+        separate_file: v.webcam.save_separate_full_res.then(|| {
+            let stem = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            path.with_file_name(format!("{stem}-webcam.mp4"))
+        }),
+    });
+    RecordOptions {
+        fps: v.fps,
+        show_cursor: v.show_cursor,
+        hardware_encode: v.hardware_encode,
+        system_audio: v.audio.system_audio,
+        microphone: v.audio.microphone,
+        separate_tracks: v.audio.separate_tracks,
+        // Sound and camera are on by default in settings, not asked for by name each time: a
+        // missing microphone or webcam is a note, not a failed recording.
+        audio_optional: true,
+        webcam,
+        ..Default::default()
+    }
+}
+
+fn toggle_record(app: &AppHandle) {
+    if state(app).recording.lock().unwrap().is_some() {
+        finish_recording(app);
+        return;
+    }
+    close_window(app, "toolbar");
+    std::thread::sleep(Duration::from_millis(250));
+    let settings = state(app).settings.lock().unwrap().clone();
+    let path = match snapeye_output::new_file_path(&settings, "mp4") {
+        Ok(p) => p,
+        Err(e) => return toast(app, error_toast("Couldn't start recording", e.to_string())),
+    };
+    let mut backend = snapeye_platform::default_backend();
+    let target = CaptureTarget::Screen { monitor: None };
+    let started =
+        match backend.start_recording(&target, &path, &record_options(&settings, true, &path)) {
+            Ok(r) => Ok(r),
+            // No webcam (or it is blocked): record without it rather than not at all.
+            Err(e)
+                if settings.video.webcam.overlay
+                    && e.to_string().to_lowercase().contains("camera") =>
+            {
+                toast(
+                    app,
+                    error_toast("Recording without the webcam", e.to_string()),
+                );
+                backend.start_recording(&target, &path, &record_options(&settings, false, &path))
+            }
+            Err(e) => Err(e),
+        };
+    match started {
+        Ok(rec) => {
+            *state(app).recording.lock().unwrap() = Some(Active {
+                rec,
+                started: Instant::now(),
+            });
+            if let Some(item) = state(app).record_item.lock().unwrap().as_ref() {
+                let _ = item.set_text("Stop recording");
+            }
+            let app2 = app.clone();
+            std::thread::spawn(move || tooltip_ticker(&app2));
+        }
+        Err(e) => toast(app, error_toast("Couldn't start recording", e.to_string())),
+    }
+}
+
+fn error_toast(title: &str, detail: String) -> Toast {
+    Toast {
+        kind: "error".into(),
+        title: title.into(),
+        detail,
+        path: None,
+        data_url: None,
+    }
+}
+
+/// Keep the tray tooltip showing how long the recording has been going.
+fn tooltip_ticker(app: &AppHandle) {
+    loop {
+        let secs = match state(app).recording.lock().unwrap().as_ref() {
+            Some(a) => a.started.elapsed().as_secs(),
+            None => return,
+        };
+        set_tray_tooltip(
+            app,
+            &format!("SnapEye: recording {}:{:02}", secs / 60, secs % 60),
+        );
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+fn finish_recording(app: &AppHandle) {
+    let active = state(app).recording.lock().unwrap().take();
+    let Some(active) = active else { return };
+    if let Some(item) = state(app).record_item.lock().unwrap().as_ref() {
+        let _ = item.set_text("Start recording");
+    }
+    set_tray_tooltip(app, "SnapEye");
+    match active.rec.stop() {
+        Ok(s) => {
+            let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
+            if !s.audio_tracks.is_empty() {
+                detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
+            }
+            if let Some(w) = s.warnings.first() {
+                detail.push_str(&format!(". Note: {w}"));
+            }
+            toast(
+                app,
+                Toast {
+                    kind: "video".into(),
+                    title: "Recording saved".into(),
+                    detail,
+                    path: Some(s.path.display().to_string()),
+                    data_url: None,
+                },
+            );
+        }
+        Err(e) => toast(app, error_toast("Recording failed", e.to_string())),
+    }
+}
+
+// ---------------------------------------------------------------- shortcuts
+
+fn bindings(settings: &Settings) -> Vec<(u32, Hotkey)> {
+    let hk = &settings.hotkeys;
+    vec![
+        (1, hk.screen.clone()),
+        (2, hk.region.clone()),
+        (3, hk.window.clone()),
+        (4, hk.record.clone()),
+    ]
+}
+
+/// Register the global shortcuts, and register them again whenever the settings change them.
+fn start_hotkeys(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut seen = 0u64;
+        let mut listener = None;
+        loop {
+            let gen = state(&app).hotkey_gen.load(Ordering::SeqCst);
+            if gen != seen {
+                seen = gen;
+                listener = None; // drops the old one, which unregisters its shortcuts
+                let settings = state(&app).settings.lock().unwrap().clone();
+                match listen_hotkeys(&bindings(&settings)) {
+                    Ok(l) => listener = Some(l),
+                    Err(e) => toast(
+                        &app,
+                        error_toast("A shortcut is unavailable", e.to_string()),
+                    ),
+                }
+            }
+            match &listener {
+                Some(l) => match l.wait(Duration::from_millis(250)) {
+                    HotkeyWait::Pressed(1) => handle_action(&app, "screen"),
+                    HotkeyWait::Pressed(2) => handle_action(&app, "area"),
+                    HotkeyWait::Pressed(3) => handle_action(&app, "toolbar"),
+                    HotkeyWait::Pressed(4) => handle_action(&app, "record"),
+                    HotkeyWait::Pressed(_) | HotkeyWait::Timeout => {}
+                    HotkeyWait::Closed => listener = None,
+                },
+                None => std::thread::sleep(Duration::from_millis(500)),
+            }
+        }
+    });
+}
+
+// ---------------------------------------------------------------- windows
+
+/// Primary display in logical units: x, y, width, height.
+fn primary_area(app: &AppHandle) -> (f64, f64, f64, f64) {
+    match app.primary_monitor().ok().flatten() {
+        Some(m) => {
+            let sf = m.scale_factor();
+            let (p, s) = (m.position(), m.size());
+            (
+                f64::from(p.x) / sf,
+                f64::from(p.y) / sf,
+                f64::from(s.width) / sf,
+                f64::from(s.height) / sf,
+            )
+        }
+        None => (0.0, 0.0, 1920.0, 1080.0),
+    }
+}
+
+fn close_window(app: &AppHandle, label: &str) {
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.close();
+    }
+}
+
+fn open_toolbar(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("toolbar") {
+        let _ = w.set_focus();
+        return;
+    }
+    let (ax, ay, aw, ah) = primary_area(app);
+    let (x, y) = (ax + (aw - TOOLBAR_W) / 2.0, ay + ah - TOOLBAR_H - 56.0);
+    let _ = WebviewWindowBuilder::new(app, "toolbar", WebviewUrl::App("toolbar.html".into()))
+        .title("SnapEye Toolbar")
+        .inner_size(TOOLBAR_W, TOOLBAR_H)
+        .position(x, y)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(true)
+        .build();
+}
+
+fn open_settings(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+        .title("SnapEye Settings")
+        .inner_size(640.0, 760.0)
+        .min_inner_size(520.0, 480.0)
+        .center()
+        .build();
+}
+
+/// Show the preview/notice window in the corner for a few seconds.
+fn toast(app: &AppHandle, t: Toast) {
+    *state(app).toast.lock().unwrap() = Some(t);
+    close_window(app, "thumb");
+    let (ax, ay, aw, ah) = primary_area(app);
+    let (w, h) = (340.0, 236.0);
+    let _ = WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
+        .title("SnapEye")
+        .inner_size(w, h)
+        .position(ax + aw - w - 20.0, ay + ah - h - 64.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .build();
+}
+
+// ---------------------------------------------------------------- commands the web pages call
+
+#[tauri::command]
+fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::Value {
+    let settings = state.settings.lock().unwrap().clone();
+    serde_json::json!({
+        "settings": settings,
+        "version": env!("CARGO_PKG_VERSION"),
+        "recording": state.recording.lock().unwrap().is_some(),
+        "login": install::login_start_enabled(),
+        "installed": std::env::current_exe().map(|p| p.starts_with(install::install_dir())).unwrap_or(false),
+        "dataDir": snapeye_output::settings_path().ok().and_then(|p| p.parent().map(|d| d.display().to_string())),
+        "_": app.package_info().version.to_string(),
+    })
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+    snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
+    let login = settings.start_at_login;
+    *state(&app).settings.lock().unwrap() = settings;
+    state(&app).hotkey_gen.fetch_add(1, Ordering::SeqCst);
+    if let Ok(exe) = std::env::current_exe() {
+        // Only an installed copy registers itself to start with Windows.
+        if exe.starts_with(install::install_dir()) {
+            install::set_login_start(&exe, login)?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn action(app: AppHandle, name: String) {
+    handle_action(&app, &name);
+}
+
+/// Quick options from the toolbar's menu: they change the saved settings straight away.
+#[tauri::command]
+fn set_option(app: AppHandle, key: String, value: serde_json::Value) -> Result<(), String> {
+    let mut settings = state(&app).settings.lock().unwrap().clone();
+    let on = value.as_bool().unwrap_or(false);
+    match key.as_str() {
+        "destination" => {
+            settings.destination = match value.as_str() {
+                Some("clipboard") => Destination::Clipboard,
+                _ => Destination::Desktop,
+            }
+        }
+        "microphone" => settings.video.audio.microphone = on,
+        "system_audio" => settings.video.audio.system_audio = on,
+        "webcam" => settings.video.webcam.overlay = on,
+        "show_cursor" => settings.video.show_cursor = on,
+        "delay" => settings.capture_delay_seconds = value.as_u64().unwrap_or(0).min(30) as u32,
+        other => return Err(format!("unknown option {other}")),
+    }
+    snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
+    *state(&app).settings.lock().unwrap() = settings;
+    Ok(())
+}
+
+#[tauri::command]
+fn toolbar_resize(app: AppHandle, open: bool) {
+    let Some(w) = app.get_webview_window("toolbar") else {
+        return;
+    };
+    let (ax, ay, aw, ah) = primary_area(&app);
+    let h = if open { TOOLBAR_H_OPEN } else { TOOLBAR_H };
+    let _ = w.set_size(tauri::LogicalSize::new(TOOLBAR_W, h));
+    let _ = w.set_position(tauri::LogicalPosition::new(
+        ax + (aw - TOOLBAR_W) / 2.0,
+        ay + ah - h - 56.0,
+    ));
+}
+
+#[tauri::command]
+fn get_toast(state: tauri::State<'_, AppState>) -> Option<Toast> {
+    state.toast.lock().unwrap().clone()
+}
+
+/// Show a saved file in Explorer.
+#[tauri::command]
+fn reveal(path: String) {
+    let _ = std::process::Command::new("explorer")
+        .arg(format!("/select,{path}"))
+        .spawn();
+}
+
+#[tauri::command]
+fn list_cameras() -> Vec<String> {
+    snapeye_platform::default_backend()
+        .cameras()
+        .into_iter()
+        .map(|c| c.name)
+        .collect()
+}

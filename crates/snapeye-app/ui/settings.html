@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SnapEye Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { overflow: auto; user-select: text; }
+  main { max-width: 600px; margin: 0 auto; padding: 22px 22px 90px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  header img { width: 44px; height: 44px; border-radius: 11px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; } .sub { color: var(--muted); font-size: 12px; }
+  #welcome { display: none; margin: 14px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+  #welcome b { color: var(--accent); }
+  section { margin-top: 18px; padding: 4px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 2px; padding: 0 2px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; min-height: 50px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row small { display: block; color: var(--muted); font-size: 12px; }
+  input[type=text], select { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; min-height: 34px; }
+  input[type=text].key { width: 170px; text-align: center; font-weight: 600; cursor: pointer; }
+  input[type=text].key:focus { border-color: var(--accent); }
+  input.bad { border-color: var(--danger) !important; }
+  input[type=range] { width: 160px; accent-color: var(--accent); }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 22px; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+  #status { color: var(--muted); font-size: 12px; } #status.err { color: var(--danger); }
+  a { color: var(--accent); }
+</style></head>
+<body data-esc-closes="no">
+<main>
+  <header><img src="icon.png" alt=""><div><h1>SnapEye</h1><div class="sub" id="ver"></div></div></header>
+  <div id="welcome"><b>You're all set.</b> SnapEye now lives in the notification area, next to the clock, and stays out of your way.
+    Press <b id="w-key">Ctrl+Shift+5</b> any time for the toolbar, or <b>Ctrl+Shift+3</b> for an instant screenshot. You can close this window.</div>
+
+  <h2>Shortcuts</h2>
+  <section>
+    <div class="row"><span>Capture the screen</span><input class="key" type="text" readonly data-hk="screen" aria-label="Shortcut for capturing the screen"></div>
+    <div class="row"><span>Capture an area</span><input class="key" type="text" readonly data-hk="region" aria-label="Shortcut for capturing an area"></div>
+    <div class="row"><span>Open the toolbar<small>Screen, window, area, record, and options</small></span><input class="key" type="text" readonly data-hk="window" aria-label="Shortcut for the toolbar"></div>
+    <div class="row"><span>Start or stop recording</span><input class="key" type="text" readonly data-hk="record" aria-label="Shortcut for recording"></div>
+    <div class="row"><small>Click a box, then press the keys you want. Use Ctrl, Alt or Win with a key, or a function key.</small><button class="btn" id="reset-hk">Reset</button></div>
+  </section>
+
+  <h2>Saving</h2>
+  <section>
+    <div class="row"><span>Save screenshots to</span><span class="seg" id="dest"><button data-v="desktop">Desktop</button><button data-v="folder">Folder</button><button data-v="clipboard">Clipboard</button></span></div>
+    <div class="row" id="folder-row"><span>Folder</span><input type="text" id="folder" placeholder="C:\Users\you\Pictures\Screenshots" style="flex:1;max-width:330px"></div>
+    <div class="row"><span>Picture format</span><select id="format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></div>
+    <div class="row"><span>Show a preview after each capture</span><label class="switch"><input type="checkbox" id="thumb"><i></i></label></div>
+    <div class="row"><span>Countdown before capturing</span><select id="delay"><option value="0">None</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></div>
+  </section>
+
+  <h2>Recording</h2>
+  <section>
+    <div class="row"><span>Frame rate</span><select id="fps"><option value="24">24</option><option value="30">30</option><option value="60">60</option></select></div>
+    <div class="row"><span>Show the mouse pointer</span><label class="switch"><input type="checkbox" id="cursor"><i></i></label></div>
+    <div class="row"><span>Record system sound<small>Everything you hear</small></span><label class="switch"><input type="checkbox" id="sys"><i></i></label></div>
+    <div class="row"><span>Record the microphone</span><label class="switch"><input type="checkbox" id="mic"><i></i></label></div>
+    <div class="row"><span>Keep sound on separate tracks<small>For editing later. Otherwise they are mixed.</small></span><label class="switch"><input type="checkbox" id="tracks"><i></i></label></div>
+    <div class="row"><span>Use the graphics card to encode<small>Faster and lighter on the processor, when available</small></span><label class="switch"><input type="checkbox" id="hw"><i></i></label></div>
+  </section>
+
+  <h2>Webcam</h2>
+  <section>
+    <div class="row"><span>Show the webcam in recordings</span><label class="switch"><input type="checkbox" id="cam"><i></i></label></div>
+    <div class="row"><span>Corner</span><select id="corner"><option value="bottom_right">Bottom right</option><option value="bottom_left">Bottom left</option><option value="top_right">Top right</option><option value="top_left">Top left</option></select></div>
+    <div class="row"><span>Size</span><input type="range" id="size" min="10" max="40" step="1"></div>
+    <div class="row"><span>Also save the camera's own video<small>Full resolution, in a separate file next to the recording</small></span><label class="switch"><input type="checkbox" id="camfile"><i></i></label></div>
+  </section>
+
+  <h2>General</h2>
+  <section>
+    <div class="row"><span>Start SnapEye with Windows<small id="login-note"></small></span><label class="switch"><input type="checkbox" id="login"><i></i></label></div>
+    <div class="row"><small>Free and open source (AGPL-3.0-or-later). Nothing leaves your computer. <a href="https://github.com/blaineam/SnapEye" target="_blank" rel="noopener">Source</a></small></div>
+  </section>
+</main>
+<footer><span id="status" role="status"></span><button class="btn primary" id="save">Save</button></footer>
+<script src="app.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const DEFAULT_KEYS = { screen: "Ctrl+Shift+3", region: "Ctrl+Shift+4", window: "Ctrl+Shift+5", record: "Ctrl+Shift+6" };
+  let S, info;
+  const say = (m, err) => { const s = $("status"); s.textContent = m; s.className = err ? "err" : ""; };
+  function mark(seg, v) { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
+
+  // Turn a key press into the text SnapEye uses for a shortcut ("Ctrl+Shift+4"), or null if it isn't one yet.
+  function combo(e) {
+    const c = e.code; let key = null;
+    if (/^Key[A-Z]$/.test(c)) key = c.slice(3);
+    else if (/^Digit\d$/.test(c)) key = c.slice(5);
+    else if (/^F\d{1,2}$/.test(c)) key = c;
+    else key = { PrintScreen: "PRINTSCREEN", Space: "SPACE", Enter: "ENTER", Tab: "TAB", Insert: "INSERT", Delete: "DELETE", Home: "HOME", End: "END",
+      PageUp: "PAGEUP", PageDown: "PAGEDOWN", ArrowLeft: "LEFT", ArrowUp: "UP", ArrowRight: "RIGHT", ArrowDown: "DOWN" }[c] || null;
+    if (!key) return null;
+    if (!(e.ctrlKey || e.altKey || e.metaKey) && !/^F\d+$/.test(key)) return { error: "Include Ctrl, Alt or Win" };
+    return { text: [e.ctrlKey && "Ctrl", e.shiftKey && "Shift", e.altKey && "Alt", e.metaKey && "Super", key].filter(Boolean).join("+") };
+  }
+  document.querySelectorAll("input[data-hk]").forEach((i) => {
+    i.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") return;
+      e.preventDefault();
+      const r = combo(e);
+      if (!r) return;               // only a modifier so far
+      if (r.error) { i.classList.add("bad"); say(r.error, true); return; }
+      i.classList.remove("bad"); i.value = r.text; say("");
+    });
+  });
+  $("reset-hk").addEventListener("click", () => document.querySelectorAll("input[data-hk]").forEach((i) => { i.value = DEFAULT_KEYS[i.dataset.hk]; i.classList.remove("bad"); }));
+  $("dest").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mark($("dest"), b.dataset.v); $("folder-row").style.display = b.dataset.v === "folder" ? "" : "none"; } });
+
+  function fill() {
+    const s = S;
+    document.querySelectorAll("input[data-hk]").forEach((i) => (i.value = s.hotkeys[i.dataset.hk]));
+    mark($("dest"), s.destination); $("folder").value = s.folder || ""; $("folder-row").style.display = s.destination === "folder" ? "" : "none";
+    $("format").value = s.image_format; $("thumb").checked = s.show_thumbnail; $("delay").value = String(s.capture_delay_seconds);
+    $("fps").value = String(s.video.fps); $("cursor").checked = s.video.show_cursor; $("sys").checked = s.video.audio.system_audio;
+    $("mic").checked = s.video.audio.microphone; $("tracks").checked = s.video.audio.separate_tracks; $("hw").checked = s.video.hardware_encode;
+    $("cam").checked = s.video.webcam.overlay; $("corner").value = s.video.webcam.corner; $("size").value = Math.round(s.video.webcam.size_fraction * 100);
+    $("camfile").checked = s.video.webcam.save_separate_full_res;
+    $("login").checked = s.start_at_login;
+  }
+  function collect() {
+    const s = JSON.parse(JSON.stringify(S));
+    document.querySelectorAll("input[data-hk]").forEach((i) => (s.hotkeys[i.dataset.hk] = i.value));
+    s.destination = $("dest").querySelector('[aria-pressed="true"]').dataset.v; s.folder = $("folder").value.trim() || null;
+    s.image_format = $("format").value; s.show_thumbnail = $("thumb").checked; s.capture_delay_seconds = Number($("delay").value);
+    s.video.fps = Number($("fps").value); s.video.show_cursor = $("cursor").checked; s.video.audio.system_audio = $("sys").checked;
+    s.video.audio.microphone = $("mic").checked; s.video.audio.separate_tracks = $("tracks").checked; s.video.hardware_encode = $("hw").checked;
+    s.video.webcam.overlay = $("cam").checked; s.video.webcam.corner = $("corner").value; s.video.webcam.size_fraction = Number($("size").value) / 100;
+    s.video.webcam.save_separate_full_res = $("camfile").checked; s.start_at_login = $("login").checked;
+    return s;
+  }
+  $("save").addEventListener("click", async () => {
+    const next = collect();
+    if (next.destination === "folder" && !next.folder) { say("Choose a folder to save into.", true); $("folder").classList.add("bad"); return; }
+    $("folder").classList.remove("bad");
+    try { await invoke("save_settings", { settings: next }); S = next; say("Saved."); setTimeout(() => say(""), 2500); }
+    catch (err) { say(String(err), true); }
+  });
+  (async () => {
+    info = await invoke("get_state"); S = info.settings; fill();
+    $("ver").textContent = "Version " + info.version;
+    $("w-key").textContent = S.hotkeys.window;
+    if (new URLSearchParams(location.search).has("welcome") || !info.installed) { /* first-run text is shown below */ }
+    $("login-note").textContent = info.installed ? "" : "Install SnapEye to start with Windows";
+    $("login").disabled = !info.installed;
+    if (history.length <= 1) $("welcome").style.display = "block";
+  })();
+</script></body></html>

@@ -31,6 +31,8 @@ pub enum Corner {
 pub struct AudioSettings {
     pub system_audio: bool,
     pub microphone: bool,
+    /// With both on, keep them on separate audio tracks.
+    pub separate_tracks: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,6 +65,12 @@ pub struct Hotkeys {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
+    /// Start with the computer (the app lives in the tray).
+    pub start_at_login: bool,
+    /// Show a small preview after each capture.
+    pub show_thumbnail: bool,
+    /// Wait this many seconds after choosing a capture, to arrange the screen first.
+    pub capture_delay_seconds: u32,
     pub destination: Destination,
     pub folder: Option<PathBuf>,
     pub image_format: ImageFormat,
@@ -74,6 +82,9 @@ impl Default for Settings {
     fn default() -> Self {
         let hk = |s: &str| s.parse().expect("default hotkey is valid");
         Self {
+            start_at_login: true,
+            show_thumbnail: true,
+            capture_delay_seconds: 0,
             destination: Destination::Desktop,
             folder: None,
             image_format: ImageFormat::Png,
@@ -83,6 +94,7 @@ impl Default for Settings {
                 audio: AudioSettings {
                     system_audio: true,
                     microphone: false,
+                    separate_tracks: false,
                 },
                 webcam: WebcamSettings {
                     overlay: false,

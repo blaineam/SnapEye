@@ -8,7 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "snapeye"
+name = "snapeye-cli"
 path = "src/main.rs"
 
 [dependencies]

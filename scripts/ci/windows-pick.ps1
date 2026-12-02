@@ -2,7 +2,7 @@
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'shots')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
-$snapeye = Join-Path $Dir 'snapeye.exe'
+$snapeye = Join-Path $Dir 'snapeye-cli.exe'
 $synth = Join-Path $Dir 'synth.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 

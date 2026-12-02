@@ -359,35 +359,51 @@ fn create_writer(
     }
 }
 
-/// The camera picture, shrunk and drawn into each recorded frame.
+/// The camera picture, shrunk and drawn into each recorded frame. A worker thread does the
+/// shrinking whenever a new camera picture arrives, so the recording loop only has to upload.
 struct Overlay {
-    latest: Arc<camera::Latest>,
     rect: Rect,
-    mirror: bool,
-    last_seq: u64,
-    scaled: Vec<u8>,
+    scaled: Arc<Mutex<Option<Arc<Vec<u8>>>>>,
+    stop: Arc<AtomicBool>,
+    worker: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Overlay {
-    /// Draw the newest camera picture into `target` (a recording texture).
-    fn draw(&mut self, ctx: &ID3D11DeviceContext, target: &ID3D11Texture2D) {
-        let seq = self.latest.seq();
-        if seq != self.last_seq {
-            if let Some(f) = self.latest.get() {
-                self.scaled = scale_bgra(
-                    &f.bgra,
-                    f.width,
-                    f.height,
-                    self.rect.width,
-                    self.rect.height,
-                    self.mirror,
-                );
-                self.last_seq = seq;
+    fn start(latest: Arc<camera::Latest>, rect: Rect, mirror: bool) -> Overlay {
+        let scaled: Arc<Mutex<Option<Arc<Vec<u8>>>>> = Arc::new(Mutex::new(None));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (out, flag) = (scaled.clone(), stop.clone());
+        let worker = std::thread::spawn(move || {
+            let mut last = 0u64;
+            while !flag.load(Ordering::SeqCst) {
+                let seq = latest.seq();
+                if seq == last {
+                    std::thread::sleep(Duration::from_millis(4));
+                    continue;
+                }
+                last = seq;
+                if let Some(f) = latest.get() {
+                    let px =
+                        scale_bgra(&f.bgra, f.width, f.height, rect.width, rect.height, mirror);
+                    if let Ok(mut g) = out.lock() {
+                        *g = Some(Arc::new(px));
+                    }
+                }
             }
+        });
+        Overlay {
+            rect,
+            scaled,
+            stop,
+            worker: Some(worker),
         }
-        if self.scaled.is_empty() {
+    }
+
+    /// Draw the newest shrunk camera picture into `target` (a recording texture).
+    fn draw(&self, ctx: &ID3D11DeviceContext, target: &ID3D11Texture2D) {
+        let Some(px) = self.scaled.lock().ok().and_then(|g| g.clone()) else {
             return;
-        }
+        };
         let r = self.rect;
         let region = D3D11_BOX {
             left: r.x as u32,
@@ -397,16 +413,18 @@ impl Overlay {
             bottom: r.y as u32 + r.height,
             back: 1,
         };
-        // SAFETY: `scaled` holds exactly width x height BGRA pixels, matching the region.
+        // SAFETY: `px` holds exactly width x height BGRA pixels, matching the region.
         unsafe {
-            ctx.UpdateSubresource(
-                target,
-                0,
-                Some(&region),
-                self.scaled.as_ptr().cast(),
-                r.width * 4,
-                0,
-            );
+            ctx.UpdateSubresource(target, 0, Some(&region), px.as_ptr().cast(), r.width * 4, 0);
+        }
+    }
+}
+
+impl Drop for Overlay {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(t) = self.worker.take() {
+            let _ = t.join();
         }
     }
 }
@@ -619,13 +637,7 @@ fn record(
             )
         });
         let label = format!("{} ({}x{})", cam.name, cam.width, cam.height);
-        let overlay = Overlay {
-            latest: cam.latest.clone(),
-            rect,
-            mirror: wc.mirror,
-            last_seq: 0,
-            scaled: Vec::new(),
-        };
+        let overlay = Overlay::start(cam.latest.clone(), rect, wc.mirror);
         webcam = Some((cam, overlay, file, label));
     }
 
@@ -815,7 +827,7 @@ fn record(
             let _g = copy_lock.lock();
             // SAFETY: both textures belong to the multithread-protected device.
             unsafe { context.CopySubresourceRegion(target, 0, 0, 0, 0, &latest.0, 0, Some(&crop)) };
-            if let Some((_, overlay, _, _)) = webcam.as_mut() {
+            if let Some((_, overlay, _, _)) = webcam.as_ref() {
                 overlay.draw(&context, target);
             }
         }

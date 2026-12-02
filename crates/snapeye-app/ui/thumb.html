@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SnapEye</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { padding: 10px; display: flex; align-items: flex-end; }
+  #card { width: 100%; border-radius: 16px; overflow: hidden; background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow); animation: in .22s ease-out; }
+  @keyframes in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #card { animation: none; } }
+  #shot { width: 100%; height: 130px; object-fit: cover; background: var(--surface-2); display: none; }
+  #icon { height: 70px; display: none; align-items: center; justify-content: center; background: var(--surface-2); }
+  #icon svg { width: 34px; height: 34px; stroke: var(--accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #card.error #icon svg { stroke: var(--danger); }
+  .body { padding: 10px 14px 12px; }
+  h1 { margin: 0; font-size: 14px; }
+  p { margin: 2px 0 8px; font-size: 12px; color: var(--muted); max-height: 3.9em; overflow: hidden; word-break: break-all; }
+  .acts { display: flex; gap: 8px; }
+  .acts .btn { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+</style></head>
+<body class="clear">
+  <div id="card" role="status">
+    <img id="shot" alt="Preview of what was captured">
+    <div id="icon" aria-hidden="true"><svg viewBox="0 0 24 24" id="glyph"></svg></div>
+    <div class="body"><h1 id="title"></h1><p id="detail"></p>
+      <div class="acts"><button class="btn" id="reveal">Show in folder</button><button class="btn" id="dismiss">Dismiss</button></div></div>
+  </div>
+<script src="app.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let timer;
+  const start = () => { clearTimeout(timer); timer = setTimeout(closeSelf, 7000); };
+  $("card").addEventListener("mouseenter", () => clearTimeout(timer));
+  $("card").addEventListener("mouseleave", start);
+  $("dismiss").addEventListener("click", closeSelf);
+  (async () => {
+    const t = await invoke("get_toast");
+    if (!t) return closeSelf();
+    $("title").textContent = t.title; $("detail").textContent = t.detail;
+    if (t.kind === "error") $("card").classList.add("error");
+    if (t.data_url) { $("shot").src = t.data_url; $("shot").style.display = "block"; }
+    else {
+      $("icon").style.display = "flex";
+      $("glyph").innerHTML = t.kind === "error" ? '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>'
+        : '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>';
+    }
+    if (t.path) $("reveal").addEventListener("click", () => { invoke("reveal", { path: t.path }); closeSelf(); }); else $("reveal").style.display = "none";
+    start();
+  })();
+</script></body></html>

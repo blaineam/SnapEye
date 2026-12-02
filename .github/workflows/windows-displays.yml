@@ -47,9 +47,9 @@ jobs:
       - name: Set display scale to ${{ matrix.scale }}%
         run: ./scripts/ci/windows-dpi.ps1 -Percent ${{ matrix.scale }}
       - name: Selftest
-        run: ./target/debug/snapeye.exe selftest --expect-displays 1 --expect-scale ${{ matrix.scale }} --save shots
+        run: ./target/debug/snapeye-cli.exe selftest --expect-displays 1 --expect-scale ${{ matrix.scale }} --save shots
       - name: Hotkeys end to end
-        run: ./scripts/ci/windows-hotkeys.ps1 -Exe "$PWD/target/debug/snapeye.exe" -Synth "$PWD/target/debug/synth.exe"
+        run: ./scripts/ci/windows-hotkeys.ps1 -Exe "$PWD/target/debug/snapeye-cli.exe" -Synth "$PWD/target/debug/synth.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -80,9 +80,9 @@ jobs:
       - name: Place it ${{ matrix.layout }} of the primary
         run: ./scripts/ci/windows-display-position.ps1 -Side ${{ matrix.layout }}
       - name: List what SnapEye sees
-        run: ./target/debug/snapeye.exe list
+        run: ./target/debug/snapeye-cli.exe list
       - name: Selftest
-        run: ./target/debug/snapeye.exe selftest --expect-displays 2 --expect-negative-origin --save shots
+        run: ./target/debug/snapeye-cli.exe selftest --expect-displays 2 --expect-negative-origin --save shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -133,9 +133,9 @@ jobs:
       - name: Scale the virtual display ${{ matrix.vdd_scale }}%
         run: ./scripts/ci/windows-dpi.ps1 -Percent ${{ matrix.vdd_scale }} -Role vdd
       - name: List what SnapEye sees
-        run: ./target/debug/snapeye.exe list
+        run: ./target/debug/snapeye-cli.exe list
       - name: Selftest
-        run: ./target/debug/snapeye.exe selftest --expect-displays 2 --expect-scales ${{ matrix.expect }} --save shots
+        run: ./target/debug/snapeye-cli.exe selftest --expect-displays 2 --expect-scales ${{ matrix.expect }} --save shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -200,7 +200,7 @@ jobs:
         if: matrix.vdd == 'yes'
         run: ./scripts/ci/windows-dpi.ps1 -Percent ${{ matrix.vdd_scale }} -Role vdd
       - name: List what SnapEye sees
-        run: ./target/debug/snapeye.exe list
+        run: ./target/debug/snapeye-cli.exe list
       - name: Picker with real mouse and key input
         run: ./scripts/ci/windows-pick.ps1 -Dir "$PWD/target/debug" -OutDir shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -255,9 +255,9 @@ jobs:
       - name: Turn HDR on
         run: ./scripts/ci/windows-hdr.ps1 -Role vdd -On
       - name: List what SnapEye sees
-        run: ./target/debug/snapeye.exe list
+        run: ./target/debug/snapeye-cli.exe list
       - name: Selftest with HDR
-        run: ./target/debug/snapeye.exe selftest --expect-displays 2 --expect-hdr 1 --save shots
+        run: ./target/debug/snapeye-cli.exe selftest --expect-displays 2 --expect-hdr 1 --save shots
       - name: A game drawing in HDR
         run: ./scripts/ci/windows-game.ps1 -Dir "$PWD/target/debug" -Mode borderless -Hdr -OutDir shots
       - name: The same game in SDR on the HDR display
@@ -340,5 +340,31 @@ jobs:
         if: always()
         with:
           name: webcam
+          path: shots
+          retention-days: 7
+
+  app:
+    name: tray app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-app -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Is the WebView2 runtime here?
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if (Test-Path $k) { "WebView2 runtime $((Get-ItemProperty $k).pv)" } else { "WebView2 runtime not found" }
+      - name: Run the app and check it
+        run: ./scripts/ci/windows-app.ps1 -Dir "$PWD/target/debug" -OutDir shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app
           path: shots
           retention-days: 7

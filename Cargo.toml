@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,3 +17,8 @@ clap = { version = "4", default-features = false, features = ["std", "derive", "
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
+
+# The pixel work (scaling, tone-mapping, the test pattern, audio mixing) is unusably slow in an
+# unoptimised build, which makes tests and CI recordings unrepresentative. Optimise it always.
+[profile.dev.package.snapeye-core]
+opt-level = 3

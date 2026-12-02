@@ -5,7 +5,7 @@
 param([Parameter(Mandatory = $true)][string]$Dir, [Parameter(Mandatory = $true)][string]$Mode, [switch]$Hdr, [string]$OutDir = 'shots')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
-$snapeye = Join-Path $Dir 'snapeye.exe'
+$snapeye = Join-Path $Dir 'snapeye-cli.exe'
 $game = Join-Path $Dir 'testgame.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $tag = "$Mode$(if ($Hdr) { '-hdr' })"

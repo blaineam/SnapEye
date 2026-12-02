@@ -5,7 +5,7 @@
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'shots')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
-$snapeye = Join-Path $Dir 'snapeye.exe'; $probe = Join-Path $Dir 'probe.exe'
+$snapeye = Join-Path $Dir 'snapeye-cli.exe'; $probe = Join-Path $Dir 'probe.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 function Run-Probe([string]$File, [string[]]$ProbeArgs, [string]$Name) {

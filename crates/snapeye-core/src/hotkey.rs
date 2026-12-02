@@ -11,11 +11,24 @@ pub struct Modifiers {
     pub meta: bool,
 }
 
-/// A parsed accelerator such as `Ctrl+Shift+4`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A parsed accelerator such as `Ctrl+Shift+4`. In JSON it is just that string.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Hotkey {
     pub mods: Modifiers,
     pub key: String,
+}
+
+impl Serialize for Hotkey {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Hotkey {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let text = String::deserialize(d)?;
+        text.parse().map_err(serde::de::Error::custom)
+    }
 }
 
 impl FromStr for Hotkey {
@@ -77,6 +90,15 @@ mod tests {
     fn parses_and_roundtrips() {
         let h: Hotkey = "ctrl+shift+4".parse().unwrap();
         assert_eq!(h.to_string(), "Ctrl+Shift+4");
+    }
+
+    #[test]
+    fn is_a_plain_string_in_json() {
+        let h: Hotkey = "ctrl+shift+4".parse().unwrap();
+        assert_eq!(serde_json::to_string(&h).unwrap(), "\"Ctrl+Shift+4\"");
+        let back: Hotkey = serde_json::from_str("\"Alt+F9\"").unwrap();
+        assert_eq!(back.to_string(), "Alt+F9");
+        assert!(serde_json::from_str::<Hotkey>("\"A\"").is_err());
     }
 
     #[test]

@@ -321,7 +321,14 @@ mod win {
                 let sweep = f64::from(w.saturating_sub(120)).max(1.0);
                 let travelled: f64 = seen
                     .windows(2)
-                    .map(|p| (p[1] - p[0]).rem_euclid(sweep))
+                    .map(|p| {
+                        let d = p[1] - p[0];
+                        if d < -sweep / 2.0 {
+                            d + sweep
+                        } else {
+                            d
+                        }
+                    })
                     .sum();
                 if let (Some(s), true) = (want_secs, true) {
                     let expect = 300.0 * s;
@@ -368,7 +375,14 @@ mod win {
             let sweep = f64::from(w) * 0.88;
             let travelled: f64 = seen
                 .windows(2)
-                .map(|p| (p[1] - p[0]).rem_euclid(sweep))
+                .map(|p| {
+                    let d = p[1] - p[0];
+                    if d < -sweep / 2.0 {
+                        d + sweep
+                    } else {
+                        d
+                    }
+                })
                 .sum();
             let secs = if n >= 2 {
                 (stamps[n - 1] - stamps[0]) as f64 / 1e7

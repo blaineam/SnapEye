@@ -3,7 +3,7 @@
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'shots')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
-$snapeye = Join-Path $Dir 'snapeye.exe'; $probe = Join-Path $Dir 'probe.exe'
+$snapeye = Join-Path $Dir 'snapeye-cli.exe'; $probe = Join-Path $Dir 'probe.exe'
 $game = Join-Path $Dir 'testgame.exe'; $synth = Join-Path $Dir 'synth.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $desktop = [Environment]::GetFolderPath('Desktop')

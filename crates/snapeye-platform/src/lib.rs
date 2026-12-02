@@ -4,6 +4,7 @@ use snapeye_core::{
     hotkey::Hotkey, Capabilities, CaptureBackend, CaptureTarget, Error, Frame, Result,
 };
 
+pub mod envpath;
 pub mod keys;
 #[cfg(windows)]
 mod win;
@@ -51,7 +52,35 @@ pub struct HotkeyListener {
     inner: win::hotkeys::Listener,
 }
 
+/// The result of waiting for a shortcut.
+#[derive(Debug, PartialEq, Eq)]
+pub enum HotkeyWait {
+    Pressed(u32),
+    Timeout,
+    /// The listener has stopped; there will be no more.
+    Closed,
+}
+
 impl HotkeyListener {
+    /// Like [`next`](Self::next) but gives up after `limit`, so a caller can notice that the
+    /// shortcuts have changed and register new ones.
+    pub fn wait(&self, limit: std::time::Duration) -> HotkeyWait {
+        #[cfg(windows)]
+        {
+            use std::sync::mpsc::RecvTimeoutError;
+            match self.inner.events.recv_timeout(limit) {
+                Ok(id) => HotkeyWait::Pressed(id),
+                Err(RecvTimeoutError::Timeout) => HotkeyWait::Timeout,
+                Err(RecvTimeoutError::Disconnected) => HotkeyWait::Closed,
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = limit;
+            HotkeyWait::Closed
+        }
+    }
+
     /// Block until a shortcut fires; returns the id it was registered with.
     /// `None` once the listener has stopped.
     pub fn next(&self) -> Option<u32> {
