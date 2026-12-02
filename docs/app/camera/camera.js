@@ -2,16 +2,19 @@ import { answerOffer } from "../phone.js";
 import { friendlyError } from "../lib.js";
 
 const $ = (id) => document.getElementById(id);
-const say = (m) => { $("status").textContent = m; };
+const say = (m, phase) => {
+  $("note").textContent = m;
+  if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", review: "Waiting for the computer", connected: "Connected", unsupported: "Unavailable" }[phase]; }
+};
 const offerCode = decodeURIComponent((location.hash.match(/[#&]o=([^&]+)/) || [])[1] || "");
 
 let stream = null, link = null, facing = "user", wake = null;
 
 if (!offerCode) {
-  say("This page needs the link from SnapEye on your computer. Open that link on this phone.");
+  say("This page needs the link from SnapEye on your computer. Open that link on this phone.", "unsupported");
   $("start").disabled = true;
 } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
-  say("This browser can't use the camera here.");
+  say("This browser can't use the camera here.", "unsupported");
   $("start").disabled = true;
 }
 
@@ -34,10 +37,10 @@ $("start").onclick = async () => {
     $("answer").hidden = false;
     $("flip").hidden = false;
     $("start").hidden = true;
-    say("Camera on. Paste the code into SnapEye on your computer.");
+    say("Camera on. Paste the code into SnapEye on your computer.", "review");
     link.pc.onconnectionstatechange = () => {
       const s = link.pc.connectionState;
-      if (s === "connected") { say("Connected. Your computer is receiving the camera."); $("answer").hidden = true; }
+      if (s === "connected") { say("Your computer is receiving the camera.", "connected"); $("answer").hidden = true; }
       else if (s === "failed") say("Couldn't connect. Both devices must be on the same network. Reload and try again.");
       else if (s === "disconnected") say("Disconnected.");
     };

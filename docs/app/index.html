@@ -35,58 +35,56 @@
   </div>
 </header>
 
-<main id="main">
-  <section class="page-head">
-    <div class="wrap">
-      <h1>SnapEye in your browser</h1>
-      <p class="lead">Screenshots and screen recordings with your microphone and webcam. Nothing is installed or uploaded; it all happens on this device.</p>
-    </div>
-  </section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-shot" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.5v-11L7 10H4z"/><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  </defs>
+</svg>
 
-  <section class="section">
-    <div class="wrap tool">
-      <div class="panel">
-        <div class="statusbar">
-          <h2 id="title">SnapEye</h2>
-          <div id="status" role="status" aria-live="polite">Loading...</div>
-        </div>
-        <div id="controls" class="btn-row"></div>
-        <div id="stage" hidden>
-          <div id="shot"><img id="shot-img" alt="The screenshot you just took. Drag on it to crop."><div id="crop-box" hidden></div></div>
-        </div>
-        <noscript><p>This page needs JavaScript to capture the screen.</p></noscript>
-        <div id="phone" hidden>
-          <h3>Phone camera</h3>
-          <p id="phone-status" class="hint"></p>
-          <div id="phone-start"><button class="btn btn-ghost" id="phone-connect" type="button">Connect a phone</button></div>
-          <div id="phone-link" hidden>
-            <p class="hint">1. Open this link on the phone (send it to yourself, or scan it).</p>
-            <input id="phone-url" readonly aria-label="Link to open on the phone" style="width:100%">
-            <div class="btn-row" style="margin:8px 0"><button class="btn btn-ghost" id="phone-copy" type="button">Copy link</button></div>
-            <p class="hint">2. Paste the code the phone shows here.</p>
-            <textarea id="phone-code" rows="3" style="width:100%" aria-label="Code from the phone"></textarea>
-            <div class="btn-row" style="margin-top:8px"><button class="btn btn-primary" id="phone-answer" type="button">Connect</button></div>
-          </div>
-          <video id="phone-video" autoplay playsinline muted hidden aria-label="The phone's camera" style="width:100%;max-width:420px;border-radius:12px;margin-top:10px"></video>
-          <div class="btn-row" style="margin-top:8px"><button class="btn btn-ghost" id="phone-off" type="button" hidden>Disconnect</button></div>
-        </div>
-        <h3 id="items-h" hidden>Saved in this session</h3>
-        <ul id="items"></ul>
+<main id="main" class="app">
+  <div class="wrap">
+    <header class="intro">
+      <div>
+        <h1>SnapEye in your browser</h1>
+        <p>Screenshots and screen recordings, with your microphone and webcam.</p>
       </div>
-      <aside class="panel" aria-label="Options">
-        <h3>Options</h3>
-        <div id="options"></div>
-        <p class="hint" id="caps"></p>
-        <p class="hint">Keys on this page: <kbd>S</kbd> screenshot, <kbd>R</kbd> record or stop, <kbd>Enter</kbd> save, <kbd>Esc</kbd> discard.</p>
-      </aside>
-    </div>
-  </section>
+      <p class="private"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Nothing is installed or uploaded</p>
+    </header>
 
-  <section class="section alt">
-    <div class="wrap prose" style="margin-inline:auto">
-      <h2>What a browser can and can't do</h2>
-      <p>This page offers whatever your browser and device allow, and hides the rest. A desktop browser can capture a screen, window or tab, with sound where it offers it. Most phone browsers can't capture the screen, but can still be a camera or a remote control. The browser asks you to choose what to share every time, which is a safety feature.</p>
-      <p>Shortcuts only work while this page is in front; for shortcuts anywhere, instant capture and recording that never leaves a window open, use <a href="../download/">the SnapEye app</a>. Recordings are saved as MP4 where the browser can write it, otherwise WebM.</p>
+    <div class="workspace">
+      <section class="main-col" aria-label="Capture">
+        <div class="bar">
+          <span id="pill" class="pill" data-phase="idle"><i></i><span id="pill-text">Ready</span></span>
+          <span id="note" class="note" role="status" aria-live="polite"></span>
+        </div>
+        <div id="stage" class="stage" data-phase="idle"><div id="controls"></div></div>
+        <section class="library" id="library" aria-label="Saved in this session">
+          <div class="lib-head"><h2>This session</h2><span id="lib-count" class="muted"></span></div>
+          <ul id="items" class="cards"></ul>
+          <p id="lib-empty" class="empty">Your screenshots and recordings appear here, ready to download. They live only in this tab.</p>
+        </section>
+      </section>
+      <aside id="inspector" class="inspector" aria-label="Settings"></aside>
+    </div>
+  </div>
+
+  <section class="explain">
+    <div class="wrap explain-grid">
+      <div><h3>Works where your browser does</h3><p>This page offers what your browser and device allow, and hides the rest. Desktop browsers can capture a screen, window or tab. Most phone browsers can't capture the screen, but they can be your camera.</p></div>
+      <div><h3>You choose what to share</h3><p>The browser asks every time which screen, window or tab to capture. That's a safety feature, and why there is no hidden recording.</p></div>
+      <div><h3>Need more?</h3><p>Shortcuts that work anywhere, instant capture, sound from the whole computer and games need <a href="../download/">the SnapEye app</a>. Recordings here are saved as MP4 where the browser can write it, otherwise WebM.</p></div>
     </div>
   </section>
 </main>

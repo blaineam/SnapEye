@@ -121,6 +121,7 @@ async function newPage(init) {
   await host.addInitScript(fakeScreen);
   await host.goto(base);
   await host.waitForSelector("#controls", { state: "attached" });
+  await host.evaluate(() => { window.snapeye.setOption("webcam", true); window.snapeye.setOption("phone_camera", true); });
   await host.getByRole("button", { name: "Connect a phone" }).click();
   await host.waitForFunction(() => window.snapeye.state().phone.url);
   const url = await host.evaluate(() => window.snapeye.state().phone.url);
@@ -166,8 +167,8 @@ async function newPage(init) {
   const noScreen = () => { Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", { value: undefined }); };
   const page = await newPage(noScreen);
   check(await page.locator("#controls button").count() === 0, "without screen capture (a phone browser, say) no capture buttons are shown", "capture buttons were shown with no screen capture");
-  const status = await page.locator("#status").innerText();
-  check(/can't capture the screen/.test(status), `and it says why ("${status}")`, `unhelpful status "${status}"`);
+  const status = await page.locator(".empty-state").innerText();
+  check(/can't capture the screen/.test(status), `and it says why ("${status.replace(/\s+/g, " ").trim()}")`, `unhelpful message "${status}"`);
   await page.context().close();
 }
 

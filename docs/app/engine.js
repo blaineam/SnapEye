@@ -21,7 +21,7 @@ const DEFAULTS = {
   mirror: true,
   separate_file: false,
   fps: 30,
-  phone_camera: true,
+  phone_camera: false,
   phone_mic: true,
   phone_stun: false,
 };
@@ -304,19 +304,26 @@ export function createLocalEngine(win = window) {
     state() {
       const recording = !!rec;
       const secs = recording ? (Date.now() - rec.started) / 1000 : 0;
+      const canCapture = cap.screen && cap.secure;
       const controls = pending
         ? [{ id: "save", label: "Save", primary: true }, ...(cap.clipboardImage ? [{ id: "copy", label: "Copy" }] : []), { id: "discard", label: "Discard" }]
         : [
-            ...(cap.screen && cap.secure ? [{ id: "screenshot", label: "Take a screenshot", primary: true, disabled: recording }] : []),
-            ...(cap.screen && cap.secure && cap.record ? [{ id: "record", label: recording ? "Stop recording" : "Start recording", active: recording }] : []),
+            ...(canCapture ? [{ id: "screenshot", label: "Take a screenshot", primary: true, disabled: recording }] : []),
+            ...(canCapture && cap.record ? [{ id: "record", label: recording ? "Stop recording" : "Start recording", active: recording }] : []),
           ];
+      const phase = recording ? "recording" : pending ? "review" : controls.length ? "idle" : "unsupported";
       return {
         title: "SnapEye",
         status: message || (!controls.length ? MISSING(cap) : recording ? `Recording ${clock(secs)}` : pending ? "Drag on the picture to crop it" : "Ready"),
+        message,
+        phase,
+        elapsed: secs,
         live: recording,
+        locked: recording,
         controls,
-        options: recording ? [] : OPTIONS(opts, cap),
+        options: OPTIONS(opts, cap),
         capabilities: cap,
+        unsupported: phase === "unsupported" ? MISSING(cap) : "",
         phone: cap.rtc ? { status: phone ? phone.status : "idle", url: phone && phone.status !== "idle" ? phoneUrl : "", stream: phone && phone.status === "connected" ? phone.stream : null } : null,
         items: items.slice(),
         preview: pending ? { url: pending.url, width: pending.canvas.width, height: pending.canvas.height } : null,
