@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "../docs/app/lib.js";
 import { decodeCode, encodeCode } from "../docs/app/phone.js";
@@ -93,3 +94,26 @@ test("a broken code says so in plain words", async () => {
   await assert.rejects(decodeCode(""), /doesn't look like a SnapEye code/);
   await assert.rejects(decodeCode("1AAAA"), /damaged or incomplete/);
 });
+
+const vectors = JSON.parse(readFileSync(new URL("../tests/fixtures/phone-codes.json", import.meta.url), "utf8"));
+
+for (const c of vectors.cases) {
+  test(`shared vector decodes: ${c.name}`, async () => {
+    assert.deepEqual(await decodeCode(c.code), c.description);
+  });
+}
+
+test("shared vectors cover offer, answer, compressed and uncompressed", () => {
+  const has = (t, z) => vectors.cases.some((c) => c.description.type === t && c.compressed === z);
+  for (const t of ["offer", "answer"]) for (const z of [true, false]) assert.ok(has(t, z), `${t} compressed=${z}`);
+});
+
+test("a freshly encoded code round-trips for both kinds", async () => {
+  for (const c of vectors.cases) assert.deepEqual(await decodeCode(await encodeCode(c.description)), c.description);
+});
+
+for (const b of vectors.bad) {
+  test(`shared bad input is refused: ${b.name}`, async () => {
+    await assert.rejects(decodeCode(b.code), b.error === "damaged" ? /damaged or incomplete/ : /doesn't look like a SnapEye code/);
+  });
+}

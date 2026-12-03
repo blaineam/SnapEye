@@ -1,0 +1,73 @@
+{
+ "note": "Shared golden vectors for the phone-as-camera connection code. Every client (web, Android, iOS/macOS) must decode each case to its description. code starts with 1 (deflate-raw) or 0 (plain), then base64url of JSON {t,s}. Whitespace in a code is ignored. bad[] must be rejected.",
+ "cases": [
+  {
+   "name": "js-offer-compressed",
+   "code": "17YtBDsIgEAC_stmzEHZbq5LwgF6MD-gFC2gvpQHaxBgf5Dv8mOELnj1NMpN5YkGNMQSfcIcZNW5GDWmYoxFAwNCfob-0QHyQSipJtWUjKqwZ7ewmZ4vXBASrW4CJmTvF3ACdWFJ3lCRZwb5tmKA8FrjHXP737_c0erGGZG_aXj_v6vD1BQ",
+   "description": {
+    "type": "offer",
+    "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=ice-ufrag:abé\r\n"
+   },
+   "compressed": true
+  },
+  {
+   "name": "js-answer-compressed",
+   "code": "17YuxDcIwEABXeX2NX_5PCGDJA6RBDJDGxAbSJJHtBCHEQMzBYsgrUFOddKd7YkaDbkz3EHGDCQ2uVnexGyergEGgPUJ7qoFlR5o0cWnJqgJnezf6wbscDAPD4mcQFpFGi1TAByFu9sQkGrZ1JQz5McNtSvl__34PfVDLJbqrcefPuzh8fQE",
+   "description": {
+    "type": "answer",
+    "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=ice-ufrag:abé\r\n"
+   },
+   "compressed": true
+  },
+  {
+   "name": "js-offer-uncompressed",
+   "code": "0eyJ0Ijoib2ZmZXIiLCJzIjoidj0wXHJcbm89LSA3IDIgSU4gSVA0IDEyNy4wLjAuMVxyXG5zPS1cclxuYT1pY2UtdWZyYWc6YWJjZFxyXG4ifQ",
+   "description": {
+    "type": "offer",
+    "sdp": "v=0\r\no=- 7 2 IN IP4 127.0.0.1\r\ns=-\r\na=ice-ufrag:abcd\r\n"
+   },
+   "compressed": false
+  },
+  {
+   "name": "js-answer-uncompressed",
+   "code": "0eyJ0IjoiYW5zd2VyIiwicyI6InY9MFxyXG5vPS0gOCAyIElOIElQNCAxMjcuMC4wLjFcclxucz0tXHJcbmE9aWNlLXVmcmFnOmFiY2RcclxuIn0",
+   "description": {
+    "type": "answer",
+    "sdp": "v=0\r\no=- 8 2 IN IP4 127.0.0.1\r\ns=-\r\na=ice-ufrag:abcd\r\n"
+   },
+   "compressed": false
+  }
+ ],
+ "bad": [
+  {
+   "name": "empty",
+   "code": "",
+   "error": "doesnt-look-like-code"
+  },
+  {
+   "name": "whitespace-only",
+   "code": "  \n ",
+   "error": "doesnt-look-like-code"
+  },
+  {
+   "name": "wrong-prefix",
+   "code": "2AAAA",
+   "error": "doesnt-look-like-code"
+  },
+  {
+   "name": "truncated-compressed",
+   "code": "1AAAA",
+   "error": "damaged"
+  },
+  {
+   "name": "not-json",
+   "code": "0aGVsbG8",
+   "error": "damaged"
+  },
+  {
+   "name": "missing-fields",
+   "code": "0eyJ0Ijoib2ZmZXIifQ",
+   "error": "damaged"
+  }
+ ]
+}
