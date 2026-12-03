@@ -2337,16 +2337,8 @@ mod tests {
             (v - length).abs() < 0.07,
             "the video is as long as the manifest says ({length} s), got {v}"
         );
-        // The goal is ~50 ms from what the user saw. `begin_recording` writes each source's first
-        // picture after the origin is taken: ~0.28 s alone and up to ~0.7 s while other tests
-        // run, so for now this only catches gross errors (STUDIO_STRICT_LENGTH=1 asserts 50 ms).
-        let slack = if std::env::var_os("STUDIO_STRICT_LENGTH").is_some() {
-            0.05
-        } else {
-            1.2
-        };
         assert!(
-            (length - wall).abs() < slack,
+            (length - wall).abs() < 0.08,
             "the recording is about as long as the user saw it run ({wall} s), manifest {length}"
         );
         let pcm = std::process::Command::new("ffmpeg")
