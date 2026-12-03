@@ -1,9 +1,9 @@
 //! Reading a media file for the pool: how long it is, how big, whether it has sound, a small
 //! picture of it. The engine's pool wants these facts from the host (it never opens files
-//! itself), and they come from `ffprobe` and `ffmpeg`, the same programs the phone bridge uses.
+//! itself); they come from the media reader the video engine already ships with, so nothing else
+//! has to be installed.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 /// What the pool records about a file.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,80 +15,50 @@ pub struct Probe {
     pub height: u32,
 }
 
-/// Ask `ffprobe`. Plain-words errors: no ffprobe, not a media file.
+/// Open the file with the engine's own media reader (GStreamer, Media Foundation or the Apple
+/// callbacks), so nothing else needs to be installed. Plain-words error when it isn't media.
 pub fn probe(path: &Path) -> Result<Probe, String> {
-    let out = Command::new("ffprobe")
-        .args([
-            "-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_entries",
-            "format=duration,size:stream=codec_type,width,height",
-        ])
-        .arg(path)
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|_| {
-            "SnapEye needs ffprobe (part of ffmpeg) to read media files, and it isn't installed"
-                .to_string()
-        })?;
     let not_media = || "That isn't a video or sound file SnapEye can play".to_string();
-    if !out.status.success() {
-        return Err(not_media());
-    }
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| not_media())?;
-    let secs: f64 = v["format"]["duration"]
-        .as_str()
-        .and_then(|d| d.parse().ok())
-        .unwrap_or(0.0);
-    if secs <= 0.0 {
-        return Err(not_media());
-    }
-    let streams = v["streams"].as_array().cloned().unwrap_or_default();
-    let video = streams.iter().find(|s| s["codec_type"] == "video");
-    let has_audio = streams.iter().any(|s| s["codec_type"] == "audio");
-    if video.is_none() && !has_audio {
+    let info = studio_video::clip::probe(path).map_err(|_| not_media())?;
+    if info.duration_us == 0 || (!info.has_video && !info.has_audio) {
         return Err(not_media());
     }
     Ok(Probe {
-        duration_us: (secs * 1_000_000.0) as u64,
-        size_bytes: v["format"]["size"]
-            .as_str()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0),
-        has_audio,
-        width: video.and_then(|s| s["width"].as_u64()).unwrap_or(0) as u32,
-        height: video.and_then(|s| s["height"].as_u64()).unwrap_or(0) as u32,
+        duration_us: info.duration_us,
+        size_bytes: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+        has_audio: info.has_audio,
+        width: if info.has_video { info.width } else { 0 },
+        height: if info.has_video { info.height } else { 0 },
     })
 }
 
 /// A small JPEG of the file as a `data:` URI; empty when there is no picture to take.
 pub fn thumbnail(path: &Path, duration_us: u64) -> String {
-    let at = format!("{:.2}", (duration_us as f64 / 1e6 * 0.1).min(2.0));
-    let Ok(out) = Command::new("ffmpeg")
-        .args(["-v", "error", "-ss", &at, "-i"])
-        .arg(path)
-        .args([
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=192:-2",
-            "-f",
-            "image2pipe",
-            "-vcodec",
-            "mjpeg",
-            "pipe:1",
-        ])
-        .stderr(Stdio::null())
-        .output()
-    else {
+    let at = ((duration_us as f64 * 0.1) as u64).min(2_000_000);
+    let Ok(f) = studio_video::clip::thumbnail(path, at, 192) else {
         return String::new();
     };
-    if !out.status.success() || out.stdout.is_empty() {
+    let rgb: Vec<u8> = f
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect();
+    let mut jpeg = Vec::new();
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 70);
+    if image::ImageEncoder::write_image(
+        enc,
+        &rgb,
+        f.width,
+        f.height,
+        image::ExtendedColorType::Rgb8,
+    )
+    .is_err()
+    {
         return String::new();
     }
-    format!("data:image/jpeg;base64,{}", base64(&out.stdout))
+    format!("data:image/jpeg;base64,{}", base64(&jpeg))
 }
 
 fn base64(data: &[u8]) -> String {

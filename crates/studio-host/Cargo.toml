@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 studio-core = { path = "../studio-core" }
 studio-auto = { path = "../studio-auto" }
 studio-audio = { path = "../studio-audio" }

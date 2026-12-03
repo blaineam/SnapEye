@@ -2939,12 +2939,13 @@ mod tests {
                 .output()
                 .is_ok()
         };
-        if !tools("ffmpeg") || !tools("ffprobe") {
+        // ffmpeg only makes the test clip; the product reads it with its own media reader.
+        if !tools("ffmpeg") {
             assert!(
                 std::env::var_os("STUDIO_REQUIRE_FFMPEG").is_none(),
-                "ffmpeg and ffprobe are required here but missing"
+                "ffmpeg is required here to make the test clip but missing"
             );
-            eprintln!("skipped: needs ffmpeg and ffprobe");
+            eprintln!("skipped: needs ffmpeg to make a test clip");
             return;
         }
         let dir = std::env::temp_dir().join(format!(
