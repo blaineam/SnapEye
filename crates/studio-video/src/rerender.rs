@@ -47,6 +47,66 @@ impl IsoReader for MemoryIso {
 pub struct RenderSummary {
     pub frames: u64,
     pub length_us: Micros,
+    /// True when the progress callback stopped the render early (`frames` were written).
+    pub cancelled: bool,
+}
+
+/// The titles of an edit list over time: each `title_events` show and hide drives a title player,
+/// so a title animates in and out as it did live, and a span the editor added is drawn the same.
+struct EditTitles {
+    players: std::collections::BTreeMap<String, studio_core::title::TitlePlayer>,
+    next: usize,
+    events: Vec<studio_core::edit::TitleEvent>,
+}
+
+impl EditTitles {
+    fn new(edit: &EditList) -> Self {
+        let mut events = edit.title_events.clone();
+        events.sort_by_key(|e| e.at);
+        EditTitles {
+            players: Default::default(),
+            next: 0,
+            events,
+        }
+    }
+
+    /// Times only go forward.
+    fn at(&mut self, project: &Project, t: Micros) -> Vec<(String, studio_core::title::TitleLook)> {
+        while self.next < self.events.len() && self.events[self.next].at <= t {
+            let ev = &self.events[self.next];
+            self.next += 1;
+            if ev.template.is_empty() {
+                for p in self.players.values_mut() {
+                    p.hide(ev.at);
+                }
+                continue;
+            }
+            if ev.shown {
+                if let Some(tpl) = project.titles.iter().find(|x| x.id == ev.template) {
+                    let mut p = studio_core::title::TitlePlayer::new(tpl, ev.values.clone());
+                    p.show(ev.at);
+                    self.players.insert(ev.template.clone(), p);
+                }
+            } else if let Some(p) = self.players.get_mut(&ev.template) {
+                p.hide(ev.at);
+            }
+        }
+        let mut out = Vec::new();
+        for (id, p) in &mut self.players {
+            let look = p.look(t);
+            if look.visible {
+                let html = project
+                    .titles
+                    .iter()
+                    .find(|x| x.id == *id)
+                    .and_then(|x| x.render(&p.values).ok())
+                    .unwrap_or_default();
+                out.push((html, look));
+            }
+        }
+        self.players.retain(|_, p| p.on_air());
+        out
+    }
 }
 
 /// Render `[0, length_us)` of the edit list at `fps` into `sink`.
@@ -92,7 +152,49 @@ pub fn render_full(
     length_us: Micros,
     sink: &mut dyn FrameSink,
 ) -> Result<RenderSummary, RecordError> {
+    render_progress(
+        project,
+        edit,
+        readers,
+        program,
+        stinger,
+        titles.map_or(TitleSource::None, TitleSource::Track),
+        fps,
+        length_us,
+        sink,
+        &mut |_, _| true,
+    )
+}
+
+/// Where a re-render's titles come from.
+#[derive(Clone, Copy)]
+pub enum TitleSource<'a> {
+    /// No titles.
+    None,
+    /// The frame-by-frame track recorded with the program.
+    Track(&'a crate::record::TitleTrack),
+    /// The edit list's title events: titles added or moved in the editor are drawn, and animate
+    /// as they did live.
+    EditList,
+}
+
+/// As [`render_full`], reporting `(frames done, frames in all)` after each picture; return false
+/// from `progress` to stop (the sink is left for the caller to finish).
+#[allow(clippy::too_many_arguments)]
+pub fn render_progress(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    program: &mut Program,
+    stinger: Option<&crate::stinger::Stinger>,
+    titles: TitleSource<'_>,
+    fps: Fps,
+    length_us: Micros,
+    sink: &mut dyn FrameSink,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
+    let mut edit_titles = EditTitles::new(edit);
     for n in 0..total {
         let t = fps.time_of(n);
         for (id, r) in readers.iter_mut() {
@@ -104,9 +206,11 @@ pub fn render_full(
             }
         }
         let mut plan = Plan::from_edit_list(edit, t);
-        if let Some(track) = titles {
-            plan.titles = track.at(t, fps.time_of(1).max(1));
-        }
+        plan.titles = match titles {
+            TitleSource::Track(track) => track.at(t, fps.time_of(1).max(1)),
+            TitleSource::EditList => edit_titles.at(project, t),
+            TitleSource::None => Vec::new(),
+        };
         if !project.scene_layouts.is_empty() {
             // Every scene on air (the one going out during a transition too) from the edit list.
             let tiles: HashMap<_, _> = plan
@@ -130,9 +234,17 @@ pub fn render_full(
             .and_then(|s| stinger?.frame_at(s.position_us));
         let frame = program.render(project, &plan, &SceneFx::default(), st, t);
         sink.write(&frame)?;
+        if !progress(n + 1, total) {
+            return Ok(RenderSummary {
+                frames: n + 1,
+                length_us,
+                cancelled: true,
+            });
+        }
     }
     Ok(RenderSummary {
         frames: total,
         length_us,
+        cancelled: false,
     })
 }
