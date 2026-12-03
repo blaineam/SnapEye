@@ -56,6 +56,7 @@ fn respond(conn: &zbus::blocking::Connection, path: OwnedObjectPath, code: u32, 
 struct Screenshot {
     png: String,
     deny: Arc<AtomicBool>,
+    count: std::sync::atomic::AtomicUsize,
     conn: Mutex<Option<zbus::blocking::Connection>>,
 }
 
@@ -76,9 +77,14 @@ impl Screenshot {
         let code = if self.deny.load(Ordering::SeqCst) {
             1
         } else {
+            // Real portals hand out a fresh file each call and the backend
+            // deletes it after reading, so copy the master image each time.
+            let n = self.count.fetch_add(1, Ordering::SeqCst);
+            let fresh = format!("{}.{n}.png", self.png);
+            std::fs::copy(&self.png, &fresh).unwrap();
             results.insert(
                 "uri".into(),
-                Value::from(format!("file://{}", self.png))
+                Value::from(format!("file://{fresh}"))
                     .try_into()
                     .unwrap(),
             );
@@ -190,6 +196,7 @@ fn wayland_portal_end_to_end() {
     let shot = Screenshot {
         png: png_path.display().to_string(),
         deny: deny.clone(),
+        count: std::sync::atomic::AtomicUsize::new(0),
         conn: Mutex::new(Some(portal.clone())),
     };
     let keys = Shortcuts {

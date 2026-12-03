@@ -28,8 +28,10 @@ export WAYLAND_DISPLAY=wayland-1
 # shellcheck source=scripts/ci/linux-sound.sh
 source scripts/ci/linux-sound.sh
 
-portal_bin=$(ls /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal 2>/dev/null | head -1)
-wlr_bin=$(ls /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr 2>/dev/null | head -1)
+# `ls` of two paths exits 2 when one is absent, which pipefail would turn into a failure.
+first_existing() { for p in "$@"; do [ -x "$p" ] && { echo "$p"; return; }; done; return 1; }
+portal_bin=$(first_existing /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal)
+wlr_bin=$(first_existing /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr)
 "$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
 sleep 1
 "$portal_bin" -r > "$out/portal.log" 2>&1 &
