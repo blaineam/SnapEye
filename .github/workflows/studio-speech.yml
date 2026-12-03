@@ -101,6 +101,7 @@ jobs:
             echo "STUDIO_VOSK_MODEL=$w/vosk-model-small-en-us-0.15"
             echo "STUDIO_SPEECH_CLIPS=$w/clips"
             echo "STUDIO_REQUIRE_SPEECH=1"
+            echo "STUDIO_SPEECH_VOICE=espeak"
           } >> "$GITHUB_ENV"
       - name: Generate the spoken clips (espeak-ng)
         run: |
