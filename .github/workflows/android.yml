@@ -41,7 +41,17 @@ jobs:
 
       - name: Unit tests, Compose tests (Robolectric), lint, release build
         working-directory: android
-        run: ./gradlew --no-daemon -PdebugSignedRelease :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+        # Maven downloads sometimes fail on shared runners (429, dropped jar fetches). Retry the whole
+        # build with backoff; later attempts also refresh dependency metadata.
+        run: |
+          refresh=""
+          for attempt in 1 2 3 4; do
+            ./gradlew --no-daemon $refresh -PdebugSignedRelease :app:testDebugUnitTest :app:lintDebug :app:assembleRelease && exit 0
+            echo "attempt $attempt failed, waiting before retrying"
+            refresh="--refresh-dependencies"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
       - name: What Robolectric was given (diagnostic)
         if: failure()
