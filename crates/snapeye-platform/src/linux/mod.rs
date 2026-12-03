@@ -1,7 +1,9 @@
 //! Linux backend. X11 sessions are read directly; Wayland sessions go through the XDG desktop
 //! portal (Screenshot, GlobalShortcuts) with `grim` as the fallback on wlroots compositors.
 
+mod pipeline;
 mod portal;
+mod record;
 mod session;
 mod x11;
 mod x11_hotkeys;
@@ -220,7 +222,44 @@ impl CaptureBackend for LinuxBackend {
             Session::None => notes
                 .push("no graphical session (neither DISPLAY nor WAYLAND_DISPLAY is set)".into()),
         }
-        notes.push("video, audio and webcam are not implemented on Linux yet".into());
+        if self.session != Session::None {
+            if record::gst_available() {
+                let has = |e: &str| {
+                    std::process::Command::new("gst-inspect-1.0")
+                        .args(["--exists", e])
+                        .status()
+                        .is_ok_and(|s| s.success())
+                };
+                let encoder = has("x264enc")
+                    || has("openh264enc")
+                    || has("vah264enc")
+                    || has("vaapih264enc")
+                    || has("v4l2h264enc");
+                let source_ok = match self.session {
+                    Session::X11 => has("ximagesrc"),
+                    _ => has("pipewiresrc") && c.screen,
+                };
+                c.video = encoder && source_ok;
+                if !encoder {
+                    notes.push("recording: no H.264 encoder found (install the x264 or OpenH264 GStreamer plugin)".into());
+                }
+                if !source_ok {
+                    notes.push("recording: the GStreamer screen source plugin is missing (ximagesrc / pipewiresrc)".into());
+                }
+                let sound = has("pulsesrc");
+                c.system_audio = c.video && sound;
+                c.microphone = c.video && sound;
+                c.webcam = c.video
+                    && has("compositor")
+                    && has("v4l2src")
+                    && !record::list_cameras().is_empty();
+            } else {
+                notes.push(
+                    "recording needs GStreamer (gst-launch-1.0); see `snapeye-cli record --help`"
+                        .into(),
+                );
+            }
+        }
         c.notes = notes;
         c
     }
@@ -265,6 +304,31 @@ impl CaptureBackend for LinuxBackend {
             }
             CaptureTarget::VrEye { .. } => Err(Error::Unsupported(VR_NOT_YET)),
         }
+    }
+
+    fn start_recording(
+        &mut self,
+        target: &CaptureTarget,
+        path: &std::path::Path,
+        options: &snapeye_core::recording::RecordOptions,
+    ) -> Result<Box<dyn snapeye_core::recording::Recording>> {
+        let monitors = self.monitors();
+        let windows = self.windows();
+        record::start(
+            &record::Env {
+                session: self.session,
+                root: self.x11.as_ref().map(|x| x.root_rect),
+                monitors: &monitors,
+                windows: &windows,
+            },
+            target,
+            path,
+            options,
+        )
+    }
+
+    fn cameras(&self) -> Vec<snapeye_core::camera::CameraInfo> {
+        record::list_cameras()
     }
 
     fn monitors(&self) -> Vec<MonitorInfo> {

@@ -108,8 +108,11 @@ impl X11 {
             .ok()
             .and_then(|c| c.reply().ok())
         {
+            // With monitors set by the user, the server also lists the whole screen as an
+            // automatic one that merely covers them; it is not a display.
+            let any_set = reply.monitors.iter().any(|m| !m.automatic);
             for m in reply.monitors {
-                if m.width == 0 || m.height == 0 {
+                if m.width == 0 || m.height == 0 || (any_set && m.automatic) {
                     continue;
                 }
                 let name = self

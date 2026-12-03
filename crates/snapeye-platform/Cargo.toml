@@ -20,6 +20,8 @@ png = "0.18"
 x11rb = { version = "0.13", features = ["randr"] }
 zbus = "5"
 signal-hook = "0.3"
+libc = "0.2"
+serde.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 x11rb = { version = "0.13", features = ["randr", "xtest"] }

@@ -3370,7 +3370,9 @@ dependencies = [
 name = "snapeye-platform"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "png",
+ "serde",
  "signal-hook",
  "snapeye-core",
  "tempfile",

@@ -43,11 +43,11 @@ impl Portal {
 
     /// Make a request: `call` gets the `handle_token` to put in its options and returns the
     /// request handle the portal answers with. Returns the response code and results.
-    fn request(
+    fn request<T: serde::de::DeserializeOwned + zbus::zvariant::Type>(
         &self,
         timeout: Duration,
         call: impl FnOnce(&str) -> zbus::Result<OwnedObjectPath>,
-    ) -> Result<(u32, Results)> {
+    ) -> Result<(u32, T)> {
         let sender = self
             .conn
             .unique_name()
@@ -74,14 +74,14 @@ impl Portal {
             .ok_or_else(|| Error::Backend("the D-Bus connection closed".into()))?
             .map_err(|e| be("D-Bus", e))?;
         msg.body()
-            .deserialize::<(u32, Results)>()
+            .deserialize::<(u32, T)>()
             .map_err(|e| be("unreadable portal answer", e))
     }
 
     /// Take a screenshot of the whole desktop; returns the file's path.
     pub fn screenshot(&self) -> Result<std::path::PathBuf> {
         let proxy = self.proxy("org.freedesktop.portal.Screenshot")?;
-        let (code, results) = self.request(Duration::from_secs(120), |token| {
+        let (code, results): (u32, Results) = self.request(Duration::from_secs(120), |token| {
             let mut opts: HashMap<&str, Value> = HashMap::new();
             opts.insert("handle_token", Value::from(token));
             opts.insert("modal", Value::from(false));
@@ -114,6 +114,122 @@ fn response_iter(conn: &Connection, path: &str) -> Result<MessageIterator> {
         .map_err(|e| be("D-Bus match", e))?
         .build();
     MessageIterator::for_match_rule(rule, conn, Some(1)).map_err(|e| be("D-Bus subscribe", e))
+}
+
+#[derive(Debug, serde::Deserialize, zbus::zvariant::Type)]
+#[zvariant(signature = "dict")]
+struct StreamProps {
+    #[serde(default, with = "zbus::zvariant::as_value::optional")]
+    size: Option<(i32, i32)>,
+}
+
+#[derive(Debug, serde::Deserialize, zbus::zvariant::Type)]
+#[zvariant(signature = "dict")]
+struct StartResults {
+    #[serde(default, with = "zbus::zvariant::as_value::optional")]
+    streams: Option<Vec<(u32, StreamProps)>>,
+}
+
+/// A screen (or window) shared through the ScreenCast portal: a PipeWire node on a file
+/// descriptor of our own. Closing the portal session ends the share.
+pub struct ScreenCast {
+    pub fd: zbus::zvariant::OwnedFd,
+    pub node: u32,
+    pub size: Option<(u32, u32)>,
+    conn: Connection,
+    session: String,
+}
+
+impl ScreenCast {
+    pub fn close(&self) {
+        let _ = Proxy::new(
+            &self.conn,
+            DEST,
+            self.session.as_str(),
+            "org.freedesktop.portal.Session",
+        )
+        .and_then(|p| p.call::<_, _, ()>("Close", &()));
+    }
+}
+
+impl Portal {
+    /// Ask the user (the desktop shows its own picker) for a screen or a window to record.
+    pub fn screencast(&self, window: bool, cursor: bool) -> Result<ScreenCast> {
+        const IFACE: &str = "org.freedesktop.portal.ScreenCast";
+        if self.version(IFACE).is_none() {
+            return Err(Error::Unsupported(
+                "this desktop's portal has no ScreenCast interface",
+            ));
+        }
+        let proxy = self.proxy(IFACE)?;
+        let (code, results): (u32, Results) = self.request(Duration::from_secs(30), |token| {
+            let mut opts: HashMap<&str, Value> = HashMap::new();
+            opts.insert("handle_token", Value::from(token));
+            opts.insert("session_handle_token", Value::from(format!("{token}s")));
+            proxy.call("CreateSession", &(opts,))
+        })?;
+        if code != 0 {
+            return Err(Error::PermissionDenied);
+        }
+        let session: String = results
+            .get("session_handle")
+            .and_then(|v| String::try_from(v.try_clone().ok()?).ok())
+            .ok_or_else(|| Error::Backend("the portal gave no screencast session".into()))?;
+        let session_path =
+            ObjectPath::try_from(session.as_str()).map_err(|e| be("session path", e))?;
+        let fail = |e: Error| {
+            let _ = Proxy::new(
+                &self.conn,
+                DEST,
+                session.as_str(),
+                "org.freedesktop.portal.Session",
+            )
+            .and_then(|p| p.call::<_, _, ()>("Close", &()));
+            e
+        };
+
+        let (code, _): (u32, Results) = self
+            .request(Duration::from_secs(30), |token| {
+                let mut opts: HashMap<&str, Value> = HashMap::new();
+                opts.insert("handle_token", Value::from(token));
+                opts.insert("types", Value::from(if window { 2u32 } else { 1u32 }));
+                opts.insert("multiple", Value::from(false));
+                opts.insert("cursor_mode", Value::from(if cursor { 2u32 } else { 1u32 }));
+                proxy.call("SelectSources", &(&session_path, opts))
+            })
+            .map_err(fail)?;
+        if code != 0 {
+            return Err(fail(Error::PermissionDenied));
+        }
+        // The desktop shows its picker now; wait for the user.
+        let (code, start): (u32, StartResults) = self
+            .request(Duration::from_secs(300), |token| {
+                let mut opts: HashMap<&str, Value> = HashMap::new();
+                opts.insert("handle_token", Value::from(token));
+                proxy.call("Start", &(&session_path, "", opts))
+            })
+            .map_err(fail)?;
+        if code != 0 {
+            return Err(fail(Error::PermissionDenied));
+        }
+        let (node, props) = start
+            .streams
+            .and_then(|s| s.into_iter().next())
+            .ok_or_else(|| fail(Error::Backend("the portal shared nothing".into())))?;
+        let fd: zbus::zvariant::OwnedFd = proxy
+            .call(
+                "OpenPipeWireRemote",
+                &(&session_path, HashMap::<&str, Value>::new()),
+            )
+            .map_err(|e| fail(be("could not open the PipeWire connection", e)))?;
+        Ok(ScreenCast {
+            fd,
+            node,
+            size: props.size.map(|(w, h)| (w.max(0) as u32, h.max(0) as u32)),
+            conn: self.conn.clone(),
+            session,
+        })
+    }
 }
 
 /// `file:///tmp/a%20b.png` to a path.
@@ -151,7 +267,7 @@ pub fn listen_shortcuts(bindings: &[(u32, Hotkey)]) -> Result<Listener> {
         ));
     }
     let proxy = portal.proxy(IFACE)?;
-    let (code, results) = portal.request(Duration::from_secs(30), |token| {
+    let (code, results): (u32, Results) = portal.request(Duration::from_secs(30), |token| {
         let mut opts: HashMap<&str, Value> = HashMap::new();
         opts.insert("handle_token", Value::from(token));
         opts.insert("session_handle_token", Value::from(format!("{token}s")));
@@ -185,7 +301,7 @@ pub fn listen_shortcuts(bindings: &[(u32, Hotkey)]) -> Result<Listener> {
         m.insert("preferred_trigger", Value::from(trigger));
         shortcuts.push((format!("snapeye-{id}"), m));
     }
-    let (code, _) = portal.request(Duration::from_secs(120), |token| {
+    let (code, _): (u32, Results) = portal.request(Duration::from_secs(120), |token| {
         let mut opts: HashMap<&str, Value> = HashMap::new();
         opts.insert("handle_token", Value::from(token));
         proxy.call("BindShortcuts", &(&session_path, &shortcuts, "", opts))
