@@ -95,8 +95,10 @@ pub fn read(mut r: impl Read) -> io::Result<(u32, Vec<f32>)> {
     let data = &all[44..(44 + len).min(all.len())];
     Ok((
         rate,
-        data.chunks_exact(4)
-            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        data.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| f32::from_le_bytes(*c))
             .collect(),
     ))
 }
