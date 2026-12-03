@@ -63,6 +63,7 @@ impl Gpu {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("studio-video"),
+                required_limits: device_limits(&adapter.limits()),
                 ..Default::default()
             })
             .await
@@ -90,5 +91,38 @@ pub fn gpu_for_tests() -> Option<Arc<Gpu>> {
             eprintln!("skipping: {e}");
             None
         }
+    }
+}
+
+/// The limits to ask the device for: wgpu's defaults, but never better than the adapter offers.
+/// Some adapters (the iOS simulator's Metal allows 15 inter-stage variables where the default
+/// asks 16) refuse a device whose requested limits exceed theirs; the engine's one shader needs
+/// far less than any of them.
+pub fn device_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits::default().or_worse_values_from(adapter)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::device_limits;
+
+    #[test]
+    fn requested_limits_never_exceed_the_adapters() {
+        let defaults = wgpu::Limits::default();
+        let mut sim = defaults.clone();
+        sim.max_inter_stage_shader_variables = 15;
+        sim.max_texture_dimension_2d = 4096;
+        let asked = device_limits(&sim);
+        assert_eq!(asked.max_inter_stage_shader_variables, 15);
+        assert_eq!(asked.max_texture_dimension_2d, 4096);
+        // An adapter better than the defaults still gets the defaults, not more.
+        let mut big = defaults.clone();
+        big.max_texture_dimension_2d = 32768;
+        assert_eq!(
+            device_limits(&big).max_texture_dimension_2d,
+            defaults.max_texture_dimension_2d
+        );
+        // The engine's own needs (a 4K canvas) fit under a simulator-class adapter.
+        assert!(device_limits(&sim).max_texture_dimension_2d >= 4096);
     }
 }
