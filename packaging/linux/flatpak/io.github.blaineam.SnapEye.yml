@@ -32,6 +32,10 @@ add-extensions:
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
+  # The CMake modules (ayatana-ido, libayatana-indicator) would otherwise install into /app/lib64,
+  # which neither pkg-config nor the runtime linker searches. Autotools modules ignore this -D.
+  config-opts:
+    - -DCMAKE_INSTALL_LIBDIR=lib
   env:
     CARGO_HOME: /run/build/snapeye/cargo
     CARGO_NET_OFFLINE: 'true'
