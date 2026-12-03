@@ -145,7 +145,9 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
             TargetProcessId: pid,
             ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
         };
-        let mut pv = PROPVARIANT::default();
+        // The blob points at `params` on this stack, so it must never be freed: PROPVARIANT's own
+        // drop would hand that stack address to CoTaskMemFree and corrupt the heap.
+        let mut pv = std::mem::ManuallyDrop::new(PROPVARIANT::default());
         {
             let inner = &mut *pv.Anonymous.Anonymous;
             inner.vt = VT_BLOB;
@@ -160,7 +162,7 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
         let op = ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
             &IAudioClient::IID,
-            Some(&pv),
+            Some(&*pv),
             &handler,
         )
         .map_err(|e| {
