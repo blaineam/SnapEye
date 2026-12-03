@@ -371,11 +371,23 @@ if ($up) {
         $s1 = Studio '{"op":"press","id":"take"}'
         Check ($s1.ok -and $s1.state.preview.program -eq 'pulpit') 'Take from the phone switches the program' "take gave $($s1 | ConvertTo-Json -Compress -Depth 6)"
         $s2 = Studio '{"op":"set_option","id":"transition","value":"cut"}'
-        Check ($s2.ok -and (($s2.state.options | Where-Object id -eq 'transition').value -eq 'cut') 'a transition option can be changed' 'set_option did not change the transition'
+        Check ($s2.ok -and (($s2.state.options | Where-Object id -eq 'transition').value -eq 'cut')) 'a transition option can be changed' 'set_option did not change the transition'
         $s3 = Studio '{"op":"press","id":"auto"}'
         Check ($s3.ok -and $s3.state.preview.auto.on) 'the auto-director can be switched on' 'auto did not turn on'
         $s4 = Studio '{"op":"press","id":"nonsense"}'
         Check ($s4.ok -eq $false -and $s4.error) 'an unknown control is refused in plain words' 'an unknown Studio control was accepted'
+        # the real engine behind the page: video (a software adapter on the runner), chroma, mixer
+        Check ($s0.state.preview.video -and $s0.state.preview.video.adapter) "Studio runs the video engine ($($s0.state.preview.video.adapter), software: $($s0.state.preview.video.software))" "no video engine in the Studio state: $($s0.state.preview | ConvertTo-Json -Compress)"
+        $c1 = Studio '{"op":"press","id":"chroma_on","arg":{"scene":"pulpit","index":0}}'
+        $layer = $c1.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'pulpit' } | Select-Object -First 1
+        Check ($c1.ok -and $layer.chroma.on) 'the chroma key turns on for a layer' "chroma_on gave $($c1 | ConvertTo-Json -Compress -Depth 8)"
+        $c2 = Studio '{"op":"press","id":"chroma_set","arg":{"scene":"pulpit","index":0,"patch":{"similarity":0.3,"despill":0.9}}}'
+        $layer = $c2.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'pulpit' } | Select-Object -First 1
+        Check ($c2.ok -and [math]::Abs($layer.chroma.similarity - 0.3) -lt 0.001 -and [math]::Abs($layer.chroma.despill - 0.9) -lt 0.001) 'chroma tolerance and despill change' "chroma_set gave $($c2 | ConvertTo-Json -Compress -Depth 8)"
+        $m1 = Studio '{"op":"set_option","id":"gain:mic1","value":-12}'
+        Check ($m1.ok -and (($m1.state.options | Where-Object id -eq 'gain:mic1').value -eq -12)) 'a mixer fader moves in the real mixer' "set_option gain gave $($m1 | ConvertTo-Json -Compress -Depth 6)"
+        $m2 = Studio '{"op":"press","id":"mute:mic1"}'
+        Check ($m2.ok -and (($m2.state.items | Where-Object id -eq 'mic1').mute)) 'mute silences a channel' 'mute did not take'
         Close-Window $studio
         Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
         Start-Sleep -Seconds 1

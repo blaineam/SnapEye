@@ -5,17 +5,24 @@
 //! first request from the Studio window and dropped again when the window closes, so quick mode
 //! pays nothing for it. The page (`ui/studio/`) speaks `design/STUDIO-PROTOCOL.md`.
 
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use studio_audio::mixer::{Bus, Channel, Mixer};
-use studio_auto::{AutoStudio, DirectorConfig, Grammar};
+use studio_audio::mixer::{Bus, Channel};
+use studio_audio_rt::engine::Engine as AudioEngine;
+use studio_auto::{Autopilot, DirectorConfig, Grammar};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::Micros;
-use studio_core::ui::{dispatch, PressError, StateView, Surface};
+use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
+use studio_video::engine::Engine as VideoEngine;
+use studio_video::program::Program;
+use studio_video::sources::ColorSource;
+use studio_video::{Gpu, Prefer};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// The switcher (with the auto-director) and the mixer presented as one surface: states are merged
@@ -73,17 +80,6 @@ impl Surface for CompositeSurface {
     }
 }
 
-/// The engine and its clock (the show clock starts when the engine does).
-#[derive(Default)]
-pub struct StudioState(Mutex<Option<(CompositeSurface, Instant)>>);
-
-impl StudioState {
-    #[cfg(test)]
-    pub fn running(&self) -> bool {
-        self.0.lock().unwrap().is_some()
-    }
-}
-
 /// A first project so Studio is usable the moment it opens: three scenes over test-colour
 /// sources. The setup page replaces them with the real cameras.
 pub fn starter_project() -> Project {
@@ -111,8 +107,123 @@ pub fn starter_project() -> Project {
     p
 }
 
-fn new_engine() -> CompositeSurface {
-    let mut studio = Studio::new(starter_project());
+/// The video engine (when the machine has a graphics adapter) with the autopilot beside it, in
+/// one lock so the tick thread and the page's requests take turns.
+pub struct Rig {
+    video: Option<VideoEngine>,
+    /// The studio when there is no video engine to own it.
+    bare: Option<Studio>,
+    pilot: Autopilot,
+    /// The adapter in use, `None` without video; software rendering is said so.
+    adapter: Option<(String, bool)>,
+}
+
+impl Rig {
+    fn studio(&self) -> &Studio {
+        match &self.video {
+            Some(v) => &v.studio,
+            None => self.bare.as_ref().expect("a studio"),
+        }
+    }
+    fn parts(&mut self) -> (&mut Autopilot, &mut Studio) {
+        let studio = match &mut self.video {
+            Some(v) => &mut v.studio,
+            None => self.bare.as_mut().expect("a studio"),
+        };
+        (&mut self.pilot, studio)
+    }
+}
+
+/// The page's switcher surface: the studio and autopilot, plus the chroma controls when video is
+/// running.
+struct RigSurface(Arc<Mutex<Rig>>);
+
+impl Surface for RigSurface {
+    fn state(&self) -> StateView {
+        let Ok(g) = self.0.lock() else {
+            return StateView {
+                status: "The engine stopped".into(),
+                ..Default::default()
+            };
+        };
+        let mut s = g.studio().state();
+        g.pilot.decorate(&mut s, g.studio());
+        if let Some(v) = &g.video {
+            s.items.extend(v.chroma_items());
+        }
+        if let Some(obj) = s.preview.as_mut().and_then(Value::as_object_mut) {
+            obj.insert(
+                "video".into(),
+                match &g.adapter {
+                    Some((name, software)) => {
+                        serde_json::json!({"adapter": name, "software": software})
+                    }
+                    None => Value::Null,
+                },
+            );
+        }
+        s
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        if let Some(v) = &mut g.video {
+            if let Some(r) = v.chroma_surface_press(id, arg) {
+                return r;
+            }
+        }
+        let (pilot, studio) = g.parts();
+        pilot.press(studio, now, id, arg)
+    }
+
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        let (pilot, studio) = g.parts();
+        pilot.set_option(studio, now, id, value)
+    }
+}
+
+/// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
+pub struct Running {
+    surface: CompositeSurface,
+    start: Instant,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// The engine and its clock (the show clock starts when the engine does).
+#[derive(Default)]
+pub struct StudioState(Mutex<Option<Running>>);
+
+impl StudioState {
+    #[cfg(test)]
+    pub fn running(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+}
+
+const FRAME: Duration = Duration::from_millis(33);
+const SIZE: (u32, u32) = (640, 360);
+
+fn start() -> Running {
+    let project = starter_project();
+    let sources = project.sources.clone();
+    let mut studio = Studio::new(project);
     let _ = studio.set_preview("wide");
     let _ = studio.cut(0, studio_core::edit::Origin::Manual);
     let _ = studio.set_preview("pulpit");
@@ -120,30 +231,100 @@ fn new_engine() -> CompositeSurface {
         scene: "pulpit".into(),
         mic: "cam1".into(),
     }];
-    let auto = AutoStudio::new(
-        studio,
+    let pilot = Autopilot::new(
         DirectorConfig::new(cameras, "wide"),
         Grammar::default(),
         studio_core::time::secs(6),
     );
-    // The mixer starts with the microphones a church usually has; the setup page renames them.
-    let mixer = Mixer::new(
+    let (video, bare, adapter) =
+        match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
+            Ok(gpu) => {
+                let adapter = Some((gpu.adapter_name.clone(), gpu.software));
+                let mut engine = VideoEngine::new(studio, Program::new(gpu, SIZE.0, SIZE.1));
+                for s in &sources {
+                    if let SourceKind::Color { rgba } = &s.kind {
+                        engine.add_source(&s.id, Box::new(ColorSource::new(SIZE.0, SIZE.1, *rgba)));
+                    }
+                }
+                (Some(engine), None, adapter)
+            }
+            Err(e) => {
+                crate::app::log_line(&format!(
+                    "studio: no graphics adapter, running without pictures: {e}"
+                ));
+                (None, Some(studio), None)
+            }
+        };
+    let rig = Arc::new(Mutex::new(Rig {
+        video,
+        bare,
+        pilot,
+        adapter,
+    }));
+    // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
+    let audio = Arc::new(Mutex::new(AudioEngine::new(
         48_000,
         vec![
             Channel::new("mic1", "Pulpit mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
         ],
         vec![Bus::new("master", "Master")],
-    );
-    CompositeSurface::default().with(auto).with(mixer)
+        "master",
+    )));
+    let surface = CompositeSurface::default()
+        .with(RigSurface(rig.clone()))
+        .with(Projected::new(
+            audio.clone(),
+            |e: &AudioEngine| e.mixer_ref(),
+            |e: &mut AudioEngine| e.mixer(),
+        ));
+
+    let start = Instant::now();
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    let thread = std::thread::Builder::new()
+        .name("studio-tick".into())
+        .spawn(move || {
+            let mut next = Instant::now();
+            while !flag.load(Ordering::SeqCst) {
+                let now = start.elapsed().as_micros() as u64;
+                if let Ok(mut g) = rig.lock() {
+                    // Frames go to outputs and recorders as those are wired in; the tick keeps the
+                    // studio, transitions and the autopilot moving.
+                    let ticked = match &mut g.video {
+                        Some(v) => v.tick(now).map(|_| ()).map_err(|e| e.to_string()),
+                        None => Ok(()),
+                    };
+                    if let Err(e) = ticked {
+                        crate::app::log_line(&format!("studio tick: {e}"));
+                    }
+                    let (pilot, studio) = g.parts();
+                    let _ = pilot.tick(studio, now);
+                }
+                if let Ok(mut a) = audio.lock() {
+                    // No microphones are attached yet: silence keeps the meters and ramps moving.
+                    a.process(&[], 1600);
+                }
+                next += FRAME;
+                let wait = next.saturating_duration_since(Instant::now());
+                std::thread::sleep(wait);
+            }
+        })
+        .ok();
+    Running {
+        surface,
+        start,
+        stop,
+        thread,
+    }
 }
 
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
     let mut guard = state.0.lock().unwrap();
-    let (engine, start) = guard.get_or_insert_with(|| (new_engine(), Instant::now()));
-    let now = start.elapsed().as_micros() as u64;
-    dispatch(engine, now, request)
+    let running = guard.get_or_insert_with(start);
+    let now = running.start.elapsed().as_micros() as u64;
+    dispatch(&mut running.surface, now, request)
 }
 
 impl StudioState {
@@ -234,5 +415,17 @@ mod tests {
             handle(&s, &json!({"op": "press", "id": "nope"}))["ok"],
             false
         );
+    }
+
+    #[test]
+    fn closing_studio_stops_the_engine_and_its_thread() {
+        let s = StudioState::default();
+        handle(&s, &json!({"op": "state"}));
+        assert!(s.running());
+        *s.0.lock().unwrap() = None; // what the window's close does; Drop joins the tick thread
+        assert!(!s.running());
+        // and it starts again from scratch when Studio is reopened
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(r["ok"], true);
     }
 }
