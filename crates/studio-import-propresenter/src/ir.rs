@@ -260,11 +260,20 @@ impl Presentation {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PlaylistEntry {
     /// Index into the outcome's presentations.
-    Presentation { index: usize, arrangement: Option<String> },
+    Presentation {
+        index: usize,
+        arrangement: Option<String>,
+    },
     /// A presentation the playlist names but whose file was not part of the import.
-    MissingPresentation { name: String },
-    Header { name: String },
-    Other { name: String },
+    MissingPresentation {
+        name: String,
+    },
+    Header {
+        name: String,
+    },
+    Other {
+        name: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

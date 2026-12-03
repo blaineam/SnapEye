@@ -81,7 +81,11 @@ pub fn transition_word(name: &str) -> Option<&'static str> {
     let n = name.to_ascii_lowercase();
     if n.contains("fade") || n.contains("dissolve") || n.contains("cross") {
         Some("fade")
-    } else if n.contains("push") || n.contains("slide") || n.contains("move") || n.contains("reveal") {
+    } else if n.contains("push")
+        || n.contains("slide")
+        || n.contains("move")
+        || n.contains("reveal")
+    {
         Some("push")
     } else if n.contains("wipe") {
         Some("wipe")
@@ -106,8 +110,9 @@ pub fn parse(
     source: &MediaSource,
     rep: &mut ImportReport,
 ) -> Result<Presentation, ImportError> {
-    let doc = pb::Presentation::decode(bytes)
-        .map_err(|e| ImportError::Corrupt(format!("{src_name}: not a ProPresenter 7 document ({e})")))?;
+    let doc = pb::Presentation::decode(bytes).map_err(|e| {
+        ImportError::Corrupt(format!("{src_name}: not a ProPresenter 7 document ({e})"))
+    })?;
     let mut ctx = Ctx {
         src_name,
         w: DEFAULT_W,
@@ -118,18 +123,32 @@ pub fn parse(
     for u in wire::unknown_fields(bytes, &KNOWN_PRESENTATION_FIELDS) {
         match u.number {
             1 | 4 | 5 | 20 | 21 | 23 => {} // application info, dates, slideshow timing, licensing, music scale
-            9 => ctx.rep.dropped(src_name, "chord chart", "a linked chord chart file"),
-            15 => ctx.rep.dropped(src_name, "bible reference", "the presentation's Bible reference tag"),
-            19 => ctx.rep.dropped(src_name, "content destination", "the layer the presentation targets"),
+            9 => ctx
+                .rep
+                .dropped(src_name, "chord chart", "a linked chord chart file"),
+            15 => ctx.rep.dropped(
+                src_name,
+                "bible reference",
+                "the presentation's Bible reference tag",
+            ),
+            19 => ctx.rep.dropped(
+                src_name,
+                "content destination",
+                "the layer the presentation targets",
+            ),
             n => ctx.rep.unknown(
                 src_name,
                 "document",
-                format!("field {n} ({} bytes, wire type {}) is not known to this importer", u.len, u.wire_type),
+                format!(
+                    "field {n} ({} bytes, wire type {}) is not known to this importer",
+                    u.len, u.wire_type
+                ),
             ),
         }
     }
     if doc.timeline.as_ref().is_some_and(|t| !t.cues.is_empty()) {
-        ctx.rep.dropped(src_name, "timeline", "timeline cues and timecode triggers");
+        ctx.rep
+            .dropped(src_name, "timeline", "timeline cues and timecode triggers");
     }
 
     // Cues by id, in file order.
@@ -153,7 +172,11 @@ pub fn parse(
         };
         for cid in &cg.cue_identifiers {
             let Some(cue) = cues.get(&cid.string) else {
-                ctx.rep.approximated(src_name, "slides", "a group lists a slide that is not in the file; skipped");
+                ctx.rep.approximated(
+                    src_name,
+                    "slides",
+                    "a group lists a slide that is not in the file; skipped",
+                );
                 continue;
             };
             used.push(cid.string.as_str());
@@ -167,7 +190,11 @@ pub fn parse(
     let orphans: Vec<&pb::Cue> = doc
         .cues
         .iter()
-        .filter(|c| c.uuid.as_ref().is_none_or(|u| !used.contains(&u.string.as_str())))
+        .filter(|c| {
+            c.uuid
+                .as_ref()
+                .is_none_or(|u| !used.contains(&u.string.as_str()))
+        })
         .collect();
     if !orphans.is_empty() {
         let mut group = Group {
@@ -182,7 +209,11 @@ pub fn parse(
             }
         }
         if !group.slides.is_empty() {
-            ctx.rep.approximated(src_name, "groups", "slides that belong to no group were collected into 'Ungrouped'");
+            ctx.rep.approximated(
+                src_name,
+                "groups",
+                "slides that belong to no group were collected into 'Ungrouped'",
+            );
             groups.push(group);
         }
     }
@@ -193,18 +224,37 @@ pub fn parse(
         .map(|a| Arrangement {
             id: id(&a.uuid),
             name: a.name.clone(),
-            group_ids: a.group_identifiers.iter().map(|u| u.string.clone()).collect(),
+            group_ids: a
+                .group_identifiers
+                .iter()
+                .map(|u| u.string.clone())
+                .collect(),
         })
         .collect();
     for a in &arrangements {
-        if a.group_ids.iter().any(|g| !groups.iter().any(|x| &x.id == g)) {
-            ctx.rep.approximated(src_name, "arrangements", format!("arrangement '{}' names a group that is not in the file; that entry is skipped", a.name));
+        if a.group_ids
+            .iter()
+            .any(|g| !groups.iter().any(|x| &x.id == g))
+        {
+            ctx.rep.approximated(
+                src_name,
+                "arrangements",
+                format!(
+                    "arrangement '{}' names a group that is not in the file; that entry is skipped",
+                    a.name
+                ),
+            );
         }
     }
     if !arrangements.is_empty() {
-        ctx.rep.preserved(src_name, "arrangements", "arrangements (group order)");
+        ctx.rep
+            .preserved(src_name, "arrangements", "arrangements (group order)");
     }
-    let sel = doc.selected_arrangement.as_ref().map(|u| u.string.clone()).filter(|s| !s.is_empty());
+    let sel = doc
+        .selected_arrangement
+        .as_ref()
+        .map(|u| u.string.clone())
+        .filter(|s| !s.is_empty());
 
     let ccli = doc
         .ccli
@@ -215,7 +265,11 @@ pub fn parse(
             title: c.song_title.clone(),
             publisher: c.publisher.clone(),
             copyright_year: c.copyright_year,
-            song_number: if c.song_number == 0 { String::new() } else { c.song_number.to_string() },
+            song_number: if c.song_number == 0 {
+                String::new()
+            } else {
+                c.song_number.to_string()
+            },
             album: c.album.clone(),
         })
         .unwrap_or_default();
@@ -244,7 +298,14 @@ pub fn parse(
     let media = ctx.media.items;
     for m in &media {
         if m.bytes.is_none() {
-            ctx.rep.approximated(src_name, "media", format!("'{}' was not in the import (kept as a reference, not copied)", m.file_name));
+            ctx.rep.approximated(
+                src_name,
+                "media",
+                format!(
+                    "'{}' was not in the import (kept as a reference, not copied)",
+                    m.file_name
+                ),
+            );
         }
     }
     Ok(Presentation {
@@ -275,8 +336,18 @@ fn bg_from(b: &pb::Background) -> Background {
 }
 
 fn gradient(g: &pb::Gradient) -> Background {
-    let from = g.stops.first().and_then(|s| s.color.as_ref()).map(color).unwrap_or([0, 0, 0, 255]);
-    let to = g.stops.last().and_then(|s| s.color.as_ref()).map(color).unwrap_or(from);
+    let from = g
+        .stops
+        .first()
+        .and_then(|s| s.color.as_ref())
+        .map(color)
+        .unwrap_or([0, 0, 0, 255]);
+    let to = g
+        .stops
+        .last()
+        .and_then(|s| s.color.as_ref())
+        .map(color)
+        .unwrap_or(from);
     Background::Gradient {
         from,
         to,
@@ -324,19 +395,34 @@ fn cue_to_slide(
                 }
                 let tr = ps.transition.as_ref().or(doc.transition.as_ref());
                 if let Some(t) = tr {
-                    let name = t.effect.as_ref().map(|e| e.name.clone()).unwrap_or_default();
+                    let name = t
+                        .effect
+                        .as_ref()
+                        .map(|e| e.name.clone())
+                        .unwrap_or_default();
                     if t.duration > 0.0 || !name.is_empty() {
                         match transition_word(&name) {
                             Some(_) if name.is_empty() => {}
                             Some(w) => {
-                                slide.transition = Some(Transition { name: w.into(), ms: (t.duration * 1000.0) as u32 });
+                                slide.transition = Some(Transition {
+                                    name: w.into(),
+                                    ms: (t.duration * 1000.0) as u32,
+                                });
                                 if !name.eq_ignore_ascii_case(w) {
-                                    ctx.rep.approximated(ctx.src_name, "transitions", format!("'{name}' becomes a {w}"));
+                                    ctx.rep.approximated(
+                                        ctx.src_name,
+                                        "transitions",
+                                        format!("'{name}' becomes a {w}"),
+                                    );
                                 } else {
                                     ctx.rep.preserved(ctx.src_name, "transitions", name);
                                 }
                             }
-                            None => ctx.rep.dropped(ctx.src_name, "transitions", format!("'{name}' has no Studio equivalent (cut instead)")),
+                            None => ctx.rep.dropped(
+                                ctx.src_name,
+                                "transitions",
+                                format!("'{name}' has no Studio equivalent (cut instead)"),
+                            ),
                         }
                     }
                 }
@@ -349,7 +435,8 @@ fn cue_to_slide(
             Some(pb::action::Data::Background(b)) => {
                 if let Some(bg) = &b.element {
                     slide.background = bg_from(bg);
-                    ctx.rep.preserved(ctx.src_name, "background", "background fill");
+                    ctx.rep
+                        .preserved(ctx.src_name, "background", "background fill");
                 }
             }
             _ => {
@@ -357,14 +444,22 @@ fn cue_to_slide(
                     ctx.rep.dropped(
                         ctx.src_name,
                         "cues and actions",
-                        format!("{} action on a slide (no Studio equivalent)", action_name(a.r#type)),
+                        format!(
+                            "{} action on a slide (no Studio equivalent)",
+                            action_name(a.r#type)
+                        ),
                     );
                 }
             }
         }
     }
     if slide.label.is_empty() {
-        if let Some(l) = cue.actions.iter().find_map(|a| a.label.as_ref()).map(|l| l.text.clone()) {
+        if let Some(l) = cue
+            .actions
+            .iter()
+            .find_map(|a| a.label.as_ref())
+            .map(|l| l.text.clone())
+        {
             slide.label = l;
         }
     }
@@ -384,13 +479,27 @@ fn media_background(ctx: &mut Ctx<'_>, media: &pb::Media, slide: &mut Slide) {
     let kind = ctx.media.items[idx].kind;
     match (&media.kind, kind) {
         (Some(pb::media::Kind::Audio(_)), _) | (_, MediaKind::Audio) => {
-            ctx.rep.dropped(ctx.src_name, "audio", format!("audio cue '{}' on a slide (not carried over)", ctx.media.items[idx].file_name));
+            ctx.rep.dropped(
+                ctx.src_name,
+                "audio",
+                format!(
+                    "audio cue '{}' on a slide (not carried over)",
+                    ctx.media.items[idx].file_name
+                ),
+            );
         }
-        (Some(pb::media::Kind::LiveVideo(_)), _) => ctx.rep.dropped(ctx.src_name, "live video", "live video input on a slide"),
-        (Some(pb::media::Kind::WebContent(_)), _) => ctx.rep.dropped(ctx.src_name, "web content", "web content on a slide"),
+        (Some(pb::media::Kind::LiveVideo(_)), _) => {
+            ctx.rep
+                .dropped(ctx.src_name, "live video", "live video input on a slide")
+        }
+        (Some(pb::media::Kind::WebContent(_)), _) => {
+            ctx.rep
+                .dropped(ctx.src_name, "web content", "web content on a slide")
+        }
         _ => {
             slide.background = Background::Media { media: idx };
-            ctx.rep.preserved(ctx.src_name, "background", "image/video background");
+            ctx.rep
+                .preserved(ctx.src_name, "background", "image/video background");
         }
     }
 }
@@ -403,19 +512,29 @@ fn slide_content(ctx: &mut Ctx<'_>, base: &pb::Slide, slide: &mut Slide) {
     }
     for se in &base.elements {
         if !se.data_links.is_empty() {
-            ctx.rep.dropped(ctx.src_name, "data links", "live-linked text (timers, clocks, feeds); the fixed text is kept");
+            ctx.rep.dropped(
+                ctx.src_name,
+                "data links",
+                "live-linked text (timers, clocks, feeds); the fixed text is kept",
+            );
         }
         if se.build_in.is_some() || se.build_out.is_some() {
-            ctx.rep.dropped(ctx.src_name, "build animations", "element build-in / build-out animations");
+            ctx.rep.dropped(
+                ctx.src_name,
+                "build animations",
+                "element build-in / build-out animations",
+            );
         }
         let Some(el) = &se.element else { continue };
         if el.hidden {
-            ctx.rep.dropped(ctx.src_name, "elements", "a hidden element");
+            ctx.rep
+                .dropped(ctx.src_name, "elements", "a hidden element");
             continue;
         }
         let rect = rect_of(ctx, el);
         if el.rotation.abs() > 0.01 {
-            ctx.rep.approximated(ctx.src_name, "layout", "rotated element drawn unrotated");
+            ctx.rep
+                .approximated(ctx.src_name, "layout", "rotated element drawn unrotated");
         }
         if let Some(t) = &el.text {
             if !t.rtf_data.is_empty() {
@@ -426,7 +545,11 @@ fn slide_content(ctx: &mut Ctx<'_>, base: &pb::Slide, slide: &mut Slide) {
             }
         }
         // Non-text element: media fill, or a coloured shape.
-        let opacity = if el.opacity == 0.0 { 1.0 } else { el.opacity as f32 };
+        let opacity = if el.opacity == 0.0 {
+            1.0
+        } else {
+            el.opacity as f32
+        };
         let fill = el.fill.as_ref().filter(|f| f.enable);
         match fill.and_then(|f| f.kind.as_ref()) {
             Some(pb::fill::Kind::Media(m)) => {
@@ -446,10 +569,16 @@ fn slide_content(ctx: &mut Ctx<'_>, base: &pb::Slide, slide: &mut Slide) {
                     }
                 }
             }
-            Some(pb::fill::Kind::Color(c)) => push_shape(ctx, el, rect, Some(color(c)), opacity, slide),
+            Some(pb::fill::Kind::Color(c)) => {
+                push_shape(ctx, el, rect, Some(color(c)), opacity, slide)
+            }
             Some(pb::fill::Kind::Gradient(g)) => {
                 let first = g.stops.first().and_then(|s| s.color.as_ref()).map(color);
-                ctx.rep.approximated(ctx.src_name, "shapes", "gradient fill drawn as its first colour");
+                ctx.rep.approximated(
+                    ctx.src_name,
+                    "shapes",
+                    "gradient fill drawn as its first colour",
+                );
                 push_shape(ctx, el, rect, first, opacity, slide);
             }
             None => {
@@ -461,15 +590,30 @@ fn slide_content(ctx: &mut Ctx<'_>, base: &pb::Slide, slide: &mut Slide) {
     }
 }
 
-fn push_shape(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, rect: Rect, fill: Option<Rgba>, opacity: f32, slide: &mut Slide) {
+fn push_shape(
+    ctx: &mut Ctx<'_>,
+    el: &pb::GraphicsElement,
+    rect: Rect,
+    fill: Option<Rgba>,
+    opacity: f32,
+    slide: &mut Slide,
+) {
     let (kind, radius) = match el.path.as_ref().and_then(|p| p.shape.as_ref()) {
         Some(s) => match s.r#type {
             2 => (ShapeKind::Ellipse, 0.0),
             3 | 4 => (ShapeKind::Triangle, 0.0),
-            11 => (ShapeKind::RoundRect, s.rounded_rectangle.as_ref().map(|r| r.roundness as f32).unwrap_or(0.1).clamp(0.0, 0.5)),
+            11 => (
+                ShapeKind::RoundRect,
+                s.rounded_rectangle
+                    .as_ref()
+                    .map(|r| r.roundness as f32)
+                    .unwrap_or(0.1)
+                    .clamp(0.0, 0.5),
+            ),
             1 | 0 => (ShapeKind::Rect, 0.0),
             _ => {
-                ctx.rep.approximated(ctx.src_name, "shapes", "custom shape drawn as a rectangle");
+                ctx.rep
+                    .approximated(ctx.src_name, "shapes", "custom shape drawn as a rectangle");
                 (ShapeKind::Rect, 0.0)
             }
         },
@@ -479,15 +623,29 @@ fn push_shape(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, rect: Rect, fill: Opt
         .stroke
         .as_ref()
         .filter(|s| s.enable && s.width > 0.0)
-        .and_then(|s| s.color.as_ref().map(|c| (color(c), (s.width / ctx.h) as f32)));
-    slide.elements.push(Element::Shape(Shape { kind, rect, fill, stroke, radius, opacity }));
+        .and_then(|s| {
+            s.color
+                .as_ref()
+                .map(|c| (color(c), (s.width / ctx.h) as f32))
+        });
+    slide.elements.push(Element::Shape(Shape {
+        kind,
+        rect,
+        fill,
+        stroke,
+        radius,
+        opacity,
+    }));
     ctx.rep.preserved(ctx.src_name, "shapes", "filled shape");
 }
 
 fn rect_of(ctx: &Ctx<'_>, el: &pb::GraphicsElement) -> Rect {
     let b = el.bounds.clone().unwrap_or_default();
     let o = b.origin.unwrap_or_default();
-    let s = b.size.unwrap_or(pb::Size { width: ctx.w, height: ctx.h });
+    let s = b.size.unwrap_or(pb::Size {
+        width: ctx.w,
+        height: ctx.h,
+    });
     [
         (o.x / ctx.w) as f32,
         (o.y / ctx.h) as f32,
@@ -496,17 +654,35 @@ fn rect_of(ctx: &Ctx<'_>, el: &pb::GraphicsElement) -> Rect {
     ]
 }
 
-fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rect) -> Option<TextBox> {
+fn text_box(
+    ctx: &mut Ctx<'_>,
+    el: &pb::GraphicsElement,
+    t: &pb::Text,
+    rect: Rect,
+) -> Option<TextBox> {
     let paras = rtf::parse(&t.rtf_data);
     if paras.iter().all(|p| p.text().trim().is_empty()) {
         return None;
     }
     let attrs = t.attributes.clone().unwrap_or_default();
-    let default_size = attrs.font.as_ref().map(|f| f.size).filter(|s| *s > 0.0).unwrap_or(60.0);
-    let default_color = attrs.text_solid_fill.as_ref().map(color).unwrap_or([255, 255, 255, 255]);
+    let default_size = attrs
+        .font
+        .as_ref()
+        .map(|f| f.size)
+        .filter(|s| *s > 0.0)
+        .unwrap_or(60.0);
+    let default_color = attrs
+        .text_solid_fill
+        .as_ref()
+        .map(color)
+        .unwrap_or([255, 255, 255, 255]);
     let caps = attrs.capitalization;
     if caps == 2 || caps == 3 || caps == 4 {
-        ctx.rep.approximated(ctx.src_name, "text", "small-caps / title-case capitalization drawn as typed");
+        ctx.rep.approximated(
+            ctx.src_name,
+            "text",
+            "small-caps / title-case capitalization drawn as typed",
+        );
     }
     let mut fonts_seen: Vec<String> = Vec::new();
     let mut out_paras = Vec::new();
@@ -517,7 +693,13 @@ fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rec
             if caps == 1 {
                 text = text.to_uppercase();
             }
-            let font = r.font.clone().or_else(|| attrs.font.as_ref().map(|f| f.name.clone()).filter(|n| !n.is_empty()));
+            let font = r.font.clone().or_else(|| {
+                attrs
+                    .font
+                    .as_ref()
+                    .map(|f| f.name.clone())
+                    .filter(|n| !n.is_empty())
+            });
             if let Some(f) = &font {
                 if !fonts_seen.contains(f) {
                     fonts_seen.push(f.clone());
@@ -528,15 +710,23 @@ fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rec
                 size: (r.size_pt.map(f64::from).unwrap_or(default_size) / ctx.h) as f32,
                 bold: r.bold || attrs.font.as_ref().is_some_and(|f| f.bold),
                 italic: r.italic || attrs.font.as_ref().is_some_and(|f| f.italic),
-                underline: r.underline || attrs.underline_style.as_ref().is_some_and(|u| u.style != 0),
+                underline: r.underline
+                    || attrs.underline_style.as_ref().is_some_and(|u| u.style != 0),
                 color: r.color.unwrap_or(default_color),
                 font,
             });
         }
-        out_paras.push(Paragraph { runs, align: p.align });
+        out_paras.push(Paragraph {
+            runs,
+            align: p.align,
+        });
     }
     for f in fonts_seen {
-        ctx.rep.preserved(ctx.src_name, "fonts", format!("font '{f}' requested (substituted at render time if missing)"));
+        ctx.rep.preserved(
+            ctx.src_name,
+            "fonts",
+            format!("font '{f}' requested (substituted at render time if missing)"),
+        );
     }
     // Paragraph alignment from the attributes when the RTF carried none.
     let attr_align = attrs.paragraph_style.as_ref().map(|p| match p.alignment {
@@ -551,7 +741,11 @@ fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rec
         }
     }
     let outline = (attrs.stroke_width > 0.0).then(|| Outline {
-        color: attrs.stroke_color.as_ref().map(color).unwrap_or([0, 0, 0, 255]),
+        color: attrs
+            .stroke_color
+            .as_ref()
+            .map(color)
+            .unwrap_or([0, 0, 0, 255]),
         width: (attrs.stroke_width / ctx.h) as f32,
     });
     let shadow = t
@@ -573,26 +767,41 @@ fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rec
             }
         });
     if outline.is_some() {
-        ctx.rep.preserved(ctx.src_name, "text styling", "text outline");
+        ctx.rep
+            .preserved(ctx.src_name, "text styling", "text outline");
     }
     if shadow.is_some() {
-        ctx.rep.preserved(ctx.src_name, "text styling", "text shadow");
+        ctx.rep
+            .preserved(ctx.src_name, "text styling", "text shadow");
     }
-    ctx.rep.preserved(ctx.src_name, "text", "positioned text with fonts, sizes, colours and alignment");
+    ctx.rep.preserved(
+        ctx.src_name,
+        "text",
+        "positioned text with fonts, sizes, colours and alignment",
+    );
     let autofit = match t.scale_behavior {
         2 => AutoFit::Shrink,
         3 | 4 => AutoFit::Fill,
         1 => {
-            ctx.rep.approximated(ctx.src_name, "text", "'adjust box height to text' drawn at the box size");
+            ctx.rep.approximated(
+                ctx.src_name,
+                "text",
+                "'adjust box height to text' drawn at the box size",
+            );
             AutoFit::None
         }
         _ => AutoFit::None,
     };
     if t.transform != 0 {
-        ctx.rep.approximated(ctx.src_name, "text", "text transform (single line / one word per line) not applied");
+        ctx.rep.approximated(
+            ctx.src_name,
+            "text",
+            "text transform (single line / one word per line) not applied",
+        );
     }
     if matches!(attrs.stroke_width, w if w < 0.0) {
-        ctx.rep.unknown(ctx.src_name, "text styling", "negative stroke width");
+        ctx.rep
+            .unknown(ctx.src_name, "text styling", "negative stroke width");
     }
     let margins = t.margins.clone().unwrap_or_default();
     let w = (rect[2] as f64 * ctx.w).max(1.0);
@@ -618,6 +827,10 @@ fn text_box(ctx: &mut Ctx<'_>, el: &pb::GraphicsElement, t: &pb::Text, rect: Rec
         line_height,
         padding: (margins.left / w) as f32,
         rotation_deg: el.rotation as f32,
-        opacity: if el.opacity == 0.0 { 1.0 } else { el.opacity as f32 },
+        opacity: if el.opacity == 0.0 {
+            1.0
+        } else {
+            el.opacity as f32
+        },
     })
 }

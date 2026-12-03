@@ -11,7 +11,12 @@ pub fn uuid(s: &str) -> Option<pb::Uuid> {
 }
 
 pub fn color(r: f32, g: f32, b: f32) -> pb::Color {
-    pb::Color { red: r, green: g, blue: b, alpha: 1.0 }
+    pb::Color {
+        red: r,
+        green: g,
+        blue: b,
+        alpha: 1.0,
+    }
 }
 
 /// Cocoa-style RTF with one font, one size (points), one colour, centred, one paragraph per line.
@@ -49,7 +54,10 @@ pub fn rtf(lines: &[&str], font: &str, size_pt: u32, rgb: (u8, u8, u8), bold: bo
 pub fn rect(x: f64, y: f64, w: f64, h: f64) -> pb::Rect {
     pb::Rect {
         origin: Some(pb::Point { x, y }),
-        size: Some(pb::Size { width: w, height: h }),
+        size: Some(pb::Size {
+            width: w,
+            height: h,
+        }),
     }
 }
 
@@ -73,7 +81,11 @@ pub fn text_element(name: &str, bounds: pb::Rect, rtf_data: Vec<u8>) -> pb::Slid
     }
 }
 
-pub fn slide_action(elements: Vec<pb::SlideElement>, notes: Option<&str>, bg: Option<pb::Color>) -> pb::Action {
+pub fn slide_action(
+    elements: Vec<pb::SlideElement>,
+    notes: Option<&str>,
+    bg: Option<pb::Color>,
+) -> pb::Action {
     pb::Action {
         r#type: 11,
         data: Some(pb::action::Data::Slide(pb::SlideType {
@@ -82,10 +94,15 @@ pub fn slide_action(elements: Vec<pb::SlideElement>, notes: Option<&str>, bg: Op
                     elements,
                     draws_background_color: bg.is_some(),
                     background_color: bg,
-                    size: Some(pb::Size { width: 1920.0, height: 1080.0 }),
+                    size: Some(pb::Size {
+                        width: 1920.0,
+                        height: 1080.0,
+                    }),
                     uuid: None,
                 }),
-                notes: notes.map(|n| pb::SlideNotes { rtf_data: rtf(&[n], "Helvetica", 12, (0, 0, 0), false) }),
+                notes: notes.map(|n| pb::SlideNotes {
+                    rtf_data: rtf(&[n], "Helvetica", 12, (0, 0, 0), false),
+                }),
                 transition: None,
             }),
         })),
@@ -115,27 +132,46 @@ pub fn media_action(path: &str, kind: &str) -> pb::Action {
 }
 
 pub fn macro_action() -> pb::Action {
-    pb::Action { r#type: 23, ..Default::default() }
+    pb::Action {
+        r#type: 23,
+        ..Default::default()
+    }
 }
 
 pub fn cue(id: &str, name: &str, actions: Vec<pb::Action>) -> pb::Cue {
-    pb::Cue { uuid: uuid(id), name: name.into(), actions }
+    pb::Cue {
+        uuid: uuid(id),
+        name: name.into(),
+        actions,
+    }
 }
 
 /// A song: groups of (name, [slide lines]) with one cue per slide, plus arrangements by group name.
-pub fn song(name: &str, groups: &[(&str, &[&[&str]])], arrangements: &[(&str, &[&str])]) -> pb::Presentation {
+pub fn song(
+    name: &str,
+    groups: &[(&str, &[&[&str]])],
+    arrangements: &[(&str, &[&str])],
+) -> pb::Presentation {
     let mut cues = Vec::new();
     let mut cue_groups = Vec::new();
     for (gi, (gname, slides)) in groups.iter().enumerate() {
         let mut ids = Vec::new();
         for (si, lines) in slides.iter().enumerate() {
             let cid = format!("cue-{gi}-{si}");
-            let el = text_element("Lyrics", rect(96.0, 108.0, 1728.0, 864.0), rtf(lines, "ArialMT", 72, (255, 255, 255), true));
+            let el = text_element(
+                "Lyrics",
+                rect(96.0, 108.0, 1728.0, 864.0),
+                rtf(lines, "ArialMT", 72, (255, 255, 255), true),
+            );
             cues.push(cue(&cid, "", vec![slide_action(vec![el], None, None)]));
             ids.push(pb::Uuid { string: cid });
         }
         cue_groups.push(pb::CueGroup {
-            group: Some(pb::Group { uuid: uuid(&format!("grp-{gname}")), name: (*gname).into(), color: Some(color(0.2, 0.4, 0.9)) }),
+            group: Some(pb::Group {
+                uuid: uuid(&format!("grp-{gname}")),
+                name: (*gname).into(),
+                color: Some(color(0.2, 0.4, 0.9)),
+            }),
             cue_identifiers: ids,
         });
     }
@@ -144,7 +180,12 @@ pub fn song(name: &str, groups: &[(&str, &[&[&str]])], arrangements: &[(&str, &[
         .map(|(an, gs)| pb::Arrangement {
             uuid: uuid(&format!("arr-{an}")),
             name: (*an).into(),
-            group_identifiers: gs.iter().map(|g| pb::Uuid { string: format!("grp-{g}") }).collect(),
+            group_identifiers: gs
+                .iter()
+                .map(|g| pb::Uuid {
+                    string: format!("grp-{g}"),
+                })
+                .collect(),
         })
         .collect();
     pb::Presentation {
@@ -182,9 +223,10 @@ pub fn zip(entries: &[(&str, &[u8])], deflate: bool) -> Vec<u8> {
 /// A tiny valid PNG (1x1) so media tests have real image bytes.
 pub fn tiny_png() -> Vec<u8> {
     vec![
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0,
-        0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5,
-        0, 1, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0,
+        0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0d, 0x49, 0x44,
+        0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5, 0, 1, 0xff, 0x89, 0x99,
+        0x3d, 0x1d, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
     ]
 }
 
@@ -194,17 +236,25 @@ pub fn playlist_data(list_name: &str, items: &[(&str, &str)]) -> Vec<u8> {
         .iter()
         .map(|(name, file)| {
             if file.is_empty() {
-                pb::PlaylistItem { name: (*name).into(), kind: Some(pb::playlist_item::Kind::Header(pb::HeaderItem {})), ..Default::default() }
+                pb::PlaylistItem {
+                    name: (*name).into(),
+                    kind: Some(pb::playlist_item::Kind::Header(pb::HeaderItem {})),
+                    ..Default::default()
+                }
             } else {
                 pb::PlaylistItem {
                     name: (*name).into(),
-                    kind: Some(pb::playlist_item::Kind::Presentation(pb::PresentationItem {
-                        document_path: Some(pb::Url {
-                            storage: Some(pb::url::Storage::AbsoluteString(format!("file:///Users/me/Library/{file}"))),
-                            ..Default::default()
-                        }),
-                        arrangement: None,
-                    })),
+                    kind: Some(pb::playlist_item::Kind::Presentation(
+                        pb::PresentationItem {
+                            document_path: Some(pb::Url {
+                                storage: Some(pb::url::Storage::AbsoluteString(format!(
+                                    "file:///Users/me/Library/{file}"
+                                ))),
+                                ..Default::default()
+                            }),
+                            arrangement: None,
+                        },
+                    )),
                     ..Default::default()
                 }
             }
@@ -213,13 +263,17 @@ pub fn playlist_data(list_name: &str, items: &[(&str, &str)]) -> Vec<u8> {
     let inner = pb::Playlist {
         name: list_name.into(),
         r#type: 1,
-        children_type: Some(pb::playlist::ChildrenType::Items(pb::PlaylistItems { items: pl_items })),
+        children_type: Some(pb::playlist::ChildrenType::Items(pb::PlaylistItems {
+            items: pl_items,
+        })),
         ..Default::default()
     };
     pb::Playlist {
         name: "PLAYLIST".into(),
         r#type: 1,
-        children_type: Some(pb::playlist::ChildrenType::Playlists(pb::PlaylistArray { playlists: vec![inner] })),
+        children_type: Some(pb::playlist::ChildrenType::Playlists(pb::PlaylistArray {
+            playlists: vec![inner],
+        })),
         ..Default::default()
     }
     .encode_to_vec()

@@ -125,7 +125,13 @@ impl<'a> MediaBuilder<'a> {
         let base = basename(&clean_path(original)).to_owned();
         let mut name: String = base
             .chars()
-            .map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c })
+            .map(|c| {
+                if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                    '_'
+                } else {
+                    c
+                }
+            })
             .collect();
         if name.is_empty() || name == "." || name == ".." {
             name = "media".into();
@@ -158,7 +164,10 @@ mod tests {
 
     #[test]
     fn paths_are_cleaned_and_confined() {
-        assert_eq!(clean_path("file:///Users/me/My%20Pics/a.png"), "/Users/me/My Pics/a.png");
+        assert_eq!(
+            clean_path("file:///Users/me/My%20Pics/a.png"),
+            "/Users/me/My Pics/a.png"
+        );
         assert_eq!(basename("C:\\x\\y\\z.mp4"), "z.mp4");
         let src = MediaSource::default();
         assert!(src.find("/etc/passwd").is_none());

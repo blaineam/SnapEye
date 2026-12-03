@@ -171,7 +171,9 @@ impl Parser {
                             i += 1;
                         }
                         b'\'' => {
-                            let h = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+                            let h = b
+                                .get(i + 1..i + 3)
+                                .and_then(|h| std::str::from_utf8(h).ok());
                             if let Some(v) = h.and_then(|h| u8::from_str_radix(h, 16).ok()) {
                                 self.text(&st, &cp1252(v).to_string());
                             }
@@ -190,8 +192,9 @@ impl Parser {
                             while i < b.len() && b[i].is_ascii_digit() {
                                 i += 1;
                             }
-                            let param: Option<i64> =
-                                std::str::from_utf8(&b[ns..i]).ok().and_then(|s| s.parse().ok());
+                            let param: Option<i64> = std::str::from_utf8(&b[ns..i])
+                                .ok()
+                                .and_then(|s| s.parse().ok());
                             if i < b.len() && b[i] == b' ' {
                                 i += 1;
                             }
@@ -215,7 +218,9 @@ impl Parser {
                             _ => 1,
                         };
                         if len > 1 {
-                            if let Some(s) = b.get(i..i + len).and_then(|s| std::str::from_utf8(s).ok()) {
+                            if let Some(s) =
+                                b.get(i..i + len).and_then(|s| std::str::from_utf8(s).ok())
+                            {
                                 let ch = s.chars().next().unwrap_or('\u{fffd}');
                                 i += len - 1;
                                 ch
@@ -244,7 +249,8 @@ impl Parser {
                 self.cur_color = [None; 3];
             }
             "stylesheet" | "info" | "header" | "footer" | "pict" | "object" | "generator"
-            | "listtable" | "listoverridetable" | "rsidtbl" | "themedata" | "colorschememapping" => {
+            | "listtable" | "listoverridetable" | "rsidtbl" | "themedata"
+            | "colorschememapping" => {
                 st.skip = true;
             }
             "expandedcolortbl" => st.skip = true,
@@ -316,7 +322,12 @@ impl Parser {
 
     fn end_font_entry(&mut self) {
         if let Some(idx) = self.font_idx.take() {
-            let name = self.font_name.trim().trim_end_matches(';').trim().to_owned();
+            let name = self
+                .font_name
+                .trim()
+                .trim_end_matches(';')
+                .trim()
+                .to_owned();
             if !name.is_empty() {
                 self.fonts.push((idx, name));
             }

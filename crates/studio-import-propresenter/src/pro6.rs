@@ -17,10 +17,12 @@ fn attr<'a>(n: Node<'a, '_>, k: &str) -> &'a str {
 }
 
 fn floats(s: &str) -> Vec<f64> {
-    s.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == 'e' || c == 'E' || c == '+'))
-        .filter(|t| !t.is_empty())
-        .filter_map(|t| t.parse::<f64>().ok())
-        .collect()
+    s.split(|c: char| {
+        !(c.is_ascii_digit() || c == '.' || c == '-' || c == 'e' || c == 'E' || c == '+')
+    })
+    .filter(|t| !t.is_empty())
+    .filter_map(|t| t.parse::<f64>().ok())
+    .collect()
 }
 
 fn color(s: &str) -> Option<Rgba> {
@@ -29,16 +31,29 @@ fn color(s: &str) -> Option<Rgba> {
         return None;
     }
     let f = |x: f64| (x.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-    Some([f(v[0]), f(v[1]), f(v[2]), v.get(3).map(|a| f(*a)).unwrap_or(255)])
+    Some([
+        f(v[0]),
+        f(v[1]),
+        f(v[2]),
+        v.get(3).map(|a| f(*a)).unwrap_or(255),
+    ])
 }
 
 fn child_by_ivar<'a, 'b>(n: Node<'a, 'b>, ivar: &str) -> Option<Node<'a, 'b>> {
-    n.children().find(|c| c.is_element() && c.attribute("rvXMLIvarName") == Some(ivar))
+    n.children()
+        .find(|c| c.is_element() && c.attribute("rvXMLIvarName") == Some(ivar))
 }
 
 fn b64_text(n: Node<'_, '_>) -> Vec<u8> {
-    let t: String = n.text().unwrap_or("").chars().filter(|c| !c.is_whitespace()).collect();
-    base64::engine::general_purpose::STANDARD.decode(t.as_bytes()).unwrap_or_default()
+    let t: String = n
+        .text()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    base64::engine::general_purpose::STANDARD
+        .decode(t.as_bytes())
+        .unwrap_or_default()
 }
 
 struct Ctx<'a> {
@@ -82,7 +97,9 @@ pub fn parse(
     rep: &mut ImportReport,
 ) -> Result<Presentation, ImportError> {
     if !xml_depth_ok(bytes) {
-        return Err(ImportError::Corrupt(format!("{src}: XML is nested too deeply")));
+        return Err(ImportError::Corrupt(format!(
+            "{src}: XML is nested too deeply"
+        )));
     }
     let text = std::str::from_utf8(bytes)
         .map(str::to_owned)
@@ -97,11 +114,27 @@ pub fn parse(
     .map_err(|e| ImportError::Corrupt(format!("{src}: not valid ProPresenter 6 XML ({e})")))?;
     let root = doc.root_element();
     if !root.tag_name().name().starts_with("RV") {
-        return Err(ImportError::Corrupt(format!("{src}: not a ProPresenter 6 document")));
+        return Err(ImportError::Corrupt(format!(
+            "{src}: not a ProPresenter 6 document"
+        )));
     }
-    let w = attr(root, "width").parse::<f64>().ok().filter(|v| *v > 1.0).unwrap_or(1920.0);
-    let h = attr(root, "height").parse::<f64>().ok().filter(|v| *v > 1.0).unwrap_or(1080.0);
-    let mut ctx = Ctx { src, w, h, media: MediaBuilder::new(source), rep };
+    let w = attr(root, "width")
+        .parse::<f64>()
+        .ok()
+        .filter(|v| *v > 1.0)
+        .unwrap_or(1920.0);
+    let h = attr(root, "height")
+        .parse::<f64>()
+        .ok()
+        .filter(|v| *v > 1.0)
+        .unwrap_or(1080.0);
+    let mut ctx = Ctx {
+        src,
+        w,
+        h,
+        media: MediaBuilder::new(source),
+        rep,
+    };
 
     let mut groups = Vec::new();
     if let Some(arr) = child_by_ivar(root, "groups") {
@@ -120,7 +153,8 @@ pub fn parse(
             groups.push(group);
         }
     } else {
-        ctx.rep.approximated(src, "slides", "no slide groups found in the document");
+        ctx.rep
+            .approximated(src, "slides", "no slide groups found in the document");
     }
 
     let mut arrangements = Vec::new();
@@ -141,7 +175,8 @@ pub fn parse(
             });
         }
         if !arrangements.is_empty() {
-            ctx.rep.preserved(src, "arrangements", "arrangements (group order)");
+            ctx.rep
+                .preserved(src, "arrangements", "arrangements (group order)");
         }
     }
 
@@ -157,7 +192,10 @@ pub fn parse(
     if !ccli.is_empty() {
         ctx.rep.preserved(src, "ccli", "CCLI / song metadata");
     }
-    if root.children().any(|c| c.is_element() && c.tag_name().name() == "RVTimeline") {
+    if root
+        .children()
+        .any(|c| c.is_element() && c.tag_name().name() == "RVTimeline")
+    {
         // An empty timeline is common; only report when it has cues.
         if root
             .descendants()
@@ -169,7 +207,14 @@ pub fn parse(
     let media = ctx.media.items;
     for m in &media {
         if m.bytes.is_none() {
-            ctx.rep.approximated(src, "media", format!("'{}' was not in the import (kept as a reference, not copied)", m.file_name));
+            ctx.rep.approximated(
+                src,
+                "media",
+                format!(
+                    "'{}' was not in the import (kept as a reference, not copied)",
+                    m.file_name
+                ),
+            );
         }
     }
     let bg = color(attr(root, "backgroundColor")).map(|c| Background::Solid { color: c });
@@ -177,7 +222,11 @@ pub fn parse(
         id: attr(root, "uuid").to_owned(),
         name: {
             let t = attr(root, "CCLISongTitle");
-            if t.is_empty() { src.trim_end_matches(".pro6").to_owned() } else { t.to_owned() }
+            if t.is_empty() {
+                src.trim_end_matches(".pro6").to_owned()
+            } else {
+                t.to_owned()
+            }
         },
         category: attr(root, "category").into(),
         notes: attr(root, "notes").into(),
@@ -185,7 +234,8 @@ pub fn parse(
         background: bg.unwrap_or(Background::None),
         groups,
         arrangements,
-        selected_arrangement: Some(attr(root, "selectedArrangementID").to_owned()).filter(|s| !s.is_empty()),
+        selected_arrangement: Some(attr(root, "selectedArrangementID").to_owned())
+            .filter(|s| !s.is_empty()),
         ccli,
         music_key: String::new(),
         media,
@@ -211,26 +261,39 @@ fn slide(ctx: &mut Ctx<'_>, s: Node<'_, '_>) -> Slide {
     if let Some(cues) = child_by_ivar(s, "cues") {
         for c in cues.children().filter(|c| c.is_element()) {
             let tag = c.tag_name().name();
-            let src = c
-                .descendants()
-                .filter(|d| d.is_element())
-                .find_map(|d| d.attribute("source").or(d.attribute("filePath")).filter(|v| !v.is_empty()));
+            let src = c.descendants().filter(|d| d.is_element()).find_map(|d| {
+                d.attribute("source")
+                    .or(d.attribute("filePath"))
+                    .filter(|v| !v.is_empty())
+            });
             match src {
-                Some(p) if tag.contains("Media") || tag.contains("Image") || tag.contains("Video") => {
+                Some(p)
+                    if tag.contains("Media") || tag.contains("Image") || tag.contains("Video") =>
+                {
                     let (idx, _) = ctx.media.add(p);
                     match ctx.media.items[idx].kind {
                         MediaKind::Image | MediaKind::Video => {
                             out.background = Background::Media { media: idx };
-                            ctx.rep.preserved(ctx.src, "background", "image/video background");
+                            ctx.rep
+                                .preserved(ctx.src, "background", "image/video background");
                         }
-                        MediaKind::Audio => ctx.rep.dropped(ctx.src, "audio", "audio cue on a slide"),
-                        MediaKind::Other => ctx.rep.dropped(ctx.src, "media", format!("media of unknown type ({})", crate::media::basename(p))),
+                        MediaKind::Audio => {
+                            ctx.rep.dropped(ctx.src, "audio", "audio cue on a slide")
+                        }
+                        MediaKind::Other => ctx.rep.dropped(
+                            ctx.src,
+                            "media",
+                            format!("media of unknown type ({})", crate::media::basename(p)),
+                        ),
                     }
                 }
                 _ => ctx.rep.dropped(
                     ctx.src,
                     "cues and actions",
-                    format!("{} on a slide (no Studio equivalent)", tag.trim_start_matches("RV")),
+                    format!(
+                        "{} on a slide (no Studio equivalent)",
+                        tag.trim_start_matches("RV")
+                    ),
                 ),
             }
         }
@@ -244,24 +307,37 @@ fn slide(ctx: &mut Ctx<'_>, s: Node<'_, '_>) -> Slide {
 }
 
 fn rect(ctx: &Ctx<'_>, e: Node<'_, '_>) -> Rect {
-    let v = child_by_ivar(e, "position").map(|p| floats(p.text().unwrap_or(""))).unwrap_or_default();
+    let v = child_by_ivar(e, "position")
+        .map(|p| floats(p.text().unwrap_or("")))
+        .unwrap_or_default();
     let (x, y, w, h) = match v.len() {
         5 => (v[0], v[1], v[3], v[4]),
         4 => (v[0], v[1], v[2], v[3]),
         _ => (0.0, 0.0, ctx.w, ctx.h),
     };
-    [(x / ctx.w) as f32, (y / ctx.h) as f32, (w / ctx.w) as f32, (h / ctx.h) as f32]
+    [
+        (x / ctx.w) as f32,
+        (y / ctx.h) as f32,
+        (w / ctx.w) as f32,
+        (h / ctx.h) as f32,
+    ]
 }
 
 fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
     let tag = e.tag_name().name();
     let r = rect(ctx, e);
-    if attr(e, "rotation").parse::<f64>().is_ok_and(|v| v.abs() > 0.01) {
-        ctx.rep.approximated(ctx.src, "layout", "rotated element drawn unrotated");
+    if attr(e, "rotation")
+        .parse::<f64>()
+        .is_ok_and(|v| v.abs() > 0.01)
+    {
+        ctx.rep
+            .approximated(ctx.src, "layout", "rotated element drawn unrotated");
     }
     match tag {
         "RVTextElement" => {
-            let rtf_bytes = child_by_ivar(e, "RTFData").map(b64_text).unwrap_or_default();
+            let rtf_bytes = child_by_ivar(e, "RTFData")
+                .map(b64_text)
+                .unwrap_or_default();
             let paras: Vec<rtf::RtfPara> = if !rtf_bytes.is_empty() {
                 rtf::parse(&rtf_bytes)
             } else if let Some(p) = child_by_ivar(e, "PlainText") {
@@ -302,7 +378,11 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
                 })
                 .collect();
             for f in fonts {
-                ctx.rep.preserved(ctx.src, "fonts", format!("font '{f}' requested (substituted at render time if missing)"));
+                ctx.rep.preserved(
+                    ctx.src,
+                    "fonts",
+                    format!("font '{f}' requested (substituted at render time if missing)"),
+                );
             }
             // shadow="blur|r g b a|{x, y}"
             let shadow = if attr(e, "drawingShadow") == "1" {
@@ -310,7 +390,10 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
                     let t = s.text().unwrap_or("");
                     let parts: Vec<&str> = t.split('|').collect();
                     let blur = parts.first().and_then(|p| p.trim().parse::<f64>().ok())?;
-                    let c = parts.get(1).and_then(|p| color(p)).unwrap_or([0, 0, 0, 255]);
+                    let c = parts
+                        .get(1)
+                        .and_then(|p| color(p))
+                        .unwrap_or([0, 0, 0, 255]);
                     let o = parts.get(2).map(|p| floats(p)).unwrap_or_default();
                     Some(Shadow {
                         color: c,
@@ -338,7 +421,10 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
                             width = c.text().and_then(|t| t.trim().parse::<f64>().ok());
                         }
                     }
-                    Some(Outline { color: col.unwrap_or([0, 0, 0, 255]), width: (width? / h) as f32 })
+                    Some(Outline {
+                        color: col.unwrap_or([0, 0, 0, 255]),
+                        width: (width? / h) as f32,
+                    })
                 })
             } else {
                 None
@@ -346,9 +432,17 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
             if outline.is_some() {
                 ctx.rep.preserved(ctx.src, "text styling", "text outline");
             }
-            ctx.rep.preserved(ctx.src, "text", "positioned text with fonts, sizes, colours and alignment");
+            ctx.rep.preserved(
+                ctx.src,
+                "text",
+                "positioned text with fonts, sizes, colours and alignment",
+            );
             let autofit = if attr(e, "adjustsHeightToFit") == "1" {
-                ctx.rep.approximated(ctx.src, "text", "'adjust box height to text' drawn at the box size");
+                ctx.rep.approximated(
+                    ctx.src,
+                    "text",
+                    "'adjust box height to text' drawn at the box size",
+                );
                 AutoFit::None
             } else {
                 AutoFit::Shrink
@@ -372,7 +466,11 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
             }));
         }
         "RVShapeElement" => {
-            let fill = if attr(e, "drawingFill") == "1" { color(attr(e, "fillColor")) } else { None };
+            let fill = if attr(e, "drawingFill") == "1" {
+                color(attr(e, "fillColor"))
+            } else {
+                None
+            };
             slide.elements.push(Element::Shape(Shape {
                 kind: ShapeKind::Rect,
                 rect: r,
@@ -389,13 +487,21 @@ fn element(ctx: &mut Ctx<'_>, e: Node<'_, '_>, slide: &mut Slide) {
                 return;
             }
             let (idx, _) = ctx.media.add(p);
-            slide.elements.push(Element::Picture(Picture { rect: r, media: idx, opacity: 1.0 }));
-            ctx.rep.preserved(ctx.src, "pictures", "picture element with position");
+            slide.elements.push(Element::Picture(Picture {
+                rect: r,
+                media: idx,
+                opacity: 1.0,
+            }));
+            ctx.rep
+                .preserved(ctx.src, "pictures", "picture element with position");
         }
         other => ctx.rep.dropped(
             ctx.src,
             "elements",
-            format!("{} element (no Studio equivalent)", other.trim_start_matches("RV")),
+            format!(
+                "{} element (no Studio equivalent)",
+                other.trim_start_matches("RV")
+            ),
         ),
     }
 }

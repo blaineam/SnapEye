@@ -17,10 +17,6 @@ base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
-[features]
-# Convert into `studio-slides` decks (enabled once that crate is on main).
-slides = []
-
 [dev-dependencies]
 serde_json.workspace = true
 proptest = { version = "1", default-features = false, features = ["std"] }

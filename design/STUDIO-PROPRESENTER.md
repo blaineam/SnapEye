@@ -24,8 +24,7 @@ to the project (`write_media`) under rewritten names. `ImportReport` lists every
 **preserved, approximated, dropped, unknown or failed**, per source file, serialisable and with a
 plain-text rendering for the import dialog.
 
-Mapping into the `studio-slides` model lives in `map` behind the `slides` cargo feature, switched
-on when that crate lands on main (see Status).
+Mapping into the `studio-slides` model (a `map` module) is added once that crate is on main (see Status).
 
 ## What is dropped on purpose (always listed in the report)
 

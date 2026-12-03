@@ -60,7 +60,9 @@ fn read_with_crate(bytes: &[u8]) -> Result<Vec<Entry>, ImportError> {
             .map_err(|e| ImportError::Corrupt(format!("zip entry '{name}' is damaged: {e}")))?;
         total += data.len() as u64;
         if total > MAX_TOTAL {
-            return Err(ImportError::Corrupt("archive is too large to import".into()));
+            return Err(ImportError::Corrupt(
+                "archive is too large to import".into(),
+            ));
         }
         out.push(Entry { name, data });
     }
@@ -104,14 +106,22 @@ fn scan_local_headers(b: &[u8]) -> Vec<Entry> {
         let (data, next) = match method {
             0 if !has_desc || csize != 0 => {
                 let end = data_start.saturating_add(csize as usize);
-                let Some(d) = b.get(data_start..end) else { break };
+                let Some(d) = b.get(data_start..end) else {
+                    break;
+                };
                 (d.to_vec(), end)
             }
             8 => {
-                let Some(rest) = b.get(data_start..) else { break };
+                let Some(rest) = b.get(data_start..) else {
+                    break;
+                };
                 let mut dec = flate2::bufread::DeflateDecoder::new(rest);
                 let mut d = Vec::new();
-                let limit = if usize_ > 0 { u64::from(usize_).min(MAX_ENTRY) } else { MAX_ENTRY };
+                let limit = if usize_ > 0 {
+                    u64::from(usize_).min(MAX_ENTRY)
+                } else {
+                    MAX_ENTRY
+                };
                 if (&mut dec).take(limit).read_to_end(&mut d).is_err() {
                     break;
                 }
@@ -175,7 +185,10 @@ mod tests {
     #[test]
     fn reads_both_methods() {
         for deflate in [false, true] {
-            let z = make_zip(&[("a.pro", b"hello"), ("/Users/x/bg.png", &[1, 2, 3])], deflate);
+            let z = make_zip(
+                &[("a.pro", b"hello"), ("/Users/x/bg.png", &[1, 2, 3])],
+                deflate,
+            );
             let e = read_zip(&z).unwrap();
             assert_eq!(e.len(), 2);
             assert_eq!(e[0].data, b"hello");
