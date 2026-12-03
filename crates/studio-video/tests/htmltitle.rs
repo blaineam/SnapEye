@@ -230,12 +230,7 @@ fn what_is_not_supported_is_said_not_hidden() {
         <div style="display:flex;transform:rotate(3deg);background:linear-gradient(red, blue)"><img src="x.png"></div>"#,
     );
     let all = notes.join(" | ");
-    for want in [
-        "@keyframes",
-        "selector",
-        "display: flex",
-        "font-family",
-    ] {
+    for want in ["@keyframes", "selector", "font-family"] {
         assert!(all.contains(want), "{want} missing from: {all}");
     }
     assert!(unsupported(r#"<div style="color:red;padding:4px">Hi</div>"#).is_empty());
@@ -510,5 +505,207 @@ fn a_box_can_be_translated_scaled_and_rotated_about_its_centre() {
         near((t.rect.x + t.rect.w / 2.0) * W as f32, 250.0),
         "{:?}",
         t.rect
+    );
+}
+
+// ---- flexbox and grid ----
+
+/// The bounding box of the pixels of `colour` (r, g, b) in a render: (x0, y0, x1, y1) on the canvas.
+fn bounds_of(html: &str, colour: [u8; 3]) -> Option<(i32, i32, i32, i32)> {
+    let t = render(html, W, H, None)?;
+    let (ox, oy) = (
+        (t.rect.x * W as f32).round() as i32,
+        (t.rect.y * H as f32).round() as i32,
+    );
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for y in 0..t.frame.height {
+        for x in 0..t.frame.width {
+            let p = t.frame.pixel(x, y);
+            if p[3] > 200
+                && p[0].abs_diff(colour[0]) < 12
+                && p[1].abs_diff(colour[1]) < 12
+                && p[2].abs_diff(colour[2]) < 12
+            {
+                x0 = x0.min(ox + x as i32);
+                y0 = y0.min(oy + y as i32);
+                x1 = x1.max(ox + x as i32 + 1);
+                y1 = y1.max(oy + y as i32 + 1);
+            }
+        }
+    }
+    (x1 > x0).then_some((x0, y0, x1, y1))
+}
+
+fn boxed(colour: &str, w: u32, h: u32, extra: &str) -> String {
+    format!(r#"<div style="width:{w}px;height:{h}px;background:{colour};{extra}"></div>"#)
+}
+
+#[test]
+fn a_flex_row_lays_children_side_by_side_with_gaps_and_grows_them() {
+    let two = |container: &str| {
+        format!(
+            r#"<div style="position:absolute;left:0;top:0;width:400px;height:50px;display:flex;{container}">{}{}</div>"#,
+            boxed("#ff0000", 100, 50, ""),
+            boxed("#0000ff", 100, 50, "")
+        )
+    };
+    // Side by side, with a gap.
+    let r = bounds_of(&two("gap:20px"), [255, 0, 0]).unwrap();
+    let b = bounds_of(&two("gap:20px"), [0, 0, 255]).unwrap();
+    assert_eq!((r.0, r.2), (0, 100));
+    assert_eq!(
+        (b.0, b.2),
+        (120, 220),
+        "the second starts after the first and the gap"
+    );
+    // justify-content moves the pair across the free space (400 - 200).
+    let c = bounds_of(&two("justify-content:center"), [255, 0, 0]).unwrap();
+    assert_eq!(c.0, 100);
+    let e = bounds_of(&two("justify-content:flex-end"), [0, 0, 255]).unwrap();
+    assert_eq!(e.2, 400);
+    let sb = bounds_of(&two("justify-content:space-between"), [0, 0, 255]).unwrap();
+    assert_eq!(sb.2, 400, "space-between puts the last at the end");
+    // flex-grow shares the free space.
+    let grown = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:400px;height:50px;display:flex">{}{}</div>"#,
+        boxed("#ff0000", 100, 50, "flex-grow:1"),
+        boxed("#0000ff", 100, 50, "flex-grow:3")
+    );
+    let (r, b) = (
+        bounds_of(&grown, [255, 0, 0]).unwrap(),
+        bounds_of(&grown, [0, 0, 255]).unwrap(),
+    );
+    assert_eq!(r.2 - r.0, 150, "100 + a quarter of 200");
+    assert_eq!(b.2 - b.0, 250, "100 + three quarters of 200");
+    assert_eq!(b.2, 400);
+}
+
+#[test]
+fn flex_children_shrink_when_there_is_not_room_and_align_across() {
+    let tight = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:200px;height:60px;display:flex">{}{}</div>"#,
+        boxed("#ff0000", 150, 20, ""),
+        boxed("#0000ff", 150, 20, "")
+    );
+    let (r, b) = (
+        bounds_of(&tight, [255, 0, 0]).unwrap(),
+        bounds_of(&tight, [0, 0, 255]).unwrap(),
+    );
+    assert_eq!(
+        (r.2 - r.0, b.2 - b.0),
+        (100, 100),
+        "300 wanted, 200 available: each gives up half"
+    );
+    let centred = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:200px;height:60px;display:flex;align-items:center">{}</div>"#,
+        boxed("#ff0000", 50, 20, "")
+    );
+    let c = bounds_of(&centred, [255, 0, 0]).unwrap();
+    assert_eq!((c.1, c.3), (20, 40), "centred across the 60 px line");
+    let end = centred.replace("center", "flex-end");
+    assert_eq!(bounds_of(&end, [255, 0, 0]).unwrap().3, 60);
+    let stretched = r#"<div style="position:absolute;left:0;top:0;width:200px;height:60px;display:flex"><div style="width:50px;background:#ff0000"></div></div>"#;
+    let s = bounds_of(stretched, [255, 0, 0]).unwrap();
+    assert_eq!(
+        (s.1, s.3),
+        (0, 60),
+        "a child without a height stretches to the line"
+    );
+}
+
+#[test]
+fn a_flex_column_stacks_with_gaps_and_can_centre_and_grow() {
+    let col = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:200px;height:200px;display:flex;flex-direction:column;gap:10px">{}{}</div>"#,
+        boxed("#ff0000", 200, 30, ""),
+        boxed("#0000ff", 200, 30, "")
+    );
+    let (r, b) = (
+        bounds_of(&col, [255, 0, 0]).unwrap(),
+        bounds_of(&col, [0, 0, 255]).unwrap(),
+    );
+    assert_eq!((r.1, r.3), (0, 30));
+    assert_eq!((b.1, b.3), (40, 70));
+    let centred = col.replace("gap:10px", "justify-content:center");
+    let r = bounds_of(&centred, [255, 0, 0]).unwrap();
+    assert_eq!(r.1, 70, "the 60 px of children centred in 200");
+    let grown = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:200px;height:200px;display:flex;flex-direction:column">{}{}</div>"#,
+        boxed("#ff0000", 200, 30, ""),
+        boxed("#0000ff", 200, 30, "flex-grow:1")
+    );
+    let b = bounds_of(&grown, [0, 0, 255]).unwrap();
+    assert_eq!((b.1, b.3), (30, 200), "the growing child takes the rest");
+}
+
+#[test]
+fn a_grid_places_children_in_rows_and_columns_with_fr_tracks_gaps_and_spans() {
+    let cell = |c: &str| format!(r#"<div style="background:{c};height:40px"></div>"#);
+    let html = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:400px;display:grid;grid-template-columns:100px 1fr 2fr;gap:10px">{}{}{}{}</div>"#,
+        cell("#ff0000"),
+        cell("#00ff00"),
+        cell("#0000ff"),
+        cell("#ffffff")
+    );
+    // Columns: 100, then 400 - 100 - 20 of gaps = 280 shared 1:2 -> 93.3 and 186.7.
+    let r = bounds_of(&html, [255, 0, 0]).unwrap();
+    let g = bounds_of(&html, [0, 255, 0]).unwrap();
+    let b = bounds_of(&html, [0, 0, 255]).unwrap();
+    let w = bounds_of(&html, [255, 255, 255]).unwrap();
+    assert_eq!((r.0, r.2), (0, 100));
+    assert_eq!(g.0, 110);
+    assert!((g.2 - g.0 - 93).abs() <= 1, "{}", g.2 - g.0);
+    assert!((b.2 - b.0 - 187).abs() <= 1, "{}", b.2 - b.0);
+    assert_eq!(b.2, 400);
+    assert_eq!(
+        (w.0, w.1),
+        (0, 50),
+        "the fourth wraps to a second row, after a row and a gap"
+    );
+    // repeat() and a span.
+    let html = format!(
+        r#"<div style="position:absolute;left:0;top:0;width:300px;display:grid;grid-template-columns:repeat(3, 1fr)">{}{}</div>"#,
+        r#"<div style="background:#ff0000;height:20px;grid-column:span 2"></div>"#,
+        cell("#0000ff")
+    );
+    let r = bounds_of(&html, [255, 0, 0]).unwrap();
+    let b = bounds_of(&html, [0, 0, 255]).unwrap();
+    assert_eq!((r.0, r.2), (0, 200), "two of three columns");
+    assert_eq!((b.0, b.2), (200, 300), "the next in the third");
+}
+
+#[test]
+fn text_in_a_flex_row_is_laid_out_in_its_items_and_a_shrinking_container_fits_them() {
+    let t = render(
+        r#"<div style="position:absolute;left:0;top:0;display:flex;gap:10px;font-size:20px;color:#fff;background:#202020"><div>One</div><div>Two</div></div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    // The container is as wide as its children (no width was set), so well under the canvas.
+    assert!(t.frame.width < 160, "{}", t.frame.width);
+    let wide = render(
+        r#"<div style="position:absolute;left:0;top:0;display:flex;gap:10px;font-size:20px"><div>One</div><div>Two</div></div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let narrow = render(
+        r#"<div style="position:absolute;left:0;top:0;font-size:20px"><div>One</div></div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        wide.frame.width > narrow.frame.width * 2,
+        "both words are on the line"
+    );
+    assert!(
+        wide.frame.height < narrow.frame.height * 2,
+        "and it is one line high"
     );
 }
