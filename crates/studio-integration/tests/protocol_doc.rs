@@ -8,13 +8,26 @@ use std::collections::BTreeSet;
 use serde_json::json;
 use studio_audio::mixer::{Bus, Channel, Mixer};
 use studio_auto::{AutoStudio, Grammar};
+use studio_camera::surface::CameraRig;
 use studio_core::studio::Studio;
 use studio_core::time::secs;
 use studio_core::ui::{PressError, Surface};
 use studio_io::surface::CompositeSurface;
 
 /// Words in the document's control-id section that are values or argument names, not ids.
-const NOT_IDS: &[&str] = &["fade", "dip", "slide", "wipe", "arg", "cut"];
+const NOT_IDS: &[&str] = &[
+    "fade",
+    "dip",
+    "slide",
+    "wipe",
+    "arg",
+    "cut",
+    "camera",
+    "dir",
+    "extensions",
+    "id",
+    "match",
+];
 
 fn documented_ids() -> BTreeSet<String> {
     let doc = include_str!("../../../design/STUDIO-PROTOCOL.md");
@@ -64,7 +77,8 @@ fn every_documented_id_is_understood_by_the_merged_surface() {
             Grammar::default(),
             secs(8),
         ))
-        .with(mixer);
+        .with(mixer)
+        .with(CameraRig::new());
     let mut unknown = vec![];
     for doc_id in &ids {
         let id = real_ids(doc_id);
@@ -145,7 +159,8 @@ fn every_control_and_option_the_parts_offer_is_documented() {
             Grammar::default(),
             secs(8),
         ))
-        .with(mixer);
+        .with(mixer)
+        .with(CameraRig::new());
     let st = s.state();
     let offered = st
         .controls
@@ -159,4 +174,24 @@ fn every_control_and_option_the_parts_offer_is_documented() {
         missing.is_empty(),
         "offered but not in design/STUDIO-PROTOCOL.md: {missing:?}"
     );
+}
+
+#[test]
+fn scene_changes_reach_the_camera_rig() {
+    let mut studio = Studio::new(common::project());
+    studio
+        .switch(0, "cam1", None, studio_core::Origin::Manual)
+        .unwrap();
+    studio
+        .switch(secs(5), "cam2", None, studio_core::Origin::Auto)
+        .unwrap();
+    let mut rig = CameraRig::new();
+    let mut seen = vec![];
+    for c in studio.take_scene_changes() {
+        if c.target == studio_core::SceneTarget::Program {
+            rig.recall_scene(&c.scene);
+            seen.push(c.scene);
+        }
+    }
+    assert_eq!(seen, ["cam1", "cam2"]);
 }

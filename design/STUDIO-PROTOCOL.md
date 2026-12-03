@@ -96,6 +96,18 @@ for the override time; pressing `auto_resume` ends that early.
 Mixer (`studio_audio::Mixer`): `mute:<channel>`, `solo:<channel>`, `mutebus:<bus>`; options
 `gain:<channel>` (dB), `pan:<channel>` (-100 to 100), `busgain:<bus>` (dB).
 
+Cameras (`studio_camera::surface::CameraRig`, merged like the mixer; `arg` is an object that
+carries the camera `id`): `cam_set` (`{control, value | auto}`), `cam_ptz` (`{dir, speed?}` with
+`dir` one of up, down, left, right, the four diagonals or home, or `{zoom: -1..1}`), `cam_ptz_stop`,
+`cam_preset` (`{action: save | recall | delete, name | preset}`), `match_reference` (`{id}`),
+`match_run`, `match_lock` (`{on}`), `match_clear`. State items have kind `camera` and `match`
+(shape in `design/STUDIO-UI.md`). Scene-to-shot lists belong in the project's `extensions`.
+
+Following the scenes: `Studio::take_scene_changes()` returns, once, every scene that went to the
+program or the preview since the last call (`SceneChange {at, scene, target, origin}`; the program
+swap a take does to the preview is not reported). The host calls it after each tick or press and
+tells whatever follows scenes, for example `CameraRig::recall_scene(scene)` for a program change.
+
 ## Sharing an engine between parts
 
 A surface is not always the owner of what it drives. The video engine owns the `Studio` it

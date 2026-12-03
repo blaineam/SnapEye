@@ -19,5 +19,5 @@ pub mod ui;
 
 pub use edit::{EditEvent, EditList, Origin};
 pub use project::Project;
-pub use studio::Studio;
+pub use studio::{SceneChange, SceneTarget, Studio};
 pub use ui::{dispatch, Projected, Surface};

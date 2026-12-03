@@ -48,7 +48,24 @@ struct Recording {
     edit: EditList,
 }
 
+/// A scene went to the program or the preview: what a camera rig, a light desk or a lyrics
+/// source wants to react to (recall a shot, change a preset).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SceneChange {
+    pub at: Micros,
+    pub scene: Id,
+    pub target: SceneTarget,
+    pub origin: Origin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneTarget {
+    Program,
+    Preview,
+}
+
 pub struct Studio {
+    changes: Vec<SceneChange>,
     project: Project,
     preview: Option<Id>,
     program: Option<Id>,
@@ -68,6 +85,7 @@ impl Studio {
         let transition = project.default_transition.clone();
         let runner = Runner::new(project.rundown.clone());
         Studio {
+            changes: vec![],
             project,
             preview: None,
             program: None,
@@ -125,6 +143,20 @@ impl Studio {
         Ok(())
     }
 
+    /// Keeps the queue bounded when nobody drains it (the oldest are dropped).
+    fn note_change(&mut self, c: SceneChange) {
+        if self.changes.len() >= 1024 {
+            self.changes.remove(0);
+        }
+        self.changes.push(c);
+    }
+
+    /// Everything that went to the program or the preview since the last call, oldest first. The
+    /// host calls this after each tick or press and tells whatever follows the scenes.
+    pub fn take_scene_changes(&mut self) -> Vec<SceneChange> {
+        std::mem::take(&mut self.changes)
+    }
+
     /// Put a scene on the program with a transition (the default one when `None`).
     pub fn switch(
         &mut self,
@@ -149,6 +181,12 @@ impl Studio {
             transition: transition.clone(),
         });
         self.program = Some(scene.into());
+        self.note_change(SceneChange {
+            at: now,
+            scene: scene.into(),
+            target: SceneTarget::Program,
+            origin,
+        });
         if let Some(rec) = &mut self.recording {
             let source = self
                 .project
@@ -528,7 +566,14 @@ impl Surface for Studio {
             }
             _ => {
                 if let Some(s) = id.strip_prefix("preview:") {
-                    self.set_preview(s)
+                    self.set_preview(s).map(|()| {
+                        self.note_change(SceneChange {
+                            at: now,
+                            scene: s.into(),
+                            target: SceneTarget::Preview,
+                            origin: Origin::Manual,
+                        })
+                    })
                 } else if let Some(t) = id.strip_prefix("title:") {
                     let values = arg
                         .and_then(Value::as_object)
@@ -802,6 +847,42 @@ mod tests {
         assert!(items
             .iter()
             .any(|i| i["kind"] == "scene" && i["program"] == true));
+    }
+
+    #[test]
+    fn scene_changes_are_reported_once_in_order_with_who_caused_them() {
+        let mut s = Studio::new(project());
+        assert!(s.take_scene_changes().is_empty());
+        s.press(1, "preview:wide", None).unwrap();
+        s.press(2, "take", None).unwrap();
+        s.switch(secs(3), "pastor", None, Origin::Auto).unwrap();
+        s.switch(secs(4), "pastor", None, Origin::Auto).unwrap(); // already on: nothing
+        s.go(secs(5)).unwrap(); // cue 1 -> wide
+        let got: Vec<_> = s
+            .take_scene_changes()
+            .into_iter()
+            .map(|c| (c.at, c.scene, c.target, c.origin))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (1, "wide".to_string(), SceneTarget::Preview, Origin::Manual),
+                (2, "wide".to_string(), SceneTarget::Program, Origin::Manual),
+                (
+                    secs(3),
+                    "pastor".to_string(),
+                    SceneTarget::Program,
+                    Origin::Auto
+                ),
+                (
+                    secs(5),
+                    "wide".to_string(),
+                    SceneTarget::Program,
+                    Origin::Cue
+                ),
+            ]
+        );
+        assert!(s.take_scene_changes().is_empty(), "drained");
     }
 
     #[test]

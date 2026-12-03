@@ -15,6 +15,7 @@ studio-audio = { path = "../studio-audio" }
 studio-audio-rt = { path = "../studio-audio-rt" }
 studio-video = { path = "../studio-video" }
 studio-io = { path = "../studio-io" }
+studio-camera = { path = "../studio-camera" }
 
 [lints]
 workspace = true
