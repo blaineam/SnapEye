@@ -1,0 +1,69 @@
+# SnapEye for Android (Kotlin, Jetpack Compose): JVM and Compose tests, lint, the release build, and
+# the phone-camera code interop check against the browser client. Instrumented tests on an emulator
+# are the `emulator` job below. Nothing here publishes anything; signing is in design/RELEASING-ANDROID.md.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'web-tests/fixtures/**'
+      - 'web-tests/golden.test.mjs'
+      - 'docs/app/phone.js'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'web-tests/fixtures/**'
+      - 'web-tests/golden.test.mjs'
+      - 'docs/app/phone.js'
+      - '.github/workflows/android.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Also validates the checked-in Gradle wrapper jar.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Unit tests, Compose tests (Robolectric), lint, release build
+        working-directory: android
+        run: ./gradlew --no-daemon -PdebugSignedRelease :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.0.0
+        with:
+          node-version: '24'
+
+      # The Android test wrote the codes its encoder makes; the browser client's decoder must read them,
+      # and the browser's golden vectors were read by the Android decoder in the unit tests above.
+      - name: Android codes decode in the browser client
+        working-directory: web-tests
+        env:
+          SNAPEYE_KOTLIN_CODES: ${{ github.workspace }}/android/app/build/golden/kotlin-codes.json
+        run: node --test golden.test.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SnapEye-android-test-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

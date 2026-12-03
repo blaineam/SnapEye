@@ -1,0 +1,106 @@
+package com.blainemiller.snapeye.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.blainemiller.snapeye.remote.MemoryPairingStore
+import com.blainemiller.snapeye.remote.RemoteModel
+import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The remote screen against a fake SnapEye host that follows crates/snapeye-remote: the token link
+ * sets a cookie, the buttons come from /api/state, a press needs the X-SnapEye header.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RemoteScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val presses = CopyOnWriteArrayList<String>()
+    @Volatile private var recording = false
+    private val token = "tok123"
+
+    private val server = MockWebServer().apply {
+        dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                if (path == "/?t=$token") return MockResponse().setResponseCode(303).addHeader("Location", "/")
+                    .addHeader("Set-Cookie", "snapeye_remote=$token; Path=/; HttpOnly")
+                if (request.getHeader("Cookie") != "snapeye_remote=$token") return MockResponse().setResponseCode(401).setBody("no")
+                return when {
+                    path == "/api/state" -> MockResponse().setBody(
+                        """{"title":"SnapEye","status":"${if (recording) "Recording 0:03" else "Ready"}","live":$recording,"controls":[
+                          {"id":"screen","label":"Take a screenshot","primary":true},
+                          {"id":"record","label":"${if (recording) "Stop recording" else "Start recording"}","active":$recording}]}""")
+                    path == "/api/press" && request.getHeader("X-SnapEye") == "1" -> {
+                        presses += request.body.readUtf8()
+                        if ("record" in presses.last()) recording = !recording
+                        MockResponse().setBody("""{"ok":true}""")
+                    }
+                    else -> MockResponse().setResponseCode(403)
+                }
+            }
+        }
+        start()
+    }
+    @After fun stop() = server.shutdown()
+
+    private fun link(t: String) = "http://${server.hostName}:${server.port}/?t=$t"
+
+    @Test fun `paste the link, see the buttons, press record`() {
+        val model = RemoteModel(MemoryPairingStore(), pollMs = 200)
+        compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
+
+        compose.onNodeWithTag("pair-button").assertIsDisplayed()
+        compose.onNodeWithTag("paste-field").performTextInput(link(token))
+        compose.onNodeWithTag("pair-button").performClick()
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("control-record") > 0 }
+        compose.onNodeWithText("Take a screenshot").assertIsDisplayed()
+        compose.onNodeWithText("Start recording").assertIsDisplayed()
+
+        compose.onNodeWithTag("control-record").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("control-record") > 0 && presses.isNotEmpty() }
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Stop recording").assertIsDisplayed() }.isSuccess }
+        assertEquals(listOf("""{"id":"record"}"""), presses.toList())
+        compose.onNodeWithText("Recording 0:03").assertIsDisplayed()
+    }
+
+    @Test fun `a wrong token stays on the pairing screen and says why`() {
+        val model = RemoteModel(MemoryPairingStore(), pollMs = 200)
+        compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
+        compose.onNodeWithTag("paste-field").performTextInput(link("nope"))
+        compose.onNodeWithTag("pair-button").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("error") > 0 }
+        assertTrue(presses.isEmpty())
+        compose.onNodeWithTag("scan").assertIsDisplayed()
+    }
+
+    @Test fun `forgetting the computer goes back to pairing`() {
+        val model = RemoteModel(MemoryPairingStore(), pollMs = 200)
+        compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
+        compose.onNodeWithTag("paste-field").performTextInput(link(token))
+        compose.onNodeWithTag("pair-button").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("forget") > 0 }
+        compose.onNodeWithTag("forget").performClick()
+        compose.onNodeWithTag("scan").assertIsDisplayed()
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String) =
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+}
