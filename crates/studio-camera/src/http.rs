@@ -53,6 +53,12 @@ pub trait Http: Send {
     fn send(&mut self, req: &HttpRequest) -> Result<HttpResponse>;
 }
 
+impl Http for Box<dyn Http> {
+    fn send(&mut self, req: &HttpRequest) -> Result<HttpResponse> {
+        (**self).send(req)
+    }
+}
+
 pub struct TcpHttp {
     pub timeout: Duration,
 }

@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use crate::control::CameraControl;
-use crate::http::{Client, TcpHttp};
-use crate::onvif::{Credentials, HttpTransport, OnvifCamera};
+use crate::http::{Client, Http, TcpHttp};
+use crate::onvif::{Credentials, HttpTransport, OnvifCamera, SoapTransport};
 use crate::vendor::{builtin, detect, HttpCamera};
 use crate::visca::{UdpTransport, ViscaCamera, UDP_PORT};
 
@@ -42,12 +42,35 @@ fn base_url(address: &str) -> String {
     }
 }
 
+/// How network requests are made: plain HTTP by default; the host supplies TLS-capable ones (with a
+/// pinned certificate, from the descriptor's `tls_pin`, passed as the `tls_pin` field of the form).
+pub type MakeHttp = Box<dyn Fn(Option<&str>) -> Box<dyn Http> + Send>;
+pub type MakeSoap = Box<dyn Fn(Option<&str>) -> Box<dyn SoapTransport> + Send>;
+
+pub struct Transports {
+    pub http: MakeHttp,
+    pub soap: MakeSoap,
+}
+
+impl Default for Transports {
+    fn default() -> Self {
+        Transports { http: Box::new(|_| Box::new(TcpHttp::default())), soap: Box::new(|_| Box::new(HttpTransport::default())) }
+    }
+}
+
 /// The standard factory: VISCA over IP, ONVIF, vendor HTTP profiles (auto-detected unless `profile`
 /// is given), Windows UVC, and plain digital zoom.
-pub fn standard(
+pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
+    standard_with(lookup, Transports::default())
+}
+
+/// As [`standard`], with the host's own transports (for HTTPS and certificate pinning).
+pub fn standard_with(
     lookup: CredentialLookup,
+    tr: Transports,
 ) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
     move |arg: &Value| {
+        let pin = s(arg, "tls_pin");
         let kind = s(arg, "type").ok_or("which kind of camera? (type)")?;
         let name = s(arg, "name");
         match kind {
@@ -78,7 +101,7 @@ pub fn standard(
                     format!("{}/onvif/device_service", base_url(addr))
                 };
                 let c =
-                    OnvifCamera::connect(HttpTransport::default(), &url, credentials(arg, &lookup))
+                    OnvifCamera::connect((tr.soap)(pin), &url, credentials(arg, &lookup))
                         .map_err(|e| e.to_string())?;
                 Ok(NewCamera {
                     name: name.unwrap_or(addr).to_string(),
@@ -89,7 +112,7 @@ pub fn standard(
             "vendor" => {
                 let addr = s(arg, "address").ok_or("give the camera's address")?;
                 let base = base_url(addr);
-                let mut client = Client::new(TcpHttp::default(), credentials(arg, &lookup));
+                let mut client = Client::new((tr.http)(pin), credentials(arg, &lookup));
                 let profiles = builtin();
                 let profile = match s(arg, "profile") {
                     Some(id) => profiles.into_iter().find(|p| p.id == id).ok_or_else(|| format!("no camera profile called '{id}'"))?,

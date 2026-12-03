@@ -137,6 +137,12 @@ pub trait SoapTransport: Send {
     fn post(&mut self, url: &str, envelope: &str) -> Result<String>;
 }
 
+impl SoapTransport for Box<dyn SoapTransport> {
+    fn post(&mut self, url: &str, envelope: &str) -> Result<String> {
+        (**self).post(url, envelope)
+    }
+}
+
 pub struct HttpTransport {
     pub timeout: Duration,
 }
