@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Tests for the browser client in docs/app (no build step; Node's own test runner, plus Playwright for a real Chromium).",
   "scripts": {
-    "test": "node --test unit.test.mjs golden.test.mjs",
+    "test": "node --test unit.test.mjs golden.test.mjs remote.test.mjs",
     "e2e": "node e2e.mjs"
   },
   "devDependencies": {
