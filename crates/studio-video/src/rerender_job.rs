@@ -16,7 +16,7 @@ use studio_core::time::{Fps, Micros};
 use crate::gpu::Gpu;
 use crate::program::Program;
 use crate::record::{Manifest, RecordError, SinkFactory};
-use crate::rerender::{render_kept, IsoReader, TitleSource};
+use crate::rerender::{render_kept_media, IsoReader, TitleSource};
 
 /// Where a job is.
 #[derive(Clone, Debug, PartialEq)]
@@ -112,9 +112,29 @@ impl RerenderJob {
     pub fn start_with_audio(
         req: RerenderRequest,
         gpu: Arc<Gpu>,
+        sinks: Box<dyn SinkFactory>,
+        open: OpenIso,
+        audio: Option<crate::rerender_audio::OpenAudio>,
+    ) -> RerenderJob {
+        Self::start_with_media(
+            req,
+            gpu,
+            sinks,
+            open,
+            audio,
+            Some(crate::rerender_media::platform_media()),
+        )
+    }
+
+    /// As [`RerenderJob::start_with_audio`], opening the project's media clips (video files played
+    /// on a cue) with `media` (`None`: they are left out of the re-render).
+    pub fn start_with_media(
+        req: RerenderRequest,
+        gpu: Arc<Gpu>,
         mut sinks: Box<dyn SinkFactory>,
         open: OpenIso,
         audio: Option<crate::rerender_audio::OpenAudio>,
+        media: Option<crate::rerender_media::OpenMedia>,
     ) -> RerenderJob {
         let shared = Arc::new(Shared {
             status: Mutex::new(RerenderStatus::Starting),
@@ -125,7 +145,15 @@ impl RerenderJob {
         let thread = std::thread::Builder::new()
             .name("studio-rerender".into())
             .spawn(move || {
-                let result = run(&req, gpu, sinks.as_mut(), &open, audio.as_ref(), &s2);
+                let result = run(
+                    &req,
+                    gpu,
+                    sinks.as_mut(),
+                    &open,
+                    audio.as_ref(),
+                    media.as_ref(),
+                    &s2,
+                );
                 let status = match result {
                     Ok(s) => s,
                     Err(e) => {
@@ -176,6 +204,7 @@ fn run(
     sinks: &mut dyn SinkFactory,
     open: &OpenIso,
     audio_open: Option<&crate::rerender_audio::OpenAudio>,
+    media_open: Option<&crate::rerender_media::OpenMedia>,
     shared: &Shared,
 ) -> Result<RerenderStatus, RecordError> {
     let manifest = Manifest::read(&req.dir)?;
@@ -245,10 +274,14 @@ fn run(
     )?;
     let total = manifest.fps.frame_at(req.length_us);
     *shared.status.lock().expect("status lock") = RerenderStatus::Running { done: 0, total };
-    let summary = render_kept(
+    let mut reels = media_open.map_or_else(Vec::new, |o| {
+        crate::rerender_media::MediaReel::for_project(&req.project, o)
+    });
+    let summary = render_kept_media(
         &req.project,
         &req.edit,
         &mut readers,
+        &mut reels,
         &mut program,
         None,
         TitleSource::EditList,

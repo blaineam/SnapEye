@@ -272,6 +272,39 @@ pub fn render_kept(
     sink: &mut dyn FrameSink,
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> Result<RenderSummary, RecordError> {
+    render_kept_media(
+        project,
+        edit,
+        readers,
+        &mut Vec::new(),
+        program,
+        stinger,
+        titles,
+        fps,
+        length_us,
+        kept,
+        sink,
+        progress,
+    )
+}
+
+/// As [`render_kept`], with the media clips of the project (`media`, from
+/// [`crate::rerender_media::MediaReel::for_project`]) drawn from their own files.
+#[allow(clippy::too_many_arguments)]
+pub fn render_kept_media(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    media: &mut [crate::rerender_media::MediaReel],
+    program: &mut Program,
+    stinger: Option<&crate::stinger::Stinger>,
+    titles: TitleSource<'_>,
+    fps: Fps,
+    length_us: Micros,
+    kept: Option<&[(Micros, Micros)]>,
+    sink: &mut dyn FrameSink,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
     let mut edit_titles = EditTitles::new(edit);
     let mut bug = crate::bug::BugPainter::new();
@@ -284,6 +317,11 @@ pub fn render_kept(
                 if program.source_pts(id) != Some(f.pts) {
                     program.set_source_frame(id, &f);
                 }
+            }
+        }
+        for reel in media.iter_mut() {
+            if let Some(f) = reel.picture_at(edit, t) {
+                program.set_source_frame(reel.id(), &f);
             }
         }
         let mut plan = Plan::from_edit_list(edit, t);

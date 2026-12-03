@@ -32,6 +32,7 @@ pub mod record;
 pub mod rerender;
 pub mod rerender_audio;
 pub mod rerender_job;
+pub mod rerender_media;
 pub mod sources;
 pub mod stinger;
 pub mod titleraster;
