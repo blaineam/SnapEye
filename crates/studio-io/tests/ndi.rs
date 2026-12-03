@@ -71,7 +71,7 @@ fn receives_video_and_audio_with_timestamps() {
     );
     assert!((a.channels[0][100] - 0.1).abs() < 1e-6);
     assert!(a.channels[1].iter().all(|s| *s == 0.5));
-    assert_eq!(a.timestamp, Some(7 + 0));
+    assert_eq!(a.timestamp, Some(7));
 }
 
 #[test]
