@@ -109,6 +109,7 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
+| IP cameras with a web dashboard: discovery (ONVIF WS-Discovery, mDNS, SSDP), RTSP ingest with reconnect, credentials in the OS store, settings and PTZ adjusted from Studio via ONVIF and vendor HTTP profiles, embedded dashboard fallback | - | - | owner idea 2026-12-02; tested with simulated ONVIF/RTSP/HTTP cameras (no real brands in CI); real-camera behaviour per brand is manual |
 | Camera control: optical zoom, pan/tilt, focus, exposure, gain, shutter, white balance, presets and smooth moves, via UVC, VISCA, ONVIF and NDI PTZ, digital zoom fallback | - | - | owner idea 2026-12-02; real cameras are manual, tested with fake devices and protocol simulators |
 | Colour matching across cameras: statistical and chart-based match, manual grade with scopes, CDL/3D LUT live and in re-render, hardware-first with lock | - | - | owner idea 2026-12-02; tested on synthetic camera feeds with known colour errors |
 | Self-tuning clean-up: tone balance, level and dynamics, noise reduction, hum removal, gate, de-ess, room reduction, feedback guard, voice/music detection, auto-ducking, mic masking, master loudness and true-peak limit, as per-feed check boxes | - | - | owner idea 2026-12-02; own algorithms; measured by objective tests (loudness, noise, balance, true peak, intelligibility, stability) |

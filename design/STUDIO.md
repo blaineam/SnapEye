@@ -173,6 +173,28 @@ hardware control, the match first tries white balance and exposure on the camera
 fixing it afterwards) and only corrects the remainder in software, with a lock so the match does not drift
 while it is on air.
 
+## IP cameras with a web dashboard (owner idea, 2026-12-02)
+
+Interpreted as: cameras on the network whose settings live in their own web dashboard (PTZ and
+broadcast cameras, security-style cameras, many "pro webcams"). Studio treats them as first-class
+sources and lets you adjust them from Studio, so nobody has to switch to the camera's own page.
+
+- **Find and add**: automatic discovery (ONVIF WS-Discovery, mDNS/Bonjour, SSDP, NDI discovery) plus
+  adding by address, with test-connection, model/firmware read-back and credentials kept in the OS
+  credential store (never in project files or logs). Self-signed camera certificates are handled with an
+  explicit trust-on-first-use prompt and pinning.
+- **Video in**: RTSP (H.264, H.265, MJPEG, with RTP over UDP/TCP/interleaved and low-latency settings),
+  plus RTMP/SRT/HLS where a camera offers them, plus NDI. Reconnect with backoff, a visible latency and
+  health indicator, and the same timestamps and ISO recording as any source.
+- **Adjust from Studio**: image settings (exposure, gain, shutter, iris, white balance, brightness,
+  contrast, saturation, sharpness, WDR, day/night, flip) and PTZ/zoom/focus presets through ONVIF
+  (Media, Imaging, PTZ services) first, then documented vendor HTTP APIs where ONVIF falls short (for
+  example Axis VAPIX, Reolink, Dahua/Amcrest CGI, Hikvision ISAPI, PTZOptics), implemented as small
+  profile files so adding a brand is data plus tests. Each control appears only if the camera reports it.
+- **Dashboard fallback**: an in-app panel that opens the camera's own web dashboard (embedded web view,
+  credentials handed over from the credential store) for anything we do not model.
+- **Colour match** and **presets** from the camera-control section apply to these cameras like any other.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
