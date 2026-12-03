@@ -203,6 +203,10 @@ dialog::backdrop { background: rgba(8, 10, 20, .55); backdrop-filter: blur(4px);
   .tb-hide { display: none !important; }
   .stagewrap { padding: var(--s3); place-items: start center; }
 }
+@media (max-width: 430px) {
+  .tb-brand span { display: none; }   /* the icon is enough; the link keeps its name */
+  .titlebar { gap: 8px; padding-inline: 12px; }
+}
 @media (max-width: 560px) {
   .choose { grid-template-columns: minmax(0, 1fr); }
   .choice { min-height: 0; flex-direction: row; align-items: center; gap: var(--s4); padding: var(--s4); }

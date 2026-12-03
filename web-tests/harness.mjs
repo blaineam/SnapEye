@@ -70,6 +70,11 @@ export async function newPage(browser, base, { init, viewport = { width: 1280, h
   const ctx = await browser.newContext({ acceptDownloads: true, viewport, colorScheme, reducedMotion, permissions, ...ctxOpts });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { console.log("page error:", e.message); if (r) r.failures++; });
+  if (process.env.TRACE !== "0") {
+    // What the page is doing, in the log, so a CI failure explains itself.
+    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) || m.text().startsWith("[state]")) console.log(`      [${engineName}] page ${m.type()}: ${m.text().slice(0, 300)}`); });
+    await page.addInitScript(() => { let last = ""; setInterval(() => { try { const s = window.snapeye && window.snapeye.state(); if (!s) return; const t = `[state] phase=${s.phase} message="${s.message || ""}" items=${(s.items || []).length}`; if (t !== last) { last = t; console.log(t); } } catch {} }, 300); });
+  }
   if (init) await page.addInitScript(init);
   await page.goto(base + path);
   if (wait) await page.waitForSelector(wait, { state: "attached" });
