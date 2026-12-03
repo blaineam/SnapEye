@@ -71,18 +71,24 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 
 ## Studio mode
 
+Studio's engine logic is built as pure crates (`studio-core`, `studio-auto`, `studio-audio`; the
+"engine rows" below) and tested in CI on Windows, macOS and Linux, and built for WebAssembly, iOS
+and Android. **None of it is usable by a person yet:** the compositor, device input, the Studio
+window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `partly` or `-`.
+
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
-| Sources and scenes, switcher, transitions, titles | - | - | |
-| Luma key, cues and rundown | - | - | |
-| Mixer and VST3 plugin hosting | - | - | |
-| ISO recording, edit list, editor, FCPXML and EDL export | - | - | |
+| Sources and scenes, switcher, transitions, titles | partly | partly | Engine: scene and layer model, program/preview/take, transitions as time-to-parameters functions (cut, fade, dip, slide, wipe, stinger), titles with fill-in fields and animation timing. Unbuilt: the GPU compositor, the Studio window, HTML title rendering |
+| Luma key, cues and rundown | partly | partly | Engine: luma-key maths, rundown with advance, back, jump and timers. Unbuilt: the GPU key shader, keyboard/MIDI cue input |
+| Mixer and VST3 plugin hosting | partly | partly | Engine: gain, mute, solo, pan, buses, meters, soft clip, latency compensation, plugin chain description, `PluginHost` trait with fakes. Unbuilt: audio devices, the VST3 host (separate process), AUv3 |
+| ISO recording, edit list, editor, FCPXML and EDL export | partly | partly | Engine: the edit list (JSON), CMX3600 EDL and FCPXML 1.9 export checked against golden files. Unbuilt: ISO recording, the editor. Manual: opening the exports in Resolve, Premiere and Final Cut |
 | NDI in and out | - | - | |
-| Auto-director with look-ahead delay | - | - | |
-| Standby and resume by spoken keyword | - | - | |
+| Auto-director with look-ahead delay | partly | partly | Engine: voice-activity detection, the director (minimum shot, cool-down, wide on crosstalk or silence, least-recently-used, manual override, pace), replay harness and property tests. Unbuilt: the delayed-program video buffer (the sizing maths exists), live microphone input |
+| Standby and resume by spoken keyword | partly | partly | Engine: grammar and phrase matching with attention word and thresholds, cancel window, standby/resume state machine, recogniser interface with a deterministic fake. Unbuilt: a real recogniser (Vosk or whisper.cpp) and its audio input; measuring accuracy on real speech is manual |
 | Multitrack music recording | - | - | |
 | RTMP and SRT streaming (YouTube), local backup | - | - | |
-| Phone remote for Studio, MIDI and Stream Deck control | - | - | |
+| Phone remote for Studio, MIDI and Stream Deck control | partly | partly | The state/press surface and wire format (`design/STUDIO-PROTOCOL.md`) are built and tested. Unbuilt: serving it from `snapeye-remote` (arguments, options), MIDI, Stream Deck, the Studio UI |
+| Studio engine builds for the browser (WebAssembly), iOS and Android | yes | yes | CI job `studio-portable`: `cargo check` of the three crates for those targets. The web and phone clients that use it are unbuilt |
 
 ## Release steps (only when every row above is yes and yes)
 

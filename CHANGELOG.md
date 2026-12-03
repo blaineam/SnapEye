@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio engine (logic only, not usable yet): `studio-core` (scenes, transitions, titles, rundown,
+  edit list, EDL and FCPXML export, versioned project file, state/press surface), `studio-auto`
+  (voice-activity detection, auto-director with look-ahead, keyword spotting, standby/resume state
+  machine, recogniser interface) and `studio-audio` (mixer, meters, delay and latency compensation,
+  plugin chain description). Built for WebAssembly, iOS and Android as well as the desktops. See
+  `design/STUDIO-PROTOCOL.md`.
 - VR per-eye capture on Windows (SteamVR, no OBS): `snapeye shot --vr left|right|both` and
   `snapeye record --vr left|right|both` capture exactly what one eye sees, lens-corrected as shown
   in the headset, with the black hidden-area border cropped off. `both` writes two files
