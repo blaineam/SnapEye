@@ -30,7 +30,7 @@
               pkgs.webkitgtk_4_1 pkgs.gtk3 pkgs.libsoup_3 pkgs.librsvg pkgs.openssl
               pkgs.libayatana-appindicator pkgs.glib-networking
               gst.gstreamer gst.gst-plugins-base gst.gst-plugins-good gst.gst-plugins-bad
-              gst.gst-plugins-ugly gst.gst-libav gst.gst-vaapi pkgs.pipewire
+              gst.gst-plugins-ugly gst.gst-libav pkgs.pipewire
             ];
 
             postInstall = ''
