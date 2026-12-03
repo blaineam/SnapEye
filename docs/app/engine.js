@@ -15,6 +15,7 @@ const DEFAULTS = {
   format: "png",
   system_audio: true,
   microphone: false,
+  mic_cleanup: true,
   webcam: false,
   corner: "bottom_right",
   size: 20,
@@ -31,6 +32,7 @@ const OPTIONS = (o, cap) => [
   { id: "format", label: "Picture format", type: "select", value: o.format, choices: [["png", "PNG"], ["jpeg", "JPEG"], ["webp", "WebP"]], needs: ["screen"] },
   { id: "system_audio", label: "Record sound from the screen", hint: "Where the browser offers it (Chromium, for a tab or the whole screen)", type: "toggle", value: o.system_audio, needs: ["screen", "record"] },
   { id: "microphone", label: "Record the microphone", type: "toggle", value: o.microphone, needs: ["camera", "record"] },
+  { id: "mic_cleanup", label: "Clean up the microphone", hint: "The browser's own noise reduction, echo cancelling and level control. Applied on this device, nothing is uploaded.", type: "toggle", value: o.mic_cleanup, needs: ["camera", "record"] },
   { id: "webcam", label: "Show the webcam in the recording", type: "toggle", value: o.webcam, needs: ["screen", "camera", "record", "canvas"] },
   { id: "corner", label: "Webcam corner", type: "select", value: o.corner, choices: [["bottom_right", "Bottom right"], ["bottom_left", "Bottom left"], ["top_right", "Top right"], ["top_left", "Top left"]], needs: ["screen", "camera", "record", "canvas"] },
   { id: "size", label: "Webcam size", type: "range", value: o.size, min: 10, max: 40, needs: ["screen", "camera", "record", "canvas"] },
@@ -51,6 +53,9 @@ const MISSING = (cap) =>
   : !cap.screen && !cap.camera ? "This browser can't capture the screen or the camera."
   : !cap.screen ? "This browser can't capture the screen (most phone browsers can't). Camera features still work."
   : "";
+
+/** Microphone settings: the browser's own clean-up (noise, echo, level) on, or the raw signal. */
+export const micConstraints = (cleanup) => ({ echoCancellation: !!cleanup, noiseSuppression: !!cleanup, autoGainControl: !!cleanup });
 
 /** A timer that keeps ticking when the tab is in the background (page timers are slowed there). */
 function makeTicker(win, ms, fn) {
@@ -189,7 +194,7 @@ export function createLocalEngine(win = window) {
       if (opts.microphone && phoneOn && opts.phone_mic && phone.stream.getAudioTracks().length) {
         mic = new win.MediaStream(phone.stream.getAudioTracks());
       } else if (opts.microphone) {
-        try { mic = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }); streams.push(mic); }
+        try { mic = await md.getUserMedia({ audio: micConstraints(opts.mic_cleanup) }); streams.push(mic); }
         catch (e) { say(friendlyError(e, "microphone") + " Recording without it."); }
       }
 

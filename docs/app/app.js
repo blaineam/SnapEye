@@ -228,6 +228,7 @@ function inspector(s) {
   const sound = group("Sound", "sound",
     toggle(s, "system_audio", "Sound from the screen", "Where the browser offers it, for a tab or the whole screen"),
     toggle(s, "microphone", "Microphone"),
+    o("microphone") && toggle(s, "mic_cleanup", "Clean up the microphone", "Noise, echo and level, by the browser"),
     o("microphone") && phoneOn && h("div", { class: "nested" }, toggle(s, "phone_mic", "Use the phone's microphone")));
 
   const source = s.phone && find(s, "webcam") && o("webcam")

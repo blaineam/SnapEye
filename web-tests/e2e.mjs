@@ -58,9 +58,12 @@ if (recordable) {
   const mime = await page.evaluate(() => window.snapeye.state().options.find((o) => o.id === "_note") ? "webm" : "mp4");
   console.log(`    (info) this Chromium records ${mime}`);
   for (const [id, v] of [["webcam", true], ["microphone", true], ["separate_file", true], ["corner", "bottom_right"], ["system_audio", false]]) await page.evaluate(([i, x]) => window.snapeye.setOption(i, x), [id, v]);
+  await page.evaluate(() => { window.__gum = []; const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (c) => { window.__gum.push(c); return g(c); }; });
   await page.getByRole("button", { name: "Start recording" }).click();
   await page.waitForFunction(() => window.snapeye.state().live, null, { timeout: 15000 });
   check(true, "recording starts with the webcam and microphone", "");
+  const audioAsk = await page.evaluate(() => (window.__gum.find((c) => c.audio) || {}).audio);
+  check(audioAsk && audioAsk.noiseSuppression === true && audioAsk.echoCancellation === true, "the microphone is asked for with the browser's clean-up on", `microphone constraints were ${JSON.stringify(audioAsk)}`);
   await page.waitForTimeout(3500);
   const during = await page.evaluate(() => window.snapeye.state().status);
   check(/^Recording 0:0[2-9]/.test(during), `the clock runs (${during})`, `the clock says "${during}"`);

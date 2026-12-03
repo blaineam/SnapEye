@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "../docs/app/lib.js";
 import { decodeCode, encodeCode } from "../docs/app/phone.js";
-import { createRemoteEngine } from "../docs/app/engine.js";
+import { createRemoteEngine, micConstraints } from "../docs/app/engine.js";
 
 test("file names match the Windows app", () => {
   assert.equal(fileName(new Date(2026, 11, 2, 14, 3, 9), "png"), "SnapEye 2026-12-02 at 14.03.09.png");
@@ -117,3 +117,8 @@ for (const b of vectors.bad) {
     await assert.rejects(decodeCode(b.code), b.error === "damaged" ? /damaged or incomplete/ : /doesn't look like a SnapEye code/);
   });
 }
+
+test("microphone clean-up asks the browser for noise, echo and level control, or for the raw signal", () => {
+  assert.deepEqual(micConstraints(true), { echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+  assert.deepEqual(micConstraints(false), { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+});
