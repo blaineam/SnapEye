@@ -255,6 +255,7 @@ export function createFakeEngine(opts = {}) {
       if (s.edit.rerender?.state === "running") { const R = s.edit.rerender, el = now - R.startedAt; R.fraction = Math.min(1, el / 3000); if (el >= 3000) { if (s.edit.failNext) { s.edit.failNext = false; s.edit.rerender = { state: "failed", fraction: 0, path: null, error: "The program file could not be written" }; } else { s.edit.rerender = { state: "done", fraction: 1, path: "Recordings/program-edited.mp4", error: null, upToDate: true }; s.edit.rendered = true; } } }
       if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
       if (s.media) for (const c of s.media.clips) {
+        if (c.preparing && now >= c.readyAt) c.preparing = false;
         if (c.state !== "playing") continue;
         c.positionMs += ms;
         if (c.positionMs >= c.durationMs) {
@@ -312,7 +313,7 @@ export function createFakeEngine(opts = {}) {
           if (s.media.clips.some((c) => c.path === path)) throw new Error("That file is already in the pool");
           const audioOnly = /^(mp3|wav|m4a|aac|flac)$/i.test(m[2]);
           const id = "clip" + (++seq);
-          s.media.clips.push({ id, name: m[1], path, durationMs: 8000 + (m[1].length % 7) * 4000, hasVideo: !audioOnly, hasAudio: !/silent/i.test(m[1]), width: 1920, height: 1080, thumb: "", sceneId: null, state: "idle", positionMs: 0, loop: false, volume: 1, playOnTake: false, onEnd: "hold", error: "" });
+          s.media.clips.push({ id, name: m[1], path, durationMs: 8000 + (m[1].length % 7) * 4000, hasVideo: !audioOnly, hasAudio: !/silent/i.test(m[1]), width: 1920, height: 1080, thumb: "", sceneId: null, state: "idle", positionMs: 0, loop: false, volume: 1, playOnTake: false, onEnd: "hold", error: "", preparing: true, readyAt: now + 800 });
           if (s.keys) s.keys.offered = keyOffered();
           break;
         }

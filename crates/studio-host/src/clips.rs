@@ -1,0 +1,227 @@
+//! Video files played on cue: the glue between the show (which keeps each clip's clock: playing,
+//! paused, position, loop, end) and the decoders (the picture, on the video engine, and the sound,
+//! on the audio engine's mixer).
+//!
+//! The show says where every clip is; the picture and the sound follow it. A clip is opened when
+//! the show has a source for it (and closed when it goes), and an idle clip is kept primed at its
+//! start, so taking its scene starts it at once and a loop wraps without a gap. Until a clip has
+//! its first pictures and sound ready the page is told it is still preparing.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use studio_audio_rt::engine::{ClipFollow, Engine as AudioEngine};
+use studio_core::audio_track::ClipAudioSource;
+use studio_core::media::ClipState;
+use studio_core::scene::SourceKind;
+use studio_core::time::Micros;
+use studio_video::clip::{Clip, ClipAudio, ClipPosition, ClipSource};
+use studio_video::engine::Engine as VideoEngine;
+use studio_video::frame::Frame;
+use studio_video::sources::VideoSource;
+
+/// A clip's picture source the host keeps a handle to (to prime it).
+struct SharedVideo(Arc<Mutex<ClipSource>>);
+
+impl VideoSource for SharedVideo {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        self.0.try_lock().ok()?.poll(now)
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        self.0.lock().ok()?.size()
+    }
+    fn describe(&self) -> String {
+        self.0
+            .lock()
+            .map(|s| s.describe())
+            .unwrap_or_else(|_| "clip".into())
+    }
+}
+
+/// A clip's sound source the host keeps a handle to (to prime it). The audio thread never waits:
+/// a busy lock is a short read.
+struct SharedAudio(Arc<Mutex<ClipAudio>>);
+
+impl ClipAudioSource for SharedAudio {
+    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize {
+        match self.0.try_lock() {
+            Ok(mut a) => a.read(start_frame, out),
+            Err(_) => 0,
+        }
+    }
+    fn duration_frames(&self) -> u64 {
+        self.0.lock().map(|a| a.duration_frames()).unwrap_or(0)
+    }
+}
+
+struct Open {
+    video: Option<Arc<Mutex<ClipSource>>>,
+    audio: Option<Arc<Mutex<ClipAudio>>>,
+    pos: Option<Arc<ClipPosition>>,
+    /// Primed at the start (idle) already.
+    primed: bool,
+}
+
+/// The clips the host has open.
+#[derive(Default)]
+pub struct ClipHost {
+    open: HashMap<String, Open>,
+    /// Clips whose file could not be opened (said once).
+    failed: HashMap<String, String>,
+}
+
+impl ClipHost {
+    /// Whether a clip's first pictures and sound are decoded and waiting (true for a clip that is
+    /// not open here, so nothing is ever shown as preparing for good).
+    pub fn ready(&self, id: &str) -> bool {
+        let Some(o) = self.open.get(id) else {
+            return true;
+        };
+        let v = o
+            .video
+            .as_ref()
+            .and_then(|v| v.lock().ok().map(|s| s.video().head_ready()))
+            .unwrap_or(true);
+        let a = o
+            .audio
+            .as_ref()
+            .and_then(|a| a.lock().ok().map(|a| a.head_ready()))
+            .unwrap_or(true);
+        v && a
+    }
+
+    /// Why a clip could not be opened, if it could not.
+    pub fn problem(&self, id: &str) -> Option<&str> {
+        self.failed.get(id).map(String::as_str)
+    }
+
+    /// One tick: open clips the show has gained, close those it lost, and make the picture and the
+    /// sound follow the show's clip clocks. Called with the show's time.
+    pub fn sync(
+        &mut self,
+        video: &mut VideoEngine,
+        audio: &Mutex<AudioEngine>,
+        now: Micros,
+        log: &dyn Fn(&str),
+    ) {
+        let canvas = {
+            let c = &video.studio.project().canvas;
+            (c.width, c.height)
+        };
+        let wanted: Vec<(String, String, String)> = video
+            .studio
+            .project()
+            .sources
+            .iter()
+            .filter_map(|s| match &s.kind {
+                SourceKind::Media { path, .. } => {
+                    Some((s.id.clone(), s.name.clone(), path.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        // Close what the show no longer has.
+        let gone: Vec<String> = self
+            .open
+            .keys()
+            .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
+            .cloned()
+            .collect();
+        for id in gone {
+            self.open.remove(&id);
+            video.remove_source(&id);
+            if let Ok(mut a) = audio.lock() {
+                a.remove_clip(&id);
+            }
+        }
+        self.failed
+            .retain(|id, _| wanted.iter().any(|(w, _, _)| w == id));
+        // Open what it has gained.
+        for (id, name, path) in &wanted {
+            if self.open.contains_key(id) || self.failed.contains_key(id) {
+                continue;
+            }
+            match Clip::open(Path::new(path), Some(canvas)) {
+                Ok(clip) => {
+                    let mut open = Open {
+                        video: None,
+                        audio: None,
+                        pos: None,
+                        primed: false,
+                    };
+                    if let Some(v) = clip.video {
+                        let (src, pos) = ClipSource::new(v, name);
+                        let shared = Arc::new(Mutex::new(src));
+                        video.add_source(id, Box::new(SharedVideo(shared.clone())));
+                        open.video = Some(shared);
+                        open.pos = Some(pos);
+                    }
+                    if let Some(a) = clip.audio {
+                        let shared = Arc::new(Mutex::new(a));
+                        if let Ok(mut eng) = audio.lock() {
+                            if let Err(e) =
+                                eng.add_clip(id, name, Box::new(SharedAudio(shared.clone())))
+                            {
+                                log(&format!("studio: clip {id} has no sound input: {e}"));
+                            }
+                        }
+                        open.audio = Some(shared);
+                    }
+                    self.open.insert(id.clone(), open);
+                }
+                Err(e) => {
+                    log(&format!(
+                        "studio: could not open the clip {id} ({path}): {e}"
+                    ));
+                    self.failed.insert(id.clone(), e.to_string());
+                }
+            }
+        }
+        // Follow the show.
+        let mut follow = Vec::new();
+        for a in video.studio.clip_audio(now) {
+            follow.push(ClipFollow {
+                id: a.clip,
+                playing: a.playing,
+                position_us: a.position_us,
+                volume: a.volume,
+            });
+        }
+        if let Ok(mut eng) = audio.lock() {
+            eng.follow_clips(&follow);
+        }
+        for (id, o) in self.open.iter_mut() {
+            let view = video.studio.clip_view(id, now);
+            let (state, position) = view
+                .as_ref()
+                .map_or((ClipState::Idle, 0), |v| (v.state, v.position_us));
+            if let Some(p) = &o.pos {
+                p.set(position, state != ClipState::Idle || position > 0);
+            }
+            // Armed: an idle clip keeps its start decoded, so it starts at once when taken.
+            let idle = state == ClipState::Idle;
+            if idle && !o.primed {
+                if let Some(v) = &o.video {
+                    if let Ok(s) = v.lock() {
+                        s.video().prime(0);
+                    }
+                }
+                if let Some(a) = &o.audio {
+                    if let Ok(a) = a.lock() {
+                        a.prime(0);
+                    }
+                }
+                o.primed = true;
+            } else if !idle {
+                o.primed = false;
+            }
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn _assert_send() {
+    fn is_send<T: Send>() {}
+    is_send::<ClipHost>();
+}
