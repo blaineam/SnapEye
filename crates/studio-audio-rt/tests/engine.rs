@@ -532,3 +532,42 @@ fn an_input_can_be_added_and_removed_while_the_engine_runs() {
     // the same id can come back (a phone that re-pairs)
     assert!(e.add_channel(Channel::new("phone", "Phone", "pgm")).is_ok());
 }
+
+#[test]
+fn a_clip_can_have_a_plugin_chain_on_both_sides() {
+    use studio_audio::clip::ClipAudioSource;
+    struct Dc;
+    impl ClipAudioSource for Dc {
+        fn read(&mut self, _s: u64, out: &mut [f32]) -> usize {
+            out.fill(0.8);
+            out.len() / 2
+        }
+        fn duration_frames(&self) -> u64 {
+            1 << 40
+        }
+    }
+    let run = |e: &mut Engine| {
+        let mut peak = 0.0f32;
+        for _ in 0..80 {
+            let x = vec![0.0f32; 256];
+            let o = e.process(&[("a", &x)], 256);
+            peak = o
+                .program
+                .l
+                .iter()
+                .chain(&o.program.r)
+                .fold(0.0, |m, v| m.max(v.abs()));
+        }
+        peak
+    };
+    let mut e = engine(&["a"]);
+    e.add_clip("movie", "Movie", Box::new(Dc)).unwrap();
+    e.clip_play("movie");
+    let plain = run(&mut e);
+    e.set_clip_chain("movie", &spec(&[("gain:0.5:0", false)]), &mut FakeHost);
+    let halved = run(&mut e);
+    assert!((halved - plain * 0.5).abs() < 0.02, "{halved} vs {plain}");
+    assert!(e.remove_clip("movie"));
+    assert!(!e.remove_clip("movie"));
+    assert!(e.clip_state("movie").is_none());
+}

@@ -3,6 +3,7 @@
 //! description of plugin chains with the interface a plugin host implements. No audio devices and
 //! no plugin host here; those are platform work that plugs into these interfaces.
 
+pub mod clip;
 pub mod db;
 pub mod delay;
 pub mod meter;

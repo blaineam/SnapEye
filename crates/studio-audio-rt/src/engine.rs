@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
+use studio_audio::clip::{ClipAudioSource, ClipPlayer};
 use studio_audio::mixer::{Bus, Channel, Mixer, Stereo};
 use studio_audio::plugin::{Automation, Chain, ChainSpec, PluginHost, Problem};
 use studio_audio::track::{AudioSink, TrackFeeder};
@@ -50,10 +51,45 @@ pub struct Engine {
     masking: Option<Masking>,
     taps: Vec<Tap>,
     audio_clock: Box<dyn Fn() -> std::time::Instant + Send>,
+    clips: BTreeMap<Id, ClipEntry>,
+    clip_duck: Option<ClipDuck>,
     sink: Option<Box<dyn ProgramSink>>,
     audio: Option<AudioRecording>,
     /// Samples processed since the engine started: the engine's own clock.
     clock_frames: u64,
+}
+
+/// A video file's sound playing as two linked mixer inputs: `id` (left) and `id#r` (right).
+struct ClipEntry {
+    player: ClipPlayer,
+}
+
+/// Turns the microphones down while a clip is audible.
+struct ClipDuck {
+    mics: Vec<Id>,
+    depth_db: f32,
+    on: bool,
+    /// Current gain, linear (1 = not ducking).
+    gain: f32,
+}
+
+/// What a clip is doing, for the control surface.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipState {
+    pub playing: bool,
+    pub position_us: u64,
+    pub duration_us: u64,
+    pub volume_db: f32,
+    pub muted: bool,
+    /// Peak level of the clip's two sides in dBFS (about -100 when silent).
+    pub level_db: f32,
+    /// Times the decoder could not keep up.
+    pub underruns: u64,
+}
+
+/// Name of the right-hand mixer input of a clip.
+pub fn clip_right(id: &str) -> String {
+    format!("{id}#r")
 }
 
 /// Audio going to recording files: the program mix and the dry inputs, each to its own sink.
@@ -126,6 +162,8 @@ impl Engine {
             sink: None,
             audio: None,
             audio_clock: Box::new(std::time::Instant::now),
+            clips: BTreeMap::new(),
+            clip_duck: None,
             clock_frames: 0,
             problems: vec![],
             standby: None,
@@ -458,6 +496,153 @@ impl Engine {
         Ok(out)
     }
 
+    /// Add a video file's sound as a mixer input pair, `id` (left) and `id#r` (right), on the
+    /// program bus. It makes no sound until played. Refused if the id is taken.
+    pub fn add_clip(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: Box<dyn ClipAudioSource>,
+    ) -> Result<(), String> {
+        let right = clip_right(id);
+        if self.clips.contains_key(id) || self.mixer.channels().any(|c| c.id == id || c.id == right)
+        {
+            return Err(format!("there is already an input called {id}"));
+        }
+        let mut l = Channel::new(id, name, &self.program_bus);
+        l.pan = -1.0;
+        let mut r = Channel::new(&right, name, &self.program_bus);
+        r.pan = 1.0;
+        let _ = self.mixer.add_channel(l);
+        let _ = self.mixer.add_channel(r);
+        self.clips.insert(
+            id.to_string(),
+            ClipEntry {
+                player: ClipPlayer::new(source, self.rate),
+            },
+        );
+        Ok(())
+    }
+
+    pub fn remove_clip(&mut self, id: &str) -> bool {
+        let had = self.clips.remove(id).is_some();
+        if had {
+            self.remove_channel(id);
+            self.remove_channel(&clip_right(id));
+        }
+        had
+    }
+
+    /// Put a plugin chain (leveller, EQ) on a clip: one instance per side.
+    pub fn set_clip_chain(&mut self, id: &str, spec: &ChainSpec, host: &mut dyn PluginHost) {
+        if self.clips.contains_key(id) {
+            self.set_input_chain(id, spec, host);
+            self.set_input_chain(&clip_right(id), spec, host);
+        }
+    }
+
+    pub fn clip_play(&mut self, id: &str) {
+        if let Some(c) = self.clips.get_mut(id) {
+            c.player.play();
+        }
+    }
+
+    pub fn clip_pause(&mut self, id: &str) {
+        if let Some(c) = self.clips.get_mut(id) {
+            c.player.pause();
+        }
+    }
+
+    pub fn clip_stop(&mut self, id: &str) {
+        if let Some(c) = self.clips.get_mut(id) {
+            c.player.stop();
+        }
+    }
+
+    pub fn clip_seek_us(&mut self, id: &str, us: u64) {
+        if let Some(c) = self.clips.get_mut(id) {
+            let f = c.player.us_to_frames(us);
+            c.player.seek(f);
+        }
+    }
+
+    /// Loop between two times in the clip, or `None` to play through.
+    pub fn clip_set_loop_us(&mut self, id: &str, region: Option<(u64, u64)>) {
+        if let Some(c) = self.clips.get_mut(id) {
+            let r = region.map(|(a, b)| (c.player.us_to_frames(a), c.player.us_to_frames(b)));
+            c.player.set_loop(r);
+        }
+    }
+
+    /// Move the clip's sound later (positive) or earlier (negative) against its picture.
+    pub fn clip_set_trim_ms(&mut self, id: &str, ms: i32) {
+        if let Some(c) = self.clips.get_mut(id) {
+            let f = ms as i64 * c.player.rate() as i64 / 1000;
+            c.player.set_trim_frames(f);
+        }
+    }
+
+    /// The clip's volume (the mixer's own fader, so changes are smoothed).
+    pub fn clip_set_volume_db(&mut self, id: &str, db: f32) {
+        if !self.clips.contains_key(id) {
+            return;
+        }
+        for n in [id.to_string(), clip_right(id)] {
+            if let Some(c) = self.mixer.channel_mut(&n) {
+                c.gain_db = db;
+            }
+        }
+    }
+
+    pub fn clip_set_mute(&mut self, id: &str, mute: bool) {
+        if !self.clips.contains_key(id) {
+            return;
+        }
+        for n in [id.to_string(), clip_right(id)] {
+            if let Some(c) = self.mixer.channel_mut(&n) {
+                c.mute = mute;
+            }
+        }
+    }
+
+    pub fn clip_state(&self, id: &str) -> Option<ClipState> {
+        let c = self.clips.get(id)?;
+        let t = c.player.transport();
+        let rate = c.player.rate().max(1) as u64;
+        let ch = self.mixer.channels().find(|ch| ch.id == id)?;
+        let level = [id.to_string(), clip_right(id)]
+            .iter()
+            .filter_map(|n| self.mixer.channel_levels(n))
+            .map(|l| l.peak_db)
+            .fold(-100.0f32, f32::max);
+        Some(ClipState {
+            playing: t.playing,
+            position_us: (t.position_frames as u128 * 1_000_000 / rate as u128) as u64,
+            duration_us: (t.duration_frames as u128 * 1_000_000 / rate as u128)
+                .min(u64::MAX as u128) as u64,
+            volume_db: ch.gain_db,
+            muted: ch.mute,
+            level_db: level,
+            underruns: c.player.underruns,
+        })
+    }
+
+    /// Turn `mics` down by `depth_db` while any clip is audible (and back up when it ends).
+    pub fn set_clip_ducking(&mut self, mics: &[&str], depth_db: f32) {
+        self.clip_duck = Some(ClipDuck {
+            mics: mics.iter().map(|m| m.to_string()).collect(),
+            depth_db: depth_db.abs(),
+            on: true,
+            gain: 1.0,
+        });
+    }
+
+    pub fn set_clip_ducking_enabled(&mut self, on: bool) {
+        if let Some(d) = &mut self.clip_duck {
+            d.on = on;
+        }
+    }
+
     pub fn audio_recording(&self) -> bool {
         self.audio.is_some()
     }
@@ -543,8 +728,61 @@ impl Engine {
             }
         };
         self.clock_frames += frames as u64;
+        // Clips: their sound is rendered here (the transport counts samples) and joins the
+        // inputs as a left and a right channel.
+        let mut clip_names: Vec<String> = vec![];
+        let mut clip_blocks: Vec<Vec<f32>> = vec![];
+        let mut clip_key = vec![0.0f32; frames];
+        let mut clip_audible = false;
+        for (id, c) in self.clips.iter_mut() {
+            let st = c.player.render(frames);
+            let (mut l, mut r) = (vec![0.0f32; frames], vec![0.0f32; frames]);
+            for f in 0..frames {
+                l[f] = st[f * 2];
+                r[f] = st[f * 2 + 1];
+            }
+            let muted = self.mixer.channels().any(|ch| ch.id == *id && ch.mute);
+            let peak = l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()));
+            if !muted && peak > 0.002 {
+                clip_audible = true;
+                for f in 0..frames {
+                    clip_key[f] += (l[f] + r[f]) * 0.5;
+                }
+            }
+            clip_names.push(id.clone());
+            clip_blocks.push(l);
+            clip_names.push(clip_right(id));
+            clip_blocks.push(r);
+        }
+        let merged: Vec<(&str, &[f32])> = inputs
+            .iter()
+            .copied()
+            .chain(
+                clip_names
+                    .iter()
+                    .zip(&clip_blocks)
+                    .map(|(n, b)| (n.as_str(), b.as_slice())),
+            )
+            .collect();
+        let inputs = &merged[..];
         if let Some(a) = self.audio.as_mut().filter(|_| !skip_recording) {
+            // a clip's own recording file carries its two sides mixed to mono
+            for (id, c) in &self.clips {
+                if let Some(f) = a.isos.get_mut(id) {
+                    let _ = c;
+                    let mut mono = vec![0.0f32; frames];
+                    for (n, b) in clip_names.iter().zip(&clip_blocks) {
+                        if n == id || *n == clip_right(id) {
+                            mono.iter_mut().zip(b).for_each(|(m, v)| *m += v * 0.5);
+                        }
+                    }
+                    f.push(block_us, &mono);
+                }
+            }
             for (id, x) in inputs {
+                if self.clips.contains_key(*id) {
+                    continue;
+                }
                 if let Some(f) = a.isos.get_mut(*id) {
                     let mut b = vec![0.0f32; frames];
                     let n = x.len().min(frames);
@@ -607,6 +845,27 @@ impl Engine {
             }
             if let Some((_, music)) = processed.iter_mut().find(|(id, _)| *id == d.music) {
                 d.ducker.process(music, &key, d.on);
+            }
+        }
+        if let Some(d) = &mut self.clip_duck {
+            let target = if d.on && clip_audible {
+                10f32.powf(-d.depth_db / 20.0)
+            } else {
+                1.0
+            };
+            // 20 ms down, 400 ms back up
+            let (down, up) = (
+                1.0 - (-1.0 / (0.02 * self.rate as f32)).exp(),
+                1.0 - (-1.0 / (0.4 * self.rate as f32)).exp(),
+            );
+            for f in 0..frames {
+                let k = if target < d.gain { down } else { up };
+                d.gain += (target - d.gain) * k;
+                for (id, b) in processed.iter_mut() {
+                    if d.mics.iter().any(|m| m == id) {
+                        b[f] *= d.gain;
+                    }
+                }
             }
         }
         let refs: Vec<(&str, &[f32])> = processed.iter().map(|(i, b)| (*i, b.as_slice())).collect();
