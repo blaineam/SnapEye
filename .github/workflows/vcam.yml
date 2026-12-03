@@ -9,6 +9,7 @@ on:
     paths:
       - "crates/studio-vcam/**"
       - "crates/studio-vcam-mf/**"
+      - "crates/studio-vcam-ffi/**"
       - "apple/macOS/CameraExtension/**"
       - "scripts/ci/vcam-*"
       - "Cargo.toml"
@@ -114,3 +115,27 @@ jobs:
       - name: Create, read back and remove the camera
         shell: pwsh
         run: ./scripts/ci/vcam-windows.ps1
+
+  macos-extension:
+    name: macOS camera extension builds (unsigned) and the C reader works
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --locked -p studio-vcam-ffi --all-targets -- -D warnings
+      - run: cargo test --locked -p studio-vcam-ffi
+      - name: Build the extension
+        working-directory: apple/macOS/CameraExtension
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project SnapEyeCamera.xcodeproj -target SnapEyeCamera -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" build
+          test -d build/Release/SnapEyeCamera.systemextension
+          plutil -extract CMIOExtension.CMIOExtensionMachServiceName raw build/Release/SnapEyeCamera.systemextension/Contents/Info.plist

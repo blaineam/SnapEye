@@ -1,0 +1,43 @@
+# Builds the camera extension on its own (CI compiles it unsigned). Embedding it in the app and
+# activating it is described in README.md; the signed build is the app's job.
+name: SnapEyeCamera
+options:
+  bundleIdPrefix: com.wemiller
+  deploymentTarget: { macOS: "14.0" }
+configs: { Debug: debug, Release: release }
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  SnapEyeCamera:
+    type: system-extension
+    platform: macOS
+    sources:
+      - path: main.swift
+      - path: Provider.swift
+    info:
+      path: Info.plist
+    preBuildScripts:
+      - name: Build the Rust ring reader
+        basedOnDependencyAnalysis: false
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd "$SRCROOT/../../.."
+          cargo build --release --locked -p studio-vcam-ffi --target aarch64-apple-darwin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wemiller.snapeye.camera
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: SnapEyeCamera.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: SnapEyeCamera-Bridging-Header.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/../../../crates/studio-vcam-ffi/include"
+        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/../../../target/aarch64-apple-darwin/release"
+        OTHER_LDFLAGS: "-lstudio_vcam_ffi"
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"

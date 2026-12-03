@@ -5,6 +5,7 @@
 //! PipeWire/v4l2loopback feeder) reads them as the consumer. Everything here is platform neutral
 //! and testable without a camera.
 
+pub mod cable;
 pub mod capability;
 pub mod card;
 pub mod config;

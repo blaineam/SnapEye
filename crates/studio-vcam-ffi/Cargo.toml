@@ -1,0 +1,17 @@
+[package]
+name = "studio-vcam-ffi"
+description = "C interface to the SnapEye virtual camera ring reader, linked into the macOS camera extension"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+studio-vcam = { path = "../studio-vcam" }
+
+[lints]
+workspace = true

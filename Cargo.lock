@@ -5821,6 +5821,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-vcam-ffi"
+version = "0.1.0"
+dependencies = [
+ "studio-vcam",
+]
+
+[[package]]
 name = "studio-vcam-mf"
 version = "0.1.0"
 dependencies = [
