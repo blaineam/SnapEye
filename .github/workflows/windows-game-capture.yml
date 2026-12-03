@@ -1,0 +1,88 @@
+name: Windows game capture
+# The replay buffer, game mode (frame-time overhead against the test game) and recording one program's
+# sound, each on a real Windows desktop. Hosted runners have no GPU and no sound hardware: the game is
+# drawn in software and a virtual speaker and microphone are installed (see docs in design/TESTING.md).
+on:
+  push:
+    branches: [main, win-complete]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  replay:
+    name: replay buffer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Add a virtual speaker and microphone
+        run: ./scripts/ci/windows-virtual-audio.ps1
+      - name: Allow desktop apps to use the microphone
+        run: ./scripts/ci/windows-mic-access.ps1
+      - name: Keep, save and check
+        run: ./scripts/ci/windows-replay.ps1 -Dir "$PWD/target/debug" -OutDir shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: replay
+          path: shots
+          retention-days: 7
+
+  game-mode:
+    name: game mode overhead
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Game frame rate with and without recording
+        run: ./scripts/ci/windows-game-mode.ps1 -Dir "$PWD/target/debug" -OutDir shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: game-mode
+          path: shots
+          retention-days: 7
+
+  app-audio:
+    name: one program's sound
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Add a virtual speaker and microphone
+        run: ./scripts/ci/windows-virtual-audio.ps1
+      - name: Two programs play different tones; record each on its own
+        run: ./scripts/ci/windows-audio-app.ps1 -Dir "$PWD/target/debug" -OutDir shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-audio
+          path: shots
+          retention-days: 7

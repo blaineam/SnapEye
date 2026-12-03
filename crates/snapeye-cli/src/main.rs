@@ -34,6 +34,10 @@ enum Command {
     Shot(ShotArgs),
     /// Record the screen, a window or an area to an MP4 video.
     Record(RecordArgs),
+    /// Keep the last seconds of the screen in memory and save them to an MP4 on demand.
+    Replay(ReplayArgs),
+    /// List the programs whose sound can be recorded on its own (see `record --audio-app`).
+    AudioApps,
     /// List the webcams this computer has.
     Cameras,
     /// Show the on-screen picker and print what was chosen (drag a region, or Space then click a window).
@@ -105,7 +109,54 @@ struct RecordArgs {
     /// Use the software encoder even if a GPU encoder exists.
     #[arg(long)]
     software: bool,
+    /// Record only one program's sound instead of everything you hear: its name (like
+    /// `spotify`) or process id. See `snapeye audio-apps`.
+    #[arg(long, value_name = "NAME|PID", conflicts_with = "audio")]
+    audio_app: Option<String>,
+    /// Record the way that costs a running game the least: GPU encoder, one fixed frame rate,
+    /// no mouse pointer or webcam, one audio track, low priority. Prints what it measured.
+    #[arg(long)]
+    game_mode: bool,
     /// Where to write the video. Default: the Desktop.
+    #[arg(short, long)]
+    output: Option<PathBuf>,
+}
+
+#[derive(Args)]
+struct ReplayArgs {
+    /// Keep this many seconds.
+    #[arg(long, default_value_t = snapeye_core::replay::DEFAULT_SECONDS)]
+    keep: u32,
+    /// Run for this many seconds, save once at the end and quit. Default: keep running; press
+    /// Enter to save, `q` then Enter to quit.
+    #[arg(long = "for", value_name = "SECONDS", conflicts_with = "save_at")]
+    run_for: Option<f64>,
+    /// Save at these times (seconds after starting, like `8,14`), then quit after the last. The
+    /// files are numbered. Shows that recording carries on after a save.
+    #[arg(long, value_delimiter = ',', value_name = "SECONDS")]
+    save_at: Vec<f64>,
+    /// Keep one display by number (see `snapeye list`). Default: the main display.
+    #[arg(long)]
+    display: Option<u32>,
+    /// Frames per second.
+    #[arg(long, default_value_t = 60)]
+    fps: u32,
+    /// What to keep the sound of: everything you hear, your microphone, both, or nothing.
+    #[arg(long, value_enum)]
+    audio: Option<AudioKind>,
+    /// Keep only one program's sound: its name or process id.
+    #[arg(long, value_name = "NAME|PID", conflicts_with = "audio")]
+    audio_app: Option<String>,
+    /// Leave the mouse pointer out of the video.
+    #[arg(long)]
+    no_cursor: bool,
+    /// Use the software encoder even if a GPU encoder exists.
+    #[arg(long)]
+    software: bool,
+    /// Low-overhead set-up for running next to a game (see `record --game-mode`).
+    #[arg(long)]
+    game_mode: bool,
+    /// Where to write the video (or, when saving more than once, the folder). Default: the Desktop.
     #[arg(short, long)]
     output: Option<PathBuf>,
 }
@@ -213,6 +264,8 @@ fn main() -> ExitCode {
         Command::List => list(),
         Command::Shot(a) => shot(a),
         Command::Record(a) => record(a),
+        Command::Replay(a) => replay(a),
+        Command::AudioApps => audio_apps(),
         Command::Cameras => cameras(),
         Command::Pick(a) => pick(a),
         Command::Daemon => daemon(),
@@ -250,6 +303,8 @@ fn doctor() -> Res {
         ("system audio", c.system_audio),
         ("microphone", c.microphone),
         ("webcam", c.webcam),
+        ("replay buffer", c.replay),
+        ("one app's sound", c.app_audio),
         ("global hotkeys", c.global_hotkeys),
         ("VR headset", c.vr),
     ] {
@@ -580,10 +635,15 @@ fn record(a: RecordArgs) -> Res {
         fps: a.fps,
         show_cursor: !a.no_cursor,
         hardware_encode: !a.software,
-        system_audio: matches!(
-            a.audio.unwrap_or(AudioKind::System),
-            AudioKind::System | AudioKind::Both
-        ),
+        audio_app: a
+            .audio_app
+            .as_deref()
+            .and_then(snapeye_core::recording::AudioApp::parse),
+        system_audio: a.audio_app.is_none()
+            && matches!(
+                a.audio.unwrap_or(AudioKind::System),
+                AudioKind::System | AudioKind::Both
+            ),
         microphone: matches!(a.audio, Some(AudioKind::Mic | AudioKind::Both)),
         // Only an explicit --audio is strict about the device being there.
         audio_optional: a.audio.is_none(),
@@ -612,6 +672,20 @@ fn record(a: RecordArgs) -> Res {
             }),
         ..Default::default()
     };
+    let mut options = options;
+    if a.game_mode {
+        snapeye_core::game::apply(
+            &mut options,
+            &snapeye_core::game::GameModeSettings {
+                enabled: true,
+                fps: a.fps,
+            },
+        );
+        println!(
+            "game mode: GPU encoder first, {} fps, no pointer or webcam, low priority",
+            options.fps
+        );
+    }
     // Both eyes: one file each, started together; the first is stopped if the second won't start.
     let mut recordings = Vec::new();
     if eyes.len() > 1 {
@@ -654,9 +728,138 @@ fn record(a: RecordArgs) -> Res {
             let _ = std::io::stdin().read_line(&mut line);
         }
     }
+    // What the recording cost, measured before stopping so the stop itself is not counted.
+    let cost = shared.first().and_then(|s| {
+        s.lock()
+            .ok()
+            .and_then(|g| g.as_ref().and_then(|r| r.overhead()))
+    });
     for s in &shared {
         finish_shared(s);
     }
+    if let Some(o) = cost {
+        println!("overhead: {}", o.line());
+    }
+    Ok(())
+}
+
+fn audio_apps() -> Res {
+    let backend = snapeye_platform::default_backend();
+    let apps = backend.audio_apps();
+    if apps.is_empty() {
+        println!("no programs found (or this system can't record one program's sound)");
+    }
+    for a in apps {
+        println!(
+            "  {:<8}{:<28}{}",
+            a.pid,
+            a.name,
+            if a.playing { "playing" } else { "" }
+        );
+    }
+    Ok(())
+}
+
+fn replay(a: ReplayArgs) -> Res {
+    use snapeye_core::recording::{AudioApp, RecordOptions};
+    let mut backend = snapeye_platform::default_backend();
+    let mut options = RecordOptions {
+        fps: a.fps,
+        show_cursor: !a.no_cursor,
+        hardware_encode: !a.software,
+        audio_app: a.audio_app.as_deref().and_then(AudioApp::parse),
+        system_audio: a.audio_app.is_none()
+            && matches!(
+                a.audio.unwrap_or(AudioKind::System),
+                AudioKind::System | AudioKind::Both
+            ),
+        microphone: matches!(a.audio, Some(AudioKind::Mic | AudioKind::Both)),
+        audio_optional: a.audio.is_none() && a.audio_app.is_none(),
+        ..Default::default()
+    };
+    if a.game_mode {
+        snapeye_core::game::apply(
+            &mut options,
+            &snapeye_core::game::GameModeSettings {
+                enabled: true,
+                fps: a.fps,
+            },
+        );
+    }
+    let target = CaptureTarget::Screen { monitor: a.display };
+    let buffer = backend.start_replay(&target, &options, a.keep)?;
+    println!("replay buffer running: keeping the last {} seconds", a.keep);
+    let save = |to: Option<&PathBuf>, number: Option<usize>| -> Res {
+        let path = match to {
+            Some(p) if p.extension().is_some() => match number {
+                // Several saves in one run: name-1.mp4, name-2.mp4
+                Some(i) => {
+                    let stem = p
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    p.with_file_name(format!("{stem}-{i}.mp4"))
+                }
+                None => p.clone(),
+            },
+            Some(dir) => {
+                let s = Settings {
+                    folder: Some(dir.clone()),
+                    destination: Destination::Folder,
+                    ..Settings::default()
+                };
+                snapeye_output::new_file_path(&s, "mp4")?
+            }
+            None => snapeye_output::new_file_path(&Settings::default(), "mp4")?,
+        };
+        let s = buffer.save(&path, None)?;
+        println!(
+            "replay: {:.1}s, {}x{} at {} fps, {} pieces, audio {}",
+            s.duration.as_secs_f64(),
+            s.width,
+            s.height,
+            s.fps,
+            s.segments,
+            if s.audio_tracks.is_empty() {
+                "none".to_owned()
+            } else {
+                s.audio_tracks.join(", ")
+            }
+        );
+        for w in &s.warnings {
+            eprintln!("snapeye: {w}");
+        }
+        println!("saved {}", s.path.display());
+        Ok(())
+    };
+    let times: Vec<f64> = if a.save_at.is_empty() {
+        a.run_for.into_iter().collect()
+    } else {
+        a.save_at.clone()
+    };
+    if !times.is_empty() {
+        let started = std::time::Instant::now();
+        for (i, t) in times.iter().enumerate() {
+            let due = std::time::Duration::from_secs_f64(t.max(0.0));
+            std::thread::sleep(due.saturating_sub(started.elapsed()));
+            println!("buffered {:.1}s", buffer.buffered().as_secs_f64());
+            save(a.output.as_ref(), (times.len() > 1).then_some(i + 1))?;
+        }
+    } else {
+        {
+            println!("press Enter to save the replay, q then Enter to quit");
+            loop {
+                let mut line = String::new();
+                if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 || line.trim() == "q" {
+                    break;
+                }
+                if let Err(e) = save(a.output.as_ref(), None) {
+                    eprintln!("snapeye: {e}");
+                }
+            }
+        }
+    }
+    buffer.stop();
     Ok(())
 }
 

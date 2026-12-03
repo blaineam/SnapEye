@@ -1,6 +1,7 @@
 //! Windows backend: Windows.Graphics.Capture for pixels, Win32 for the list of
 //! displays and windows, `RegisterHotKey` for global shortcuts.
 
+mod apps;
 mod audio;
 mod camera;
 mod capture;
@@ -9,6 +10,7 @@ pub mod interrupt;
 mod monitors;
 mod overlay;
 mod record;
+mod replay;
 pub mod trim;
 mod vr;
 mod windows_list;
@@ -148,6 +150,8 @@ impl CaptureBackend for WindowsBackend {
             region: true,
             hdr: true,
             video: true,
+            replay: true,
+            app_audio: true,
             global_hotkeys: true,
             vr: true,
             notes: vec!["video, audio and webcam are not implemented yet".into()],
@@ -252,8 +256,25 @@ impl CaptureBackend for WindowsBackend {
         record::start(target, path, options, self.hdr)
     }
 
+    fn start_replay(
+        &mut self,
+        target: &CaptureTarget,
+        options: &snapeye_core::recording::RecordOptions,
+        seconds: u32,
+    ) -> Result<Box<dyn snapeye_core::replay::ReplayBuffer>> {
+        {
+            let session = capture::Session::new()?;
+            self.check_exclusive(&session, Some(target))?;
+        }
+        replay::start(target, options, seconds, self.hdr)
+    }
+
     fn cameras(&self) -> Vec<snapeye_core::camera::CameraInfo> {
         camera::list()
+    }
+
+    fn audio_apps(&self) -> Vec<snapeye_core::recording::AudioAppInfo> {
+        apps::list()
     }
 
     fn set_hdr_handling(&mut self, handling: HdrHandling) {

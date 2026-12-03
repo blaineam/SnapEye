@@ -204,6 +204,30 @@ impl PcmTrack {
     }
 }
 
+/// Add two blocks of 16-bit stereo PCM sample by sample, clipping instead of wrapping. Used when
+/// two sound tracks have to share one because the file format only takes one.
+pub fn mix_pcm16(a: &[u8], b: &[u8]) -> Vec<u8> {
+    let n = a.len().max(b.len()) & !1;
+    let sample = |x: &[u8], i: usize| {
+        x.get(i..i + 2)
+            .map_or(0i32, |p| i32::from(i16::from_le_bytes([p[0], p[1]])))
+    };
+    (0..n)
+        .step_by(2)
+        .flat_map(|i| {
+            let v = (sample(a, i) + sample(b, i)).clamp(-32768, 32767) as i16;
+            v.to_le_bytes()
+        })
+        .collect()
+}
+
+impl PcmTrack {
+    /// Where the sound held ends, in ticks.
+    pub fn end_ticks(&self) -> i64 {
+        self.end_frame() * TICKS_PER_SECOND / i64::from(RATE)
+    }
+}
+
 /// What a finished save looks like.
 #[derive(Debug, Clone)]
 pub struct ReplaySummary {
@@ -367,6 +391,29 @@ mod tests {
             5
         );
         assert!(s[2 * 48_000 * FRAME_BYTES..].iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn two_tracks_mix_without_wrapping() {
+        let v = |x: i16| x.to_le_bytes().to_vec();
+        let m = mix_pcm16(&v(30_000), &v(30_000));
+        assert_eq!(i16::from_le_bytes([m[0], m[1]]), 32767);
+        let m = mix_pcm16(&[v(-30_000), v(1)].concat(), &v(-30_000));
+        assert_eq!(i16::from_le_bytes([m[0], m[1]]), -32768);
+        assert_eq!(
+            i16::from_le_bytes([m[2], m[3]]),
+            1,
+            "the shorter block counts as silence"
+        );
+        assert_eq!(m.len(), 4);
+    }
+
+    #[test]
+    fn a_track_knows_how_far_it_reaches() {
+        let mut t = PcmTrack::default();
+        assert_eq!(t.end_ticks(), 0);
+        t.push(S, &pcm(48_000, 1));
+        assert_eq!(t.end_ticks(), 2 * S);
     }
 
     #[test]

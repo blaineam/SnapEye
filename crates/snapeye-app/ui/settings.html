@@ -37,6 +37,7 @@
     <div class="row"><span>Capture an area</span><input class="key" type="text" readonly data-hk="region" aria-label="Shortcut for capturing an area"></div>
     <div class="row"><span>Open the toolbar<small>Screen, window, area, record, and options</small></span><input class="key" type="text" readonly data-hk="window" aria-label="Shortcut for the toolbar"></div>
     <div class="row"><span>Start or stop recording</span><input class="key" type="text" readonly data-hk="record" aria-label="Shortcut for recording"></div>
+    <div class="row"><span>Save the replay<small>The last seconds, when the replay buffer is on</small></span><input class="key" type="text" readonly data-hk="replay" aria-label="Shortcut for saving the replay"></div>
     <div class="row"><small>Click a box, then press the keys you want. Use Ctrl, Alt or Win with a key, or a function key.</small><button class="btn" id="reset-hk">Reset</button></div>
   </section>
 
@@ -57,6 +58,15 @@
     <div class="row"><span>Record the microphone</span><label class="switch"><input type="checkbox" id="mic"><i></i></label></div>
     <div class="row"><span>Keep sound on separate tracks<small>For editing later. Otherwise they are mixed.</small></span><label class="switch"><input type="checkbox" id="tracks"><i></i></label></div>
     <div class="row"><span>Use the graphics card to encode<small>Faster and lighter on the processor, when available</small></span><label class="switch"><input type="checkbox" id="hw"><i></i></label></div>
+    <div class="row"><span>Record the sound of one program<small>Instead of everything you hear. The list shows programs playing sound now.</small></span><span><select id="app"></select> <button class="btn" id="app-refresh" type="button">Refresh</button></span></div>
+  </section>
+
+  <h2>Games</h2>
+  <section>
+    <div class="row"><span>Game mode<small>Costs a running game the least: graphics card encoding, one steady frame rate, no pointer or webcam, one sound track, low priority</small></span><label class="switch"><input type="checkbox" id="game"><i></i></label></div>
+    <div class="row"><span>Game mode frame rate</span><select id="gamefps"><option value="30">30</option><option value="60">60</option><option value="90">90</option><option value="120">120</option></select></div>
+    <div class="row"><span>Replay buffer<small>Keeps the last seconds of the screen in memory so you can save them after something happens. Uses memory, not disk.</small></span><label class="switch"><input type="checkbox" id="replay"><i></i></label></div>
+    <div class="row"><span>Replay length</span><select id="replaysecs"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></div>
   </section>
 
   <h2>Webcam</h2>
@@ -90,7 +100,7 @@
 <script src="app.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  const DEFAULT_KEYS = { screen: "Ctrl+Shift+3", region: "Ctrl+Shift+4", window: "Ctrl+Shift+5", record: "Ctrl+Shift+6" };
+  const DEFAULT_KEYS = { screen: "Ctrl+Shift+3", region: "Ctrl+Shift+4", window: "Ctrl+Shift+5", record: "Ctrl+Shift+6", replay: "Ctrl+Shift+7" };
   let S, info;
   const say = (m, err) => { const s = $("status"); s.textContent = m; s.className = err ? "err" : ""; };
   function mark(seg, v) { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
@@ -130,7 +140,20 @@
     $("cam").checked = s.video.webcam.overlay; $("corner").value = s.video.webcam.corner; $("size").value = Math.round(s.video.webcam.size_fraction * 100);
     $("camfile").checked = s.video.webcam.save_separate_full_res;
     $("login").checked = s.start_at_login; $("remote").checked = s.remote.enabled;
+    $("game").checked = s.video.game_mode.enabled; $("gamefps").value = String(s.video.game_mode.fps);
+    $("replay").checked = s.replay.enabled; $("replaysecs").value = String(s.replay.seconds);
   }
+  // The programs whose sound can be recorded alone; the one saved in settings stays listed even if it is not running.
+  async function fillApps() {
+    const sel = $("app"), want = S.video.audio.app || "";
+    let apps = []; try { apps = await invoke("list_audio_apps"); } catch (e) {}
+    sel.replaceChildren(new Option("Everything (all sound)", ""));
+    const names = new Set();
+    apps.forEach((a) => { if (!names.has(a.name)) { names.add(a.name); sel.appendChild(new Option(a.name + (a.playing ? " (playing)" : ""), a.name)); } });
+    if (want && !names.has(want)) sel.appendChild(new Option(want + " (not running)", want));
+    sel.value = want;
+  }
+  $("app-refresh").addEventListener("click", fillApps);
   function collect() {
     const s = JSON.parse(JSON.stringify(S));
     document.querySelectorAll("input[data-hk]").forEach((i) => (s.hotkeys[i.dataset.hk] = i.value));
@@ -140,6 +163,9 @@
     s.video.audio.microphone = $("mic").checked; s.video.audio.separate_tracks = $("tracks").checked; s.video.hardware_encode = $("hw").checked;
     s.video.webcam.overlay = $("cam").checked; s.video.webcam.corner = $("corner").value; s.video.webcam.size_fraction = Number($("size").value) / 100;
     s.video.webcam.save_separate_full_res = $("camfile").checked; s.start_at_login = $("login").checked; s.remote.enabled = $("remote").checked;
+    s.video.audio.app = $("app").value || null;
+    s.video.game_mode.enabled = $("game").checked; s.video.game_mode.fps = Number($("gamefps").value);
+    s.replay.enabled = $("replay").checked; s.replay.seconds = Number($("replaysecs").value);
     return s;
   }
   $("save").addEventListener("click", async () => {
@@ -163,7 +189,7 @@
   $("remote-copy").addEventListener("click", () => { $("remote-url").select(); navigator.clipboard && navigator.clipboard.writeText($("remote-url").value).catch(() => {}); say("Link copied."); });
   $("remote-new").addEventListener("click", async () => { await invoke("new_remote_token"); await showRemote(); say("New code made. Phones paired before can no longer connect."); });
   (async () => {
-    info = await invoke("get_state"); S = info.settings; fill();
+    info = await invoke("get_state"); S = info.settings; fill(); fillApps();
     $("ver").textContent = "Version " + info.version;
     $("w-key").textContent = S.hotkeys.window;
     if (new URLSearchParams(location.search).has("welcome") || !info.installed) { /* first-run text is shown below */ }

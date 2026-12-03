@@ -13,16 +13,31 @@ use std::{
     thread::JoinHandle,
     time::Duration,
 };
-use windows::Win32::{
-    Media::Audio::{
-        eCapture, eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDeviceEnumerator,
-        MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_LOOPBACK,
-        AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX,
-    },
-    System::{
-        Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED},
-        Performance::{QueryPerformanceCounter, QueryPerformanceFrequency},
+use windows::{
+    core::{implement, Interface, Ref, HRESULT},
+    Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        Media::Audio::{
+            eCapture, eConsole, eRender, ActivateAudioInterfaceAsync,
+            IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
+            IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient,
+            IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
+            AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+            AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK,
+            AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, AUDIOCLIENT_ACTIVATION_PARAMS,
+            AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
+            PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
+            VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVEFORMATEX,
+        },
+        System::{
+            Com::{
+                CoCreateInstance, CoInitializeEx, CoTaskMemFree, StructuredStorage::PROPVARIANT,
+                CLSCTX_ALL, COINIT_MULTITHREADED,
+            },
+            Performance::{QueryPerformanceCounter, QueryPerformanceFrequency},
+            Threading::CreateEventW,
+            Variant::VT_BLOB,
+        },
     },
 };
 
@@ -48,6 +63,8 @@ fn be(e: windows::core::Error) -> Error {
 pub enum Kind {
     System,
     Microphone,
+    /// One application's sound (see `Source::open_app`).
+    App,
 }
 
 impl Kind {
@@ -55,6 +72,7 @@ impl Kind {
         match self {
             Kind::System => "system",
             Kind::Microphone => "microphone",
+            Kind::App => "application",
         }
     }
 }
@@ -66,9 +84,95 @@ pub struct Source {
     capture: IAudioCaptureClient,
     converter: Option<Converter>,
     timeline: Timeline,
+    /// The device hands out 16-bit samples instead of 32-bit float (only the one-app source).
+    int16: bool,
+    /// Event the one-app source must be given before it can start; closed when the source ends.
+    event: Option<HANDLE>,
 }
 // SAFETY: created and used only in multithreaded-apartment threads, one at a time.
 unsafe impl Send for Source {}
+
+impl Drop for Source {
+    fn drop(&mut self) {
+        if let Some(h) = self.event.take() {
+            // SAFETY: the handle was created by `open_app` and is closed only here.
+            unsafe {
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+}
+
+/// Told when Windows has finished setting up an audio interface.
+#[implement(IActivateAudioInterfaceCompletionHandler)]
+struct Activated(std::sync::mpsc::Sender<()>);
+
+impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
+    fn ActivateCompleted(
+        &self,
+        _operation: Ref<'_, IActivateAudioInterfaceAsyncOperation>,
+    ) -> windows::core::Result<()> {
+        let _ = self.0.send(());
+        Ok(())
+    }
+}
+
+/// How the one-app stream is asked for.
+struct AppFormat {
+    int16: bool,
+    flags: u32,
+}
+
+/// Ask Windows for a stream of one application's sound (and its child processes').
+fn activate_app_client(pid: u32) -> Result<IAudioClient> {
+    // SAFETY: COM calls with valid arguments; `params` outlives the call that reads the blob.
+    unsafe {
+        let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
+            ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+            ..Default::default()
+        };
+        params.Anonymous.ProcessLoopbackParams = AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
+            TargetProcessId: pid,
+            ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
+        };
+        let mut pv = PROPVARIANT::default();
+        {
+            let inner = &mut *pv.Anonymous.Anonymous;
+            inner.vt = VT_BLOB;
+            inner.Anonymous.blob.cbSize =
+                std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32;
+            inner.Anonymous.blob.pBlobData =
+                (&mut params as *mut AUDIOCLIENT_ACTIVATION_PARAMS).cast();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let handler: IActivateAudioInterfaceCompletionHandler = Activated(tx).into();
+        let op = ActivateAudioInterfaceAsync(
+            VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
+            &IAudioClient::IID,
+            Some(&pv),
+            &handler,
+        )
+        .map_err(|e| {
+            Error::Backend(format!(
+                "recording one application's sound needs Windows 10 version 2004 or newer ({e})"
+            ))
+        })?;
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| {
+            Error::Backend("Windows did not answer the request for that application's sound".into())
+        })?;
+        let (mut hr, mut unknown) = (HRESULT(0), None);
+        op.GetActivateResult(&mut hr, &mut unknown).map_err(be)?;
+        hr.ok().map_err(|e| {
+            Error::Backend(format!(
+                "Windows would not give that application's sound (is it still running?): {e}"
+            ))
+        })?;
+        unknown
+            .ok_or_else(|| Error::Backend("no audio interface came back".into()))?
+            .cast::<IAudioClient>()
+            .map_err(be)
+    }
+}
 
 /// 100 ns ticks of the performance counter, the clock WASAPI timestamps use.
 pub fn now_100ns() -> i64 {
@@ -94,6 +198,11 @@ impl Source {
             let (flow, what) = match kind {
                 Kind::System => (eRender, "no audio output device to record from"),
                 Kind::Microphone => (eCapture, "no microphone found"),
+                Kind::App => {
+                    return Err(Error::Backend(
+                        "one application's sound is opened with open_app".into(),
+                    ))
+                }
             };
             let device = enumerator
                 .GetDefaultAudioEndpoint(flow, eConsole)
@@ -148,6 +257,8 @@ impl Source {
                     capture,
                     converter,
                     timeline: Timeline::new(),
+                    int16: false,
+                    event: None,
                 });
             }
             let capture: IAudioCaptureClient = client.GetService().map_err(be)?;
@@ -156,8 +267,115 @@ impl Source {
                 capture,
                 converter,
                 timeline: Timeline::new(),
+                int16: false,
+                event: None,
             })
         }
+    }
+
+    /// One application's sound (and that of the programs it started), whatever device it plays
+    /// on: Windows' process loopback. `pid` is the application's process id.
+    pub fn open_app(pid: u32) -> Result<Source> {
+        let float = WAVEFORMATEX {
+            wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
+            nChannels: CHANNELS as u16,
+            nSamplesPerSec: RATE,
+            nAvgBytesPerSec: RATE * 8,
+            nBlockAlign: 8,
+            wBitsPerSample: 32,
+            cbSize: 0,
+        };
+        let pcm16 = WAVEFORMATEX {
+            wFormatTag: 1,
+            nChannels: CHANNELS as u16,
+            nSamplesPerSec: RATE,
+            nAvgBytesPerSec: RATE * 4,
+            nBlockAlign: 4,
+            wBitsPerSample: 16,
+            cbSize: 0,
+        };
+        let base = AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+        let convert = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        // What the one-app stream accepts varies, and a failed attempt spoils the client, so each
+        // try starts from a fresh one.
+        let attempts = [
+            (
+                AppFormat {
+                    int16: false,
+                    flags: base,
+                },
+                float,
+            ),
+            (
+                AppFormat {
+                    int16: false,
+                    flags: base | convert,
+                },
+                float,
+            ),
+            (
+                AppFormat {
+                    int16: true,
+                    flags: base,
+                },
+                pcm16,
+            ),
+            (
+                AppFormat {
+                    int16: true,
+                    flags: base | convert,
+                },
+                pcm16,
+            ),
+        ];
+        let mut last = None;
+        // SAFETY: COM calls with valid arguments; every out-pointer is checked.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            for (fmt, wave) in attempts {
+                let client = activate_app_client(pid)?;
+                if let Err(e) = client.Initialize(
+                    AUDCLNT_SHAREMODE_SHARED,
+                    fmt.flags,
+                    1_000_000,
+                    0,
+                    &wave,
+                    None,
+                ) {
+                    last = Some(e);
+                    continue;
+                }
+                let event = CreateEventW(None, false, false, None).map_err(be)?;
+                let capture = client.GetService::<IAudioCaptureClient>();
+                let (capture, set) = match capture {
+                    Ok(c) => (c, client.SetEventHandle(event)),
+                    Err(e) => {
+                        let _ = CloseHandle(event);
+                        return Err(be(e));
+                    }
+                };
+                if let Err(e) = set {
+                    let _ = CloseHandle(event);
+                    return Err(be(e));
+                }
+                return Ok(Source {
+                    client,
+                    capture,
+                    converter: None,
+                    timeline: Timeline::new(),
+                    int16: fmt.int16,
+                    event: Some(event),
+                });
+            }
+        }
+        Err(last.map_or_else(
+            || Error::Backend("could not start recording that application's sound".into()),
+            |e| {
+                Error::Backend(format!(
+                    "that application's sound could not be recorded: {e}"
+                ))
+            },
+        ))
     }
 
     pub fn start(&self) -> Result<()> {
@@ -192,6 +410,11 @@ impl Source {
                 };
                 let mut samples: Vec<f32> = if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 {
                     vec![0.0; frames as usize * if channels == 0 { 2 } else { channels }]
+                } else if self.int16 {
+                    std::slice::from_raw_parts(data as *const i16, frames as usize * CHANNELS)
+                        .iter()
+                        .map(|v| f32::from(*v) / 32768.0)
+                        .collect()
                 } else if channels > 0 {
                     std::slice::from_raw_parts(data as *const f32, frames as usize * CHANNELS)
                         .to_vec()
@@ -204,7 +427,9 @@ impl Source {
                 if let Some(c) = self.converter.as_mut() {
                     samples = c.convert(&samples);
                 }
-                let pos = (qpc as i64 - start_100ns) * i64::from(RATE) / 10_000_000;
+                // Some streams give no timestamp; the packet is then as new as this moment.
+                let qpc = if qpc == 0 { now_100ns() } else { qpc as i64 };
+                let pos = (qpc - start_100ns) * i64::from(RATE) / 10_000_000;
                 self.timeline.push(pos, &samples);
             }
         }

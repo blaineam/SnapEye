@@ -28,6 +28,8 @@ x11rb = { version = "0.13", features = ["randr", "xtest"] }
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
+# The `implement` macro names this crate directly; same version the `windows` crate uses.
+windows-core = "0.101"
 windows = { version = "0.101", features = [
     "Foundation",
     "Graphics_Capture",
@@ -42,8 +44,10 @@ windows = { version = "0.101", features = [
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Console",
     "Win32_Media_Audio",
     "Win32_Media_MediaFoundation",

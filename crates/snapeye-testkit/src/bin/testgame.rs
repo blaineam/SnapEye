@@ -10,6 +10,10 @@
 //! --animate draws a dark screen with a white bar sweeping left to right at 300 px/s instead
 //! of the patches, so video recordings can be checked for motion and timing.
 //!
+//! --uncapped draws as fast as it can instead of waiting for the screen, so how many frames it
+//! manages shows what else running on the machine costs it. --frame-log FILE writes how long the
+//! frames took (after --warmup SECONDS) when the game ends, as one line of `key=value`.
+//!
 //! borderless        a screen-sized window, flip-model swap chain (what most modern games use)
 //! exclusive         flip-model swap chain, then SetFullscreenState(true)
 //! exclusive-legacy  bit-blit swap chain, then SetFullscreenState(true): classic exclusive
@@ -100,6 +104,11 @@ mod win {
         let mut armed_at: Option<Instant> = None;
         let mut tone_started = false;
         let seconds: u64 = arg("--seconds").and_then(|s| s.parse().ok()).unwrap_or(60);
+        let uncapped = std::env::args().any(|a| a == "--uncapped");
+        let frame_log = arg("--frame-log").map(std::path::PathBuf::from);
+        let warmup: f64 = arg("--warmup").and_then(|s| s.parse().ok()).unwrap_or(2.0);
+        let mut frame_times_ms: Vec<f64> = Vec::new();
+        let mut last_frame = Instant::now();
 
         // SAFETY: the whole body is Win32/D3D calls on this thread with objects we own.
         unsafe {
@@ -278,7 +287,12 @@ mod win {
                         ctx1.ClearView(&rtv, &[*v, *v, *v, 1.0], Some(&[patch_rect(i as i32)]));
                     }
                 }
-                let _ = swap.Present(1, Default::default());
+                let _ = swap.Present(u32::from(!uncapped), Default::default());
+                let frame_took = last_frame.elapsed();
+                last_frame = Instant::now();
+                if start.elapsed().as_secs_f64() > warmup {
+                    frame_times_ms.push(frame_took.as_secs_f64() * 1000.0);
+                }
                 if !announced {
                     announced = true;
                     println!(
@@ -289,6 +303,22 @@ mod win {
             }
             if mode == "exclusive" || legacy {
                 let _ = swap.SetFullscreenState(false, None);
+            }
+            if let Some(path) = &frame_log {
+                let line = match snapeye_core::game::Pacing::from_frame_times_ms(&frame_times_ms) {
+                    Some(p) => format!(
+                        "frames={} fps={:.2} mean_ms={:.3} p95_ms={:.3} p99_ms={:.3} max_ms={:.3}",
+                        p.frames,
+                        1000.0 / p.mean_ms,
+                        p.mean_ms,
+                        p.p95_ms,
+                        p.p99_ms,
+                        p.max_ms
+                    ),
+                    None => "frames=0".to_owned(),
+                };
+                println!("pacing {line}");
+                let _ = std::fs::write(path, line);
             }
         }
     }

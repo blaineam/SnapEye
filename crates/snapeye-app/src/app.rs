@@ -7,8 +7,10 @@ use serde::Serialize;
 use snapeye_core::{
     camera::{CameraChoice, WebcamOptions},
     frame_ops::compose,
+    game,
     hotkey::Hotkey,
-    recording::{RecordOptions, Recording},
+    recording::{AudioApp, RecordOptions, Recording},
+    replay::ReplayBuffer,
     settings::{Destination, ImageFormat, Settings},
     vr::{Eye, VrStatus},
     CaptureTarget, Frame, PickMode, Picked,
@@ -92,6 +94,9 @@ pub struct AppState {
     record_item: Mutex<Option<MenuItem<Wry>>>,
     /// The headset's name while SteamVR is running and can be captured; `None` otherwise.
     vr_ready: Mutex<Option<String>>,
+    /// The replay buffer while it is running, and the tray item that turns it on and off.
+    replay: Mutex<Option<Box<dyn ReplayBuffer>>>,
+    replay_item: Mutex<Option<MenuItem<Wry>>>,
     /// The phone remote while it is switched on, and why it could not start if it could not.
     remote: Mutex<Option<snapeye_remote::Remote>>,
     remote_error: Mutex<Option<String>>,
@@ -209,6 +214,8 @@ pub fn run() {
             busy: AtomicBool::new(false),
             record_item: Mutex::new(None),
             vr_ready: Mutex::new(None),
+            replay: Mutex::new(None),
+            replay_item: Mutex::new(None),
             remote: Mutex::new(None),
             remote_error: Mutex::new(None),
         })
@@ -231,6 +238,7 @@ pub fn run() {
             crate::edit::trim_open_last,
             reveal,
             list_cameras,
+            list_audio_apps,
             get_remote,
             new_remote_token,
         ])
@@ -241,6 +249,7 @@ pub fn run() {
             start_hotkeys(app.handle().clone());
             watch_vr(app.handle().clone());
             apply_remote(app.handle());
+            apply_replay(app.handle());
             let opened = crate::edit::handle_args(app.handle(), &args);
             if show_settings && !opened {
                 log_line("setup: opening settings");
@@ -300,6 +309,19 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
         )?));
         entries.push(Box::new(PredefinedMenuItem::separator(app)?));
     }
+    entries.push(Box::new(item(
+        "replay_save",
+        "Save the last seconds (replay)",
+    )?));
+    let replay_toggle = item(
+        "replay_toggle",
+        if state(app).replay.try_lock().is_ok_and(|g| g.is_some()) {
+            "Turn off the replay buffer"
+        } else {
+            "Turn on the replay buffer"
+        },
+    )?;
+    entries.push(Box::new(replay_toggle.clone()));
     entries.push(Box::new(item("toolbar", "Show toolbar")?));
     entries.push(Box::new(item("markup", "Mark up last screenshot")?));
     entries.push(Box::new(item("trim", "Trim last recording")?));
@@ -309,6 +331,7 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
     let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = entries.iter().map(|b| b.as_ref()).collect();
     let menu = Menu::with_items(app, &refs)?;
     *state(app).record_item.lock().unwrap() = Some(record);
+    *state(app).replay_item.lock().unwrap() = Some(replay_toggle);
     Ok(menu)
 }
 
@@ -398,6 +421,14 @@ fn handle_action(app: &AppHandle, name: &str) {
             let app = app.clone();
             std::thread::spawn(move || toggle_record_target(&app, CaptureTarget::VrEye { eye }));
         }
+        "replay_save" => {
+            let app = app.clone();
+            std::thread::spawn(move || save_replay(&app));
+        }
+        "replay_toggle" => {
+            let app = app.clone();
+            std::thread::spawn(move || toggle_replay(&app));
+        }
         "toolbar" => open_toolbar(app),
         "markup" => crate::edit::open_markup_last(app),
         "trim" => crate::edit::open_trim_last(app),
@@ -405,6 +436,7 @@ fn handle_action(app: &AppHandle, name: &str) {
         "quit" => {
             let app = app.clone();
             std::thread::spawn(move || {
+                stop_replay(&app);
                 finish_recording(&app);
                 app.exit(0);
             });
@@ -581,11 +613,14 @@ fn record_options(settings: &Settings, with_webcam: bool, path: &Path) -> Record
             path.with_file_name(format!("{stem}-webcam.mp4"))
         }),
     });
-    RecordOptions {
+    let audio_app = v.audio.app.as_deref().and_then(AudioApp::parse);
+    let mut options = RecordOptions {
         fps: v.fps,
         show_cursor: v.show_cursor,
         hardware_encode: v.hardware_encode,
-        system_audio: v.audio.system_audio,
+        // One program's sound takes the place of everything the computer plays.
+        system_audio: v.audio.system_audio && audio_app.is_none(),
+        audio_app,
         microphone: v.audio.microphone,
         separate_tracks: v.audio.separate_tracks,
         // Sound and camera are on by default in settings, not asked for by name each time: a
@@ -593,6 +628,108 @@ fn record_options(settings: &Settings, with_webcam: bool, path: &Path) -> Record
         audio_optional: true,
         webcam,
         ..Default::default()
+    };
+    if v.game_mode.enabled {
+        game::apply(&mut options, &v.game_mode);
+    }
+    options
+}
+
+// ---------------------------------------------------------------- replay buffer
+
+/// Start or stop the buffer to match the settings (on at start-up if it was left on).
+fn apply_replay(app: &AppHandle) {
+    let settings = state(app).settings.lock().unwrap().clone();
+    stop_replay(app);
+    if settings.replay.enabled {
+        start_replay(app);
+    }
+}
+
+fn set_replay_item(app: &AppHandle, on: bool) {
+    if let Some(item) = state(app).replay_item.lock().unwrap().as_ref() {
+        let _ = item.set_text(if on {
+            "Turn off the replay buffer"
+        } else {
+            "Turn on the replay buffer"
+        });
+    }
+}
+
+fn start_replay(app: &AppHandle) {
+    if state(app).replay.lock().unwrap().is_some() {
+        return;
+    }
+    let settings = state(app).settings.lock().unwrap().clone();
+    let options = record_options(&settings, false, Path::new(""));
+    let mut backend = snapeye_platform::default_backend();
+    match backend.start_replay(
+        &CaptureTarget::Screen { monitor: None },
+        &options,
+        settings.replay.seconds,
+    ) {
+        Ok(buffer) => {
+            *state(app).replay.lock().unwrap() = Some(buffer);
+            set_replay_item(app, true);
+        }
+        Err(e) => toast(
+            app,
+            error_toast("Couldn't start the replay buffer", e.to_string()),
+        ),
+    }
+}
+
+fn stop_replay(app: &AppHandle) {
+    let buffer = state(app).replay.lock().unwrap().take();
+    if let Some(b) = buffer {
+        b.stop();
+    }
+    set_replay_item(app, false);
+}
+
+/// The tray item turns the buffer on or off, and remembers it.
+fn toggle_replay(app: &AppHandle) {
+    let on = state(app).replay.lock().unwrap().is_some();
+    let mut settings = state(app).settings.lock().unwrap().clone();
+    settings.replay.enabled = !on;
+    if let Err(e) = snapeye_output::save_settings(&settings) {
+        log_line(&format!("could not save the replay setting: {e}"));
+    }
+    *state(app).settings.lock().unwrap() = settings;
+    apply_replay(app);
+}
+
+/// Write the last seconds to a file. Says so (with the reason) when the buffer is off.
+fn save_replay(app: &AppHandle) {
+    let settings = state(app).settings.lock().unwrap().clone();
+    let path = match snapeye_output::new_file_path(&settings, "mp4") {
+        Ok(p) => p,
+        Err(e) => return toast(app, error_toast("Couldn't save the replay", e.to_string())),
+    };
+    let result = match state(app).replay.lock().unwrap().as_ref() {
+        Some(buffer) => buffer.save(&path, None).map_err(|e| e.to_string()),
+        None => {
+            Err("The replay buffer is off. Turn it on from the tray menu or in Settings.".into())
+        }
+    };
+    match result {
+        Ok(s) => {
+            let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
+            if !s.audio_tracks.is_empty() {
+                detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
+            }
+            toast(
+                app,
+                Toast {
+                    kind: "video".into(),
+                    title: "Replay saved".into(),
+                    detail,
+                    path: Some(s.path.display().to_string()),
+                    data_url: None,
+                },
+            );
+        }
+        Err(e) => toast(app, error_toast("Couldn't save the replay", e)),
     }
 }
 
@@ -711,6 +848,7 @@ fn bindings(settings: &Settings) -> Vec<(u32, Hotkey)> {
         (2, hk.region.clone()),
         (3, hk.window.clone()),
         (4, hk.record.clone()),
+        (5, hk.replay.clone()),
     ]
 }
 
@@ -739,6 +877,7 @@ fn start_hotkeys(app: AppHandle) {
                     HotkeyWait::Pressed(2) => handle_action(&app, "area"),
                     HotkeyWait::Pressed(3) => handle_action(&app, "toolbar"),
                     HotkeyWait::Pressed(4) => handle_action(&app, "record"),
+                    HotkeyWait::Pressed(5) => handle_action(&app, "replay_save"),
                     HotkeyWait::Pressed(_) | HotkeyWait::Timeout => {}
                     HotkeyWait::Closed => listener = None,
                 },
@@ -857,6 +996,7 @@ fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::V
         "settings": settings,
         "version": env!("CARGO_PKG_VERSION"),
         "recording": state.recording.lock().unwrap().is_some(),
+        "replay": state.replay.try_lock().map(|g| g.is_some()).unwrap_or(true),
         "vr": { "ready": state.vr_ready.lock().unwrap().is_some(), "headset": state.vr_ready.lock().unwrap().clone() },
         "login": install::login_start_enabled(),
         "installed": std::env::current_exe().map(|p| p.starts_with(install::install_dir())).unwrap_or(false),
@@ -873,9 +1013,14 @@ fn save_settings(app: AppHandle, mut settings: Settings) -> Result<(), String> {
     snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
     let login = settings.start_at_login;
     let remote_changed = (old.enabled, old.port) != (settings.remote.enabled, settings.remote.port);
+    let replay_changed = state(&app).settings.lock().unwrap().replay != settings.replay;
     *state(&app).settings.lock().unwrap() = settings;
     if remote_changed {
         apply_remote(&app);
+    }
+    if replay_changed {
+        let app = app.clone();
+        std::thread::spawn(move || apply_replay(&app));
     }
     state(&app).hotkey_gen.fetch_add(1, Ordering::SeqCst);
     if let Ok(exe) = std::env::current_exe() {
@@ -962,6 +1107,16 @@ fn reveal(path: String) {
     let _ = std::process::Command::new("xdg-open").arg(folder).spawn();
 }
 
+/// Programs whose sound can be recorded alone: the names, those playing now first.
+#[tauri::command]
+fn list_audio_apps() -> Vec<serde_json::Value> {
+    snapeye_platform::default_backend()
+        .audio_apps()
+        .into_iter()
+        .map(|a| serde_json::json!({"name": a.name, "pid": a.pid, "playing": a.playing}))
+        .collect()
+}
+
 #[tauri::command]
 fn list_cameras() -> Vec<String> {
     snapeye_platform::default_backend()
@@ -988,6 +1143,7 @@ impl snapeye_remote::Controller for Bridge {
             Some(s) => format!("Recording {}:{:02}", s / 60, s % 60),
             None => "Ready".to_owned(),
         };
+        let replay = state(&self.0).settings.lock().unwrap().replay.clone();
         serde_json::json!({
             "title": "SnapEye",
             "status": status,
@@ -995,6 +1151,7 @@ impl snapeye_remote::Controller for Bridge {
             "controls": [
                 {"id": "screen", "label": "Take a screenshot", "primary": true},
                 {"id": "record", "label": if elapsed.is_some() { "Stop recording" } else { "Start recording" }, "active": elapsed.is_some()},
+                {"id": "replay", "label": format!("Save the last {} seconds", replay.seconds)},
             ],
         })
     }
@@ -1003,6 +1160,10 @@ impl snapeye_remote::Controller for Bridge {
         match id {
             "screen" | "record" => {
                 handle_action(&self.0, id);
+                Ok(())
+            }
+            "replay" => {
+                handle_action(&self.0, "replay_save");
                 Ok(())
             }
             other => Err(format!("there is no button called {other}")),

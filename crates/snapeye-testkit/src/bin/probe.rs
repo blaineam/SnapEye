@@ -281,6 +281,26 @@ mod win {
                     ),
                 );
             }
+            // For a replay buffer: at least this long, and not more than one stored piece longer.
+            let min_len = arg("--min-length").and_then(|v| v.parse::<f64>().ok());
+            let max_len = arg("--max-length").and_then(|v| v.parse::<f64>().ok());
+            if min_len.is_some() || max_len.is_some() {
+                let total = span + mean;
+                let (lo, hi) = (min_len.unwrap_or(0.0), max_len.unwrap_or(f64::MAX));
+                r.check(
+                    total >= lo - mean && total <= hi + mean,
+                    format!("length is {total:.2}s (allowed {lo} to {hi}s)"),
+                    format!("length is {total:.2}s, allowed {lo} to {hi}s"),
+                );
+                r.check(
+                    stamps[0] as f64 / 1e7 <= mean,
+                    "the clip starts at zero".into(),
+                    format!(
+                        "the first picture is at {:.3}s, not zero",
+                        stamps[0] as f64 / 1e7
+                    ),
+                );
+            }
             if let Some(s) = arg("--length").and_then(|v| v.parse::<f64>().ok()) {
                 // Exact length for trimmed clips: first to last picture plus one frame, within a frame.
                 let total = span + mean;
@@ -429,6 +449,8 @@ mod win {
             .unwrap_or(0);
         let silent_stream: Option<usize> = arg("--silent-stream").and_then(|s| s.parse().ok());
         let want_sync = std::env::args().any(|a| a == "--sync");
+        // The tone that must NOT be in the tone track (another program's sound).
+        let no_tone: Option<f64> = arg("--no-tone").and_then(|s| s.parse().ok());
         let mut audio_streams: Vec<u32> = Vec::new();
         for i in 0..16u32 {
             match unsafe { reader.GetNativeMediaType(i, 0) } {
@@ -591,6 +613,26 @@ mod win {
                         r.check(share > 0.8, format!("audio track {k} carries a clean {f} Hz tone ({:.0}% of its energy)", share * 100.0), format!("audio track {k} is not a clean {f} Hz tone (only {:.0}% of its energy there)", share * 100.0));
                     }
                 }
+            }
+            if let (Some(f), true) = (no_tone, k == tone_stream) {
+                // Energy at the unwanted frequency over the loud part, as a share of the whole.
+                let w = 2.0 * std::f64::consts::PI * f / 48_000.0;
+                let from = onset
+                    .map_or(0, |o| ((o - offset) * 48_000.0) as usize)
+                    .min(pcm.len());
+                let seg = &pcm[from..(from + 48_000).min(pcm.len())];
+                let (mut re, mut im, mut e) = (0.0f64, 0.0f64, 0.0f64);
+                for (i, v) in seg.iter().enumerate() {
+                    re += f64::from(*v) * (w * i as f64).cos();
+                    im += f64::from(*v) * (w * i as f64).sin();
+                    e += f64::from(*v) * f64::from(*v);
+                }
+                let share = if e > 0.0 {
+                    (2.0 * (re * re + im * im) / seg.len() as f64) / e
+                } else {
+                    0.0
+                };
+                r.check(share < 0.02, format!("audio track {k} has none of the {f} Hz tone from the other program ({:.2}% of its energy)", share * 100.0), format!("audio track {k} contains the {f} Hz tone of another program ({:.0}% of its energy)", share * 100.0));
             }
             onsets.push(onset);
         }

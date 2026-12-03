@@ -270,6 +270,8 @@ Start-Sleep -Seconds 2
 $token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 $cfg = Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
 $cfg.remote.enabled = $true; $cfg.remote.token = $token
+$cfg.capture_delay_seconds = 3                    # the countdown, tested below
+$cfg.replay.enabled = $true; $cfg.replay.seconds = 6   # the replay buffer starts with the app
 $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
 $p = Start-Process $app -ArgumentList '--background' -PassThru
 $base = 'http://127.0.0.1:7878'
@@ -301,10 +303,17 @@ if ($up) {
     Check ((Req POST '/api/press' $token '{"id":"screen"}' $false).StatusCode -eq 403) 'a press without the safety header is refused' 'a press without the header was accepted'
     Check ((Req POST '/api/press' $token '{"id":"quit"}').StatusCode -eq 422) 'a button the app does not offer is refused' 'an unknown button was accepted'
     Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force
+    $pressedAt = [DateTime]::UtcNow
     Check ((Req POST '/api/press' $token '{"id":"screen"}').StatusCode -eq 200) 'pressing "Take a screenshot" is accepted' 'the screenshot press failed'
     $png = $null
-    for ($i = 0; $i -lt 40 -and -not $png; $i++) { Start-Sleep -Milliseconds 250; $png = Get-ChildItem $desktop -Filter 'SnapEye *.png' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+    for ($i = 0; $i -lt 80 -and -not $png; $i++) { Start-Sleep -Milliseconds 100; $png = Get-ChildItem $desktop -Filter 'SnapEye *.png' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
     Check ($null -ne $png) 'and the picture is saved' 'no picture was saved'
+    # The countdown (set to 3 seconds in the settings above): nothing is captured before it has run out.
+    if ($png) {
+        $waited = ($png.CreationTimeUtc - $pressedAt).TotalSeconds
+        Write-Host ("    picture appeared {0:N2} s after the press" -f $waited)
+        Check (($waited -ge 2.9) -and ($waited -le 9)) 'the 3 second countdown held the capture back (and no longer)' ("the capture came {0:N2} s after the press; a 3 second countdown means between 2.9 and 9" -f $waited)
+    }
     Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Start recording" is accepted' 'the record press failed'
     Start-Sleep -Seconds 3
     $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
@@ -313,6 +322,32 @@ if ($up) {
     $mp4 = $null
     for ($i = 0; $i -lt 80 -and -not $mp4; $i++) { Start-Sleep -Milliseconds 250; $mp4 = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
     Check ($null -ne $mp4) 'and the recording is saved' 'no recording was saved'
+    # ---- the replay buffer (kept 6 seconds), saved from the phone and from its shortcut
+    Start-Sleep -Seconds 3
+    function Wait-NewMp4($known) { for ($i = 0; $i -lt 160; $i++) { Start-Sleep -Milliseconds 250; $f = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $known -notcontains $_.Name -and $_.Length -gt 1000 } | Select-Object -First 1; if ($f) { Start-Sleep -Seconds 1; return $f } }; return $null }
+    $known = @(Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | ForEach-Object Name)
+    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
+    Check (($st.controls | Where-Object id -eq 'replay').label -like 'Save the last 6 seconds') 'the phone page offers "Save the last 6 seconds"' "the replay button is missing or mislabelled: $($st | ConvertTo-Json -Compress)"
+    Check ((Req POST '/api/press' $token '{"id":"replay"}').StatusCode -eq 200) 'pressing the replay button is accepted' 'the replay press failed'
+    $rp = Wait-NewMp4 $known
+    Check ($null -ne $rp) 'and the replay is saved' 'no replay file was saved from the phone'
+    if ($rp) {
+        Copy-Item $rp.FullName "$OutDir/app-replay-phone.mp4"
+        $pr = (& $probe $rp.FullName '--fps' '60' '--min-length' '6' '--max-length' '8.5' 2>&1 | Out-String).Trim()
+        $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
+        Check ($LASTEXITCODE -eq 0) 'the phone replay is about 6 seconds and decodes' 'the phone replay failed its checks'
+        $known += $rp.Name
+    }
+    Start-Sleep -Seconds 2
+    & $synth key ctrl+shift+7
+    $rp2 = Wait-NewMp4 $known
+    Check ($null -ne $rp2) 'Ctrl+Shift+7 saves the replay' 'the replay shortcut saved nothing'
+    if ($rp2) {
+        Copy-Item $rp2.FullName "$OutDir/app-replay-hotkey.mp4"
+        $pr = (& $probe $rp2.FullName '--fps' '60' '--min-length' '6' '--max-length' '8.5' 2>&1 | Out-String).Trim()
+        $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
+        Check ($LASTEXITCODE -eq 0) 'the shortcut replay is about 6 seconds and decodes' 'the shortcut replay failed its checks'
+    }
     $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1
     if ($lan) {
         try { $x = Invoke-WebRequest "http://$($lan.IPAddress):7878/" -UseBasicParsing -SkipHttpErrorCheck -TimeoutSec 5; Write-Host "    (info) reachable on the network address $($lan.IPAddress): HTTP $($x.StatusCode)" }
