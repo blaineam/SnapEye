@@ -1,0 +1,34 @@
+import Foundation
+
+/// A short generated video with sound, for tests of anything that plays or imports a clip (the Mac and iOS apps,
+/// their UI tests): a flat colour that changes every second (red, green, blue, white,
+/// cycling) and a 440 Hz tone in both channels. Written with `MP4Writer`, so it is a real H.264 + AAC .mp4.
+public enum TestClip {
+    /// Colours per second, as (r, g, b).
+    public static let colours: [(UInt8, UInt8, UInt8)] = [(220, 40, 40), (40, 200, 60), (50, 80, 230), (240, 240, 240)]
+
+    /// Writes `seconds` of the clip to `url` and returns it.
+    @discardableResult
+    public static func make(seconds: Int = 3, at url: URL, width: Int = 320, height: Int = 180, fps: Int = 30, tone: Bool = true) throws -> URL {
+        let writer = try MP4Writer(url: url, width: width, height: height, fps: Double(fps), audio: tone)
+        var phase = 0.0
+        let rate = 48_000, blockFrames = 960   // 20 ms
+        var frame = 0
+        for block in 0..<(seconds * 50) {
+            if tone {
+                var s = [Float](repeating: 0, count: blockFrames * 2)
+                for i in 0..<blockFrames { let v = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / Double(rate); s[i * 2] = v; s[i * 2 + 1] = v }
+                _ = s.withUnsafeBufferPointer { writer.appendAudio(samples: $0.baseAddress!, frames: blockFrames, channels: 2, rate: rate, atMicros: Int64(block) * 20_000) }
+            }
+            while Double(frame) / Double(fps) <= Double(block + 1) * 0.02 && frame < seconds * fps {
+                let (r, g, b) = colours[(frame / fps) % colours.count]
+                var px = [UInt8](repeating: 255, count: width * height * 4)
+                for i in 0..<(width * height) { px[i * 4] = b; px[i * 4 + 1] = g; px[i * 4 + 2] = r }
+                _ = px.withUnsafeBufferPointer { writer.append(bgra: $0.baseAddress!, width: width, height: height, stride: width * 4, ptsMicros: Int64(Double(frame) / Double(fps) * 1_000_000)) }
+                frame += 1
+            }
+        }
+        try writer.finish()
+        return url
+    }
+}
