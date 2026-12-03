@@ -119,6 +119,7 @@ impl Engine {
 
     /// Who is speaking, 0..1 per source, for the tile highlight (logged when it changes).
     pub fn set_speaking(&mut self, now: Micros, levels: BTreeMap<String, f32>) {
+        self.program.set_speaking_levels(levels.clone());
         self.layout.speaking(now, levels);
     }
 
@@ -319,6 +320,13 @@ impl Engine {
         }
         let plan = Plan::from_studio(&mut self.studio, now);
         self.program.set_layout(self.layout.frame_at(now));
+        let mut tiles = std::collections::HashMap::new();
+        for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
+            if self.studio.project().scene_layouts.contains_key(id) {
+                tiles.insert(id.clone(), self.studio.scene_tiles(id, now));
+            }
+        }
+        self.program.set_scene_tiles(tiles);
         if let Some(iso) = &mut self.iso {
             iso.title_frame(now, &plan.titles);
         }
@@ -412,5 +420,85 @@ impl Engine {
             self.chroma_press(id, arg.unwrap_or(&null))
                 .map_err(studio_core::ui::PressError::Refused),
         )
+    }
+}
+
+/// A small picture of a source for scopes and colour matching (same size for every source).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceThumb {
+    pub id: String,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// Box-average downscale to `w` x `h` (the picture is not enlarged; a smaller one is resampled).
+pub fn thumb_of(f: &Frame, w: u32, h: u32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+    for y in 0..h {
+        let (y0, y1) = (
+            (u64::from(y) * u64::from(f.height) / u64::from(h)) as u32,
+            (((u64::from(y) + 1) * u64::from(f.height)).div_ceil(u64::from(h)) as u32)
+                .min(f.height),
+        );
+        for x in 0..w {
+            let (x0, x1) = (
+                (u64::from(x) * u64::from(f.width) / u64::from(w)) as u32,
+                (((u64::from(x) + 1) * u64::from(f.width)).div_ceil(u64::from(w)) as u32)
+                    .min(f.width),
+            );
+            let mut sum = [0u64; 4];
+            let mut n = 0u64;
+            for yy in y0..y1.max(y0 + 1).min(f.height) {
+                for xx in x0..x1.max(x0 + 1).min(f.width) {
+                    let p = f.pixel(xx, yy);
+                    for k in 0..4 {
+                        sum[k] += u64::from(p[k]);
+                    }
+                    n += 1;
+                }
+            }
+            let n = n.max(1);
+            out.extend(sum.map(|s| (s / n) as u8));
+        }
+    }
+    out
+}
+
+impl Engine {
+    /// Thumbnails of every source's latest picture, all `w` x `h`, for the camera rig's scopes and
+    /// matching. A few times a second is enough.
+    pub fn source_thumbs(&self, w: u32, h: u32) -> Vec<SourceThumb> {
+        self.last
+            .iter()
+            .map(|(id, f)| SourceThumb {
+                id: id.clone(),
+                width: w,
+                height: h,
+                rgba: thumb_of(f, w, h),
+            })
+            .collect()
+    }
+
+    /// The sources that are on air right now (the program scene's tiles or layers, and the
+    /// scene it is moving away from during a transition): matching must not touch these.
+    pub fn on_air_sources(&mut self, now: Micros) -> Vec<String> {
+        let plan = crate::program::Plan::from_studio(&mut self.studio, now);
+        let mut out: Vec<String> = Vec::new();
+        for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
+            for t in self.studio.scene_tiles(id, now) {
+                if t.layer.visible && !out.contains(&t.layer.source) {
+                    out.push(t.layer.source);
+                }
+            }
+        }
+        if let Some(f) = self.layout.frame_at(now) {
+            for t in f.tiles {
+                if !out.contains(&t.source) {
+                    out.push(t.source);
+                }
+            }
+        }
+        out
     }
 }

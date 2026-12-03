@@ -585,6 +585,18 @@ impl LayoutTimeline {
         spec.filled(self.canvas_aspect)
     }
 
+    /// The speaking levels in force at `t` (nothing speaking before the first record).
+    pub fn speaking_at(&self, t: Micros) -> BTreeMap<String, f32> {
+        self.events
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                LayoutEvent::Speaking { at, levels } if *at <= t => Some(levels.clone()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
     /// The tiles at time `t`, or `None` before the first layout.
     pub fn frame_at(&self, t: Micros) -> Option<LayoutFrame> {
         // Set and Off events up to now, in order; the last must be a Set for a layout to be up.

@@ -113,6 +113,8 @@ pub struct Program {
     layout_keys: HashMap<String, crate::compositor::ChromaKey>,
     label_cache: HashMap<(String, u32), Frame>,
     layout: Option<crate::layout::LayoutFrame>,
+    scene_tiles: HashMap<String, Vec<studio_core::layout::TileLayer>>,
+    speaking: std::collections::BTreeMap<String, f32>,
 }
 
 impl Program {
@@ -133,6 +135,8 @@ impl Program {
             layout_keys: HashMap::new(),
             label_cache: HashMap::new(),
             layout: None,
+            scene_tiles: HashMap::new(),
+            speaking: Default::default(),
         }
     }
 
@@ -162,6 +166,95 @@ impl Program {
     /// [`Program::render`]; the live engine and the re-render both do, from the same timeline.
     pub fn set_layout(&mut self, frame: Option<crate::layout::LayoutFrame>) {
         self.layout = frame;
+    }
+
+    /// The resolved tiles of scenes that use a layout (`Studio::scene_tiles`, or `tiles_at` in a
+    /// re-render): drawn instead of those scenes' plain layers.
+    pub fn set_scene_tiles(&mut self, tiles: HashMap<String, Vec<studio_core::layout::TileLayer>>) {
+        self.scene_tiles = tiles;
+    }
+
+    /// How much each source is speaking (0..1), for tile highlights.
+    pub fn set_speaking_levels(&mut self, levels: std::collections::BTreeMap<String, f32>) {
+        self.speaking = levels;
+    }
+
+    /// A scene made of layout tiles, with their styles as effects.
+    fn tiles_scene(
+        &mut self,
+        project: &Project,
+        id: &str,
+        tiles: &[studio_core::layout::TileLayer],
+        fx: &SceneFx,
+    ) -> (Scene, SceneFx) {
+        let mut order: Vec<&studio_core::layout::TileLayer> = tiles.iter().collect();
+        order.sort_by_key(|t| t.z);
+        let (cw, ch) = (self.comp.width as f32, self.comp.height as f32);
+        let mut out = fx.clone();
+        let mut layers = Vec::new();
+        for (i, t) in order.iter().enumerate() {
+            let st = &t.style;
+            let r = t.layer.transform.rect;
+            let sp = if st.highlight_speaking {
+                self.speaking
+                    .get(&t.layer.source)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let radius = st.corner_radius * (r.w * cw).min(r.h * ch);
+            let (mut border_px, mut col) = st.border.map_or((0.0, [255u8, 255, 255, 255]), |b| {
+                (b.width * cw, [b.color[0], b.color[1], b.color[2], 255])
+            });
+            if sp > 0.0 {
+                let hl = [60u8, 180, 120, 255];
+                for k in 0..4 {
+                    col[k] = (f32::from(col[k]) + (f32::from(hl[k]) - f32::from(col[k])) * sp)
+                        .round() as u8;
+                }
+                border_px = border_px.max(0.004 * cw) + sp * 0.004 * cw;
+            }
+            let label = if st.label {
+                project
+                    .sources
+                    .iter()
+                    .find(|s| s.id == t.layer.source)
+                    .map(|s| {
+                        let key = (s.name.clone(), self.comp.height);
+                        self.label_cache
+                            .entry(key)
+                            .or_insert_with(|| name_plate(&s.name, self.comp.height))
+                            .clone()
+                    })
+            } else {
+                None
+            };
+            if radius > 0.0 || border_px > 0.0 || st.shadow || label.is_some() {
+                out.tiles.insert(
+                    (id.to_string(), i),
+                    crate::compositor::TileFx {
+                        radius_px: radius,
+                        border_px,
+                        border_rgba: col,
+                        shadow: st.shadow,
+                        label,
+                    },
+                );
+            }
+            let mut layer = t.layer.clone();
+            layer.visible = layer.visible && layer.opacity > 0.0;
+            layers.push(layer);
+        }
+        (
+            Scene {
+                id: id.into(),
+                name: id.into(),
+                layers,
+            },
+            out,
+        )
     }
 
     /// Key a source wherever it appears as a tile (a keyed presenter over content).
@@ -323,9 +416,23 @@ impl Program {
     ) -> Frame {
         let layout = self.layout.clone();
         let layout_scene = layout.as_ref().map(|f| self.layout_scene(f, fx));
+        // Scenes that use a layout are drawn from their resolved tiles.
+        let mut over: HashMap<String, Scene> = HashMap::new();
+        let mut fx = fx.clone();
+        for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
+            if let Some(tiles) = self.scene_tiles.get(id).cloned() {
+                let (sc, f2) = self.tiles_scene(project, id, &tiles, &fx);
+                fx = f2;
+                over.insert(id.clone(), sc);
+            }
+        }
+        let fx = &fx;
         let slots = &self.slots;
         let images = |id: &str| slots.get(id).map(Slot::shown);
-        let scene = |id: &Option<String>| id.as_deref().and_then(|i| project.scene(i));
+        let scene = |id: &Option<String>| {
+            id.as_deref()
+                .and_then(|i| over.get(i).or_else(|| project.scene(i)))
+        };
         if let Some((sc, lfx)) = &layout_scene {
             self.comp.render_scene(sc, &images, lfx, &self.out);
         } else {
