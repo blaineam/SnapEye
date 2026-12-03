@@ -28,6 +28,7 @@ pub fn host_config() -> HostConfig {
         }),
         log: Arc::new(crate::app::log_line),
         on_tick: None,
+        on_audio: None,
     }
 }
 

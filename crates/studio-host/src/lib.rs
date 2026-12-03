@@ -49,7 +49,16 @@ pub struct HostConfig {
     /// so a host can send it somewhere of its own (a virtual camera, NDI). `None` when there is no
     /// picture this tick.
     pub on_tick: Option<TickHook>,
+    /// Called with each block of program sound (left, right) at [`AUDIO_RATE`], for a virtual
+    /// microphone or a stream.
+    pub on_audio: Option<AudioHook>,
 }
+
+/// The sample rate of the program sound given to [`HostConfig::on_audio`].
+pub const AUDIO_RATE: u32 = 48_000;
+
+/// See [`HostConfig::on_audio`].
+pub type AudioHook = Arc<dyn Fn(&[f32], &[f32]) + Send + Sync>;
 
 /// See [`HostConfig::on_tick`].
 pub type TickHook = Arc<dyn Fn(Micros, Option<&Frame>) + Send + Sync>;
@@ -85,6 +94,7 @@ impl Default for HostConfig {
             }),
             log: Arc::new(|m| eprintln!("{m}")),
             on_tick: None,
+            on_audio: None,
         }
     }
 }
@@ -1273,6 +1283,7 @@ fn start(config: &HostConfig) -> Running {
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
+    let on_audio = config.on_audio.clone();
     if let Ok(mut h) = follow.lock() {
         match (
             std::env::var_os("SNAPEYE_VOSK_LIB"),
@@ -1400,6 +1411,9 @@ fn start(config: &HostConfig) -> Running {
                     let out = a.process(&[], 1600);
                     if let Ok(mut v) = vcam_tick.lock() {
                         v.send_audio(&out.program.l, &out.program.r);
+                    }
+                    if let Some(f) = &on_audio {
+                        f(&out.program.l, &out.program.r);
                     }
                     levels = ["mic1", "mic2"]
                         .iter()
@@ -1694,9 +1708,15 @@ mod tests {
     fn a_host_can_read_pictures_feed_the_mic_and_hook_the_tick() {
         let ticks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let t2 = ticks.clone();
+        let audio_blocks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let a2 = audio_blocks.clone();
         let s = StudioState::new(HostConfig {
             on_tick: Some(Arc::new(move |_, _| {
                 t2.fetch_add(1, Ordering::SeqCst);
+            })),
+            on_audio: Some(Arc::new(move |l, r| {
+                assert_eq!(l.len(), r.len());
+                a2.fetch_add(1, Ordering::SeqCst);
             })),
             ..HostConfig::default()
         });
@@ -1714,6 +1734,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(ticks.load(Ordering::SeqCst) > 2, "the tick hook ran");
+        assert!(
+            audio_blocks.load(Ordering::SeqCst) > 0,
+            "the audio hook ran"
+        );
         // Pictures exist only where there is a graphics adapter; when there is one they are RGBA.
         if let Some(f) = s.program_frame() {
             assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
