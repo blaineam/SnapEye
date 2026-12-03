@@ -28,6 +28,12 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(f.contains(" at "))
     }
 
+    func testAirPlayPickerAndDisplayListArePresent() throws {
+        XCTAssertTrue(app.buttons["capture-screen"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["airplay-picker"].waitForExistence(timeout: 10), "AirPlay route picker")
+        XCTAssertTrue(app.staticTexts["presentation-summary"].exists)
+    }
+
     func testTwoCapturesNeverOverwrite() throws {
         let b = app.buttons["capture-screen"]
         XCTAssertTrue(b.waitForExistence(timeout: 15))

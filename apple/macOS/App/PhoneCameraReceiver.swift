@@ -14,6 +14,9 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
     @Published private(set) var state = State.idle
     @Published private(set) var offerCode = ""
     @Published private(set) var lastFrame: CVPixelBuffer?
+    /// Diagnostics for tests and the settings page: video track attached, frames seen (before conversion).
+    private(set) var trackAttached = false
+    private(set) var framesSeen = 0
     var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
 
     private static let factory: RTCPeerConnectionFactory = {
@@ -21,6 +24,8 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         return RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory())
     }()
     private var pc: RTCPeerConnection?
+    /// The wrapper must stay alive: renderers registered on it are dropped when it is released.
+    private var videoTrack: RTCVideoTrack?
 
     func start() async {
         close()
@@ -54,15 +59,50 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         } catch { state = .failed((error as? LocalizedError)?.errorDescription ?? "That code didn't work.") }
     }
 
-    func close() { pc?.close(); pc = nil; offerCode = ""; lastFrame = nil; state = .idle }
+    /// Inbound video statistics (frames received/decoded, decoder), for diagnostics.
+    func inboundVideoStats() async -> String {
+        guard let pc else { return "no connection" }
+        return await withCheckedContinuation { k in
+            pc.statistics { r in
+                k.resume(returning: r.statistics.values.filter { $0.type == "inbound-rtp" }.map { "\($0.values)" }.joined(separator: " | "))
+            }
+        }
+    }
+
+    func close() { pc?.close(); pc = nil; videoTrack = nil; offerCode = ""; lastFrame = nil; state = .idle }
 
     // MARK: RTCVideoRenderer (frames arrive on a WebRTC thread)
     nonisolated func setSize(_ size: CGSize) {}
     nonisolated func renderFrame(_ frame: RTCVideoFrame?) {
-        guard let f = frame, let buf = f.buffer as? RTCCVPixelBuffer else { return }
-        let pb = buf.pixelBuffer
+        guard let f = frame else { return }
+        Task { @MainActor in self.framesSeen += 1 }
+        // Hardware (H.264) decoding hands over a pixel buffer; software VP8/VP9 decoding hands over I420 planes.
+        let pb: CVPixelBuffer
+        if let buf = f.buffer as? RTCCVPixelBuffer { pb = buf.pixelBuffer }
+        else if let converted = Self.pixelBuffer(from: f.buffer.toI420()) { pb = converted }
+        else { return }
         let pts = CMClockGetTime(CMClockGetHostTimeClock())
         Task { @MainActor in self.lastFrame = pb; self.onFrame?(pb, pts) }
+    }
+
+    /// I420 (three planes) to NV12 (luma plane plus interleaved chroma), which AVFoundation and Core Image take directly.
+    nonisolated static func pixelBuffer(from i420: RTCI420BufferProtocol) -> CVPixelBuffer? {
+        let w = Int(i420.width), h = Int(i420.height)
+        var out: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &out)
+        guard let pb = out else { return nil }
+        CVPixelBufferLockBaseAddress(pb, [])
+        defer { CVPixelBufferUnlockBaseAddress(pb, []) }
+        guard let y = CVPixelBufferGetBaseAddressOfPlane(pb, 0), let uv = CVPixelBufferGetBaseAddressOfPlane(pb, 1) else { return nil }
+        let ys = CVPixelBufferGetBytesPerRowOfPlane(pb, 0), uvs = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
+        for r in 0..<h { memcpy(y + r * ys, i420.dataY + r * Int(i420.strideY), w) }
+        for r in 0..<(h + 1) / 2 {
+            let u = i420.dataU + r * Int(i420.strideU), v = i420.dataV + r * Int(i420.strideV)
+            let d = uv.assumingMemoryBound(to: UInt8.self) + r * uvs
+            for c in 0..<(w + 1) / 2 { d[2 * c] = u[c]; d[2 * c + 1] = v[c] }
+        }
+        return pb
     }
 
     // MARK: RTCPeerConnectionDelegate
@@ -77,7 +117,7 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         }
     }
     nonisolated func peerConnection(_ pc: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
-        if let v = transceiver.receiver.track as? RTCVideoTrack { v.add(self) }
+        if let v = transceiver.receiver.track as? RTCVideoTrack { v.add(self); Task { @MainActor in self.videoTrack = v; self.trackAttached = true } }
     }
     nonisolated func peerConnection(_ pc: RTCPeerConnection, didChange stateChanged: RTCSignalingState) {}
     nonisolated func peerConnection(_ pc: RTCPeerConnection, didAdd stream: RTCMediaStream) {}

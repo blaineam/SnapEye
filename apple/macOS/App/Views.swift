@@ -48,6 +48,7 @@ struct ControlsView: View {
                 action(m.isRecording ? "Stop Recording" : "Record Screen", m.isRecording ? "stop.circle.fill" : "record.circle", "\(m.settings.hotkeys.record)", id: "record") { m.toggleRecording() }
             }
             PhoneCameraSection().environmentObject(m.phone)
+            PresentationSection(controller: m.presentation, model: m.presentation.model)
             Spacer()
             Text(m.status).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("status")
         }

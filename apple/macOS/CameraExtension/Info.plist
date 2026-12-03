@@ -19,7 +19,7 @@
 	<key>CMIOExtension</key>
 	<dict>
 		<key>CMIOExtensionMachServiceName</key>
-		<string>$(TeamIdentifierPrefix)com.wemiller.snapeye.camera</string>
+		<string>$(TeamIdentifierPrefix)com.blainemiller.snapeye.camera</string>
 	</dict>
 </dict>
 </plist>

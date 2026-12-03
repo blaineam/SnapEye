@@ -22,7 +22,7 @@ targets:
       path: Info.plist
       properties:
         CMIOExtension:
-          CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)com.wemiller.snapeye.camera
+          CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)com.blainemiller.snapeye.camera
     preBuildScripts:
       - name: Build the Rust ring reader
         basedOnDependencyAnalysis: false

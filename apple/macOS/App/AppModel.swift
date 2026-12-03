@@ -22,6 +22,7 @@ final class AppModel: ObservableObject {
     private let service: CaptureService
     private let recorder = ScreenRecorder()
     let phone = PhoneCameraReceiver()
+    let presentation = PresentationController()
     private let hotkeys = HotKeyCenter()
     private var remote: RemoteServer?
     private let settingsURL: URL
@@ -48,6 +49,7 @@ final class AppModel: ObservableObject {
         service = CaptureService(source: source, pasteboard: PasteboardWriter(), desktop: outputDir)
         refreshPermission()
         if !fake { restoreFolderAccess() }
+        presentation.start()
         phone.onFrame = { [weak self] pb, pts in self?.recorder.submitExternalCamera(pb, at: pts) }
         if !fake { applySettings() }
     }
