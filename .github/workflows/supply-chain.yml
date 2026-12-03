@@ -4,8 +4,6 @@ name: Supply chain
 # Dependency review: blocks pull requests that add a vulnerable or
 # incompatibly licensed dependency.
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     - cron: "41 6 * * *" # new advisories appear without any code change
