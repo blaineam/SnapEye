@@ -7,9 +7,11 @@
 pub mod frame;
 pub mod import;
 pub mod model;
+pub mod output;
 pub mod project;
 pub mod render;
 pub mod scripture;
+pub mod show;
 pub mod songs;
 
 pub use frame::Frame;

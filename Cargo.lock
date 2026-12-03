@@ -5773,6 +5773,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-slides-out"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "rcgen 0.13.2",
+ "rustls",
+ "serde_json",
+ "sha1",
+ "studio-slides",
+ "thiserror 2.0.21",
+ "tiny_http",
+]
+
+[[package]]
 name = "studio-speech"
 version = "0.1.0"
 dependencies = [

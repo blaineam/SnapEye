@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>SnapEye Slides</title>
+<style>
+:root { --bg:#000; --fg:#e8ecf2; --dim:#8a93a3; --ok:#58d68d; --bad:#ff6b6b; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden;
+  font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#shot { position:fixed; left:0; top:0; width:100%; height:100%; object-fit:contain; background:#000; }
+#chip { position:fixed; right:12px; top:12px; display:flex; gap:8px; align-items:center;
+  padding:6px 10px; border-radius:999px; background:rgba(20,22,28,.75); font-size:13px; color:var(--dim);
+  opacity:0; transition:opacity .4s; pointer-events:none; }
+#chip.show { opacity:1; }
+#dot { width:9px; height:9px; border-radius:50%; background:var(--bad); }
+#dot.ok { background:var(--ok); }
+#hint { position:fixed; left:0; right:0; bottom:20px; text-align:center; color:var(--dim); font-size:14px;
+  opacity:0; transition:opacity .4s; pointer-events:none; }
+#hint.show { opacity:1; }
+</style>
+</head>
+<body>
+<img id="shot" alt="">
+<div id="chip"><span id="dot"></span><span id="state">Connecting</span></div>
+<div id="hint">Tap for full screen</div>
+<script>
+// Plain ES5 so older smart-TV and streaming-stick browsers run it.
+(function () {
+  var q = {};
+  location.search.replace(/^\?/, "").split("&").forEach(function (kv) {
+    var p = kv.split("="); if (p[0]) q[p[0]] = decodeURIComponent(p[1] || "");
+  });
+  var img = document.getElementById("shot"), chip = document.getElementById("chip");
+  var dot = document.getElementById("dot"), state = document.getElementById("state");
+  var hint = document.getElementById("hint");
+  var ws = null, delay = 500, lastUrl = null, timer = null, frames = 0;
+  window.__snapeye = { frames: 0, connected: false, view: q.view || "main" };
+
+  function flash(text, ok) {
+    state.textContent = text; dot.className = ok ? "ok" : "";
+    chip.className = "show"; clearTimeout(timer);
+    if (ok) timer = setTimeout(function () { chip.className = ""; }, 1800);
+  }
+  function connect() {
+    var proto = location.protocol === "https:" ? "wss://" : "ws://";
+    ws = new WebSocket(proto + location.host + "/ws?t=" + encodeURIComponent(q.t || "") +
+      "&view=" + encodeURIComponent(q.view || "main"));
+    ws.binaryType = "arraybuffer";
+    ws.onopen = function () { delay = 500; window.__snapeye.connected = true; flash("Connected", true); hint.className = "show"; setTimeout(function () { hint.className = ""; }, 3000); };
+    ws.onmessage = function (e) {
+      if (typeof e.data === "string") { return; }
+      var url = URL.createObjectURL(new Blob([e.data], { type: "image/png" }));
+      img.onload = function () { if (lastUrl) { URL.revokeObjectURL(lastUrl); } lastUrl = url; };
+      img.src = url;
+      frames++; window.__snapeye.frames = frames;
+    };
+    ws.onclose = function () {
+      window.__snapeye.connected = false;
+      flash("Reconnecting", false);
+      setTimeout(connect, delay); delay = Math.min(delay * 2, 8000);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  function fullscreen() {
+    var el = document.documentElement;
+    (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+  }
+  document.addEventListener("click", fullscreen);
+  document.addEventListener("dblclick", function () { (document.exitFullscreen || function () {}).call(document); });
+  if (navigator.wakeLock) { navigator.wakeLock.request("screen").catch(function () {}); }
+  connect();
+})();
+</script>
+</body>
+</html>

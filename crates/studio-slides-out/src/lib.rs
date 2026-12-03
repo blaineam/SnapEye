@@ -1,0 +1,8 @@
+//! Concrete presentation outputs. The traits and rendering are in `studio-slides`; this crate
+//! owns everything that touches a network or a device.
+
+pub mod airplay;
+pub mod browser;
+pub mod cast;
+pub mod mdns;
+pub mod ws;
