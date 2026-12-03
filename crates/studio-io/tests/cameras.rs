@@ -67,6 +67,7 @@ fn manager(store: Arc<MemoryStore>) -> CameraManager {
     m.options.timeout = Duration::from_secs(3);
     m.options.first_picture = Duration::from_secs(5);
     m.discover_window = Duration::from_millis(400);
+    m.background = false; // most tests want the answer when the press returns
     m
 }
 
@@ -334,4 +335,71 @@ fn discovery_lists_what_answers_and_hides_cameras_already_added() {
     press(&mut m, "ip_test", arg.clone()).unwrap();
     press(&mut m, "ip_add", arg).unwrap();
     assert!(item(&m, "discovered").is_none(), "{:?}", m.state().items);
+}
+
+#[test]
+fn in_the_background_the_press_returns_at_once_and_the_page_sees_the_work_and_the_result() {
+    let rtsp = rtsp_camera();
+    let onvif = OnvifTestServer::start(onvif_cfg(&rtsp.url("live")), None).unwrap();
+    let mut m = manager(Arc::default());
+    m.background = true;
+    let address = format!("127.0.0.1:{}", port_of(&onvif.url("http")));
+    let health = m.health_handle();
+    let t = std::time::Instant::now();
+    press(
+        &mut m,
+        "ip_test",
+        json!({"address": address, "user": "admin", "password": PW}),
+    )
+    .unwrap();
+    assert!(
+        t.elapsed() < Duration::from_millis(300),
+        "the press must not wait for the test"
+    );
+    // While it runs: a busy marker, a status line, and a second request is refused politely.
+    let s = m.state();
+    if s.items.iter().any(|i| i["kind"] == "busy") {
+        assert!(s.status.contains("Testing"));
+        assert!(press(&mut m, "ip_discover", json!({}))
+            .unwrap_err()
+            .contains("still working"));
+    }
+    assert!(m.wait_idle(Duration::from_secs(10)));
+    assert_eq!(item(&m, "iptest").unwrap()["ok"], true);
+    assert!(item(&m, "busy").is_none());
+    // Health reported from another thread shows on the camera item.
+    press(
+        &mut m,
+        "ip_add",
+        json!({"address": address, "user": "admin", "password": PW, "name": "X"}),
+    )
+    .unwrap();
+    let id = item(&m, "camera").unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(item(&m, "camera").unwrap()["health"]["level"], "offline");
+    let h2 = health.clone();
+    let id2 = id.clone();
+    std::thread::spawn(move || {
+        h2.set(
+            &id2,
+            studio_io::camera_source::Health {
+                level: studio_io::camera_source::Level::Good,
+                summary: "Steady".into(),
+                fps: 29.97,
+                kbps: 4000.0,
+                loss_percent: 0.0,
+                jitter_ms: 1.0,
+                added_latency_ms: 2.0,
+            },
+        );
+    })
+    .join()
+    .unwrap();
+    let cam = item(&m, "camera").unwrap();
+    assert_eq!(
+        (cam["health"]["level"].clone(), cam["online"].clone()),
+        (json!("good"), json!(true))
+    );
 }

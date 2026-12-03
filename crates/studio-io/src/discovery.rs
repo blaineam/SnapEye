@@ -385,6 +385,7 @@ pub fn mdns_discovery(target: &str, window: Duration) -> Vec<CameraDescriptor> {
 }
 
 /// Where each probe asks. The defaults are the standard multicast groups.
+#[derive(Clone)]
 pub struct Targets {
     pub ws: String,
     pub ssdp: String,

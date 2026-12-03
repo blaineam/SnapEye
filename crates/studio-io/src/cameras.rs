@@ -15,7 +15,7 @@ use crate::rtsp::{Codec, Credentials, Event, RtspConfig, RtspError, RtspSession,
 use crate::secrets::SecretStore;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use studio_core::time::Micros;
 use studio_core::ui::{Control, PressError, StateView, Surface};
@@ -236,15 +236,43 @@ struct Managed {
     pending_fingerprint: Option<String>,
 }
 
-pub struct CameraManager {
-    store: Arc<dyn SecretStore>,
-    cameras: Vec<Managed>,
+/// What the background jobs write and the page reads.
+#[derive(Default)]
+struct Shared {
     discovered: Vec<CameraDescriptor>,
     last_test: Option<Value>,
     /// The last test that passed: (address, user, password, result). The password lives here only
     /// until the camera is added or another test replaces it.
     passed: Option<(String, String, String, TestOk)>,
-    health: HashMap<String, Health>,
+    /// `Some("discover")` or `Some("test")` while one runs.
+    busy: Option<&'static str>,
+}
+
+/// Where running camera sources report their health. Clone it before the manager goes into the
+/// engine; the tick thread (or each source's own thread) calls [`HealthHandle::set`].
+#[derive(Clone, Default)]
+pub struct HealthHandle(Arc<Mutex<HashMap<String, Health>>>);
+
+impl HealthHandle {
+    pub fn set(&self, id: &str, h: Health) {
+        self.0.lock().unwrap().insert(id.to_owned(), h);
+    }
+    pub fn clear(&self, id: &str) {
+        self.0.lock().unwrap().remove(id);
+    }
+    fn get(&self, id: &str) -> Option<Health> {
+        self.0.lock().unwrap().get(id).cloned()
+    }
+}
+
+pub struct CameraManager {
+    store: Arc<dyn SecretStore>,
+    cameras: Vec<Managed>,
+    shared: Arc<Mutex<Shared>>,
+    health: HealthHandle,
+    /// Run discovery and tests on a thread of their own (the default), so the page keeps
+    /// answering while they take their few seconds.
+    pub background: bool,
     pub targets: Targets,
     pub discover_window: Duration,
     pub options: TestOptions,
@@ -255,10 +283,9 @@ impl CameraManager {
         Self {
             store,
             cameras: vec![],
-            discovered: vec![],
-            last_test: None,
-            passed: None,
-            health: HashMap::new(),
+            shared: Arc::default(),
+            health: HealthHandle::default(),
+            background: true,
             targets: Targets::default(),
             discover_window: Duration::from_secs(3),
             options: TestOptions::default(),
@@ -293,12 +320,30 @@ impl CameraManager {
     }
 
     pub fn set_health(&mut self, id: &str, h: Health) {
-        self.health.insert(id.to_owned(), h);
+        self.health.set(id, h);
+    }
+
+    /// A handle for reporting health from other threads.
+    pub fn health_handle(&self) -> HealthHandle {
+        self.health.clone()
+    }
+
+    /// Wait for a running discovery or test to finish (tests and shutdown use this).
+    pub fn wait_idle(&self, timeout: Duration) -> bool {
+        let end = Instant::now() + timeout;
+        while self.shared.lock().unwrap().busy.is_some() {
+            if Instant::now() > end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        true
     }
 
     fn camera_item(&self, m: &Managed) -> Value {
         let d = &m.desc;
         let health = self.health.get(&d.id);
+        let health = health.as_ref();
         let (level, fps) = health.map_or(("offline", 0.0), |h| {
             (
                 match h.level {
@@ -332,31 +377,59 @@ impl CameraManager {
     fn do_test(&mut self, arg: &Value) -> Result<(), PressError> {
         let s = |k: &str| arg.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let (address, user, pass) = (s("address"), s("user"), s("password"));
-        match test_connection(&address, &user, &pass, &self.options) {
-            Ok(ok) => {
-                let model = ok.descriptor.model.clone().unwrap_or_default();
-                self.last_test = Some(json!({
-                    "kind": "iptest", "address": address, "ok": true, "model": model, "firmware": ok.descriptor.firmware.clone().unwrap_or_default(),
-                    "latencyMs": ok.latency_ms, "tls": match ok.tls { Tls::None => "none", Tls::Untrusted(_) => "untrusted" },
-                }));
-                self.passed = Some((address, user, pass, ok));
+        {
+            let mut sh = self.shared.lock().unwrap();
+            if sh.busy.is_some() {
+                return Err(PressError::Refused(
+                    "Hold on, still working on the last request.".into(),
+                ));
             }
-            Err(e) => {
-                self.last_test =
-                    Some(json!({"kind": "iptest", "address": address, "ok": false, "error": e}));
-                self.passed = None;
-            }
+            sh.busy = Some("test");
+            sh.last_test = None;
+            sh.passed = None;
         }
+        let (shared, opts) = (self.shared.clone(), self.options.clone());
+        let job = move || {
+            let result = test_connection(&address, &user, &pass, &opts);
+            let mut sh = shared.lock().unwrap();
+            match result {
+                Ok(ok) => {
+                    let model = ok.descriptor.model.clone().unwrap_or_default();
+                    sh.last_test = Some(json!({
+                        "kind": "iptest", "address": address, "ok": true, "model": model, "firmware": ok.descriptor.firmware.clone().unwrap_or_default(),
+                        "latencyMs": ok.latency_ms, "tls": match ok.tls { Tls::None => "none", Tls::Untrusted(_) => "untrusted" },
+                    }));
+                    sh.passed = Some((address, user, pass, ok));
+                }
+                Err(e) => {
+                    sh.last_test = Some(
+                        json!({"kind": "iptest", "address": address, "ok": false, "error": e}),
+                    );
+                    sh.passed = None;
+                }
+            }
+            sh.busy = None;
+        };
+        self.run(job);
         Ok(())
+    }
+
+    fn run(&self, job: impl FnOnce() + Send + 'static) {
+        if self.background {
+            std::thread::spawn(job);
+        } else {
+            job();
+        }
     }
 
     fn do_add(&mut self, arg: &Value) -> Result<(), PressError> {
         let s = |k: &str| arg.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let (address, user, pass, name) = (s("address"), s("user"), s("password"), s("name"));
-        let ok = match self.passed.take() {
+        let mut sh = self.shared.lock().unwrap();
+        let ok = match sh.passed.take() {
             Some((a, u, p, ok)) if a == address.trim() && u == user && p == pass => ok,
             other => {
-                self.passed = other;
+                sh.passed = other;
                 return Err(PressError::Refused(
                     "Test the connection first, with the same address and login.".into(),
                 ));
@@ -384,7 +457,7 @@ impl CameraManager {
             desc: d,
             pending_fingerprint: pending,
         });
-        self.last_test = None;
+        sh.last_test = None;
         Ok(())
     }
 
@@ -397,8 +470,9 @@ impl CameraManager {
 
 impl Surface for CameraManager {
     fn state(&self) -> StateView {
+        let sh = self.shared.lock().unwrap();
         let mut items: Vec<Value> = self.cameras.iter().map(|m| self.camera_item(m)).collect();
-        items.extend(self.discovered.iter().filter(|d| !self.cameras.iter().any(|c| c.desc.same_camera(d))).map(|d| {
+        items.extend(sh.discovered.iter().filter(|d| !self.cameras.iter().any(|c| c.desc.same_camera(d))).map(|d| {
             let protocol = d.found_via.first().map_or("manual", |f| match f {
                 Found::WsDiscovery => "onvif",
                 Found::Ssdp => "ssdp",
@@ -408,16 +482,23 @@ impl Surface for CameraManager {
             });
             json!({"kind": "discovered", "id": d.id, "name": d.name, "address": d.host, "protocol": protocol})
         }));
-        if let Some(t) = &self.last_test {
+        if let Some(t) = &sh.last_test {
             items.push(t.clone());
+        }
+        if let Some(what) = sh.busy {
+            items.push(json!({"kind": "busy", "what": what}));
         }
         StateView {
             title: "Cameras".into(),
-            status: format!(
-                "{} network camera{}",
-                self.cameras.len(),
-                if self.cameras.len() == 1 { "" } else { "s" }
-            ),
+            status: match sh.busy {
+                Some("discover") => "Looking on the network…".to_owned(),
+                Some(_) => "Testing the connection…".to_owned(),
+                None => format!(
+                    "{} network camera{}",
+                    self.cameras.len(),
+                    if self.cameras.len() == 1 { "" } else { "s" }
+                ),
+            },
             controls: vec![Control::new("ip_discover", "Look on the network")],
             items,
             ..Default::default()
@@ -429,11 +510,29 @@ impl Surface for CameraManager {
         let a = arg.unwrap_or(&empty);
         match id {
             "ip_discover" => {
-                let mut list = CameraList::default();
-                for c in discover(&self.targets, self.discover_window) {
-                    list.add(c);
+                {
+                    let mut sh = self.shared.lock().unwrap();
+                    if sh.busy.is_some() {
+                        return Err(PressError::Refused(
+                            "Hold on, still working on the last request.".into(),
+                        ));
+                    }
+                    sh.busy = Some("discover");
                 }
-                self.discovered = list.0;
+                let (shared, targets, window) = (
+                    self.shared.clone(),
+                    self.targets.clone(),
+                    self.discover_window,
+                );
+                self.run(move || {
+                    let mut list = CameraList::default();
+                    for c in discover(&targets, window) {
+                        list.add(c);
+                    }
+                    let mut sh = shared.lock().unwrap();
+                    sh.discovered = list.0;
+                    sh.busy = None;
+                });
                 Ok(())
             }
             "ip_test" => self.do_test(a),
@@ -467,7 +566,7 @@ impl Surface for CameraManager {
                 if let Some(acct) = m.desc.credential_account {
                     let _ = self.store.delete(&acct);
                 }
-                self.health.remove(&cid);
+                self.health.clear(&cid);
                 Ok(())
             }
             other => Err(PressError::Unknown(other.into())),
