@@ -502,6 +502,8 @@ views.edit = {
         <div class="muted small">Made by: ${esc(cur.origin)}${cur.origin === "auto" ? " (the auto-director)" : ""}</div>
         <div class="row"><button class="btn small" data-act="edit_remove_cut" data-arg="${cur.i}" ${cur.i === 0 && !ed.canTrim ? "disabled" : ""}>Delete this cut</button><button class="btn small" data-splitshot>Split in the middle</button></div></div></div>
       ${(ed.editable !== false) ? titlePanel(s, ed, si) : `<div class="card"><div class="muted small" data-testid="edit-locked">Stop the recording to edit it here.</div></div>`}
+      ${(ed.editable !== false) ? `<div class="card" data-testid="ripple-panel"><h2>Cut out a stretch</h2><div class="stack"><p class="muted small" style="margin:0">Removes the time between two points and closes the gap. Undo brings it back.</p>
+        <div class="row"><label class="f small">From (s)<input type="number" step="0.1" min="0" value="0" data-rfrom style="width:90px"></label><label class="f small">To (s)<input type="number" step="0.1" min="0" value="1" data-rto style="width:90px"></label><button class="btn small" data-rdelete data-testid="ripple-delete">Cut it out</button></div></div></div>` : ""}
       <div class="card"><h2>Export</h2>${ed.exported ? `<pre data-testid="export-text" style="max-height:200px;overflow:auto;font-size:12px;margin:0;white-space:pre-wrap">${esc(ed.exported.text)}</pre><div class="row" style="margin-top:8px"><button class="btn small" data-savexp>Save ${ed.exported.format.toUpperCase()}</button></div>` : `<p class="muted small">Export the cuts to open the same edit in DaVinci Resolve, Premiere, or Final Cut. The camera files are referenced, not copied.</p>`}</div></div></div>`;
   },
   mount(main, s, ctx) {
@@ -513,6 +515,7 @@ views.edit = {
     main.querySelector("[data-tend]")?.addEventListener("change", (e) => ctx.send("edit_title_move", { index: si.title, start: secs(main.querySelector("[data-tstart]")), end: secs(e.target) }));
     main.querySelector("[data-tdelete]")?.addEventListener("click", () => { ctx.send("edit_title_delete", si.title); si.title = null; });
     main.querySelector("[data-taddgo]")?.addEventListener("click", () => { const at = secs(main.querySelector("[data-taddat]")); ctx.send("edit_title_add", { template: main.querySelector("[data-taddtpl]").value, values: { name: main.querySelector("[data-taddname]").value }, start: at, end: at + secs(main.querySelector("[data-taddlen]")) }); });
+    main.querySelector("[data-rdelete]")?.addEventListener("click", () => ctx.send("edit_delete_range", { from: Math.round(+main.querySelector("[data-rfrom]").value * 1000), to: Math.round(+main.querySelector("[data-rto]").value * 1000) }));
     main.querySelector("[data-trimout]")?.addEventListener("change", (e) => ctx.send("edit_trim_out", { segment: ed.events.length - 1, at: secs(e.target) }));
     void T;
     main.querySelector("[data-shotpick]")?.addEventListener("change", (e) => ctx.send("edit_set_shot", { index: si.cut, scene: e.target.value }));

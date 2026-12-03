@@ -1163,6 +1163,20 @@ if (want("the-editor")) {
   await page.evaluate(() => window.studioTest.engine.press("edit_render")); await advance(page, 3500);
   await tid(page, "render-failed").waitFor();
   check((await tid(page, "render-failed").textContent()).includes("could not be written"), "a failed render says why", "failed");
+  // ripple delete: a stretch is cut out, later shots move up, undo brings it back
+  {
+    const s0 = await state(page), len0 = s0.edit.duration, last0 = s0.edit.events.at(-1).at;
+    await page.locator("[data-rfrom]").fill("0.5"); await page.locator("[data-rto]").fill("1.5"); await tid(page, "ripple-delete").click();
+    await page.waitForFunction((d) => window.studioTest.engine.state().edit.duration === d - 1000, len0);
+    const s1 = await state(page);
+    check(s1.edit.duration === len0 - 1000 && s1.edit.events.at(-1).at <= last0 - 1000 + 1, "cutting out a second shortens the program and moves later shots up", `${len0} -> ${s1.edit.duration}`);
+    await tid(page, "edit-undo").click();
+    await page.waitForFunction((d) => window.studioTest.engine.state().edit.duration === d, len0);
+    check(true, "and it can be undone", "");
+    await page.locator("[data-rfrom]").fill("2"); await page.locator("[data-rto]").fill("1"); await tid(page, "ripple-delete").click();
+    await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("start before the end"));
+    check((await state(page)).edit.duration === len0, "a stretch that makes no sense is refused in words", "bad range");
+  }
   // trim the end of the program
   await page.locator('[data-seg="' + ((await state(page)).edit.events.length - 1) + '"]').click();
   const dur = (await state(page)).edit.duration;

@@ -399,6 +399,15 @@ export function createFakeEngine(opts = {}) {
         }
         case "edit_undo": { const u = editUndo.pop(); if (!u) throw new Error("Nothing to undo"); editRedo.push(editSnap()); editRestore(u); editSync(); break; }
         case "edit_redo": { const r = editRedo.pop(); if (!r) throw new Error("Nothing to redo"); editUndo.push(editSnap()); editRestore(r); editSync(); break; }
+        case "edit_delete_range": {
+          const { from, to } = arg; const D = s.edit.duration;
+          if (!(from >= 0 && from < to && to <= D)) throw new Error("Pick a start before the end, inside the program");
+          if (from <= 0 && to >= D) throw new Error("That would remove the whole program");
+          editPush(); const cut = to - from, shift = (t) => (t >= to ? t - cut : t > from ? from : t);
+          s.edit.events = s.edit.events.map((e) => ({ ...e, at: shift(e.at) })).filter((e, i, a) => i === 0 || e.at > a[i - 1].at);
+          s.edit.titles = s.edit.titles.map((t) => ({ ...t, at: shift(t.at), until: t.until == null ? t.until : shift(t.until) })).filter((t) => t.until == null || t.until > t.at);
+          s.edit.duration = D - cut; s.edit.rendered = false; editSync(); break;
+        }
         case "edit_trim_out": { editPush(); const ev = s.edit.events; const at = arg.at; if (at < ev[ev.length - 1].at + 500) throw new Error("The last shot must stay at least half a second long"); s.edit.duration = Math.min(at, s.edit.recorded ?? at); s.edit.rendered = false; editSync(); break; }
         case "edit_title_move": { editPush(); const T = s.edit.titles[arg.index]; if (!T) throw new Error("No such title"); if (!(arg.end > arg.start)) throw new Error("A title must be on screen for some time"); T.at = arg.start; T.until = arg.end; s.edit.rendered = false; editSync(); break; }
         case "edit_title_delete": { editPush(); if (!s.edit.titles[arg]) throw new Error("No such title"); s.edit.titles.splice(arg, 1); editSync(); break; }

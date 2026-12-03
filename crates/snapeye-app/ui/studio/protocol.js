@@ -110,6 +110,7 @@ export function toRequest(id, arg, snap) {
     case "edit_add_cut": return press("edit:add_cut", { at: arg.at * 1000, scene: arg.scene });
     case "edit_set_shot": return press("edit:set_shot", { index: arg.index, scene: arg.scene });
     case "edit_remove_cut": return press("edit:delete_cut", { index: +arg });
+    case "edit_delete_range": return press("edit:delete_range", { from_us: arg.from * 1000, to_us: arg.to * 1000 });
     case "edit_undo": return press("edit:undo"); case "edit_redo": return press("edit:redo");
     case "edit_title_add": return press("edit:add_title", { template: arg.template, values: arg.values, start: arg.start * 1000, end: arg.end * 1000 });
     case "edit_title_move": return press("edit:move_title", { index: arg.index, start: arg.start * 1000, end: arg.end * 1000 });

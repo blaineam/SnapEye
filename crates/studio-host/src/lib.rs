@@ -2424,6 +2424,25 @@ mod tests {
             .press(0, "edit:delete_title", Some(&json!({"index": 0})))
             .unwrap();
         assert!(item(&surface)["titles"].as_array().unwrap().is_empty());
+        // ripple delete: a second is cut out, the program is a second shorter, undo restores it
+        let before = item(&surface)["duration"].as_u64().unwrap();
+        surface
+            .press(
+                0,
+                "edit:delete_range",
+                Some(&json!({"from_us": 1_000_000, "to_us": 2_000_000})),
+            )
+            .unwrap();
+        assert_eq!(item(&surface)["duration"].as_u64().unwrap(), before - 1000);
+        assert!(surface
+            .press(
+                0,
+                "edit:delete_range",
+                Some(&json!({"from_us": 5_000_000, "to_us": 1_000_000}))
+            )
+            .is_err());
+        surface.press(0, "edit:undo", None).unwrap();
+        assert_eq!(item(&surface)["duration"].as_u64().unwrap(), before);
         // export follows the edits, and an edit clears a stale export
         surface
             .press(0, "edit_export", Some(&json!("edl")))
