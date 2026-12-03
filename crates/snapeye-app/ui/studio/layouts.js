@@ -58,7 +58,7 @@ export const layoutsView = {
   },
   mount(main, s, ctx) {
     const si = ctx.ui.selection, send = ctx.send, on = (q, ev, fn) => main.querySelectorAll(q).forEach((e) => e.addEventListener(ev, (x) => fn(e, x)));
-    on("[data-lay]", "click", (e) => send(e.dataset.lay ? "layout:" + e.dataset.lay : "layout_clear"));
+    on("[data-lay]", "click", (e) => send(e.dataset.lay ? "layout:" + e.dataset.lay : "layout_clear", e.dataset.lay ? undefined : { scene: si.laysc || s.program }));
     main.querySelector("[data-lms]")?.addEventListener("change", (e) => ctx.engine.setOption("layout_ms", +e.target.value).catch((x) => { ctx.ui.error = x.message; }));
     main.querySelector("[data-leasing]")?.addEventListener("change", (e) => ctx.engine.setOption("layout_easing", e.target.value));
     if (ctx.remote) return;
