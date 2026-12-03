@@ -73,3 +73,13 @@ Alt+1-9), 44 px touch targets on the remote, `prefers-reduced-motion`, light and
 
 Wire what the real engine lacks (see the list above); compositor frames in the monitors; Start Menu
 entry and start-at-login with a saved show; pixel-diff gate for the baselines; Firefox and WebKit legs.
+
+
+## Media (video and sound files played on cue)
+
+The Media tab appears when the engine reports clips. The page speaks this shape (proposed to the core worker; the fake engine implements it):
+
+- State: one item per clip, `{kind:"clip", id, name, path, durationMs, hasVideo, hasAudio, width, height, thumb (data URI or empty), sceneId (null until the clip has a scene), state: idle|playing|paused|ended|error, positionMs, loop, volume (0..1.5), playOnTake, onEnd: "hold"|"black"|"next"|"scene:<id>", error}`; cues may carry `media: {op, clip}`.
+- Presses: `media_import {path}`, `media_remove id`, `media_scene id` (make a full-canvas scene for the clip), `media_play id`, `media_pause id`, `media_stop id`, `media_restart id`, `media_seek {id, ms}`, `media_set {id, loop?, volume?, playOnTake?, onEnd?}`, `cue_media {index, op: play|pause|stop|restart|null, clip}`.
+- Keys: a bindable `media_toggle:<id>` per clip (play or pause).
+- Refusals are plain words: not a media file, already in the pool, on air so it can't be removed.

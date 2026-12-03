@@ -162,12 +162,16 @@ export function createFakeEngine(opts = {}) {
   const emit = () => { derive(); s.clock = now; for (const f of subs) f(); };
   const speakingAt = (t) => { const m = {}; for (const [src, a, b] of TALK) if (t >= a && t < b) m[src] = true; return m; };
 
+  const clipOfScene = (id) => s.media?.clips.find((c) => c.sceneId === id);
+  const clipById = (id) => { const c = s.media?.clips.find((x) => x.id === id); if (!c) throw new Error("No such clip"); return c; };
+  function mediaPlay(c, fromStart) { if (fromStart || c.state === "ended") c.positionMs = 0; c.state = "playing"; c.error = ""; }
   function airScene(id, origin, kind) {
     if (!sceneOf(id)) throw new Error(`no scene '${id}'`);
     if (id === s.program) return;
     const k = kind || s.transition.kind;
     s.transition.active = k === "cut" ? null : { from: s.program, to: id, started: now, ms: s.transition.ms };
     s.program = id; s.director.lastShot = now;
+    if (s.media) { const c = clipOfScene(id); if (c && c.playOnTake) mediaPlay(c, true); }
     cutLog(id, origin, k);
     s.log.push({ at: now, scene: id, origin });
   }
@@ -208,9 +212,10 @@ export function createFakeEngine(opts = {}) {
   const lvl = (t, i) => -48 + 40 * Math.abs(Math.sin(t / 700 + i * 1.7)) * (speakingAt(t)[MICS[i]] ? 1 : 0.15);
 
   const keyDefaults = () => [["Space", "take"], ["Enter", "go"], ["Backspace", "back"], ["Escape", "hide_titles"], ["Ctrl+R", "record"], ...s.scenes.slice(0, 9).map((x, i) => [String(i + 1), "preview:" + x.id])].map(([chord, press]) => ({ chord, press }));
-  const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id)];
+  const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
+  s.media = opts.media ? { clips: [] } : null;
   s.phone = opts.phone ? { state: "idle", offerCode: "", error: "", canDecode: true, pictureAgeMs: null } : null;
   let recStartAt = 0;
   const startRecording = () => { s.recording = { on: true, phase: "recording", startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; };
@@ -245,6 +250,18 @@ export function createFakeEngine(opts = {}) {
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
       if (s.edit.rerender?.state === "running") { const R = s.edit.rerender, el = now - R.startedAt; R.fraction = Math.min(1, el / 3000); if (el >= 3000) { if (s.edit.failNext) { s.edit.failNext = false; s.edit.rerender = { state: "failed", fraction: 0, path: null, error: "The program file could not be written" }; } else { s.edit.rerender = { state: "done", fraction: 1, path: "Recordings/program-edited.mp4", error: null, upToDate: true }; s.edit.rendered = true; } } }
       if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
+      if (s.media) for (const c of s.media.clips) {
+        if (c.state !== "playing") continue;
+        c.positionMs += ms;
+        if (c.positionMs >= c.durationMs) {
+          if (c.loop) c.positionMs = c.positionMs % c.durationMs;
+          else {
+            c.positionMs = c.durationMs; c.state = "ended";
+            if (c.onEnd.startsWith("scene:") && sceneOf(c.onEnd.slice(6))) { if (c.sceneId === s.program) airScene(c.onEnd.slice(6), "media"); }
+            else if (c.onEnd === "next" && c.sceneId === s.program && s.cueIndex + 1 < s.cues.length) { const i = s.cueIndex + 1; s.cueIndex = i; airScene(s.cues[i].scene, "cue"); }
+          }
+        }
+      }
       if (s.recording.phase === "preparing" && now >= recStartAt) startRecording();
       if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
@@ -273,6 +290,7 @@ export function createFakeEngine(opts = {}) {
         case "key": {
           const c = normaliseChord(arg?.chord ?? arg), b = s.keys.bindings.find((x) => x.chord === c);
           if (!b) return;
+          if (b.press.startsWith("media_toggle:")) { const c = clipById(b.press.slice(13)); return api.press(c.state === "playing" ? "media_pause" : "media_play", c.id); }
           return api.press(b.press.startsWith("preview:") ? "set_preview" : KEYACT[b.press] ?? (() => { throw new Error("That key's control isn't available"); })(), b.press.startsWith("preview:") ? b.press.slice(8) : b.arg);
         }
         case "keys_set": {
@@ -280,6 +298,33 @@ export function createFakeEngine(opts = {}) {
           for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
           s.keys.bindings = out; break;
         }
+        case "media_import": {
+          if (!s.media) throw new Error("This engine has no media player");
+          const path = String(arg?.path ?? "").trim(); if (!path) throw new Error("Give the path of a video or sound file");
+          const m = /([^\\/]+)\.(mp4|mov|m4v|mkv|webm|avi|mp3|wav|m4a|aac|flac)$/i.exec(path);
+          if (!m) throw new Error("That isn't a video or sound file SnapEye can play");
+          if (s.media.clips.some((c) => c.path === path)) throw new Error("That file is already in the pool");
+          const audioOnly = /^(mp3|wav|m4a|aac|flac)$/i.test(m[2]);
+          const id = "clip" + (++seq);
+          s.media.clips.push({ id, name: m[1], path, durationMs: 8000 + (m[1].length % 7) * 4000, hasVideo: !audioOnly, hasAudio: !/silent/i.test(m[1]), width: 1920, height: 1080, thumb: "", sceneId: null, state: "idle", positionMs: 0, loop: false, volume: 1, playOnTake: false, onEnd: "hold", error: "" });
+          if (s.keys) s.keys.offered = keyOffered();
+          break;
+        }
+        case "media_remove": { const c = clipById(arg); if (c.sceneId && (s.program === c.sceneId || s.preview === c.sceneId)) throw new Error("This clip is on air or in preview; take another scene first"); if (c.sceneId) { s.scenes = s.scenes.filter((x) => x.id !== c.sceneId); s.sources = s.sources.filter((x) => x.id !== c.id); } s.media.clips = s.media.clips.filter((x) => x !== c); if (s.keys) s.keys.offered = keyOffered(); break; }
+        case "media_scene": { const c = clipById(arg); if (c.sceneId) throw new Error("This clip already has a scene"); if (!c.hasVideo) throw new Error("A sound file has no picture to show"); c.sceneId = "scene-" + c.id; s.sources.push({ id: c.id, name: c.name, kind: "media" }); s.scenes.push({ id: c.sceneId, name: c.name, layers: [layer(c.id, rect(0, 0, 1, 1))] }); if (s.keys) s.keys.offered = keyOffered(); break; }
+        case "media_play": mediaPlay(clipById(arg), false); break;
+        case "media_pause": { const c = clipById(arg); if (c.state === "playing") c.state = "paused"; break; }
+        case "media_stop": { const c = clipById(arg); c.state = "idle"; c.positionMs = 0; break; }
+        case "media_restart": mediaPlay(clipById(arg), true); break;
+        case "media_seek": { const c = clipById(arg.id); c.positionMs = clamp(+arg.ms, 0, c.durationMs); if (c.state === "ended") c.state = "paused"; break; }
+        case "media_set": {
+          const c = clipById(arg.id);
+          if ("loop" in arg) c.loop = !!arg.loop; if ("playOnTake" in arg) c.playOnTake = !!arg.playOnTake;
+          if ("volume" in arg) { const v = +arg.volume; if (!(v >= 0 && v <= 1.5)) throw new Error("Volume is from 0 to 150%"); c.volume = v; }
+          if ("onEnd" in arg) { if (!/^(hold|black|next|scene:.+)$/.test(arg.onEnd)) throw new Error("Choose what happens at the end"); c.onEnd = arg.onEnd; }
+          break;
+        }
+        case "cue_media": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.op && !["play", "pause", "stop", "restart"].includes(arg.op)) throw new Error("Choose play, pause, stop or restart"); if (arg.clip) clipById(arg.clip); c.media = arg.op ? { op: arg.op, clip: arg.clip } : null; break; }
         case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.qrSvg = FAKE_QR; P.error = ""; P.pictureAgeMs = null; break; }
         case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
         case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
@@ -318,6 +363,7 @@ export function createFakeEngine(opts = {}) {
           const i = id === "cue_go" ? s.cueIndex + 1 : id === "cue_back" ? s.cueIndex - 1 : +arg;
           if (i < 0 || i >= s.cues.length) throw new Error(i < 0 ? "Already at the first cue" : "That was the last cue");
           s.cueIndex = i; const c = s.cues[i]; airScene(c.scene, "cue");
+          if (c.media && s.media) { const mc = clipById(c.media.clip); if (c.media.op === "play") mediaPlay(mc, false); else if (c.media.op === "restart") mediaPlay(mc, true); else if (c.media.op === "pause") { if (mc.state === "playing") mc.state = "paused"; } else if (c.media.op === "stop") { mc.state = "idle"; mc.positionMs = 0; } }
           if (c.title) s.titlesOn = [{ ...c.title }]; if (c.layout) { s.layout.active = c.layout; s.layout.changedAt = now; }
           s.preview = s.cues[i + 1]?.scene ?? s.preview; s.director.holdMs = 0; break;
         }

@@ -1332,6 +1332,91 @@ if (want("engine-error")) {
   await ctx.close();
 }
 
+// ---- media: a pool of clips, a transport, a clip scene with progress, cue actions
+if (want("media")) {
+  const page = await open("&media=1&keys=1");
+  await tab(page, "Media");
+  check(await tid(page, "media-empty").count() === 1, "the media pool starts empty with a plain message", "empty");
+  // a path that is not a media file is refused in words
+  await tid(page, "media-drop").locator("[data-mpath]").fill("C:\\docs\\notes.txt"); await tid(page, "media-import").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("isn't a video or sound"));
+  await tid(page, "media-drop").locator("[data-mpath]").fill("C:\\Videos\\intro.mp4"); await tid(page, "media-import").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips.length === 1);
+  await tid(page, "media-drop").locator("[data-mpath]").fill("C:\\Videos\\silent-loop.mp4"); await tid(page, "media-import").click();
+  await tid(page, "media-drop").locator("[data-mpath]").fill("/music/walkup.mp3"); await tid(page, "media-import").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips.length === 3);
+  const clips = (await state(page)).media.clips;
+  check(clips[0].name === "intro" && clips[0].durationMs > 0, "an imported clip shows its name and length", JSON.stringify(clips[0]));
+  check((await tid(page, `audio-${clips[0].id}`).textContent()).includes("Sound") && (await tid(page, `audio-${clips[1].id}`).textContent()).includes("No sound"), "the pool says which clips have sound", "badges");
+  // transport
+  await page.getByTestId(`clip-${clips[0].id}`).click();
+  await tid(page, "clip-playpause").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing");
+  await advance(page, 3000);
+  check((await state(page)).media.clips[0].positionMs >= 2900, "playing moves the position on", `${(await state(page)).media.clips[0].positionMs}`);
+  check((await tid(page, "clip-playpause").textContent()) === "Pause", "while playing the button offers Pause", "label");
+  await tid(page, "clip-playpause").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "paused");
+  const pos = (await state(page)).media.clips[0].positionMs; await advance(page, 2000);
+  check((await state(page)).media.clips[0].positionMs === pos, "pausing holds the position", "moved");
+  await tid(page, "clip-seek").fill("1000"); await tid(page, "clip-seek").dispatchEvent("change");
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].positionMs === 1000);
+  await tid(page, "clip-restart").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing" && window.studioTest.engine.state().media.clips[0].positionMs === 0);
+  await tid(page, "clip-stop").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "idle");
+  check(true, "seek, restart and stop work", "");
+  // loop and what happens at the end
+  await page.locator("[data-mloop]").check();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].loop === true);
+  await tid(page, "clip-playpause").click(); await advance(page, 40000);
+  check((await state(page)).media.clips[0].state === "playing", "a looping clip keeps playing past its end", (await state(page)).media.clips[0].state);
+  await page.locator("[data-mloop]").uncheck();
+  await tid(page, "clip-stop").click();
+  // a clip scene: put on the switcher, play when taken
+  await tid(page, "clip-make-scene").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].sceneId);
+  const sceneId = (await state(page)).media.clips[0].sceneId;
+  await page.locator("[data-mpot]").check();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].playOnTake === true);
+  await tab(page, "Switcher");
+  check(await tid(page, `tile-clip-${sceneId}`).count() === 1, "the clip's scene tile shows its progress bar", "tile");
+  await page.evaluate((id) => window.studioTest.engine.press("set_preview", id), sceneId);
+  await page.evaluate(() => window.studioTest.engine.press("take"));
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing");
+  await advance(page, 4000);
+  await page.waitForFunction(() => document.querySelector('[data-testid^="tile-clip-"]')?.getAttribute("aria-valuenow") > 0);
+  check(true, "taking its scene starts the clip and the tile shows how far it has played", "");
+  // when it ends: go to another scene
+  await tab(page, "Media");
+  await page.locator("[data-mend]").selectOption("scene:wide");
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].onEnd === "scene:wide");
+  await advance(page, 30000);
+  const s2 = await state(page);
+  check(s2.media.clips[0].state === "ended" && s2.program === "wide", "when it ends it goes to the chosen scene", `${s2.media.clips[0].state} ${s2.program}`);
+  // cue editor: a media action on a cue
+  await tab(page, "Rundown");
+  await page.locator('[data-cuemedia="0"]').selectOption("restart");
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].media?.op === "restart");
+  await page.evaluate(() => window.studioTest.engine.press("cue_goto", 0));
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing");
+  check(true, "a cue can restart a clip when it is gone to", "");
+  // keyboard cue: a media key in the key map
+  const keys = (await state(page)).keys;
+  check(keys.offered.some((p) => p.startsWith("media_toggle:")), "the key editor offers a play/pause key for each clip", JSON.stringify(keys.offered.slice(-3)));
+  // removing: refused while its scene is on air
+  await tab(page, "Media");
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", window.studioTest.engine.state().media.clips[0].sceneId));
+  await page.evaluate(() => window.studioTest.engine.press("take"));
+  await tid(page, "clip-remove").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("on air or in preview"));
+  check((await state(page)).media.clips.length === 3, "a clip that is on air can't be removed, and the message says why", "removed");
+  await page.context().close();
+  const ph = await open("&media=1&remote=1", { viewport: { width: 390, height: 844 } }); await tab(ph, "Media");
+  check(await ph.locator("[data-dropzone]").count() === 0, "the phone has transport but no import", "remote import");
+  await ph.context().close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

@@ -24,7 +24,7 @@ export function toSnapshot(sv, ctx = {}) {
   for (const i of items.filter((x) => x.kind === "camera")) byId.set(i.id, { ...(byId.get(i.id) ?? {}), ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== null)) });
   const cameras = [...byId.values()].map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.type ?? i.source ?? "uvc" }));
   const mi = items.find((i) => i.kind === "match");
-  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
+  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "", media: i.media ?? null }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
   const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db), chain: [] }));
@@ -33,6 +33,7 @@ export function toSnapshot(sv, ctx = {}) {
   const now = ctx.now ?? 0;
   return {
     clock: now,
+    media: (() => { const cl = items.filter((i) => i.kind === "clip"); return cl.length || items.some((i) => i.kind === "mediapool") ? { clips: cl } : null; })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
     keys: items.find((i) => i.kind === "keys") ?? null,
@@ -76,6 +77,7 @@ export function toRequest(id, arg, snap) {
   switch (id) {
     case "set_preview": return press("preview:" + arg);
     case "take": case "cut": case "record": return press(id);
+    case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": case "cue_media": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });

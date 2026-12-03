@@ -21,10 +21,12 @@ function wire(main, ctx, handlers = {}) {
 import { presentationView } from "./presentation.js";
 import { followView } from "./follow.js";
 import { phoneCard, mountPhone } from "./phone.js";
+import { mediaView, clipOfScene } from "./media.js";
 import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
+views.media = mediaView;
 views.layouts = layoutsView;
 
 /* ------------------------------------------------------------------ setup */
@@ -69,7 +71,7 @@ views.switcher = {
       <div class="takebar"><button class="btn primary big" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn big" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
         <div class="seg" role="radiogroup" aria-label="Transition">${TRANSITIONS.map(([k, l]) => `<button role="radio" aria-checked="${s.transition.kind === k}" data-act="set_transition" data-arg="${k}">${l}</button>`).join("")}</div>
         <label class="row small muted">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:90px" aria-label="Transition length in milliseconds"> ms</label></div>
-      <div class="card"><h2>Scenes <span class="muted small">click to preview, then Take</span></h2><div class="scenes" role="group" aria-label="Scenes">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}">${monitor(s, sc.id, "", false)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>
+      <div class="card"><h2>Scenes <span class="muted small">click to preview, then Take</span></h2><div class="scenes" role="group" aria-label="Scenes">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}">${monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>
       <div class="grid cols2">
         <div class="card" data-testid="cue-card"><h2>Cues <span class="muted small">${s.cueIndex + 1} of ${s.cues.length}</span></h2>
           <div class="stack"><div><span class="muted small">Now</span><div><b>${esc(cue?.name ?? "Not started")}</b></div></div><div><span class="muted small">Next</span><div>${esc(next?.name ?? "End of the rundown")}</div></div>
@@ -239,6 +241,13 @@ views.titles = {
 };
 
 /* ---------------------------------------------------------------- rundown */
+// A clip's scene shows how far the clip has played.
+function clipTile(s, sc) {
+  const c = clipOfScene(s, sc.id); if (!c) return "";
+  const pct = c.durationMs ? Math.round((c.positionMs / c.durationMs) * 100) : 0;
+  return `<span class="cliptile" data-testid="tile-clip-${esc(sc.id)}" role="progressbar" aria-label="${esc(c.name)} ${c.state === "playing" ? "playing" : c.state === "paused" ? "paused" : c.state === "ended" ? "finished" : "ready"}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><b>${c.state === "playing" ? "▶" : c.state === "paused" ? "❚❚" : c.state === "ended" ? "■" : "▷"}</b><i style="width:${pct}%"></i></span>`;
+}
+
 views.rundown = {
   render(s) {
     return `<div class="card" style="max-width:900px;margin:auto"><h2>Rundown <span class="row"><button class="btn small" data-act="cue_back">Back</button><button class="btn small primary" data-act="cue_go" data-testid="rd-go">Go: next cue</button></span></h2>
@@ -246,6 +255,7 @@ views.rundown = {
       <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
       ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name]), c.scene, `data-cuescene="${i}"`)}
       ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
+      ${s.media?.clips.length ? `${sel(`Cue ${i + 1} media`, [["", "media: no change"], ["play", "play"], ["pause", "pause"], ["stop", "stop"], ["restart", "restart"]], c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}` : ""}
       ${s.layouts?.length ? sel(`Cue ${i + 1} layout`, [["", "layout: no change"], ...s.layouts.map((l) => [l.id, l.name])], c.layout ?? "", `data-cuelayout="${i}"`) : ""}
       <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Go to cue ${i + 1}">Go</button>
       <button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="-1" aria-label="Move up">↑</button><button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="1" aria-label="Move down">↓</button>
@@ -255,6 +265,8 @@ views.rundown = {
   mount(main, s, ctx) {
     main.querySelectorAll("[data-cuename]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_rename", { index: +e.dataset.cuename, name: e.value })));
     main.querySelectorAll("[data-cuescene]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_scene", { index: +e.dataset.cuescene, scene: e.value })));
+    main.querySelectorAll("[data-cuemedia]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemedia, cue = s.cues[i]; ctx.send("cue_media", { index: i, op: e.value || null, clip: e.value ? (cue.media?.clip ?? s.media.clips[0].id) : null }); }));
+    main.querySelectorAll("[data-cuemediaclip]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemediaclip; ctx.send("cue_media", { index: i, op: s.cues[i].media.op, clip: e.value }); }));
     main.querySelectorAll("[data-cuelayout]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_layout", { index: +e.dataset.cuelayout, layout: e.value || null })));
     main.querySelectorAll("[data-cuemove]").forEach((e) => e.addEventListener("click", () => ctx.send("cue_move", { from: +e.dataset.cuemove, to: +e.dataset.cuemove + +e.dataset.by })));
   },

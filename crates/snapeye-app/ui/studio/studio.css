@@ -227,3 +227,17 @@ textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px
 .ruler { position: relative; cursor: col-resize; touch-action: none; }
 .selrange { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 30%, transparent); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); pointer-events: none; }
 .cutmark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--rec); transform: translateX(-1px); cursor: help; }
+
+/* media: the pool, the transport, and the progress on a clip's scene tile */
+.dropzone { border: 2px dashed var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; text-align: center; color: var(--muted); }
+.dropzone.over, .dropzone:focus-within { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cliplist { display: grid; gap: 8px; max-height: 420px; overflow: auto; }
+.clip { display: flex; gap: 10px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--surface); }
+.clip.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.clipthumb { width: 96px; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; background: var(--mon); flex: none; }
+.clipthumb.ph { display: grid; place-items: center; color: #fff; font-size: 22px; }
+.clipinfo { min-width: 0; display: grid; gap: 4px; }
+.cliptile { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 16px; border-radius: 8px; background: rgba(0,0,0,.55); overflow: hidden; display: flex; align-items: center; color: #fff; font-size: 11px; }
+.cliptile b { position: relative; z-index: 1; padding: 0 6px; }
+.cliptile i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.scenes .scene { position: relative; }
