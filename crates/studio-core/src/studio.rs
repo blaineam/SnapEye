@@ -151,6 +151,20 @@ impl Studio {
     pub fn preview(&self) -> Option<&Id> {
         self.preview.as_ref()
     }
+    fn check_new_source(&self, source: &Source) -> Result<(), StudioError> {
+        if self.project.sources.iter().any(|s| s.id == source.id) {
+            return Err(StudioError::DuplicateSource(source.id.clone()));
+        }
+        Ok(())
+    }
+
+    /// Add a source with no scene yet (put it in a scene, or a layout slot, afterwards).
+    pub fn add_source(&mut self, source: Source) -> Result<(), StudioError> {
+        self.check_new_source(&source)?;
+        self.project.sources.push(source);
+        Ok(())
+    }
+
     /// Add a source that arrived while the show runs (a phone or iPad camera, a window) together
     /// with a full-canvas scene over it, and return the scene's id (the source id, made unique
     /// among scene ids). The scene shows up in the state like any other.
@@ -197,6 +211,11 @@ impl Studio {
             .scenes
             .iter()
             .any(|s| !only_it(s) && s.layers.iter().any(|l| l.source == source));
+        let in_slot = self
+            .project
+            .scene_layouts
+            .iter()
+            .any(|(sc, u)| !mine.contains(sc) && u.slots.values().any(|v| v == source));
         let live = |o: &Option<Id>| o.as_ref().is_some_and(|i| mine.contains(i));
         let moving = self.active.as_ref().is_some_and(|a| {
             mine.contains(&a.to) || a.from.as_ref().is_some_and(|f| mine.contains(f))
@@ -211,11 +230,58 @@ impl Studio {
         }
         self.project.scenes.retain(|s| !mine.contains(&s.id));
         self.project.sources.retain(|s| s.id != source);
+        // cues that switched to a removed scene lose that action; the rest of the cue stays
+        let mut rundown = self.runner.rundown().clone();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(|a| match a {
+                crate::rundown::CueAction::Scene { scene, .. } => !mine.contains(scene),
+                crate::rundown::CueAction::Layout {
+                    scene: Some(scene), ..
+                } => !mine.contains(scene),
+                _ => true,
+            });
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
         for id in &mine {
             self.project.scene_layouts.remove(id);
             self.live_layouts.remove(id);
         }
         Ok(())
+    }
+
+    /// `source_add {id, name?, kind?, scene?, scene_name?}`: `kind` is a source kind in its JSON
+    /// form (`{"type":"phone","peer":"p1"}`; a phone when absent), `scene` (true when absent) also makes
+    /// a full-canvas scene over it.
+    fn source_add_press(&mut self, a: &Value) -> Result<(), String> {
+        let id = a
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|i| !i.is_empty())
+            .ok_or("'source_add' needs an id")?
+            .to_string();
+        let name = a
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&id)
+            .to_string();
+        let kind = match a.get("kind") {
+            Some(k) => serde_json::from_value(k.clone()).map_err(|e| format!("bad kind: {e}"))?,
+            None => crate::scene::SourceKind::Phone { peer: id.clone() },
+        };
+        let source = Source {
+            id,
+            name: name.clone(),
+            kind,
+        };
+        if a.get("scene").and_then(Value::as_bool).unwrap_or(true) {
+            let sn = a.get("scene_name").and_then(Value::as_str).unwrap_or(&name);
+            self.add_source_scene(source, sn)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        } else {
+            self.add_source(source).map_err(|e| e.to_string())
+        }
     }
 
     pub fn on_standby(&self) -> bool {
@@ -1085,6 +1151,19 @@ impl Surface for Studio {
             "title_off" => {
                 self.hide_titles(now);
                 Ok(())
+            }
+            "source_add" => {
+                let a = arg.ok_or_else(|| {
+                    PressError::Refused("'source_add' needs its arguments".into())
+                })?;
+                self.source_add_press(a).map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "source_remove" => {
+                let id = arg
+                    .and_then(|a| a.get("id").unwrap_or(a).as_str())
+                    .ok_or_else(|| PressError::Refused("'source_remove' needs an id".into()))?;
+                self.remove_source(id)
             }
             "layout_save" | "layout_delete" | "layout_assign" | "layout_clear" | "cue_layout" => {
                 let arg =

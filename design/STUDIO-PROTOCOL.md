@@ -130,6 +130,8 @@ layout:<layout>
 layout_ms
 layout_easing
 layout_save
+source_add
+source_remove
 layout_delete
 layout_assign
 layout_clear
@@ -264,6 +266,19 @@ All JSON, versioned, readable by the browser build and the apps alike.
   auto-director.
 - **Grammar** (`studio_auto::Grammar`): attention word, phrases with their actions, confidence
   and similarity thresholds, cancel window.
+
+## Sources pushed while the show runs
+
+`source_add {id, name?, kind?, scene?, scene_name?}` adds a source (a phone's camera, a window)
+and, unless `"scene": false`, a full-canvas scene over it that appears in the state as a scene
+(`preview:<id>`; the scene id is the source id, made unique). `kind` is a source kind in JSON
+(`{"type":"phone","peer":"p1"}`; a phone when left out). The picture itself arrives through the
+video engine's `set_source_frame`. `source_remove {id}` (or just the id) removes the source and
+the scenes that show only it, drops cue actions that named those scenes, and is refused while
+such a scene is on program, in preview or fading, or while another scene or a layout slot still
+uses the source. A refusal changes nothing. Edit lists recorded while the source was on air keep
+their cuts (the exports use the recorded source), so a removed phone does not break them.
+Rust: `Studio::add_source_scene`, `add_source`, `remove_source`.
 
 ## Keyboard cues
 
