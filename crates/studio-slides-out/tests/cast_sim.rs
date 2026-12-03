@@ -238,7 +238,15 @@ fn cast_output_sends_the_newest_slide_and_reports_a_refusing_tv() {
         );
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert!(out.loaded() >= 1);
+    // the TV fetches the picture before the sender has read the LOAD reply and counted it
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while out.loaded() < 1 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "sender never counted a loaded slide"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     assert!(
         log.urls.lock().unwrap().iter().all(|u| u.contains("&n=")),
         "cache-busting number on every URL"
