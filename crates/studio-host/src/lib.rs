@@ -2420,6 +2420,11 @@ mod tests {
         assert_eq!(item["state"], "waiting");
         let offer = item["offerCode"].as_str().unwrap().to_string();
         assert!(!offer.is_empty());
+        let qr = item["qrSvg"].as_str().unwrap();
+        assert!(
+            qr.starts_with("<svg") && qr.contains("fill=\"#fff\""),
+            "a QR picture of the code"
+        );
         // A bad code is refused and the pairing stays open.
         let r = handle(
             &s,

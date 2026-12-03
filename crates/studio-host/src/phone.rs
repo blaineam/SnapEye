@@ -202,6 +202,8 @@ impl Surface for PhoneSurface {
             items: vec![json!({
                 "kind": "phone", "id": "phone", "state": state,
                 "offerCode": self.offer_code, "error": error, "source": PHONE_SOURCE,
+                // The pairing code as a QR picture (black on white), for the phone's camera to scan.
+                "qrSvg": if self.offer_code.is_empty() { String::new() } else { studio_io::qr::svg(&self.offer_code).unwrap_or_default() },
                 "canDecode": !matches!(st, Some(SourceState::Failed(_))),
                 "pictureAgeMs": if last == 0 { Value::Null } else { json!(now.saturating_sub(last - 1) / 1000) },
             })],

@@ -26,6 +26,7 @@ pub mod phone_code;
 pub mod phone_decode;
 #[cfg(feature = "webrtc-stack")]
 pub mod phone_source;
+pub mod qr;
 #[cfg(feature = "webrtc-stack")]
 pub mod rtcio;
 pub mod rtmp;
