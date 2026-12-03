@@ -479,7 +479,7 @@ mod tests {
                 && s.contains("reserved-moov-update-period=250000000"),
             "a cut-short portal recording must still have its index"
         );
-        assert!(s.contains("videorate drop-only=true ! video/x-raw,width=640"));
+        assert!(s.contains("videorate drop-only=true ! video/x-raw,width=1280"));
         assert!(!build(&plan()).contains("reserved-max-duration"));
     }
 

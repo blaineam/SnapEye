@@ -209,7 +209,7 @@ mod app {
                     }
                 }
             };
-            // Closing a source that is stuck can block as well: do it on the side, give it a
+            // Closing a source that is stuck can block as well: do it on the side, give it half a
             // second, and leave either way (the file is complete once end of stream arrived).
             let p = pipeline as usize;
             let set = set_state as usize;
@@ -219,8 +219,13 @@ mod app {
                 f(p as *mut c_void, STATE_NULL);
                 let _ = tx.send(());
             });
-            let _ = rx.recv_timeout(Duration::from_secs(1));
-            Ok(code)
+            let _ = rx.recv_timeout(Duration::from_millis(500));
+            // Leave at once, with no exit handlers: tearing GStreamer or PipeWire down at exit
+            // can block, and the file is already complete.
+            use std::io::Write;
+            let _ = std::io::stdout().flush();
+            let _ = std::io::stderr().flush();
+            libc::_exit(code)
         }
     }
 }
