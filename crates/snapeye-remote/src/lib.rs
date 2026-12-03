@@ -480,7 +480,7 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                     .with_header(header("Referrer-Policy", "no-referrer"))
                     .with_header(header(
                         "Content-Security-Policy",
-                        "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'self'",
+                        "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'self'; frame-src http: https:",
                     )),
                 None => text(404, "not found"),
             }

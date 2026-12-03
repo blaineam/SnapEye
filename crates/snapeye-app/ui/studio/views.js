@@ -322,6 +322,84 @@ views.director = {
   },
 };
 
+/* ---------------------------------------------------------------- cameras */
+const HEALTH = { good: "ok", ok: "info", poor: "onair", offline: "onair" };
+const healthPill = (c) => `<span class="pill ${HEALTH[c.health.level] || ""}" data-testid="health-${c.id}"><i></i>${c.online ? `${c.health.level}${c.health.latencyMs != null ? ` · ${c.health.latencyMs} ms` : ""}` : "offline"}</span>`;
+const CTL_ORDER = ["zoom", "focus", "exposure", "gain", "shutter", "iris", "wb", "brightness", "contrast", "saturation", "sharpness", "wdr", "daynight", "flip"];
+const DIRS = [["up-left", "↖", "left", "up"], ["up", "↑"], ["up-right", "↗"], ["left", "←"], ["home", "●"], ["right", "→"], ["down-left", "↙"], ["down", "↓"], ["down-right", "↘"]];
+function cameraPanel(s, c, ctx) {
+  const ctls = CTL_ORDER.filter((k) => c.controls[k]);
+  const ptz = c.ptz && `<div class="stack"><h3 class="h3">Move the camera</h3><div class="pad" role="group" aria-label="Pan and tilt" data-testid="ptz-pad">${DIRS.map(([d, g]) => `<button class="btn small pad-btn" data-ptz="${d}" aria-label="${d.replace("-", " ")}">${g}</button>`).join("")}</div>
+    <div class="muted small" data-testid="ptz-pos">Pan ${c.ptz.pan}°, tilt ${c.ptz.tilt}°</div>
+    <div class="row">${c.presets.map((p) => `<span class="row" style="gap:2px"><button class="btn small ${c.lastPreset === p.id ? "primary" : ""}" data-preset="${p.id}" data-testid="preset-${p.id}">${esc(p.name)}</button><button class="btn small quiet" data-presetdel="${p.id}" aria-label="Delete preset ${esc(p.name)}">✕</button></span>`).join("")}
+      <input type="text" data-presetname placeholder="Name this view" aria-label="Preset name" style="width:140px"><button class="btn small" data-presetsave data-testid="preset-save">Save view</button></div></div>`;
+  const sliders = ctls.map((k) => { const x = c.controls[k]; return `<div class="ctl"><label class="f">${esc(x.label)} <span data-testid="ctl-${c.id}-${k}-val">${x.value}${esc(x.unit || "")}</span><input type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${x.value}" data-ctl="${k}" ${x.auto ? "disabled" : ""} aria-label="${esc(x.label)}"></label>${x.auto === null ? "" : `<label class="row small"><input type="checkbox" data-ctlauto="${k}" ${x.auto ? "checked" : ""}> Auto</label>`}</div>`; }).join("");
+  const ip = c.ip && `<div class="card" data-testid="ip-card" style="box-shadow:none"><h2>Network camera ${healthPill(c)}</h2><div class="stack small">
+    <div><b>${esc(c.ip.address)}</b> · ${esc(c.ip.model)} · firmware ${esc(c.ip.firmware)}</div>
+    <div>Login: ${c.ip.credentialsSaved ? "saved in the Windows credential store" : "none"} · Certificate: ${{ pinned: `trusted and pinned (${esc(c.ip.tls.fingerprint || "")})`, "needs-trust": "self-signed, not trusted yet", none: "not encrypted" }[c.ip.tls.state]}</div>
+    <div class="row">${c.ip.tls.state === "needs-trust" ? `<button class="btn small primary" data-iptrust>Trust this camera's certificate</button>` : ""}<button class="btn small" data-dash aria-pressed="${ctx.ui.selection.dash === c.id}" data-testid="dash-toggle">${ctx.ui.selection.dash === c.id ? "Hide the camera's own page" : "Open the camera's own page"}</button><button class="btn small danger" data-ipremove>Remove</button></div>
+    ${ctx.ui.selection.dash === c.id ? `<iframe class="dash" data-testid="dash" title="${esc(c.name)} dashboard" sandbox="allow-forms allow-scripts allow-same-origin" ${/^https?:/.test(c.ip.dashboardUrl) ? `src="${esc(c.ip.dashboardUrl)}"` : `srcdoc="&lt;body style='font:14px system-ui;padding:16px'&gt;&lt;h3&gt;${esc(c.name)}&lt;/h3&gt;The camera's own settings page appears here for anything Studio does not control itself.&lt;/body&gt;"`}></iframe>` : ""}</div></div>`;
+  return `<div class="stack" data-testid="cam-panel"><h2 style="margin:0;display:flex;justify-content:space-between;align-items:center"><span>${esc(c.name)}</span>${healthPill(c)}</h2>
+    ${c.online ? "" : `<div class="banner warn" style="margin:0" role="alert">This camera isn't answering. Studio keeps trying and shows the last picture meanwhile.</div>`}
+    ${ptz || (c.kind !== "ip" ? "" : "")}${ctls.length ? `<h3 class="h3">Picture</h3><div class="ctls">${sliders}</div>` : `<p class="muted small">This camera reports no controls Studio can change.</p>`}${ip || ""}</div>`;
+}
+function addCamera(s, ctx) {
+  const t = s.ipTest;
+  return `<div class="card" data-testid="add-camera"><h2>Add a network camera <button class="btn small" data-act="ip_discover" data-testid="discover">Look on the network</button></h2><div class="stack">
+    ${s.discovered.length ? `<div class="stack small">${s.discovered.map((d) => `<div class="row between"><span><b>${esc(d.name)}</b> <span class="muted">${esc(d.address)} · ${esc(d.protocol.toUpperCase())}</span></span><button class="btn small" data-usedisc="${d.id}">Use</button></div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Nothing found yet. Add one by its address.</p>`}
+    <label class="f">Address<input type="text" data-ipaddr value="${esc(ctx.ui.selection.ipaddr || "")}" placeholder="192.168.1.60 or https://camera.local"></label>
+    <div class="row"><label class="f" style="flex:1">User<input type="text" data-ipuser autocomplete="off" value="${esc(ctx.ui.selection.ipuser || "")}"></label><label class="f" style="flex:1">Password<input type="password" data-ippass autocomplete="off" value="${esc(ctx.ui.selection.ippass || "")}"></label></div>
+    <label class="f">Name<input type="text" data-ipname placeholder="Camera 4" value="${esc(ctx.ui.selection.ipname || "")}"></label>
+    <div class="row"><button class="btn" data-iptest data-testid="ip-test">Test the connection</button><button class="btn primary" data-ipadd ${t?.ok ? "" : "disabled"} data-testid="ip-add">Add camera</button></div>
+    ${t ? `<div class="banner ${t.ok ? "info" : "warn"}" style="margin:0" data-testid="ip-result" role="status">${t.ok ? `Connected: ${esc(t.model)}, firmware ${esc(t.firmware)}, ${t.latencyMs} ms.${t.tls === "untrusted" ? " The camera uses a self-signed certificate; you'll be asked to trust it." : ""}` : esc(t.error)}</div>` : ""}</div></div>`;
+}
+function matchCard(s) {
+  const m = s.match, ref = s.cameras.find((c) => c.id === m.reference);
+  const row = (c) => `<div class="match-row" data-testid="match-${c.id}"><span class="swatch" style="background:${colorOf(c.id)}"></span><b>${esc(c.name)}</b> <span class="pill ${c.matchState === "matched" || c.matchState === "reference" ? "ok" : c.matchState === "drifted" ? "onair" : ""}"><i></i>${c.matchState === "reference" ? "reference" : c.matchState}</span><span class="muted small">${c.id === m.reference ? "" : `difference ${c.delta}`}</span>
+    <div class="scope" role="img" aria-label="Brightness spread of ${esc(c.name)}">${c.scope.luma.map((v) => `<i style="height:${Math.min(100, v)}%"></i>`).join("")}</div>
+    <div class="parade" aria-label="Red, green, blue levels">${["r", "g", "b"].map((ch, i) => `<i class="${ch}" style="height:${Math.max(4, Math.min(100, c.scope.rgb[i]))}%"></i>`).join("")}</div>
+    <div class="chip-look" style="background:linear-gradient(135deg, hsl(${30 + c.shown.warm * 40}, ${Math.round(c.shown.sat * 70)}%, ${Math.round(c.shown.luma * 100)}%), hsl(${210 + c.shown.warm * 20}, ${Math.round(c.shown.sat * 60)}%, ${Math.round(c.shown.luma * 90)}%))" title="How it looks now"></div></div>`;
+  return `<div class="card" data-testid="match-card"><h2>Match the cameras <span class="pill ${m.locked ? "ok" : ""}" data-testid="match-lock-state"><i></i>${m.locked ? "Locked: holding the match" : "Not locked"}</span></h2><div class="stack">
+    <div class="row"><label class="row small muted">Look like ${sel("Reference camera", s.cameras.map((c) => [c.id, c.name]), m.reference, "data-matchref")}</label>
+      <button class="btn primary" data-act="match_run" data-testid="match-run">Match the others to ${esc(ref?.name ?? "it")}</button>
+      <button class="btn" data-act="match_lock" data-arg="${!m.locked}" aria-pressed="${m.locked}" data-testid="match-lock">${m.locked ? "Unlock" : "Lock the match"}</button><button class="btn quiet" data-act="match_clear">Clear</button></div>
+    <p class="muted small" style="margin:0">Every other camera is corrected toward the reference. Locked, a change to one camera's picture re-matches it, and a "drifted" tag shows when a camera has moved away since.</p>
+    <div class="match-grid">${s.cameras.map(row).join("")}</div></div></div>`;
+}
+views.cameras = {
+  render(s, ctx) {
+    const id = s.cameras.some((c) => c.id === ctx.ui.selection.cam) ? ctx.ui.selection.cam : s.cameras[0]?.id; ctx.ui.selection.cam = id;
+    const c = s.cameras.find((x) => x.id === id);
+    if (!c) return `<div class="grid cols2">${addCamera(s, ctx)}<div class="card"><div class="empty" data-testid="no-cameras">No cameras yet. Add one by its address, or set up cameras in Setup.</div></div></div>`;
+    return `<div class="grid"><div class="grid split"><div class="card"><div class="tabbar" role="group" aria-label="Cameras">${s.cameras.map((x) => `<button class="btn small" data-cam="${x.id}" aria-pressed="${x.id === id}">${esc(x.name)} ${x.online ? "" : "(offline)"}</button>`).join("")}</div>${cameraPanel(s, c, ctx)}</div>
+      <div class="stack">${addCamera(s, ctx)}</div></div>${matchCard(s)}</div>`;
+  },
+  mount(main, s, ctx) {
+    const si = ctx.ui.selection, id = si.cam, send = ctx.send;
+    main.querySelectorAll("[data-cam]").forEach((e) => e.addEventListener("click", () => { si.cam = e.dataset.cam; ctx.rerender(); }));
+    main.querySelectorAll("[data-ctl]").forEach((e) => { e.addEventListener("change", () => send("cam_set", { id, control: e.dataset.ctl, value: +e.value })); e.addEventListener("input", () => { const o = main.querySelector(`[data-testid="ctl-${id}-${e.dataset.ctl}-val"]`); if (o) o.textContent = e.value; }); });
+    main.querySelectorAll("[data-ctlauto]").forEach((e) => e.addEventListener("change", () => send("cam_set", { id, control: e.dataset.ctlauto, auto: e.checked })));
+    main.querySelectorAll("[data-ptz]").forEach((e) => {
+      const d = e.dataset.ptz, stop = () => send("cam_ptz_stop", { id });
+      e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); send("cam_ptz", { id, dir: d }); });
+      e.addEventListener("pointerup", stop); e.addEventListener("pointerleave", (ev) => ev.buttons && stop());
+      e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); send("cam_ptz", { id, dir: d }).then(stop); } });
+    });
+    main.querySelectorAll("[data-preset]").forEach((e) => e.addEventListener("click", () => send("cam_preset", { id, action: "recall", preset: e.dataset.preset })));
+    main.querySelectorAll("[data-presetdel]").forEach((e) => e.addEventListener("click", () => send("cam_preset", { id, action: "delete", preset: e.dataset.presetdel })));
+    main.querySelector("[data-presetsave]")?.addEventListener("click", () => send("cam_preset", { id, action: "save", name: main.querySelector("[data-presetname]").value }));
+    main.querySelector("[data-dash]")?.addEventListener("click", () => { si.dash = si.dash === id ? null : id; ctx.rerender(); });
+    main.querySelector("[data-iptrust]")?.addEventListener("click", () => send("ip_trust", { id }));
+    main.querySelector("[data-ipremove]")?.addEventListener("click", () => send("ip_remove", { id }));
+    const field = (k) => main.querySelector(`[data-${k}]`)?.value ?? "";
+    for (const k of ["ipaddr", "ipuser", "ippass", "ipname"]) main.querySelector(`[data-${k}]`)?.addEventListener("input", (e) => (si[k] = e.target.value));
+    main.querySelectorAll("[data-usedisc]").forEach((e) => e.addEventListener("click", () => { const d = s.discovered.find((x) => x.id === e.dataset.usedisc); si.ipaddr = d.address; main.querySelector("[data-ipaddr]").value = d.address; main.querySelector("[data-ipname]").value = d.name; }));
+    main.querySelector("[data-iptest]")?.addEventListener("click", () => send("ip_test", { address: field("ipaddr"), user: field("ipuser"), password: field("ippass") }));
+    main.querySelector("[data-ipadd]")?.addEventListener("click", () => send("ip_add", { address: field("ipaddr"), user: field("ipuser"), password: field("ippass"), name: field("ipname") }).then(() => { if (!ctx.engine.state().ipTest) { si.ipaddr = si.ipuser = si.ippass = si.ipname = ""; ctx.rerender(); } }));
+    main.querySelector("[data-matchref]")?.addEventListener("change", (e) => send("match_reference", { id: e.target.value }));
+  },
+};
+
 /* --------------------------------------------------------------- captions */
 views.captions = {
   render(s) {

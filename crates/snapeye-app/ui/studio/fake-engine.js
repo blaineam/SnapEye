@@ -21,6 +21,13 @@ const rect = (x, y, w, h) => ({ x, y, w, h });
 const layer = (source, r, extra = {}) => ({ source, rect: r, opacity: 1, visible: true, luma: null, ...extra });
 export const CLEANUP_FEATURES = [["tone", "Tone balance", "Evens out the sound against a target curve for what it hears (voice, music, room)"], ["level", "Level and dynamics", "Keeps the volume steady without squashing it"], ["noise", "Noise reduction", "Takes out hiss and steady background noise"], ["hum", "Hum removal", "Finds and removes mains hum and its harmonics"], ["gate", "Gate", "Quietens the microphone between words, following the noise floor"], ["deess", "De-ess", "Softens harsh S sounds"], ["room", "Room and reverb reduction", "Makes a distant or echoey voice sound closer"], ["feedback", "Feedback guard", "Catches a howl before it builds"], ["ducking", "Auto-ducking", "Lowers music while someone speaks"], ["masking", "Mic masking", "Keeps two people talking at once clear"]];
 const FEATURES_FOR = (kind) => (kind === "master" ? ["tone", "level", "limiter"] : kind === "music" ? ["tone", "level", "ducking"] : ["tone", "level", "noise", "hum", "gate", "deess", "room", "feedback", "masking"]);
+const CTL = (label, min, max, value, auto = null, step = 1, unit = "") => ({ label, min, max, step, value, auto, unit });
+const mkCam = (id, name, kind, controls, extra = {}) => ({ id, name, kind, online: true, health: { latencyMs: kind === "ip" ? 120 : 30, fps: 30, level: "good" }, controls, presets: [], ptz: null, look: { luma: 0.5, warm: 0, sat: 0.5 }, ...extra });
+const lookOf = (c) => {
+  const v = (k) => c.controls[k]?.value;
+  return { luma: 0.5 + ((v("exposure") ?? 50) - 50) / 200 + ((v("brightness") ?? 50) - 50) / 250 + (c.look.luma - 0.5), warm: c.look.warm + ((v("wb") ?? 5600) - 5600) / 4000, sat: c.look.sat + ((v("saturation") ?? 50) - 50) / 200 };
+};
+const dist = (a, b) => Math.round((Math.abs(a.luma - b.luma) + Math.abs(a.warm - b.warm) + Math.abs(a.sat - b.sat)) * 100) / 100;
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
 
 export function createFakeEngine(opts = {}) {
@@ -62,6 +69,15 @@ export function createFakeEngine(opts = {}) {
       master: { id: "master", name: "Master", gain: 0, mute: false, level: -60, chain: [{ id: "lim", name: "Limiter", bypass: false }] },
     },
     cleanup: Object.fromEntries([["mic1", "voice"], ["mic2", "room"], ["mic3", "voice"], ["slides", "music"], ["master", "master"]].map(([id, kind]) => [id, { channel: id, source: kind === "master" ? "unknown" : kind, bypass: false, frozen: false, learn: "idle", features: Object.fromEntries(FEATURES_FOR(kind).map((f) => [f, { on: false, strength: 0.5, working: 0 }])), ...(kind === "master" ? { loudness: { preset: "broadcast", lufs: -23, truePeak: -1 } } : {}) }])),
+    cameras: [
+      mkCam("cam1", "Camera 1 (pulpit)", "ip", { zoom: CTL("Zoom", 1, 20, 4, null, 1, "x"), focus: CTL("Focus", 0, 100, 60, true), exposure: CTL("Exposure", 0, 100, 55, true), wb: CTL("White balance", 2800, 8000, 5200, true, 100, " K"), brightness: CTL("Brightness", 0, 100, 50), saturation: CTL("Saturation", 0, 100, 55), sharpness: CTL("Sharpness", 0, 100, 40) },
+        { ptz: { pan: 0, tilt: 0, moving: null }, presets: [{ id: "p1", name: "Pulpit" }, { id: "p2", name: "Lectern" }], look: { luma: 0.56, warm: -0.12, sat: 0.62 }, ip: { address: "192.168.1.41", model: "PTZOptics 20X-SDI", firmware: "6.3.58", tls: { state: "pinned", fingerprint: "9F:3A:…:C1" }, credentialsSaved: true, dashboardUrl: "dashboard/cam1" } }),
+      mkCam("cam2", "Camera 2 (wide)", "uvc", { zoom: CTL("Zoom", 100, 400, 100, null, 10, "%"), focus: CTL("Focus", 0, 100, 40, true), exposure: CTL("Exposure", 0, 100, 50, true), wb: CTL("White balance", 2800, 8000, 6100, true, 100, " K") }, { look: { luma: 0.46, warm: 0.1, sat: 0.5 } }),
+      mkCam("cam3", "Camera 3 (choir)", "uvc", { brightness: CTL("Brightness", 0, 100, 48), contrast: CTL("Contrast", 0, 100, 52), saturation: CTL("Saturation", 0, 100, 44) }, { look: { luma: 0.5, warm: 0.02, sat: 0.4 } }),
+    ],
+    discovered: [{ id: "d1", name: "Lobby camera", address: "192.168.1.52", protocol: "onvif" }, { id: "d2", name: "NDI: Stage left", address: "STAGE-PC (Stage left)", protocol: "ndi" }],
+    ipTest: null,
+    match: { reference: "cam1", locked: false, corr: {} },
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -78,7 +94,13 @@ export function createFakeEngine(opts = {}) {
   const cutLog = (scene, origin, transition) => {
     if (s.recording.on) s.edit.events.push({ at: now - s.recording.startedAt, scene, origin, transition: transition || s.transition.kind });
   };
-  const emit = () => { s.clock = now; for (const f of subs) f(); };
+  const derive = () => {
+    const ref = s.cameras.find((c) => c.id === s.match.reference); if (!ref) return;
+    const eff = (c) => { const l = lookOf(c), k = s.match.corr[c.id]; return k ? { luma: l.luma + k.luma, warm: l.warm + k.warm, sat: l.sat + k.sat } : l; };
+    const bins = (l) => Array.from({ length: 16 }, (_, i) => Math.round(100 * Math.exp(-(((i / 15) - Math.min(0.95, Math.max(0.05, l.luma))) ** 2) / 0.03)));
+    for (const c of s.cameras) { const e = eff(c); c.shown = { ...e }; c.delta = c.id === ref.id ? 0 : dist(e, eff(ref)); c.matchState = c.id === ref.id ? "reference" : s.match.corr[c.id] ? (c.delta < 0.05 ? "matched" : "drifted") : "unmatched"; c.scope = { luma: bins(e), rgb: [Math.round((e.luma + e.warm / 2) * 100), Math.round(e.luma * 100), Math.round((e.luma - e.warm / 2) * 100)] }; }
+  };
+  const emit = () => { derive(); s.clock = now; for (const f of subs) f(); };
   const speakingAt = (t) => { const m = {}; for (const [src, a, b] of TALK) if (t >= a && t < b) m[src] = true; return m; };
 
   function airScene(id, origin, kind) {
@@ -284,6 +306,34 @@ export function createFakeEngine(opts = {}) {
         case "cleanup_freeze": { const c = cl(arg); if (c.learn !== "learned") throw new Error("Press Learn first: there is nothing to hold yet"); c.frozen = arg.on ?? !c.frozen; break; }
         case "cleanup_learn": { const c = cl(arg); if (!Object.values(c.features).some((f) => f.on)) throw new Error("Tick at least one clean-up first"); c.learn = "learned"; c.frozen = false; note("Learned from the last seconds of this feed"); break; }
         case "cleanup_loudness": { const c = cl(arg); if (!c.loudness) throw new Error("Loudness is set on the master"); const P = { broadcast: [-23, -1], web: [-16, -1], podcast: [-16, -1.5] }[arg.preset]; if (!P) throw new Error("Pick broadcast, web or podcast"); c.loudness = { preset: arg.preset, lufs: P[0], truePeak: P[1] }; break; }
+        case "cam_set": {
+          const c = camOf(arg), k = c.controls[arg.control]; if (!k) throw new Error(`${c.name} doesn't have that control`);
+          if ("auto" in arg) { if (k.auto === null) throw new Error("This control has no automatic mode"); k.auto = !!arg.auto; }
+          if ("value" in arg) { if (k.auto) throw new Error("Turn automatic off to set this by hand"); k.value = clamp(arg.value, k.min, k.max); }
+          resolveMatch(); break;
+        }
+        case "cam_ptz": { const c = camOf(arg); if (!c.ptz) throw new Error(`${c.name} can't pan or tilt`); c.ptz.moving = arg.dir; c.ptz.pan = clamp(c.ptz.pan + ({ left: -5, right: 5 }[arg.dir] ?? 0), -170, 170); c.ptz.tilt = clamp(c.ptz.tilt + ({ up: 5, down: -5 }[arg.dir] ?? 0), -30, 90); if (arg.dir === "home") { c.ptz.pan = 0; c.ptz.tilt = 0; } break; }
+        case "cam_ptz_stop": { const c = camOf(arg); if (c.ptz) c.ptz.moving = null; break; }
+        case "cam_preset": { const c = camOf(arg); if (!c.ptz) throw new Error(`${c.name} has no presets`); if (arg.action === "save") { const name = String(arg.name || "").trim() || `Preset ${c.presets.length + 1}`; c.presets.push({ id: "pre" + ++seq, name, pan: c.ptz.pan, tilt: c.ptz.tilt, zoom: c.controls.zoom?.value }); } else if (arg.action === "delete") c.presets = c.presets.filter((p) => p.id !== arg.preset); else { const p = c.presets.find((x) => x.id === arg.preset); if (!p) throw new Error("No such preset"); if (p.pan != null) { c.ptz.pan = p.pan; c.ptz.tilt = p.tilt; if (c.controls.zoom && p.zoom != null) c.controls.zoom.value = p.zoom; } c.lastPreset = p.id; } break; }
+        case "ip_discover": s.discovered = s.discovered.length ? s.discovered : [{ id: "d1", name: "Lobby camera", address: "192.168.1.52", protocol: "onvif" }]; note(`Found ${s.discovered.length} camera${s.discovered.length === 1 ? "" : "s"} on the network`); break;
+        case "ip_test": {
+          const a = String(arg.address || "").trim(); if (!a) throw new Error("Type the camera's address");
+          if (!/^[\w.\-:]+$/.test(a)) { s.ipTest = { address: a, ok: false, error: "That doesn't look like an address" }; break; }
+          s.ipTest = a === "192.168.1.99" ? { address: a, ok: false, error: "Nothing answered at that address (is the camera on and on this network?)" } : arg.password === "wrong" ? { address: a, ok: false, error: "The camera refused that user name or password" } : { address: a, ok: true, model: "Generic ONVIF camera", firmware: "1.2.3", latencyMs: 48, tls: a.startsWith("https") ? "untrusted" : "none" }; break;
+        }
+        case "ip_add": {
+          const a = String(arg.address || "").trim(); if (!s.ipTest?.ok || s.ipTest.address !== a) throw new Error("Test the connection first");
+          const id = "cam" + (s.cameras.length + 1);
+          s.cameras.push(mkCam(id, String(arg.name || "").trim() || `IP camera ${a}`, "ip", { exposure: CTL("Exposure", 0, 100, 50, true), brightness: CTL("Brightness", 0, 100, 50) }, { ip: { address: a, model: s.ipTest.model, firmware: s.ipTest.firmware, tls: { state: s.ipTest.tls === "untrusted" ? "needs-trust" : "none" }, credentialsSaved: !!arg.password, dashboardUrl: "dashboard/" + id } }));
+          s.discovered = s.discovered.filter((d) => d.address !== a); s.ipTest = null; break;
+        }
+        case "ip_remove": { camOf(arg); s.cameras = s.cameras.filter((c) => c.id !== arg.id); break; }
+        case "ip_trust": { const c = camOf(arg); if (c.ip?.tls?.state !== "needs-trust") throw new Error("Nothing to trust"); c.ip.tls = { state: "pinned", fingerprint: "7C:11:…:0E" }; break; }
+        case "cam_offline": camOf(arg).online = !!arg.online; camOf(arg).health = { latencyMs: arg.online ? 120 : null, fps: arg.online ? 30 : 0, level: arg.online ? "good" : "offline" }; break;
+        case "match_reference": { camOf(arg); s.match.reference = arg.id; s.match.corr = {}; break; }
+        case "match_run": { const ref = s.cameras.find((c) => c.id === s.match.reference); s.match.corr = {}; for (const c of s.cameras) if (c.id !== ref.id) { const a = lookOf(c), b = lookOf(ref); s.match.corr[c.id] = { luma: b.luma - a.luma, warm: b.warm - a.warm, sat: b.sat - a.sat }; } note("Matched the other cameras to " + ref.name); break; }
+        case "match_lock": s.match.locked = arg ?? !s.match.locked; if (s.match.locked && !Object.keys(s.match.corr).length) { s.match.locked = false; throw new Error("Match first, then lock"); } break;
+        case "match_clear": s.match.corr = {}; s.match.locked = false; break;
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;
@@ -295,6 +345,8 @@ export function createFakeEngine(opts = {}) {
       emit();
     },
   };
+  function camOf(a) { const c = s.cameras.find((x) => x.id === a.id); if (!c) throw new Error("No such camera"); return c; }
+  function resolveMatch() { if (!s.match.locked) return; const ref = s.cameras.find((c) => c.id === s.match.reference); for (const c of s.cameras) if (c.id !== ref.id && s.match.corr[c.id]) { const a = lookOf(c), b = lookOf(ref); s.match.corr[c.id] = { luma: b.luma - a.luma, warm: b.warm - a.warm, sat: b.sat - a.sat }; } }
   function cl(a) { const c = s.cleanup[a.id]; if (!c) throw new Error(`no channel '${a.id}'`); return c; }
   function layerOf(a) { const L = sceneOf(a.scene)?.layers[a.index]; if (!L) throw new Error("no such layer"); return L; }
   function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }

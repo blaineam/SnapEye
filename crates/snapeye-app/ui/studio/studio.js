@@ -13,7 +13,7 @@ document.body.classList.toggle("remote", remote);
 
 const TABS = [
   ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
 ];
 const tabs = TABS.filter(([, , r]) => !remote || r);
 let tab = params.get("tab") || (remote ? "switcher" : "switcher");

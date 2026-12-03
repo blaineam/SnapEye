@@ -18,6 +18,8 @@ export function toSnapshot(sv, ctx = {}) {
   const ci = items.find((i) => i.kind === "captions");
   const captions = ci ? { hearingFinal: true, fixes: {}, ...ci, model: { name: "", why: "", ...ci.model } } : { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 0, model: { present: false, name: "", why: "This engine has no captions yet" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} };
   const cleanup = Object.fromEntries(items.filter((i) => i.kind === "cleanup").map((i) => [i.channel, { learn: "idle", frozen: false, bypass: false, source: "unknown", features: {}, ...i }]));
+  const cameras = items.filter((i) => i.kind === "camera").map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i }));
+  const mi = items.find((i) => i.kind === "match");
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
@@ -29,6 +31,10 @@ export function toSnapshot(sv, ctx = {}) {
     clock: now,
     keyers,
     cleanup,
+    cameras,
+    discovered: items.filter((i) => i.kind === "discovered").map((i) => i),
+    ipTest: (items.find((i) => i.kind === "iptest") ?? null),
+    match: mi ? { reference: "", locked: false, corr: {}, ...mi } : { reference: cameras[0]?.id ?? "", locked: false, corr: {} },
     sources: scenes.map((s) => ({ id: s.id, name: s.name, kind: "scene" })),
     scenes, program: pv.program ?? scenes[0]?.id ?? "", preview: pv.preview ?? "",
     transition: { kind: opts.transition?.value ?? "cut", ms: opts.duration_ms?.value ?? 0, active: null },
@@ -70,6 +76,7 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "cam_set": case "cam_ptz": case "cam_ptz_stop": case "cam_preset": case "ip_discover": case "ip_test": case "ip_add": case "ip_remove": case "ip_trust": case "match_reference": case "match_run": case "match_lock": case "match_clear": return press(id, arg);
     case "standby_heard": { // the real grammar wants the attention word first
       const att = (snap.standby.attention || "studio").toLowerCase(), said = String(arg.phrase);
       return press(id, { ...arg, phrase: said.toLowerCase().startsWith(att) ? said : `${att} ${said}` });

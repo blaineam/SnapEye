@@ -38,6 +38,11 @@ Presses (all `{id:<channel>,...}`): `cleanup_feature {feature,on?}`, `cleanup_st
 Item `{"kind":"captions",...}` (see `studio.rs`); presses `captions_on|burn|hide|sidecar|stream`,
 `caption_position`, `caption_size`, `captions_delay`, `caption_say` (rehearsal line), `caption_correct {id,text}`.
 
+## Cameras presses
+
+Items `{"kind":"camera","id","name","kind":"uvc|ip|ndi","online","health":{"latencyMs","fps","level":"good|ok|poor|offline"},"controls":{<id>:{"label","min","max","step","value","auto":true|false|null,"unit"}}` (only what the camera reports; ids zoom, focus, exposure, gain, shutter, iris, wb, brightness, contrast, saturation, sharpness, wdr, daynight, flip), `"ptz":{"pan","tilt","moving"}|null`, `"presets":[{"id","name"}]`, `"ip"?:{"address","model","firmware","tls":{"state":"pinned|needs-trust|none","fingerprint"},"credentialsSaved","dashboardUrl"}`, `"shown":{"luma","warm","sat"}`, `"scope":{"luma":[16 bins],"rgb":[r,g,b]}`, `"matchState":"reference|matched|drifted|unmatched"`, `"delta"}`; `{"kind":"match","reference","locked"}`; `{"kind":"discovered","id","name","address","protocol"}`; `{"kind":"iptest","address","ok","model","firmware","latencyMs","tls"|"error"}`.
+Presses (`{id,...}`): `cam_set {control, value?|auto?}`, `cam_ptz {dir}` (held) and `cam_ptz_stop`, `cam_preset {action: save|recall|delete, name?|preset}`, `ip_discover`, `ip_test {address,user,password}`, `ip_add {address,user,password,name}` (the password goes in once and is never in state), `ip_remove`, `ip_trust`, `match_reference {id}`, `match_run`, `match_lock {on}`, `match_clear`.
+
 ## Principles in the UI
 
 Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",

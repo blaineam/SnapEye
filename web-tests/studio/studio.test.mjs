@@ -74,12 +74,12 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open();
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
+  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Cameras,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
   check(await page.locator("#tabs[role=tablist]").count() === 1 && (await page.getByRole("tab", { selected: true }).textContent()) === "Switcher", "the switcher opens first and tabs are announced as a tab list", "no tablist or wrong first tab");
   await page.keyboard.press("Alt+3");
   check((await page.getByRole("tab", { selected: true }).textContent()) === "Scenes", "Alt+number switches sections", "Alt+3 did nothing");
   await tab(page, "Switcher");
-  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Auto-director", "Captions", "Edit", "Record & stream"]) {
+  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Cameras", "Auto-director", "Captions", "Edit", "Record & stream"]) {
     await tab(page, t);
     const unnamed = await page.evaluate(() => [...document.querySelectorAll("button, input, select")].filter((e) => !(e.getAttribute("aria-label") || e.labels?.[0]?.textContent?.trim() || e.textContent.trim() || e.placeholder)).length);
     check(unnamed === 0, `${t}: every control has an accessible name`, `${t}: ${unnamed} controls have no name`);
@@ -395,6 +395,75 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- camera control, IP cameras and colour matching
+{
+  const page = await open();
+  await tab(page, "Cameras");
+  const cam = async (id) => (await state(page)).cameras.find((c) => c.id === id);
+  check(await page.locator("[data-ptz]").count() === 9, "a PTZ camera shows a pan and tilt pad", "no pad");
+  await page.locator('[data-ptz="right"]').dispatchEvent("pointerdown"); await page.locator('[data-ptz="right"]').dispatchEvent("pointerup");
+  check((await cam("cam1")).ptz.pan === 5 && (await cam("cam1")).ptz.moving === null && (await tid(page, "ptz-pos").textContent()).includes("Pan 5"), "pressing a direction moves the camera and releasing stops it", "pan did not move");
+  await page.locator('[data-ptz="up"]').focus(); await page.keyboard.press("Enter");
+  check((await cam("cam1")).ptz.tilt === 5, "the pad works from the keyboard", "keyboard tilt");
+  await page.locator("[data-presetname]").fill("Altar"); await tid(page, "preset-save").click();
+  check((await cam("cam1")).presets.length === 3, "a view can be saved as a preset", "preset not saved");
+  await page.locator('[data-ptz="home"]').dispatchEvent("pointerdown"); await page.locator('[data-ptz="home"]').dispatchEvent("pointerup");
+  await page.getByRole("button", { name: "Altar", exact: true }).click();
+  check((await cam("cam1")).ptz.pan === 5 && (await cam("cam1")).ptz.tilt === 5, "recalling a preset returns to the saved position", `preset recall ${JSON.stringify((await cam("cam1")).presets.map((p) => p.name))} ${JSON.stringify((await cam("cam1")).ptz)}`);
+  await page.getByRole("button", { name: "Delete preset Altar" }).click();
+  check((await cam("cam1")).presets.length === 2, "a preset can be deleted", "preset stayed");
+  // controls only if the camera has them, auto toggles
+  check(await page.locator('[data-ctl="zoom"]').count() === 1 && await page.locator('[data-ctl="gain"]').count() === 0, "only the controls this camera reports are shown", "wrong controls");
+  check(await page.locator('[data-ctl="exposure"]').isDisabled(), "a control in automatic mode can't be set by hand", "auto slider enabled");
+  await page.locator('[data-ctlauto="exposure"]').uncheck();
+  await page.locator('[data-ctl="exposure"]').fill("70");
+  check((await cam("cam1")).controls.exposure.value === 70 && (await cam("cam1")).controls.exposure.auto === false, "turning Auto off lets you set it, and it is saved", "exposure");
+  await page.locator('[data-cam="cam2"]').click();
+  check(await page.locator("[data-ptz]").count() === 0 && await page.locator('[data-ctl="wb"]').count() === 1, "a camera without PTZ shows no pad, but its white balance", "cam2 panel");
+  await page.locator('[data-cam="cam3"]').click();
+  check(await page.locator('[data-ctl="brightness"]').count() === 1 && await page.locator('[data-ctl="zoom"]').count() === 0, "a simple webcam shows brightness, contrast, saturation only", "cam3 panel");
+  // IP camera card, dashboard
+  await page.locator('[data-cam="cam1"]').click();
+  check((await tid(page, "ip-card").textContent()).includes("PTZOptics") && (await tid(page, "health-cam1").first().textContent()).includes("120 ms"), "a network camera shows its model, firmware and latency", "no ip card");
+  await tid(page, "dash-toggle").click();
+  check(await tid(page, "dash").count() === 1, "the camera's own page can be opened inside Studio", "no dashboard");
+  await tid(page, "dash-toggle").click();
+  await page.evaluate(() => window.studioTest.engine.press("cam_offline", { id: "cam1", online: false }));
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("isn't answering") && (await tid(page, "health-cam1").first().textContent()).includes("offline"), "an unreachable camera says so and shows offline", "no offline notice");
+  await page.evaluate(() => window.studioTest.engine.press("cam_offline", { id: "cam1", online: true }));
+  // add by address
+  await tid(page, "discover").click();
+  await page.locator("[data-usedisc]").first().click();
+  check(await page.locator("[data-ipaddr]").inputValue() === "192.168.1.52" && await tid(page, "ip-add").isDisabled(), "a discovered camera fills the address, and adding waits for a test", "discovery fill");
+  await page.locator("[data-ipaddr]").fill("192.168.1.99"); await tid(page, "ip-test").click();
+  check((await tid(page, "ip-result").textContent()).includes("Nothing answered") && await tid(page, "ip-add").isDisabled(), "a failed test explains why and keeps Add off", "bad test");
+  await page.locator("[data-ipaddr]").fill("192.168.1.60"); await page.locator("[data-ippass]").fill("wrong"); await tid(page, "ip-test").click();
+  check((await tid(page, "ip-result").textContent()).includes("refused that user name"), "a wrong password is reported as one", "password error");
+  await page.locator("[data-ippass]").fill("secret"); await page.locator("[data-ipname]").fill("Lobby"); await tid(page, "ip-test").click();
+  check((await tid(page, "ip-result").textContent()).includes("Connected: Generic ONVIF camera") && !(await tid(page, "ip-add").isDisabled()), "a good test shows the model and latency and enables Add", "good test");
+  await tid(page, "ip-add").click();
+  const added = (await state(page)).cameras.find((c) => c.name === "Lobby");
+  check(added && added.ip.credentialsSaved && !JSON.stringify(await state(page)).includes("secret"), "the camera is added, its password kept out of the state", `add failed or password leaked: ${JSON.stringify(added)} ${JSON.stringify(await state(page)).includes("secret")}`);
+  // colour matching
+  await page.getByRole("button", { name: "Matched" }).count();
+  check(await page.locator('[data-testid^="match-cam"]').count() >= 4 && (await tid(page, "match-cam1").textContent()).includes("reference"), "every camera is listed with scopes, cam 1 as the reference", "match list");
+  const d0 = (await cam("cam2")).delta;
+  await tid(page, "match-run").click();
+  check((await tid(page, "match-cam2").textContent()).includes("matched") && (await cam("cam2")).delta < d0 && (await cam("cam2")).delta < 0.05, `Match brings the other cameras to the reference (difference ${d0} to ${(await cam("cam2")).delta})`, "match did nothing");
+  check(JSON.stringify((await cam("cam2")).scope.luma) === JSON.stringify((await cam("cam1")).scope.luma), "and their brightness scopes line up", "scopes differ");
+  await tid(page, "match-lock").click();
+  check((await tid(page, "match-lock-state").textContent()).includes("Locked"), "the lock shows a clear indicator", "no lock indicator");
+  await page.locator('[data-cam="cam2"]').click(); await page.locator('[data-ctlauto="exposure"]').uncheck(); await page.locator('[data-ctl="exposure"]').fill("80");
+  check((await cam("cam2")).matchState === "matched", "while locked, changing a camera re-matches it", `state ${(await cam("cam2")).matchState}`);
+  await tid(page, "match-lock").click();
+  await page.locator('[data-ctl="exposure"]').fill("20");
+  check((await cam("cam2")).matchState === "drifted" && (await tid(page, "match-cam2").textContent()).includes("drifted"), "unlocked, a changed camera is tagged drifted", JSON.stringify([(await cam("cam2")).matchState, await tid(page, "match-cam2").textContent()]));
+  await page.locator("[data-matchref]").selectOption("cam3");
+  check((await state(page)).match.reference === "cam3" && (await tid(page, "match-cam3").textContent()).includes("reference"), "any camera can be the reference", "reference change");
+  await page.screenshot({ path: join(shots, "cameras-light.png") });
+  await page.context().close();
+}
+
 // ---- live captions
 {
   const page = await open();
@@ -518,7 +587,7 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Switcher,Rundown,Mixer,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
+  check(names.join() === "Switcher,Rundown,Mixer,Cameras,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}`);
   const big = await tid(page, "take").boundingBox();
