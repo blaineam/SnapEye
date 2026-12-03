@@ -5325,7 +5325,7 @@ dependencies = [
  "studio-clean",
  "studio-color",
  "studio-core",
- "studio-io",
+ "studio-host",
  "studio-pilot",
  "studio-vcam",
  "studio-video",
@@ -5727,6 +5727,24 @@ dependencies = [
  "serde_json",
  "studio-captions",
  "studio-speech",
+]
+
+[[package]]
+name = "studio-host"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "studio-audio",
+ "studio-audio-rt",
+ "studio-auto",
+ "studio-camera",
+ "studio-clean",
+ "studio-color",
+ "studio-core",
+ "studio-io",
+ "studio-pilot",
+ "studio-vcam",
+ "studio-video",
 ]
 
 [[package]]

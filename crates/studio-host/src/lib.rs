@@ -1,0 +1,1770 @@
+//! The Studio engine host shared by the desktop apps: the switcher, mixer, clean-up, cameras,
+//! captions, autopilot, virtual camera, recording and key map joined into one `Surface` behind
+//! the JSON protocol of `design/STUDIO-PROTOCOL.md`.
+//!
+//! Studio is a mode of SnapEye, not a second program. Nothing here runs until the first request:
+//! the engine is created then and dropped by [`StudioState::stop`], so quick mode pays nothing for
+//! it. This crate has no window toolkit and no settings folder of its own; the host app passes in
+//! a [`HostConfig`] (where the key map is kept, where recordings go, where messages are logged).
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+use studio_audio::mixer::{Bus, Channel};
+use studio_audio::plugin::fake::FakeHost;
+use studio_audio::plugin::{ChainSpec, SlotSpec};
+use studio_audio_rt::engine::Engine as AudioEngine;
+use studio_audio_rt::hosts::{BuiltinHost, CompositeHost};
+use studio_auto::{Autopilot, DirectorConfig, Grammar, Hypothesis};
+use studio_camera::surface::CameraRig;
+use studio_clean::plugin::{CleanPlugin, Control, StereoCleanPlugin};
+use studio_clean::surface::{CleanRig, MASTER};
+use studio_clean::{Role, Settings};
+use studio_core::project::Project;
+use studio_core::scene::{Layer, Scene, Source, SourceKind};
+use studio_core::studio::Studio;
+use studio_core::time::Micros;
+use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
+use studio_io::cameras::CameraManager;
+use studio_io::secrets::{default_store, SecretStore};
+use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
+use studio_video::engine::Engine as VideoEngine;
+use studio_video::program::Program;
+use studio_video::sources::ColorSource;
+use studio_video::{Gpu, Prefer};
+
+/// What the host app decides: the platform glue the engine must not guess.
+#[derive(Clone)]
+pub struct HostConfig {
+    /// Where the key map is saved; `None` keeps it in memory only.
+    pub keys_file: Option<std::path::PathBuf>,
+    /// The folder for a new recording (created by the engine). Called each time Record starts.
+    pub recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
+    /// Where the engine's own messages go (a log file, the console).
+    pub log: Arc<dyn Fn(&str) + Send + Sync>,
+}
+
+impl Default for HostConfig {
+    /// For tests and tools: nothing saved, recordings under the temporary folder, messages to
+    /// standard error.
+    fn default() -> Self {
+        HostConfig {
+            keys_file: None,
+            recordings: Arc::new(|| {
+                let n = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos());
+                Ok(std::env::temp_dir().join(format!("SnapEye Studio {n}")))
+            }),
+            log: Arc::new(|m| eprintln!("{m}")),
+        }
+    }
+}
+
+/// The switcher (with the auto-director) and the mixer presented as one surface: states are merged
+/// and a press goes to the first part that knows the id. (`studio-io` has the same join for the
+/// control surfaces; it is not linked here because it brings in the network stack, which Studio's
+/// window does not need yet.)
+#[derive(Default)]
+pub struct CompositeSurface {
+    parts: Vec<Box<dyn Surface + Send>>,
+    /// Keyboard cue input: chords to control ids, kept in a file so rebinding lasts.
+    keys: Option<(studio_core::keys::KeyMap, Option<std::path::PathBuf>)>,
+}
+
+/// The control a bound key presses, by the id this engine offers.
+fn key_target(press: &str) -> &str {
+    match press {
+        "hide_titles" => "title_off",
+        p => p,
+    }
+}
+
+impl CompositeSurface {
+    fn with(mut self, part: impl Surface + Send + 'static) -> Self {
+        self.parts.push(Box::new(part));
+        self
+    }
+
+    /// Turn keyboard cue input on: the saved map when there is a readable one, else the usual keys
+    /// for these scenes.
+    fn with_keys(mut self, scene_ids: &[String], path: Option<std::path::PathBuf>) -> Self {
+        let saved = path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| studio_core::keys::KeyMap::from_json(&t).ok());
+        self.keys = Some((
+            saved.unwrap_or_else(|| studio_core::keys::KeyMap::defaults(scene_ids)),
+            path,
+        ));
+        self
+    }
+
+    fn press_keys(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Option<Result<(), PressError>> {
+        let refuse = |m: String| Err(PressError::Refused(m));
+        let map = self.keys.as_ref()?.0.clone();
+        Some(match id {
+            "key" => {
+                let chord = arg
+                    .and_then(|a| a.get("chord").unwrap_or(a).as_str())
+                    .unwrap_or("");
+                match map.lookup(chord).cloned() {
+                    None => Ok(()),
+                    Some(b) if b.press == "key" => refuse("A key cannot press itself".into()),
+                    Some(b) => match self.press(now, key_target(&b.press), b.arg.as_ref()) {
+                        Err(PressError::Unknown(_)) => {
+                            refuse("That key's control isn't available here".into())
+                        }
+                        other => other,
+                    },
+                }
+            }
+            "keys_set" => {
+                let list = arg
+                    .and_then(|a| a.get("bindings"))
+                    .cloned()
+                    .unwrap_or_default();
+                match serde_json::from_value::<Vec<studio_core::keys::KeyBinding>>(list)
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| studio_core::keys::KeyMap::new(b).map_err(|e| e.to_string()))
+                {
+                    Err(e) => refuse(e),
+                    Ok(new) => {
+                        self.save_keys(new);
+                        Ok(())
+                    }
+                }
+            }
+            "keys_reset" => {
+                let scenes = self.scene_ids();
+                self.save_keys(studio_core::keys::KeyMap::defaults(&scenes));
+                Ok(())
+            }
+            _ => return None,
+        })
+    }
+
+    fn scene_ids(&self) -> Vec<String> {
+        self.parts
+            .iter()
+            .flat_map(|p| p.state().items)
+            .filter(|i| i["kind"] == "scene")
+            .filter_map(|i| i["id"].as_str().map(String::from))
+            .collect()
+    }
+
+    fn save_keys(&mut self, map: studio_core::keys::KeyMap) {
+        if let Some((m, path)) = &mut self.keys {
+            if let Some(p) = path {
+                if let Some(dir) = p.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::write(p, map.to_json());
+            }
+            *m = map;
+        }
+    }
+}
+
+impl Surface for CompositeSurface {
+    fn state(&self) -> StateView {
+        let mut out = StateView::default();
+        for (i, p) in self.parts.iter().enumerate() {
+            let s = p.state();
+            if i == 0 {
+                out.title = s.title;
+                out.status = s.status;
+                out.preview = s.preview;
+            }
+            out.live |= s.live;
+            out.controls.extend(s.controls);
+            out.options.extend(s.options);
+            out.items.extend(s.items);
+        }
+        if let Some((map, _)) = &self.keys {
+            let offered: Vec<String> = out.controls.iter().map(|c| c.id.clone()).collect();
+            let unknown: Vec<&String> = map
+                .bindings
+                .iter()
+                .map(|b| &b.press)
+                .filter(|p| !offered.iter().any(|o| o == key_target(p)))
+                .collect();
+            out.items.push(serde_json::json!({
+                "kind": "keys", "id": "keys", "bindings": map.bindings,
+                "offered": offered, "unknown": unknown,
+            }));
+        }
+        out
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        if let Some(r) = self.press_keys(now, id, arg) {
+            return r;
+        }
+        for p in &mut self.parts {
+            match p.press(now, id, arg) {
+                Err(PressError::Unknown(_)) => continue,
+                other => return other,
+            }
+        }
+        Err(PressError::Unknown(id.into()))
+    }
+
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        for p in &mut self.parts {
+            match p.set_option(now, id, value) {
+                Err(PressError::Unknown(_)) => continue,
+                other => return other,
+            }
+        }
+        Err(PressError::Unknown(id.into()))
+    }
+}
+
+/// The shots and titles of the recording in progress (or the one that just ended), in
+/// milliseconds, for the editor's timeline. Cuts cannot be edited from the window yet.
+fn edit_item(e: &studio_core::edit::EditList) -> Value {
+    let ms = |t: Micros| t / 1000;
+    let end = e
+        .events
+        .iter()
+        .map(|x| x.at)
+        .chain(e.title_events.iter().map(|x| x.at))
+        .max()
+        .unwrap_or(0);
+    let events: Vec<Value> = e
+        .events
+        .iter()
+        .map(|x| {
+            serde_json::json!({
+                "at": ms(x.at), "scene": x.scene,
+                "origin": format!("{:?}", x.origin).to_lowercase(),
+                "transition": "cut",
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "kind": "edit", "id": "edit",
+        "duration": ms(end).max(1000), "events": events,
+        "titles": title_spans(e),
+    })
+}
+
+/// When each title was up: from the moment it was shown until it was hidden or replaced
+/// (`until` is null while it is still up).
+fn title_spans(e: &studio_core::edit::EditList) -> Vec<Value> {
+    type Span<'a> = (
+        Micros,
+        Option<Micros>,
+        &'a str,
+        &'a std::collections::BTreeMap<String, String>,
+    );
+    let mut spans: Vec<Span> = vec![];
+    for ev in &e.title_events {
+        for sp in spans.iter_mut().filter(|sp| sp.1.is_none()) {
+            if ev.template.is_empty() || sp.2 == ev.template {
+                sp.1 = Some(ev.at);
+            }
+        }
+        if ev.shown && !ev.template.is_empty() {
+            spans.push((ev.at, None, &ev.template, &ev.values));
+        }
+    }
+    spans
+        .into_iter()
+        .map(|(at, until, t, v)| {
+            serde_json::json!({
+                "at": at / 1000, "until": until.map(|u| u / 1000), "template": t, "values": v,
+            })
+        })
+        .collect()
+}
+
+/// A first project so Studio is usable the moment it opens: three scenes over test-colour
+/// sources. The setup page replaces them with the real cameras.
+pub fn starter_project() -> Project {
+    let mut p = Project::new("My show");
+    let colour = |id: &str, name: &str, rgba: [u8; 4]| Source {
+        id: id.into(),
+        name: name.into(),
+        kind: SourceKind::Color { rgba },
+    };
+    p.sources = vec![
+        colour("cam1", "Camera 1", [59, 111, 214, 255]),
+        colour("cam2", "Camera 2", [43, 154, 138, 255]),
+        colour("standby", "Standby card", [74, 85, 104, 255]),
+    ];
+    let scene = |id: &str, name: &str, src: &str| Scene {
+        id: id.into(),
+        name: name.into(),
+        layers: vec![Layer::full(src)],
+    };
+    p.scenes = vec![
+        scene("wide", "Wide", "cam2"),
+        scene("pulpit", "Pulpit", "cam1"),
+        scene("standby", "Please stand by", "standby"),
+    ];
+    p
+}
+
+/// Live captions as the page controls them. Cues arrive from a recogniser once a speech model and
+/// a microphone are attached (not yet); until then they are typed in to rehearse the look.
+#[derive(Clone)]
+pub struct Captions {
+    enabled: bool,
+    burn: bool,
+    hidden: bool,
+    position: CaptionPosition,
+    size: &'static str,
+    sidecar: bool,
+    stream: bool,
+    delay_us: Micros,
+    cues: Vec<CaptionCue>,
+    next_id: u64,
+    now: Micros,
+}
+
+impl Default for Captions {
+    fn default() -> Self {
+        Captions {
+            enabled: false,
+            burn: true,
+            hidden: false,
+            position: CaptionPosition::Bottom,
+            size: "medium",
+            sidecar: true,
+            stream: false,
+            delay_us: 6_000_000,
+            cues: vec![],
+            next_id: 1,
+            now: 0,
+        }
+    }
+}
+
+impl Captions {
+    fn layer(&self) -> Option<CaptionLayer> {
+        if !(self.enabled && self.burn && !self.hidden) {
+            return None;
+        }
+        let style = CaptionStyle {
+            position: self.position,
+            text_height_pct: match self.size {
+                "small" => 3.5,
+                "large" => 7.0,
+                _ => 5.0,
+            },
+            ..CaptionStyle::default()
+        };
+        let mut l = CaptionLayer::new(style, self.delay_us);
+        for c in &self.cues {
+            l.push(c.clone());
+        }
+        Some(l)
+    }
+
+    fn item(&self) -> Value {
+        let shift = self.delay_us;
+        let on_air = self
+            .cues
+            .iter()
+            .rev()
+            .find(|c| c.start + shift <= self.now && self.now < c.end + shift)
+            .map(|c| c.text.clone())
+            .unwrap_or_default();
+        let hearing = self
+            .cues
+            .iter()
+            .rev()
+            .find(|c| c.start <= self.now && self.now < c.end)
+            .map(|c| c.text.clone())
+            .unwrap_or_default();
+        serde_json::json!({
+            "kind": "captions", "enabled": self.enabled, "burn": self.burn, "hidden": self.hidden,
+            "position": match self.position { CaptionPosition::Top => "top", _ => "bottom" },
+            "size": self.size, "sidecar": self.sidecar, "stream": self.stream,
+            "delayMs": self.delay_us / 1000,
+            "model": {"present": false, "name": "", "why": "No speech model is installed yet: type lines to rehearse the look"},
+            "hearing": hearing, "onAir": on_air,
+            "cues": self.cues.iter().map(|c| serde_json::json!({"id": c.id, "start": c.start / 1000, "end": c.end / 1000, "text": c.text, "fixed": false})).collect::<Vec<_>>(),
+        })
+    }
+}
+
+fn start_media(v: &mut VideoEngine, now: Micros, dir: &std::path::Path) -> Result<(), PressError> {
+    let Some(factory) = studio_video::default_sinks(true) else {
+        let _ = std::fs::remove_dir(dir);
+        return Err(PressError::Refused(
+            "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
+        ));
+    };
+    v.start_recording(now, dir, factory)
+        .map_err(|e| PressError::Refused(e.to_string()))
+}
+
+/// Put a clean-up on each microphone and a stereo one on the master bus; returns the surface that
+/// drives them (the check boxes of the page's panel).
+fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanRig {
+    let controls: Arc<Mutex<Vec<(String, Control)>>> = Arc::new(Mutex::new(vec![]));
+    let mut builtin = BuiltinHost::default();
+    for feed in feeds {
+        let (c, f) = (controls.clone(), (*feed).to_string());
+        builtin.register(&format!("builtin:clean:{feed}"), "Clean-up", move |rate| {
+            let (p, ctl) = CleanPlugin::new(rate, Role::Feed, Settings::default());
+            if let Ok(mut v) = c.lock() {
+                v.push((f.clone(), ctl));
+            }
+            Box::new(p)
+        });
+    }
+    let c = controls.clone();
+    builtin.register_stereo(&format!("builtin:clean:{MASTER}"), move |rate| {
+        let (p, ctl) = StereoCleanPlugin::new(rate, Role::Master, Settings::default());
+        if let Ok(mut v) = c.lock() {
+            v.push((MASTER.to_string(), ctl));
+        }
+        Box::new(p)
+    });
+    let mut other = FakeHost;
+    let mut host = CompositeHost {
+        builtin: &mut builtin,
+        other: &mut other,
+    };
+    let spec = |feed: &str| ChainSpec {
+        slots: vec![SlotSpec {
+            plugin: format!("builtin:clean:{feed}"),
+            bypass: false,
+            state: None,
+        }],
+    };
+    for f in feeds {
+        audio.set_input_chain(f, &spec(f), &mut host);
+    }
+    audio.set_bus_chain("master", &spec(MASTER), &mut host);
+    let mut rig = CleanRig::new();
+    if let Ok(v) = controls.lock() {
+        for (id, ctl) in v.iter() {
+            rig.add(id, ctl.clone());
+        }
+    }
+    rig
+}
+
+/// The virtual camera and microphone as the page controls them. The camera runs on Windows (the
+/// Media Foundation virtual camera fed from the program); elsewhere the card says what is missing.
+/// A picture the camera wants from the studio instead of the program.
+enum CamWant {
+    Preview,
+    Scene(String),
+}
+
+struct VcamHost {
+    ctl: studio_vcam::controller::Controller,
+    #[cfg(windows)]
+    running: Option<WinVcam>,
+    #[cfg(target_os = "linux")]
+    lin: Option<studio_vcam::platform::linux::LinuxCamera>,
+    #[cfg(target_os = "linux")]
+    lmic: Option<studio_vcam::platform::linux::LinuxMic>,
+    #[cfg(windows)]
+    wmic: Option<studio_vcam::cable_out::CableOut>,
+    /// Output device names, for finding a virtual audio cable (refreshed when the switch is used).
+    outputs: Vec<String>,
+}
+
+/// The virtual camera is created in the multithreaded COM apartment (`VirtualCamera::start`), where
+/// its interface may be used and released from any thread; it is only ever dropped, never called.
+#[cfg(windows)]
+#[allow(dead_code)] // held only to keep the camera alive until it is dropped
+pub struct CamHandle(pub studio_vcam::platform::windows::VirtualCamera);
+#[cfg(windows)]
+// SAFETY: see above; the handle is only held to keep the camera alive and dropped once.
+unsafe impl Send for CamHandle {}
+
+#[cfg(windows)]
+struct WinVcam {
+    session: studio_vcam::session::Session,
+    cam: Option<CamHandle>,
+    ring_file: std::path::PathBuf,
+}
+
+#[cfg(windows)]
+impl Drop for WinVcam {
+    fn drop(&mut self) {
+        drop(self.cam.take());
+        let _ = studio_vcam::platform::windows::unregister_source(
+            studio_vcam::platform::windows::Scope::CurrentUser,
+        );
+        studio_vcam::platform::windows::remove_ring_dir(&self.ring_file);
+    }
+}
+
+/// Output device names where a virtual cable could show up (Windows).
+fn win_outputs() -> Vec<String> {
+    #[cfg(windows)]
+    return studio_vcam::cable_out::output_device_names();
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+fn this_os() -> studio_vcam::capability::Os {
+    #[cfg(windows)]
+    return studio_vcam::capability::Os::Windows {
+        build: studio_vcam::platform::windows::build_number(),
+    };
+    #[cfg(target_os = "linux")]
+    return studio_vcam::capability::Os::Linux {
+        pipewire: studio_vcam::platform::linux::pipewire_running(),
+        v4l2loopback: studio_vcam::platform::linux::v4l2loopback_present(),
+    };
+    #[cfg(not(any(windows, target_os = "linux")))]
+    studio_vcam::capability::Os::Linux {
+        pipewire: false,
+        v4l2loopback: false,
+    }
+}
+
+impl VcamHost {
+    fn new() -> Self {
+        VcamHost {
+            ctl: studio_vcam::controller::Controller::new(this_os()),
+            #[cfg(windows)]
+            running: None,
+            #[cfg(target_os = "linux")]
+            lin: None,
+            #[cfg(target_os = "linux")]
+            lmic: None,
+            #[cfg(windows)]
+            wmic: None,
+            outputs: win_outputs(),
+        }
+    }
+
+    #[cfg(windows)]
+    fn start(&mut self) -> Result<(), String> {
+        use studio_vcam::platform::windows as w;
+        if !w::supported() {
+            return Err(studio_vcam::capability::capability(this_os()).camera_text);
+        }
+        let dll = std::env::current_exe()
+            .ok()
+            .map(|p| p.with_file_name("studio_vcam_mf.dll"))
+            .filter(|d| d.exists())
+            .ok_or("The camera component (studio_vcam_mf.dll) is not next to SnapEye.")?;
+        let pd = std::env::var_os("ProgramData")
+            .map(std::path::PathBuf::from)
+            .ok_or("ProgramData is not set")?;
+        let ring_file = studio_vcam::platform::windows_layout::ring_path(&pd, "camera");
+        w::prepare_ring_dir(&ring_file).map_err(|e| e.to_string())?;
+        let fmt = self.ctl.cfg.format;
+        let ring = studio_vcam::ring::Ring::create_file(
+            &ring_file,
+            studio_vcam::ring::DEFAULT_SLOTS,
+            studio_vcam::config::VcamFormat::MAX,
+            fmt,
+        )
+        .map_err(|e| e.to_string())?;
+        w::register_source(&dll, w::Scope::CurrentUser).map_err(|e| e.to_string())?;
+        let cam = w::VirtualCamera::start("SnapEye Camera").map_err(|e| {
+            let _ = w::unregister_source(w::Scope::CurrentUser);
+            e.to_string()
+        })?;
+        let session =
+            studio_vcam::session::Session::start(ring, self.ctl.cfg.clone(), Instant::now())
+                .map_err(|e| e.to_string())?;
+        self.running = Some(WinVcam {
+            session,
+            cam: Some(CamHandle(cam)),
+            ring_file,
+        });
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn start(&mut self) -> Result<(), String> {
+        self.lin = Some(studio_vcam::platform::linux::LinuxCamera::start(
+            self.ctl.cfg.clone(),
+        )?);
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn start(&mut self) -> Result<(), String> {
+        Err("The virtual camera from Studio needs Windows or Linux for now; on a Mac it comes with the signed app".into())
+    }
+
+    fn stop(&mut self) {
+        #[cfg(windows)]
+        {
+            self.running = None;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            self.lin = None;
+        }
+    }
+
+    /// What the camera needs drawn besides the program: the preview, or a scene on its own (a
+    /// chosen layout, or the slides scene for slides-only). `None` sends the program.
+    fn wanted(&self) -> Option<CamWant> {
+        use studio_vcam::config::VcamSource as S;
+        if !self.ctl.enabled {
+            return None;
+        }
+        match &self.ctl.cfg.source {
+            S::Preview => Some(CamWant::Preview),
+            S::Layout(n) => Some(CamWant::Scene(n.clone())),
+            S::SlidesOnly => Some(CamWant::Scene("slides".into())),
+            S::Program | S::QuickOverlay => None,
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn start_mic(&mut self) -> Result<(), String> {
+        self.lmic = Some(
+            studio_vcam::platform::linux::LinuxMic::start("SnapEye Microphone").map_err(|e| {
+                format!(
+                    "The virtual microphone needs PipeWire or PulseAudio with pactl and pacat: {e}"
+                )
+            })?,
+        );
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn start_mic(&mut self) -> Result<(), String> {
+        use studio_vcam::cable::{find_cable, guidance, Platform};
+        self.outputs = win_outputs();
+        let Some(cable) = find_cable(Platform::Windows, &self.outputs) else {
+            return Err(guidance(Platform::Windows, None));
+        };
+        self.wmic = Some(studio_vcam::cable_out::CableOut::start(&cable.send_to)?);
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn start_mic(&mut self) -> Result<(), String> {
+        Err(studio_vcam::capability::capability(this_os()).microphone_text)
+    }
+
+    fn stop_mic(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            self.lmic = None;
+        }
+        #[cfg(windows)]
+        {
+            self.wmic = None;
+        }
+    }
+
+    /// One block of program audio for the virtual microphone.
+    fn send_audio(&mut self, l: &[f32], r: &[f32]) {
+        #[cfg(target_os = "linux")]
+        if let Some(m) = &mut self.lmic {
+            if m.push(l, r).is_err() {
+                self.lmic = None;
+                self.ctl.mic_on = false;
+            }
+        }
+        #[cfg(windows)]
+        if let Some(m) = &mut self.wmic {
+            m.push(l, r);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        let _ = (l, r);
+    }
+
+    fn press(&mut self, id: &str, arg: &Value) -> Result<(), PressError> {
+        use studio_vcam::controller::Effect;
+        let effect = self.ctl.press(id, arg);
+        match effect {
+            Effect::CameraChanged => {
+                if self.ctl.enabled {
+                    if let Err(e) = self.start() {
+                        self.ctl.enabled = false;
+                        return Err(PressError::Refused(e));
+                    }
+                } else {
+                    self.stop();
+                }
+            }
+            Effect::ConfigChanged => {
+                #[cfg(windows)]
+                if let Some(r) = &mut self.running {
+                    let now = Instant::now();
+                    let _ = r.session.set_format(self.ctl.cfg.format, now);
+                    r.session.set_mirror(self.ctl.cfg.mirror);
+                }
+                #[cfg(target_os = "linux")]
+                if let Some(c) = &mut self.lin {
+                    let now = Instant::now();
+                    let _ = c.session().set_format(self.ctl.cfg.format, now);
+                    c.session().set_mirror(self.ctl.cfg.mirror);
+                }
+            }
+            Effect::MicChanged => {
+                if self.ctl.mic_on {
+                    if let Err(e) = self.start_mic() {
+                        self.ctl.mic_on = false;
+                        return Err(PressError::Refused(e));
+                    }
+                } else {
+                    self.stop_mic();
+                }
+            }
+            Effect::None => {}
+        }
+        Ok(())
+    }
+
+    fn health(&mut self) -> studio_vcam::health::Health {
+        #[cfg(windows)]
+        if let Some(r) = &mut self.running {
+            return r.session.health(Instant::now());
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(c) = &mut self.lin {
+            return c.session().health(Instant::now());
+        }
+        studio_vcam::health::Health::Off
+    }
+
+    /// One program picture for the camera (only when the camera sends the program).
+    fn send(&mut self, rgba: &[u8], w: u32, h: u32, alt: Option<&(u32, u32, Vec<u8>)>) {
+        // A preview, layout or slides camera sends its own picture; when that scene has none the
+        // camera sends nothing and the no-signal card says so.
+        let program = self.wanted().is_none();
+        let picture: Option<(&[u8], u32, u32)> = if program {
+            Some((rgba, w, h))
+        } else {
+            alt.map(|(pw, ph, px)| (px.as_slice(), *pw, *ph))
+        };
+        #[cfg(target_os = "linux")]
+        if let Some(c) = &mut self.lin {
+            let now = Instant::now();
+            if let Some((px, pw, ph)) = picture {
+                let _ = c.session().send_rgba(px, pw, ph, now);
+            }
+            let _ = c.session().tick(now);
+        }
+        #[cfg(windows)]
+        if let Some(r) = &mut self.running {
+            let now = Instant::now();
+            if let Some((px, pw, ph)) = picture {
+                let _ = r.session.send_rgba(px, pw, ph, now);
+            }
+            let _ = r.session.tick(now);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        let _ = picture;
+    }
+}
+
+struct VcamSurface(Arc<Mutex<VcamHost>>);
+
+impl Surface for VcamSurface {
+    fn state(&self) -> StateView {
+        let Ok(mut h) = self.0.lock() else {
+            return StateView::default();
+        };
+        let health = h.health();
+        StateView {
+            items: vec![{
+                let outputs = h.outputs.clone();
+                h.ctl.item(health, &outputs)
+            }],
+            ..Default::default()
+        }
+    }
+
+    fn press(&mut self, _now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        if !(id.starts_with("vcam_") || id == "vmic_on") {
+            return Err(PressError::Unknown(id.into()));
+        }
+        let null = Value::Null;
+        self.0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?
+            .press(id, arg.unwrap_or(&null))
+    }
+
+    fn set_option(&mut self, _now: Micros, id: &str, _value: &Value) -> Result<(), PressError> {
+        Err(PressError::Unknown(id.into()))
+    }
+}
+
+/// The video engine (when the machine has a graphics adapter) with the autopilot beside it, in
+/// one lock so the tick thread and the page's requests take turns.
+pub struct Rig {
+    video: Option<VideoEngine>,
+    /// The studio when there is no video engine to own it.
+    bare: Option<Studio>,
+    pilot: Autopilot,
+    captions: Captions,
+    /// What the page should say about the last thing that finished (a saved recording).
+    note: String,
+    recording_dir: Option<std::path::PathBuf>,
+    /// Where a new recording goes (from the host).
+    recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
+    /// The adapter in use, `None` without video; software rendering is said so.
+    adapter: Option<(String, bool)>,
+}
+
+impl Rig {
+    fn studio(&self) -> &Studio {
+        match &self.video {
+            Some(v) => &v.studio,
+            None => self.bare.as_ref().expect("a studio"),
+        }
+    }
+    /// Record from the page: every camera to its own file plus the program, in a new folder next
+    /// to the screenshots, and the edit list and manifest when it stops.
+    fn press_record(&mut self, now: Micros) -> Result<(), PressError> {
+        let refuse = |m: String| PressError::Refused(m);
+        let Some(v) = &mut self.video else {
+            return Err(refuse("There is no video engine to record".into()));
+        };
+        if v.studio.recording() {
+            let m = v.stop_recording(now).map_err(|e| refuse(e.to_string()))?;
+            let place = self
+                .recording_dir
+                .take()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default();
+            self.note = format!(
+                "Saved {} camera files and the program to {place}",
+                m.sources.len()
+            );
+            if !m.problems.is_empty() {
+                self.note.push_str(&format!(
+                    ". {} problems: {}",
+                    m.problems.len(),
+                    m.problems.join("; ")
+                ));
+            }
+            return Ok(());
+        }
+        let dir = (self.recordings)().map_err(refuse)?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
+        start_media(v, now, &dir)?;
+        self.recording_dir = Some(dir);
+        Ok(())
+    }
+
+    fn refresh_captions(&mut self) {
+        let layer = self.captions.layer();
+        if let Some(v) = &mut self.video {
+            v.set_captions(layer);
+        }
+    }
+
+    fn press_captions(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Result<(), PressError> {
+        let bad = |m: &str| PressError::Refused(m.into());
+        let flag = |c: bool| arg.and_then(Value::as_bool).unwrap_or(!c);
+        let c = &mut self.captions;
+        match id {
+            "captions_on" => {
+                c.enabled = flag(c.enabled);
+                if c.enabled {
+                    c.hidden = false;
+                }
+            }
+            "captions_burn" => c.burn = flag(c.burn),
+            "captions_hide" => c.hidden = flag(c.hidden),
+            "captions_sidecar" => c.sidecar = flag(c.sidecar),
+            "captions_stream" => c.stream = flag(c.stream),
+            "caption_position" => {
+                c.position = match arg.and_then(Value::as_str) {
+                    Some("top") => CaptionPosition::Top,
+                    Some("bottom") => CaptionPosition::Bottom,
+                    _ => return Err(bad("Captions go at the top or the bottom")),
+                }
+            }
+            "caption_size" => {
+                c.size = match arg.and_then(Value::as_str) {
+                    Some("small") => "small",
+                    Some("medium") => "medium",
+                    Some("large") => "large",
+                    _ => return Err(bad("Pick small, medium or large")),
+                }
+            }
+            "captions_delay" => {
+                let ms = arg
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| bad("Give the delay in milliseconds"))?;
+                c.delay_us = (ms.clamp(0.0, 30_000.0) as u64) * 1000;
+            }
+            "captions_model" => {
+                return Err(bad("Installing a speech model from here isn't built yet"))
+            }
+            "caption_say" => {
+                let text = arg.and_then(Value::as_str).unwrap_or("").trim().to_string();
+                if text.is_empty() {
+                    return Err(bad("Type a line to caption"));
+                }
+                if !c.enabled {
+                    return Err(bad("Turn captions on first"));
+                }
+                let id = c.next_id;
+                c.next_id += 1;
+                c.cues.push(CaptionCue {
+                    id,
+                    start: now,
+                    end: now + 3_000_000 + text.len() as u64 * 40_000,
+                    text,
+                });
+            }
+            "caption_correct" => {
+                let cid = arg
+                    .and_then(|a| a.get("id"))
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| bad("No such caption"))?;
+                let text = arg
+                    .and_then(|a| a.get("text"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let cue = c
+                    .cues
+                    .iter_mut()
+                    .find(|q| q.id == cid)
+                    .ok_or_else(|| bad("No such caption"))?;
+                if !text.is_empty() {
+                    cue.text = text;
+                }
+            }
+            _ => return Err(PressError::Unknown(id.into())),
+        }
+        self.captions.now = now;
+        self.refresh_captions();
+        Ok(())
+    }
+
+    fn parts(&mut self) -> (&mut Autopilot, &mut Studio) {
+        let studio = match &mut self.video {
+            Some(v) => &mut v.studio,
+            None => self.bare.as_mut().expect("a studio"),
+        };
+        (&mut self.pilot, studio)
+    }
+}
+
+/// The page's switcher surface: the studio and autopilot, plus the chroma controls when video is
+/// running.
+struct RigSurface(Arc<Mutex<Rig>>);
+
+impl Surface for RigSurface {
+    fn state(&self) -> StateView {
+        let Ok(g) = self.0.lock() else {
+            return StateView {
+                status: "The engine stopped".into(),
+                ..Default::default()
+            };
+        };
+        let mut s = g.studio().state();
+        g.pilot.decorate(&mut s, g.studio());
+        if let Some(v) = &g.video {
+            s.items.extend(v.chroma_items());
+        }
+        s.items.push(g.captions.item());
+        if let Some(e) = g.studio().edit_list() {
+            s.items.push(edit_item(e));
+        }
+        if !g.note.is_empty() {
+            s.status = g.note.clone();
+        }
+        if let Some(obj) = s.preview.as_mut().and_then(Value::as_object_mut) {
+            obj.insert(
+                "video".into(),
+                match &g.adapter {
+                    Some((name, software)) => {
+                        serde_json::json!({"adapter": name, "software": software})
+                    }
+                    None => Value::Null,
+                },
+            );
+        }
+        s
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        if let Some(v) = &mut g.video {
+            if let Some(r) = v.chroma_surface_press(id, arg) {
+                return r;
+            }
+        }
+        g.note.clear();
+        if id.starts_with("caption") {
+            return g.press_captions(now, id, arg);
+        }
+        if id == "record" && g.video.is_some() {
+            return g.press_record(now);
+        }
+        if id == "standby_heard" {
+            // What a speech recogniser reports (or the page's rehearsal buttons): the phrase and
+            // how sure it is, through the same path as a heard command.
+            let a = arg.ok_or_else(|| PressError::Refused("Say what was heard".into()))?;
+            let text = a
+                .get("phrase")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let confidence = a.get("confidence").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            let (pilot, studio) = g.parts();
+            pilot.hear(
+                studio,
+                now,
+                &Hypothesis {
+                    text,
+                    confidence,
+                    at: now,
+                },
+            );
+            return Ok(());
+        }
+        let (pilot, studio) = g.parts();
+        pilot.press(studio, now, id, arg)
+    }
+
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        let (pilot, studio) = g.parts();
+        pilot.set_option(studio, now, id, value)
+    }
+}
+
+/// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
+pub struct Running {
+    surface: CompositeSurface,
+    start: Instant,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// The engine and its clock (the show clock starts when the engine does).
+#[derive(Default)]
+pub struct StudioState {
+    config: HostConfig,
+    running: Mutex<Option<Running>>,
+}
+
+impl StudioState {
+    pub fn new(config: HostConfig) -> Self {
+        StudioState {
+            config,
+            running: Mutex::new(None),
+        }
+    }
+
+    pub fn running(&self) -> bool {
+        self.running.lock().unwrap().is_some()
+    }
+
+    /// Stop the engine (leaving Studio): the next request starts a fresh one.
+    pub fn stop(&self) {
+        *self.running.lock().unwrap() = None;
+    }
+}
+
+/// The microphone while autopilot listens: WASAPI on Windows; on Linux a recorder program
+/// (parec, pw-record or arecord), so the app links no sound library.
+#[cfg(windows)]
+type Mic = studio_audio_rt::device::Capture;
+#[cfg(not(windows))]
+type Mic = studio_pilot::host::CommandMic;
+
+#[cfg(windows)]
+fn start_mic(host: &Arc<Mutex<studio_pilot::host::PilotHost>>) -> Result<Mic, String> {
+    studio_pilot::host::start_mic(host.clone())
+}
+#[cfg(not(windows))]
+fn start_mic(host: &Arc<Mutex<studio_pilot::host::PilotHost>>) -> Result<Mic, String> {
+    studio_pilot::host::start_system_mic(host.clone())
+}
+
+/// Where the speech engine is downloaded to: the app's own data folder.
+fn speech_dir() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)?;
+    #[cfg(not(windows))]
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))
+        })?;
+    Some(base.join("SnapEye").join("speech"))
+}
+
+const DIRECTOR_DELAY_US: Micros = 6_000_000;
+const FRAME: Duration = Duration::from_millis(33);
+const SIZE: (u32, u32) = (640, 360);
+
+fn start(config: &HostConfig) -> Running {
+    let log = config.log.clone();
+    let project = starter_project();
+    let sources = project.sources.clone();
+    let mut studio = Studio::new(project);
+    let _ = studio.set_preview("wide");
+    let _ = studio.cut(0, studio_core::edit::Origin::Manual);
+    let _ = studio.set_preview("pulpit");
+    let cameras = vec![studio_auto::Camera {
+        scene: "pulpit".into(),
+        mic: "mic1".into(),
+    }];
+    let pilot = Autopilot::new(
+        DirectorConfig::new(cameras, "wide"),
+        Grammar::default(),
+        DIRECTOR_DELAY_US,
+    );
+    let mut pilot = pilot;
+    // Auto layout: the rules are set once; the tick thread reports what is playing and who is live.
+    pilot.set_layout_rules(Some(studio_auto::LayoutRules::default()));
+    let feeds: Vec<String> = sources
+        .iter()
+        .filter(|s| s.id.starts_with("cam"))
+        .map(|s| s.id.clone())
+        .collect();
+    let (video, bare, adapter) =
+        match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
+            Ok(gpu) => {
+                let adapter = Some((gpu.adapter_name.clone(), gpu.software));
+                let mut engine = VideoEngine::new(studio, Program::new(gpu, SIZE.0, SIZE.1));
+                for s in &sources {
+                    if let SourceKind::Color { rgba } = &s.kind {
+                        engine.add_source(&s.id, Box::new(ColorSource::new(SIZE.0, SIZE.1, *rgba)));
+                    }
+                }
+                (Some(engine), None, adapter)
+            }
+            Err(e) => {
+                log(&format!(
+                    "studio: no graphics adapter, running without pictures: {e}"
+                ));
+                (None, Some(studio), None)
+            }
+        };
+    let rig = Arc::new(Mutex::new(Rig {
+        video,
+        bare,
+        pilot,
+        captions: Captions::default(),
+        note: String::new(),
+        recording_dir: None,
+        recordings: config.recordings.clone(),
+        adapter,
+    }));
+    // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
+    let mut audio_engine = AudioEngine::new(
+        48_000,
+        vec![
+            Channel::new("mic1", "Pulpit mic", "master"),
+            Channel::new("mic2", "Room mic", "master"),
+        ],
+        vec![Bus::new("master", "Master")],
+        "master",
+    );
+    // Self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
+    let clean = clean_chains(&mut audio_engine, &["mic1", "mic2"]);
+    let audio = Arc::new(Mutex::new(audio_engine));
+    // One credential store for the network cameras and the camera control back ends.
+    let store: Arc<dyn SecretStore> = Arc::from(default_store());
+    let lookup_store = store.clone();
+    let mut cam_rig = CameraRig::new();
+    cam_rig.set_factory(studio_camera::factory::standard(Box::new(
+        move |account: &str| lookup_store.get(account).ok().flatten(),
+    )));
+    let cameras = Arc::new(Mutex::new(cam_rig));
+    let vcam = Arc::new(Mutex::new(VcamHost::new()));
+    let vcam_tick = vcam.clone();
+    // The slides and the autopilot that follows singers and speakers (listens only while armed).
+    let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
+    if let Ok(mut h) = follow.lock() {
+        match (
+            std::env::var_os("SNAPEYE_VOSK_LIB"),
+            std::env::var_os("SNAPEYE_VOSK_MODEL"),
+        ) {
+            // An engine the user already has: use it as it is.
+            (Some(lib), Some(model)) => {
+                match studio_pilot::host::vosk_factory(
+                    std::path::Path::new(&lib),
+                    std::path::Path::new(&model),
+                ) {
+                    Ok(f) => h.set_factory(f),
+                    Err(e) => log(&format!("autopilot speech model: {e}")),
+                }
+            }
+            // Otherwise the engine downloads on first use into the app's own folder.
+            _ => {
+                if let (Some(plan), Some(dir)) =
+                    (studio_pilot::installer::official_plan(), speech_dir())
+                {
+                    h.set_install(plan, dir);
+                }
+            }
+        }
+    }
+    let follow_tick = follow.clone();
+    let surface = CompositeSurface::default()
+        .with(RigSurface(rig.clone()))
+        .with(Projected::new(
+            audio.clone(),
+            |e: &AudioEngine| e.mixer_ref(),
+            |e: &mut AudioEngine| e.mixer(),
+        ))
+        .with(clean)
+        .with(studio_pilot::surface::PilotSurface(follow.clone()))
+        .with(VcamSurface(vcam.clone()))
+        // Camera controls and colour matching (cameras are added as their back ends are set up).
+        .with(Projected::new(
+            cameras.clone(),
+            |c: &CameraRig| c,
+            |c: &mut CameraRig| c,
+        ))
+        // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
+        .with(CameraManager::new(store));
+    let scene_ids = surface.scene_ids();
+    let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
+
+    let start = Instant::now();
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    let cameras_tick = cameras.clone();
+    let tick_log = log.clone();
+    let thread = std::thread::Builder::new()
+        .name("studio-tick".into())
+        .spawn(move || {
+            let mut next = Instant::now();
+            let mut applied: std::collections::HashMap<String, studio_color::Grade> =
+                std::collections::HashMap::new();
+            // The microphone is open only while autopilot is armed.
+            let mut mic: Option<Mic> = None;
+            while !flag.load(Ordering::SeqCst) {
+                let now = start.elapsed().as_micros() as u64;
+                let listening = match follow_tick.lock() {
+                    Ok(mut h) => {
+                        h.tick(now);
+                        h.listening()
+                    }
+                    Err(_) => false,
+                };
+                if listening && mic.is_none() {
+                    match start_mic(&follow_tick) {
+                        Ok(m) => mic = Some(m),
+                        Err(e) => {
+                            if let Ok(mut h) = follow_tick.lock() {
+                                h.disarm();
+                                h.error = format!("The microphone could not be opened: {e}");
+                            }
+                        }
+                    }
+                } else if !listening {
+                    mic = None;
+                }
+                let mut live: Option<(u32, u32, Vec<u8>)> = None;
+                let mut preview: Option<(u32, u32, Vec<u8>)> = None;
+                let want = vcam_tick.lock().ok().and_then(|v| v.wanted());
+                if let Ok(mut g) = rig.lock() {
+                    // Frames go to outputs and recorders as those are wired in; the tick keeps the
+                    // studio, transitions and the autopilot moving.
+                    let ticked = match &mut g.video {
+                        Some(v) => v
+                            .tick(now)
+                            .map(|out| {
+                                live = Some((out.live.width, out.live.height, out.live.rgba));
+                            })
+                            .map_err(|e| e.to_string()),
+                        None => Ok(()),
+                    };
+                    if let Err(e) = ticked {
+                        tick_log(&format!("studio tick: {e}"));
+                    }
+                    if let (Some(w), Some(v)) = (&want, &mut g.video) {
+                        let f = match w {
+                            CamWant::Preview => v.render_preview(),
+                            CamWant::Scene(k) => v.render_scene_frame(k),
+                        };
+                        preview = f.map(|f| (f.width, f.height, f.rgba));
+                    }
+                    g.captions.now = now;
+                    g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
+                        content_playing: false,
+                        content: None,
+                        feeds: feeds.clone(),
+                        speaking: std::collections::BTreeSet::new(),
+                    });
+                    let (pilot, studio) = g.parts();
+                    let _ = pilot.tick(studio, now);
+                }
+                let mut levels: Vec<(String, f32)> = vec![];
+                if let Ok(mut a) = audio.lock() {
+                    // No microphones are attached yet: silence keeps the meters and ramps moving.
+                    // The levels still go to the director the way live ones will.
+                    let out = a.process(&[], 1600);
+                    if let Ok(mut v) = vcam_tick.lock() {
+                        v.send_audio(&out.program.l, &out.program.r);
+                    }
+                    levels = ["mic1", "mic2"]
+                        .iter()
+                        .map(|m| {
+                            (
+                                (*m).to_string(),
+                                a.mixer_ref()
+                                    .channel_levels(m)
+                                    .map_or(-100.0, |l| l.peak_db),
+                            )
+                        })
+                        .collect();
+                }
+                if let Some((w, h, px)) = live {
+                    if let Ok(mut v) = vcam_tick.lock() {
+                        v.send(&px, w, h, preview.as_ref());
+                    }
+                }
+                // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled
+                // when a scene goes to the program.
+                let (mut thumbs, mut on_air, mut changes) = (vec![], vec![], vec![]);
+                if let Ok(mut g) = rig.lock() {
+                    if let Some(v) = &mut g.video {
+                        thumbs = v.source_thumbs(160, 90);
+                        on_air = v.on_air_sources(now);
+                    }
+                    changes = g.parts().1.take_scene_changes();
+                }
+                let mut ids: Vec<String> = vec![];
+                if let Ok(mut c) = cameras_tick.lock() {
+                    for t in thumbs {
+                        c.set_on_air(&t.id, on_air.contains(&t.id));
+                        ids.push(t.id.clone());
+                        c.feed(
+                            &t.id,
+                            studio_camera::surface::Thumb {
+                                width: t.width,
+                                height: t.height,
+                                rgba: t.rgba,
+                            },
+                        );
+                    }
+                    c.poll(now);
+                    for ch in changes
+                        .iter()
+                        .filter(|x| x.target == studio_core::SceneTarget::Program)
+                    {
+                        let _ = c.recall_scene(&ch.scene);
+                    }
+                    let next: Vec<(String, studio_color::Grade)> =
+                        ids.iter().map(|id| (id.clone(), c.grade(id))).collect();
+                    drop(c);
+                    if let Ok(mut g) = rig.lock() {
+                        if let Some(v) = &mut g.video {
+                            for (id, grade) in next {
+                                if applied.get(&id) != Some(&grade) {
+                                    v.set_source_grade(&id, Some(grade.clone()));
+                                    applied.insert(id, grade);
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Ok(mut g) = rig.lock() {
+                    // The director looks ahead by the program delay: levels are stamped live.
+                    for (m, db) in &levels {
+                        g.pilot.mic_level(now + DIRECTOR_DELAY_US, m, *db);
+                    }
+                }
+                next += FRAME;
+                let wait = next.saturating_duration_since(Instant::now());
+                std::thread::sleep(wait);
+            }
+        })
+        .ok();
+    Running {
+        surface,
+        start,
+        stop,
+        thread,
+    }
+}
+
+/// Run one request of the wire format against the engine, starting it if this is the first.
+pub fn handle(state: &StudioState, request: &Value) -> Value {
+    let mut guard = state.running.lock().unwrap();
+    let running = guard.get_or_insert_with(|| start(&state.config));
+    let now = running.start.elapsed().as_micros() as u64;
+    dispatch(&mut running.surface, now, request)
+}
+
+impl StudioState {
+    /// For the phone remote: answer only if Studio is already open.
+    pub fn handle_if_running(&self, request: &Value) -> Value {
+        if self.running.lock().unwrap().is_none() {
+            return serde_json::json!({"ok": false, "error": "Studio isn't open on the computer. Open it from the SnapEye tray menu."});
+        }
+        handle(self, request)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_engine_starts_on_the_first_request_and_answers_the_protocol() {
+        let s = StudioState::default();
+        assert!(!s.running(), "idle until Studio is opened");
+        let r = handle(&s, &json!({"op": "state"}));
+        assert!(s.running());
+        assert_eq!(r["ok"], true);
+        assert_eq!(r["state"]["preview"]["program"], "wide");
+        let r = handle(&s, &json!({"op": "press", "id": "take"}));
+        assert_eq!(r["state"]["preview"]["program"], "pulpit");
+        let r = handle(&s, &json!({"op": "press", "id": "auto"}));
+        assert_eq!(r["state"]["preview"]["auto"]["on"], true);
+        assert_eq!(
+            handle(&s, &json!({"op": "press", "id": "nope"}))["ok"],
+            false
+        );
+    }
+
+    #[test]
+    fn the_autopilot_and_slides_answer_the_protocol_and_refuse_to_listen_without_a_model() {
+        let s = StudioState::default();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "follow_load", "arg": {"mode": "songs", "slides": [
+                {"id": "a", "group": "Verse 1", "lines": ["Amazing grace how sweet the sound"]},
+                {"id": "b", "group": "Chorus", "lines": ["My chains are gone I have been set free"]}
+            ]}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let item = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .and_then(|a| a.iter().find(|i| i["kind"] == "follow").cloned())
+                .expect("the follow item")
+        };
+        assert_eq!(item(&r)["loaded"], true);
+        let r = handle(&s, &json!({"op": "press", "id": "slides_next"}));
+        assert_eq!(item(&r)["shown"], 0);
+        // Without a speech model installed, arming is refused with the reason, and nothing listens.
+        let r = handle(&s, &json!({"op": "press", "id": "follow_arm", "arg": true}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("speech model"), "{r}");
+    }
+
+    #[test]
+    fn captions_are_controlled_and_rehearsed_through_the_engine() {
+        let s = StudioState::default();
+        let caps = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "captions")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_say", "arg": "too early"}),
+        );
+        assert_eq!(r["ok"], false, "a line needs captions on first");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "captions_on", "arg": true}),
+        );
+        assert_eq!(caps(&r)["enabled"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_say", "arg": "Welcome everyone"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let c = caps(&r);
+        assert_eq!(c["cues"][0]["text"], "Welcome everyone");
+        let id = c["cues"][0]["id"].clone();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_correct", "arg": {"id": id, "text": "Welcome, everyone"}}),
+        );
+        assert_eq!(caps(&r)["cues"][0]["text"], "Welcome, everyone");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_position", "arg": "top"}),
+        );
+        assert_eq!(caps(&r)["position"], "top");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_size", "arg": "huge"}),
+        );
+        assert_eq!(r["ok"], false);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "captions_hide", "arg": true}),
+        );
+        assert_eq!(caps(&r)["hidden"], true);
+    }
+
+    #[test]
+    fn a_heard_phrase_goes_through_the_autopilots_confirm_window() {
+        let s = StudioState::default();
+        let heard = |text: &str, conf: f64| {
+            handle(
+                &s,
+                &json!({"op": "press", "id": "standby_heard", "arg": {"phrase": text, "confidence": conf}}),
+            )
+        };
+        let r = heard("studio cut the feed", 0.4);
+        assert_eq!(
+            r["state"]["preview"]["voice"]["pending"], false,
+            "too unsure: nothing pending"
+        );
+        let r = heard("studio cut the feed", 0.95);
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(
+            r["state"]["preview"]["voice"]["pending"], true,
+            "sure enough: a cancel window opens"
+        );
+        let r = handle(&s, &json!({"op": "press", "id": "voice_cancel"}));
+        assert_eq!(r["state"]["preview"]["voice"]["pending"], false);
+        assert_eq!(
+            handle(&s, &json!({"op": "press", "id": "standby_heard"}))["ok"],
+            false
+        );
+    }
+
+    #[test]
+    fn the_editor_sees_shots_and_how_long_each_title_was_up() {
+        use studio_core::edit::{EditList, TitleEvent};
+        let ev = |at: u64, template: &str, shown: bool| TitleEvent {
+            at,
+            template: template.into(),
+            values: [("name".to_string(), "Ana".to_string())].into(),
+            shown,
+        };
+        let mut e = EditList::new(studio_core::time::Fps::F30);
+        e.record_title(ev(2_000_000, "lower", true));
+        e.record_title(ev(5_000_000, "lower", false));
+        e.record_title(ev(6_000_000, "lower", true));
+        e.record_title(ev(7_000_000, "big", true));
+        e.record_title(ev(8_000_000, "", false));
+        let item = edit_item(&e);
+        let t = item["titles"].as_array().unwrap();
+        assert_eq!(t.len(), 3);
+        assert_eq!(
+            (t[0]["at"].clone(), t[0]["until"].clone()),
+            (2000.into(), 5000.into())
+        );
+        assert_eq!(
+            (t[1]["at"].clone(), t[1]["until"].clone()),
+            (6000.into(), 8000.into())
+        );
+        assert_eq!(
+            t[2]["until"], 8000,
+            "hiding with no name takes every title down"
+        );
+        assert_eq!(t[0]["values"]["name"], "Ana");
+        let mut open = EditList::new(studio_core::time::Fps::F30);
+        open.record_title(ev(1_000_000, "lower", true));
+        assert!(edit_item(&open)["titles"][0]["until"].is_null(), "still up");
+    }
+
+    #[test]
+    fn keys_press_controls_and_can_be_rebound() {
+        let s = StudioState::default();
+        let keys = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "keys")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(&s, &json!({"op": "state"}));
+        let k = keys(&r);
+        assert!(k["bindings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["chord"] == "Space" && b["press"] == "take"));
+        let pv = r["state"]["preview"]["preview"].clone();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "Space"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(
+            r["state"]["preview"]["program"], pv,
+            "Space took the preview to air"
+        );
+        // a key nothing is bound to does nothing and is not an error
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "F12"}}),
+        );
+        assert_eq!(r["ok"], true);
+        // rebinding: two controls on one key is refused in words, a good map is kept
+        let bad =
+            json!({"bindings": [{"chord": "T", "press": "take"}, {"chord": "t", "press": "cut"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": bad}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("bound twice"), "{r}");
+        let good = json!({"bindings": [{"chord": "T", "press": "cut"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": good}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(keys(&r)["bindings"].as_array().unwrap().len(), 1);
+        let r = handle(&s, &json!({"op": "press", "id": "keys_reset"}));
+        assert!(keys(&r)["bindings"].as_array().unwrap().len() > 3);
+        // a key whose control this engine does not offer is listed, not silently dead
+        let none = json!({"bindings": [{"chord": "T", "press": "no_such_control"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": none}));
+        assert_eq!(keys(&r)["unknown"], json!(["no_such_control"]));
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "T"}}),
+        );
+        assert_eq!(r["ok"], false);
+    }
+
+    #[test]
+    fn the_clean_up_check_boxes_reach_the_real_chains() {
+        let s = StudioState::default();
+        let clean = |r: &Value, ch: &str| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "cleanup" && i["channel"] == ch)
+                .unwrap()
+                .clone()
+        };
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(clean(&r, "mic1")["features"]["noise"]["on"], false);
+        assert!(clean(&r, "master")["loudness"]["lufs"].is_number());
+        let arg = json!({"id": "mic1", "feature": "noise", "on": true});
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_feature", "arg": arg}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(clean(&r, "mic1")["features"]["noise"]["on"], true);
+        assert_eq!(
+            clean(&r, "mic2")["features"]["noise"]["on"],
+            false,
+            "per feed"
+        );
+        let arg = json!({"id": "mic1", "feature": "noise", "value": 0.9});
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_strength", "arg": arg}),
+        );
+        assert!(
+            (clean(&r, "mic1")["features"]["noise"]["strength"]
+                .as_f64()
+                .unwrap()
+                - 0.9)
+                .abs()
+                < 1e-6
+        );
+        let arg = json!({"id": "mic1", "feature": "ducking", "on": true});
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_feature", "arg": arg}),
+        );
+        assert_eq!(r["ok"], false, "a microphone has no ducking");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_freeze", "arg": {"id": "mic1"}}),
+        );
+        assert_eq!(r["ok"], false, "freeze needs a learn first");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_loudness", "arg": {"id": "master", "preset": "web"}}),
+        );
+        assert_eq!(clean(&r, "master")["loudness"]["preset"], "web");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cleanup_bypass", "arg": {"id": "mic2"}}),
+        );
+        assert_eq!(clean(&r, "mic2")["bypass"], true);
+    }
+
+    #[test]
+    fn the_virtual_camera_card_comes_from_the_real_controller() {
+        let s = StudioState::default();
+        let vcam = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "vcam")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(vcam(&r)["enabled"], false);
+        assert!(vcam(&r)["formats"].as_array().unwrap().len() >= 3);
+        let r = handle(&s, &json!({"op": "press", "id": "vcam_mirror"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(vcam(&r)["mirror"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "vcam_format", "arg": "1920x1080@30"}),
+        );
+        assert_eq!(vcam(&r)["format"], "1920x1080@30");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "vcam_format", "arg": "999x1@1"}),
+        );
+        assert_eq!(
+            vcam(&r)["format"],
+            "1920x1080@30",
+            "an unknown size changes nothing"
+        );
+    }
+
+    #[test]
+    fn closing_studio_stops_the_engine_and_its_thread() {
+        let s = StudioState::default();
+        handle(&s, &json!({"op": "state"}));
+        assert!(s.running());
+        s.stop(); // what the window's close does; Drop joins the tick thread
+        assert!(!s.running());
+        // and it starts again from scratch when Studio is reopened
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(r["ok"], true);
+    }
+}

@@ -211,7 +211,7 @@ pub fn run() {
             }
         }))
         .manage(crate::edit::EditState::default())
-        .manage(crate::studio::StudioState::default())
+        .manage(crate::studio::new_state())
         .manage(AppState {
             settings: Mutex::new(settings),
             recording: Mutex::new(None),
@@ -1329,7 +1329,7 @@ impl snapeye_remote::Controller for Bridge {
     fn studio(&self, request: &serde_json::Value) -> serde_json::Value {
         // Never starts the engine: Studio runs only once it has been opened on the computer.
         self.0
-            .state::<crate::studio::StudioState>()
+            .state::<studio_host::StudioState>()
             .handle_if_running(request)
     }
 }

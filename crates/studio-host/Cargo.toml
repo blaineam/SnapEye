@@ -1,0 +1,30 @@
+[package]
+name = "studio-host"
+description = "The Studio engine host shared by the desktop apps: the merged Studio surface (switcher, mixer, clean-up, cameras, captions, autopilot, virtual camera, recording, keys) behind the JSON protocol. No window toolkit and no settings folder of its own."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+studio-core = { path = "../studio-core" }
+studio-auto = { path = "../studio-auto" }
+studio-audio = { path = "../studio-audio" }
+studio-audio-rt = { path = "../studio-audio-rt" }
+studio-video = { path = "../studio-video" }
+studio-io = { path = "../studio-io", default-features = false }
+studio-camera = { path = "../studio-camera" }
+studio-color = { path = "../studio-color" }
+studio-clean = { path = "../studio-clean", features = ["surface"] }
+studio-vcam = { path = "../studio-vcam" }
+studio-pilot = { path = "../studio-pilot" }
+
+[target.'cfg(windows)'.dependencies]
+studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
+# Microphone capture for the autopilot (WASAPI); elsewhere a recorder program is used.
+studio-pilot = { path = "../studio-pilot", features = ["mic"] }
+
+[lints]
+workspace = true
