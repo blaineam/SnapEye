@@ -1130,6 +1130,50 @@ impl Rig {
         Ok(())
     }
 
+    /// A picture source fed from outside (a phone or iPad camera): add it with a scene that shows
+    /// it, or take both away again.
+    fn press_source(&mut self, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let refuse = |m: String| PressError::Refused(m);
+        let a = arg.ok_or_else(|| refuse("Say which source".into()))?;
+        let sid = a
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        if sid.is_empty() {
+            return Err(refuse("A source needs an id".into()));
+        }
+        let Some(v) = &mut self.video else {
+            return Err(refuse("There is no video engine for pictures".into()));
+        };
+        if id == "source_remove" {
+            v.studio
+                .remove_source(&sid)
+                .map_err(|e| refuse(e.to_string()))?;
+            v.remove_source(&sid);
+            return Ok(());
+        }
+        let kind = a.get("kind").and_then(Value::as_str).unwrap_or("external");
+        if kind != "external" {
+            return Err(refuse("Only external sources can be added here".into()));
+        }
+        let name = a
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&sid)
+            .to_string();
+        let source = Source {
+            id: sid.clone(),
+            name: name.clone(),
+            kind: SourceKind::Phone { peer: sid.clone() },
+        };
+        v.studio
+            .add_source_scene(source, &name)
+            .map_err(|e| refuse(e.to_string()))?;
+        let _ = v.add_push_source(&sid, &name);
+        Ok(())
+    }
+
     fn refresh_captions(&mut self) {
         let layer = self.captions.layer();
         if let Some(v) = &mut self.video {
@@ -1291,6 +1335,9 @@ impl Surface for RigSurface {
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
         }
+        if id == "source_add" || id == "source_remove" {
+            return g.press_source(id, arg);
+        }
         if id == "record" && g.video.is_some() {
             return g.press_record(now);
         }
@@ -1332,6 +1379,7 @@ impl Surface for RigSurface {
 
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
+    rig: Arc<Mutex<Rig>>,
     outputs: Arc<Outputs>,
     follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
     surface: CompositeSurface,
@@ -1386,6 +1434,23 @@ impl StudioState {
         o.want_preview.store(true, Ordering::Relaxed);
         let f = o.preview.lock().ok()?.clone();
         f
+    }
+
+    /// Hand the engine the newest picture of a pushed source (a phone or iPad camera). `None`
+    /// when the engine isn't running, `Some(false)` when `id` isn't a pushed source. The picture
+    /// is stamped with the show clock now.
+    pub fn set_source_frame(&self, id: &str, f: &Frame) -> Option<bool> {
+        let g = self.running.lock().unwrap();
+        let r = g.as_ref()?;
+        let now = r.start.elapsed().as_micros() as u64;
+        if f.rgba.len() != f.width as usize * f.height as usize * 4 {
+            return Some(false);
+        }
+        let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba.clone(), now);
+        let rig = r.rig.clone();
+        drop(g);
+        let mut rig = rig.lock().ok()?;
+        Some(rig.video.as_mut()?.set_source_frame(id, frame))
     }
 
     /// Microphone audio (mono, any rate) for the autopilot; ignored unless it is armed. Returns
@@ -1527,6 +1592,7 @@ fn start(config: &HostConfig) -> Running {
     // The slides and the autopilot that follows singers and speakers (listens only while armed).
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
     let follow_keep = follow.clone();
+    let rig_keep = rig.clone();
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
@@ -1764,6 +1830,7 @@ fn start(config: &HostConfig) -> Running {
         })
         .ok();
     Running {
+        rig: rig_keep,
         outputs,
         follow: follow_keep,
         surface,
@@ -2210,6 +2277,75 @@ mod tests {
             Err(e) => eprintln!("not decoded here: {e}"),
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_pushed_camera_becomes_a_source_and_a_scene() {
+        let s = StudioState::default();
+        let pic = Frame {
+            width: 4,
+            height: 2,
+            rgba: vec![200; 4 * 2 * 4],
+        };
+        assert_eq!(s.set_source_frame("phone1", &pic), None, "not running yet");
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let scenes = |r: &Value| -> Vec<String> {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["kind"] == "scene")
+                .filter_map(|i| i["id"].as_str().map(String::from))
+                .collect()
+        };
+        let before = scenes(&st).len();
+        let add = json!({"op": "press", "id": "source_add",
+            "arg": {"id": "phone1", "name": "Ana's phone", "kind": "external"}});
+        let r = handle(&s, &add);
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(scenes(&r).contains(&"phone1".to_string()));
+        assert_eq!(scenes(&r).len(), before + 1);
+        // The same id twice is refused in words.
+        let r = handle(&s, &add);
+        assert_eq!(r["ok"], false, "{r}");
+        // Pictures reach it; an unknown id is told so.
+        assert_eq!(s.set_source_frame("phone1", &pic), Some(true));
+        assert_eq!(s.set_source_frame("nobody", &pic), Some(false));
+        let bad = Frame {
+            width: 4,
+            height: 2,
+            rgba: vec![0; 3],
+        };
+        assert_eq!(s.set_source_frame("phone1", &bad), Some(false));
+        // It can go to preview, then program, and its picture comes out.
+        let r = handle(&s, &json!({"op": "press", "id": "preview:phone1"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(&s, &json!({"op": "press", "id": "take"}));
+        assert_eq!(r["ok"], true, "{r}");
+        // While it is on air it can't be removed; after leaving it can.
+        let rm = json!({"op": "press", "id": "source_remove", "arg": {"id": "phone1"}});
+        let r = handle(&s, &rm);
+        assert_eq!(r["ok"], false, "{r}");
+        let other = scenes(&st)[0].clone();
+        handle(
+            &s,
+            &json!({"op": "press", "id": format!("preview:{other}")}),
+        );
+        handle(&s, &json!({"op": "press", "id": "cut"}));
+        // the cut put the old program in preview; move preview off the phone too
+        let third = scenes(&st)[1].clone();
+        handle(
+            &s,
+            &json!({"op": "press", "id": format!("preview:{third}")}),
+        );
+        let r = handle(&s, &rm);
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(!scenes(&r).contains(&"phone1".to_string()));
+        assert_eq!(s.set_source_frame("phone1", &pic), Some(false));
     }
 
     #[test]
