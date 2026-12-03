@@ -153,7 +153,7 @@ jobs:
       - name: Install Sway, the portals, GStreamer and PipeWire
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sway dbus dbus-x11 ffmpeg xdg-desktop-portal xdg-desktop-portal-wlr \
+          sudo apt-get install -y --no-install-recommends sway grim dbus dbus-x11 ffmpeg xdg-desktop-portal xdg-desktop-portal-wlr \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire \
             pipewire pipewire-pulse wireplumber pulseaudio-utils
@@ -175,5 +175,5 @@ jobs:
       - name: Install v4l2loopback and GStreamer
         run: |
           bash scripts/ci/install-v4l2loopback.sh xvfb xauth ffmpeg \
-            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
       - run: bash scripts/ci/linux-v4l2.sh

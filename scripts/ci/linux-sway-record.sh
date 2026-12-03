@@ -37,11 +37,20 @@ sleep 1
 "$portal_bin" -r > "$out/portal.log" 2>&1 &
 sleep 3
 
-"$cli" doctor | tee "$out/doctor.txt"
-grep -q "video *yes" "$out/doctor.txt" || { tail -30 "$out"/portal*.log; exit 1; }
+# The portal needs a while to start its backends: ask until it answers (at most 40 s).
+for _ in $(seq 1 20); do
+  "$cli" doctor > "$out/doctor.txt" 2>&1 || true
+  grep -q "video *yes" "$out/doctor.txt" && break
+  sleep 2
+done
+cat "$out/doctor.txt"
+grep -q "video *yes" "$out/doctor.txt" || {
+  gst-inspect-1.0 pipewiresrc | head -3 || true
+  busctl --user list 2>/dev/null | grep -i portal || true
+  tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1; }
 
 if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4"; then
-  tail -40 "$out"/portal*.log "$out/sway.log"; exit 1
+  tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
 fi
 python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720
 ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -

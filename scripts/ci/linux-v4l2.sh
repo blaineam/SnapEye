@@ -3,6 +3,8 @@
 # Needs the v4l2loopback kernel module, which not every runner image can load.
 set -euo pipefail
 sudo modprobe v4l2loopback devices=1 video_nr=10 card_label="SnapEye Test Camera" exclusive_caps=1
+sudo chmod 666 /dev/video10
+
 cargo build --locked -p snapeye-cli
 cli=$PWD/target/debug/snapeye-cli
 out=$(mktemp -d)
