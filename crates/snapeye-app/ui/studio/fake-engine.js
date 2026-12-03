@@ -209,6 +209,8 @@ export function createFakeEngine(opts = {}) {
   const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
+  let followSlides = [];
+  s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -231,6 +233,7 @@ export function createFakeEngine(opts = {}) {
         c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
         c.cues = cueList();
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
+      if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
       { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
         if (A.undo && now >= A.undo.until) A.undo = null;
         A.status = !A.armed ? "disarmed" : A.holdMs > 0 ? "paused" : P.live.item ? "listening" : "waiting";
@@ -262,6 +265,24 @@ export function createFakeEngine(opts = {}) {
           const seen = new Set(), out = [];
           for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
           s.keys.bindings = out; break;
+        }
+        case "follow_load": {
+          const F = s.follow; if (!F) throw new Error("This engine has no autopilot"); const sl = arg?.slides ?? [];
+          if (!sl.length) throw new Error("Give at least one slide");
+          followSlides = sl; Object.assign(F, { loaded: true, mode: arg.mode ?? "songs", total: sl.length, shown: 0, believed: 0, line: sl[0].lines[0], confidence: 0, lastMove: null, undoUntilMs: 0, refusal: "" }); break;
+        }
+        case "follow_arm": {
+          const F = s.follow; const on = arg ?? F.state === "off";
+          if (on) { if (!F.loaded) { F.refusal = "Load the slides first"; break; } if (!F.hasModel) { F.refusal = "Install a speech model first"; break; } F.state = "armed"; F.listening = true; F.refusal = ""; }
+          else { F.state = "off"; F.listening = false; } break;
+        }
+        case "follow_undo": { const F = s.follow; if (!(F.undoUntilMs > 0)) throw new Error("Nothing to undo"); F.shown = F.lastMove.from; F.believed = F.lastMove.from; F.line = followSlides[F.shown].lines[0]; F.undoUntilMs = 0; break; }
+        case "follow_sensitivity": { const v = +arg; if (!(v >= 0 && v <= 1)) throw new Error("Sensitivity is from 0 to 1"); s.follow.sensitivity = v; break; }
+        case "slides_next": case "slides_prev": { const F = s.follow; if (!F?.loaded) throw new Error("No slides loaded"); const to = Math.max(0, Math.min(F.total - 1, F.shown + (id === "slides_next" ? 1 : -1))); F.shown = F.believed = to; F.line = followSlides[to].lines[0]; if (F.state === "armed") { F.state = "paused"; F.resumeAtMs = now + 4000; } break; }
+        case "follow_demo_heard": { // test hook: the recogniser believes we're on slide arg.slide with this confidence
+          const F = s.follow; if (F.state !== "armed") throw new Error("Not armed"); F.believed = arg.slide; F.line = followSlides[arg.slide].lines[0]; F.confidence = arg.confidence; F.heardWords = arg.words ?? "";
+          if (arg.confidence >= 1 - F.sensitivity) { F.lastMove = { from: F.shown, to: arg.slide, why: `heard “${arg.words ?? ""}”`, confidence: arg.confidence }; F.shown = arg.slide; F.undoUntilMs = now + 5000; F.refusal = ""; }
+          else F.refusal = "Not sure enough to move yet"; break;
         }
         case "keys_reset": if (!s.keys) throw new Error("This engine has no key map"); s.keys.bindings = keyDefaults(); break;
         case "set_preview": if (!sceneOf(arg)) throw new Error(`no scene '${arg}'`); s.preview = arg; break;

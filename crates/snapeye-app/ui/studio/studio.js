@@ -14,7 +14,7 @@ document.body.classList.toggle("remote", remote);
 
 const TABS = [
   ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["layouts", "Layouts", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["layouts", "Layouts", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["follow", "Autopilot", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
 ];
 const BASE = TABS.filter(([, , r]) => !remote || r);
 let tabs = BASE;
@@ -80,7 +80,7 @@ let lastNoticeId;
 function render(force) {
   const s = engine.state(); if (!s) return;
   // Presentation is optional: its tab exists only once it has been turned on in Setup.
-  tabs = BASE.filter(([k]) => k !== "presentation" || s.presentation?.enabled);
+  tabs = BASE.filter(([k]) => (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow));
   if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
   last = s;
   const sig = volatile(s);

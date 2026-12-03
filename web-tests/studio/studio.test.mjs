@@ -997,6 +997,69 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- slide autopilot (follow): arm, where, confidence, undo, sensitivity, teleprompter
+{
+  const page = await open("&follow=1");
+  await tab(page, "Autopilot");
+  check((await tid(page, "follow-status").textContent()).includes("Off") && await tid(page, "follow-pos").innerText() === "No slides loaded", "autopilot starts off with no slides", `${await tid(page, "follow-status").textContent()} / ${await tid(page, "follow-pos").innerText()}`);
+  await tid(page, "follow-switch").click();
+  await tid(page, "follow-refusal").waitFor();
+  check((await tid(page, "follow-refusal").innerText()).includes("Load the slides first"), "arming with no slides says why", "refusal text");
+  await page.locator("[data-fslides]").fill("Amazing grace\nhow sweet the sound\n\nThat saved a wretch\nlike me\n\nI once was lost");
+  await tid(page, "follow-load").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.total === 3);
+  check((await tid(page, "follow-pos").innerText()) === "Slide 1 of 3", "three slides loaded from pasted text (blank line splits)", await tid(page, "follow-pos").innerText());
+  await tid(page, "follow-switch").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "armed");
+  check((await tid(page, "follow-status").textContent()).includes("listening"), "armed shows that it is listening", "status");
+  await page.evaluate(() => window.studioTest.engine.press("follow_demo_heard", { slide: 1, confidence: 0.9, words: "that saved a wretch" }));
+  await tid(page, "follow-undo").waitFor();
+  check((await tid(page, "follow-pos").innerText()) === "Slide 2 of 3" && (await tid(page, "follow-conf").innerText()) === "90%" && (await tid(page, "follow-why").innerText()).includes("heard"), "where, confidence and why it moved are shown", await tid(page, "follow-why").innerText());
+  await page.locator("[data-fundo]").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.shown === 0);
+  check(await tid(page, "follow-undo").count() === 0, "Undo takes the move back and the button goes", "undo");
+  // not sure enough: stays put and says so
+  await page.evaluate(() => window.studioTest.engine.press("follow_demo_heard", { slide: 2, confidence: 0.2, words: "mumble" }));
+  await tid(page, "follow-refusal").waitFor();
+  check((await state(page)).follow.shown === 0, "a low-confidence guess does not move the slides", "moved");
+  // the undo offer lapses on its own
+  await page.evaluate(() => window.studioTest.engine.press("follow_demo_heard", { slide: 1, confidence: 0.95 }));
+  await advance(page, 6000);
+  check(await tid(page, "follow-undo").count() === 0, "the Undo offer ends after a few seconds", "undo stayed");
+  // sensitivity moves the bar for moving
+  await page.locator("[data-fsens]").fill("0.9"); await page.locator("[data-fsens]").dispatchEvent("change");
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.sensitivity === 0.9);
+  check((await tid(page, "follow-sens-val").innerText()) === "90%", "the sensitivity slider reaches the engine", "sens");
+  // taking over pauses it, then it carries on
+  await page.locator('[data-fstep="slides_next"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "paused");
+  check((await tid(page, "follow-status").textContent()).includes("Paused"), "taking over pauses the autopilot", "paused");
+  await advance(page, 4500);
+  check((await state(page)).follow.state === "armed", "and it resumes by itself", "resume");
+  // teleprompter
+  await tid(page, "fsub-prompt").click();
+  check((await tid(page, "prompt-line").innerText()).length > 0 && await tid(page, "prompter").count() === 1, "the teleprompter shows the line we are on", "prompter");
+  await page.keyboard.press("Tab");
+  // off again
+  await tid(page, "fsub-run").click(); await tid(page, "follow-switch").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "off");
+  check((await tid(page, "follow-status").textContent()).includes("Off"), "disarming turns it off (nothing is listened to)", "off");
+  await page.context().close();
+  // no speech model: say so and refuse
+  const p2 = await open("&follow=nomodel"); await tab(p2, "Autopilot");
+  check(await tid(p2, "follow-nomodel").count() === 1, "without a speech model the page says to install one", "nomodel");
+  await p2.locator("[data-fslides]").fill("One line"); await tid(p2, "follow-load").click();
+  await p2.waitForFunction(() => window.studioTest.engine.state().follow.loaded);
+  await tid(p2, "follow-switch").click(); await tid(p2, "follow-refusal").waitFor();
+  check((await tid(p2, "follow-refusal").innerText()).includes("speech model"), "arming without a model is refused in words", "model refusal");
+  await p2.context().close();
+  // the phone gets arm, undo and sensitivity but not the slide loader
+  const ph = await open("&follow=1&remote=1", { viewport: { width: 390, height: 844 } });
+  await tab(ph, "Autopilot");
+  check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "the phone shows the switch and the slider, not the loader", "remote");
+  await ph.context().close();
+}
+
 // ---- dark mode and reduced motion
 {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

@@ -19,9 +19,11 @@ function wire(main, ctx, handlers = {}) {
 }
 
 import { presentationView } from "./presentation.js";
+import { followView } from "./follow.js";
 import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
+views.follow = followView;
 views.layouts = layoutsView;
 
 /* ------------------------------------------------------------------ setup */

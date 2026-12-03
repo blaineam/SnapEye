@@ -416,6 +416,28 @@ if ($up) {
         $v1 = Studio '{"op":"press","id":"standby_heard","arg":{"phrase":"studio cut the feed","confidence":0.95}}'
         Check ($v1.ok -and $v1.state.preview.voice.pending) 'a heard standby phrase opens the confirm window in the real autopilot' "standby_heard gave $($v1 | ConvertTo-Json -Compress -Depth 8)"
         [void](Studio '{"op":"press","id":"voice_cancel"}')
+        # Autopilot (slides that follow singers and speakers): refused until slides are loaded, loads from the user's own text, listens only while armed
+        $f0 = Studio '{"op":"press","id":"follow_arm","arg":true}'
+        Check ($f0 -and -not $f0.ok -and $f0.error -like '*slides*') 'autopilot refuses to arm with no slides, in words' "arming gave $($f0 | ConvertTo-Json -Compress -Depth 5)"
+        $f1 = Studio '{"op":"press","id":"follow_load","arg":{"mode":"songs","slides":[{"id":"s1","group":"v1","lines":["Amazing grace how sweet the sound"]},{"id":"s2","group":"v1","lines":["That saved a wretch like me"]}]}}'
+        $fi = $f1.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
+        Check ($f1.ok -and $fi.loaded -and $fi.total -eq 2) 'autopilot loads the slides it is given' "load gave $($f1 | ConvertTo-Json -Compress -Depth 6)"
+        $f2 = Studio '{"op":"press","id":"follow_sensitivity","arg":0.8}'
+        $fi2 = $f2.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
+        Check ($f2.ok -and [math]::Abs($fi2.sensitivity - 0.8) -lt 0.01) 'the autopilot sensitivity is set' "sensitivity gave $($f2 | ConvertTo-Json -Compress -Depth 6)"
+        $f3 = Studio '{"op":"press","id":"follow_arm","arg":true}'
+        $fi3 = $f3.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
+        Check (($f3.ok -and $fi3.state -eq 'armed') -or ($f3 -and -not $f3.ok -and $f3.error -like '*model*')) 'arming listens, or says a speech model is needed' "arm gave $($f3 | ConvertTo-Json -Compress -Depth 6)"
+        $f4 = Studio '{"op":"press","id":"follow_arm","arg":false}'
+        $fi4 = $f4.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
+        Check ($f4.ok -and $fi4.state -eq 'off' -and -not $fi4.listening) 'disarming stops listening' "disarm gave $($f4 | ConvertTo-Json -Compress -Depth 6)"
+        # Keyboard: the usual keys exist and an unbound key is harmless
+        $k0 = Studio '{"op":"state"}'
+        $ki = $k0.state.items | Where-Object kind -eq 'keys' | Select-Object -First 1
+        Check ($ki -and ($ki.bindings | Where-Object { $_.chord -eq 'Space' -and $_.press -eq 'take' })) 'the engine has the usual keyboard map (Space takes)' 'no key map in the Studio state'
+        $k1 = Studio '{"op":"press","id":"keys_set","arg":{"bindings":[{"chord":"T","press":"take"},{"chord":"t","press":"cut"}]}}'
+        Check ($k1 -and -not $k1.ok -and $k1.error -like '*twice*') 'a key bound twice is refused in words' "keys_set gave $($k1 | ConvertTo-Json -Compress -Depth 5)"
+        [void](Studio '{"op":"press","id":"keys_reset"}')
         # Record from Studio writes real files: every camera, the program, the edit list and manifest
         Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
         $r1 = Studio '{"op":"press","id":"record"}'
