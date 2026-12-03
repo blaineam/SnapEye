@@ -1193,126 +1193,41 @@ impl Rig {
         self.recording_dir = Some(dir);
     }
 
-    /// The pool needs facts about a file that only the host can read (length, size, sound,
-    /// picture): `media_import {path}` probes it and makes the pool entry and a clip over it with
-    /// the ids `m-<name>` and `c-m-<name>`. `media_scene {id}` gives that clip a scene of its own.
-    fn press_media(
-        &mut self,
-        now: Micros,
-        id: &str,
-        arg: Option<&Value>,
-    ) -> Result<(), PressError> {
+    /// The engine cannot open files, so `media_import {path}` is turned into the engine's own
+    /// import after the host has read the file: how long it is, how big, whether it has sound, a
+    /// small picture of it. Everything else about clips is the engine's own presses.
+    fn press_media(&mut self, now: Micros, arg: Option<&Value>) -> Result<(), PressError> {
         let refuse = |m: String| PressError::Refused(m);
-        let (pilot, studio) = self.parts();
-        let items = studio.state().items;
-        let item = |kind: &str, want: &str| {
-            items
-                .iter()
-                .find(|i| i["kind"] == kind && i["id"] == want)
-                .cloned()
-        };
-        if id == "media_import" {
-            let path = arg
-                .and_then(|a| a.get("path").unwrap_or(a).as_str())
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            if path.is_empty() {
-                return Err(refuse("Give the path of a video or sound file".into()));
-            }
-            let p = std::path::Path::new(&path);
-            if !p.is_file() {
-                return Err(refuse(format!("There is no file at {path}")));
-            }
-            let taken: Vec<String> = items
-                .iter()
-                .filter(|i| i["kind"] == "media_item")
-                .filter_map(|i| i["id"].as_str().map(String::from))
-                .collect();
-            let probed = media::probe(p).map_err(refuse)?;
-            let pool = media::pool_id(p, &taken);
-            let name = p
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("Clip")
-                .to_string();
-            let thumb = if probed.width > 0 {
-                media::thumbnail(p, probed.duration_us)
-            } else {
-                String::new()
-            };
-            let import = serde_json::json!({
-                "id": pool, "path": path, "name": name, "duration_us": probed.duration_us,
-                "size_bytes": probed.size_bytes, "has_audio": probed.has_audio,
-                "width": probed.width, "height": probed.height, "thumbnail": thumb,
-            });
-            pilot.press(studio, now, "media_import", Some(&import))?;
-            let clip = serde_json::json!({
-                "id": format!("c-{pool}"), "media": pool, "name": name, "scene": false,
-            });
-            if let Err(e) = pilot.press(studio, now, "media_clip_add", Some(&clip)) {
-                let _ = pilot.press(
-                    studio,
-                    now,
-                    "media_remove",
-                    Some(&serde_json::json!({"id": pool})),
-                );
-                return Err(e);
-            }
-            return Ok(());
-        }
-        if id == "media_remove" {
-            // The page names the file; its clip goes first (the pool refuses a file a clip uses).
-            let Some(pool) = arg
-                .and_then(|a| a.get("id").unwrap_or(a).as_str())
-                .map(String::from)
-            else {
-                return Err(refuse("Say which clip".into()));
-            };
-            if item("media_item", &pool).is_none() {
-                return Err(refuse("No such clip".into()));
-            }
-            let clip_id = format!("c-{pool}");
-            if item("media", &clip_id).is_some() {
-                pilot.press(
-                    studio,
-                    now,
-                    "source_remove",
-                    Some(&serde_json::json!({"id": clip_id})),
-                )?;
-            }
-            return pilot.press(
-                studio,
-                now,
-                "media_remove",
-                Some(&serde_json::json!({"id": pool})),
-            );
-        }
-        // media_scene: replace the clip by one with a scene over it, keeping its settings.
-        let pool = arg
-            .and_then(|a| a.get("id").unwrap_or(a).as_str())
+        let path = arg
+            .and_then(|a| a.get("path").unwrap_or(a).as_str())
             .unwrap_or("")
+            .trim()
             .to_string();
-        let clip_id = format!("c-{pool}");
-        let (Some(pool_item), Some(clip)) = (item("media_item", &pool), item("media", &clip_id))
-        else {
-            return Err(refuse("No such clip".into()));
-        };
-        if pool_item["width"].as_u64().unwrap_or(0) == 0 {
-            return Err(refuse("A sound file has no picture to show".into()));
+        if path.is_empty() {
+            return Err(refuse("Give the path of a video or sound file".into()));
         }
-        pilot.press(
-            studio,
-            now,
-            "source_remove",
-            Some(&serde_json::json!({"id": clip_id})),
-        )?;
-        let add = serde_json::json!({
-            "id": clip_id, "media": pool, "name": pool_item["name"], "scene": true,
-            "loop": clip["loop"], "volume": clip["volume"], "on_end": clip["on_end"],
-            "audio": clip["audio"],
+        let p = std::path::Path::new(&path);
+        if !p.is_file() {
+            return Err(refuse(format!("There is no file at {path}")));
+        }
+        let probed = media::probe(p).map_err(refuse)?;
+        let name = p
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Clip")
+            .to_string();
+        let thumb = if probed.width > 0 {
+            media::thumbnail(p, probed.duration_us)
+        } else {
+            String::new()
+        };
+        let import = serde_json::json!({
+            "path": path, "name": name, "duration_us": probed.duration_us,
+            "size_bytes": probed.size_bytes, "has_audio": probed.has_audio,
+            "width": probed.width, "height": probed.height, "thumbnail": thumb,
         });
-        pilot.press(studio, now, "media_clip_add", Some(&add))
+        let (pilot, studio) = self.parts();
+        pilot.press(studio, now, "media_import", Some(&import))
     }
 
     /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
@@ -1511,8 +1426,8 @@ impl Surface for RigSurface {
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
         }
-        if id == "media_import" || id == "media_scene" || id == "media_remove" {
-            return g.press_media(now, id, arg);
+        if id == "media_import" {
+            return g.press_media(now, arg);
         }
         if id == "record" && g.video.is_some() {
             return g.press_record(now);
@@ -3066,7 +2981,7 @@ mod tests {
                 .cloned()
                 .collect()
         };
-        assert!(find(&st, "media_item").is_empty());
+        assert!(find(&st, "clip").is_empty());
         // Not a media file, and no file at all, are refused in words.
         let txt = dir.join("notes.txt");
         std::fs::write(&txt, "hello").unwrap();
@@ -3087,31 +3002,29 @@ mod tests {
             &json!({"op": "press", "id": "media_import", "arg": {"path": "/no/such/file.mp4"}}),
         );
         assert!(r["error"].as_str().unwrap().contains("no file"), "{r}");
-        // A real clip: probed, in the pool, and a clip over it.
+        // A real clip: probed by the host, in the pool as a clip the page can play.
         let r = handle(
             &s,
             &json!({"op": "press", "id": "media_import", "arg": {"path": file}}),
         );
         assert_eq!(r["ok"], true, "{r}");
-        let pool = find(&r, "media_item");
-        assert_eq!(pool.len(), 1);
-        assert_eq!(pool[0]["id"], "m-test-intro");
-        assert_eq!(pool[0]["has_audio"], true);
-        assert_eq!(pool[0]["width"], 320);
-        let dur = pool[0]["duration_us"].as_u64().unwrap();
-        assert!(
-            (1_900_000..2_300_000).contains(&dur),
-            "about 2 s, got {dur}"
-        );
-        assert!(pool[0]["thumbnail"]
+        let clips = find(&r, "clip");
+        assert_eq!(clips.len(), 1, "{r}");
+        let c = &clips[0];
+        let id = c["id"].as_str().unwrap().to_string();
+        assert_eq!(c["name"], "Test Intro");
+        assert_eq!(c["hasAudio"], true);
+        assert_eq!(c["hasVideo"], true);
+        assert_eq!(c["width"], 320);
+        let dur = c["durationMs"].as_u64().unwrap();
+        assert!((1_900..2_300).contains(&dur), "about 2 s, got {dur}");
+        assert!(c["thumb"]
             .as_str()
             .unwrap()
             .starts_with("data:image/jpeg;base64,"));
-        let clips = find(&r, "media");
-        assert_eq!(clips.len(), 1);
-        assert_eq!(clips[0]["id"], "c-m-test-intro");
-        assert_eq!(clips[0]["state"], "idle");
-        // The same file twice is refused; play, pause and seek reach the clip.
+        assert_eq!(c["state"], "idle");
+        assert!(c["sceneId"].is_null(), "no scene until it is asked for");
+        // The same file twice is refused; play and pause reach the clip.
         let again = handle(
             &s,
             &json!({"op": "press", "id": "media_import", "arg": {"path": file}}),
@@ -3124,61 +3037,45 @@ mod tests {
             again["error"].as_str().unwrap().contains("already"),
             "{again}"
         );
+        let r = handle(&s, &json!({"op": "press", "id": "media_play", "arg": id}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(find(&r, "clip")[0]["state"], "playing");
+        let r = handle(&s, &json!({"op": "press", "id": "media_pause", "arg": id}));
+        assert_eq!(find(&r, "clip")[0]["state"], "paused");
         let r = handle(
             &s,
-            &json!({"op": "press", "id": "media_play", "arg": {"clip": "c-m-test-intro"}}),
+            &json!({"op": "press", "id": "media_seek", "arg": {"id": id, "ms": 1000}}),
         );
         assert_eq!(r["ok"], true, "{r}");
-        assert_eq!(find(&r, "media")[0]["state"], "playing");
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "media_pause", "arg": {"clip": "c-m-test-intro"}}),
-        );
-        assert_eq!(find(&r, "media")[0]["state"], "paused");
-        // A scene over it, with the clip's settings kept.
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "media_scene", "arg": "m-test-intro"}),
-        );
+        assert_eq!(find(&r, "clip")[0]["positionMs"], 1000);
+        // A scene over it, then it cannot be removed while it is on air.
+        let r = handle(&s, &json!({"op": "press", "id": "media_scene", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
-        let scenes: Vec<String> = find(&r, "scene")
+        let scene = find(&r, "clip")[0]["sceneId"].as_str().unwrap().to_string();
+        let others: Vec<String> = find(&r, "scene")
             .iter()
             .filter_map(|i| i["id"].as_str().map(String::from))
+            .filter(|x| *x != scene)
             .collect();
-        assert!(scenes.contains(&"c-m-test-intro".to_string()), "{scenes:?}");
-        // Removing: refused while the scene is on air, fine once it is not.
-        let r = handle(
+        handle(
             &s,
-            &json!({"op": "press", "id": "media_remove", "arg": "no-such"}),
+            &json!({"op": "press", "id": format!("preview:{scene}")}),
         );
-        assert_eq!(r["ok"], false, "{r}");
-        let other = scenes
-            .iter()
-            .find(|x| *x != "c-m-test-intro")
-            .unwrap()
-            .clone();
-        handle(&s, &json!({"op": "press", "id": "preview:c-m-test-intro"}));
         handle(&s, &json!({"op": "press", "id": "cut"}));
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "media_remove", "arg": "m-test-intro"}),
-        );
+        let r = handle(&s, &json!({"op": "press", "id": "media_remove", "arg": id}));
         assert_eq!(r["ok"], false, "on air: {r}");
         handle(
             &s,
-            &json!({"op": "press", "id": format!("preview:{other}")}),
+            &json!({"op": "press", "id": format!("preview:{}", others[0])}),
         );
         handle(&s, &json!({"op": "press", "id": "cut"}));
         handle(
             &s,
-            &json!({"op": "press", "id": format!("preview:{}", scenes.iter().find(|x| **x != other && *x != "c-m-test-intro").unwrap())}),
+            &json!({"op": "press", "id": format!("preview:{}", others[1])}),
         );
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "media_remove", "arg": "m-test-intro"}),
-        );
+        let r = handle(&s, &json!({"op": "press", "id": "media_remove", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
-        assert!(find(&r, "media_item").is_empty());
+        assert!(find(&r, "clip").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

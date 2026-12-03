@@ -33,7 +33,7 @@ export const mediaView = {
       <label class="row"><input type="checkbox" data-mloop ${c.loop ? "checked" : ""}> Play it again and again</label>
       <label class="row"><input type="checkbox" data-mpot ${c.playOnTake ? "checked" : ""} ${c.sceneId ? "" : "disabled"}> Start it when its scene is taken</label>
       <label class="f ${c.hasAudio ? "" : "muted"}">Volume <span data-testid="clip-vol-val">${Math.round(c.volume * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${c.volume}" data-mvol ${c.hasAudio ? "" : "disabled"} aria-label="Volume of ${esc(c.name)}"></label>
-      <label class="f">When it ends<select data-mend aria-label="What happens when ${esc(c.name)} ends">${END.map(([v, l]) => `<option value="${esc(v)}" ${c.onEnd === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <label class="f">When it ends<select data-mend aria-label="What happens when ${esc(c.name)} ends">${[...END, ...s.scenes.filter((x) => x.id !== c.sceneId).map((x) => [`scene:${x.id}`, `Go to ${x.name}`])].map(([v, l]) => `<option value="${esc(v)}" ${c.onEnd === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <div class="row">${c.hasVideo ? (c.sceneId ? `<span class="muted small" data-testid="clip-has-scene">It is a scene in the switcher: ${esc(s.scenes.find((x) => x.id === c.sceneId)?.name ?? "")}</span>` : `<button class="btn" data-mscene data-testid="clip-make-scene">Put it on the switcher</button>`) : `<span class="muted small">A sound file has no picture, so it has no scene.</span>`}
       <button class="btn quiet" data-mremove data-testid="clip-remove">Remove from the pool</button></div>
     </div></div>` : ""}</div>`;

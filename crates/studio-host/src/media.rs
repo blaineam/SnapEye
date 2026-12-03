@@ -114,27 +114,6 @@ fn base64(data: &[u8]) -> String {
     s
 }
 
-/// An id for a file in the pool: its name, lower case and plain, made unique among `taken`.
-pub fn pool_id(path: &Path, taken: &[String]) -> String {
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("clip")
-        .to_lowercase();
-    let plain: String = stem
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let base = format!("m-{}", plain.trim_matches('-'));
-    let mut id = base.clone();
-    let mut n = 2;
-    while taken.contains(&id) {
-        id = format!("{base}-{n}");
-        n += 1;
-    }
-    id
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,15 +125,5 @@ mod tests {
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-    }
-
-    #[test]
-    fn pool_ids_are_plain_and_unique() {
-        let p = Path::new("/videos/My Intro (final).mp4");
-        assert_eq!(pool_id(p, &[]), "m-my-intro--final");
-        assert_eq!(
-            pool_id(p, &["m-my-intro--final".into()]),
-            "m-my-intro--final-2"
-        );
     }
 }
