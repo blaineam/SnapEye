@@ -168,9 +168,14 @@ pub fn match_phrase(g: &Grammar, h: &Hypothesis) -> Option<PhraseMatch> {
     if h.confidence < g.min_confidence {
         return None;
     }
-    let text = normalise(&h.text);
+    // `[unk]` is the recogniser's mark for noise it could not make into words. Noise before or
+    // after the phrase is not talk before the attention word.
+    let raw: Vec<&str> = h.text.split_whitespace().collect();
+    let from = raw.iter().take_while(|w| **w == "[unk]").count();
+    let to = raw.len() - raw[from..].iter().rev().take_while(|w| **w == "[unk]").count();
+    let text = normalise(&raw[from..to].join(" "));
     let attention = normalise(&g.attention);
-    if attention.is_empty() {
+    if attention.is_empty() || text.is_empty() {
         return None;
     }
     let words: Vec<&str> = text.split(' ').collect();
@@ -285,6 +290,31 @@ mod tests {
             "",
         ] {
             assert_eq!(hear(&g, t, 0.95), None, "{t:?}");
+        }
+    }
+
+    #[test]
+    fn noise_marks_around_the_phrase_are_ignored() {
+        let g = Grammar::default();
+        for t in [
+            "[unk] studio cut the feed",
+            "[unk] [unk] studio cut the feed [unk]",
+            "studio cut the feed [unk]",
+        ] {
+            assert_eq!(hear(&g, t, 1.0), Some(VoiceAction::Standby), "{t:?}");
+        }
+        // heard on the Windows runner: still not commands
+        for t in [
+            "studio cut the seed",
+            "[unk] studio cut the seed",
+            "[unk] [unk] we're cut the cake [unk]",
+            "please [unk]",
+            "[unk] [unk] stand by we're the [unk]",
+            "[unk] [unk]",
+            "[unk]",
+            "the [unk] studio cut the feed",
+        ] {
+            assert_eq!(hear(&g, t, 1.0), None, "{t:?}");
         }
     }
 
