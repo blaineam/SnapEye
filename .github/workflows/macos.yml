@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Swift package tests (SNAPEYE_LIVE_CAPTURE: also real ScreenCaptureKit stills and recording)
+      - name: Swift package tests, including live ScreenCaptureKit stills and recording
         working-directory: apple/macOS
         env:
           SNAPEYE_LIVE_CAPTURE: '1'
