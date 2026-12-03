@@ -285,21 +285,6 @@ pub fn list_sources() -> Vec<String> {
         .unwrap_or_default()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn v4l2_format_struct_matches_kernel_size() {
-        // struct v4l2_format is 208 bytes on 64-bit Linux (type + padding + 200-byte union).
-        if cfg!(target_pointer_width = "64") {
-            assert_eq!(std::mem::size_of::<V4l2Format>(), 208);
-            assert_eq!(vidioc_s_fmt(), 0xC0D0_5605);
-        }
-        assert_eq!(std::mem::size_of::<PixFormat>(), 48);
-    }
-}
-
 /// Plays the program audio into the virtual microphone's sink (`pacat` from the PulseAudio tools,
 /// which PipeWire's Pulse server answers): interleaved 32-bit float stereo at 48 kHz.
 pub struct MicFeed {
@@ -413,5 +398,20 @@ impl Drop for LinuxCamera {
         if let Some(p) = self.pump.take() {
             p.stop();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v4l2_format_struct_matches_kernel_size() {
+        // struct v4l2_format is 208 bytes on 64-bit Linux (type + padding + 200-byte union).
+        if cfg!(target_pointer_width = "64") {
+            assert_eq!(std::mem::size_of::<V4l2Format>(), 208);
+            assert_eq!(vidioc_s_fmt(), 0xC0D0_5605);
+        }
+        assert_eq!(std::mem::size_of::<PixFormat>(), 48);
     }
 }
