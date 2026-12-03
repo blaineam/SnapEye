@@ -5672,6 +5672,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-follow"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "studio-captions",
+ "studio-speech",
+]
+
+[[package]]
 name = "studio-import-propresenter"
 version = "0.1.0"
 dependencies = [
