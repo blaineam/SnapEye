@@ -370,6 +370,13 @@ struct AudioLane {
     dropped: u64,
     /// Sound past this time (recording clock) is not written: the recording has ended.
     limit_us: Option<Micros>,
+    /// Clock drift correction: how far ahead of the recording clock the sound runs, in sample
+    /// frames, smoothed (see [`AudioLane::steer`]).
+    calib: Vec<f64>,
+    baseline: Option<f64>,
+    drift: f64,
+    /// Single frames dropped (+) or repeated (-) to keep the sound on the recording clock.
+    corrections: i64,
 }
 
 impl AudioLane {
@@ -384,59 +391,112 @@ impl AudioLane {
                 ended: false,
                 dropped: 0,
                 limit_us: None,
+                calib: Vec::new(),
+                baseline: None,
+                drift: 0.0,
+                corrections: 0,
             },
             Box::new(ChannelAudioSink { tx, frames: 0 }),
         )
     }
 
     /// Hand every waiting block to the file's sink; false when the sink cannot take audio yet.
-    fn drain(&mut self, sink: &mut dyn FrameSink) -> Result<(), RecordError> {
+    fn drain(
+        &mut self,
+        sink: &mut dyn FrameSink,
+        now_us: Option<Micros>,
+    ) -> Result<(), RecordError> {
+        // Everything that has arrived, first; then one decision about the clocks, then the writes.
+        let mut batch: Vec<AudioBlock> = Vec::new();
         loop {
             match self.rx.try_recv() {
-                Ok(AudioMsg::Block(b)) => {
-                    if !sink.carries_audio() {
-                        self.dropped += 1; // reported when the recording ends
-                        continue;
-                    }
-                    if b.channels == 0 || b.rate == 0 {
-                        continue;
-                    }
-                    if self.written == 0 && b.at_us > 0 {
-                        // Silence up to where the audio starts, so audio and pictures share a zero.
-                        let lead = (b.at_us as u128 * u128::from(b.rate) / 1_000_000) as usize;
-                        let silence = AudioBlock {
-                            at_us: 0,
-                            rate: b.rate,
-                            channels: b.channels,
-                            samples: vec![0.0; lead * usize::from(b.channels)],
-                        };
-                        sink.write_audio(&silence)?;
-                        self.written = lead as u64;
-                    }
-                    self.rate = b.rate;
-                    self.channels = b.channels;
-                    let mut placed = AudioBlock {
-                        at_us: (self.written as u128 * 1_000_000 / u128::from(b.rate)) as u64,
-                        ..b
-                    };
-                    if let Some(limit_us) = self.limit_us {
-                        // Nothing after the stop instant, whenever the audio side got around to
-                        // delivering it.
-                        let limit = (limit_us as u128 * u128::from(placed.rate) / 1_000_000) as u64;
-                        let room = limit.saturating_sub(self.written) as usize;
-                        placed.samples.truncate(room * usize::from(placed.channels));
-                        if placed.samples.is_empty() {
-                            continue;
-                        }
-                    }
-                    self.written += placed.frames() as u64;
-                    sink.write_audio(&placed)?;
-                }
-                Ok(AudioMsg::End) => {
-                    self.ended = true;
-                }
-                Err(TryRecvError::Empty | TryRecvError::Disconnected) => return Ok(()),
+                Ok(AudioMsg::Block(b)) => batch.push(b),
+                Ok(AudioMsg::End) => self.ended = true,
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             }
+        }
+        if !sink.carries_audio() {
+            self.dropped += batch.len() as u64; // reported when the recording ends
+            return Ok(());
+        }
+        batch.retain(|b| b.channels > 0 && b.rate > 0);
+        if let (Some(now), true) = (now_us, self.limit_us.is_none()) {
+            self.steer(&mut batch, now);
+        }
+        for b in batch {
+            if self.written == 0 && b.at_us > 0 {
+                // Silence up to where the audio starts, so audio and pictures share a zero.
+                let lead = (b.at_us as u128 * u128::from(b.rate) / 1_000_000) as usize;
+                let silence = AudioBlock {
+                    at_us: 0,
+                    rate: b.rate,
+                    channels: b.channels,
+                    samples: vec![0.0; lead * usize::from(b.channels)],
+                };
+                sink.write_audio(&silence)?;
+                self.written = lead as u64;
+            }
+            self.rate = b.rate;
+            self.channels = b.channels;
+            let mut placed = AudioBlock {
+                at_us: (self.written as u128 * 1_000_000 / u128::from(b.rate)) as u64,
+                ..b
+            };
+            if let Some(limit_us) = self.limit_us {
+                // Nothing after the stop instant, whenever the audio side got around to
+                // delivering it.
+                let limit = (limit_us as u128 * u128::from(placed.rate) / 1_000_000) as u64;
+                let room = limit.saturating_sub(self.written) as usize;
+                placed.samples.truncate(room * usize::from(placed.channels));
+                if placed.samples.is_empty() {
+                    continue;
+                }
+            }
+            self.written += placed.frames() as u64;
+            sink.write_audio(&placed)?;
+        }
+        Ok(())
+    }
+
+    /// Keep the sound on the recording clock. The sound card's clock and the engine's differ by
+    /// a few parts in ten thousand, which over a long take adds up to a visible lip-sync error.
+    /// Each tick compares how much sound has been delivered with how much time has passed
+    /// (after settling on the usual delivery lag over the first fifty ticks), smooths it, and
+    /// when it is more than 4 ms out drops or repeats a single sample frame at the end of the
+    /// newest block: at most one per tick, so a clock out by 100 ppm is steered by about one
+    /// frame every five seconds, and the sound stays within a few milliseconds of the picture.
+    fn steer(&mut self, batch: &mut [AudioBlock], now_us: Micros) {
+        let Some(last) = batch.last() else { return };
+        let rate = f64::from(last.rate);
+        let after: u64 = self.written + batch.iter().map(|b| b.frames() as u64).sum::<u64>();
+        if self.written == 0 && batch.first().is_some_and(|b| b.at_us > 0) {
+            return; // not started yet (lead-in silence is added when it is)
+        }
+        let sample = after as f64 - now_us as f64 * rate / 1e6;
+        let Some(base) = self.baseline else {
+            self.calib.push(sample);
+            if self.calib.len() >= 50 {
+                let mut v = std::mem::take(&mut self.calib);
+                v.sort_by(f64::total_cmp);
+                self.baseline = Some(v[v.len() / 2]);
+            }
+            return;
+        };
+        self.drift = self.drift * 0.98 + (sample - base) * 0.02;
+        let dead = rate * 0.004;
+        let ch = usize::from(last.channels);
+        let blk = batch.last_mut().expect("non-empty");
+        if self.drift > dead && blk.frames() > 1 {
+            // Ahead of the clock: drop a frame.
+            blk.samples.truncate(blk.samples.len() - ch);
+            self.drift -= 1.0;
+            self.corrections += 1;
+        } else if self.drift < -dead && blk.frames() > 0 {
+            // Behind: repeat the last frame.
+            let tail: Vec<f32> = blk.samples[blk.samples.len() - ch..].to_vec();
+            blk.samples.extend(tail);
+            self.drift += 1.0;
+            self.corrections -= 1;
         }
     }
 }
@@ -555,7 +615,7 @@ impl IsoRecorder {
         }
         let top_up = |lane: &mut AudioLane, sink: &mut dyn FrameSink| -> Result<(), RecordError> {
             lane.limit_us = Some(length_us);
-            lane.drain(sink)?;
+            lane.drain(sink, None)?;
             // A lane that never saw a block has no format to top up.
             if lane.rate > 0 && lane.channels > 0 && sink.carries_audio() {
                 let limit = (length_us as u128 * u128::from(lane.rate) / 1_000_000) as u64;
@@ -585,15 +645,32 @@ impl IsoRecorder {
 
     /// Write the audio that has arrived into the files. Called on every engine tick.
     pub fn drain_audio(&mut self) -> Result<(), RecordError> {
+        self.drain_audio_at(None)
+    }
+
+    /// As [`IsoRecorder::drain_audio`], at show-clock time `now`: the sound is also steered onto
+    /// the recording clock (see `AudioLane::steer`), so a long take does not drift.
+    pub fn tick_audio(&mut self, now: Micros) -> Result<(), RecordError> {
+        let rel = self.rel(now);
+        self.drain_audio_at(Some(rel))
+    }
+
+    fn drain_audio_at(&mut self, now_rel: Option<Micros>) -> Result<(), RecordError> {
         if let (Some(lane), Some((_, sink))) = (&mut self.program_audio, &mut self.program) {
-            lane.drain(sink.as_mut())?;
+            lane.drain(sink.as_mut(), now_rel)?;
         }
         for (id, lane) in &mut self.source_audio {
             if let Some(t) = self.tracks.iter_mut().find(|t| &t.source == id) {
-                lane.drain(t.sink.as_mut())?;
+                lane.drain(t.sink.as_mut(), now_rel)?;
             }
         }
         Ok(())
+    }
+
+    /// Single sample frames dropped (+) or repeated (-) so far to keep the program sound on the
+    /// recording clock.
+    pub fn program_audio_corrections(&self) -> i64 {
+        self.program_audio.as_ref().map_or(0, |l| l.corrections)
     }
 
     /// Make the program file now, at `size`, so that the slow part of opening a writer happens

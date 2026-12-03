@@ -587,7 +587,7 @@ impl Engine {
             .render(self.studio.project(), &plan, &fx, stinger_frame, now);
         if let Some(iso) = &mut self.iso {
             iso.program_frame(&live)?;
-            iso.drain_audio()?;
+            iso.tick_audio(now)?;
         }
         let delayed = match &mut self.delay {
             Some(d) => {
