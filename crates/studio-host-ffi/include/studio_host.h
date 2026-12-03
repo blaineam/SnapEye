@@ -18,4 +18,21 @@ int snapeye_studio_pilot_listening(SnapEyeStudio *h);
 void snapeye_studio_pilot_feed(SnapEyeStudio *h, const float *samples, unsigned long count, unsigned rate);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
+
+// ---- Slides (presentation mode): open a deck, draw slide N, stage info ----
+#include <stddef.h>
+#include <stdint.h>
+typedef struct SeDeck SeDeck;
+typedef struct { uint8_t *ptr; size_t len; } SeBuf;   // owned by Rust; free with se_buf_free; len 0 = failure
+// A .pptx, a PDF, a saved deck (JSON with "slides") or {"titles":["One","Two"],"notes":["",""]}. NULL on error.
+SeDeck *se_deck_load(const uint8_t *bytes, size_t len);
+size_t  se_deck_count(const SeDeck *);
+SeBuf   se_deck_render_png(const SeDeck *, size_t index, uint32_t w, uint32_t h);
+// {"index":0,"count":3,"title":"..","next":"..|null","notes":"..","clicks":0}
+SeBuf   se_deck_stage_json(const SeDeck *, size_t index);
+// {"title":"..","origin":"..","aspect":1.77,"warnings":[".."],"report":[{"status":"preserved|approximated|dropped","area":"..","detail":".."}]}
+SeBuf   se_deck_report_json(const SeDeck *);
+SeBuf   se_last_error(void);   // UTF-8 message of the last failure on this thread
+void    se_buf_free(SeBuf);
+void    se_deck_free(SeDeck *);
 #endif

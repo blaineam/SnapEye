@@ -22,6 +22,7 @@ studio-camera = { path = "../studio-camera" }
 studio-color = { path = "../studio-color" }
 studio-clean = { path = "../studio-clean", features = ["surface"] }
 studio-pilot = { path = "../studio-pilot" }
+studio-slides = { path = "../studio-slides" }
 
 [lints]
 workspace = true

@@ -8,6 +8,7 @@ pub mod anim;
 pub mod chart;
 pub mod detect;
 pub mod frame;
+pub mod host;
 pub mod import;
 pub mod model;
 pub mod motion;

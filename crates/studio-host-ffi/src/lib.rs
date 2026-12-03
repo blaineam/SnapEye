@@ -11,6 +11,7 @@
 //! ```
 
 pub mod host;
+pub mod slides;
 
 use std::ffi::{c_char, CStr, CString};
 use std::sync::Mutex;

@@ -5743,6 +5743,7 @@ dependencies = [
  "studio-core",
  "studio-io",
  "studio-pilot",
+ "studio-slides",
  "studio-video",
 ]
 
