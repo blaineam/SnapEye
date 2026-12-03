@@ -43,7 +43,7 @@ workspace = true
 
 [target.'cfg(windows)'.dependencies]
 hidapi = { version = "2", default-features = false, features = ["windows-native"], optional = true }
-windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }

@@ -116,8 +116,13 @@ fn the_test_pattern_and_a_tone_reach_the_server_and_decode_back() {
     // The backup decodes too: the first picture has the test pattern's colour bars, and the
     // sound is a 440 Hz tone.
     let flv = backup.0.lock().unwrap().clone();
+    let decode_here = find_ffmpeg().is_some();
     let s = summarize(&flv).unwrap();
     assert!(s.video_frames >= frames as usize - 2 && s.has_video_config && s.has_audio_config);
+    if !decode_here {
+        eprintln!("ffmpeg not installed: the decode-back checks are skipped");
+        return;
+    }
     let path = std::env::temp_dir().join(format!("studio-io-e2e-{}.flv", std::process::id()));
     std::fs::write(&path, &flv).unwrap();
     let raw = Command::new("ffmpeg")

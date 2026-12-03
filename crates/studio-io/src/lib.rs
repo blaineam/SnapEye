@@ -26,3 +26,5 @@ pub mod streamdeck;
 pub mod surface;
 pub mod tls;
 pub mod ts;
+#[cfg(windows)]
+pub mod win_encode;

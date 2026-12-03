@@ -92,6 +92,19 @@ pub fn start_best(
     settings: EncoderSettings,
     prefer_hardware: bool,
 ) -> Result<(Box<dyn ProgramEncoder>, Selection), String> {
+    // Windows: Media Foundation's own encoders need nothing installed. (GPU encoders are
+    // asynchronous MFTs and are not driven yet, so the choice is the Microsoft software one.)
+    #[cfg(windows)]
+    if let Ok(enc) = crate::win_encode::MfEncoder::start(settings) {
+        let chosen = EncoderInfo::software("Microsoft H.264 Encoder MFT");
+        return Ok((
+            Box::new(enc),
+            Selection {
+                chosen,
+                skipped: vec![],
+            },
+        ));
+    }
     let sel = select(&mut FfmpegProbe, prefer_hardware).map_err(|_| {
         "No video encoder is available for streaming. Install ffmpeg (free, from ffmpeg.org) and try again, or record to a file instead.".to_owned()
     })?;
