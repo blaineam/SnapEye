@@ -269,7 +269,7 @@ function cleanupCard(s, ctx) {
   if (!ids.length) return `<div class="card"><h2>Self-tuning clean-up</h2><div class="empty" data-testid="cleanup-none">This engine has no clean-up yet.</div></div>`;
   const id = ids.includes(ctx.ui.selection.cleanup) ? ctx.ui.selection.cleanup : ids[0]; ctx.ui.selection.cleanup = id;
   const c = s.cleanup[id], name = id === "master" ? "Master" : s.mixer.channels.find((x) => x.id === id)?.name ?? id;
-  const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"]; names.loudness = ["Loudness target", "Brings the whole mix to the chosen loudness"];
+  const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"]; names.loudness = ["Loudness target", "Brings the whole mix to the chosen loudness"]; if (id === "master") names.level = ["Glue", "A gentle compressor that holds the whole mix together"];
   return `<div class="card" data-testid="cleanup"><h2>Self-tuning clean-up <span class="row">${sel("Feed", ids.map((i) => [i, i === "master" ? "Master" : s.mixer.channels.find((x) => x.id === i)?.name ?? i]), id, "data-cleanuppick")}</span></h2><div class="stack">
     <p class="muted small" style="margin:0">Tick what you want for <b>${esc(name)}</b>. It tunes itself to the sound it hears; the bar shows how hard each one is working. Heard as: <b data-testid="cleanup-source">${esc(c.source)}</b>.</p>
     <div class="row"><button class="btn small ${c.learn === "learned" ? "" : "primary"}" data-cu="cleanup_learn" data-testid="cleanup-learn">${c.learn === "learned" ? "Learn again" : "Learn"}</button>
