@@ -4,6 +4,7 @@
 # on a machine with a webcam.
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'shots')
 $ErrorActionPreference = 'Stop'
+$script:CamLabel = 'test pattern'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
 $snapeye = Join-Path $Dir 'snapeye-cli.exe'; $probe = Join-Path $Dir 'probe.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -21,7 +22,7 @@ function Rec([string]$Name, [string[]]$RecordArgs, [string[]]$MainProbe, [string
     $said = (& $snapeye record --fps 30 --no-cursor --seconds 4 @RecordArgs -o $file 2>&1 | Out-String).Trim()
     $flat = $said -replace '\r?\n', ' | '
     Write-Host "[$Name] $flat"
-    Check (($LASTEXITCODE -eq 0) -and ($said -match 'recorded') -and ($said -match 'webcam: test pattern')) "${Name}: recorded with the test-pattern camera" "${Name}: recording failed: $said"
+    Check (($LASTEXITCODE -eq 0) -and ($said -match 'recorded') -and ($said -match [regex]::Escape("webcam: $($script:CamLabel)"))) "${Name}: recorded with the $($script:CamLabel) camera" "${Name}: recording failed: $said"
     if (-not (Test-Path $file)) { Fail "${Name}: no file was written"; return }
     Run-Probe $file $MainProbe $Name
     if ($WebcamProbe) {
@@ -47,6 +48,20 @@ Rec 'region' @('--region', '100,100,1280,720', '--audio', 'none', '--webcam', 't
 
 # Everything at once: sound, overlay and the camera's own file.
 Rec 'with-audio' @('--display', '0', '--audio', 'system', '--webcam', 'test', '--webcam-file') ($full + @('--audio-streams', '1', '--overlay', '1498,826,384,216')) $cam
+
+# The real Media Foundation reading path, without a camera: a video file is read through the same
+# source-reader code a webcam uses (size choice, conversion to RGB, stride, timing). First make a
+# 6 second clip of the test pattern, then use it as the camera and check the overlay as above.
+$clip = (Resolve-Path $OutDir).Path + '\clip-webcam.mp4'
+& $snapeye record --display 0 --audio none --fps 30 --no-cursor --seconds 6 --size 1920x1080 --webcam test --webcam-file -o "$OutDir/clip.mp4" 2>&1 | Out-Null
+Check (Test-Path $clip) 'a clip of the test pattern was made to stand in for a camera' 'could not make the stand-in clip'
+if (Test-Path $clip) {
+    $script:CamLabel = 'file clip-webcam.mp4'
+    Rec 'file-camera' @('--display', '0', '--audio', 'none', '--webcam', "file:$clip", '--webcam-file') ($full + @('--overlay', '1498,826,384,216')) $cam
+    $script:CamLabel = 'test pattern'
+    $bad = (& $snapeye record --display 0 --seconds 2 --audio none --webcam "file:$OutDir/missing.mp4" -o "$OutDir/nofile.mp4" 2>&1 | Out-String).Trim()
+    Check (($LASTEXITCODE -ne 0) -and ($bad -match 'could not open')) 'a camera file that is not there is refused with a reason' "a missing camera file was not reported: $bad"
+}
 
 # No camera on this machine: asking for one by name or default must fail clearly, not record without it.
 $out = (& $snapeye record --display 0 --seconds 2 --audio none --webcam default -o "$OutDir/nocam.mp4" 2>&1 | Out-String).Trim()

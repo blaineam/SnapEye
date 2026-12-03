@@ -550,11 +550,19 @@ impl EncoderProbe for Probe<'_> {
             // Could not even ask: let Media Foundation decide, as it always did.
             Err(_) => vec![EncoderInfo::hardware("GPU encoder chosen by Windows")],
         };
+        // For tests on a machine with no GPU: pretend one exists and cannot start, to see the
+        // fall-back to the software encoder through the real recorder.
+        if std::env::var_os("SNAPEYE_TEST_BROKEN_GPU_ENCODER").is_some() {
+            all.push(EncoderInfo::hardware("Test GPU Encoder"));
+        }
         all.push(EncoderInfo::software("Microsoft H.264 Encoder MFT"));
         all
     }
 
     fn try_start(&mut self, e: &EncoderInfo) -> std::result::Result<(), String> {
+        if e.name == "Test GPU Encoder" {
+            return Err("simulated failure".into());
+        }
         if let Some(why) = self.failed.get(&e.hardware) {
             return Err(why.clone());
         }

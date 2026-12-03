@@ -450,6 +450,11 @@ pub fn start(
                 CameraChoice::TestPattern => {
                     (CameraSource::TestPattern, "test pattern".to_string())
                 }
+                CameraChoice::File(_) => {
+                    return Err(Error::Backend(
+                        "a video file as a camera is only available on Windows".into(),
+                    ))
+                }
                 choice => {
                     let cam = match choice {
                         CameraChoice::Named(n) => cameras

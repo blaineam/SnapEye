@@ -21,10 +21,11 @@ use windows::{
     core::{PCWSTR, PWSTR},
     Win32::{
         Media::MediaFoundation::{
-            IMFActivate, IMFMediaSource, IMFMediaType, IMFSinkWriter, MFCreateAttributes,
-            MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
-            MFCreateSourceReaderFromMediaSource, MFEnumDeviceSources, MFMediaType_Video,
-            MFShutdown, MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoFormat_RGB32,
+            IMFActivate, IMFMediaSource, IMFMediaType, IMFSinkWriter, IMFSourceReader,
+            MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
+            MFCreateSinkWriterFromURL, MFCreateSourceReaderFromMediaSource,
+            MFCreateSourceReaderFromURL, MFEnumDeviceSources, MFMediaType_Video, MFShutdown,
+            MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoFormat_RGB32,
             MFVideoInterlace_Progressive, MFSTARTUP_FULL, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
             MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
             MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MF_MT_AVG_BITRATE,
@@ -267,13 +268,30 @@ fn run_device(
     }
 }
 
-unsafe fn device_loop(
-    choice: &CameraChoice,
-    latest: &Latest,
-    stop: &AtomicBool,
-    tx: Option<&SyncSender<CameraFrame>>,
-    ready: &mpsc::Sender<Result<(String, u32, u32, u32)>>,
-) -> Result<()> {
+/// The reader for the chosen camera: a real device, or (for tests on a machine without one) a
+/// video file read through the very same Media Foundation code. The flag says the source runs
+/// faster than real time and so must be paced by its own timestamps.
+unsafe fn open_reader(choice: &CameraChoice) -> Result<(IMFSourceReader, String, bool)> {
+    let mut attrs = None;
+    unsafe { MFCreateAttributes(&mut attrs, 1) }.map_err(be)?;
+    let attrs = attrs.ok_or_else(|| Error::Backend("no attributes".into()))?;
+    unsafe { attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1) }.map_err(be)?;
+    if let CameraChoice::File(path) = choice {
+        let wide: Vec<u16> = path
+            .to_string_lossy()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let reader =
+            unsafe { MFCreateSourceReaderFromURL(windows::core::PCWSTR(wide.as_ptr()), &attrs) }
+                .map_err(|e| Error::Backend(format!("could not open {}: {e}", path.display())))?;
+        let name = format!(
+            "file {}",
+            path.file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        );
+        return Ok((reader, name, true));
+    }
     let devices = enumerate()?;
     let wanted = match choice {
         CameraChoice::Named(n) => Some(n.to_lowercase()),
@@ -303,12 +321,18 @@ unsafe fn device_loop(
             be(e)
         }
     })?;
-    let mut attrs = None;
-    unsafe { MFCreateAttributes(&mut attrs, 1) }.map_err(be)?;
-    let attrs = attrs.ok_or_else(|| Error::Backend("no attributes".into()))?;
-    unsafe { attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1) }.map_err(be)?;
     let reader = unsafe { MFCreateSourceReaderFromMediaSource(&source, &attrs) }.map_err(be)?;
+    Ok((reader, name, false))
+}
 
+unsafe fn device_loop(
+    choice: &CameraChoice,
+    latest: &Latest,
+    stop: &AtomicBool,
+    tx: Option<&SyncSender<CameraFrame>>,
+    ready: &mpsc::Sender<Result<(String, u32, u32, u32)>>,
+) -> Result<()> {
+    let (reader, name, paced) = unsafe { open_reader(choice) }?;
     // Pick a mode: the closest to 1280x720 that is no bigger than 1080p, preferring 30 fps or more.
     let mut best: Option<(i64, u32, u32, u32)> = None;
     for i in 0..64u32 {
@@ -351,6 +375,7 @@ unsafe fn device_loop(
     let _ = ready.send(Ok((name, w, h, bfps)));
 
     let row = w as usize * 4;
+    let began = Instant::now();
     while !stop.load(Ordering::SeqCst) {
         let (mut flags, mut ts) = (0u32, 0i64);
         let mut sample = None;
@@ -372,6 +397,13 @@ unsafe fn device_loop(
             break;
         }
         let Some(sample) = sample else { continue };
+        if paced && ts > 0 {
+            let due = began + Duration::from_nanos(ts as u64 * 100);
+            let now = Instant::now();
+            if due > now {
+                std::thread::sleep(due - now);
+            }
+        }
         let Ok(buf) = (unsafe { sample.ConvertToContiguousBuffer() }) else {
             continue;
         };

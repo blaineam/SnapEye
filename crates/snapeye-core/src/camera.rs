@@ -21,10 +21,16 @@ pub enum CameraChoice {
     Named(String),
     /// The built-in test pattern, for testing without hardware.
     TestPattern,
+    /// A video file played as if it were a camera (`file:clip.mp4`). It goes through the same
+    /// Media Foundation reading code as a real camera, so a machine without one can still test it.
+    File(std::path::PathBuf),
 }
 
 impl CameraChoice {
     pub fn parse(s: &str) -> CameraChoice {
+        if let Some(path) = s.trim().strip_prefix("file:") {
+            return CameraChoice::File(path.trim().into());
+        }
         match s.trim().to_ascii_lowercase().as_str() {
             "" | "default" => CameraChoice::Default,
             "test" | "test-pattern" => CameraChoice::TestPattern,
@@ -181,6 +187,22 @@ pub fn test_pattern(frame: u64) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_video_file_can_stand_in_for_a_camera() {
+        assert_eq!(
+            CameraChoice::parse("file:C:\\clips\\a.mp4"),
+            CameraChoice::File("C:\\clips\\a.mp4".into())
+        );
+        assert_eq!(
+            CameraChoice::parse(" file: x.mp4 "),
+            CameraChoice::File("x.mp4".into())
+        );
+        assert_eq!(
+            CameraChoice::parse("File"),
+            CameraChoice::Named("File".into())
+        );
+    }
 
     #[test]
     fn overlay_sits_in_the_chosen_corner_with_the_cameras_shape() {
