@@ -5,6 +5,7 @@
 //! Everything that can run without a camera or a window is tested on a software adapter in CI.
 
 pub mod compositor;
+pub mod delay;
 pub mod frame;
 pub mod gpu;
 pub mod program;
