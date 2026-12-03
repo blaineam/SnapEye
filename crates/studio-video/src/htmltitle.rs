@@ -3456,28 +3456,56 @@ impl TitleRasterizer for HtmlTitleRasterIn {
         let opts = RenderOptions {
             base_dir: Some(self.base_dir.clone()),
         };
-        render_with(html, canvas_w, canvas_h, None, &opts).unwrap_or(RenderedTitle {
-            frame: Frame::solid(1, 1, [0, 0, 0, 0], 0),
-            rect: Rect {
-                x: 0.0,
-                y: 0.0,
-                w: 1.0 / canvas_w as f32,
-                h: 1.0 / canvas_h as f32,
-            },
-        })
+        or_clear(
+            render_with(html, canvas_w, canvas_h, None, &opts),
+            canvas_w,
+            canvas_h,
+        )
     }
+    fn animated(&self, html: &str) -> bool {
+        is_animated(html)
+    }
+    fn rasterize_at(&self, html: &str, canvas_w: u32, canvas_h: u32, age_us: u64) -> RenderedTitle {
+        let opts = RenderOptions {
+            base_dir: Some(self.base_dir.clone()),
+        };
+        or_clear(
+            render_with(html, canvas_w, canvas_h, Some(age_us), &opts),
+            canvas_w,
+            canvas_h,
+        )
+    }
+}
+
+/// A title with CSS animations changes with time.
+fn is_animated(html: &str) -> bool {
+    html.contains("@keyframes") && html.contains("animation")
+}
+
+fn or_clear(t: Option<RenderedTitle>, canvas_w: u32, canvas_h: u32) -> RenderedTitle {
+    t.unwrap_or(RenderedTitle {
+        frame: Frame::solid(1, 1, [0, 0, 0, 0], 0),
+        rect: Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 1.0 / canvas_w as f32,
+            h: 1.0 / canvas_h as f32,
+        },
+    })
 }
 
 impl TitleRasterizer for HtmlTitleRaster {
     fn rasterize(&self, html: &str, canvas_w: u32, canvas_h: u32) -> RenderedTitle {
-        render(html, canvas_w, canvas_h, None).unwrap_or(RenderedTitle {
-            frame: Frame::solid(1, 1, [0, 0, 0, 0], 0),
-            rect: Rect {
-                x: 0.0,
-                y: 0.0,
-                w: 1.0 / canvas_w as f32,
-                h: 1.0 / canvas_h as f32,
-            },
-        })
+        or_clear(render(html, canvas_w, canvas_h, None), canvas_w, canvas_h)
+    }
+    fn animated(&self, html: &str) -> bool {
+        is_animated(html)
+    }
+    fn rasterize_at(&self, html: &str, canvas_w: u32, canvas_h: u32, age_us: u64) -> RenderedTitle {
+        or_clear(
+            render(html, canvas_w, canvas_h, Some(age_us)),
+            canvas_w,
+            canvas_h,
+        )
     }
 }

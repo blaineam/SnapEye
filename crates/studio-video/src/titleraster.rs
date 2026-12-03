@@ -17,6 +17,23 @@ pub struct RenderedTitle {
 /// Turns a title template's HTML into a picture for a canvas of this size.
 pub trait TitleRasterizer {
     fn rasterize(&self, html: &str, canvas_w: u32, canvas_h: u32) -> RenderedTitle;
+
+    /// Does this title change with time (a CSS animation)? Such titles are drawn again every
+    /// frame with [`TitleRasterizer::rasterize_at`]; the rest are drawn once and kept.
+    fn animated(&self, _html: &str) -> bool {
+        false
+    }
+
+    /// The title `age_us` after it went on air.
+    fn rasterize_at(
+        &self,
+        html: &str,
+        canvas_w: u32,
+        canvas_h: u32,
+        _age_us: u64,
+    ) -> RenderedTitle {
+        self.rasterize(html, canvas_w, canvas_h)
+    }
 }
 
 /// The built-in renderer.

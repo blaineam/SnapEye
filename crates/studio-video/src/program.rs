@@ -107,6 +107,9 @@ pub struct Program {
     out: GpuImage,
     raster: Box<dyn TitleRasterizer + Send>,
     title_cache: HashMap<String, (GpuImage, studio_core::scene::Rect)>,
+    /// When each title on air first appeared (on the render clock), so a title's CSS animation
+    /// has an age.
+    title_seen: HashMap<String, Micros>,
     captions: Option<CaptionLayer>,
     stage: ColorStage,
     grades: HashMap<String, PreparedGrade>,
@@ -132,6 +135,7 @@ impl Program {
             slots: HashMap::new(),
             raster: Box::new(SimpleTitleRaster),
             title_cache: HashMap::new(),
+            title_seen: HashMap::new(),
             captions: None,
             stage,
             grades: HashMap::new(),
@@ -396,11 +400,32 @@ impl Program {
                 _ => self.comp.clear(&self.out),
             }
         }
+        // A title's age starts when it first appears and ends when it goes.
+        self.title_seen
+            .retain(|h, _| plan.titles.iter().any(|(t, _)| t == h));
+        if self.title_cache.len() > 96 {
+            self.title_cache.clear(); // animated titles leave one picture per frame behind
+        }
         for (html, look) in &plan.titles {
             let (w, h) = (self.comp.width, self.comp.height);
             let raster = &self.raster;
-            let (img, rect) = self.title_cache.entry(html.clone()).or_insert_with(|| {
-                let RenderedTitle { frame, rect } = raster.rasterize(html, w, h);
+            let animated = raster.animated(html);
+            let key = if animated {
+                let seen = *self.title_seen.entry(html.clone()).or_insert(pts);
+                // One picture per 1/60 s of age: the same frame asked for twice (a re-render, a
+                // preview beside the live picture) is drawn once.
+                format!("{html}\u{0}{}", pts.saturating_sub(seen) / 16_667)
+            } else {
+                self.title_seen.entry(html.clone()).or_insert(pts);
+                html.clone()
+            };
+            let age = pts.saturating_sub(self.title_seen[html]);
+            let (img, rect) = self.title_cache.entry(key).or_insert_with(|| {
+                let RenderedTitle { frame, rect } = if animated {
+                    raster.rasterize_at(html, w, h, age)
+                } else {
+                    raster.rasterize(html, w, h)
+                };
                 (self.comp.upload(&frame), rect)
             });
             self.comp
