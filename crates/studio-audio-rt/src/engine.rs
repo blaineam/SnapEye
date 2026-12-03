@@ -87,6 +87,20 @@ pub struct ClipState {
     pub underruns: u64,
 }
 
+/// What the show says a clip is doing (from `Studio::clip_audio`): the audio follows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipFollow {
+    pub id: String,
+    pub playing: bool,
+    pub position_us: u64,
+    /// The clip's own volume, 0 to 1.
+    pub volume: f32,
+}
+
+/// How far the audio may stray from the show's clip clock before it is moved back (a crossfaded
+/// seek). Smaller differences are the two clocks' ordinary jitter.
+pub const CLIP_FOLLOW_TOLERANCE_US: u64 = 40_000;
+
 /// Name of the right-hand mixer input of a clip.
 pub fn clip_right(id: &str) -> String {
     format!("{id}#r")
@@ -601,6 +615,40 @@ impl Engine {
         for n in [id.to_string(), clip_right(id)] {
             if let Some(c) = self.mixer.channel_mut(&n) {
                 c.mute = mute;
+            }
+        }
+    }
+
+    /// Make the clips' sound follow the show: call every tick with what `Studio::clip_audio`
+    /// lists. Clips the show does not list are stopped (silence); a listed clip plays or pauses as
+    /// told and is moved (with a short crossfade) when its position is more than
+    /// [`CLIP_FOLLOW_TOLERANCE_US`] from the show's, which also covers seeks and loop wraps.
+    /// Clips the engine has no decoder for are ignored: `add_clip` them first.
+    pub fn follow_clips(&mut self, wanted: &[ClipFollow]) {
+        for (id, c) in self.clips.iter_mut() {
+            let Some(w) = wanted.iter().find(|w| &w.id == id) else {
+                c.player.pause();
+                continue;
+            };
+            c.player.set_volume(w.volume);
+            let t = c.player.transport();
+            let want = c.player.us_to_frames(w.position_us);
+            let tol = c.player.us_to_frames(CLIP_FOLLOW_TOLERANCE_US);
+            let off = t.position_frames.abs_diff(want);
+            if w.playing {
+                if !t.playing {
+                    c.player.seek(want);
+                    c.player.play();
+                } else if off > tol {
+                    c.player.seek(want);
+                }
+            } else {
+                if t.playing {
+                    c.player.pause();
+                }
+                if off > 1 {
+                    c.player.seek(want);
+                }
             }
         }
     }

@@ -31,6 +31,9 @@ pub struct ClipPlayer {
     fade: u64,
     /// Where playback was when it was paused, to resume exactly there.
     resume_at: Option<u64>,
+    /// The clip's own level (0 to 1), smoothed over 10 ms, before any mixer fader.
+    volume: f32,
+    volume_target: f32,
     /// A seek in progress: the old position and how far into the crossfade we are.
     tail: Option<(u64, u64)>,
     pub underruns: u64,
@@ -52,6 +55,8 @@ impl ClipPlayer {
             env: 0.0,
             fade: (rate as u64 / 200).max(8), // 5 ms
             resume_at: None,
+            volume: 1.0,
+            volume_target: 1.0,
             tail: None,
             underruns: 0,
         }
@@ -63,6 +68,11 @@ impl ClipPlayer {
             position_frames: self.resume_at.unwrap_or(self.pos),
             duration_frames: self.duration,
         }
+    }
+
+    /// The clip's own volume, 0 to 1 (the mixer fader sits on top of it).
+    pub fn set_volume(&mut self, v: f32) {
+        self.volume_target = v.clamp(0.0, 1.0);
     }
 
     pub fn rate(&self) -> u32 {
@@ -210,8 +220,15 @@ impl ClipPlayer {
             } else if self.env > target {
                 self.env = (self.env - step).max(target);
             }
-            a[f * 2] *= self.env;
-            a[f * 2 + 1] *= self.env;
+            let vstep = 1.0 / (self.rate as f32 * 0.01);
+            if self.volume < self.volume_target {
+                self.volume = (self.volume + vstep).min(self.volume_target);
+            } else if self.volume > self.volume_target {
+                self.volume = (self.volume - vstep).max(self.volume_target);
+            }
+            let g = self.env * self.volume;
+            a[f * 2] *= g;
+            a[f * 2 + 1] *= g;
         }
         // advance
         if self.playing || self.env > 0.0 || self.resume_at.is_some() {
@@ -403,6 +420,31 @@ mod tests {
         assert!(o.iter().all(|v| *v == 0.0));
         assert!(p.underruns > 0);
         assert_eq!(p.transport().position_frames, 960, "time still moves");
+    }
+
+    #[test]
+    fn the_clips_own_volume_is_smoothed() {
+        let mut p = ClipPlayer::new(Box::new(Dc), 48_000);
+        p.play();
+        p.render(2_000);
+        p.set_volume(0.2);
+        let o = p.render(1_000);
+        let worst = (1..1_000)
+            .map(|f| (o[f * 2] - o[(f - 1) * 2]).abs())
+            .fold(0.0f32, f32::max);
+        assert!(worst < 0.01, "a step of {worst}");
+        assert!((o[999 * 2] - 0.1).abs() < 1e-3, "{}", o[999 * 2]);
+    }
+
+    struct Dc;
+    impl ClipAudioSource for Dc {
+        fn read(&mut self, _s: u64, out: &mut [f32]) -> usize {
+            out.fill(0.5);
+            out.len() / 2
+        }
+        fn duration_frames(&self) -> u64 {
+            1 << 40
+        }
     }
 
     #[test]
