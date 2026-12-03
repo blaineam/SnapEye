@@ -27,6 +27,12 @@ env:
   RUSTFLAGS: -D warnings
   MODEL_SHA: 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 
+concurrency:
+  # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
+  # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   speech-windows:
     runs-on: windows-latest
