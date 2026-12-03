@@ -76,6 +76,52 @@ impl Surface for PilotSurface {
                     Ok(())
                 }
             }
+            "follow_external_speech" => {
+                let on = arg
+                    .and_then(|a| a.get("on"))
+                    .and_then(Value::as_bool)
+                    .or_else(|| arg.and_then(Value::as_bool))
+                    .ok_or_else(|| refuse("Say {\"on\": true} or {\"on\": false}"))?;
+                h.set_external_speech(on);
+                Ok(())
+            }
+            "follow_words" => {
+                let a = arg.ok_or_else(|| refuse("Give the words"))?;
+                if !h.external_speech() {
+                    return Err(refuse(
+                        "Turn on external speech first (follow_external_speech)",
+                    ));
+                }
+                let base = a.get("at_ms").and_then(Value::as_f64);
+                let list = a
+                    .get("words")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| refuse("Give a list of words"))?;
+                let mut words = vec![];
+                for w in list {
+                    let text = w.get("text").and_then(Value::as_str).unwrap_or("").trim();
+                    if text.is_empty() {
+                        continue;
+                    }
+                    let ms = |k: &str| w.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+                    // With `at_ms` the word times are relative to it; without, on the show clock.
+                    let off = base.unwrap_or(0.0);
+                    let us = |v: f64| ((off + v).max(0.0) * 1000.0) as u64;
+                    let conf = w.get("confidence").and_then(Value::as_f64).unwrap_or(0.8) as f32;
+                    let fin = w.get("final").and_then(Value::as_bool).unwrap_or(true);
+                    words.push((
+                        studio_follow::TimedWord::new(
+                            text,
+                            us(ms("start_ms")),
+                            us(ms("end_ms")),
+                            conf,
+                        ),
+                        fin,
+                    ));
+                }
+                h.feed_words(&words);
+                Ok(())
+            }
             "follow_install" => h.start_install().map_err(refuse),
             "follow_undo" => {
                 if h.undo() {
@@ -120,7 +166,7 @@ impl Surface for PilotSurface {
 
 fn item(h: &PilotHost) -> Value {
     let Some(p) = h.pilot() else {
-        return json!({"kind": "follow", "loaded": false, "hasModel": h.has_model(), "canInstall": h.can_install(), "install": h.installer.status(), "error": h.error});
+        return json!({"kind": "follow", "loaded": false, "hasModel": h.has_model(), "speech": h.speech(), "canInstall": h.can_install(), "install": h.installer.status(), "error": h.error});
     };
     let st = p.status();
     let snap = p.show.snapshot();
@@ -133,6 +179,7 @@ fn item(h: &PilotHost) -> Value {
         "kind": "follow",
         "loaded": true,
         "hasModel": h.has_model(),
+        "speech": h.speech(),
         "canInstall": h.can_install(),
         "install": h.installer.status(),
         "mode": match h.mode() { crate::Mode::Songs => "songs", crate::Mode::Speech => "speech" },

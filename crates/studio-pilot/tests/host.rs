@@ -175,3 +175,56 @@ fn an_operator_slide_change_through_the_protocol_pauses_autopilot() {
     assert_eq!(follow(&r)["state"], "paused");
     assert_eq!(follow(&r)["shown"], 1);
 }
+
+#[test]
+fn words_from_the_host_drive_the_slides_without_a_model_or_a_microphone() {
+    let h = Arc::new(Mutex::new(PilotHost::default()));
+    let mut s = PilotSurface(h.clone());
+    press(&mut s, "follow_load", slides());
+    // Words are refused until the host says it does the recognising.
+    let r = press(&mut s, "follow_words", json!({"words":[{"text":"grace"}]}));
+    assert_eq!(r["ok"], false);
+    let r = press(&mut s, "follow_external_speech", json!({"on": true}));
+    let f = follow(&r);
+    assert_eq!(f["speech"], "external");
+    assert_eq!(f["hasModel"], true);
+    assert_eq!(f["canInstall"], false);
+    press(&mut s, "slides_action", json!({"type":"goto","index":0}));
+    h.lock().unwrap().tick(10_000_000);
+    let r = press(&mut s, "follow_arm", json!(true));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(follow(&r)["listening"], false, "no PCM microphone to open");
+    assert_eq!(follow(&r)["state"], "armed");
+    let say = |s: &mut PilotSurface, text: &str, t0: f64, fin: bool| {
+        let words: Vec<Value> = text
+            .split_whitespace()
+            .enumerate()
+            .map(|(i, w)| {
+                json!({"text": w, "start_ms": 10_000.0 + (t0 + i as f64 * 0.4) * 1000.0,
+                       "end_ms": 10_000.0 + (t0 + i as f64 * 0.4 + 0.3) * 1000.0,
+                       "confidence": 0.9, "final": fin})
+            })
+            .collect();
+        press(s, "follow_words", json!({"words": words}))
+    };
+    // A partial hypothesis grows, then the final result arrives (as Apple's recogniser does).
+    say(&mut s, "that saved a wretch", 1.0, false);
+    say(&mut s, "that saved a wretch like me", 1.0, true);
+    say(&mut s, "i once was lost but now am found", 5.0, true);
+    say(&mut s, "was blind but now i see", 9.0, true);
+    say(
+        &mut s,
+        "my chains are gone i have been set free",
+        13.0,
+        true,
+    );
+    let r = say(&mut s, "my god my saviour has ransomed me", 17.0, true);
+    let f = follow(&r);
+    assert_eq!(f["shown"], 1, "the chorus is on air: {f}");
+    assert!(f["heardWords"].as_u64().unwrap() > 15);
+    // The install flow is not offered, and cannot be started.
+    assert_eq!(press(&mut s, "follow_install", Value::Null)["ok"], false);
+    // Turning it off puts the normal path back.
+    let r = press(&mut s, "follow_external_speech", json!({"on": false}));
+    assert_eq!(follow(&r)["speech"], "none");
+}

@@ -113,6 +113,9 @@ pub struct PilotHost {
     install: Option<(Plan, std::path::PathBuf)>,
     pub installer: Installer,
     listener: Option<Box<dyn Listener>>,
+    /// Words come from the host (Apple's on-device speech), not from audio this crate recognises.
+    external: bool,
+    partials: PartialFeeder,
     /// Show time of the next audio sample.
     audio_at: Micros,
     now: Micros,
@@ -131,6 +134,8 @@ impl Default for PilotHost {
             install: None,
             installer: Installer::default(),
             listener: None,
+            external: false,
+            partials: PartialFeeder::new(),
             audio_at: 0,
             now: 0,
             sensitivity: 0.5,
@@ -146,7 +151,73 @@ impl PilotHost {
     }
 
     pub fn has_model(&self) -> bool {
-        self.factory.is_some() || self.engine.is_some()
+        self.external || self.factory.is_some() || self.engine.is_some()
+    }
+
+    /// Words are supplied by the host through [`PilotHost::feed_words`] (iOS and the Mac App Store,
+    /// where downloading and loading a recogniser is not allowed). Nothing is installed or listened
+    /// to here; arming needs no model.
+    pub fn set_external_speech(&mut self, on: bool) {
+        if on != self.external {
+            self.stop_listening();
+            self.partials = PartialFeeder::new();
+        }
+        self.external = on;
+    }
+
+    pub fn external_speech(&self) -> bool {
+        self.external
+    }
+
+    /// "external", "vosk" (an engine is ready) or "none".
+    pub fn speech(&self) -> &'static str {
+        if self.external {
+            "external"
+        } else if self.factory.is_some() || self.engine.is_some() {
+            "vosk"
+        } else {
+            "none"
+        }
+    }
+
+    /// Words recognised by the host. Times are on the show clock in microseconds. A word with
+    /// `is_final == false` belongs to a partial hypothesis that is still changing.
+    pub fn feed_words(&mut self, words: &[(TimedWord, bool)]) {
+        if !self.external || !self.armed() {
+            return;
+        }
+        let Some(end) = words.iter().map(|w| w.0.end_us).max() else {
+            return;
+        };
+        let mut out: Vec<TimedWord> = vec![];
+        let mut i = 0;
+        while i < words.len() {
+            let fin = words[i].1;
+            let mut j = i;
+            while j < words.len() && words[j].1 == fin {
+                j += 1;
+            }
+            let group: Vec<TimedWord> = words[i..j].iter().map(|w| w.0.clone()).collect();
+            if fin {
+                out.extend(self.partials.finished(&group));
+            } else {
+                let text: Vec<&str> = group.iter().map(|w| w.text.as_str()).collect();
+                let at = group.last().map(|w| w.end_us).unwrap_or(end);
+                out.extend(self.partials.partial(at, &text.join(" ")));
+            }
+            i = j;
+        }
+        self.heard_words += out.len();
+        self.now = self.now.max(end);
+        if let Some(p) = &mut self.pilot {
+            p.sync(end.saturating_sub(1));
+            p.on_words(&out);
+            p.sync(end);
+        }
+    }
+
+    pub fn now(&self) -> Micros {
+        self.now
     }
 
     /// Where the speech engine is installed and what to download when it is not. An engine already
@@ -160,11 +231,14 @@ impl PilotHost {
     }
 
     pub fn can_install(&self) -> bool {
-        self.install.is_some()
+        self.install.is_some() && !self.external
     }
 
     /// Start downloading the speech engine (refused when there is nowhere to put it).
     pub fn start_install(&mut self) -> Result<(), String> {
+        if self.external {
+            return Err("The host recognises speech itself; nothing to install".into());
+        }
         let (plan, dir) = self
             .install
             .clone()
@@ -244,6 +318,12 @@ impl PilotHost {
             if let Some((lib, model)) = self.engine.clone() {
                 self.factory = Some(vosk_factory(&lib, &model)?);
             }
+        }
+        if self.external {
+            p.arm();
+            self.audio_at = self.now;
+            self.error.clear();
+            return Ok(());
         }
         let Some(f) = &self.factory else {
             return Err(if self.install.is_some() {

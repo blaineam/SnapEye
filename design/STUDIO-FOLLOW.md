@@ -193,3 +193,13 @@ State: one item `{kind: "follow", state: off|armed|paused, listening, shown, sta
 The speech engine installs itself: `follow_install` downloads the official Vosk library (v0.3.45, Windows x64 and Linux x64) and the small English model from their release URLs, checks each against a SHA-256 pinned in `studio-pilot/src/installer.rs`, then unpacks into the app's own data folder (`%LOCALAPPDATA%\\SnapEye\\speech`, `~/.local/share/SnapEye/speech`); progress is the `install` object in the follow item (`phase` idle/downloading/verifying/unpacking/ready/failed, `item`, `done`, `total`, `error`) and `canInstall` / `hasModel` say what to show. A mismatch deletes the download and installs nothing; archives that try to leave their folder are refused; plain http is refused outside tests. Downloading is done by the system `curl`. `SNAPEYE_VOSK_LIB` and `SNAPEYE_VOSK_MODEL` still override it for a user who has their own.
 Tested: scripted-listener tests through the protocol (everywhere), and recorded WAV clips through the real Vosk model inside the host (`studio-pilot/tests/live_loop.rs`, in the audio CI job).
 Linux microphone: a recorder program (`parec`, else `pw-record`, else `arecord`, or `SNAPEYE_RECORDER`) read as raw 16 kHz audio, so the app links no sound library; tested with a fake recorder everywhere and with PipeWire and a virtual microphone in the `follow-linux-mic` job (not yet run in a wave). Not built: macOS in the app (Studio is Windows and Linux for now); other CPU architectures for the installer (the official library is x86-64 here); the window controls (`se-studio-ui`).
+
+### External speech (iOS, Mac App Store)
+
+Apple apps may not download and load a recogniser, so the host recognises speech itself (Apple's
+on-device speech) and sends words. `follow_external_speech` with `{"on": true}` makes arming need no
+model, hides the installer (`canInstall: false`, `speech: "external"`) and keeps `listening` false (no
+PCM microphone is opened here). `follow_words` with `{"words":[{"text","start_ms","end_ms","confidence","final"}], "at_ms"?}`
+feeds them: times are on the show clock in ms, or relative to `at_ms` when it is given; `final: false`
+words are a partial hypothesis (passed on as they stabilise, as Vosk partials are), `final: true` ends the
+phrase. Words are ignored unless autopilot is armed. Tested through the protocol with scripted words.
