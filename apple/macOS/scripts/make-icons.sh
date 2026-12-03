@@ -32,8 +32,8 @@ cat > "$set_dir/Contents.json" <<JSON
 ], "info": { "version": 1, "author": "xcode" } }
 JSON
 
-# Menu bar: black on transparent, marked as a template so macOS tints it. The recording variant has the
-# pupil cut out; the app draws a red pupil into the hole.
+# Menu bar: black on transparent, marked as a template so macOS tints it. Recording is shown by a small
+# red dot badge the app draws over the corner (not by recolouring the eye).
 template() { # svg name
   local d="$cat/$2.imageset"; mkdir -p "$d"
   rsvg-convert -w 18 -h 18 "$1" -o "$d/$2.png"; rsvg-convert -w 36 -h 36 "$1" -o "$d/$2@2x.png"
@@ -45,6 +45,4 @@ template() { # svg name
 JSON
 }
 template "$mono" MenuBarIcon
-sed '/<circle cx="512" cy="512" r="52"/d' "$mono" > "$tmp/mono-nopupil.svg"
-template "$tmp/mono-nopupil.svg" MenuBarIconRecording
 echo "icons written to $cat"

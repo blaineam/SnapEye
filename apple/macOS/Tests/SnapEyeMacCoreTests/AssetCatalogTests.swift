@@ -31,7 +31,7 @@ final class AssetCatalogTests: XCTestCase {
     }
 
     func testMenuBarImagesAreTemplatesAt1xAnd2x() throws {
-        for name in ["MenuBarIcon", "MenuBarIconRecording"] {
+        for name in ["MenuBarIcon"] {
             let c = try json("\(name).imageset/Contents.json")
             XCTAssertEqual((c["properties"] as? [String: Any])?["template-rendering-intent"] as? String, "template", name)
             let images = c["images"] as! [[String: String]]

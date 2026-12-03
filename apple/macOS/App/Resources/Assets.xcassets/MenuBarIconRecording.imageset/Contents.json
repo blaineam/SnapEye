@@ -1,4 +1,0 @@
-{ "images": [
-  { "idiom": "universal", "scale": "1x", "filename": "MenuBarIconRecording.png" },
-  { "idiom": "universal", "scale": "2x", "filename": "MenuBarIconRecording@2x.png" }
-], "info": { "version": 1, "author": "xcode" }, "properties": { "template-rendering-intent": "template" } }
