@@ -10,7 +10,7 @@ use studio_video::sources::TestPattern;
 struct W(Vec<u8>, usize);
 impl W {
     fn bit(&mut self, b: u32) {
-        if self.1 % 8 == 0 {
+        if self.1.is_multiple_of(8) {
             self.0.push(0);
         }
         if b == 1 {
