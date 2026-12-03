@@ -57,6 +57,7 @@ struct Entry {
     thumb: Option<Thumb>,
     delta: Option<f32>,
     on_air: bool,
+    dashboard: Option<crate::vendor::DashboardPanel>,
 }
 
 pub struct CameraRig {
@@ -127,6 +128,7 @@ impl CameraRig {
             thumb: None,
             delta: None,
             on_air: false,
+            dashboard: None,
         };
         refresh(&mut e);
         self.cams.push(e);
@@ -364,6 +366,7 @@ fn camera_item(e: &Entry, reference: Option<&str>, locked: bool, running: bool) 
         "health": {"latencyMs": 0, "fps": 0, "level": if e.online { "good" } else { "offline" }},
         "controls": controls, "ptz": ptz, "presets": presets, "shown": shown, "scope": scope,
         "matchState": match_state, "delta": e.delta,
+        "dashboard": e.dashboard.as_ref().map(|d| json!({"url": d.url, "title": d.title, "embeddable": d.embeddable})),
     })
 }
 
@@ -474,6 +477,9 @@ impl Surface for CameraRig {
                     return Err(PressError::Refused(format!("'{id}' is already added")));
                 }
                 self.add(&id, &nc.name, nc.kind, nc.ctrl);
+                if let Some(e) = self.cams.iter_mut().find(|c| c.id == id) {
+                    e.dashboard = nc.dashboard;
+                }
                 Ok(())
             }
             "cam_remove" => {

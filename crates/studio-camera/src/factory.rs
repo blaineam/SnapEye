@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::control::CameraControl;
 use crate::http::{Client, Http, TcpHttp};
 use crate::onvif::{Credentials, HttpTransport, OnvifCamera, SoapTransport};
-use crate::vendor::{builtin, detect, HttpCamera};
+use crate::vendor::{builtin, dashboard_panel, detect, DashboardPanel, HttpCamera};
 use crate::visca::{UdpTransport, ViscaCamera, UDP_PORT};
 
 /// A camera ready to go into the rig.
@@ -15,6 +15,8 @@ pub struct NewCamera {
     /// `uvc`, `ip` or `ndi` (what the UI groups by).
     pub kind: &'static str,
     pub ctrl: Box<dyn CameraControl>,
+    /// The camera's own web page, when it has one we know of.
+    pub dashboard: Option<DashboardPanel>,
 }
 
 /// Looks up `user:password` for a credential-store account (the host wraps the OS store).
@@ -89,6 +91,7 @@ pub fn standard_with(
                     name: name.unwrap_or(addr).to_string(),
                     kind: "ip",
                     ctrl: Box::new(c),
+                    dashboard: None,
                 })
             }
             "onvif" => {
@@ -103,10 +106,14 @@ pub fn standard_with(
                 let c =
                     OnvifCamera::connect((tr.soap)(pin), &url, credentials(arg, &lookup))
                         .map_err(|e| e.to_string())?;
+                let host_base = url.split("/onvif/").next().unwrap_or(&url).to_string();
+                let mut probe = Client::new((tr.http)(pin), credentials(arg, &lookup));
+                let panel = dashboard_panel(&mut probe, &host_base, "/", name.unwrap_or(addr), s(arg, "credential_account"));
                 Ok(NewCamera {
                     name: name.unwrap_or(addr).to_string(),
                     kind: "ip",
                     ctrl: Box::new(c),
+                    dashboard: Some(panel),
                 })
             }
             "vendor" => {
@@ -121,10 +128,12 @@ pub fn standard_with(
                         .ok_or("this camera's brand is not recognised; try ONVIF, or open its own dashboard")?,
                 };
                 let label = profile.name.clone();
+                let panel = dashboard_panel(&mut client, &base, &profile.dashboard, &label, s(arg, "credential_account"));
                 Ok(NewCamera {
                     name: name.map_or(label, str::to_string),
                     kind: "ip",
                     ctrl: Box::new(HttpCamera::new(client, &base, profile)),
+                    dashboard: Some(panel),
                 })
             }
             "uvc" => {
@@ -136,6 +145,7 @@ pub fn standard_with(
                         name: name.or(s(arg, "device")).unwrap_or("Webcam").to_string(),
                         kind: "uvc",
                         ctrl: Box::new(c),
+                        dashboard: None,
                     })
                 }
                 #[cfg(not(windows))]
@@ -149,6 +159,7 @@ pub fn standard_with(
                     name: name.unwrap_or("Digital zoom").to_string(),
                     kind: "uvc",
                     ctrl: Box::new(crate::digital::DigitalCamera::new(z)),
+                    dashboard: None,
                 })
             }
             other => Err(format!(

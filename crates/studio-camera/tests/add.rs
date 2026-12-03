@@ -64,6 +64,9 @@ fn every_route_adds_a_working_camera_with_only_its_own_controls() {
     let a = item(&reply, "ax").unwrap();
     assert_eq!(a["name"], "Axis (VAPIX)");
     assert!(a["controls"]["brightness"].is_object() && a["controls"]["iris"].is_null());
+    assert_eq!(a["dashboard"], json!({"url": format!("{}/", axis.base()), "title": "Axis (VAPIX)", "embeddable": true}));
+    assert!(item(&reply, "ov").unwrap()["dashboard"]["url"].as_str().unwrap().starts_with("http://127.0.0.1:"));
+    assert!(item(&reply, "wide").unwrap()["dashboard"].is_null(), "VISCA cameras have no web page we know of");
     // Digital zoom only.
     let reply = press(
         &mut r,
