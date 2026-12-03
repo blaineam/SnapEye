@@ -15,6 +15,7 @@ pub mod frame;
 pub mod gpu;
 pub mod gstcamera;
 pub mod gstmedia;
+pub mod h264live;
 pub mod htmltitle;
 pub mod keyer;
 pub mod neural;
