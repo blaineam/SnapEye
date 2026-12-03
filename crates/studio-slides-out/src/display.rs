@@ -49,7 +49,7 @@ impl DisplayOutput {
             f.width,
             f.height,
             f.rgba.clone(),
-            studio_core::time::Micros(0),
+            0,
         );
         self.win.present(&vf);
     }
