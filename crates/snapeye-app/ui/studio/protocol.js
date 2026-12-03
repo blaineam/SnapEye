@@ -112,6 +112,8 @@ export function toRequest(id, arg, snap) {
     case "edit_title_add": return press("edit:add_title", { template: arg.template, values: arg.values, start: arg.start * 1000, end: arg.end * 1000 });
     case "edit_title_move": return press("edit:move_title", { index: arg.index, start: arg.start * 1000, end: arg.end * 1000 });
     case "edit_title_delete": return press("edit:delete_title", { index: +arg });
+    case "edit_render": return press("rerender");
+    case "edit_render_cancel": return press("rerender_cancel");
     case "edit_export": return press("edit_export", arg);
     case "cleanup_feature": case "cleanup_strength": case "cleanup_bypass": case "cleanup_learn": case "cleanup_freeze": case "cleanup_loudness": return press(id, arg);
     case "captions_on": case "captions_burn": case "captions_hide": case "captions_sidecar": case "captions_stream": case "caption_position": case "caption_size": case "captions_delay": case "captions_model": case "caption_say": case "caption_correct": return press(id, arg);

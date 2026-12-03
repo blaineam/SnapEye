@@ -452,6 +452,15 @@ views.captions = {
 };
 
 /* ------------------------------------------------------------------- edit */
+function renderStatus(ed) {
+  const R = ed.rerender; if (!R) return "";
+  if (R.state === "running") return `<div class="small" role="status" data-testid="render-progress"><div>Rendering your edit… ${Math.round((R.fraction ?? 0) * 100)}%</div><div class="bar" role="progressbar" aria-valuenow="${Math.round((R.fraction ?? 0) * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((R.fraction ?? 0) * 100)}%"></i></div></div>`;
+  if (R.state === "done") return `<div class="small" role="status" data-testid="render-done">Saved${R.path ? ` to ${esc(R.path)}` : ""}${R.upToDate === false ? " (before your latest edits)" : ""}</div>`;
+  if (R.state === "failed") return `<div class="small" role="alert" data-testid="render-failed">The render failed: ${esc(R.error ?? "unknown error")}</div>`;
+  if (R.state === "cancelled") return `<div class="small muted" data-testid="render-cancelled">The render was cancelled; nothing was saved.</div>`;
+  return "";
+}
+
 function titlePanel(s, ed, si) {
   const T = (ed.titles ?? [])[si.title];
   const tpl = s.titleTemplates ?? [];
@@ -475,7 +484,8 @@ views.edit = {
     if (!ev.length) return `<div class="card"><div class="empty" data-testid="edit-empty"><b>Nothing to edit yet.</b><p>Record a show and every camera is kept as its own file, with a log of each switch. Then you can move cuts and change shots here.</p><button class="btn primary" data-act="record">Start recording</button></div></div>`;
     return `<div class="grid"><div class="card"><h2>Edit list <span class="row"><span class="pill ${ed.rendered ? "ok" : "info"}" data-testid="render-state"><i></i>${ed.rendered ? "Render is up to date" : "Changes not rendered yet"}</span>
       <button class="btn small" data-act="edit_undo" data-testid="edit-undo" ${ed.canUndo ? "" : "disabled"}>Undo</button><button class="btn small" data-act="edit_redo" data-testid="edit-redo" ${ed.canRedo ? "" : "disabled"}>Redo</button>
-      ${ed.canRender === false ? "" : `<button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button>`}<button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
+      ${ed.canRender === false ? "" : ed.rerender?.state === "running" ? `<button class="btn small" data-act="edit_render_cancel" data-testid="render-cancel">Cancel render</button>` : `<button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button>`}<button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
+      ${renderStatus(ed)}
       <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}</div>
         ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}"><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
         <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}">${esc(sceneName(s, g.scene))}</div>`).join("")}

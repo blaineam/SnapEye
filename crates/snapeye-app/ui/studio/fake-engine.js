@@ -140,7 +140,7 @@ export function createFakeEngine(opts = {}) {
     recording: { on: false, startedAt: 0, isos: [] },
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: true, canRender: !opts.editReal, rendered: false, version: 1, exported: null },
+    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: true, canRender: true, rendered: false, version: 1, exported: null },
     captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
@@ -238,6 +238,7 @@ export function createFakeEngine(opts = {}) {
         c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
         c.cues = cueList();
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
+      if (s.edit.rerender?.state === "running") { const R = s.edit.rerender, el = now - R.startedAt; R.fraction = Math.min(1, el / 3000); if (el >= 3000) { if (s.edit.failNext) { s.edit.failNext = false; s.edit.rerender = { state: "failed", fraction: 0, path: null, error: "The program file could not be written" }; } else { s.edit.rerender = { state: "done", fraction: 1, path: "Recordings/program-edited.mp4", error: null, upToDate: true }; s.edit.rendered = true; } } }
       if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
       { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
@@ -399,7 +400,9 @@ export function createFakeEngine(opts = {}) {
         case "edit_set_shot": { editPush(); editSync(); s.edit.events[arg.index].scene = arg.scene; s.edit.events[arg.index].origin = "edited"; s.edit.rendered = false; break; }
         case "edit_add_cut": { editPush(); editSync(); const ev = s.edit.events; let i = ev.findIndex((e) => e.at > arg.at); if (i < 0) i = ev.length; ev.splice(i, 0, { at: arg.at, scene: arg.scene, origin: "edited", transition: "cut" }); s.edit.rendered = false; break; }
         case "edit_remove_cut": { editPush(); editSync(); if (arg <= 0) throw new Error("The first shot can't be removed"); s.edit.events.splice(arg, 1); s.edit.rendered = false; break; }
-        case "edit_render": s.edit.rendered = true; note("Re-rendered from the original camera files"); break;
+        case "edit_render": { if (s.edit.rerender?.state === "running") throw new Error("Already re-rendering"); s.edit.rerender = { state: "running", fraction: 0, path: null, error: null, startedAt: now, upToDate: false, atEdit: editUndo.length }; s.edit.rendered = false; break; }
+        case "edit_render_cancel": { if (s.edit.rerender?.state === "running") s.edit.rerender = { state: "cancelled", fraction: 0, path: null, error: null }; break; }
+        case "edit_render_demo_fail": s.edit.failNext = true; break;
         case "edit_export": s.edit.exported = { format: arg, text: exportText(arg) }; break;
         case "captions_on": {
           if (arg && !s.captions.model.present) throw new Error("Download a speech model first: captions are made on this computer and need one");

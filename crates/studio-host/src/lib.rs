@@ -269,15 +269,102 @@ impl Surface for CompositeSurface {
 pub struct EditorPart {
     session: Option<studio_core::editor::EditSession>,
     exported: Option<(String, String)>,
+    /// The recording's folder and project, for re-rendering the edited cut.
+    dir: Option<std::path::PathBuf>,
+    project: Option<Project>,
+    /// The re-render in progress or last finished, and how many edits had been made when it began.
+    job: Option<studio_video::rerender_job::RerenderJob>,
+    job_at_edit: u32,
+    edits: u32,
 }
 
 type SharedEditor = Arc<Mutex<EditorPart>>;
 
 impl EditorPart {
     /// Open the editor on a finished recording.
-    fn load(&mut self, list: studio_core::edit::EditList, end: Micros, project: &Project) {
+    fn load(
+        &mut self,
+        list: studio_core::edit::EditList,
+        end: Micros,
+        project: &Project,
+        dir: Option<std::path::PathBuf>,
+    ) {
         self.session = Some(studio_core::editor::EditSession::new(list, end, project));
         self.exported = None;
+        self.dir = dir;
+        self.project = Some(project.clone());
+        self.job = None;
+        self.edits = 0;
+        self.job_at_edit = 0;
+    }
+
+    /// Start building the edited cut into a new file next to the recording.
+    fn start_rerender(&mut self) -> Result<(), PressError> {
+        use studio_video::rerender_job::{
+            platform_open, RerenderJob, RerenderRequest, RerenderStatus,
+        };
+        let refuse = |m: &str| PressError::Refused(m.into());
+        if let Some(j) = &self.job {
+            if !j.status().finished() {
+                return Err(refuse("Already re-rendering"));
+            }
+        }
+        let (Some(ed), Some(dir), Some(project)) = (
+            self.session.as_ref(),
+            self.dir.clone(),
+            self.project.clone(),
+        ) else {
+            return Err(refuse("Record a show first, then edit it here"));
+        };
+        let sinks = studio_video::default_sinks(true).ok_or_else(|| {
+            refuse("No H.264 encoder found (install GStreamer with x264 or VideoToolbox)")
+        })?;
+        let gpu = Gpu::new(Prefer::Fastest)
+            .or_else(|_| Gpu::new(Prefer::Software))
+            .map_err(|e| PressError::Refused(format!("No graphics adapter: {e}")))?;
+        let mut n = 1;
+        let out = loop {
+            let name = if n == 1 {
+                "program-edited.mp4".to_string()
+            } else {
+                format!("program-edited-{n}.mp4")
+            };
+            let p = dir.join(name);
+            if !p.exists() {
+                break p;
+            }
+            n += 1;
+        };
+        let req = RerenderRequest {
+            dir,
+            project,
+            edit: ed.list().clone(),
+            length_us: ed.end(),
+            out,
+        };
+        self.job = Some(RerenderJob::start(req, gpu, sinks, platform_open()));
+        self.job_at_edit = self.edits;
+        let _ = RerenderStatus::Starting;
+        Ok(())
+    }
+
+    fn rerender_item(&self) -> Value {
+        use studio_video::rerender_job::RerenderStatus;
+        let Some(j) = &self.job else {
+            return Value::Null;
+        };
+        let st = j.status();
+        let (state, path, error) = match &st {
+            RerenderStatus::Starting => ("running", None, None),
+            RerenderStatus::Running { .. } => ("running", None, None),
+            RerenderStatus::Done { path, .. } => ("done", Some(path.display().to_string()), None),
+            RerenderStatus::Cancelled => ("cancelled", None, None),
+            RerenderStatus::Failed(m) => ("failed", None, Some(m.clone())),
+        };
+        serde_json::json!({
+            "state": state, "fraction": st.fraction(), "path": path, "error": error,
+            "upToDate": state == "done" && self.job_at_edit == self.edits,
+        })
     }
 
     fn item(&self) -> Option<Value> {
@@ -320,7 +407,9 @@ impl EditorPart {
         Some(serde_json::json!({
             "kind": "edit", "id": "edit", "editable": true,
             "canUndo": ed.can_undo(), "canRedo": ed.can_redo(),
-            "canSetShot": true, "canRender": false,
+            "canSetShot": true, "canRender": true,
+            "rerender": self.rerender_item(),
+            "rendered": self.rerender_item()["upToDate"] == true,
             "duration": ms(end).max(1000), "events": shots, "titles": titles,
             "exported": self.exported.as_ref().map(|(f, t)| serde_json::json!({"format": f, "text": t})),
         }))
@@ -367,6 +456,15 @@ impl Surface for EditorSurface {
             g.exported = Some((fmt, text));
             return Ok(());
         }
+        if id == "rerender" {
+            return g.start_rerender();
+        }
+        if id == "rerender_cancel" {
+            if let Some(j) = &g.job {
+                j.cancel();
+            }
+            return Ok(());
+        }
         if !id.starts_with("edit:") {
             return Err(PressError::Unknown(id.into()));
         }
@@ -375,6 +473,7 @@ impl Surface for EditorSurface {
                 let r = ed.press(now, id, arg);
                 if r.is_ok() {
                     g.exported = None; // an export of the old cuts would be stale
+                    g.edits += 1;
                 }
                 r
             }
@@ -997,9 +1096,9 @@ impl Rig {
         };
         if v.studio.recording() {
             let m = v.stop_recording(now).map_err(|e| refuse(e.to_string()))?;
-            let place = self
-                .recording_dir
-                .take()
+            let folder = self.recording_dir.take();
+            let place = folder
+                .as_ref()
                 .map(|d| d.display().to_string())
                 .unwrap_or_default();
             self.note = format!(
@@ -1008,7 +1107,7 @@ impl Rig {
             );
             if let Some(list) = v.studio.edit_list().cloned() {
                 if let Ok(mut e) = self.editor.lock() {
-                    e.load(list, m.length_us, v.studio.project());
+                    e.load(list, m.length_us, v.studio.project(), folder.clone());
                 }
             }
             if !m.problems.is_empty() {
@@ -1932,7 +2031,10 @@ mod tests {
             "nothing before a recording"
         );
         assert!(surface.press(0, "edit:undo", None).is_err());
-        shared.lock().unwrap().load(list, 10_000_000, &project);
+        shared
+            .lock()
+            .unwrap()
+            .load(list, 10_000_000, &project, None);
         let item = |s: &EditorSurface| s.state().items[0].clone();
         let it = item(&surface);
         assert_eq!(it["editable"], true);

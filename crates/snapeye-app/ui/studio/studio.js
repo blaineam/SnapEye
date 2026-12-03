@@ -29,6 +29,7 @@ const volatile = (s) => {
   delete c.clock; if (c.layout) c.layout.progress = c.layout.progress != null; if (c.autoLayout) delete c.autoLayout.lastAt; if (c.presentation) { const A = c.presentation.autopilot; if (A) { A.hold = A.holdMs > 0; delete A.holdMs; delete A.lastAt; if (A.undo) A.undo = { why: A.undo.why }; } c.presentation.live = { ...c.presentation.live, until: 0 }; c.presentation.cd = c.presentation.countdownLeft != null; delete c.presentation.countdownLeft; delete c.presentation.countdown; } delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
   delete c.director.speaking; for (const x of Object.values(c.cleanup || {})) for (const f of Object.values(x.features)) delete f.working; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
+  if (c.edit?.rerender) c.edit.rerender.fraction = Math.round((c.edit.rerender.fraction ?? 0) * 20);
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
   if (c.transition.active) c.transition.active = { to: c.transition.active.to };
   return JSON.stringify([tab, c, ui.selection, ui.sig]);
