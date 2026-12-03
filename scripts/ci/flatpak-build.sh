@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Flatpak from this checkout (needs flatpak, flatpak-builder, python3 with aiohttp and
 # tomlkit for the cargo source generator, and the GNOME 47 runtime and Rust extension):
-#   flatpak install --user flathub org.gnome.Platform//47 org.gnome.Sdk//47 org.freedesktop.Sdk.Extension.rust-stable//24.08
+#   flatpak install --user flathub org.gnome.Platform//49 org.gnome.Sdk//49 org.freedesktop.Sdk.Extension.rust-stable//25.08
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 dir=packaging/linux/flatpak

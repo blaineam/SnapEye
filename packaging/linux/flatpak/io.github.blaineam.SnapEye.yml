@@ -3,7 +3,7 @@
 # For Flathub, replace the `dir` source with the tagged git source (see design/RELEASING-LINUX.md).
 app-id: io.github.blaineam.SnapEye
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '49'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable

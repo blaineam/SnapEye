@@ -209,8 +209,12 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            let mut s =
-                format!("pipewiresrc fd={fd} path={node} do-timestamp=true ! queue ! videoconvert");
+            // A compositor only sends a frame when something changed. keepalive-time (the setting
+            // GNOME Shell's own screen recorder uses) repeats the last one every second, so a
+            // still desktop still has frames for `videorate` to fill the gaps between.
+            let mut s = format!(
+                "pipewiresrc fd={fd} path={node} do-timestamp=true keepalive-time=1000 ! queue ! videoconvert"
+            );
             if let Some(c) = crop {
                 s += &format!(
                     " ! videocrop left={} top={} right={} bottom={}",
@@ -220,13 +224,6 @@ fn source_fragment(plan: &Plan) -> String {
                     full.1 as i32 - c.y - c.height as i32
                 );
             }
-            // A compositor only sends a frame when something changed, so a still desktop would
-            // record a single frame. A live compositor element repeats the last frame at the
-            // frame rate instead (and ends cleanly on EOS, unlike the source's keepalive timer).
-            s += &format!(
-                " ! compositor latency=100000000 ! video/x-raw,framerate={}/1",
-                plan.fps.max(1)
-            );
             s
         }
     }
@@ -429,7 +426,7 @@ mod tests {
         };
         let s = build(&p);
         assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true"));
-        assert!(s.contains("compositor latency=100000000 ! video/x-raw,framerate="));
+        assert!(s.contains("keepalive-time=1000"));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
     }
 

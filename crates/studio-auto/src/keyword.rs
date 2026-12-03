@@ -172,7 +172,12 @@ pub fn match_phrase(g: &Grammar, h: &Hypothesis) -> Option<PhraseMatch> {
     // after the phrase is not talk before the attention word.
     let raw: Vec<&str> = h.text.split_whitespace().collect();
     let from = raw.iter().take_while(|w| **w == "[unk]").count();
-    let to = raw.len() - raw[from..].iter().rev().take_while(|w| **w == "[unk]").count();
+    let to = raw.len()
+        - raw[from..]
+            .iter()
+            .rev()
+            .take_while(|w| **w == "[unk]")
+            .count();
     let text = normalise(&raw[from..to].join(" "));
     let attention = normalise(&g.attention);
     if attention.is_empty() || text.is_empty() {
