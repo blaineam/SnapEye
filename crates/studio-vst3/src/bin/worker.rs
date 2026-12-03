@@ -1,1 +1,122 @@
-fn main() {}
+//! The plugin worker: runs one VST3 plugin so the engine never has to. If the plugin crashes,
+//! this process dies and the engine bypasses the plugin; if the engine dies, stdin closes and this
+//! process exits.
+//!
+//! `studio-vst3-worker run <binary> <class id> <rate> <max block> <shared memory file>`
+//! `studio-vst3-worker scan <binary>` prints one `id<TAB>name<TAB>vendor` line per class.
+
+use std::fs::OpenOptions;
+use std::io::{stdin, stdout};
+use std::path::Path;
+use std::sync::Arc;
+
+use memmap2::MmapMut;
+use studio_vst3::proto::*;
+use studio_vst3::scan::parse_class_id;
+use studio_vst3::{Instance, Module};
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let code = match args.get(1).map(String::as_str) {
+        Some("scan") if args.len() == 3 => scan(&args[2]),
+        Some("run") if args.len() == 7 => run(&args[2..]),
+        _ => {
+            eprintln!("usage: studio-vst3-worker run <binary> <class id> <rate> <max block> <shm> | scan <binary>");
+            2
+        }
+    };
+    std::process::exit(code);
+}
+
+fn scan(binary: &str) -> i32 {
+    match Module::load(Path::new(binary)) {
+        Ok(m) => {
+            for c in m.classes() {
+                println!("{}\t{}\t{}", c.id, c.name, c.vendor);
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
+fn run(a: &[String]) -> i32 {
+    let mut out = stdout().lock();
+    let mut inp = stdin().lock();
+    let setup = || -> Result<(Instance, MmapMut, usize), String> {
+        let cid = parse_class_id(&a[1]).ok_or("bad class id")?;
+        let rate: u32 = a[2].parse().map_err(|_| "bad rate")?;
+        let max: usize = a[3].parse().map_err(|_| "bad block size")?;
+        let f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&a[4])
+            .map_err(|e| e.to_string())?;
+        let map = unsafe { MmapMut::map_mut(&f) }.map_err(|e| e.to_string())?;
+        if map.len() < shm_len(max) {
+            return Err("shared memory is too small".into());
+        }
+        let module = Arc::new(Module::load(Path::new(&a[0])).map_err(|e| e.to_string())?);
+        let inst = Instance::new(module, &cid, rate, max).map_err(|e| e.to_string())?;
+        Ok((inst, map, max))
+    };
+    let (mut inst, mut map, max) = match setup() {
+        Ok(x) => x,
+        Err(e) => {
+            let _ = send(&mut out, ERR, e.as_bytes());
+            return 1;
+        }
+    };
+    let _ = send(&mut out, READY, &inst.latency_samples().to_le_bytes());
+    let mut block = vec![0.0f32; max];
+    loop {
+        let Ok((tag, payload)) = recv(&mut inp) else {
+            return 0; // the engine went away
+        };
+        match tag {
+            PROCESS => {
+                let n = u32::from_le_bytes(payload[..4].try_into().unwrap_or([0; 4])) as usize;
+                if n > max {
+                    let _ = send(&mut out, ERR, b"block larger than the shared buffer");
+                    continue;
+                }
+                for (i, s) in block[..n].iter_mut().enumerate() {
+                    *s = f32::from_le_bytes(map[i * 4..i * 4 + 4].try_into().unwrap());
+                }
+                match inst.process(&mut block[..n]) {
+                    Ok(()) => {
+                        let base = max * 4;
+                        for (i, s) in block[..n].iter().enumerate() {
+                            map[base + i * 4..base + i * 4 + 4].copy_from_slice(&s.to_le_bytes());
+                        }
+                        let _ = send(&mut out, OK, &inst.latency_samples().to_le_bytes());
+                    }
+                    Err(e) => {
+                        let _ = send(&mut out, ERR, e.to_string().as_bytes());
+                    }
+                }
+            }
+            GET_STATE => match inst.save_state() {
+                Ok(s) => {
+                    let _ = send(&mut out, DATA, &s);
+                }
+                Err(e) => {
+                    let _ = send(&mut out, ERR, e.to_string().as_bytes());
+                }
+            },
+            SET_STATE => match inst.load_state(&payload) {
+                Ok(()) => {
+                    let _ = send(&mut out, OK, &inst.latency_samples().to_le_bytes());
+                }
+                Err(e) => {
+                    let _ = send(&mut out, ERR, e.to_string().as_bytes());
+                }
+            },
+            QUIT => return 0,
+            _ => {}
+        }
+    }
+}

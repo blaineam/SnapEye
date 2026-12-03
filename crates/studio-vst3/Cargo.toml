@@ -16,6 +16,7 @@ studio-audio = { path = "../studio-audio" }
 
 [dev-dependencies]
 studio-audio-rt = { path = "../studio-audio-rt" }
+serde_json.workspace = true
 
 [[bin]]
 name = "studio-vst3-worker"

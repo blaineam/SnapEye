@@ -13,9 +13,11 @@
 
 pub mod instance;
 pub mod module;
+pub mod proto;
 pub mod remote;
 pub mod scan;
 mod stream;
 
 pub use instance::Instance;
 pub use module::{ClassInfo, Module};
+pub use remote::{RemoteHost, RemotePlugin};

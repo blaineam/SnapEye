@@ -67,6 +67,14 @@ pub trait PluginInstance {
     /// Samples of delay the plugin adds (look-ahead limiters, linear-phase EQs).
     fn latency_samples(&self) -> u32;
     fn process(&mut self, block: &mut [f32]) -> Result<(), PluginError>;
+    /// The plugin's own saved settings, if it can save them.
+    fn save_state(&mut self) -> Option<Vec<u8>> {
+        None
+    }
+    /// Restore settings saved by [`PluginInstance::save_state`].
+    fn load_state(&mut self, _state: &[u8]) -> Result<(), PluginError> {
+        Ok(())
+    }
 }
 
 /// Finds and loads plugins. A real host runs plugins in a separate process so a crash cannot take
@@ -103,6 +111,16 @@ pub struct Problem {
     pub error: PluginError,
 }
 
+pub fn encode_state(bytes: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+pub fn decode_state(s: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode(s).ok()
+}
+
 struct Slot {
     spec: SlotSpec,
     inst: Option<Box<dyn PluginInstance>>,
@@ -125,7 +143,14 @@ impl Chain {
             .map(|(i, s)| {
                 // Bypassed slots are loaded too, so they can be switched on later without a rebuild.
                 let inst = match host.load(&s.plugin, sample_rate) {
-                    Ok(p) => Some(p),
+                    Ok(mut p) => {
+                        if let Some(state) = s.state.as_deref().and_then(decode_state) {
+                            if let Err(error) = p.load_state(&state) {
+                                problems.push(Problem { slot: i, error });
+                            }
+                        }
+                        Some(p)
+                    }
                     Err(error) => {
                         problems.push(Problem { slot: i, error });
                         None
@@ -138,6 +163,24 @@ impl Chain {
             })
             .collect();
         Chain { slots, problems }
+    }
+
+    /// The chain as it is now, with each plugin's settings saved into its slot, ready to put in
+    /// a project file.
+    pub fn save_spec(&mut self) -> ChainSpec {
+        ChainSpec {
+            slots: self
+                .slots
+                .iter_mut()
+                .map(|s| {
+                    let mut spec = s.spec.clone();
+                    if let Some(bytes) = s.inst.as_mut().and_then(|p| p.save_state()) {
+                        spec.state = Some(encode_state(&bytes));
+                    }
+                    spec
+                })
+                .collect(),
+        }
     }
 
     pub fn problems(&self) -> &[Problem] {

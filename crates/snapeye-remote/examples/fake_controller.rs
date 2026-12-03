@@ -7,7 +7,10 @@
 use serde_json::{json, Value};
 use snapeye_remote::Remote;
 use std::net::SocketAddr;
-use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 struct Fake(AtomicBool);
 
@@ -36,9 +39,15 @@ impl snapeye_remote::Controller for Fake {
 }
 
 fn main() {
-    let token = std::env::args().nth(1).unwrap_or_else(snapeye_remote::new_token);
-    let remote = Remote::start_on(SocketAddr::from(([127, 0, 0, 1], 0)), &token, Arc::new(Fake(AtomicBool::new(false))))
-        .expect("listen");
+    let token = std::env::args()
+        .nth(1)
+        .unwrap_or_else(snapeye_remote::new_token);
+    let remote = Remote::start_on(
+        SocketAddr::from(([127, 0, 0, 1], 0)),
+        &token,
+        Arc::new(Fake(AtomicBool::new(false))),
+    )
+    .expect("listen");
     println!("PORT={}", remote.port());
     // Stay up until the test kills us.
     loop {
