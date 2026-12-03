@@ -21,6 +21,22 @@ the stitched desktop; a region hanging off a display's edge is black outside).
 Its logic is unit-tested against a fake backend, including a deliberate
 off-by-one and an offset layout with dead space.
 
+### VR (SteamVR) without a headset
+
+`crates/snapeye-fake-openvr` builds an `openvr_api.dll` from Valve's own C header
+(`crates/snapeye-testkit/vendor/openvr/openvr_capi.h`, BSD-3-Clause, licence beside it). It exports
+the real entry points and the `IVRCompositor` and `IVRSystem` function tables, with the layout of
+the vendored header (a unit test parses the header and fails if SnapEye's table positions drift).
+`GetMirrorTextureD3D11` returns a Direct3D 11 texture on the caller's device, rewritten 90 times a
+second with a picture defined once in `snapeye_testkit::vrpattern`: a different base colour per eye,
+a green marker in a different corner, a white square that moves, and a black hidden-area border
+that the headset's mesh reports. `scripts/ci/windows-vr.ps1` points `SNAPEYE_OPENVR_DLL` at it and
+checks, with `vrprobe`, that each eye's screenshot equals its pattern pixel for pixel (and is
+rejected as the other eye), that each eye's recording decodes at the right size, frame rate and
+motion, that `--vr both` writes two correct files, and the plain errors for no runtime, SteamVR
+not running, and no headset (`FAKE_OPENVR_MODE`). `FAKE_OPENVR_FORMAT=srgb` covers sRGB mirrors.
+Not covered: SteamVR itself on a real headset.
+
 Third-party downloads in CI (the virtual display driver and its installer) are
 MIT-licensed, pinned to a SHA-256 and refuse to run on a mismatch. They install
 only on the disposable runner.

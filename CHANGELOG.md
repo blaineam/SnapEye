@@ -9,6 +9,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- VR per-eye capture on Windows (SteamVR, no OBS): `snapeye shot --vr left|right|both` and
+  `snapeye record --vr left|right|both` capture exactly what one eye sees, lens-corrected as shown
+  in the headset, with the black hidden-area border cropped off. `both` writes two files
+  (`name-left-eye`, `name-right-eye`). The tray menu and the toolbar's options panel list the VR
+  entries only while SteamVR is running. SnapEye loads `openvr_api.dll` at run time (never
+  bundled) and connects as a background application, so it never starts SteamVR or takes the
+  headset over; without it, or with SteamVR off or no headset, it says so in plain words. Tested in
+  CI against a fake `openvr_api.dll` that serves a known, different, moving picture per eye.
 - Browser client (`docs/app`): screenshots with drag-to-crop; recording with microphone, system
   sound where the browser offers it, a webcam overlay and a separate camera file. Each feature
   appears only where the browser supports it. Tested in a real Chromium in CI.

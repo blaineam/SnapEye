@@ -30,7 +30,7 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 | Efficient game capture: measured overhead, no hooks | partly | - | add a frame-time overhead test against the test game |
 | Game mode | - | - | |
 | Replay buffer (save the last N seconds) | - | - | |
-| VR per-eye lens-corrected capture (SteamVR) | - | - | fake `openvr_api` in CI |
+| VR per-eye lens-corrected capture (SteamVR) | yes | partly | `--vr left\|right\|both` for shots and recordings, and tray and toolbar entries shown only while SteamVR runs. CI loads a fake `openvr_api.dll` (built from Valve's own header) that serves a different moving picture per eye and checks every screenshot and recording against it, plus the friendly errors for no SteamVR, not running, no headset. **Manual, needs a real headset:** that SteamVR's own mirror texture has the picture, orientation and colour format the fake assumes (including the hidden-area mesh's up/down direction, which decides the crop), and where a user's `openvr_api.dll` lives. Run `snapeye shot --vr both` once on a headset before release. |
 | Tray app, toolbar, settings, installer and uninstaller | yes | yes | |
 | Phone remote | yes | yes | |
 | Portable zip and MSIX packaging | yes | yes | release workflow dry run |
