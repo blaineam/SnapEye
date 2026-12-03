@@ -33,6 +33,7 @@ pub fn project() -> Project {
     p
 }
 
+#[allow(dead_code)]
 pub fn director() -> DirectorConfig {
     DirectorConfig::new(
         vec![

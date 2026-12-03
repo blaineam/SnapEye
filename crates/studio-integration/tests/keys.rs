@@ -5,7 +5,6 @@ mod common;
 use studio_core::keys::KeyMap;
 use studio_core::studio::Studio;
 use studio_core::time::secs;
-use studio_core::ui::Surface;
 
 #[test]
 fn the_default_keys_point_at_controls_the_studio_offers() {
