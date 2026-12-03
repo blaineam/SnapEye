@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use fontdue::{Font, FontSettings};
 
+use crate::anim::ElementView;
 use crate::frame::Frame;
 use crate::model::*;
 
@@ -557,10 +558,13 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
 
     // Build the coverage layers: one pass per decoration, then the fill.
     let (w, h) = (frame.width as usize, frame.height as usize);
-    let blit = |mask: &mut [f32], dx: f32, dy: f32| {
+    let blit = |mask: &mut [f32], dx: f32, dy: f32, only: &dyn Fn(&Run) -> bool| {
         for (x0, base, l) in &placed {
             for g in &l.glyphs {
                 let r = styles.runs[g.run];
+                if r.color.3 == 0 || !only(r) {
+                    continue;
+                }
                 let (m, bmp) = font_for(r).rasterize(g.ch, g.px);
                 if m.width == 0 {
                     continue;
@@ -597,18 +601,37 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
             }
         }
     };
-    if let Some(s) = tb.shadow {
+    // each distinct shadow and outline is its own pass over the runs that have it (a run's own, else the box's)
+    let mut shadows: Vec<Shadow> = Vec::new();
+    let mut outlines: Vec<Outline> = Vec::new();
+    for r in &styles.runs {
+        if let Some(s) = r.shadow.or(tb.shadow) {
+            if !shadows.contains(&s) {
+                shadows.push(s);
+            }
+        }
+        if let Some(o) = r.outline.or(tb.outline) {
+            if !outlines.contains(&o) {
+                outlines.push(o);
+            }
+        }
+    }
+    for s in shadows {
         let mut mask = vec![0.0f32; w * h];
-        blit(&mut mask, s.dx * fh, s.dy * fh);
+        blit(&mut mask, s.dx * fh, s.dy * fh, &|r: &Run| {
+            r.shadow.or(tb.shadow) == Some(s)
+        });
         mask_blur(&mut mask, w, h, (s.blur * fh).round() as usize);
         composite(frame, &mask, s.color);
     }
-    if let Some(o) = tb.outline {
+    for o in outlines {
         let rad = (o.width * fh).max(1.0);
         let mut mask = vec![0.0f32; w * h];
         for k in 0..16 {
             let a = k as f32 * std::f32::consts::TAU / 16.0;
-            blit(&mut mask, a.cos() * rad, a.sin() * rad);
+            blit(&mut mask, a.cos() * rad, a.sin() * rad, &|r: &Run| {
+                r.outline.or(tb.outline) == Some(o)
+            });
         }
         composite(frame, &mask, o.color);
     }
@@ -933,6 +956,33 @@ pub fn render_overlay(slide: &Slide, width: u32, height: u32) -> (Frame, RenderR
 }
 
 fn draw_element(frame: &mut Frame, e: &Element, report: &mut RenderReport) {
+    draw_element_with(frame, e, &[], report)
+}
+
+fn draw_element_with(
+    frame: &mut Frame,
+    e: &Element,
+    text_alpha: &[(usize, usize, f32)],
+    report: &mut RenderReport,
+) {
+    if !text_alpha.is_empty() {
+        match e {
+            Element::Text(t) => {
+                draw_text_box(frame, &crate::anim::with_text_alpha(t, text_alpha), report);
+                return;
+            }
+            Element::Shape(s) if s.text.is_some() => {
+                let mut s2 = s.clone();
+                s2.text = s
+                    .text
+                    .as_ref()
+                    .map(|t| crate::anim::with_text_alpha(t, text_alpha));
+                draw_shape(frame, &s2, report);
+                return;
+            }
+            _ => {}
+        }
+    }
     match e {
         Element::Text(t) => draw_text_box(frame, t, report),
         Element::Shape(s) => draw_shape(frame, s, report),
@@ -948,6 +998,10 @@ fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
         }
         if view.is_plain() {
             draw_element(frame, e, report);
+            continue;
+        }
+        if ElementView::only_text(&view) {
+            draw_element_with(frame, e, &view.text_alpha, report);
             continue;
         }
         // an element mid-animation is drawn alone on a clear layer, then moved, scaled, clipped and

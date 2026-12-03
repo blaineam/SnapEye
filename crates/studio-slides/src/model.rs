@@ -102,6 +102,11 @@ pub struct Run {
     /// substitution (see [`crate::render::RenderReport`]).
     #[serde(default)]
     pub font: Option<String>,
+    /// This run's own outline and shadow; a run without them takes the text box's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<Outline>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Shadow>,
 }
 
 fn default_size() -> f32 {
@@ -121,6 +126,8 @@ impl Run {
             underline: false,
             color: Color::WHITE,
             font: None,
+            outline: None,
+            shadow: None,
         }
     }
     pub fn sized(mut self, size: f32) -> Self {

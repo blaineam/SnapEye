@@ -297,3 +297,49 @@ fn golden_announcement_with_shapes_and_bullets() {
     s.elements.push(Element::Text(b));
     assert_golden("announcement", &render_slide(&s, W, H).0);
 }
+
+#[test]
+fn outline_and_shadow_apply_to_their_own_run_only() {
+    let mut a = Run::new("AAAA").sized(0.25).colored(Color::WHITE);
+    a.outline = Some(Outline {
+        color: Color::rgb(255, 0, 0),
+        width: 0.01,
+    });
+    let b = Run::new("BBBB").sized(0.25).colored(Color::WHITE);
+    let mut tb = TextBox::new(
+        Rect::new(0.0, 0.0, 1.0, 1.0),
+        vec![
+            Paragraph {
+                runs: vec![a],
+                align: Some(HAlign::Center),
+                ..Default::default()
+            },
+            Paragraph {
+                runs: vec![b],
+                align: Some(HAlign::Center),
+                ..Default::default()
+            },
+        ],
+    );
+    tb.autofit = AutoFit::None;
+    let mut s = Slide::new("o");
+    s.background = Background::Solid {
+        color: Color::BLACK,
+    };
+    s.elements.push(Element::Text(tb));
+    let f = render_slide(&s, 640, 360).0;
+    let red_rows: Vec<u32> = (0..360u32)
+        .filter(|&y| {
+            (0..640u32).any(|x| {
+                let p = f.px(x, y);
+                p[0] > 200 && p[1] < 60
+            })
+        })
+        .collect();
+    assert!(!red_rows.is_empty(), "the first line is outlined");
+    assert!(
+        *red_rows.last().unwrap() < 200,
+        "the second line is not: red stops above {:?}",
+        red_rows.last()
+    );
+}

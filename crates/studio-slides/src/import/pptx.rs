@@ -4,7 +4,7 @@
 //! transitions. What is not drawn faithfully (tables, charts, SmartArt, video, WordArt, vector
 //! pictures) is listed in [`Deck::warnings`] so the UI can offer the flattened-image fallback.
 
-use crate::anim::{Build, BuildEffect, Edge};
+use crate::anim::{Build, BuildEffect, Edge, TextPart};
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 
@@ -244,6 +244,15 @@ fn resolve_color(n: Node, theme: &Theme) -> Option<Color> {
             .map(|v| v / 100000.0)
     };
     let mut c = lum_adjust(base, pct("lumMod"), pct("lumOff"));
+    // `tint` mixes toward white and `shade` toward black (table styles use them)
+    if let Some(t) = pct("tint") {
+        let m = |v: u8| (v as f32 * t + 255.0 * (1.0 - t)).round().clamp(0.0, 255.0) as u8;
+        c = Color(m(c.0), m(c.1), m(c.2), c.3);
+    }
+    if let Some(s) = pct("shade") {
+        let m = |v: u8| (v as f32 * s).round().clamp(0.0, 255.0) as u8;
+        c = Color(m(c.0), m(c.1), m(c.2), c.3);
+    }
     if let Some(a) = pct("alpha") {
         c.3 = (a * 255.0).round().clamp(0.0, 255.0) as u8;
     }
@@ -403,6 +412,7 @@ fn master_style(doc: &Document, ty: &str, theme: &Theme) -> Placeholder {
 struct Ctx<'a, R: Read + Seek> {
     /// shape id (`p:cNvPr id`) to the range of slide elements it produced
     shape_ids: HashMap<u32, (usize, usize)>,
+    table_styles: &'a HashMap<String, TableStyle>,
     pkg: &'a mut Pkg<R>,
     theme: &'a Theme,
     rels: &'a Rels,
@@ -452,8 +462,6 @@ fn parse_text_body<R: Read + Seek>(
         ctx.default_text
     });
     let base_pt = ph.size_pt.unwrap_or(18.0);
-    let mut box_outline: Option<Outline> = None;
-    let mut box_shadow: Option<Shadow> = None;
     for p in body
         .children()
         .filter(|c| c.is_element() && c.tag_name().name() == "p")
@@ -490,33 +498,28 @@ fn parse_text_body<R: Read + Seek>(
                 .and_then(|n| child(n, "solidFill"))
                 .and_then(|f| resolve_color(f, ctx.theme))
                 .unwrap_or(default_color);
-            // text outline (`a:ln`) and text shadow (`a:effectLst/a:outerShdw`): the model keeps one of each
-            // per text box, taken from the first run that has them
-            if box_outline.is_none() {
-                box_outline = rpr.and_then(|n| child(n, "ln")).and_then(|l| {
-                    let c = child(l, "solidFill").and_then(|f| resolve_color(f, ctx.theme))?;
-                    let w = num(l, "w").unwrap_or(12700.0);
-                    Some(Outline {
-                        color: c,
-                        width: w / ctx.slide_h,
-                    })
+            // text outline (`a:ln`) and text shadow (`a:effectLst/a:outerShdw`) belong to the run
+            let run_outline = rpr.and_then(|n| child(n, "ln")).and_then(|l| {
+                let c = child(l, "solidFill").and_then(|f| resolve_color(f, ctx.theme))?;
+                let w = num(l, "w").unwrap_or(12700.0);
+                Some(Outline {
+                    color: c,
+                    width: w / ctx.slide_h,
+                })
+            });
+            let run_shadow = rpr
+                .and_then(|n| child(n, "effectLst"))
+                .and_then(|e| child(e, "outerShdw"))
+                .map(|s| {
+                    let dist = num(s, "dist").unwrap_or(0.0);
+                    let dir = (num(s, "dir").unwrap_or(0.0) / 60_000.0).to_radians();
+                    Shadow {
+                        color: resolve_color(s, ctx.theme).unwrap_or(Color(0, 0, 0, 128)),
+                        dx: dist * dir.cos() / ctx.slide_h,
+                        dy: dist * dir.sin() / ctx.slide_h,
+                        blur: num(s, "blurRad").unwrap_or(0.0) / ctx.slide_h,
+                    }
                 });
-            }
-            if box_shadow.is_none() {
-                box_shadow = rpr
-                    .and_then(|n| child(n, "effectLst"))
-                    .and_then(|e| child(e, "outerShdw"))
-                    .map(|s| {
-                        let dist = num(s, "dist").unwrap_or(0.0);
-                        let dir = (num(s, "dir").unwrap_or(0.0) / 60_000.0).to_radians();
-                        Shadow {
-                            color: resolve_color(s, ctx.theme).unwrap_or(Color(0, 0, 0, 128)),
-                            dx: dist * dir.cos() / ctx.slide_h,
-                            dy: dist * dir.sin() / ctx.slide_h,
-                            blur: num(s, "blurRad").unwrap_or(0.0) / ctx.slide_h,
-                        }
-                    });
-            }
             let font = rpr
                 .and_then(|n| child(n, "latin"))
                 .and_then(|l| l.attribute("typeface"))
@@ -546,6 +549,8 @@ fn parse_text_body<R: Read + Seek>(
                     .unwrap_or(false),
                 color,
                 font,
+                outline: run_outline,
+                shadow: run_shadow,
             });
         }
         if runs.is_empty() {
@@ -614,8 +619,6 @@ fn parse_text_body<R: Read + Seek>(
         AutoFit::None
     };
     tb.line_height = 1.2;
-    tb.outline = box_outline;
-    tb.shadow = box_shadow;
     Some(tb)
 }
 
@@ -806,6 +809,154 @@ fn parse_graphic_frame<R: Read + Seek>(
     ctx.warnings.push(format!("slide {slide_no}: {what} is not drawn by the editable import (use the flattened import for this slide)"));
 }
 
+/// What one part of a table style (whole table, banded rows, header...) sets.
+#[derive(Clone, Default)]
+struct PartStyle {
+    fill: Option<Color>,
+    text: Option<Color>,
+    bold: Option<bool>,
+    border: Option<(Color, f32)>,
+}
+
+#[derive(Clone, Default)]
+struct TableStyle {
+    whole: PartStyle,
+    band1h: PartStyle,
+    band2h: PartStyle,
+    band1v: PartStyle,
+    band2v: PartStyle,
+    first_row: PartStyle,
+    last_row: PartStyle,
+    first_col: PartStyle,
+    last_col: PartStyle,
+}
+
+/// `ppt/tableStyles.xml`: PowerPoint writes the definition of every style a deck uses.
+fn parse_table_styles(xml: &str, theme: &Theme) -> HashMap<String, TableStyle> {
+    let mut out = HashMap::new();
+    let Ok(doc) = Document::parse(xml) else {
+        return out;
+    };
+    let part = |n: Option<Node>| -> PartStyle {
+        let Some(n) = n else {
+            return PartStyle::default();
+        };
+        let tx = child(n, "tcTxStyle");
+        let text = tx.and_then(|t| {
+            resolve_color(t, theme)
+                .or_else(|| child(t, "fontRef").and_then(|f| resolve_color(f, theme)))
+        });
+        let bold = tx.and_then(|t| t.attribute("b")).map(|b| b == "on");
+        let tc = child(n, "tcStyle");
+        let fill = tc
+            .and_then(|s| child(s, "fill"))
+            .and_then(|f| child(f, "solidFill").and_then(|s| resolve_color(s, theme)))
+            .or_else(|| {
+                tc.and_then(|s| child(s, "fillRef"))
+                    .and_then(|f| resolve_color(f, theme))
+            });
+        let border = tc.and_then(|s| child(s, "tcBdr")).and_then(|b| {
+            ["insideH", "bottom", "top", "left", "right", "insideV"]
+                .iter()
+                .find_map(|k| {
+                    let l = child(child(b, k)?, "ln")?;
+                    let c = child(l, "solidFill").and_then(|f| resolve_color(f, theme))?;
+                    Some((c, num(l, "w").unwrap_or(12700.0)))
+                })
+        });
+        PartStyle {
+            fill,
+            text,
+            bold,
+            border,
+        }
+    };
+    for st in doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "tblStyle")
+    {
+        let Some(id) = st.attribute("styleId") else {
+            continue;
+        };
+        out.insert(
+            id.to_owned(),
+            TableStyle {
+                whole: part(child(st, "wholeTbl")),
+                band1h: part(child(st, "band1H")),
+                band2h: part(child(st, "band2H")),
+                band1v: part(child(st, "band1V")),
+                band2v: part(child(st, "band2V")),
+                first_row: part(child(st, "firstRow")),
+                last_row: part(child(st, "lastRow")),
+                first_col: part(child(st, "firstCol")),
+                last_col: part(child(st, "lastCol")),
+            },
+        );
+    }
+    out
+}
+
+/// The built-in Medium Style 2 family, used when a deck names one without carrying its definition.
+fn builtin_table_style(id: &str, theme: &Theme) -> Option<TableStyle> {
+    let accent = match id.to_ascii_uppercase().as_str() {
+        "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}" => "accent1",
+        "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}" => "accent2",
+        "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}" => "accent3",
+        "{00A15C55-8517-42AA-B614-E9B94910E393}" => "accent4",
+        "{7DF18680-E054-41AD-8BC1-D1AEF772440D}" => "accent5",
+        "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}" => "accent6",
+        "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}" => "dk1",
+        _ => return None,
+    };
+    let base = *theme.colors.get(accent)?;
+    let white = theme.colors.get("lt1").copied().unwrap_or(Color::WHITE);
+    let tint = |k: f32| {
+        let m = |v: u8| (v as f32 * k + 255.0 * (1.0 - k)).round() as u8;
+        Color(m(base.0), m(base.1), m(base.2), 255)
+    };
+    let line = Some((white, 12700.0));
+    Some(TableStyle {
+        whole: PartStyle {
+            fill: Some(tint(0.2)),
+            border: line,
+            ..Default::default()
+        },
+        band1h: PartStyle {
+            fill: Some(tint(0.4)),
+            ..Default::default()
+        },
+        band1v: PartStyle {
+            fill: Some(tint(0.4)),
+            ..Default::default()
+        },
+        first_row: PartStyle {
+            fill: Some(base),
+            text: Some(white),
+            bold: Some(true),
+            ..Default::default()
+        },
+        last_row: PartStyle {
+            fill: Some(base),
+            text: Some(white),
+            bold: Some(true),
+            ..Default::default()
+        },
+        first_col: PartStyle {
+            fill: Some(base),
+            text: Some(white),
+            bold: Some(true),
+            ..Default::default()
+        },
+        last_col: PartStyle {
+            fill: Some(base),
+            text: Some(white),
+            bold: Some(true),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
 /// A table becomes one shape per cell (fill, border, text), placed on the table's grid.
 fn parse_table<R: Read + Seek>(
     ctx: &mut Ctx<R>,
@@ -833,12 +984,25 @@ fn parse_table<R: Read + Seek>(
     let tbl_pr = child(tbl, "tblPr");
     let flag = |k: &str| tbl_pr.and_then(|p| p.attribute(k)) == Some("1");
     let (first_row, banded) = (flag("firstRow"), flag("bandRow"));
-    let accent = ctx.theme.colors.get("accent1").copied();
-    let tint = |c: Color, k: f32| {
-        let m = |v: u8| (v as f32 * k + 255.0 * (1.0 - k)).round() as u8;
-        Color(m(c.0), m(c.1), m(c.2), 255)
+    let (last_row_f, first_col_f, last_col_f, band_col) = (
+        flag("lastRow"),
+        flag("firstCol"),
+        flag("lastCol"),
+        flag("bandCol"),
+    );
+    // the table's style: its definition from the deck, else a built-in one we know
+    let style_id = tbl_pr
+        .and_then(|p| child(p, "tableStyleId"))
+        .and_then(|n| n.text())
+        .unwrap_or("")
+        .trim()
+        .to_owned();
+    let (style, from_deck) = match ctx.table_styles.get(&style_id) {
+        Some(st) => (Some(st.clone()), true),
+        None => (builtin_table_style(&style_id, ctx.theme), false),
     };
-    let mut styled = false;
+    let styled = style.is_some();
+    let n_rows = rows.len();
     let heights: Vec<f32> = rows
         .iter()
         .map(|r| num(*r, "h").unwrap_or(370_840.0))
@@ -876,28 +1040,55 @@ fn parse_table<R: Read + Seek>(
                     .and_then(|p| child(p, "solidFill"))
                     .and_then(|f| resolve_color(f, ctx.theme));
                 let header = first_row && ri == 0;
-                let mut fill = explicit;
-                let mut text_color = None;
-                if fill.is_none() && tc_pr.and_then(|p| child(p, "noFill")).is_none() {
-                    if let Some(a) = accent {
-                        if header {
-                            fill = Some(a);
-                            text_color = Some(Color::WHITE);
-                            styled = true;
-                        } else if banded {
-                            fill = Some(tint(a, if ri % 2 == 1 { 0.25 } else { 0.12 }));
-                            styled = true;
-                        }
+                let mut ps = PartStyle::default();
+                if let Some(st) = &style {
+                    let merge = |ps: &mut PartStyle, o: &PartStyle| {
+                        ps.fill = o.fill.or(ps.fill);
+                        ps.text = o.text.or(ps.text);
+                        ps.bold = o.bold.or(ps.bold);
+                        ps.border = o.border.or(ps.border);
+                    };
+                    merge(&mut ps, &st.whole);
+                    let data_row = ri.saturating_sub(first_row as usize);
+                    if banded && !header {
+                        merge(
+                            &mut ps,
+                            if data_row % 2 == 0 {
+                                &st.band1h
+                            } else {
+                                &st.band2h
+                            },
+                        );
+                    }
+                    if band_col {
+                        merge(&mut ps, if ci % 2 == 0 { &st.band1v } else { &st.band2v });
+                    }
+                    if first_col_f && ci == 0 {
+                        merge(&mut ps, &st.first_col);
+                    }
+                    if last_col_f && ci + 1 == cols.len() {
+                        merge(&mut ps, &st.last_col);
+                    }
+                    if last_row_f && ri + 1 == n_rows {
+                        merge(&mut ps, &st.last_row);
+                    }
+                    if header {
+                        merge(&mut ps, &st.first_row);
                     }
                 }
+                let no_fill = tc_pr.and_then(|p| child(p, "noFill")).is_some();
+                let fill = explicit.or(if no_fill { None } else { ps.fill });
+                let text_color = ps.text;
                 // the first border that names a colour
-                let stroke = tc_pr.and_then(|p| {
-                    ["lnL", "lnR", "lnT", "lnB"].iter().find_map(|k| {
-                        let l = child(p, k)?;
-                        let c = resolve_color(child(l, "solidFill")?, ctx.theme)?;
-                        Some((c, num(l, "w").unwrap_or(12700.0) / ctx.slide_h))
+                let stroke = tc_pr
+                    .and_then(|p| {
+                        ["lnL", "lnR", "lnT", "lnB"].iter().find_map(|k| {
+                            let l = child(p, k)?;
+                            let c = resolve_color(child(l, "solidFill")?, ctx.theme)?;
+                            Some((c, num(l, "w").unwrap_or(12700.0) / ctx.slide_h))
+                        })
                     })
-                });
+                    .or(ps.border.map(|(c, w)| (c, w / ctx.slide_h)));
                 let body = child(*tc, "txBody");
                 let mut tb = body.and_then(|b| {
                     parse_text_body(
@@ -916,7 +1107,7 @@ fn parse_table<R: Read + Seek>(
                         Some("b") => VAlign::Bottom,
                         _ => VAlign::Top,
                     };
-                    if header {
+                    if ps.bold == Some(true) {
                         for p in &mut t.paragraphs {
                             for r in &mut p.runs {
                                 r.bold = true;
@@ -940,8 +1131,12 @@ fn parse_table<R: Read + Seek>(
         y += heights[ri];
     }
     let _ = spans;
-    if styled {
-        ctx.warnings.push(format!("approx: slide {}: table style presets are approximated (header row and banding in the theme's first accent colour); explicit cell fills, borders and text are exact", ctx.slide_no));
+    if styled && from_deck {
+        ctx.warnings.push(format!("kept: slide {}: the table's style (header, banding, borders) is applied from the style definition saved in the deck", ctx.slide_no));
+    } else if styled {
+        ctx.warnings.push(format!("approx: slide {}: the table uses a built-in PowerPoint style that is rebuilt from its known recipe; explicit cell fills, borders and text are exact", ctx.slide_no));
+    } else if !style_id.is_empty() {
+        ctx.warnings.push(format!("approx: slide {}: the table's style {style_id} is not defined in the deck and is not known here, so only explicit cell fills and borders show", ctx.slide_no));
     }
     ctx.warnings.push(format!(
         "kept: slide {}: a table is drawn as editable cells (merged cells, fills, borders, text)",
@@ -1064,8 +1259,12 @@ struct AnimStats {
     as_fade: Vec<String>,
     /// emphasis, motion-path and other effects that are not played
     dropped: usize,
-    /// a build on a paragraph or word: the whole box builds at once
+    /// a build on a paragraph or word that could not be placed: the whole box builds at once
     whole_box: usize,
+    /// builds on a paragraph or run of characters (played as their own parts)
+    text_parts: usize,
+    /// of those, ones whose effect (fly, wipe, zoom) plays as a fade on the text
+    text_as_fade: usize,
 }
 
 fn preset_name(id: u32) -> &'static str {
@@ -1093,6 +1292,7 @@ fn preset_name(id: u32) -> &'static str {
 fn parse_builds(
     doc: &Document,
     ids: &HashMap<u32, (usize, usize)>,
+    elements_text: &[bool],
     stats: &mut AnimStats,
 ) -> Vec<Build> {
     let mut out = Vec::new();
@@ -1143,7 +1343,23 @@ fn parse_builds(
             stats.dropped += 1;
             continue;
         };
-        if tgt.is_some_and(|t| child(t, "txEl").is_some()) {
+        // a build on part of the text: paragraphs (`a:pRg`) or characters (`a:charRg`)
+        let part = tgt.and_then(|t| child(t, "txEl")).and_then(|tx| {
+            if let Some(p) = child(tx, "pRg") {
+                Some(TextPart::Paragraphs {
+                    from: num(p, "st")? as usize,
+                    to: num(p, "end")? as usize,
+                })
+            } else {
+                child(tx, "charRg").and_then(|c| {
+                    Some(TextPart::Chars {
+                        from: num(c, "st")? as usize,
+                        to: num(c, "end")? as usize + 1,
+                    })
+                })
+            }
+        });
+        if tgt.is_some_and(|t| child(t, "txEl").is_some()) && part.is_none() {
             stats.whole_box += 1;
         }
         let dur = ctn
@@ -1175,9 +1391,25 @@ fn parse_builds(
                 (BuildEffect::Fade, Edge::default())
             }
         };
-        for element in a..b {
+        // a text build belongs to the one element of the shape that carries text
+        let range: Vec<usize> = if part.is_some() {
+            (a..b)
+                .find(|i| elements_text.get(*i).copied().unwrap_or(false))
+                .into_iter()
+                .collect()
+        } else {
+            (a..b).collect()
+        };
+        if part.is_some() {
+            stats.text_parts += 1;
+            if effect != BuildEffect::Appear && effect != BuildEffect::Fade {
+                stats.text_as_fade += 1;
+            }
+        }
+        for element in range {
             stats.mapped += 1;
             out.push(Build {
+                part,
                 element,
                 effect,
                 edge,
@@ -1394,6 +1626,11 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         num(sz, "cy").unwrap_or(6858000.0),
     );
     let pres_rels = rels_for(&mut pkg, "ppt/presentation.xml");
+    let table_styles_xml: Option<String> = pres_rels
+        .values()
+        .find(|(t, _)| t == "tableStyles")
+        .map(|(_, p)| p.clone())
+        .and_then(|p| pkg.text(&p));
     let mut warnings = Vec::new();
 
     let order: Vec<String> = desc(pres.root_element(), "sldIdLst")
@@ -1460,6 +1697,10 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
             .find(|(t, _)| t == "theme")
             .and_then(|(_, p)| pkg.text(p));
         let theme = theme_xml.as_deref().map(parse_theme).unwrap_or_default();
+        let table_styles = table_styles_xml
+            .as_deref()
+            .map(|x| parse_table_styles(x, &theme))
+            .unwrap_or_default();
         let layout_doc = layout_xml.as_deref().and_then(|x| Document::parse(x).ok());
         let master_doc = master_xml.as_deref().and_then(|x| Document::parse(x).ok());
         let layout_ph = layout_doc
@@ -1480,6 +1721,7 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         let default_text = theme.colors.get("dk1").copied().unwrap_or(Color::BLACK);
         let mut ctx = Ctx {
             shape_ids: HashMap::new(),
+            table_styles: &table_styles,
             pkg: &mut pkg,
             theme: &theme,
             rels: &rels,
@@ -1539,7 +1781,11 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         }
 
         let ids = std::mem::take(&mut ctx.shape_ids);
-        let builds = parse_builds(&doc, &ids, &mut anim);
+        let has_text: Vec<bool> = elements
+            .iter()
+            .map(|e| crate::anim::text_of(e).is_some())
+            .collect();
+        let builds = parse_builds(&doc, &ids, &has_text, &mut anim);
         let slide_warnings = std::mem::take(&mut ctx.warnings);
         warnings.extend(slide_warnings);
         let notes_path = rels
@@ -1648,6 +1894,7 @@ fn read_embedded_fonts<R: Read + Seek>(
 fn reborrow<'a, 'b, R: Read + Seek>(c: &'a mut Ctx<'b, R>) -> Ctx<'a, R> {
     Ctx {
         shape_ids: HashMap::new(),
+        table_styles: c.table_styles,
         pkg: &mut *c.pkg,
         theme: c.theme,
         rels: c.rels,
@@ -1790,7 +2037,7 @@ fn build_report(
     let mut r = vec![
         item(ReportStatus::Preserved, "Layout", format!("{t} text boxes, {sh} shapes and {p} pictures keep their authored positions and sizes ({} slides, in order)", slides.len())),
         item(ReportStatus::Preserved, "Text", "run styles (size, bold, italic, underline, colour from the deck or its theme), alignment, bullets and levels, notes".into()),
-        item(ReportStatus::Preserved, "Text", "line spacing (multiple or exact), space before and after paragraphs, text outline and text shadow (one of each per text box, from its first styled run)".into()),
+        item(ReportStatus::Preserved, "Text", "line spacing (multiple or exact), space before and after paragraphs, text outline and text shadow (per run)".into()),
         item(ReportStatus::Preserved, "Pictures", "crops (a:srcRect)".into()),
         item(ReportStatus::Preserved, "Backgrounds", "solid, two-stop gradient and picture backgrounds, inherited from layout and master".into()),
     ];
@@ -1868,12 +2115,32 @@ fn build_report(
             ),
         ));
     }
+    if anim.text_parts > 0 {
+        r.push(item(
+            ReportStatus::Preserved,
+            "Animations",
+            format!(
+                "{} builds by paragraph or word play on their part of the text",
+                anim.text_parts
+            ),
+        ));
+    }
+    if anim.text_as_fade > 0 {
+        r.push(item(
+            ReportStatus::Approximated,
+            "Animations",
+            format!(
+                "{} paragraph or word builds with a fly, wipe or zoom play as a fade",
+                anim.text_as_fade
+            ),
+        ));
+    }
     if anim.whole_box > 0 {
         r.push(item(
             ReportStatus::Approximated,
             "Animations",
             format!(
-                "{} builds by paragraph or word play as the whole text box at once",
+                "{} builds could not be placed on their text and play as the whole text box at once",
                 anim.whole_box
             ),
         ));

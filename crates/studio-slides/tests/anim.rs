@@ -35,6 +35,7 @@ fn slide_with(builds: Vec<Build>) -> Slide {
 fn b(element: usize, effect: BuildEffect, click: u32) -> Build {
     Build {
         element,
+        part: None,
         effect,
         edge: Edge::Left,
         exit: false,
@@ -205,12 +206,19 @@ fn effect(
 }
 
 fn deck_with_timing(effects: &[String]) -> Deck {
-    let slide = format!(
-        r#"<p:sld {NS}><p:cSld><p:spTree>{}{}{}{}</p:spTree></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="0" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="0" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>"#,
+    let shapes = format!(
+        "{}{}{}{}",
         shape(2, 500000),
         shape(3, 2500000),
         shape(4, 4500000),
-        shape(5, 6500000),
+        shape(5, 6500000)
+    );
+    deck_with_shapes(&shapes, effects)
+}
+
+fn deck_with_shapes(shapes: &str, effects: &[String]) -> Deck {
+    let slide = format!(
+        r#"<p:sld {NS}><p:cSld><p:spTree>{shapes}</p:spTree></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="0" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="0" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>"#,
         effects.concat()
     );
     let pres = r#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>"#;
@@ -291,4 +299,150 @@ fn timing_that_names_nothing_we_have_is_dropped_not_crashed_on() {
         .report
         .iter()
         .any(|r| r.status == ReportStatus::Dropped && r.area == "Animations"));
+}
+
+// ---- builds by paragraph and by word -------------------------------------------------------------------
+
+fn lines_slide() -> Slide {
+    let mut tb = TextBox::new(
+        Rect::new(0.05, 0.05, 0.9, 0.9),
+        ["One", "Two", "Three"]
+            .iter()
+            .map(|t| Paragraph {
+                runs: vec![Run::new(*t).sized(0.2).colored(Color::WHITE)],
+                ..Default::default()
+            })
+            .collect(),
+    );
+    tb.autofit = AutoFit::None;
+    let mut s = Slide::new("p");
+    s.background = Background::Solid {
+        color: Color::BLACK,
+    };
+    s.elements.push(Element::Text(tb));
+    s
+}
+
+fn ink_rows(f: &Frame) -> usize {
+    (0..f.height)
+        .filter(|&y| (0..f.width).any(|x| f.px(x, y)[0] > 128))
+        .count()
+}
+
+fn part_build(part: TextPart, click: u32, effect: BuildEffect) -> Build {
+    Build {
+        element: 0,
+        part: Some(part),
+        effect,
+        edge: Edge::Left,
+        exit: false,
+        click,
+        delay_ms: 0,
+        ms: 400,
+    }
+}
+
+#[test]
+fn paragraph_builds_reveal_one_paragraph_per_click_without_moving_the_text() {
+    let mut s = lines_slide();
+    s.builds = vec![
+        part_build(
+            TextPart::Paragraphs { from: 1, to: 1 },
+            1,
+            BuildEffect::Fade,
+        ),
+        part_build(
+            TextPart::Paragraphs { from: 2, to: 2 },
+            2,
+            BuildEffect::Appear,
+        ),
+    ];
+    assert_eq!(s.clicks(), 2);
+    let draw = |step, t| {
+        let mut s2 = s.clone();
+        s2.view = build_view(&s, step, t);
+        render_slide(&s2, 320, 180).0
+    };
+    let full = ink_rows(&render_slide(&lines_slide(), 320, 180).0);
+    let start = draw(0, 0);
+    let one = ink_rows(&start);
+    assert!(
+        one > 10 && one < full / 2,
+        "only the first paragraph shows: {one} of {full}"
+    );
+    let mid = draw(1, 200);
+    let faint = (0..180u32).any(|y| {
+        (0..320u32).any(|x| {
+            let p = mid.px(x, y)[0];
+            p > 20 && p < 120
+        })
+    });
+    assert!(faint, "the second paragraph is half faded in");
+    assert!(ink_rows(&draw(1, 400)) > one + 10);
+    // the first paragraph never moved: its pixels are identical in every state
+    let first_rows = |f: &Frame| {
+        (0..45u32)
+            .map(|y| (0..320u32).map(|x| f.px(x, y)[0] as u32).sum::<u32>())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(first_rows(&draw(0, 0)), first_rows(&draw(2, 400)));
+    assert_eq!(ink_rows(&draw(2, 400)), full);
+}
+
+#[test]
+fn word_builds_reveal_character_ranges_and_exits_hide_them_again() {
+    let mut s = lines_slide();
+    // "One" is chars 0..3, the paragraph break is 3, "Two" is 4..7
+    let mut exit = part_build(TextPart::Chars { from: 0, to: 3 }, 2, BuildEffect::Appear);
+    exit.exit = true;
+    s.builds = vec![
+        part_build(TextPart::Chars { from: 4, to: 7 }, 1, BuildEffect::Appear),
+        exit,
+    ];
+    let v0 = build_view(&s, 0, 0);
+    assert_eq!(v0[0].text_alpha.len(), 2);
+    let draw = |step| {
+        let mut s2 = s.clone();
+        s2.view = build_view(&s, step, 10_000);
+        render_slide(&s2, 320, 180).0
+    };
+    let band =
+        |f: &Frame, y0: u32, y1: u32| (y0..y1).any(|y| (0..320u32).any(|x| f.px(x, y)[0] > 128));
+    assert!(band(&draw(0), 0, 50), "'One' is there at the start");
+    assert!(!band(&draw(0), 55, 100), "'Two' is not");
+    assert!(band(&draw(1), 55, 100), "'Two' after click 1");
+    assert!(!band(&draw(2), 0, 50), "'One' leaves on click 2");
+}
+
+#[test]
+fn powerpoint_paragraph_and_word_builds_are_placed_on_their_text() {
+    let part = |ty: &str, a: u32, b: u32, node: &str, spid: u32| {
+        let rg = if ty == "p" {
+            format!("<p:pRg st=\"{a}\" end=\"{b}\"/>")
+        } else {
+            format!("<p:charRg st=\"{a}\" end=\"{b}\"/>")
+        };
+        format!(
+            r#"<p:par><p:cTn id="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="2" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="3" dur="500"/><p:tgtEl><p:spTgt spid="{spid}"><p:txEl>{rg}</p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#
+        )
+    };
+    let text_shape = r#"<p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="500000" y="500000"/><a:ext cx="6000000" cy="3000000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>One</a:t></a:r></a:p><a:p><a:r><a:t>Two</a:t></a:r></a:p></p:txBody></p:sp>"#;
+    let d = deck_with_shapes(
+        text_shape,
+        &[
+            part("p", 0, 0, "clickEffect", 2),
+            part("c", 4, 6, "clickEffect", 2),
+        ],
+    );
+    let b = &d.slides[0].builds;
+    assert_eq!(b.len(), 2, "{:?}", d.report);
+    assert_eq!(b[0].part, Some(TextPart::Paragraphs { from: 0, to: 0 }));
+    assert_eq!(
+        b[1].part,
+        Some(TextPart::Chars { from: 4, to: 7 }),
+        "an inclusive end becomes an exclusive one"
+    );
+    assert!(d.report.iter().any(|r| r.status == ReportStatus::Preserved
+        && r.detail.contains("2 builds by paragraph or word")));
+    assert!(!d.report.iter().any(|r| r.detail.contains("whole text box")));
 }

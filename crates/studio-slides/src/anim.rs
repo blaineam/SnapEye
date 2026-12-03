@@ -31,10 +31,23 @@ pub enum Edge {
     Left,
 }
 
+/// A part of a text box a build applies to (PowerPoint's "by paragraph" and "by word").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextPart {
+    /// Paragraphs `from..=to`.
+    Paragraphs { from: usize, to: usize },
+    /// Characters `from..to` of the box's text (each paragraph break counts as one).
+    Chars { from: usize, to: usize },
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Build {
     /// Index into `Slide::elements`.
     pub element: usize,
+    /// Only this part of the element's text builds; the rest is always there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<TextPart>,
     pub effect: BuildEffect,
     #[serde(default)]
     pub edge: Edge,
@@ -66,6 +79,8 @@ pub struct ElementView {
     pub clip: Option<Rect>,
     /// Scale about the element's centre.
     pub scale: f32,
+    /// Character ranges (`from..to`) of the element's text drawn at this opacity (text builds).
+    pub text_alpha: Vec<(usize, usize, f32)>,
 }
 
 impl Default for ElementView {
@@ -77,6 +92,7 @@ impl Default for ElementView {
             dy: 0.0,
             clip: None,
             scale: 1.0,
+            text_alpha: Vec::new(),
         }
     }
 }
@@ -84,6 +100,13 @@ impl Default for ElementView {
 impl ElementView {
     pub fn is_plain(&self) -> bool {
         *self == ElementView::default()
+    }
+
+    /// Only the text opacity differs from "as authored".
+    pub fn only_text(&self) -> bool {
+        let mut p = self.clone();
+        p.text_alpha.clear();
+        p.is_plain()
     }
 }
 
@@ -159,13 +182,50 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
     let mut views = vec![ElementView::default(); n];
     // an element whose first build is an entrance starts hidden
     for (i, view) in views.iter_mut().enumerate() {
-        if let Some(first) = slide.builds.iter().find(|b| b.element == i) {
+        if let Some(first) = slide
+            .builds
+            .iter()
+            .find(|b| b.element == i && b.part.is_none())
+        {
             if !first.exit {
                 view.visible = false;
             }
         }
     }
-    for b in &slide.builds {
+    // text parts: each range starts hidden (entrance) or shown (exit), then follows its builds
+    for b in slide.builds.iter().filter(|b| b.part.is_some()) {
+        if b.element >= n {
+            continue;
+        }
+        let Some((from, to)) = text_range(&slide.elements[b.element], b.part.unwrap()) else {
+            continue;
+        };
+        let before = if b.exit { 1.0 } else { 0.0 };
+        let alpha = if b.click > step || (b.click == step && t_ms < b.delay_ms as i64) {
+            before
+        } else {
+            let p = if b.click < step || (b.click == 0 && step > 0) {
+                1.0
+            } else {
+                ((t_ms - b.delay_ms as i64) as f32 / b.ms.max(1) as f32).clamp(0.0, 1.0)
+            };
+            if b.effect == BuildEffect::Appear {
+                if b.exit {
+                    0.0
+                } else {
+                    1.0
+                }
+            } else if b.exit {
+                1.0 - p
+            } else {
+                p
+            }
+        };
+        let v = &mut views[b.element];
+        v.text_alpha.retain(|r| !(r.0 == from && r.1 == to));
+        v.text_alpha.push((from, to, alpha));
+    }
+    for b in slide.builds.iter().filter(|b| b.part.is_none()) {
         if b.element >= n || b.click > step {
             continue;
         }
@@ -179,8 +239,11 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
             // not started yet: the element is as it was before this build
             continue;
         }
+        let keep = std::mem::take(&mut views[b.element].text_alpha);
         views[b.element] = state_at(b, rect, p);
+        views[b.element].text_alpha = keep;
         if p >= 1.0 {
+            let keep = std::mem::take(&mut views[b.element].text_alpha);
             // finished: entrances end plain, exits end hidden
             views[b.element] = if b.exit {
                 ElementView {
@@ -190,6 +253,7 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
             } else {
                 ElementView::default()
             };
+            views[b.element].text_alpha = keep;
         }
     }
     views
@@ -203,4 +267,84 @@ impl Element {
             Element::Picture(p) => p.rect,
         }
     }
+}
+
+/// The text box (or shape text) of an element, if it has one.
+pub fn text_of(e: &Element) -> Option<&TextBox> {
+    match e {
+        Element::Text(t) => Some(t),
+        Element::Shape(s) => s.text.as_ref(),
+        Element::Picture(_) => None,
+    }
+}
+
+/// The character range of a text part within an element's text.
+pub fn text_range(e: &Element, part: TextPart) -> Option<(usize, usize)> {
+    let tb = text_of(e)?;
+    match part {
+        TextPart::Chars { from, to } => Some((from, to.max(from))),
+        TextPart::Paragraphs { from, to } => {
+            let mut at = 0usize;
+            let mut range = None;
+            for (i, p) in tb.paragraphs.iter().enumerate() {
+                let len = p.runs.iter().map(|r| r.text.chars().count()).sum::<usize>();
+                if i == from {
+                    range = Some((at, at + len));
+                }
+                if i >= from && i <= to {
+                    if let Some(r) = &mut range {
+                        r.1 = at + len;
+                    }
+                }
+                at += len + 1;
+            }
+            range
+        }
+    }
+}
+
+/// A copy of a text box with the given character ranges drawn at their opacity (layout is unchanged).
+pub fn with_text_alpha(tb: &TextBox, ranges: &[(usize, usize, f32)]) -> TextBox {
+    let mut out = tb.clone();
+    let mut at = 0usize;
+    for p in &mut out.paragraphs {
+        let mut runs: Vec<Run> = Vec::new();
+        for r in &p.runs {
+            let chars: Vec<char> = r.text.chars().collect();
+            let mut start = 0;
+            while start < chars.len() {
+                let alpha_at = |i: usize| {
+                    ranges
+                        .iter()
+                        .rev()
+                        .find(|(f, t, _)| i + at >= *f && i + at < *t)
+                        .map(|x| x.2)
+                        .unwrap_or(1.0)
+                };
+                let a = alpha_at(start);
+                let mut end = start + 1;
+                while end < chars.len() && alpha_at(end) == a {
+                    end += 1;
+                }
+                let mut piece = r.clone();
+                piece.text = chars[start..end].iter().collect();
+                if a < 1.0 {
+                    piece.color.3 = (piece.color.3 as f32 * a.clamp(0.0, 1.0)).round() as u8;
+                    if a <= 0.0 {
+                        // nothing of a hidden piece shows, not even its shadow or outline
+                        piece.outline = None;
+                        piece.shadow = None;
+                    }
+                }
+                runs.push(piece);
+                start = end;
+            }
+            at += chars.len();
+        }
+        if !runs.is_empty() {
+            p.runs = runs;
+        }
+        at += 1;
+    }
+    out
 }

@@ -607,10 +607,18 @@ fn text_outline_and_shadow_are_imported() {
         None,
     );
     let tb = first_text(&d);
-    let o = tb.outline.expect("outline");
+    assert!(
+        tb.outline.is_none() && tb.shadow.is_none(),
+        "they belong to the run"
+    );
+    assert!(
+        tb.paragraphs[1].runs[0].outline.is_none(),
+        "the second line has none"
+    );
+    let o = tb.paragraphs[0].runs[0].outline.expect("outline");
     assert_eq!(o.color, Color::rgb(255, 0, 0));
     assert!((o.width - 25400.0 / 6858000.0).abs() < 1e-6);
-    let sh = tb.shadow.expect("shadow");
+    let sh = tb.paragraphs[0].runs[0].shadow.expect("shadow");
     // 4 pt at 45 degrees: down and to the right equally
     assert!(sh.dx > 0.0 && (sh.dx - sh.dy).abs() < 1e-5);
     assert!(sh.blur > 0.0);
@@ -873,4 +881,126 @@ fn smartart_is_drawn_from_the_drawing_powerpoint_saved() {
         .warnings
         .iter()
         .any(|w| w.contains("SmartArt") && w.contains("flattened")));
+}
+
+// ---- table styles ------------------------------------------------------------------------------------------
+
+const REL_NS: &str = r#"xmlns="http://schemas.openxmlformats.org/package/2006/relationships""#;
+
+fn styled_table_deck(style_id: &str, table_styles: Option<&str>) -> Deck {
+    let tbl = format!(
+        r#"<a:tbl><a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>{style_id}</a:tableStyleId></a:tblPr><a:tblGrid><a:gridCol w="3657600"/><a:gridCol w="3657600"/></a:tblGrid>
+      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Head</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Head2</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr>
+      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>a</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>b</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr>
+      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>c</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>d</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl>"#
+    );
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/table",
+        &tbl,
+    ));
+    let slide_rels = format!(
+        r#"<Relationships {REL_NS}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/l1.xml"/></Relationships>"#
+    );
+    let layout_rels = format!(
+        r#"<Relationships {REL_NS}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/m1.xml"/></Relationships>"#
+    );
+    let master_rels = format!(
+        r#"<Relationships {REL_NS}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/t1.xml"/></Relationships>"#
+    );
+    let pres_rels = format!(
+        r#"<Relationships {REL_NS}><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>{}</Relationships>"#,
+        if table_styles.is_some() {
+            r#"<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/>"#
+        } else {
+            ""
+        }
+    );
+    let theme = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="t"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="2A9D8F"/></a:accent1></a:clrScheme></a:themeElements></a:theme>"#;
+    let empty = format!(r#"<p:sldLayout {NS}><p:cSld><p:spTree/></p:cSld></p:sldLayout>"#);
+    let master = format!(r#"<p:sldMaster {NS}><p:cSld><p:spTree/></p:cSld></p:sldMaster>"#);
+    let mut parts: Vec<(&str, Vec<u8>)> = vec![
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        ("ppt/_rels/presentation.xml.rels", pres_rels.into_bytes()),
+        ("ppt/slides/slide1.xml", slide.into_bytes()),
+        ("ppt/slides/_rels/slide1.xml.rels", slide_rels.into_bytes()),
+        ("ppt/slideLayouts/l1.xml", empty.into_bytes()),
+        (
+            "ppt/slideLayouts/_rels/l1.xml.rels",
+            layout_rels.into_bytes(),
+        ),
+        ("ppt/slideMasters/m1.xml", master.into_bytes()),
+        (
+            "ppt/slideMasters/_rels/m1.xml.rels",
+            master_rels.into_bytes(),
+        ),
+        ("ppt/theme/t1.xml", theme.as_bytes().to_vec()),
+    ];
+    if let Some(t) = table_styles {
+        parts.push(("ppt/tableStyles.xml", t.as_bytes().to_vec()));
+    }
+    pptx::import(std::io::Cursor::new(zip_of(&parts)), "t").unwrap()
+}
+
+fn cell_fills(d: &Deck) -> Vec<Option<Color>> {
+    shapes(d).iter().map(|s| s.fill).collect()
+}
+
+#[test]
+fn a_table_style_defined_in_the_deck_gives_header_banding_and_borders() {
+    let styles = r#"<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{AAAA}"><a:tblStyle styleId="{AAAA}" styleName="Mine">
+      <a:wholeTbl><a:tcTxStyle><a:srgbClr val="202020"/></a:tcTxStyle><a:tcStyle><a:tcBdr><a:insideH><a:ln w="19050"><a:solidFill><a:srgbClr val="888888"/></a:solidFill></a:ln></a:insideH></a:tcBdr><a:fill><a:solidFill><a:srgbClr val="EEEEEE"/></a:solidFill></a:fill></a:tcStyle></a:wholeTbl>
+      <a:band1H><a:tcStyle><a:fill><a:solidFill><a:srgbClr val="DDDDFF"/></a:solidFill></a:fill></a:tcStyle></a:band1H>
+      <a:firstRow><a:tcTxStyle b="on"><a:srgbClr val="FFFFFF"/></a:tcTxStyle><a:tcStyle><a:fill><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:fill></a:tcStyle></a:firstRow></a:tblStyle></a:tblStyleLst>"#;
+    let d = styled_table_deck("{AAAA}", Some(styles));
+    let fills = cell_fills(&d);
+    let hdr = Color::rgb(0x11, 0x22, 0x33);
+    assert_eq!(fills[0], Some(hdr));
+    assert_eq!(fills[1], Some(hdr));
+    // first data row is band 1, the next falls back to the whole-table fill
+    assert_eq!(fills[2], Some(Color::rgb(0xDD, 0xDD, 0xFF)));
+    assert_eq!(fills[4], Some(Color::rgb(0xEE, 0xEE, 0xEE)));
+    let cells = shapes(&d);
+    let head = cells[0].text.as_ref().unwrap();
+    assert!(head.paragraphs[0].runs[0].bold, "the header is bold");
+    assert_eq!(head.paragraphs[0].runs[0].color, Color::WHITE);
+    assert_eq!(
+        cells[2].stroke.map(|s| s.0),
+        Some(Color::rgb(0x88, 0x88, 0x88)),
+        "the style's border"
+    );
+    assert!(d.report.iter().any(|r| r.status == ReportStatus::Preserved
+        && r.detail.contains("style definition saved in the deck")));
+}
+
+#[test]
+fn the_built_in_medium_style_2_recipe_is_rebuilt_when_the_deck_does_not_carry_it() {
+    let d = styled_table_deck("{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", None);
+    let fills = cell_fills(&d);
+    let accent = Color::rgb(0x2A, 0x9D, 0x8F);
+    assert_eq!(fills[0], Some(accent), "header in the theme's first accent");
+    let tint = |k: f32| {
+        let m = |v: u8| (v as f32 * k + 255.0 * (1.0 - k)).round() as u8;
+        Color(m(accent.0), m(accent.1), m(accent.2), 255)
+    };
+    assert_eq!(fills[2], Some(tint(0.4)), "band 1");
+    assert_eq!(
+        fills[4],
+        Some(tint(0.2)),
+        "band 2 is the lighter whole-table tint"
+    );
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Approximated
+            && r.detail.contains("built-in PowerPoint style")));
+}
+
+#[test]
+fn an_unknown_table_style_is_named_in_the_report_and_explicit_formatting_still_shows() {
+    let d = styled_table_deck("{DEAD-BEEF}", None);
+    assert!(cell_fills(&d).iter().all(|f| f.is_none()));
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Approximated && r.detail.contains("{DEAD-BEEF}")));
 }
