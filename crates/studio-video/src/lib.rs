@@ -8,6 +8,11 @@ pub mod callbacks;
 pub mod caption;
 pub mod capture_source;
 pub mod chroma;
+pub mod clip;
+#[cfg(not(windows))]
+pub mod clip_gst;
+#[cfg(windows)]
+pub mod clip_win;
 pub mod colorstage;
 pub mod compositor;
 pub mod delay;

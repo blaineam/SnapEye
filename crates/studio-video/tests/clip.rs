@@ -1,0 +1,305 @@
+//! A video clip with sound, played on a cue: made here with our own writer (a counting picture and
+//! a tone with a beep), then decoded and followed by position.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use studio_core::audio_track::{AudioBlock, ClipAudioSource};
+use studio_core::time::Fps;
+use studio_video::clip::{Clip, ClipAudio, ClipSource, ClipTimeline, ClipVideo};
+use studio_video::record::AudioFormat;
+use studio_video::sources::{TestPattern, VideoSource};
+use studio_video::{default_sinks, Frame};
+
+/// A `secs`-second clip at `w` x `h`, 25 fps, 48 kHz stereo: pictures count their number, and the
+/// sound is a steady 440 Hz with an 880 Hz beep (100 ms) at 1.0 s. `None` if no writer exists.
+fn make_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Option<PathBuf> {
+    let mut sinks = default_sinks(false)?;
+    let path = dir.join(name);
+    let fmt = AudioFormat {
+        rate: 48_000,
+        channels: 2,
+    };
+    let mut sink = sinks.create_av(&path, w, h, Fps::F25, Some(fmt)).ok()?;
+    let tp = TestPattern::new(w, h, Fps::F25);
+    for n in 0..u64::from(secs) * 25 {
+        sink.write(&tp.frame_number(n)).unwrap();
+    }
+    for i in 0..u64::from(secs) * 100 {
+        let mut samples = Vec::with_capacity(960);
+        for k in 0..480usize {
+            let t = (i as usize * 480 + k) as f32 / 48_000.0;
+            let mut v = 0.4 * (2.0 * std::f32::consts::PI * 440.0 * t).sin();
+            if (1.0..1.1).contains(&t) {
+                v += 0.4 * (2.0 * std::f32::consts::PI * 880.0 * t).sin();
+            }
+            samples.extend([v, v]);
+        }
+        sink.write_audio(&AudioBlock {
+            at_us: i * 10_000,
+            rate: 48_000,
+            channels: 2,
+            samples,
+        })
+        .unwrap();
+    }
+    sink.finish().ok()?;
+    Some(path)
+}
+
+fn need_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Option<PathBuf> {
+    let p = make_clip(dir, name, w, h, secs);
+    if p.is_none() {
+        assert!(
+            std::env::var("STUDIO_REQUIRE_GST").is_err(),
+            "a writer and decoder are required here"
+        );
+    }
+    p
+}
+
+fn counter(f: &Frame) -> u64 {
+    TestPattern::read_counter(f)
+}
+
+/// Tick in real time for `secs`, asking for the picture at `pos(t)`; returns (position, counter) pairs.
+fn follow(
+    src: &mut ClipSource,
+    pos: &studio_video::clip::ClipPosition,
+    secs: f64,
+    at: impl Fn(f64) -> u64,
+) -> Vec<(u64, u64)> {
+    let began = Instant::now();
+    let mut out = Vec::new();
+    while began.elapsed().as_secs_f64() < secs {
+        let t = began.elapsed().as_secs_f64();
+        let p = at(t);
+        pos.set(p, true);
+        if let Some(f) = src.poll(0) {
+            out.push((p, counter(&f)));
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    out
+}
+
+#[test]
+fn a_clip_is_described_for_the_media_pool_and_has_a_thumbnail() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "a.mp4", 160, 90, 2) else {
+        return;
+    };
+    let info = studio_video::clip::probe(&p).unwrap();
+    assert!(
+        (info.duration_us as f64 / 1e6 - 2.0).abs() < 0.2,
+        "{} us",
+        info.duration_us
+    );
+    assert_eq!((info.width, info.height), (160, 90));
+    assert!((info.fps - 25.0).abs() < 0.01);
+    assert!(info.has_video && info.has_audio);
+    let t = studio_video::clip::thumbnail(&p, 1_000_000, 80).unwrap();
+    assert_eq!((t.width, t.height), (80, 45));
+    assert!(studio_video::clip::probe(&dir.path().join("none.mp4")).is_err());
+}
+
+#[test]
+fn the_picture_follows_the_position_it_is_given_through_play_seek_loop_pause_and_the_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "b.mp4", 160, 90, 2) else {
+        return;
+    };
+    let clip = Clip::open(&p, None).unwrap();
+    let video = clip.video.unwrap();
+    assert!(
+        video.wait_ready(5000),
+        "the first pictures are ready before the cue is taken"
+    );
+    let (mut src, pos) = ClipSource::new(video, "clip");
+
+    // Play: the picture is the one at the position, in order.
+    let played = follow(&mut src, &pos, 1.0, |t| (t * 1e6) as u64);
+    assert!(played.len() >= 10, "{} pictures in a second", played.len());
+    assert!(
+        played.windows(2).all(|w| w[0].1 <= w[1].1),
+        "in order: {played:?}"
+    );
+    for (p, c) in played.iter().skip(3) {
+        let want = *p as f64 / 1e6 * 25.0;
+        assert!(
+            (*c as f64 - want).abs() <= 2.5,
+            "position {p} us shows picture {c}, wanted about {want}"
+        );
+    }
+
+    // Seek: jump to 1.5 s; the picture there arrives (a restart decodes forward to it).
+    let t0 = Instant::now();
+    let after = follow(&mut src, &pos, 4.0, |_| 1_500_000);
+    let first = after.last().expect("a picture after the seek").1;
+    assert!(
+        (first as f64 - 37.5).abs() <= 1.5,
+        "after a seek to 1.5 s: picture {first}"
+    );
+    eprintln!("seek to 1.5 s gave a picture after {:?}", t0.elapsed());
+
+    // Pause: the same position gives no new picture.
+    let held = follow(&mut src, &pos, 0.4, |_| 1_500_000);
+    assert!(held.is_empty(), "a paused clip does not move: {held:?}");
+
+    // Loop: the position wraps from near the end to the start; the picture goes back.
+    let looped = follow(&mut src, &pos, 3.0, |t| {
+        if t < 0.3 {
+            1_800_000
+        } else {
+            100_000 + ((t - 0.3) * 1e6) as u64
+        }
+    });
+    let near_start = looped.iter().filter(|(_, c)| *c <= 16).count();
+    assert!(
+        near_start >= 2,
+        "the loop shows the start again: {looped:?}"
+    );
+
+    // The end: a position past the last picture keeps showing the last one.
+    let end = follow(&mut src, &pos, 4.0, |_| 5_000_000);
+    // The loop test already left the last picture showing: no new picture is the right answer.
+    let last = end.last().or(looped.last()).expect("the last picture").1;
+    assert!(last >= 47, "past the end shows the last picture: {last}");
+}
+
+#[test]
+fn the_sound_is_served_by_position_with_the_beep_where_the_picture_counts_one_second() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "c.mp4", 160, 90, 2) else {
+        return;
+    };
+    let clip = Clip::open(&p, None).unwrap();
+    let mut audio = clip.audio.expect("the clip has sound");
+    assert!((audio.duration_frames() as f64 / 48_000.0 - 2.0).abs() < 0.2);
+    assert!(audio.wait_ready(24_000, 5000));
+    // From the start: the 440 Hz tone, and silence before the first block is not a gap.
+    let mut buf = vec![0f32; 4800 * 2];
+    let n = audio.read(0, &mut buf);
+    assert_eq!(n, 4800, "a full read from a prefilled window");
+    // Walk through the first 1.5 s in 10 ms reads, finding the beep (880 Hz energy).
+    let mut onset = None;
+    let mut pos = 0u64;
+    let began = Instant::now();
+    while pos < 72_000 && began.elapsed() < Duration::from_secs(10) {
+        let mut b = vec![0f32; 480 * 2];
+        let got = audio.read(pos, &mut b);
+        if got < 480 {
+            std::thread::sleep(Duration::from_millis(5)); // the decoder is behind: a short read
+            continue;
+        }
+        let (mut s1, mut s2) = (0.0f32, 0.0f32);
+        let c = 2.0 * (2.0 * std::f32::consts::PI * 880.0 / 48_000.0).cos();
+        for f in b.chunks(2) {
+            let s = f[0] + c * s1 - s2;
+            s2 = s1;
+            s1 = s;
+        }
+        if onset.is_none() && (s1 * s1 + s2 * s2 - c * s1 * s2).sqrt() / 480.0 > 0.12 {
+            onset = Some(pos);
+        }
+        pos += 480;
+    }
+    let onset_s = onset.expect("the beep") as f64 / 48_000.0;
+    // The picture's counter reads 25 at 1.0 s: the same moment, within 40 ms.
+    assert!((onset_s - 1.0).abs() < 0.04, "the beep at {onset_s} s");
+
+    // A jump: reading from the far end restarts the decoder there and answers short until ready.
+    let mut b = vec![0f32; 480 * 2];
+    let first = audio.read(40_000, &mut b);
+    assert_eq!(first, 0, "a jump gives a short read first");
+    let mut got = 0;
+    for _ in 0..400 {
+        std::thread::sleep(Duration::from_millis(20));
+        got = audio.read(40_000, &mut b);
+        if got == 480 {
+            break;
+        }
+    }
+    assert_eq!(got, 480, "and then the sound from there");
+    assert!(b.iter().any(|v| v.abs() > 0.1), "the tone, not silence");
+    // Past the end: nothing, not a crash.
+    assert_eq!(audio.read(500_000, &mut b), 0);
+}
+
+#[test]
+fn the_timeline_plays_pauses_seeks_loops_and_stops_at_its_end_and_range() {
+    let mut t = ClipTimeline::new(2_000_000);
+    assert_eq!(t.position(0), 0);
+    t.play(1_000_000);
+    assert_eq!(t.position(1_500_000), 500_000);
+    t.pause(1_700_000);
+    assert_eq!(t.position(9_000_000), 700_000, "held while paused");
+    t.play(10_000_000);
+    assert_eq!(t.position(10_300_000), 1_000_000);
+    t.seek(10_300_000, 1_900_000);
+    assert_eq!(t.position(10_400_000), 2_000_000, "stops at the end");
+    assert!(t.ended(10_400_000) && !t.is_playing(10_400_000));
+    t.looping = true;
+    assert_eq!(
+        t.position(10_700_000),
+        300_000,
+        "wraps when looping: 1.9 s + 0.4 s - 2 s"
+    );
+    t.looping = false;
+    t.stop();
+    assert_eq!(t.position(11_000_000), 0);
+    // A range.
+    let mut r = ClipTimeline::new(10_000_000);
+    r.start_at = 2_000_000;
+    r.end_at = Some(4_000_000);
+    r.stop();
+    r.play(0);
+    assert_eq!(r.position(500_000), 2_500_000);
+    assert_eq!(r.position(3_000_000), 4_000_000, "stops at end_at");
+    r.looping = true;
+    assert_eq!(
+        r.position(3_000_000),
+        3_000_000,
+        "a looped range: 2 s + 3 s = 5 s into a 2 s window -> 3 s... "
+    );
+}
+
+#[test]
+fn a_1080p_clip_decodes_faster_than_it_plays_on_this_machine() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "d.mp4", 1920, 1080, 3) else {
+        return;
+    };
+    let parts = studio_video::clip::open_parts(&p).unwrap();
+    assert_eq!((parts.info.width, parts.info.height), (1920, 1080));
+    let mut v = parts.video.expect("pictures");
+    let t = Instant::now();
+    let mut n = 0;
+    while v.next().is_some() {
+        n += 1;
+    }
+    let rate = n as f64 / t.elapsed().as_secs_f64();
+    eprintln!(
+        "1080p decode: {n} pictures in {:?}: {rate:.0} fps (the clip plays at 25)",
+        t.elapsed()
+    );
+    assert!(n >= 70, "{n} pictures");
+    assert!(rate > 25.0, "decoding keeps real time: {rate:.1} fps");
+}
+
+#[test]
+fn clip_video_and_audio_stop_cleanly_when_dropped_mid_decode() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "e.mp4", 160, 90, 2) else {
+        return;
+    };
+    let began = Instant::now();
+    {
+        let c = Clip::open(&p, None).unwrap();
+        let _: (Option<ClipVideo>, Option<ClipAudio>) = (c.video, c.audio);
+    }
+    assert!(
+        began.elapsed() < Duration::from_secs(5),
+        "dropping does not wait for the whole clip"
+    );
+}

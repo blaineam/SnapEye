@@ -914,3 +914,360 @@ impl Drop for LiveH264Decoder {
         }
     }
 }
+
+// ---- clips: pictures and sound of a video file, for a cue ---------------------------------------
+
+/// What a clip is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipFacts {
+    pub duration_100ns: i64,
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+    pub has_video: bool,
+    pub has_audio: bool,
+    /// Degrees (0, 90, 180, 270) the picture is turned by metadata.
+    pub rotation: u16,
+}
+
+fn int64_variant(v: i64) -> windows::Win32::System::Com::StructuredStorage::PROPVARIANT {
+    // SAFETY: a zeroed PROPVARIANT is VT_EMPTY; setting the type and the 64-bit member makes it VT_I8.
+    unsafe {
+        let mut pv: windows::Win32::System::Com::StructuredStorage::PROPVARIANT =
+            std::mem::zeroed();
+        let inner = &mut *pv.Anonymous.Anonymous;
+        inner.vt = windows::Win32::System::Variant::VT_I8;
+        inner.Anonymous.hVal = v;
+        pv
+    }
+}
+
+fn open_reader(path: &Path, video: bool) -> Result<IMFSourceReader> {
+    // SAFETY: Media Foundation setup with checked results.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(be)?;
+        let mut attrs = None;
+        MFCreateAttributes(&mut attrs, 2).map_err(be)?;
+        if let Some(a) = &attrs {
+            let _ = a.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1);
+        }
+        let w = wide(path);
+        let reader = MFCreateSourceReaderFromURL(PCWSTR(w.as_ptr()), attrs.as_ref())
+            .map_err(|e| Error::Backend(format!("could not open {}: {e}", path.display())))?;
+        // Only the stream this reader is for.
+        let (keep, drop) = if video {
+            (FIRST_VIDEO, FIRST_AUDIO)
+        } else {
+            (FIRST_AUDIO, FIRST_VIDEO)
+        };
+        let _ = reader.SetStreamSelection(drop, false);
+        let _ = reader.SetStreamSelection(keep, true);
+        Ok(reader)
+    }
+}
+
+/// What a file is, without decoding it.
+pub fn clip_facts(path: &Path) -> Result<ClipFacts> {
+    let r = open_reader(path, true)?;
+    // SAFETY: attribute queries with checked results.
+    unsafe {
+        let mut f = ClipFacts {
+            duration_100ns: 0,
+            width: 0,
+            height: 0,
+            fps: 30.0,
+            has_video: false,
+            has_audio: false,
+            rotation: 0,
+        };
+        if let Ok(pv) = r.GetPresentationAttribute(
+            0xFFFF_FFFF,
+            &windows::Win32::Media::MediaFoundation::MF_PD_DURATION,
+        ) {
+            f.duration_100ns = pv.Anonymous.Anonymous.Anonymous.uhVal as i64;
+        }
+        if let Ok(t) = r.GetNativeMediaType(FIRST_VIDEO, 0) {
+            f.has_video = true;
+            let sz = t.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(0);
+            f.width = (sz >> 32) as u32;
+            f.height = sz as u32;
+            if let Ok(fr) = t.GetUINT64(&MF_MT_FRAME_RATE) {
+                let (n, d) = ((fr >> 32) as u32, fr as u32);
+                if n > 0 && d > 0 {
+                    f.fps = f64::from(n) / f64::from(d);
+                }
+            }
+            f.rotation = t
+                .GetUINT32(&windows::Win32::Media::MediaFoundation::MF_MT_VIDEO_ROTATION)
+                .map_or(0, |v| (v % 360) as u16);
+            if f.rotation == 90 || f.rotation == 270 {
+                std::mem::swap(&mut f.width, &mut f.height);
+            }
+        }
+        f.has_audio = r.GetNativeMediaType(FIRST_AUDIO, 0).is_ok();
+        Ok(f)
+    }
+}
+
+/// A decoded picture: width, height, BGRA bytes, time in 100 ns.
+pub type ClipPicture = (u32, u32, Vec<u8>, i64);
+
+/// Decodes a clip's pictures: seek in 100 ns units, next picture as top-down BGRA.
+pub struct ClipVideoReader {
+    reader: IMFSourceReader,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bottom_up: bool,
+    rotation: u16,
+}
+
+// SAFETY: one thread at a time, free-threaded Media Foundation objects.
+unsafe impl Send for ClipVideoReader {}
+
+impl ClipVideoReader {
+    pub fn open(path: &Path, rotation: u16) -> Result<Self> {
+        let reader = open_reader(path, true)?;
+        // SAFETY: media type negotiation with checked results.
+        unsafe {
+            let mt: IMFMediaType = MFCreateMediaType().map_err(be)?;
+            mt.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+                .map_err(be)?;
+            mt.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)
+                .map_err(be)?;
+            reader
+                .SetCurrentMediaType(FIRST_VIDEO, None, &mt)
+                .map_err(|e| Error::Backend(format!("no decodable video: {e}")))?;
+            let cur = reader.GetCurrentMediaType(FIRST_VIDEO).map_err(be)?;
+            let packed = cur.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(0);
+            let raw = cur.GetUINT32(&MF_MT_DEFAULT_STRIDE).unwrap_or(0) as i32;
+            let width = (packed >> 32) as u32;
+            Ok(ClipVideoReader {
+                reader,
+                width,
+                height: packed as u32,
+                stride: if raw == 0 {
+                    width as usize * 4
+                } else {
+                    raw.unsigned_abs() as usize
+                },
+                bottom_up: raw < 0,
+                rotation,
+            })
+        }
+    }
+
+    pub fn seek(&mut self, to_100ns: i64) -> Result<()> {
+        // SAFETY: a plain position request.
+        unsafe {
+            let pv = int64_variant(to_100ns.max(0));
+            self.reader
+                .SetCurrentPosition(&windows::core::GUID::zeroed(), &pv)
+                .map_err(be)
+        }
+    }
+
+    /// The next picture (BGRA, tightly packed) with its time, or `None` at the end. The picture is
+    /// turned by the clip's rotation metadata.
+    pub fn read_next(&mut self) -> Result<Option<ClipPicture>> {
+        loop {
+            let (mut flags, mut ts) = (0u32, 0i64);
+            let mut sample = None;
+            // SAFETY: valid out-parameters; the buffer is locked only while copying.
+            unsafe {
+                self.reader
+                    .ReadSample(
+                        FIRST_VIDEO,
+                        0,
+                        None,
+                        Some(&mut flags),
+                        Some(&mut ts),
+                        Some(&mut sample),
+                    )
+                    .map_err(be)?;
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    return Ok(None);
+                }
+                let Some(sample) = sample else { continue };
+                let buf = sample.ConvertToContiguousBuffer().map_err(be)?;
+                let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+                buf.Lock(&mut ptr, None, Some(&mut len)).map_err(be)?;
+                let data = std::slice::from_raw_parts(ptr, len as usize);
+                let (w, h) = (self.width as usize, self.height as usize);
+                let mut out = vec![0u8; w * h * 4];
+                for y in 0..h {
+                    let src_row = if self.bottom_up { h - 1 - y } else { y };
+                    let s = src_row * self.stride;
+                    if s + w * 4 <= data.len() {
+                        out[y * w * 4..(y + 1) * w * 4].copy_from_slice(&data[s..s + w * 4]);
+                    }
+                }
+                let _ = buf.Unlock();
+                for px in out.as_chunks_mut::<4>().0 {
+                    px[3] = 255;
+                }
+                return Ok(Some(rotate_bgra(
+                    out,
+                    self.width,
+                    self.height,
+                    self.rotation,
+                    ts,
+                )));
+            }
+        }
+    }
+}
+
+/// Turn a BGRA picture by 90, 180 or 270 degrees clockwise.
+fn rotate_bgra(px: Vec<u8>, w: u32, h: u32, deg: u16, ts: i64) -> (u32, u32, Vec<u8>, i64) {
+    let (wu, hu) = (w as usize, h as usize);
+    match deg {
+        90 | 270 => {
+            let mut out = vec![0u8; px.len()];
+            for y in 0..hu {
+                for x in 0..wu {
+                    let (nx, ny) = if deg == 90 {
+                        (hu - 1 - y, x)
+                    } else {
+                        (y, wu - 1 - x)
+                    };
+                    let (s, d) = ((y * wu + x) * 4, (ny * hu + nx) * 4);
+                    out[d..d + 4].copy_from_slice(&px[s..s + 4]);
+                }
+            }
+            (h, w, out, ts)
+        }
+        180 => {
+            let mut out = vec![0u8; px.len()];
+            for i in 0..wu * hu {
+                let d = (wu * hu - 1 - i) * 4;
+                out[d..d + 4].copy_from_slice(&px[i * 4..i * 4 + 4]);
+            }
+            (w, h, out, ts)
+        }
+        _ => (w, h, px, ts),
+    }
+}
+
+/// Decodes a clip's sound as 48 kHz stereo float.
+pub struct ClipAudioReader {
+    reader: IMFSourceReader,
+    rate: u32,
+    channels: u8,
+}
+
+// SAFETY: as above.
+unsafe impl Send for ClipAudioReader {}
+
+impl ClipAudioReader {
+    pub fn open(path: &Path) -> Result<Self> {
+        let reader = open_reader(path, false)?;
+        // SAFETY: media type negotiation with checked results.
+        unsafe {
+            let mt: IMFMediaType = MFCreateMediaType().map_err(be)?;
+            mt.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                .map_err(be)?;
+            mt.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float)
+                .map_err(be)?;
+            // Ask for what we want; the reader may not convert the rate or channels.
+            let _ = mt.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, 48_000);
+            let _ = mt.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2);
+            if reader.SetCurrentMediaType(FIRST_AUDIO, None, &mt).is_err() {
+                let plain: IMFMediaType = MFCreateMediaType().map_err(be)?;
+                plain
+                    .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                    .map_err(be)?;
+                plain
+                    .SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float)
+                    .map_err(be)?;
+                reader
+                    .SetCurrentMediaType(FIRST_AUDIO, None, &plain)
+                    .map_err(|e| Error::Backend(format!("no decodable sound: {e}")))?;
+            }
+            let cur = reader.GetCurrentMediaType(FIRST_AUDIO).map_err(be)?;
+            Ok(ClipAudioReader {
+                reader,
+                rate: cur
+                    .GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND)
+                    .unwrap_or(48_000),
+                channels: cur.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(2) as u8,
+            })
+        }
+    }
+
+    pub fn seek(&mut self, to_100ns: i64) -> Result<()> {
+        // SAFETY: a plain position request.
+        unsafe {
+            let pv = int64_variant(to_100ns.max(0));
+            self.reader
+                .SetCurrentPosition(&windows::core::GUID::zeroed(), &pv)
+                .map_err(be)
+        }
+    }
+
+    /// The next run of sound as 48 kHz stereo (resampled and mixed here if the reader gave
+    /// something else), with its time; `None` at the end.
+    pub fn read_next(&mut self) -> Result<Option<(Vec<f32>, i64)>> {
+        loop {
+            let (mut flags, mut ts) = (0u32, 0i64);
+            let mut sample = None;
+            // SAFETY: valid out-parameters; the buffer is locked only while copying.
+            unsafe {
+                self.reader
+                    .ReadSample(
+                        FIRST_AUDIO,
+                        0,
+                        None,
+                        Some(&mut flags),
+                        Some(&mut ts),
+                        Some(&mut sample),
+                    )
+                    .map_err(be)?;
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    return Ok(None);
+                }
+                let Some(sample) = sample else { continue };
+                let buf = sample.ConvertToContiguousBuffer().map_err(be)?;
+                let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+                buf.Lock(&mut ptr, None, Some(&mut len)).map_err(be)?;
+                let bytes = std::slice::from_raw_parts(ptr, len as usize);
+                let raw: Vec<f32> = bytes
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|b| f32::from_le_bytes(*b))
+                    .collect();
+                let _ = buf.Unlock();
+                return Ok(Some((to_stereo_48k(&raw, self.rate, self.channels), ts)));
+            }
+        }
+    }
+}
+
+/// Interleaved float at any rate and channel count as 48 kHz stereo (mono is doubled, more than
+/// two channels keep the first two; the rate is changed by linear interpolation).
+pub fn to_stereo_48k(raw: &[f32], rate: u32, channels: u8) -> Vec<f32> {
+    let ch = usize::from(channels.max(1));
+    let frames = raw.len() / ch;
+    let at = |i: usize, c: usize| raw[i * ch + c.min(ch - 1)];
+    if rate == 48_000 {
+        let mut out = Vec::with_capacity(frames * 2);
+        for i in 0..frames {
+            out.extend([at(i, 0), at(i, 1)]);
+        }
+        return out;
+    }
+    let n = (frames as u64 * 48_000 / u64::from(rate.max(1))) as usize;
+    let mut out = Vec::with_capacity(n * 2);
+    for k in 0..n {
+        let src = k as f64 * f64::from(rate) / 48_000.0;
+        let (i0, f) = (src.floor() as usize, (src - src.floor()) as f32);
+        let i1 = (i0 + 1).min(frames.saturating_sub(1));
+        let i0 = i0.min(frames.saturating_sub(1));
+        for c in 0..2 {
+            out.push(at(i0, c) + (at(i1, c) - at(i0, c)) * f);
+        }
+    }
+    out
+}

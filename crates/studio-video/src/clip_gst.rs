@@ -1,0 +1,330 @@
+//! Clips through GStreamer (macOS and Linux): the picture and the sound are decoded by two
+//! `gst-launch-1.0` processes (arm's length, like the file readers), each writing raw data to a
+//! pipe. A seek restarts the process and decodes forward to the target, so a far seek costs the
+//! time it takes to decode up to it (a bumper or a walk-in loop: instant; a long sermon: not).
+//!
+//! The picture is made a constant rate (`videorate`) at the clip's nominal rate, so a clip of
+//! variable frame rate plays at the right speed, and keeps its alpha channel (VP9 with alpha,
+//! ProRes 4444). Rotation metadata is not applied on this path.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdout, Command, Stdio};
+
+use studio_core::time::Micros;
+
+use crate::clip::{AudioDecoder, ClipInfo, ClipParts, VideoDecoder};
+use crate::frame::Frame;
+use crate::sources::SourceError;
+
+/// Parse the text `gst-discoverer-1.0` prints.
+pub fn parse_discoverer(text: &str) -> Option<(ClipInfo, (u32, u32))> {
+    let mut duration_us = None;
+    let (mut w, mut h) = (0u32, 0u32);
+    let mut fps = 0.0f64;
+    let mut fps_frac = (30u32, 1u32);
+    let (mut has_video, mut has_audio) = (false, false);
+    for line in text.lines() {
+        let l = line.trim();
+        if let Some(d) = l.strip_prefix("Duration:") {
+            // 0:00:01.021200000
+            let parts: Vec<&str> = d.trim().split(':').collect();
+            if let [h_, m, s] = parts.as_slice() {
+                let secs: f64 = s.parse().ok()?;
+                duration_us = Some(
+                    ((h_.parse::<f64>().ok()? * 3600.0 + m.parse::<f64>().ok()? * 60.0 + secs)
+                        * 1e6) as Micros,
+                );
+            }
+        } else if l.starts_with("video #") {
+            has_video = true;
+        } else if l.starts_with("audio #") {
+            has_audio = true;
+        } else if let Some(v) = l.strip_prefix("Width:") {
+            w = v.trim().parse().unwrap_or(w);
+        } else if let Some(v) = l.strip_prefix("Height:") {
+            h = v.trim().parse().unwrap_or(h);
+        } else if let Some(v) = l.strip_prefix("Frame rate:") {
+            if let Some((n, d)) = v.trim().split_once('/') {
+                if let (Ok(n), Ok(d)) = (n.parse::<u32>(), d.parse::<u32>()) {
+                    if n > 0 && d > 0 {
+                        fps = f64::from(n) / f64::from(d);
+                        fps_frac = (n, d);
+                    }
+                }
+            }
+        }
+    }
+    let info = ClipInfo {
+        duration_us: duration_us?,
+        width: w,
+        height: h,
+        fps: if fps > 0.0 { fps } else { 30.0 },
+        has_video,
+        has_audio,
+        rotation: 0,
+    };
+    Some((info, fps_frac))
+}
+
+/// What a file is, without decoding it.
+pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
+    if !crate::gstmedia::available() {
+        return Err(SourceError::Open("GStreamer is not installed".into()));
+    }
+    let uri = format!("file://{}", path.display());
+    let out = Command::new("gst-discoverer-1.0")
+        .arg(&uri)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| SourceError::Open(format!("could not run gst-discoverer-1.0: {e}")))?;
+    if !out.status.success() {
+        return Err(SourceError::Open(format!(
+            "{} could not be read: {}",
+            path.display(),
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .last()
+                .unwrap_or("")
+                .trim()
+        )));
+    }
+    parse_discoverer(&String::from_utf8_lossy(&out.stdout))
+        .ok_or_else(|| SourceError::Open(format!("{}: no duration found", path.display())))
+}
+
+/// The arguments of the pipeline that writes raw RGBA pictures at a constant rate.
+pub fn video_pipeline(path: &Path, fps: (u32, u32)) -> Vec<String> {
+    let mut a = vec![
+        "-q".to_string(),
+        "filesrc".into(),
+        format!("location=\"{}\"", path.display()),
+    ];
+    a.extend(
+        format!(
+            "! decodebin ! videoconvert ! videorate ! video/x-raw,format=RGBA,framerate={}/{} ! fdsink fd=1 sync=false",
+            fps.0, fps.1
+        )
+        .split_whitespace()
+        .map(String::from),
+    );
+    a
+}
+
+/// The arguments of the pipeline that writes 48 kHz stereo float sound.
+pub fn audio_pipeline(path: &Path) -> Vec<String> {
+    let mut a = vec![
+        "-q".to_string(),
+        "filesrc".into(),
+        format!("location=\"{}\"", path.display()),
+    ];
+    a.extend(
+        "! decodebin name=d d. ! queue ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate=48000,channels=2 ! fdsink fd=1 sync=false"
+            .split_whitespace()
+            .map(String::from),
+    );
+    a
+}
+
+struct Pipe {
+    child: Child,
+    out: ChildStdout,
+}
+
+impl Pipe {
+    fn spawn(args: &[String]) -> Option<Pipe> {
+        let mut child = Command::new("gst-launch-1.0")
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let out = child.stdout.take()?;
+        Some(Pipe { child, out })
+    }
+}
+
+impl Drop for Pipe {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+pub struct GstVideo {
+    path: PathBuf,
+    size: (u32, u32),
+    fps: (u32, u32),
+    pipe: Option<Pipe>,
+    /// The index of the next picture the pipe will give.
+    next_index: u64,
+    /// Pictures to throw away before the one wanted.
+    skip: u64,
+    buf: Vec<u8>,
+}
+
+impl GstVideo {
+    pub fn new(path: &Path, size: (u32, u32), fps: (u32, u32)) -> Self {
+        GstVideo {
+            path: path.to_path_buf(),
+            size,
+            fps,
+            pipe: None,
+            next_index: 0,
+            skip: 0,
+            buf: vec![0; size.0 as usize * size.1 as usize * 4],
+        }
+    }
+
+    fn rate(&self) -> f64 {
+        f64::from(self.fps.0) / f64::from(self.fps.1)
+    }
+}
+
+impl VideoDecoder for GstVideo {
+    fn seek(&mut self, to_us: Micros) {
+        let target = (to_us as f64 * self.rate() / 1e6).floor() as u64;
+        // Already there or just behind: keep reading. Otherwise start the pipe again.
+        match &self.pipe {
+            Some(_) if target >= self.next_index && target - self.next_index < 8 => {
+                self.skip = target - self.next_index;
+            }
+            _ => {
+                self.pipe = None;
+                self.next_index = 0;
+                self.skip = target;
+            }
+        }
+    }
+
+    fn next(&mut self) -> Option<Frame> {
+        if self.pipe.is_none() {
+            self.pipe = Some(Pipe::spawn(&video_pipeline(&self.path, self.fps))?);
+            self.next_index = 0;
+        }
+        let pipe = self.pipe.as_mut()?;
+        loop {
+            if pipe.out.read_exact(&mut self.buf).is_err() {
+                self.pipe = None;
+                return None;
+            }
+            let idx = self.next_index;
+            self.next_index += 1;
+            if self.skip > 0 {
+                self.skip -= 1;
+                continue;
+            }
+            let pts = (idx as f64 / self.rate() * 1e6) as Micros;
+            return Some(Frame::new(self.size.0, self.size.1, self.buf.clone(), pts));
+        }
+    }
+}
+
+pub struct GstAudio {
+    path: PathBuf,
+    pipe: Option<Pipe>,
+    next_frame: u64,
+    skip: u64,
+}
+
+impl GstAudio {
+    pub fn new(path: &Path) -> Self {
+        GstAudio {
+            path: path.to_path_buf(),
+            pipe: None,
+            next_frame: 0,
+            skip: 0,
+        }
+    }
+}
+
+impl AudioDecoder for GstAudio {
+    fn seek(&mut self, frame: u64) {
+        match &self.pipe {
+            Some(_) if frame >= self.next_frame && frame - self.next_frame < 48_000 => {
+                self.skip = frame - self.next_frame;
+            }
+            _ => {
+                self.pipe = None;
+                self.next_frame = 0;
+                self.skip = frame;
+            }
+        }
+    }
+
+    fn next(&mut self) -> Option<Vec<f32>> {
+        if self.pipe.is_none() {
+            self.pipe = Some(Pipe::spawn(&audio_pipeline(&self.path))?);
+            self.next_frame = 0;
+        }
+        let pipe = self.pipe.as_mut()?;
+        // 20 ms of stereo at a time.
+        let mut raw = vec![0u8; 960 * 2 * 4];
+        loop {
+            let mut got = 0;
+            while got < raw.len() {
+                match pipe.out.read(&mut raw[got..]) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => got += n,
+                }
+            }
+            if got < 8 {
+                self.pipe = None;
+                return None;
+            }
+            let frames = (got / 8) as u64;
+            let mut samples: Vec<f32> = raw[..frames as usize * 8]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect();
+            let start = self.next_frame;
+            self.next_frame += frames;
+            if self.skip > 0 {
+                let drop = self.skip.min(frames);
+                self.skip -= drop;
+                samples.drain(..drop as usize * 2);
+                if samples.is_empty() {
+                    continue;
+                }
+                let _ = start;
+            }
+            return Some(samples);
+        }
+    }
+}
+
+/// Open a file with GStreamer.
+pub fn open(path: &Path) -> Result<ClipParts, SourceError> {
+    let (info, fps) = probe(path)?;
+    let video = (info.has_video && info.width > 0).then(|| {
+        Box::new(GstVideo::new(path, (info.width, info.height), fps)) as Box<dyn VideoDecoder>
+    });
+    let audio = info
+        .has_audio
+        .then(|| Box::new(GstAudio::new(path)) as Box<dyn AudioDecoder>);
+    Ok(ClipParts { info, video, audio })
+}
+
+/// One picture of a clip (for the media pool), at most `max_w` wide.
+pub fn thumbnail(path: &Path, at_us: Micros, max_w: u32) -> Result<Frame, SourceError> {
+    let (info, fps) = probe(path)?;
+    if !info.has_video {
+        return Err(SourceError::Open("the clip has no picture".into()));
+    }
+    let mut v = GstVideo::new(path, (info.width, info.height), fps);
+    v.seek(at_us.min(info.duration_us.saturating_sub(1)));
+    let f = v
+        .next()
+        .ok_or_else(|| SourceError::Open("no picture at that time".into()))?;
+    Ok(if f.width > max_w {
+        let h = (f.height as f32 * max_w as f32 / f.width as f32)
+            .round()
+            .max(1.0) as u32;
+        f.scaled(max_w, h)
+    } else {
+        f
+    })
+}
