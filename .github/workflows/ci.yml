@@ -141,6 +141,30 @@ jobs:
             web-tests/out/${{ matrix.browser }}
           if-no-files-found: ignore
 
+  studio-ui:
+    # The Studio interface (crates/snapeye-app/ui/studio) in Chromium against a deterministic fake
+    # engine on a manual clock: switching, cues, scenes editor, mixer, auto-director, standby by
+    # voice, edit-list editor, stream and record, phone remote view, accessibility. The key screens
+    # are uploaded as the visual baselines.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run studio
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-ui-screens
+          path: web-tests/studio/shots
+          if-no-files-found: ignore
+
   web-remote:
     # docs/app/engine.js's "remote" engine, against the real snapeye-remote server (a fake controller).
     runs-on: ubuntu-latest
