@@ -202,3 +202,63 @@ fn build_input(
     }
     .map_err(audio)
 }
+
+/// A running microphone capture. Dropping it stops capture.
+pub struct Capture {
+    _stream: Stream,
+    pub sample_rate: u32,
+}
+
+/// Capture the default microphone as mono blocks (channels averaged) and hand each to `on_block`
+/// with the sample rate. For caption and voice-control tools that need no output.
+pub fn capture_mic(
+    mut on_block: impl FnMut(&[f32], u32) + Send + 'static,
+) -> Result<Capture, DeviceError> {
+    let host = cpal::default_host();
+    let dev = host
+        .default_input_device()
+        .ok_or(DeviceError::NoDevice("input"))?;
+    let cfg = dev.default_input_config().map_err(audio)?;
+    let (rate, ch, format) = (
+        cfg.sample_rate().0,
+        cfg.channels() as usize,
+        cfg.sample_format(),
+    );
+    let config: StreamConfig = cfg.into();
+    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
+    let mono = move |d: &[f32], f: &mut dyn FnMut(&[f32], u32)| {
+        let m: Vec<f32> = d
+            .chunks_exact(ch.max(1))
+            .map(|fr| fr.iter().sum::<f32>() / ch as f32)
+            .collect();
+        f(&m, rate);
+    };
+    let stream = match format {
+        SampleFormat::F32 => dev.build_input_stream(
+            &config,
+            move |d: &[f32], _: &cpal::InputCallbackInfo| mono(d, &mut on_block),
+            err,
+            None,
+        ),
+        SampleFormat::I16 => dev.build_input_stream(
+            &config,
+            move |d: &[i16], _: &cpal::InputCallbackInfo| {
+                let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
+                mono(&f, &mut on_block)
+            },
+            err,
+            None,
+        ),
+        other => {
+            return Err(audio(format!(
+                "the input device uses {other}, which is not supported yet"
+            )))
+        }
+    }
+    .map_err(audio)?;
+    stream.play().map_err(audio)?;
+    Ok(Capture {
+        _stream: stream,
+        sample_rate: rate,
+    })
+}

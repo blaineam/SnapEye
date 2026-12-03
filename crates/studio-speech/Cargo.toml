@@ -16,6 +16,15 @@ studio-auto = { path = "../studio-auto" }
 studio-captions = { path = "../studio-captions" }
 studio-audio-rt = { path = "../studio-audio-rt" }
 
+[features]
+# Microphone capture (WASAPI, CoreAudio, ALSA) for the live caption tool.
+device = ["studio-audio-rt/cpal"]
+
+[[bin]]
+name = "studio-caption-live"
+path = "src/bin/studio-caption-live.rs"
+required-features = ["device"]
+
 [dev-dependencies]
 studio-audio = { path = "../studio-audio" }
 
