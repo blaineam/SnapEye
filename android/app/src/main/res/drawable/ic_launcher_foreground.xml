@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- docs/assets/icon.svg: viewfinder, eye, iris and the red record pupil, on its 1024 grid. The art
+<!-- docs/assets/icon.svg: viewfinder, eye, iris and the teal glass lens, on its 1024 grid. The art
      spans about 57% of the width, inside Android's 61% safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -18,13 +18,23 @@
                 android:startColor="#FFFFFF" android:endColor="#E6ECFF" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#2A2876" android:pathData="M512,512m-136,0a136,136 0 1,1 272,0a136,136 0 1,1 -272,0" />
-    <path android:strokeColor="#5A55D6" android:strokeWidth="10" android:pathData="M512,512m-136,0a136,136 0 1,1 272,0a136,136 0 1,1 -272,0" />
-    <path android:pathData="M512,512m-68,0a68,68 0 1,1 136,0a68,68 0 1,1 -136,0">
+    <path android:pathData="M512,512m-140,0a140,140 0 1,1 280,0a140,140 0 1,1 -280,0">
         <aapt:attr name="android:fillColor">
-            <gradient android:centerX="483" android:centerY="486" android:gradientRadius="51" android:type="radial"
-                android:startColor="#FF7A84" android:endColor="#E3293F" />
+            <gradient android:centerX="512" android:centerY="512" android:gradientRadius="140" android:type="radial">
+                <item android:offset="0.55" android:color="#2A2876" />
+                <item android:offset="1" android:color="#4A45C4" />
+            </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#EBFFFFFF" android:pathData="M474,472m-24,0a24,24 0 1,1 48,0a24,24 0 1,1 -48,0" />
+    <path android:pathData="M512,512m-76,0a76,76 0 1,1 152,0a76,76 0 1,1 -152,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:centerX="497" android:centerY="489" android:gradientRadius="122" android:type="radial">
+                <item android:offset="0" android:color="#7EF3E4" />
+                <item android:offset="0.55" android:color="#1FB5B0" />
+                <item android:offset="1" android:color="#0B6F88" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#80FFFFFF" android:strokeWidth="6" android:pathData="M512,512m-76,0a76,76 0 1,1 152,0a76,76 0 1,1 -152,0" />
+    <path android:fillColor="#F2FFFFFF" android:pathData="M480,478m-24,0a24,24 0 1,1 48,0a24,24 0 1,1 -48,0" />
 </vector>
