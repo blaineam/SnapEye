@@ -18,6 +18,8 @@ class RemoteModelTest {
                 listOf(Control("record", if (recording) "Stop recording" else "Start recording", recording, false)))
         }
         override suspend fun press(id: String) { fail?.let { throw it }; pressed += id; recording = !recording }
+        override suspend fun offer(id: String) = "1x"
+        override suspend fun sendAnswer(id: String, code: String) = Unit
     }
     private val link = "http://192.168.1.20:7878/?t=abc"
 

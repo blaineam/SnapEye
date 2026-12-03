@@ -34,7 +34,11 @@ import androidx.core.content.ContextCompat
 import com.blainemiller.snapeye.camera.LinkPhase
 import com.blainemiller.snapeye.camera.PhoneCameraService
 import com.blainemiller.snapeye.camera.PhoneLink
+import com.blainemiller.snapeye.camera.Mailbox
 import com.blainemiller.snapeye.code.SnapCodeException
+import com.blainemiller.snapeye.remote.PairingLink
+import com.blainemiller.snapeye.remote.RemoteClient
+import com.blainemiller.snapeye.remote.RemoteException
 import kotlinx.coroutines.launch
 import org.webrtc.SurfaceViewRenderer
 
@@ -108,7 +112,14 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
 
     fun make(text: String) = scope.launch {
         error = null
-        try { code = l.answer(text) } catch (e: SnapCodeException) { error = e.message }
+        try {
+            val host = PairingLink.parse(text)
+            if (host?.session != null) {
+                // A link with a waiting connection: the answer goes back by itself, nothing to copy.
+                Mailbox.connect(host, RemoteClient(host.base, host.token)) { l.answer(it) }
+                code = null
+            } else code = l.answer(text)
+        } catch (e: SnapCodeException) { error = e.message } catch (e: RemoteException) { error = e.message }
     }
     if (scanning) scan({ t -> scanning = false; offer = t; make(t) }, { scanning = false })
 
