@@ -663,27 +663,6 @@ impl Captions {
     }
 }
 
-fn prepare_media(
-    v: &mut VideoEngine,
-    dir: &std::path::Path,
-) -> Result<studio_video::engine::PreparedRecording, PressError> {
-    let Some(factory) = studio_video::default_sinks(true) else {
-        let _ = std::fs::remove_dir(dir);
-        return Err(PressError::Refused(
-            "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
-        ));
-    };
-    // Media Foundation (Windows) must declare the sound's AAC stream before the first picture; the
-    // other writers mux it in at the end.
-    let audio = cfg!(windows).then_some(studio_video::record::AudioFormat {
-        rate: 48_000,
-        channels: 2,
-    });
-    // The slow part (the folder and every file) happens before the recording's clock starts.
-    v.prepare_recording(dir, factory, audio)
-        .map_err(|e| PressError::Refused(e.to_string()))
-}
-
 /// Put a clean-up on each microphone and a stereo one on the master bus; returns the surface that
 /// drives them (the check boxes of the page's panel).
 fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanRig {
@@ -1087,6 +1066,8 @@ pub struct Rig {
     /// What the page should say about the last thing that finished (a saved recording).
     note: String,
     recording_dir: Option<std::path::PathBuf>,
+    /// The folder of a recording whose files are still being opened.
+    pending: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
     editor: SharedEditor,
     /// The real-time audio engine, for recording the program mix and the inputs.
@@ -1148,15 +1129,51 @@ impl Rig {
             }
             return Ok(());
         }
+        // Starting: opening the files takes a moment, so it runs on a thread while the show goes
+        // on; the tick thread starts the clock when it is ready (see `poll_recording`).
+        if v.recording_phase() != studio_video::engine::RecordingPhase::Idle {
+            v.cancel_prepare();
+            self.pending = None;
+            self.note = "Recording cancelled".into();
+            return Ok(());
+        }
         let dir = (self.recordings)().map_err(refuse)?;
         std::fs::create_dir_all(&dir)
             .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
-        let prepared = prepare_media(v, &dir)?;
-        // Time zero, taken once and given to the pictures and the sound alike.
+        let Some(factory) = studio_video::default_sinks(true) else {
+            let _ = std::fs::remove_dir(&dir);
+            return Err(refuse(
+                "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
+            ));
+        };
+        // Media Foundation (Windows) must declare the sound's AAC stream before the first
+        // picture; the other writers mux it in at the end.
+        let audio = cfg!(windows).then_some(studio_video::record::AudioFormat {
+            rate: 48_000,
+            channels: 2,
+        });
+        v.begin_prepare(&dir, factory, audio)
+            .map_err(|e| refuse(e.to_string()))?;
+        self.pending = Some(dir);
+        Ok(())
+    }
+
+    /// Called on every tick: when the files of a starting recording are open, take time zero once
+    /// and give it to the pictures and the sound alike.
+    fn poll_recording(&mut self) {
+        let Some(v) = &mut self.video else { return };
+        if self.pending.is_none()
+            || v.recording_phase() != studio_video::engine::RecordingPhase::Ready
+        {
+            return;
+        }
+        let dir = self.pending.take().expect("a pending recording");
         let origin_instant = Instant::now();
         let origin = self.clock.elapsed().as_micros() as u64;
-        v.begin_recording(prepared, origin)
-            .map_err(|e| PressError::Refused(e.to_string()))?;
+        if let Err(e) = v.commit_recording(origin) {
+            self.note = format!("Recording could not start: {e}");
+            return;
+        }
         // Sound: the program mix always, and the input of any source that has one of its own (a
         // paired phone); cameras with their own microphone feed theirs the same way.
         if let (Some(a), Some(ra)) = (&self.audio, v.audio_sinks()) {
@@ -1174,7 +1191,6 @@ impl Rig {
             *e = EditorPart::default();
         }
         self.recording_dir = Some(dir);
-        Ok(())
     }
 
     /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
@@ -1329,6 +1345,11 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
+        s.items.push(serde_json::json!({"kind": "recording", "id": "recording", "phase": match g.video.as_ref().map(|v| v.recording_phase()) {
+            Some(studio_video::engine::RecordingPhase::Preparing) | Some(studio_video::engine::RecordingPhase::Ready) => "preparing",
+            Some(studio_video::engine::RecordingPhase::Recording) => "recording",
+            _ => "idle",
+        }}));
         let editing = g
             .editor
             .lock()
@@ -1630,6 +1651,7 @@ fn start(config: &HostConfig) -> Running {
         captions: Captions::default(),
         note: String::new(),
         recording_dir: None,
+        pending: None,
         editor: editor.clone(),
         audio: None,
         clock: phone_start,
@@ -1795,6 +1817,7 @@ fn start(config: &HostConfig) -> Running {
                             (f.width, f.height, f.rgba)
                         });
                     }
+                    g.poll_recording();
                     g.captions.now = now;
                     g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
                         content_playing: false,
@@ -2213,6 +2236,25 @@ mod tests {
         eprintln!("preview test: engine stopped");
     }
 
+    /// Wait until the recording that was just started is running (its files take a moment to open).
+    fn wait_recording(s: &StudioState) -> Duration {
+        let t = Instant::now();
+        for _ in 0..1500 {
+            let r = handle(s, &json!({"op": "state"}));
+            let phase = r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "recording")
+                .map(|i| i["phase"].clone());
+            if phase == Some(json!("recording")) {
+                return t.elapsed();
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the recording never started");
+    }
+
     /// Power of `x` at `hz` (Goertzel).
     fn goertzel(x: &[f32], hz: f32, rate: f32) -> f32 {
         let w = 2.0 * std::f32::consts::PI * hz / rate;
@@ -2279,8 +2321,12 @@ mod tests {
             }
         });
         std::thread::sleep(Duration::from_millis(300));
+        // The engine prewarms the encoder probe on a thread when it starts; wait for it, as the
+        // few seconds between opening Studio and pressing Record do for a person.
+        let _ = studio_video::default_sinks(true);
+        let press = Instant::now();
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
-        let t0 = Instant::now(); // time zero was taken just before this, after the files were made
+        let pressed = press.elapsed();
         if r["ok"] == false {
             stop.store(true, Ordering::SeqCst);
             let _ = feeder.join();
@@ -2288,6 +2334,14 @@ mod tests {
             eprintln!("skipped: {}", r["error"]);
             return;
         }
+        // The press returns at once; the clock starts when the files are open.
+        assert!(
+            pressed < Duration::from_millis(250),
+            "the Record press should return at once, took {pressed:?}"
+        );
+        let started = wait_recording(&s);
+        eprintln!("record: press returned in {pressed:?}, recording running {started:?} later");
+        let t0 = Instant::now(); // time zero was taken a moment before this, by the tick thread
         std::thread::sleep(Duration::from_millis(2000));
         // The recording's clock starts once the files exist, so it is the time between the presses.
         let wall = t0.elapsed().as_secs_f32();
@@ -2503,6 +2557,7 @@ mod tests {
             eprintln!("skipped: {}", r["error"]);
             return;
         }
+        wait_recording(&s);
         std::thread::sleep(Duration::from_millis(700));
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
         assert_eq!(r["ok"], true, "{r}");
@@ -2544,6 +2599,7 @@ mod tests {
             eprintln!("skipped: {}", r["error"]);
             return;
         }
+        wait_recording(&s);
         std::thread::sleep(Duration::from_millis(1500));
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
         assert_eq!(r["ok"], true, "{r}");

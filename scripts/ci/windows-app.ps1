@@ -453,7 +453,10 @@ if ($up) {
         # Record from Studio writes real files: every camera, the program, the edit list and manifest
         Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
         $r1 = Studio '{"op":"press","id":"record"}'
-        Check ($r1.ok -and $r1.state.live) 'Record from Studio starts' "record gave $($r1 | ConvertTo-Json -Compress -Depth 6)"
+        # Starting opens every file first ("Starting…"), then the clock starts: wait for it
+        $recSeen = $null
+        for ($try = 0; $try -lt 60 -and -not ($recSeen -and $recSeen.state.live); $try++) { Start-Sleep -Milliseconds 500; $recSeen = Studio '{"op":"state"}' }
+        Check ($r1.ok -and $recSeen -and $recSeen.state.live) 'Record from Studio starts' "record gave $($r1 | ConvertTo-Json -Compress -Depth 6); state live: $($recSeen.state.live)"
         Start-Sleep -Seconds 3
         $r2 = Studio '{"op":"press","id":"record"}'
         Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave status [$($r2.state.status)] error [$($r2.error)] $($r2 | ConvertTo-Json -Compress -Depth 6)"

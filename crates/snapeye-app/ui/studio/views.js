@@ -570,9 +570,9 @@ function vcamCard(s) {
 views.stream = {
   render(s) {
     const r = s.recording, st = s.stream, b = s.backup;
-    return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}"><i></i>${r.on ? "Recording" : "Not recording"}</span></h2><div class="stack">
+    return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
-      <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : "Record"}</button>
+      <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
       ${r.on ? `<div class="small">Also saving: ${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</div>` : ""}</div></div>
     <div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">

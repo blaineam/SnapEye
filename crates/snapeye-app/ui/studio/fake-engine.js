@@ -212,6 +212,8 @@ export function createFakeEngine(opts = {}) {
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
   s.phone = opts.phone ? { state: "idle", offerCode: "", error: "", canDecode: true, pictureAgeMs: null } : null;
+  let recStartAt = 0;
+  const startRecording = () => { s.recording = { on: true, phase: "recording", startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; };
   let followSlides = [];
   const editUndo = [], editRedo = [];
   const editSnap = () => JSON.stringify({ e: s.edit.events, t: s.edit.titles, d: s.edit.duration, r: s.edit.removed });
@@ -243,6 +245,7 @@ export function createFakeEngine(opts = {}) {
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
       if (s.edit.rerender?.state === "running") { const R = s.edit.rerender, el = now - R.startedAt; R.fraction = Math.min(1, el / 3000); if (el >= 3000) { if (s.edit.failNext) { s.edit.failNext = false; s.edit.rerender = { state: "failed", fraction: 0, path: null, error: "The program file could not be written" }; } else { s.edit.rerender = { state: "done", fraction: 1, path: "Recordings/program-edited.mp4", error: null, upToDate: true }; s.edit.rendered = true; } } }
       if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
+      if (s.recording.phase === "preparing" && now >= recStartAt) startRecording();
       if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
       { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
@@ -386,7 +389,9 @@ export function createFakeEngine(opts = {}) {
         case "standby_phrases": Object.assign(s.standby.phrases, arg.phrases || {}); if (arg.attention != null) s.standby.attention = arg.attention; if (arg.enabled != null) s.standby.enabled = arg.enabled; break;
         case "record": {
           if (s.recording.on) { s.recording.on = false; s.backup.on = false; s.edit.rendered = false; s.edit.version++; note("Recording saved: program, every camera, and the edit list"); }
-          else { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; }
+          else if (s.recording.phase === "preparing") { s.recording.phase = "idle"; note("Recording cancelled"); }
+          else if (opts.slowStart) { s.recording.phase = "preparing"; recStartAt = now + 800; }
+          else startRecording();
           break;
         }
         case "stream_key": s.stream.keySet = !!arg; break;

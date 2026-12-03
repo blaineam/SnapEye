@@ -58,7 +58,7 @@ export function toSnapshot(sv, ctx = {}) {
     mixer: { channels, master },
     director: { on: !!pv.auto?.on, pace: opts.pace?.value ?? 50, speaking: {}, holdMs: 0, holdTotal: 15000, lastShot: 0, lastReason: pv.auto?.on ? "Auto-director is on" : "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
-    recording: { on: !!sv.live, startedAt: ctx.recStart ?? now, isos: [] },
+    recording: { on: !!sv.live, phase: items.find((i) => i.kind === "recording")?.phase ?? (sv.live ? "recording" : "idle"), startedAt: ctx.recStart ?? now, isos: [] },
     backup: { on: false, bytes: 0, path: "" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
     edit: (() => { const e = items.find((i) => i.kind === "edit"); return { duration: 1000, events: [], titles: [], rendered: false, version: 1, exported: null, ...(e ?? {}) }; })(),

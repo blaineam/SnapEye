@@ -88,7 +88,7 @@ function renderChrome(s) {
     s.captions.enabled ? `<span class="pill info" data-testid="cc-pill"><i></i>CC${s.captions.hidden ? " hidden" : ""}</span>` : "",
     s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
   ].join("");
-  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" data-act="record" aria-pressed="${rec}">${rec ? "Stop recording" : "Record"}</button>` +
+  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : s.recording.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` +
     `<button class="btn ${live ? "danger" : "primary"}" data-act="stream">${live ? "End stream" : "Go live"}</button>`;
   $("#foot").innerHTML = `Keys: <kbd>Enter</kbd> take · <kbd>C</kbd> cut · <kbd>1</kbd>–<kbd>9</kbd> preview · <kbd>Space</kbd> next cue · <kbd>B</kbd> back · <kbd>Shift+S</kbd> standby · <kbd>?</kbd> all shortcuts`;
 }

@@ -1294,6 +1294,31 @@ if (want("phone-camera")) {
   await ph.context().close();
 }
 
+// ---- recording starts without freezing the page: "Starting…", then Recording; a second press cancels
+if (want("record-start")) {
+  const page = await open("&slowstart=1");
+  await tab(page, "Record & stream");
+  await tid(page, "record").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "preparing");
+  check((await tid(page, "record").textContent()).includes("Starting"), "while the files open the button says Starting…", await tid(page, "record").textContent());
+  check((await tid(page, "rec-state").textContent()).includes("Starting"), "and the card says Starting…", "state pill");
+  check((await tid(page, "rec-top").textContent()).includes("Starting"), "and so does the button at the top", "top button");
+  check((await state(page)).recording.on === false, "nothing is recording yet", "on too early");
+  await advance(page, 1000);
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.on === true);
+  check((await tid(page, "record").textContent()).includes("Stop recording"), "when it is ready it records and offers Stop", "recording");
+  await tid(page, "record").click();
+  await page.waitForFunction(() => !window.studioTest.engine.state().recording.on);
+  // a second press while starting cancels it
+  await tid(page, "record").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "preparing");
+  await tid(page, "record").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "idle");
+  await advance(page, 2000);
+  check((await state(page)).recording.on === false, "pressing again while starting cancels it", "not cancelled");
+  await page.context().close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });
