@@ -7,6 +7,16 @@
 use crate::ImportError;
 use std::io::{Cursor, Read};
 
+/// Entry names that must never be trusted as paths. The importer never writes archive entries to
+/// disk (entries are only looked up by name in memory, and `extract()` is not used), but a hostile
+/// name is still refused so it cannot reach any later code that might.
+pub fn name_is_safe(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains('\0')
+        && !name.split(['/', '\\']).any(|c| c == "..")
+        && !(name.len() > 1 && name.as_bytes()[1] == b':')
+}
+
 pub struct Entry {
     pub name: String,
     pub data: Vec<u8>,
@@ -50,7 +60,16 @@ fn read_with_crate(bytes: &[u8]) -> Result<Vec<Entry>, ImportError> {
         if f.is_dir() {
             continue;
         }
-        let name = f.name().to_owned();
+        let Ok(name) = f.name().map(|n| n.into_owned()) else {
+            continue;
+        };
+        // Symlink entries (Unix mode S_IFLNK) carry a link target, not file data: never imported.
+        if f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
+            continue;
+        }
+        if !name_is_safe(&name) {
+            continue;
+        }
         if f.size() > MAX_ENTRY {
             continue;
         }
@@ -96,6 +115,10 @@ fn scan_local_headers(b: &[u8]) -> Vec<Entry> {
         ) else {
             break;
         };
+        // Encrypted entries (traditional or AES, method 99) are never read.
+        if flags & 1 != 0 || method == 99 {
+            break;
+        }
         let name_start = pos + 30;
         let Some(name_b) = b.get(name_start..name_start + nlen as usize) else {
             break;
@@ -138,7 +161,7 @@ fn scan_local_headers(b: &[u8]) -> Vec<Entry> {
             }
             _ => break,
         };
-        if !name.ends_with('/') {
+        if !name.ends_with('/') && name_is_safe(&name) {
             total += data.len() as u64;
             if total > MAX_TOTAL {
                 break;
@@ -207,6 +230,54 @@ mod tests {
         assert_eq!(e.len(), 2);
         assert_eq!(e[1].name, "s.pro");
         assert_eq!(e[1].data, b"xyz");
+    }
+
+    #[test]
+    fn malicious_names_symlinks_and_encryption_are_refused() {
+        use std::io::Write;
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut w = zip::ZipWriter::new(&mut buf);
+            let o = zip::write::SimpleFileOptions::default();
+            w.start_file("../../evil.pro", o).unwrap();
+            w.write_all(b"x").unwrap();
+            w.start_file("/abs/ok.png", o).unwrap();
+            w.write_all(b"ok").unwrap();
+            w.start_file("C:\\win.png", o).unwrap();
+            w.write_all(b"x").unwrap();
+            w.add_symlink("link.png", "/etc/passwd", o).unwrap();
+            w.start_file("good.pro", o).unwrap();
+            w.write_all(b"g").unwrap();
+            w.finish().unwrap();
+        }
+        let e = read_zip(&buf.into_inner()).unwrap();
+        let names: Vec<&str> = e.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["/abs/ok.png", "good.pro"]);
+
+        // An entry flagged as encrypted (as an AES entry would be) is an error, not garbage data.
+        let mut z = make_zip(&[("a.pro", b"hello")], false);
+        for i in 0..z.len().saturating_sub(4) {
+            if &z[i..i + 4] == b"PK\x03\x04" {
+                z[i + 6] |= 1;
+            }
+            if &z[i..i + 4] == b"PK\x01\x02" {
+                z[i + 8] |= 1;
+            }
+        }
+        let r = read_zip(&z);
+        assert!(r.is_err() || r.unwrap().iter().all(|e| e.data != b"hello"));
+
+        // A header that declares a gigantic size on tiny data neither allocates it nor panics.
+        let mut z = make_zip(&[("a.pro", b"hello")], false);
+        for i in 0..z.len().saturating_sub(4) {
+            if &z[i..i + 4] == b"PK\x03\x04" {
+                z[i + 22..i + 26].copy_from_slice(&[0xff; 4]);
+            }
+            if &z[i..i + 4] == b"PK\x01\x02" {
+                z[i + 24..i + 28].copy_from_slice(&[0xff; 4]);
+            }
+        }
+        let _ = read_zip(&z);
     }
 
     #[test]
