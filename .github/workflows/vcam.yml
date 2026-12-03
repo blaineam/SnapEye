@@ -2,19 +2,8 @@ name: Virtual camera and microphone
 # The Studio virtual camera and microphone: the frame ring and its pixel work on every OS, then each
 # OS's own camera API reading the camera back (V4L2 on Linux, Media Foundation on Windows), the
 # virtual microphone round trip, and install/uninstall leaving nothing behind. Its own workflow so
-# its runs are not cancelled by the many pushes to main that cancel the shared CI workflow.
+# its runs are not cancelled by other workflows. Started by hand as part of a CI wave (design/CI-WAVES.md).
 on:
-  push:
-    branches: [main, vcam-ci]
-    paths:
-      - "crates/studio-vcam/**"
-      - "crates/studio-vcam-mf/**"
-      - "crates/studio-vcam-ffi/**"
-      - "apple/macOS/CameraExtension/**"
-      - "scripts/ci/vcam-*"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/vcam.yml"
   workflow_dispatch:
 
 permissions:
