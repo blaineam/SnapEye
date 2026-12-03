@@ -1062,3 +1062,158 @@ fn area_scatter_and_3d_charts_import_to_their_drawings() {
         .count();
     assert_eq!(dots, 2);
 }
+
+// ---- SmartArt from its data model --------------------------------------------------------------------------
+
+fn smartart_deck(layout_id: &str, nodes: &[(&str, &str, &str)]) -> Deck {
+    // nodes: (id, parent id or "doc", text)
+    let mut pts = String::from(r#"<dgm:pt modelId="doc" type="doc"/>"#);
+    let mut cxns = String::new();
+    let mut orders: std::collections::HashMap<String, u32> = Default::default();
+    for (i, (id, parent, text)) in nodes.iter().enumerate() {
+        pts.push_str(&format!(r#"<dgm:pt modelId="{id}"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></dgm:t></dgm:pt>"#));
+        let o = orders.entry(parent.to_string()).or_default();
+        cxns.push_str(&format!(
+            r#"<dgm:cxn modelId="c{i}" srcId="{parent}" destId="{id}" srcOrd="{o}" destOrd="0"/>"#
+        ));
+        *o += 1;
+    }
+    // presentation points and transitions that must be ignored
+    pts.push_str(r#"<dgm:pt modelId="p1" type="pres"/>"#);
+    let data = format!(
+        r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst>{pts}</dgm:ptLst><dgm:cxnLst>{cxns}<dgm:cxn modelId="x" type="presOf" srcId="a" destId="p1"/></dgm:cxnLst></dgm:dataModel>"#
+    );
+    let layout = format!(
+        r#"<dgm:layoutDef xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" uniqueId="{layout_id}"/>"#
+    );
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/diagram",
+        "",
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData" Target="../diagrams/data1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramLayout" Target="../diagrams/layout1.xml"/></Relationships>"#;
+    deck_with_parts(
+        &slide,
+        rels,
+        &[
+            ("ppt/diagrams/data1.xml", &data),
+            ("ppt/diagrams/layout1.xml", &layout),
+        ],
+    )
+}
+
+fn boxes_with_text(d: &Deck) -> Vec<(String, Rect)> {
+    shapes(d)
+        .iter()
+        .filter_map(|s| s.text.as_ref().map(|t| (t.paragraphs[0].text(), s.rect)))
+        .collect()
+}
+
+const ABC: &[(&str, &str, &str)] = &[
+    ("a", "doc", "Plan"),
+    ("b", "doc", "Do"),
+    ("c", "doc", "Check"),
+];
+
+#[test]
+fn smartart_process_cycle_list_matrix_and_hierarchy_are_drawn_from_the_data() {
+    let base = "urn:microsoft.com/office/officeart/2005/8/layout/";
+    // process: a row, left to right, with arrows between
+    let d = smartart_deck(&format!("{base}process1"), ABC);
+    let b = boxes_with_text(&d);
+    assert_eq!(
+        b.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+        ["Plan", "Do", "Check"]
+    );
+    assert!(b[0].1.x < b[1].1.x && b[1].1.x < b[2].1.x && (b[0].1.y - b[2].1.y).abs() < 1e-4);
+    assert_eq!(
+        shapes(&d)
+            .iter()
+            .filter(|s| matches!(s.kind, ShapeKind::Quad(_)))
+            .count(),
+        2,
+        "two arrows"
+    );
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Approximated && r.detail.contains("SmartArt")));
+    assert!(d.warnings.is_empty());
+    // vertical list: stacked top to bottom
+    let b = boxes_with_text(&smartart_deck(&format!("{base}vList2"), ABC));
+    assert!(b[0].1.y < b[1].1.y && b[1].1.y < b[2].1.y);
+    // cycle: nodes around a circle (the first at the top), joined by lines
+    let d = smartart_deck(&format!("{base}cycle2"), ABC);
+    let b = boxes_with_text(&d);
+    let top = b.iter().map(|x| x.1.y).fold(f32::MAX, f32::min);
+    assert!(
+        (b[0].1.y - top).abs() < 1e-4,
+        "the first node is at twelve o'clock"
+    );
+    assert!(b[1].1.x > b[0].1.x && b[2].1.x < b[0].1.x, "clockwise");
+    assert_eq!(
+        shapes(&d)
+            .iter()
+            .filter(|s| matches!(s.kind, ShapeKind::Line | ShapeKind::LineUp))
+            .count(),
+        3
+    );
+    // matrix: 2 x 2
+    let four: Vec<(&str, &str, &str)> = vec![
+        ("a", "doc", "A"),
+        ("b", "doc", "B"),
+        ("c", "doc", "C"),
+        ("d", "doc", "D"),
+    ];
+    let b = boxes_with_text(&smartart_deck(&format!("{base}matrix1"), &four));
+    assert!(
+        (b[0].1.y - b[1].1.y).abs() < 1e-4
+            && b[2].1.y > b[0].1.y
+            && (b[2].1.x - b[0].1.x).abs() < 1e-4
+    );
+    // block list: a grid
+    let b = boxes_with_text(&smartart_deck(&format!("{base}default"), &four));
+    assert_eq!(b.len(), 4);
+    // hierarchy: children below their parent, the parent centred over them
+    let tree: Vec<(&str, &str, &str)> = vec![
+        ("r", "doc", "Boss"),
+        ("x", "r", "Left"),
+        ("y", "r", "Right"),
+    ];
+    let d = smartart_deck(&format!("{base}hierarchy1"), &tree);
+    let b = boxes_with_text(&d);
+    let find = |t: &str| b.iter().find(|x| x.0 == t).unwrap().1;
+    assert!(find("Left").y > find("Boss").y && (find("Left").y - find("Right").y).abs() < 1e-4);
+    let mid =
+        (find("Left").x + find("Left").w / 2.0 + find("Right").x + find("Right").w / 2.0) / 2.0;
+    assert!(
+        (find("Boss").x + find("Boss").w / 2.0 - mid).abs() < 1e-3,
+        "the parent is centred over its children"
+    );
+    assert!(
+        shapes(&d)
+            .iter()
+            .filter(|s| matches!(s.kind, ShapeKind::Line | ShapeKind::LineUp))
+            .count()
+            >= 2
+    );
+}
+
+#[test]
+fn smartart_layouts_we_do_not_draw_are_reported_for_flattening() {
+    let d = smartart_deck(
+        "urn:microsoft.com/office/officeart/2008/layout/SomethingStrange",
+        ABC,
+    );
+    assert!(shapes(&d).is_empty());
+    assert!(
+        d.warnings
+            .iter()
+            .any(|w| w.contains("SomethingStrange") && w.contains("flattened")),
+        "{:?}",
+        d.warnings
+    );
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Dropped && r.detail.contains("SmartArt")));
+}

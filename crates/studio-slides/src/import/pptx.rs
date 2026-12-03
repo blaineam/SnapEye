@@ -797,6 +797,53 @@ fn parse_graphic_frame<R: Read + Seek>(
             }
         }
     }
+    if uri.contains("diagram") {
+        // no saved drawing: draw the diagram's own data in the layout family its definition names
+        let part = |kind: &str| {
+            ctx.rels
+                .values()
+                .find(|(t, _)| t == kind)
+                .map(|(_, p)| p.clone())
+        };
+        let layout_id = part("diagramLayout")
+            .and_then(|p| ctx.pkg.text(&p))
+            .and_then(|x| {
+                Document::parse(&x)
+                    .ok()
+                    .and_then(|d| d.root_element().attribute("uniqueId").map(str::to_owned))
+            })
+            .unwrap_or_default();
+        let data = part("diagramData")
+            .and_then(|p| ctx.pkg.text(&p))
+            .and_then(|x| super::smartart::parse_data(&x));
+        match (super::smartart::family_of(&layout_id), data) {
+            (Some(family), Some(nodes)) => {
+                let rect = rect_of(map.apply(xf), ctx.slide_w, ctx.slide_h);
+                let palette: Vec<Color> = (1..=6)
+                    .filter_map(|i| ctx.theme.colors.get(&format!("accent{i}")).copied())
+                    .collect();
+                let palette = if palette.is_empty() {
+                    crate::chart::PALETTE.to_vec()
+                } else {
+                    palette
+                };
+                elements.extend(super::smartart::draw(
+                    family,
+                    &nodes,
+                    rect,
+                    ctx.slide_w / ctx.slide_h,
+                    &palette,
+                ));
+                ctx.warnings.push(format!("approx: slide {slide_no}: SmartArt ({family:?} layout) is redrawn from its text and structure; PowerPoint's exact spacing, shapes and colours are not carried"));
+                return;
+            }
+            (None, Some(_)) => {
+                ctx.warnings.push(format!("slide {slide_no}: SmartArt layout \"{layout_id}\" is not drawn by the editable import (use the flattened import for this slide)"));
+                return;
+            }
+            _ => {}
+        }
+    }
     let what = if uri.ends_with("/table") {
         "table"
     } else if uri.contains("chart") {
