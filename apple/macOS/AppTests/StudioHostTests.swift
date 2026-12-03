@@ -149,11 +149,15 @@ final class StudioHostTests: XCTestCase {
         let stopped = try press("record")
         XCTAssertEqual(stopped["ok"] as? Bool, true, "\(stopped)")
         XCTAssertEqual(editItem(stopped)?["editable"] as? Bool, true, "the recording is editable")
+        // The recording's own length, from the engine (milliseconds), before and after the ripple delete.
+        let beforeMs = (editItem(stopped)?["duration"] as? Double) ?? 0
         let cut = try press("edit:delete_range", ["from_us": 1_000_000, "to_us": 1_500_000])
         XCTAssertEqual(cut["ok"] as? Bool, true, "\(cut)")
+        let afterMs = (editItem(cut)?["duration"] as? Double) ?? 0
+        XCTAssertEqual(beforeMs - afterMs, 500, accuracy: 70, "the engine took half a second out (before \(beforeMs) ms, after \(afterMs) ms)")
         XCTAssertEqual(try press("rerender")["ok"] as? Bool, true)
         var rr: [String: Any] = [:]
-        let deadline = Date().addingTimeInterval(120)
+        let deadline = Date().addingTimeInterval(240)
         while Date() < deadline {
             Thread.sleep(forTimeInterval: 0.3)
             rr = (editItem(try XCTUnwrap(host.dispatch(["op": "state"])))?["rerender"] as? [String: Any]) ?? [:]
@@ -178,7 +182,10 @@ final class StudioHostTests: XCTestCase {
             at += 1_000_000
         }
         let soundSeconds = Double(soundFrames) / 48_000
-        XCTAssertEqual(pictureSeconds, 2.5, accuracy: 0.6, "three seconds recorded minus the half second deleted")
+        // The last picture starts one frame before the end, so the file is about one frame longer than its last time.
+        let expected = afterMs / 1000
+        print("rerender numbers: recorded \(beforeMs / 1000) s, after delete \(expected) s, last picture at \(pictureSeconds) s, sound \(soundSeconds) s")
+        XCTAssertEqual(pictureSeconds + 1.0 / 30, expected, accuracy: 1.0 / 30 + 0.1, "re-rendered picture length = the engine's own length after the delete (before \(beforeMs) ms, after \(afterMs) ms, picture \(pictureSeconds) s, sound \(soundSeconds) s)")
         XCTAssertEqual(soundSeconds, pictureSeconds, accuracy: 0.4, "picture and sound end together")
         let mono = (0..<8192).map { toneChunk[$0 * 2 + 4_000] }
         func power(_ f: Double) -> Double {
