@@ -21,7 +21,7 @@ class CameraBubbleTest {
     }
 
     private val owner = object : LifecycleOwner {
-        val reg = LifecycleRegistry(this).also { it.currentState = Lifecycle.State.STARTED }
+        val reg = LifecycleRegistry.createUnsafe(this).also { it.currentState = Lifecycle.State.STARTED }
         override val lifecycle: Lifecycle get() = reg
     }
 
