@@ -36,6 +36,7 @@ pub trait Controller: Send + Sync + 'static {
 
 /// A running remote. Dropping it stops the server.
 pub struct Remote {
+    signalling: Arc<Signalling>,
     server: Arc<tiny_http::Server>,
     thread: Option<JoinHandle<()>>,
     port: u16,
@@ -60,12 +61,15 @@ impl Remote {
             .unwrap_or(addr.port());
         let server = Arc::new(server);
         let (s, token) = (server.clone(), token.to_owned());
+        let signalling = Arc::new(Signalling::default());
+        let sig = signalling.clone();
         let thread = std::thread::spawn(move || {
             for request in s.incoming_requests() {
-                handle(request, &token, controller.as_ref());
+                handle(request, &token, controller.as_ref(), &sig);
             }
         });
         Ok(Self {
+            signalling,
             server,
             thread: Some(thread),
             port,
@@ -74,6 +78,11 @@ impl Remote {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    /// The mailbox phones use to hand their WebRTC answer back (see [`Signalling`]).
+    pub fn signalling(&self) -> Arc<Signalling> {
+        self.signalling.clone()
     }
 }
 
@@ -116,6 +125,175 @@ pub fn qr_svg(text: &str) -> Option<String> {
             .quiet_zone(true)
             .build(),
     )
+}
+
+const MAX_SIGNAL_BODY: u64 = 40_000;
+const MAX_CODE: usize = 32_000;
+const MAX_SESSIONS: usize = 8;
+const SESSION_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+
+struct SignalSession {
+    offer: String,
+    answer: Option<String>,
+    created: std::time::Instant,
+}
+
+/// A mailbox for connecting a phone or another browser to Studio without typing a code by hand.
+///
+/// The computer posts its WebRTC offer (the same short code `docs/app/phone.js` makes) and gets
+/// an id; the phone opens the page, fetches the offer by id, and posts its answer code back; the
+/// computer collects it. Nothing is stored beyond ten minutes, at most eight sessions at once,
+/// and only valid-looking codes are accepted. Every request needs the remote's token like the
+/// rest of the server, and changes need the `X-SnapEye` header.
+///
+/// HTTP: `POST /api/signal/offer {"offer":code}` gives `{"id":..}`; `GET /api/signal/offer/<id>`
+/// gives `{"offer":code}`; `POST /api/signal/answer/<id> {"answer":code}`;
+/// `GET /api/signal/answer/<id>` gives `{"answer":null|code}`; `DELETE /api/signal/<id>`.
+#[derive(Default)]
+pub struct Signalling {
+    sessions: std::sync::Mutex<std::collections::HashMap<String, SignalSession>>,
+}
+
+/// Why the mailbox said no; maps to an HTTP status.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SignalError {
+    BadCode,
+    Full,
+    NotFound,
+    AlreadyAnswered,
+}
+
+/// Codes are `0` or `1` followed by URL-safe base64, as phone.js writes them.
+pub fn valid_code(code: &str) -> bool {
+    code.len() > 1
+        && code.len() <= MAX_CODE
+        && code.starts_with(['0', '1'])
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+impl Signalling {
+    fn sweep(map: &mut std::collections::HashMap<String, SignalSession>) {
+        map.retain(|_, s| s.created.elapsed() < SESSION_TTL);
+    }
+
+    pub fn post_offer(&self, offer: &str) -> Result<String, SignalError> {
+        if !valid_code(offer) {
+            return Err(SignalError::BadCode);
+        }
+        let mut m = self.sessions.lock().unwrap();
+        Self::sweep(&mut m);
+        if m.len() >= MAX_SESSIONS {
+            return Err(SignalError::Full);
+        }
+        let id = new_token()[..12].to_owned();
+        m.insert(
+            id.clone(),
+            SignalSession {
+                offer: offer.to_owned(),
+                answer: None,
+                created: std::time::Instant::now(),
+            },
+        );
+        Ok(id)
+    }
+
+    pub fn offer(&self, id: &str) -> Result<String, SignalError> {
+        let mut m = self.sessions.lock().unwrap();
+        Self::sweep(&mut m);
+        m.get(id)
+            .map(|s| s.offer.clone())
+            .ok_or(SignalError::NotFound)
+    }
+
+    pub fn post_answer(&self, id: &str, answer: &str) -> Result<(), SignalError> {
+        if !valid_code(answer) {
+            return Err(SignalError::BadCode);
+        }
+        let mut m = self.sessions.lock().unwrap();
+        Self::sweep(&mut m);
+        let s = m.get_mut(id).ok_or(SignalError::NotFound)?;
+        if s.answer.is_some() {
+            return Err(SignalError::AlreadyAnswered);
+        }
+        s.answer = Some(answer.to_owned());
+        Ok(())
+    }
+
+    /// The answer if it has arrived (it stays until the session is closed).
+    pub fn answer(&self, id: &str) -> Result<Option<String>, SignalError> {
+        let mut m = self.sessions.lock().unwrap();
+        Self::sweep(&mut m);
+        m.get(id)
+            .map(|s| s.answer.clone())
+            .ok_or(SignalError::NotFound)
+    }
+
+    pub fn close(&self, id: &str) {
+        self.sessions.lock().unwrap().remove(id);
+    }
+}
+
+fn signal_route(
+    sig: &Signalling,
+    method: &Method,
+    rest: &str,
+    body: &str,
+) -> Response<std::io::Cursor<Vec<u8>>> {
+    let field = |name: &str| {
+        serde_json::from_str::<Value>(body)
+            .ok()
+            .and_then(|v| v.get(name).and_then(Value::as_str).map(str::to_owned))
+    };
+    let err = |e: SignalError| match e {
+        SignalError::BadCode => json_response(
+            400,
+            &json!({"ok": false, "error": "that is not a SnapEye code"}),
+        ),
+        SignalError::Full => json_response(
+            429,
+            &json!({"ok": false, "error": "too many connections waiting"}),
+        ),
+        SignalError::NotFound => json_response(
+            404,
+            &json!({"ok": false, "error": "no such connection (it may have expired)"}),
+        ),
+        SignalError::AlreadyAnswered => {
+            json_response(409, &json!({"ok": false, "error": "already answered"}))
+        }
+    };
+    match (method, rest.split_once('/').unwrap_or((rest, ""))) {
+        (Method::Post, ("offer", "")) => match field("offer") {
+            None => json_response(
+                400,
+                &json!({"ok": false, "error": "expected {\"offer\": \"...\"}"}),
+            ),
+            Some(o) => sig
+                .post_offer(&o)
+                .map_or_else(err, |id| json_response(200, &json!({"ok": true, "id": id}))),
+        },
+        (Method::Get, ("offer", id)) => sig
+            .offer(id)
+            .map_or_else(err, |o| json_response(200, &json!({"offer": o}))),
+        (Method::Post, ("answer", id)) => match field("answer") {
+            None => json_response(
+                400,
+                &json!({"ok": false, "error": "expected {\"answer\": \"...\"}"}),
+            ),
+            Some(a) => sig
+                .post_answer(id, &a)
+                .map_or_else(err, |()| json_response(200, &json!({"ok": true}))),
+        },
+        (Method::Get, ("answer", id)) => sig
+            .answer(id)
+            .map_or_else(err, |a| json_response(200, &json!({"answer": a}))),
+        (Method::Delete, (id, "")) => {
+            sig.close(id);
+            json_response(200, &json!({"ok": true}))
+        }
+        _ => text(404, "not found"),
+    }
 }
 
 fn header(name: &str, value: &str) -> Header {
@@ -167,17 +345,30 @@ fn json_response(code: u16, v: &Value) -> Response<std::io::Cursor<Vec<u8>>> {
         .with_header(header("Cache-Control", "no-store"))
 }
 
-fn handle(mut req: Request, token: &str, controller: &dyn Controller) {
+fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling: &Signalling) {
     let url = req.url().to_owned();
     let path = url.split('?').next().unwrap_or("/").to_owned();
     let method = req.method().clone();
 
     // A link carrying the token: remember it in a cookie and show the clean address.
-    if method == Method::Get && path == "/" {
+    if method == Method::Get && !path.starts_with("/api/") {
         if let Some(t) = query_token(&url) {
             if constant_eq(&t, token) {
+                // Back to the same page with the token removed (other parameters, such as the
+                // id of a phone connection, are kept).
+                let rest: Vec<&str> = url
+                    .split_once('?')
+                    .map_or("", |x| x.1)
+                    .split('&')
+                    .filter(|kv| !kv.starts_with("t="))
+                    .collect();
+                let loc = if rest.is_empty() {
+                    path.clone()
+                } else {
+                    format!("{path}?{}", rest.join("&"))
+                };
                 let r = Response::empty(StatusCode(303))
-                    .with_header(header("Location", "/"))
+                    .with_header(header("Location", &loc))
                     .with_header(header(
                         "Set-Cookie",
                         &format!(
@@ -225,6 +416,18 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller) {
                     Ok(()) => json_response(200, &json!({"ok": true})),
                     Err(e) => json_response(422, &json!({"ok": false, "error": e})),
                 },
+            }
+        }
+        (m, p) if p.starts_with("/api/signal/") => {
+            let marked = req.headers().iter().any(|h| h.field.equiv("X-SnapEye"));
+            // Reads are safe from other websites (the cookie is SameSite=Strict and the response
+            // is not readable cross-origin); anything that changes state needs the header.
+            if *m != Method::Get && !marked {
+                text(403, "missing header")
+            } else {
+                let mut body = String::new();
+                let _ = req.as_reader().take(MAX_SIGNAL_BODY).read_to_string(&mut body);
+                signal_route(signalling, m, &p["/api/signal/".len()..], &body)
             }
         }
         _ => text(404, "not found"),
@@ -366,6 +569,158 @@ mod tests {
             400
         );
         assert_eq!(fake.0.lock().unwrap().len(), 1);
+    }
+
+    fn api(
+        port: u16,
+        method: &str,
+        path: &str,
+        cookie: &str,
+        marked: bool,
+        body: &str,
+    ) -> (u16, Value) {
+        let m = if marked { "X-SnapEye: 1\r\n" } else { "" };
+        let req = format!(
+            "{method} {path} HTTP/1.1\r\nHost: x\r\nCookie: {COOKIE}={cookie}\r\n{m}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let (code, _, b) = http(port, &req);
+        (code, serde_json::from_str(&b).unwrap_or(Value::Null))
+    }
+
+    #[test]
+    fn the_phone_hands_its_answer_back_through_the_mailbox() {
+        let (r, _, t) = start();
+        let p = r.port();
+        let (c, v) = api(
+            p,
+            "POST",
+            "/api/signal/offer",
+            &t,
+            true,
+            r#"{"offer":"1AbC-_9"}"#,
+        );
+        assert_eq!(c, 200);
+        let id = v["id"].as_str().unwrap().to_owned();
+        let (_, v) = api(p, "GET", &format!("/api/signal/offer/{id}"), &t, false, "");
+        assert_eq!(v["offer"], "1AbC-_9");
+        let (_, v) = api(p, "GET", &format!("/api/signal/answer/{id}"), &t, false, "");
+        assert_eq!(v["answer"], Value::Null);
+        let (c, _) = api(
+            p,
+            "POST",
+            &format!("/api/signal/answer/{id}"),
+            &t,
+            true,
+            r#"{"answer":"0xyz"}"#,
+        );
+        assert_eq!(c, 200);
+        // The in-process side sees it without HTTP.
+        assert_eq!(r.signalling().answer(&id).unwrap().as_deref(), Some("0xyz"));
+        let (_, v) = api(p, "GET", &format!("/api/signal/answer/{id}"), &t, false, "");
+        assert_eq!(v["answer"], "0xyz");
+        // A second answer does not overwrite the first.
+        let (c, _) = api(
+            p,
+            "POST",
+            &format!("/api/signal/answer/{id}"),
+            &t,
+            true,
+            r#"{"answer":"0evil"}"#,
+        );
+        assert_eq!(c, 409);
+        assert_eq!(
+            api(p, "DELETE", &format!("/api/signal/{id}"), &t, true, "").0,
+            200
+        );
+        assert_eq!(
+            api(p, "GET", &format!("/api/signal/offer/{id}"), &t, false, "").0,
+            404
+        );
+    }
+
+    #[test]
+    fn the_mailbox_needs_the_token_the_header_and_a_valid_code() {
+        let (r, _, t) = start();
+        let p = r.port();
+        assert_eq!(
+            api(
+                p,
+                "POST",
+                "/api/signal/offer",
+                "wrong",
+                true,
+                r#"{"offer":"1ab"}"#
+            )
+            .0,
+            401
+        );
+        assert_eq!(
+            api(p, "GET", "/api/signal/offer/x", "wrong", false, "").0,
+            401
+        );
+        assert_eq!(
+            api(
+                p,
+                "POST",
+                "/api/signal/offer",
+                &t,
+                false,
+                r#"{"offer":"1ab"}"#
+            )
+            .0,
+            403
+        );
+        for bad in [
+            r#"{"offer":"<script>"}"#,
+            r#"{"offer":"2abc"}"#,
+            r#"{"offer":""}"#,
+            r#"{"offer":5}"#,
+            "nonsense",
+        ] {
+            assert_eq!(
+                api(p, "POST", "/api/signal/offer", &t, true, bad).0,
+                400,
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            api(p, "GET", "/api/signal/offer/nope", &t, false, "").0,
+            404
+        );
+        assert_eq!(
+            api(
+                p,
+                "POST",
+                "/api/signal/answer/nope",
+                &t,
+                true,
+                r#"{"answer":"1ab"}"#
+            )
+            .0,
+            404
+        );
+    }
+
+    #[test]
+    fn the_mailbox_is_bounded() {
+        let s = Signalling::default();
+        for _ in 0..MAX_SESSIONS {
+            s.post_offer("1abc").unwrap();
+        }
+        assert_eq!(s.post_offer("1abc"), Err(SignalError::Full));
+        assert!(!valid_code(&format!("1{}", "a".repeat(MAX_CODE))));
+        assert!(valid_code("0Ab-_9"));
+    }
+
+    #[test]
+    fn the_link_token_works_on_other_pages_and_keeps_other_parameters() {
+        let (r, _, token) = start();
+        let (code, head, _) = http(r.port(), &get(&format!("/phone?t={token}&s=abc123"), None));
+        assert_eq!(code, 303);
+        assert!(head.contains("Location: /phone?s=abc123"), "{head}");
+        assert!(!head.contains("Location: /phone?s=abc123&t"));
+        assert_eq!(http(r.port(), &get("/phone?t=nope&s=1", None)).0, 401);
     }
 
     #[test]

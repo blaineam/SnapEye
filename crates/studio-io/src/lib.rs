@@ -8,6 +8,7 @@ pub mod amf;
 pub mod avc;
 pub mod flv;
 pub mod ndi;
+pub mod phone_code;
 pub mod rtmp;
 #[doc(hidden)]
 pub mod rtmp_server;
