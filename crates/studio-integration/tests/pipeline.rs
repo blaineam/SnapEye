@@ -132,3 +132,53 @@ fn an_operator_press_over_the_wire_overrides_the_director_on_screen() {
         "the director held off although person 1 is speaking"
     );
 }
+
+/// The whole chain the app is meant to have: a microphone's samples go through the real audio
+/// engine, its meter feeds the autopilot at the *live* time (ahead of the program by the delay),
+/// the director cuts, and the compositor shows the speaker's camera.
+#[test]
+fn a_microphone_through_the_audio_engine_cuts_the_picture() {
+    use studio_audio::mixer::{Bus, Channel};
+    use studio_audio_rt::engine::Engine as Audio;
+    let Some(mut r) = rig() else { return };
+    let mut audio = Audio::new(
+        48_000,
+        vec![
+            Channel::new("m1", "Host", "program"),
+            Channel::new("m2", "Guest", "program"),
+        ],
+        vec![Bus::new("program", "Program")],
+        "program",
+    );
+    let delay = secs(6);
+    r.pilot.set_auto(true);
+    let tone: Vec<f32> = (0..1600).map(|i| 0.3 * (i as f32 * 0.2).sin()).collect();
+    let quiet = vec![0.0f32; 1600];
+    let mut t: Micros = 0;
+    let mut seen_cam1_at = None;
+    while t <= secs(14) {
+        // 33 ms of audio per frame; the host speaks, the guest is silent.
+        audio.process(&[("m1", &tone), ("m2", &quiet)], 1600);
+        for m in ["m1", "m2"] {
+            let db = audio
+                .mixer()
+                .channel_levels(m)
+                .map_or(-100.0, |l| l.peak_db);
+            r.pilot.mic_level(t + delay, m, db);
+        }
+        let px = centre(&mut r, t);
+        if seen_cam1_at.is_none() && near(px, [200, 30, 30, 255]) {
+            seen_cam1_at = Some(t);
+        }
+        t += ms(33);
+    }
+    let at = seen_cam1_at.expect("the picture never reached the speaker's camera");
+    assert!(
+        at <= secs(8),
+        "camera 1 came up at {at} us, later than the minimum shot plus the pace allow"
+    );
+    assert!(
+        near(centre(&mut r, t), [200, 30, 30, 255]),
+        "and it stays there while they speak"
+    );
+}
