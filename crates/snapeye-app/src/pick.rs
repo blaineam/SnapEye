@@ -96,7 +96,7 @@ fn windows_dialog(
         let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let owns = init.is_ok();
         let result = (|| -> Result<Vec<String>, String> {
-            if init.is_err() && init != RPC_E_CHANGED_MODE.into() {
+            if init.is_err() && init != RPC_E_CHANGED_MODE {
                 return Err(format!("The file window could not open: {init:?}"));
             }
             let dialog: IFileOpenDialog =
@@ -161,7 +161,7 @@ fn linux_dialog(
         filter.add_pattern(&format!("*.{e}"));
         filter.add_pattern(&format!("*.{}", e.to_uppercase()));
     }
-    dialog.add_filter(&filter);
+    dialog.add_filter(filter);
     let answer = dialog.run();
     let out = if answer == gtk::ResponseType::Accept {
         dialog
