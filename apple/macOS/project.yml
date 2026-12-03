@@ -16,6 +16,10 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "10099"
     ENABLE_HARDENED_RUNTIME: YES
+    # The Mac app is Apple silicon only (Intel dropped); the Rust Studio library is built for arm64 only.
+    ARCHS: arm64
+    EXCLUDED_ARCHS: x86_64
+    ONLY_ACTIVE_ARCH: NO
     DEVELOPMENT_TEAM: ""
 targets:
   SnapEye:
@@ -23,8 +27,6 @@ targets:
     platform: macOS
     sources:
       - App
-      # The Studio page, shared with the Windows and Linux app, bundled as the "studio" folder.
-      - { path: ../../crates/snapeye-app/ui/studio, type: folder, buildPhase: resources }
     preBuildScripts:
       - name: Build the Studio engine host (Rust)
         basedOnDependencyAnalysis: false

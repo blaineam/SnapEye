@@ -53,16 +53,34 @@ final class StudioHost: @unchecked Sendable {
     }
     func vcamStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_vcam_stop(handle) }
 
-    /// Audio output devices; a virtual cable (BlackHole, Loopback) appears here once installed.
-    static func micDevices() -> [String] {
-        guard let p = snapeye_studio_mic_devices() else { return [] }
-        defer { snapeye_studio_string_free(p) }
-        return (try? JSONDecoder().decode([String].self, from: Data(String(cString: p).utf8))) ?? []
+    /// Run a CoreAudio call off the calling thread and give up after `seconds`: when the audio daemon is slow or
+    /// stuck the call can block for minutes, and the app must stay responsive (the answer is then the fallback).
+    private static func withinTime<T>(_ seconds: Double, fallback: T, _ work: @escaping @Sendable () -> T) -> T {
+        let box = ResultBox<T>()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async { box.set(work()); done.signal() }
+        return done.wait(timeout: .now() + seconds) == .success ? (box.get() ?? fallback) : fallback
+    }
+    private final class ResultBox<T>: @unchecked Sendable {
+        private var v: T?; private let l = NSLock()
+        func set(_ x: T) { l.lock(); v = x; l.unlock() }
+        func get() -> T? { l.lock(); defer { l.unlock() }; return v }
+    }
+
+    /// Audio output devices; a virtual cable (BlackHole, Loopback) appears here once installed. Empty if the audio
+    /// system does not answer within a few seconds.
+    static func micDevices(timeout: Double = 4) -> [String] {
+        withinTime(timeout, fallback: []) {
+            guard let p = snapeye_studio_mic_devices() else { return [] }
+            defer { snapeye_studio_string_free(p) }
+            return (try? JSONDecoder().decode([String].self, from: Data(String(cString: p).utf8))) ?? []
+        }
     }
     /// Play the program sound into the named output device (the virtual microphone other apps listen to).
-    @discardableResult func micStart(device: String) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        return snapeye_studio_mic_start(handle, device) != 0
+    @discardableResult func micStart(device: String, timeout: Double = 4) -> Bool {
+        let h = SendableHandle(handle)
+        return Self.withinTime(timeout, fallback: false) { snapeye_studio_mic_start(h.p, device) != 0 }
     }
+    private struct SendableHandle: @unchecked Sendable { let p: OpaquePointer?; init(_ p: OpaquePointer?) { self.p = p } }
     func micStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_mic_stop(handle) }
 }

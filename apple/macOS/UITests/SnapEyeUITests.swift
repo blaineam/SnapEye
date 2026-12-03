@@ -34,19 +34,20 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["presentation-summary"].exists)
     }
 
-    /// Studio mode: the shared page in a web view, answered by the native engine host. The launch is separate
+    /// Studio mode: the native SwiftUI Studio (SnapEyeKit.StudioView) over the engine host. The launch is separate
     /// (`--studio`), so this test relaunches the app.
-    func testStudioWindowShowsThePageFromTheNativeEngine() throws {
+    func testStudioWindowIsNativeAndTheEngineAnswers() throws {
         app.terminate()
         let studio = XCUIApplication()
         studio.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
         studio.launch()
         XCTAssertTrue(studio.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
-        let web = studio.webViews.firstMatch
-        XCTAssertTrue(web.waitForExistence(timeout: 20))
-        // The page's own heading, then something only the engine can have supplied (the starter project's program scene).
-        XCTAssertTrue(studio.staticTexts["SnapEye Studio"].waitForExistence(timeout: 20))
-        XCTAssertFalse(studio.staticTexts["The Studio engine doesn't have this yet"].exists)
+        XCTAssertEqual(studio.webViews.count, 0, "Studio is native, never a web view")
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-vcam-toggle"].waitForExistence(timeout: 20), "Mac output controls")
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-mic-toggle"].exists)
+        // Something only the engine can have supplied: the starter project's scenes, with the shared view's ids.
+        let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-'")).firstMatch
+        XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene button from the engine's state")
     }
 
     func testTwoCapturesNeverOverwrite() throws {

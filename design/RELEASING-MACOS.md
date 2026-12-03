@@ -92,3 +92,24 @@ Follow Blip's and Glint's scripts for the keychain profile names and the cask up
 - Real-hardware pass on a Mac with a camera and an external display (HDR is captured as its SDR
   rendition: ScreenCaptureKit tone-maps for an SDR configuration).
 - Icon: generated from the brand masters (`design/BRAND.md`) by `apple/macOS/scripts/make-icons.sh` (Mac shape, shadow margin, 16 to 1024; menu bar template images at 1x and 2x). `AssetCatalogTests` checks every slot.
+
+## Build flavours: what each build can do
+
+The Mac App Store build is sandboxed with library validation: it cannot load code the app did not ship, and
+nothing downloaded or installed by the user is allowed to run as a native library. The notarised download
+(Developer ID, hardened runtime, no sandbox) can. The app reports its flavour (`BuildFlavour.current`, from the
+sandbox container in the process environment) and the Studio window hides or explains what is missing
+(`studio-flavour-note`).
+
+| Feature | Download (DMG, Homebrew) | Mac App Store |
+|---|---|---|
+| Quick mode capture, recording, webcam, phone camera and remote | yes | yes |
+| Studio (switcher, mixer, clean-up, slides, presentation windows, AirPlay picker) | yes | yes |
+| Autopilot speech | Apple on-device speech, or the downloadable Vosk engine | Apple on-device speech only (`SFSpeechRecognizer`, `requiresOnDeviceRecognition`, words fed to the autopilot) |
+| NDI send and receive (NDI runtime installed by the user) | yes | no: the runtime library cannot be loaded |
+| User-installed VST3 and Audio Unit plug-ins | yes | no: third-party code cannot be loaded; the built-in effects and clean-up work |
+| Virtual camera (camera extension) | yes (Developer ID signing, user approval in System Settings) | needs the system-extension entitlement and Apple's approval: owner item, not assumed |
+| Virtual microphone (BlackHole, Loopback or another virtual audio cable the user installs) | yes | the app only plays to an output device, which the sandbox allows; the cable itself is the user's install |
+
+Gate rows say which flavour a row covers; "tested" for NDI, user plug-ins and the downloaded engine means the
+download build only.
