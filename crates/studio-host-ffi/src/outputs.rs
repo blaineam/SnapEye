@@ -1,7 +1,7 @@
 //! Outputs the macOS host drives itself from the engine's hooks: the virtual camera's picture ring (read by the
 //! camera extension) and the program sound played into a virtual audio cable (BlackHole, Loopback, ...).
 
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::Instant;
 
 use studio_host::Frame;
@@ -84,7 +84,11 @@ impl Outs {
     /// Names of the audio output devices (a virtual cable shows up here once installed).
     pub fn mic_devices() -> Vec<String> {
         #[cfg(target_os = "macos")]
-        return studio_vcam::cable_out::output_device_names();
+        return within(
+            AUDIO_PATIENCE,
+            Vec::new(),
+            studio_vcam::cable_out::output_device_names,
+        );
         #[cfg(not(target_os = "macos"))]
         Vec::new()
     }
@@ -92,7 +96,12 @@ impl Outs {
     pub fn mic_start(&self, device: &str) -> Result<(), String> {
         #[cfg(target_os = "macos")]
         {
-            let c = studio_vcam::cable_out::CableOut::start(device)?;
+            let name = device.to_string();
+            let c = within(
+                AUDIO_PATIENCE,
+                Err("The audio system did not answer".to_string()),
+                move || studio_vcam::cable_out::CableOut::start(&name),
+            )?;
             *self.cable.lock().map_err(|e| e.to_string())? = Some(c);
             Ok(())
         }
@@ -114,5 +123,43 @@ impl Outs {
 impl Default for Outs {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// How long a CoreAudio call may take before the host gives up. When the audio daemon is stuck the calls can block
+/// for minutes; the app must not freeze with them.
+pub const AUDIO_PATIENCE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Run `work` on its own thread and wait at most `patience`; `fallback` when it does not finish (the thread is left
+/// to finish on its own).
+pub fn within<T: Send + 'static>(
+    patience: std::time::Duration,
+    fallback: T,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(work());
+    });
+    rx.recv_timeout(patience).unwrap_or(fallback)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stuck_call_gives_up_and_a_quick_one_answers() {
+        let t = std::time::Instant::now();
+        let slow = within(std::time::Duration::from_millis(100), "fallback", || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            "slow"
+        });
+        assert_eq!(slow, "fallback");
+        assert!(t.elapsed() < std::time::Duration::from_secs(2));
+        assert_eq!(
+            within(std::time::Duration::from_secs(2), "fallback", || "quick"),
+            "quick"
+        );
     }
 }

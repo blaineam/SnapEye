@@ -240,6 +240,41 @@ pub unsafe extern "C" fn snapeye_studio_mic_stop(h: *mut StudioHost) {
     }
 }
 
+/// Push a camera picture (RGBA, top row first, `width * height * 4` bytes) into the source `source_id`. Returns 1 when
+/// accepted, 0 when the source is unknown, the engine is not running or the length is wrong, -1 for bad arguments.
+/// Register the source first with the `source_add` press.
+///
+/// # Safety
+/// `h` is a live host; `source_id` is NUL-terminated; `rgba` has `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_source_frame(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    rgba: *const u8,
+    len: usize,
+) -> i32 {
+    if h.is_null() || source_id.is_null() || rgba.is_null() || width == 0 || height == 0 {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, id, px) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(source_id),
+            std::slice::from_raw_parts(rgba, len),
+        )
+    };
+    let Ok(id) = id.to_str() else { return -1 };
+    let frame = studio_host::Frame {
+        width,
+        height,
+        rgba: px.to_vec(),
+    };
+    i32::from(host.0.set_source_frame(id, &frame) == Some(true))
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -367,6 +402,40 @@ mod tests {
         unsafe {
             assert_eq!(snapeye_studio_mic_start(h, name.as_ptr()), 0);
             snapeye_studio_mic_stop(h);
+            snapeye_studio_free(h);
+        }
+    }
+
+    #[test]
+    fn a_pushed_camera_frame_is_accepted_only_for_a_registered_source() {
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let id = CString::new("phone1").unwrap();
+        let px = vec![200u8; 64 * 36 * 4];
+        // SAFETY: h is live; id is NUL-terminated; px has 64*36*4 bytes.
+        unsafe {
+            assert_eq!(
+                snapeye_studio_source_frame(h, id.as_ptr(), 64, 36, px.as_ptr(), px.len()),
+                0,
+                "unknown source"
+            );
+            let added = call(
+                h,
+                r#"{"op":"press","id":"source_add","arg":{"id":"phone1","name":"Phone","kind":"external"}}"#,
+            );
+            assert_eq!(added["ok"], true, "{added}");
+            assert_eq!(
+                snapeye_studio_source_frame(h, id.as_ptr(), 64, 36, px.as_ptr(), px.len()),
+                1
+            );
+            assert_eq!(
+                snapeye_studio_source_frame(h, id.as_ptr(), 64, 36, px.as_ptr(), 10),
+                0,
+                "wrong length"
+            );
+            assert_eq!(
+                snapeye_studio_source_frame(h, std::ptr::null(), 64, 36, px.as_ptr(), px.len()),
+                -1
+            );
             snapeye_studio_free(h);
         }
     }

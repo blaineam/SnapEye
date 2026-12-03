@@ -25,6 +25,9 @@ void snapeye_studio_vcam_stop(SnapEyeStudio *h);
 char *snapeye_studio_mic_devices(void);
 int snapeye_studio_mic_start(SnapEyeStudio *h, const char *device);
 void snapeye_studio_mic_stop(SnapEyeStudio *h);
+// Push a camera picture (RGBA, top row first) into a source registered with the source_add press. 1 accepted,
+// 0 unknown source / engine not running / wrong length, -1 bad arguments.
+int snapeye_studio_source_frame(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, const unsigned char *rgba, unsigned long len);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 
