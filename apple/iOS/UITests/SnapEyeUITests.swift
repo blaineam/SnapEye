@@ -10,6 +10,16 @@ final class SnapEyeUITests: XCTestCase {
         app.launch()
     }
 
+    /// iPhone has a bottom tab bar; iPad has a floating top bar or a sidebar. Match by label anywhere.
+    func openTab(_ name: String) {
+        let byLabel = NSPredicate(format: "label == %@", name)
+        let button = app.buttons.matching(byLabel).firstMatch
+        if button.waitForExistence(timeout: 5) { button.tap(); return }
+        let text = app.staticTexts.matching(byLabel).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "no \(name) tab")
+        text.tap()
+    }
+
     /// A real code made by the browser client (shared fixture with the web and Android tests).
     func offerCode() throws -> String {
         var url = URL(fileURLWithPath: #filePath)
@@ -40,7 +50,7 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     func testRemotePairsShowsButtonsAndPresses() {
-        app.tabBars.buttons["Remote"].firstMatch.tap()
+        openTab("Remote")
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText("http://192.168.1.5:7878/?t=uitest")
@@ -57,7 +67,7 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     func testCaptureScreenHasRecordAndScreenshot() {
-        app.tabBars.buttons["Capture"].firstMatch.tap()
+        openTab("Capture")
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["screenshot"].exists)
     }
