@@ -6,16 +6,13 @@ cargo build --locked -p studio-vcam --bins
 bin=$PWD/target/debug
 out=$(mktemp -d)
 source scripts/ci/linux-sound.sh
-"$bin/vcam-mic" --seconds 14 > "$out/mic.txt" &
+"$bin/vcam-mic" --seconds 14 --tone > "$out/mic.txt" &
 mic=$!
 for _ in $(seq 1 30); do pactl list short sources | grep -q snapeye_microphone && break; sleep 0.3; done
 pactl list short sources | grep snapeye_microphone
 pactl list sources | grep -A3 "Name: snapeye_microphone" | head -6
-ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=1000:sample_rate=48000:duration=6" -f pulse -device snapeye_microphone_sink "snapeye" &
-play=$!
 sleep 1.5
 ffmpeg -loglevel error -y -f pulse -i snapeye_microphone -t 3 -ac 1 -ar 48000 "$out/rec.wav"
-wait $play || true
 python3 -I - "$out/rec.wav" <<'PY'
 import sys, wave, struct, math
 w = wave.open(sys.argv[1]); n = w.getnframes(); sr = w.getframerate()

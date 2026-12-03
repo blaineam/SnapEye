@@ -116,3 +116,19 @@ iOS, Android and the browser: the platforms do not let an app add a system camer
 ### Manual checklist, Linux
 Zoom/Chrome/Firefox/OBS list the camera (PipeWire portal route and `/dev/videoN` route), the
 microphone appears in the app's input list, both vanish when SnapEye turns them off.
+
+## Finding: why `IMFVirtualCamera::Start` returned E_NOINTERFACE (2026-12-03)
+
+`MFCreateVirtualCamera` for a software camera source takes the CLSID of an **activation object**
+(`IMFActivate`), which the Frame Server creates and asks for the media source. The DLL used to
+register the media source class itself, so the Frame Server's `IMFActivate` query failed with
+0x80004002 on the hosted Server 2025 runner. `studio-vcam-mf` now serves an `IMFActivate` object
+(`activate.rs`) whose `ActivateObject` returns the source; the direct-source test goes through it.
+Whether the hosted runner can then run a virtual camera is proven only by the next wave.
+
+## Hosting in Studio
+
+Studio's camera switch hosts Windows (Media Foundation) and Linux (`LinuxCamera`: v4l2loopback when
+present, else a PipeWire node) for the program or the preview. The microphone switch hosts the Linux
+`LinuxMic`. Layout and slides-only sources are refused until the compositor can render them for the
+camera. macOS needs the signed app that embeds the extension, which is the owner's signing step.

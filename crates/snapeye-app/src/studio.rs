@@ -496,6 +496,10 @@ struct VcamHost {
     ctl: studio_vcam::controller::Controller,
     #[cfg(windows)]
     running: Option<WinVcam>,
+    #[cfg(target_os = "linux")]
+    lin: Option<studio_vcam::platform::linux::LinuxCamera>,
+    #[cfg(target_os = "linux")]
+    lmic: Option<studio_vcam::platform::linux::LinuxMic>,
 }
 
 /// The virtual camera is created in the multithreaded COM apartment (`VirtualCamera::start`), where
@@ -530,7 +534,12 @@ fn this_os() -> studio_vcam::capability::Os {
     return studio_vcam::capability::Os::Windows {
         build: studio_vcam::platform::windows::build_number(),
     };
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return studio_vcam::capability::Os::Linux {
+        pipewire: studio_vcam::platform::linux::pipewire_running(),
+        v4l2loopback: studio_vcam::platform::linux::v4l2loopback_present(),
+    };
+    #[cfg(not(any(windows, target_os = "linux")))]
     studio_vcam::capability::Os::Linux {
         pipewire: false,
         v4l2loopback: false,
@@ -543,6 +552,10 @@ impl VcamHost {
             ctl: studio_vcam::controller::Controller::new(this_os()),
             #[cfg(windows)]
             running: None,
+            #[cfg(target_os = "linux")]
+            lin: None,
+            #[cfg(target_os = "linux")]
+            lmic: None,
         }
     }
 
@@ -586,9 +599,17 @@ impl VcamHost {
         Ok(())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     fn start(&mut self) -> Result<(), String> {
-        Err("The virtual camera from Studio needs Windows for now".into())
+        self.lin = Some(studio_vcam::platform::linux::LinuxCamera::start(
+            self.ctl.cfg.clone(),
+        )?);
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn start(&mut self) -> Result<(), String> {
+        Err("The virtual camera from Studio needs Windows or Linux for now; on a Mac it comes with the signed app".into())
     }
 
     fn stop(&mut self) {
@@ -596,11 +617,79 @@ impl VcamHost {
         {
             self.running = None;
         }
+        #[cfg(target_os = "linux")]
+        {
+            self.lin = None;
+        }
+    }
+
+    /// Only the program and the preview have pictures to send; a layout or slides-only camera
+    /// needs the compositor to render them for the camera and is not built.
+    fn source_available(&self) -> bool {
+        matches!(
+            self.ctl.cfg.source,
+            studio_vcam::config::VcamSource::Program
+                | studio_vcam::config::VcamSource::Preview
+                | studio_vcam::config::VcamSource::QuickOverlay
+        )
+    }
+
+    fn wants_preview(&self) -> bool {
+        self.ctl.enabled
+            && matches!(
+                self.ctl.cfg.source,
+                studio_vcam::config::VcamSource::Preview
+            )
+    }
+
+    #[cfg(target_os = "linux")]
+    fn start_mic(&mut self) -> Result<(), String> {
+        self.lmic = Some(
+            studio_vcam::platform::linux::LinuxMic::start("SnapEye Microphone").map_err(|e| {
+                format!(
+                    "The virtual microphone needs PipeWire or PulseAudio with pactl and pacat: {e}"
+                )
+            })?,
+        );
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn start_mic(&mut self) -> Result<(), String> {
+        Err(studio_vcam::capability::capability(this_os()).microphone_text)
+    }
+
+    fn stop_mic(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            self.lmic = None;
+        }
+    }
+
+    /// One block of program audio for the virtual microphone.
+    fn send_audio(&mut self, l: &[f32], r: &[f32]) {
+        #[cfg(target_os = "linux")]
+        if let Some(m) = &mut self.lmic {
+            if m.push(l, r).is_err() {
+                self.lmic = None;
+                self.ctl.mic_on = false;
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = (l, r);
     }
 
     fn press(&mut self, id: &str, arg: &Value) -> Result<(), PressError> {
         use studio_vcam::controller::Effect;
-        match self.ctl.press(id, arg) {
+        let before = self.ctl.cfg.source.clone();
+        let effect = self.ctl.press(id, arg);
+        if !self.source_available() {
+            self.ctl.cfg.source = before;
+            return Err(PressError::Refused(
+                "That camera source is not available yet: the camera can send the program or the preview".into(),
+            ));
+        }
+        match effect {
             Effect::CameraChanged => {
                 if self.ctl.enabled {
                     if let Err(e) = self.start() {
@@ -611,16 +700,31 @@ impl VcamHost {
                     self.stop();
                 }
             }
-            Effect::ConfigChanged =>
-            {
+            Effect::ConfigChanged => {
                 #[cfg(windows)]
                 if let Some(r) = &mut self.running {
                     let now = Instant::now();
                     let _ = r.session.set_format(self.ctl.cfg.format, now);
                     r.session.set_mirror(self.ctl.cfg.mirror);
                 }
+                #[cfg(target_os = "linux")]
+                if let Some(c) = &mut self.lin {
+                    let now = Instant::now();
+                    let _ = c.session().set_format(self.ctl.cfg.format, now);
+                    c.session().set_mirror(self.ctl.cfg.mirror);
+                }
             }
-            Effect::MicChanged | Effect::None => {}
+            Effect::MicChanged => {
+                if self.ctl.mic_on {
+                    if let Err(e) = self.start_mic() {
+                        self.ctl.mic_on = false;
+                        return Err(PressError::Refused(e));
+                    }
+                } else {
+                    self.stop_mic();
+                }
+            }
+            Effect::None => {}
         }
         Ok(())
     }
@@ -630,23 +734,37 @@ impl VcamHost {
         if let Some(r) = &mut self.running {
             return r.session.health(Instant::now());
         }
+        #[cfg(target_os = "linux")]
+        if let Some(c) = &mut self.lin {
+            return c.session().health(Instant::now());
+        }
         studio_vcam::health::Health::Off
     }
 
     /// One program picture for the camera (only when the camera sends the program).
-    fn send(&mut self, rgba: &[u8], w: u32, h: u32) {
+    fn send(&mut self, rgba: &[u8], w: u32, h: u32, preview: Option<&(u32, u32, Vec<u8>)>) {
+        let picture: (&[u8], u32, u32) = match (&self.ctl.cfg.source, preview) {
+            (studio_vcam::config::VcamSource::Preview, Some((pw, ph, px))) => (px, *pw, *ph),
+            _ => (rgba, w, h),
+        };
+        let (rgba, w, h) = picture;
+        #[cfg(target_os = "linux")]
+        if let Some(c) = &mut self.lin {
+            let now = Instant::now();
+            let _ = c.session().send_rgba(rgba, w, h, now);
+            let _ = c.session().tick(now);
+        }
+        #[cfg(windows)]
+        let available = self.source_available();
         #[cfg(windows)]
         if let Some(r) = &mut self.running {
             let now = Instant::now();
-            if matches!(
-                self.ctl.cfg.source,
-                studio_vcam::config::VcamSource::Program
-            ) {
+            if available {
                 let _ = r.session.send_rgba(rgba, w, h, now);
             }
             let _ = r.session.tick(now);
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = (rgba, w, h);
     }
 }
@@ -1071,6 +1189,8 @@ fn start() -> Running {
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
+                let mut preview: Option<(u32, u32, Vec<u8>)> = None;
+                let want_preview = vcam_tick.lock().map(|v| v.wants_preview()).unwrap_or(false);
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
@@ -1086,6 +1206,11 @@ fn start() -> Running {
                     if let Err(e) = ticked {
                         crate::app::log_line(&format!("studio tick: {e}"));
                     }
+                    if want_preview {
+                        if let Some(v) = &mut g.video {
+                            preview = v.render_preview().map(|f| (f.width, f.height, f.rgba));
+                        }
+                    }
                     g.captions.now = now;
                     g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
                         content_playing: false,
@@ -1100,7 +1225,10 @@ fn start() -> Running {
                 if let Ok(mut a) = audio.lock() {
                     // No microphones are attached yet: silence keeps the meters and ramps moving.
                     // The levels still go to the director the way live ones will.
-                    a.process(&[], 1600);
+                    let out = a.process(&[], 1600);
+                    if let Ok(mut v) = vcam_tick.lock() {
+                        v.send_audio(&out.program.l, &out.program.r);
+                    }
                     levels = ["mic1", "mic2"]
                         .iter()
                         .map(|m| {
@@ -1115,7 +1243,7 @@ fn start() -> Running {
                 }
                 if let Some((w, h, px)) = live {
                     if let Ok(mut v) = vcam_tick.lock() {
-                        v.send(&px, w, h);
+                        v.send(&px, w, h, preview.as_ref());
                     }
                 }
                 // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled

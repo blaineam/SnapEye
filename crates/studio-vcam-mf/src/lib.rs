@@ -6,6 +6,7 @@
 // COM entry points and interface methods are inherently unsafe-pointer APIs.
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 
+mod activate;
 mod source;
 
 use std::ffi::c_void;
@@ -30,7 +31,7 @@ impl IClassFactory_Impl for Factory_Impl {
         if !outer.is_null() {
             return Err(windows::Win32::Foundation::CLASS_E_NOAGGREGATION.into());
         }
-        let src = source::new_source()?;
+        let src = activate::new_activate()?;
         // SAFETY: COM contract: riid and ppv are valid pointers from the caller.
         unsafe { src.query(riid, ppv).ok() }
     }

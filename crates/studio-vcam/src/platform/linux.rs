@@ -299,3 +299,119 @@ mod tests {
         assert_eq!(std::mem::size_of::<PixFormat>(), 48);
     }
 }
+
+/// Plays the program audio into the virtual microphone's sink (`pacat` from the PulseAudio tools,
+/// which PipeWire's Pulse server answers): interleaved 32-bit float stereo at 48 kHz.
+pub struct MicFeed {
+    child: Child,
+    stdin: std::process::ChildStdin,
+}
+
+impl MicFeed {
+    pub const RATE: u32 = 48_000;
+
+    pub fn start(sink: &str) -> std::io::Result<MicFeed> {
+        let mut child = Command::new("pacat")
+            .args(["--playback", "--raw", "--format=float32le", "--channels=2"])
+            .arg(format!("--rate={}", Self::RATE))
+            .arg(format!("--device={sink}"))
+            .arg("--client-name=SnapEye")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| std::io::Error::other("no stdin"))?;
+        Ok(MicFeed { child, stdin })
+    }
+
+    /// Send one block (left and right of equal length).
+    pub fn push(&mut self, left: &[f32], right: &[f32]) -> std::io::Result<()> {
+        let mut bytes = Vec::with_capacity(left.len() * 8);
+        for (l, r) in left.iter().zip(right) {
+            bytes.extend_from_slice(&l.to_le_bytes());
+            bytes.extend_from_slice(&r.to_le_bytes());
+        }
+        self.stdin.write_all(&bytes)
+    }
+}
+
+impl Drop for MicFeed {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The virtual microphone with its audio feed, as the app runs it.
+pub struct LinuxMic {
+    feed: MicFeed,
+    _mic: VirtualMic,
+}
+
+impl LinuxMic {
+    pub fn start(name: &str) -> std::io::Result<LinuxMic> {
+        let mic = VirtualMic::create(name)?;
+        let feed = MicFeed::start(&mic.sink_name)?;
+        Ok(LinuxMic { feed, _mic: mic })
+    }
+
+    pub fn push(&mut self, left: &[f32], right: &[f32]) -> std::io::Result<()> {
+        self.feed.push(left, right)
+    }
+}
+
+/// The virtual camera as the app runs it: a ring fed by a [`Session`](crate::session::Session) and a
+/// pump writing it to a v4l2loopback device when one exists, else to a PipeWire video node.
+pub struct LinuxCamera {
+    session: Option<crate::session::Session>,
+    pub via: String,
+    pump: Option<super::Pump>,
+}
+
+impl LinuxCamera {
+    pub fn start(cfg: crate::config::VcamConfig) -> Result<LinuxCamera, String> {
+        let fmt = cfg.format.clamped();
+        let ring = crate::ring::Ring::in_memory(crate::ring::DEFAULT_SLOTS, VcamFormat::MAX, fmt);
+        let (sink, via): (Box<dyn FrameSink>, String) = if let Some((dev, label)) =
+            loopback_devices().into_iter().next()
+        {
+            let s = V4l2Sink::open(&dev).map_err(|e| format!("{}: {e}", dev.display()))?;
+            (Box::new(s), format!("v4l2loopback {label}"))
+        } else if pipewire_running() {
+            let s = PipewireSink::start(&cfg.name, fmt).map_err(|e| e.to_string())?;
+            (Box::new(s), "PipeWire".to_string())
+        } else {
+            return Err(
+                    "No virtual camera device: load v4l2loopback or run PipeWire with GStreamer's PipeWire plugin"
+                        .into(),
+                );
+        };
+        let session = crate::session::Session::start(ring.clone(), cfg, std::time::Instant::now())
+            .map_err(|e| e.to_string())?;
+        let pump = Some(super::Pump::start(ring, sink));
+        Ok(LinuxCamera {
+            session: Some(session),
+            via,
+            pump,
+        })
+    }
+
+    /// The session pictures are sent through.
+    pub fn session(&mut self) -> &mut crate::session::Session {
+        self.session.as_mut().expect("the session lives until drop")
+    }
+}
+
+impl Drop for LinuxCamera {
+    fn drop(&mut self) {
+        if let Some(s) = self.session.take() {
+            s.stop();
+        }
+        if let Some(p) = self.pump.take() {
+            p.stop();
+        }
+    }
+}

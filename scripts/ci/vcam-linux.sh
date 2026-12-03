@@ -61,6 +61,15 @@ for res in "1920 1080" "640 360"; do
   wait $feed
 done
 
+echo "== the app's own Linux path (finds the loopback device itself)"
+"$bin/vcam-feed" --auto --seconds 7 --width 1280 --height 720 --fps 30 > "$out/auto.txt" &
+feed=$!
+sleep 3
+grep -q "camera via v4l2loopback" "$out/auto.txt"
+capture 20 "$out/a.bgra"
+"$bin/vcam-verify" "$out/a.bgra" 1280 720 pattern --min-frames 20
+wait $feed
+
 echo "== unloading leaves nothing"
 sudo modprobe -r v4l2loopback
 ! test -e /sys/class/video4linux/video12

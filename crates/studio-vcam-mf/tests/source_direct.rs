@@ -30,8 +30,11 @@ fn make_source() -> IMFMediaSourceEx {
             .ok()
             .unwrap();
         let f = IClassFactory::from_raw(p);
-        f.CreateInstance::<Option<&IUnknown>, IMFMediaSourceEx>(None)
-            .unwrap()
+        // The class is an activation object, which is what the Frame Server asks for.
+        let act = f
+            .CreateInstance::<Option<&IUnknown>, IMFActivate>(None)
+            .unwrap();
+        act.ActivateObject::<IMFMediaSourceEx>().unwrap()
     }
 }
 

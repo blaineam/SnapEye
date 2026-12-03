@@ -69,6 +69,19 @@ fn main() {
     )
     .expect("start");
 
+    // `--auto`: the app's own Linux path (picks v4l2loopback or PipeWire itself).
+    #[cfg(target_os = "linux")]
+    let mut auto = if args.iter().any(|a| a == "--auto") {
+        let cam = studio_vcam::platform::linux::LinuxCamera::start(VcamConfig {
+            format: fmt,
+            ..Default::default()
+        })
+        .expect("start the Linux camera");
+        println!("camera via {}", cam.via);
+        Some(cam)
+    } else {
+        None
+    };
     #[cfg(target_os = "linux")]
     let _pump = {
         use studio_vcam::platform::linux::{PipewireSink, V4l2Sink};
@@ -118,6 +131,13 @@ fn main() {
     let mut n = 0u64;
     while t0.elapsed() < Duration::from_secs(u64::from(seconds)) {
         let now = Instant::now();
+        #[cfg(target_os = "linux")]
+        if let Some(cam) = auto.as_mut() {
+            let _ = cam.session().send_bgra(&card::test_pattern(fmt, n), now);
+            n += 1;
+            std::thread::sleep(Duration::from_micros(fmt.interval_us()));
+            continue;
+        }
         let quiet = silent || silent_after.is_some_and(|s| t0.elapsed().as_secs_f64() > s);
         if quiet {
             session.tick(now).expect("tick");
