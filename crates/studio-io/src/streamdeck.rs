@@ -261,3 +261,58 @@ pub fn input_report(model: &DeckModel, down: &[usize]) -> Vec<u8> {
     r.extend((0..model.keys).map(|k| down.contains(&k) as u8));
     r
 }
+
+#[cfg(feature = "streamdeck-hw")]
+pub mod hw {
+    //! The real device, through `hidapi` (the OS's HID: Windows native, IOKit, hidraw).
+    use super::{model_for, DeckModel, HidDevice};
+
+    /// Every Stream Deck of a supported model that is plugged in.
+    pub fn find() -> Vec<(DeckModel, String)> {
+        let Ok(api) = hidapi::HidApi::new() else {
+            return vec![];
+        };
+        api.device_list()
+            .filter_map(|d| {
+                let m = model_for(d.vendor_id(), d.product_id())?;
+                Some((m, d.path().to_string_lossy().into_owned()))
+            })
+            .collect()
+    }
+
+    pub struct HidDeck {
+        dev: hidapi::HidDevice,
+    }
+
+    impl HidDeck {
+        /// Open the device at `path` (from [`find`]).
+        pub fn open(path: &str) -> Result<Self, String> {
+            let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+            let c = std::ffi::CString::new(path).map_err(|e| e.to_string())?;
+            let dev = api.open_path(&c).map_err(|_| "The Stream Deck could not be opened. Close Elgato's own software, which keeps it to itself, and try again.".to_owned())?;
+            Ok(Self { dev })
+        }
+    }
+
+    impl HidDevice for HidDeck {
+        fn write(&mut self, report: &[u8]) -> Result<(), String> {
+            self.dev
+                .write(report)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        }
+        fn send_feature(&mut self, report: &[u8]) -> Result<(), String> {
+            self.dev
+                .send_feature_report(report)
+                .map_err(|e| e.to_string())
+        }
+        fn read(&mut self, timeout_ms: i32) -> Result<Option<Vec<u8>>, String> {
+            let mut buf = [0u8; 64];
+            match self.dev.read_timeout(&mut buf, timeout_ms) {
+                Ok(0) => Ok(None),
+                Ok(n) => Ok(Some(buf[..n].to_vec())),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+    }
+}

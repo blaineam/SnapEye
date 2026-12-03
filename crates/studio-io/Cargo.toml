@@ -10,6 +10,7 @@ publish.workspace = true
 [features]
 # Real MIDI and HID devices. Off by default so the engine builds anywhere; the app turns them on.
 midi-hw = ["dep:midir"]
+streamdeck-hw = ["dep:hidapi"]
 default = ["srt", "webrtc-stack"]
 webrtc-stack = ["dep:webrtc", "dep:rtc", "dep:async-trait", "dep:futures", "dep:tokio", "dep:bytes"]
 srt = ["dep:srt-tokio", "dep:tokio", "dep:bytes", "dep:futures"]
@@ -40,8 +41,15 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 workspace = true
 
 [target.'cfg(windows)'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["windows-native"], optional = true }
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
 studio-audio = { path = "../studio-audio" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["macos-shared-device"], optional = true }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["linux-static-hidraw"], optional = true }

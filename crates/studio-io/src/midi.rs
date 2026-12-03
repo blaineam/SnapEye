@@ -226,7 +226,7 @@ impl MidiSource for FakeMidiPort {
 #[cfg(feature = "midi-hw")]
 pub mod hw {
     //! The real ports, through `midir` (WinMM on Windows, CoreMIDI on macOS, ALSA on Linux).
-    use super::MidiSource;
+    use super::{MidiSink, MidiSource};
 
     pub fn input_names() -> Vec<String> {
         midir::MidiInput::new("SnapEye Studio")
