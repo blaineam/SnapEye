@@ -7,7 +7,8 @@ const KINDS = { announce: "Announcement", song: "Song", scripture: "Scripture", 
 const FONTS = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, 'Segoe UI', sans-serif", mono: "ui-monospace, monospace" };
 const OUT_KIND = { display: "Screen", browser: "Any browser or TV", ndi: "NDI", cast: "Chromecast", airplay: "AirPlay" };
 const CONTENT = [["slides", "Slides"], ["stage", "Stage display"], ["key", "Key (lower third)"]];
-const SUBS = [["run", "Run"], ["songs", "Songs and scripture"], ["outputs", "Outputs"], ["stage", "Stage display"], ["looks", "Looks"]];
+const SUBS = [["run", "Run"], ["autopilot", "Autopilot"], ["songs", "Songs and scripture"], ["outputs", "Outputs"], ["stage", "Stage display"], ["looks", "Looks"]];
+const SENS = [["lyrics", "Following the singers"], ["scripture", "Scripture references"], ["points", "Key points of a talk"]];
 
 const look = (P) => P.looks.find((l) => l.id === P.look) || P.looks[0];
 const liveSlide = (P) => { const it = P.playlist.find((x) => x.id === P.live.item); return it ? { item: it, slide: it.slides[P.live.slide] } : null; };
@@ -23,13 +24,19 @@ export function thumb(P, slide, opts = {}) {
   const black = opts.live && P.live.black;
   return `<div class="slide ${opts.cls || ""}" style="background:${black ? "#000" : opts.key ? "transparent" : L.bg};color:${L.color};font-family:${FONTS[L.font] || FONTS.serif}" ${opts.testid ? `data-testid="${opts.testid}"` : ""}>${opts.key ? '<span class="keytag">key</span>' : ""}<div class="slide-text">${esc(black ? "" : text).replace(/\n/g, "<br>")}</div></div>`;
 }
-function stageThumb(P) {
-  const cur = liveSlide(P), nx = nextSlide(P);
-  return `<div class="stagebox">${P.stage.elements.map((e) => `<div class="stel ${e.kind}" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind}</b><span>${esc({ current: cur?.slide.text ?? "", next: nx?.slide.text ?? "(end)", notes: cur?.slide.notes ?? "", clock: "10:42", timer: P.countdownLeft != null ? fmtTime(P.countdownLeft) : "0:00" }[e.kind] ?? "")}</span></div>`).join("")}</div>`;
+const roleOf = (P, id) => P.roles.find((r) => r.id === id) || P.roles[0];
+/** What one role sees: the current slide with the position marked, and what's coming before the audience gets it. */
+function stageThumb(P, role) {
+  const R = roleOf(P, role), cur = liveSlide(P), flat = P.playlist.flatMap((it) => it.slides.map((sl, i) => ({ item: it, slide: sl, i })));
+  const k = flat.findIndex((f) => f.item.id === P.live.item && f.i === P.live.slide);
+  const ahead = k < 0 ? flat.slice(0, R.lead.slides) : flat.slice(k + 1, k + 1 + R.lead.slides);
+  const lines = (ahead[0]?.slide.text ?? "").split("\n").slice(0, R.lead.lines);
+  const nextText = ahead.map((a) => a.slide.text.replace(/\n/g, " / ")).join("  ›  ") + (R.lead.lines && lines.length ? "" : "");
+  return `<div class="stagebox" data-stagerole="${R.id}">${R.elements.map((e) => `<div class="stel ${e.kind}" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind === "next" ? "coming up" : e.kind}</b><span ${e.kind === "current" ? 'data-testid="stage-current"' : e.kind === "next" ? 'data-testid="stage-next"' : ""}>${e.kind === "current" ? `<i class="marker" data-testid="stage-marker">▶ you are here</i> ` : ""}${esc({ current: cur?.slide.text ?? "", next: nextText || (R.lead.slides ? "(end)" : ""), notes: cur?.slide.notes ?? "", clock: "10:42", timer: P.countdownLeft != null ? fmtTime(P.countdownLeft) : "0:00" }[e.kind] ?? "")}</span></div>`).join("")}</div>`;
 }
 
 function runView(s, ctx) {
-  const P = s.presentation, cur = liveSlide(P), nx = nextSlide(P), sel = P.playlist.find((x) => x.id === ctx.ui.selection.pitem) || P.playlist[0];
+  const P = s.presentation, AP = s.presentation.autopilot, cur = liveSlide(P), nx = nextSlide(P), sel = P.playlist.find((x) => x.id === ctx.ui.selection.pitem) || P.playlist[0];
   if (sel) ctx.ui.selection.pitem = sel.id;
   const remote = ctx.remote;
   if (remote) return `<div class="clicker" data-testid="clicker"><div class="grid cols2"><div><div class="mon-head pgm"><span>On screen</span></div>${thumb(P, cur?.slide, { live: true, testid: "live-slide" })}</div><div><div class="mon-head"><span>Next</span></div>${thumb(P, nx?.slide)}</div></div>
@@ -44,7 +51,7 @@ function runView(s, ctx) {
       <div class="mon-wrap"><div class="mon-head"><span>Next</span></div>${thumb(P, nx?.slide, { testid: "next-slide" })}
         <div class="row"><input type="number" min="1" value="300" data-cdsec style="width:90px" aria-label="Countdown seconds"><button class="btn small" data-pcount>Countdown</button><span class="pill ${P.countdownLeft != null ? "onair" : ""}" data-testid="countdown"><i></i>${P.countdownLeft != null ? fmtTime(P.countdownLeft) : "no countdown"}</span></div></div></div>
     <div class="grid split"><div class="card"><h2>${esc(sel?.name ?? "Playlist is empty")} <span class="muted small">${sel ? KINDS[sel.kind] : ""}</span></h2>
-      ${sel ? `<div class="slidegrid" data-testid="slide-grid">${sel.slides.map((sl, i) => `<div class="slidecell ${P.live.item === sel.id && P.live.slide === i ? "live" : ""}"><button class="slidebtn" data-pgo="${sel.id}:${i}" aria-label="Show slide ${i + 1}: ${esc(sl.text.slice(0, 40))}">${thumb(P, sl)}</button>
+      ${sel ? `<div class="slidegrid" data-testid="slide-grid">${sel.slides.map((sl, i) => `<div class="slidecell ${P.live.item === sel.id && P.live.slide === i ? "live" : ""}">${AP.armed && AP.position?.item === sel.id && AP.position.slide === i ? `<span class="pill info small" data-testid="ap-here"><i></i>autopilot is here · ${Math.round(AP.position.confidence * 100)}%</span>` : ""}<button class="slidebtn" data-pgo="${sel.id}:${i}" aria-label="Show slide ${i + 1}: ${esc(sl.text.slice(0, 40))}">${thumb(P, sl)}</button>
         <textarea class="slide-edit hide-remote" data-pedit="${sel.id}:${i}" aria-label="Edit slide ${i + 1}" rows="2">${esc(sl.text)}</textarea></div>`).join("")}</div>` : `<div class="empty">Add a song, scripture, an announcement or a deck.</div>`}</div>
       <div class="card"><h2>Playlist</h2><div class="stack" data-testid="playlist">${P.playlist.map((it, i) => `<div class="layerrow" role="option" aria-selected="${it.id === sel?.id}" data-pitem="${it.id}"><span class="pill small"><i></i>${KINDS[it.kind]}</span><span class="grow">${esc(it.name)}</span><button class="btn small quiet" data-pmove="${i}:-1" aria-label="Move up">↑</button><button class="btn small quiet" data-pmove="${i}:1" aria-label="Move down">↓</button><button class="btn small quiet" data-prem="${it.id}" aria-label="Remove ${esc(it.name)}">✕</button></div>`).join("") || `<div class="empty">Nothing yet.</div>`}
         <div class="row"><input type="text" data-announce placeholder="Type an announcement" aria-label="Announcement text" style="flex:1"><button class="btn small" data-announceadd>Add</button></div>
@@ -59,7 +66,8 @@ function songsView(s, ctx) {
   if (si.draftFor !== key) { si.draftFor = key; si.draft = JSON.parse(JSON.stringify(song || { id: "", title: "", author: "", ccli: "", sections: [{ id: "n1", name: "Verse 1", text: "" }], arrangement: ["n1"] })); }
   const draft = si.draft;
   return `<div class="grid cols2"><div class="card"><h2>Songs <button class="btn small" data-songnew data-testid="song-new">New song</button></h2><div class="stack">${P.songs.map((x) => `<div class="layerrow" role="option" aria-selected="${x.id === song?.id}" data-song="${x.id}"><span class="grow"><b>${esc(x.title)}</b> <span class="muted small">${esc(x.author)}${x.ccli ? " · CCLI " + esc(x.ccli) : ""}</span></span><button class="btn small" data-songadd="${x.id}">Add to playlist</button></div>`).join("") || '<div class="empty">No songs yet.</div>'}</div>
-      <h2 style="margin-top:16px">Scripture</h2><div class="stack"><div class="row"><input type="text" data-ref placeholder="John 3:16" aria-label="Scripture reference" style="flex:1">${sel2("Translation", P.translations.map((t) => [t.id, t.name]), P.translations[0]?.id, "data-trans")}<button class="btn small primary" data-scradd data-testid="scr-add">Add</button></div><p class="muted small" style="margin:0">Public-domain translations are built in. Add a licensed translation you own from its file; Studio holds no licence for you.</p></div>
+      <h2 style="margin-top:16px">Scripture</h2><div class="stack"><div class="row"><input type="text" data-ref placeholder="John 3:16" aria-label="Scripture reference" style="flex:1">${P.translations.length ? sel2("Translation", P.translations.map((t) => [t.id, t.name]), P.translations[0]?.id, "data-trans") : ""}<button class="btn small primary" data-scradd data-testid="scr-add">Add</button></div><p class="muted small" style="margin:0">Nothing is bundled: songs, lyrics and verses come from the decks you import. To look up scripture, add a Bible file you own or that is free to use. Studio holds no licence for you.</p>
+        <div class="stack small" data-testid="resources">${P.resources.map((r) => `<div class="row between"><span><b>${esc(r.name)}</b> <span class="muted">${esc(r.kind)}</span></span><button class="btn small quiet" data-resdel="${r.id}" aria-label="Remove ${esc(r.name)}">✕</button></div>`).join("") || '<span class="muted">No Bible or songbook file added.</span>'}<label class="btn small" style="cursor:pointer;justify-self:start">Add a Bible or songbook file<input type="file" data-resadd hidden></label></div></div>
       <h2 style="margin-top:16px">Usage log <span class="muted small">for your CCLI report</span></h2><div class="small" data-testid="usage">${P.usage.map((u) => `<div>${esc(u.title)} <span class="muted">${fmtTime(u.at)}</span></div>`).join("") || '<span class="muted">Songs appear here once they are shown.</span>'}</div></div>
     <div class="card" data-testid="song-editor"><h2>${song ? "Edit song" : "New song"}</h2><div class="stack">
       <label class="f">Title<input type="text" data-sf="title" value="${esc(draft.title)}"></label><div class="row"><label class="f" style="flex:1">Author<input type="text" data-sf="author" value="${esc(draft.author)}"></label><label class="f" style="width:120px">CCLI number<input type="text" data-sf="ccli" value="${esc(draft.ccli)}"></label></div>
@@ -74,17 +82,37 @@ function outputsView(s) {
   return `<div class="grid"><p class="muted" style="margin:0">Choose where each output goes. Only outputs this computer can do are listed. Turn one on to see it live.</p>
     <div class="grid cols2" data-testid="outputs">${P.outputs.map((o) => `<div class="card" data-out="${o.id}"><h2>${esc(o.name)} <span class="pill ${o.on ? "ok" : ""}" data-testid="out-state-${o.id}"><i></i>${o.on ? "On" : "Off"}</span></h2><div class="stack">
       <div class="muted small">${OUT_KIND[o.kind] ?? o.kind}${o.address ? ` · <code>${esc(o.address)}</code>` : ""}</div>
-      ${o.content === "stage" ? stageThumb(P) : thumb(P, liveSlide(P)?.slide, { live: true, key: o.content === "key" })}
-      <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
+      ${o.content === "stage" ? stageThumb(P, o.role) : thumb(P, liveSlide(P)?.slide, { live: true, key: o.content === "key" })}
+      <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.content === "stage" ? sel2("Role", P.roles.map((r) => [r.id, r.name]), o.role, `data-outrole="${o.id}"`) : ""}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
       ${o.identify ? `<div class="banner info" style="margin:0" data-testid="ident-banner" role="status">The number ${esc(o.id.replace("o", ""))} is on that screen for a moment.</div>` : ""}</div></div>`).join("")}</div></div>`;
 }
 
 function stageView(s, ctx) {
-  const P = s.presentation;
-  return `<div class="grid split"><div class="card"><h2>Stage display <span class="muted small">what the people on stage see</span></h2><div class="stagecv" id="stagecv" data-testid="stage-canvas">${P.stage.elements.map((e, i) => `<div class="stel ${e.kind} drag" data-sel="${i}" tabindex="0" role="button" aria-label="${e.kind}. Arrow keys move, Alt plus arrows resize" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind}</b></div>`).join("")}</div>
-    <p class="muted small">Drag an element to move it, or use the arrow keys; <kbd>Alt</kbd>+arrows resize.</p></div>
-    <div class="card"><h2>Elements</h2><div class="stack">${["current", "next", "notes", "clock", "timer"].map((k) => `<label class="row"><input type="checkbox" data-stel="${k}" ${P.stage.elements.some((e) => e.kind === k) ? "checked" : ""}> ${k[0].toUpperCase() + k.slice(1)}</label>`).join("")}</div>
-    <h2 style="margin-top:14px">Preview</h2>${stageThumb(P)}</div></div>`;
+  const P = s.presentation, R = roleOf(P, ctx.ui.selection.role); ctx.ui.selection.role = R.id;
+  return `<div class="grid split"><div class="card"><h2>Stage display ${sel2("Role", P.roles.map((r) => [r.id, r.name]), R.id, "data-role")}</h2><div class="stagecv" id="stagecv" data-testid="stage-canvas">${R.elements.map((e, i) => `<div class="stel ${e.kind} drag" data-sel="${i}" tabindex="0" role="button" aria-label="${e.kind}. Arrow keys move, Alt plus arrows resize" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind}</b></div>`).join("")}</div>
+    <p class="muted small">Each role has its own layout. Drag an element to move it, or use the arrow keys; <kbd>Alt</kbd>+arrows resize.</p></div>
+    <div class="card"><h2>${esc(R.name)}</h2><div class="stack"><div class="muted small">Shows ahead of the audience</div>
+      <div class="row"><label class="row small">Next slides <input type="number" min="0" max="3" value="${R.lead.slides}" data-leadslides style="width:70px" aria-label="Slides shown ahead"></label><label class="row small">Lines ahead <input type="number" min="0" max="6" value="${R.lead.lines}" data-leadlines style="width:70px" aria-label="Lines shown ahead"></label></div>
+      ${["current", "next", "notes", "clock", "timer"].map((k) => `<label class="row"><input type="checkbox" data-stel="${k}" ${R.elements.some((e) => e.kind === k) ? "checked" : ""}> ${k[0].toUpperCase() + k.slice(1)}</label>`).join("")}</div>
+    <h2 style="margin-top:14px">What ${esc(R.name)} sees now</h2>${stageThumb(P, R.id)}</div></div>`;
+}
+
+function autopilotView(s, ctx) {
+  const P = s.presentation, A = P.autopilot, cur = liveSlide(P), pos = A.position, nameOf = (p) => { const it = P.playlist.find((x) => x.id === p?.item); return it ? `${it.name}, slide ${p.slide + 1}` : "nowhere yet"; };
+  const state = { disarmed: "Off", waiting: "Armed: waiting for a slide", listening: "Listening", paused: "Paused: you took over" }[A.status] || A.status;
+  return `<div class="grid cols2"><div class="card" data-testid="autopilot"><h2>Autopilot <button class="btn small ${A.armed ? "primary" : ""}" data-aarm aria-pressed="${A.armed}" data-testid="ap-switch">${A.armed ? "Armed" : "Disarmed"}</button></h2><div class="stack">
+      <p class="muted small" style="margin:0">The slides follow the singers and the speaker. Everything is recognised on this computer. You can take over at any moment; it then pauses and picks up from where you put it.</p>
+      <div class="pill ${A.armed ? "info" : ""}" data-testid="ap-status"><i></i>${state}</div>
+      <div class="ap-where" data-testid="ap-where"><div class="muted small">Where I think we are</div><b>${esc(nameOf(pos ?? { item: P.live.item, slide: P.live.slide }))}</b>
+        ${pos ? `<div class="row"><div class="bar" style="flex:1" role="meter" aria-label="Confidence" aria-valuenow="${Math.round(pos.confidence * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round(pos.confidence * 100)}%"></i></div><b data-testid="ap-conf">${Math.round(pos.confidence * 100)}%</b></div><div class="small" data-testid="ap-why">Why: ${esc(pos.why)} <span class="muted">(${esc(pos.source)})</span></div>` : '<div class="muted small">Not following yet</div>'}</div>
+      ${A.notice ? `<div class="banner" style="margin:0" data-testid="ap-notice" role="status"><span class="grow">${esc(A.notice)}</span></div>` : ""}
+      ${A.armed && A.holdMs > 0 ? `<div class="banner info" style="margin:0" data-testid="ap-hold"><span class="grow">You took over. The autopilot resumes in <b data-count="aphold"></b>.</span><button class="btn small" data-ares>Resume now</button></div>` : ""}
+      ${A.undo ? `<div class="banner info" style="margin:0" data-testid="ap-undo"><span class="grow">Moved on. ${esc(A.undo.why)} Undo for <b data-count="aundo"></b>.</span><button class="btn small primary" data-aundo>Undo</button></div>` : ""}
+      <div class="row"><button class="btn" data-pstep="-1">Back one</button><button class="btn" data-pstep="1">Next slide</button></div></div></div>
+    <div class="grid"><div class="card"><h2>Sensitivity <span class="muted small">how sure it must be to move</span></h2><div class="stack">${SENS.map(([k, l]) => `<label class="f">${l} <span data-testid="sens-${k}-val">${Math.round(A.sensitivity[k] * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${A.sensitivity[k]}" data-asens="${k}" aria-label="${l} sensitivity"></label>`).join("")}<p class="muted small" style="margin:0">Higher moves sooner and may guess; lower waits for clearer evidence. When it is not sure it stays where it is.</p></div></div>
+      <div class="card" data-testid="ap-test"><h2>Test with a past service</h2><div class="stack"><p class="muted small" style="margin:0">Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.</p>
+        <div class="row"><input type="text" data-arec value="${esc(A.test?.recording ?? "last-sunday.wav")}" aria-label="Recording" style="flex:1"><button class="btn" data-atest data-testid="ap-run-test">Replay it</button></div>
+        ${A.test ? `<div class="tl" data-testid="ap-results"><div class="muted small">${A.test.advances} moves in ${fmtTime(A.test.results.at(-1).at)} at these settings</div>${A.test.results.map((r) => `<div class="tlrow"><span class="pill small"><i></i>${fmtTime(r.at)}</span><span class="pill small ${r.advanced ? "ok" : ""}"><i></i>${r.advanced ? "would move" : "would stay"}</span><span class="small">${Math.round(r.confidence * 100)}% · ${esc(r.why)}</span></div>`).join("")}</div>` : ""}</div></div></div></div>`;
 }
 
 function looksView(s, ctx) {
@@ -100,7 +128,7 @@ export const presentationView = {
     const P = s.presentation; if (!P?.enabled) return `<div class="card"><div class="empty">Presentations are off. Turn them on in Setup.</div></div>`;
     const sub = ctx.remote ? "run" : (ctx.ui.selection.psub || "run");
     const nav = ctx.remote ? "" : `<div class="seg" role="radiogroup" aria-label="Presentation sections" style="margin-bottom:14px">${SUBS.map(([k, l]) => `<button role="radio" aria-checked="${sub === k}" data-psub="${k}">${l}</button>`).join("")}</div>`;
-    return nav + { run: runView, songs: songsView, outputs: outputsView, stage: stageView, looks: looksView }[sub](s, ctx);
+    return nav + { run: runView, autopilot: autopilotView, songs: songsView, outputs: outputsView, stage: stageView, looks: looksView }[sub](s, ctx);
   },
   mount(main, s, ctx) {
     const P = s.presentation, si = ctx.ui.selection, send = ctx.send; if (!P?.enabled) return;
@@ -123,7 +151,7 @@ export const presentationView = {
     on("[data-song]", "click", (e, ev) => { if (ev.target.closest("button")) return; si.song = e.dataset.song; ctx.rerender(); });
     on("[data-songadd]", "click", (e) => send("pres_song_add", e.dataset.songadd));
     main.querySelector("[data-songnew]")?.addEventListener("click", () => { si.song = null; si.draftFor = null; ctx.rerender(); });
-    main.querySelector("[data-scradd]")?.addEventListener("click", () => send("pres_scripture_add", { ref: main.querySelector("[data-ref]").value, translation: main.querySelector("[data-trans]").value }));
+    main.querySelector("[data-scradd]")?.addEventListener("click", () => send("pres_scripture_add", { ref: main.querySelector("[data-ref]").value, translation: main.querySelector("[data-trans]")?.value ?? "" }));
     const ed = main.querySelector('[data-testid="song-editor"]');
     if (ed) {
       const d = si.draft;
@@ -142,29 +170,42 @@ export const presentationView = {
     // outputs
     on("[data-outon]", "change", (e) => send("pres_output", { id: e.dataset.outon, on: e.checked }));
     on("[data-outcontent]", "change", (e) => send("pres_output", { id: e.dataset.outcontent, content: e.value }));
+    on("[data-outrole]", "change", (e) => send("pres_output", { id: e.dataset.outrole, role: e.value }));
     on("[data-ident]", "click", (e) => { send("pres_identify", e.dataset.ident); setTimeout(() => send("pres_identify_stop"), 3000); });
     // looks
     on("[data-look]", "click", (e) => send("pres_look_apply", e.dataset.look));
     const dr = () => (si.lookdraft = { font: main.querySelector("[data-lkfont]").value, bg: main.querySelector("[data-lkbg]").value, color: main.querySelector("[data-lkcolor]").value });
     ["font", "bg", "color"].forEach((k) => main.querySelector(`[data-lk${k}]`)?.addEventListener("input", () => { dr(); const p = main.querySelector('[data-testid="look-preview"]'); const d = si.lookdraft; Object.assign(p.style, { background: d.bg, color: d.color, fontFamily: FONTS[d.font] }); }));
     main.querySelector("[data-looksave]")?.addEventListener("click", () => send("pres_look_save", { name: main.querySelector("[data-lkname]").value, ...dr() }).then(() => { si.lookdraft = null; }));
+    main.querySelector("[data-aarm]")?.addEventListener("click", () => send("auto_arm", !P.autopilot.armed));
+    main.querySelector("[data-ares]")?.addEventListener("click", () => send("auto_resume"));
+    main.querySelector("[data-aundo]")?.addEventListener("click", () => send("auto_undo"));
+    on("[data-asens]", "change", (e) => send("auto_sensitivity", { event: e.dataset.asens, value: +e.value }));
+    main.querySelector("[data-atest]")?.addEventListener("click", () => send("auto_test", { recording: main.querySelector("[data-arec]").value }));
+    main.querySelector("[data-role]")?.addEventListener("change", (e) => { si.role = e.target.value; ctx.rerender(); });
+    main.querySelector("[data-leadslides]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, slides: +e.target.value }));
+    main.querySelector("[data-leadlines]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, lines: +e.target.value }));
+    on("[data-resdel]", "click", (e) => send("pres_resource_remove", e.dataset.resdel));
+    main.querySelector("[data-resadd]")?.addEventListener("change", (e) => { const f = e.target.files[0]; if (f) send("pres_resource_add", { name: f.name }); });
     // stage layout
     const cv = main.querySelector("#stagecv");
     if (cv) {
-      const els = () => P.stage.elements.map((e) => ({ ...e, rect: [...e.rect] }));
-      on("[data-stel]", "change", (e) => { const l = els(); const k = e.dataset.stel; if (e.checked) l.push({ id: "e" + Date.now(), kind: k, rect: [0.1, 0.1, 0.3, 0.3] }); else l.splice(l.findIndex((x) => x.kind === k), 1); send("pres_stage_set", l); });
+      const role = () => roleOf(P, si.role);
+      const els = () => role().elements.map((e) => ({ ...e, rect: [...e.rect] }));
+      const setStage = (l) => send("pres_stage_set", { role: si.role, elements: l });
+      on("[data-stel]", "change", (e) => { const l = els(); const k = e.dataset.stel; if (e.checked) l.push({ id: "e" + Date.now(), kind: k, rect: [0.1, 0.1, 0.3, 0.3] }); else l.splice(l.findIndex((x) => x.kind === k), 1); setStage(l); });
       cv.querySelectorAll(".stel").forEach((el) => {
         const i = +el.dataset.sel;
         el.addEventListener("pointerdown", (e) => {
-          e.preventDefault(); const box = cv.getBoundingClientRect(), r0 = [...P.stage.elements[i].rect]; let r = r0; ctx.ui.dragging = true; el.setPointerCapture(e.pointerId);
+          e.preventDefault(); const box = cv.getBoundingClientRect(), r0 = [...role().elements[i].rect]; let r = r0; ctx.ui.dragging = true; el.setPointerCapture(e.pointerId);
           const move = (m) => { const dx = (m.clientX - e.clientX) / box.width, dy = (m.clientY - e.clientY) / box.height; r = [clamp(r0[0] + dx, 0, 1 - r0[2]), clamp(r0[1] + dy, 0, 1 - r0[3]), r0[2], r0[3]]; Object.assign(el.style, { left: r[0] * 100 + "%", top: r[1] * 100 + "%" }); };
-          const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); ctx.ui.dragging = false; const l = els(); l[i].rect = r; send("pres_stage_set", l).then(() => ctx.rerender()); };
+          const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); ctx.ui.dragging = false; const l = els(); l[i].rect = r; setStage(l).then(() => ctx.rerender()); };
           el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
         });
         el.addEventListener("keydown", (e) => {
           const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault();
           const st = e.shiftKey ? 0.05 : 0.01, l = els(), r = l[i].rect; if (e.altKey) { r[2] = clamp(r[2] + d[0] * st, 0.05, 1); r[3] = clamp(r[3] + d[1] * st, 0.05, 1); } else { r[0] = clamp(r[0] + d[0] * st, 0, 1 - r[2]); r[1] = clamp(r[1] + d[1] * st, 0, 1 - r[3]); }
-          send("pres_stage_set", l).then(() => main.querySelector(`.stel[data-sel="${i}"]`)?.focus());
+          setStage(l).then(() => main.querySelector(`.stel[data-sel="${i}"]`)?.focus());
         });
       });
     }

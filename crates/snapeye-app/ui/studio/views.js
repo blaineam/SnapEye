@@ -513,6 +513,8 @@ export function patchLive(root, s) {
   q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
   for (const [id, c] of Object.entries(s.cleanup || {})) for (const [f, v] of Object.entries(c.features)) q(`[data-work="${id}:${f}"]`).forEach((e) => (e.style.width = Math.round(v.working * 100) + "%"));
   const pr = s.presentation;
+  q("[data-count=aphold]").forEach((e) => (e.textContent = fmtSec(pr?.autopilot?.holdMs ?? 0)));
+  q("[data-count=aundo]").forEach((e) => (e.textContent = fmtSec(Math.max(0, (pr?.autopilot?.undo?.until ?? 0) - now))));
   q('[data-testid="countdown"]').forEach((e) => { const on = pr?.countdownLeft != null; e.className = "pill" + (on ? " onair" : ""); e.innerHTML = "<i></i>" + (on ? fmtTime(pr.countdownLeft) : "no countdown"); });
   const cc = s.captions;
   q("[data-testid=caption-on-air]").forEach((e) => (e.textContent = cc.onAir));
