@@ -27,6 +27,7 @@ pub fn host_config() -> HostConfig {
                 .map_err(|e| e.to_string())
         }),
         log: Arc::new(crate::app::log_line),
+        on_tick: None,
     }
 }
 

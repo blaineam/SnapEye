@@ -45,6 +45,30 @@ pub struct HostConfig {
     pub recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
     /// Where the engine's own messages go (a log file, the console).
     pub log: Arc<dyn Fn(&str) + Send + Sync>,
+    /// Called on the engine's tick (about 30 times a second) with the time and the program picture,
+    /// so a host can send it somewhere of its own (a virtual camera, NDI). `None` when there is no
+    /// picture this tick.
+    pub on_tick: Option<TickHook>,
+}
+
+/// See [`HostConfig::on_tick`].
+pub type TickHook = Arc<dyn Fn(Micros, Option<&Frame>) + Send + Sync>;
+
+/// A picture: RGBA, row by row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// The newest pictures, written by the tick thread and read by the host.
+#[derive(Default)]
+struct Outputs {
+    program: Mutex<Option<Frame>>,
+    preview: Mutex<Option<Frame>>,
+    /// Render the preview picture on each tick (set when a host asks for it).
+    want_preview: AtomicBool,
 }
 
 impl Default for HostConfig {
@@ -60,6 +84,7 @@ impl Default for HostConfig {
                 Ok(std::env::temp_dir().join(format!("SnapEye Studio {n}")))
             }),
             log: Arc::new(|m| eprintln!("{m}")),
+            on_tick: None,
         }
     }
 }
@@ -1058,6 +1083,8 @@ impl Surface for RigSurface {
 
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
+    outputs: Arc<Outputs>,
+    follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
     surface: CompositeSurface,
     start: Instant,
     stop: Arc<AtomicBool>,
@@ -1090,6 +1117,37 @@ impl StudioState {
 
     pub fn running(&self) -> bool {
         self.running.lock().unwrap().is_some()
+    }
+
+    /// The newest program picture, `None` before the first tick or without a graphics adapter.
+    pub fn program_frame(&self) -> Option<Frame> {
+        let g = self.running.lock().unwrap();
+        let o = g.as_ref()?.outputs.clone();
+        drop(g);
+        let f = o.program.lock().ok()?.clone();
+        f
+    }
+
+    /// The newest preview picture. The first call turns preview rendering on (it costs a render
+    /// each tick), so the picture arrives from the next tick.
+    pub fn preview_frame(&self) -> Option<Frame> {
+        let g = self.running.lock().unwrap();
+        let o = g.as_ref()?.outputs.clone();
+        drop(g);
+        o.want_preview.store(true, Ordering::Relaxed);
+        let f = o.preview.lock().ok()?.clone();
+        f
+    }
+
+    /// Microphone audio (mono, any rate) for the autopilot; ignored unless it is armed. Returns
+    /// false when the engine isn't running.
+    pub fn feed_mic(&self, mono: &[f32], rate: u32) -> bool {
+        let g = self.running.lock().unwrap();
+        let Some(r) = g.as_ref() else { return false };
+        if let Ok(mut f) = r.follow.lock() {
+            f.feed(mono, rate);
+        }
+        true
     }
 
     /// Stop the engine (leaving Studio): the next request starts a fresh one.
@@ -1211,6 +1269,10 @@ fn start(config: &HostConfig) -> Running {
     let vcam_tick = vcam.clone();
     // The slides and the autopilot that follows singers and speakers (listens only while armed).
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
+    let follow_keep = follow.clone();
+    let outputs = Arc::new(Outputs::default());
+    let outputs_tick = outputs.clone();
+    let on_tick = config.on_tick.clone();
     if let Ok(mut h) = follow.lock() {
         match (
             std::env::var_os("SNAPEYE_VOSK_LIB"),
@@ -1295,7 +1357,10 @@ fn start(config: &HostConfig) -> Running {
                 }
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
                 let mut preview: Option<(u32, u32, Vec<u8>)> = None;
-                let want = vcam_tick.lock().ok().and_then(|v| v.wanted());
+                let mut want = vcam_tick.lock().ok().and_then(|v| v.wanted());
+                if want.is_none() && outputs_tick.want_preview.load(Ordering::Relaxed) {
+                    want = Some(CamWant::Preview);
+                }
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
@@ -1351,6 +1416,28 @@ fn start(config: &HostConfig) -> Running {
                 if let Some((w, h, px)) = live {
                     if let Ok(mut v) = vcam_tick.lock() {
                         v.send(&px, w, h, preview.as_ref());
+                    }
+                    let frame = Frame {
+                        width: w,
+                        height: h,
+                        rgba: px,
+                    };
+                    if let Some(f) = &on_tick {
+                        f(now, Some(&frame));
+                    }
+                    if let Ok(mut p) = outputs_tick.program.lock() {
+                        *p = Some(frame);
+                    }
+                } else if let Some(f) = &on_tick {
+                    f(now, None);
+                }
+                if let Some((w, h, px)) = preview {
+                    if let Ok(mut p) = outputs_tick.preview.lock() {
+                        *p = Some(Frame {
+                            width: w,
+                            height: h,
+                            rgba: px,
+                        });
                     }
                 }
                 // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled
@@ -1411,6 +1498,8 @@ fn start(config: &HostConfig) -> Running {
         })
         .ok();
     Running {
+        outputs,
+        follow: follow_keep,
         surface,
         start,
         stop,
@@ -1599,6 +1688,37 @@ mod tests {
         let mut open = EditList::new(studio_core::time::Fps::F30);
         open.record_title(ev(1_000_000, "lower", true));
         assert!(edit_item(&open)["titles"][0]["until"].is_null(), "still up");
+    }
+
+    #[test]
+    fn a_host_can_read_pictures_feed_the_mic_and_hook_the_tick() {
+        let ticks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let t2 = ticks.clone();
+        let s = StudioState::new(HostConfig {
+            on_tick: Some(Arc::new(move |_, _| {
+                t2.fetch_add(1, Ordering::SeqCst);
+            })),
+            ..HostConfig::default()
+        });
+        assert!(!s.feed_mic(&[0.0; 160], 16_000), "not running yet");
+        assert!(s.program_frame().is_none());
+        handle(&s, &json!({"op": "state"}));
+        assert!(
+            s.feed_mic(&[0.0; 160], 16_000),
+            "ignored unless armed, but accepted"
+        );
+        for _ in 0..100 {
+            if ticks.load(Ordering::SeqCst) > 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(ticks.load(Ordering::SeqCst) > 2, "the tick hook ran");
+        // Pictures exist only where there is a graphics adapter; when there is one they are RGBA.
+        if let Some(f) = s.program_frame() {
+            assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
+        }
+        let _ = s.preview_frame();
     }
 
     #[test]
