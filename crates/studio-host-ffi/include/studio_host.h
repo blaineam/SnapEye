@@ -30,6 +30,19 @@ void snapeye_studio_mic_stop(SnapEyeStudio *h);
 int snapeye_studio_source_frame(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, const unsigned char *rgba, unsigned long len);
 // The same for a BGRA camera buffer with row padding: stride = bytes per row, opaque != 0 ignores alpha (BGRX).
 int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque);
+// Register the app's own MP4 writer/reader (AVAssetWriter / AVAssetReader): recordings and ISO re-renders then go
+// through it ahead of GStreamer. Pass NULL for any function to clear. Contracts: see crates/studio-video/src/callbacks.rs.
+// writer: create -> handle (NULL fails); write: top-down BGRA + stride + time in microseconds, 0 ok; finish -> picture count.
+void snapeye_studio_set_sink_callbacks(void *user,
+    void *(*create)(void *user, const char *path, unsigned w, unsigned h, unsigned fps_num, unsigned fps_den),
+    int (*write)(void *user, void *handle, const unsigned char *bgra, unsigned w, unsigned h, unsigned stride, unsigned long long pts_us),
+    long long (*finish)(void *user, void *handle));
+// reader: open -> handle + size; next copies the next picture as tightly packed top-down RGBA, returns 1 / 0 at end / <0 error.
+void snapeye_studio_set_reader_callbacks(void *user,
+    void *(*open)(void *user, const char *path, unsigned *w, unsigned *h),
+    int (*next)(void *user, void *handle, unsigned char *rgba, unsigned long capacity, unsigned long long *pts_us),
+    int (*rewind)(void *user, void *handle),
+    void (*close)(void *user, void *handle));
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

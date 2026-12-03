@@ -13,7 +13,7 @@
 pub mod outputs;
 pub mod slides;
 
-use std::ffi::{c_char, CStr, CString};
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::Arc;
 
 /// The engine, started with the host and stopped when it is freed.
@@ -317,6 +317,60 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra(
     i32::from(host.0.set_source_frame(id, &frame) == Some(true))
 }
 
+type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
+type SinkWrite = extern "C" fn(*mut c_void, *mut c_void, *const u8, u32, u32, u32, u64) -> i32;
+type SinkFinish = extern "C" fn(*mut c_void, *mut c_void) -> i64;
+type ReaderOpen = extern "C" fn(*mut c_void, *const c_char, *mut u32, *mut u32) -> *mut c_void;
+type ReaderNext = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
+type ReaderRewind = extern "C" fn(*mut c_void, *mut c_void) -> i32;
+type ReaderClose = extern "C" fn(*mut c_void, *mut c_void);
+
+/// Register the app's own MP4 writer (AVAssetWriter in Swift): once set, recordings go through it ahead of
+/// GStreamer. Pass NULL for any function to clear it. `create` returns a handle (NULL on failure), `write` gets one
+/// top-down BGRA picture with its stride and time in microseconds, `finish` returns the picture count (negative
+/// on error). See `studio_video::callbacks`.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_sink_callbacks(
+    user: *mut c_void,
+    create: Option<SinkCreate>,
+    write: Option<SinkWrite>,
+    finish: Option<SinkFinish>,
+) {
+    studio_video::callbacks::set_sink_callbacks(match (create, write, finish) {
+        (Some(create), Some(write), Some(finish)) => Some(studio_video::callbacks::SinkCallbacks {
+            user,
+            create,
+            write,
+            finish,
+        }),
+        _ => None,
+    });
+}
+
+/// Register the app's own MP4 reader (AVAssetReader in Swift) for re-rendering ISO recordings. Pass NULL for any
+/// function to clear it.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_reader_callbacks(
+    user: *mut c_void,
+    open: Option<ReaderOpen>,
+    next: Option<ReaderNext>,
+    rewind: Option<ReaderRewind>,
+    close: Option<ReaderClose>,
+) {
+    studio_video::callbacks::set_reader_callbacks(match (open, next, rewind, close) {
+        (Some(open), Some(next), Some(rewind), Some(close)) => {
+            Some(studio_video::callbacks::ReaderCallbacks {
+                user,
+                open,
+                next,
+                rewind,
+                close,
+            })
+        }
+        _ => None,
+    });
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -494,6 +548,82 @@ mod tests {
             );
             snapeye_studio_free(h);
         }
+    }
+
+    extern "C" fn fake_create(
+        _: *mut c_void,
+        _: *const c_char,
+        _: u32,
+        _: u32,
+        _: u32,
+        _: u32,
+    ) -> *mut c_void {
+        std::ptr::dangling_mut::<c_void>()
+    }
+    extern "C" fn fake_write(
+        _: *mut c_void,
+        _: *mut c_void,
+        _: *const u8,
+        _: u32,
+        _: u32,
+        _: u32,
+        _: u64,
+    ) -> i32 {
+        0
+    }
+    extern "C" fn fake_finish(_: *mut c_void, _: *mut c_void) -> i64 {
+        0
+    }
+    extern "C" fn fake_open(
+        _: *mut c_void,
+        _: *const c_char,
+        _: *mut u32,
+        _: *mut u32,
+    ) -> *mut c_void {
+        std::ptr::dangling_mut::<c_void>()
+    }
+    extern "C" fn fake_next(
+        _: *mut c_void,
+        _: *mut c_void,
+        _: *mut u8,
+        _: usize,
+        _: *mut u64,
+    ) -> i32 {
+        0
+    }
+    extern "C" fn fake_rewind(_: *mut c_void, _: *mut c_void) -> i32 {
+        0
+    }
+    extern "C" fn fake_close(_: *mut c_void, _: *mut c_void) {}
+
+    #[test]
+    fn writer_and_reader_callbacks_register_and_clear() {
+        use studio_video::callbacks::{reader_callbacks, sink_callbacks};
+        snapeye_studio_set_sink_callbacks(
+            std::ptr::null_mut(),
+            Some(fake_create),
+            Some(fake_write),
+            Some(fake_finish),
+        );
+        assert!(sink_callbacks().is_some());
+        // Any NULL clears the writer.
+        snapeye_studio_set_sink_callbacks(
+            std::ptr::null_mut(),
+            Some(fake_create),
+            None,
+            Some(fake_finish),
+        );
+        assert!(sink_callbacks().is_none());
+        snapeye_studio_set_reader_callbacks(
+            std::ptr::null_mut(),
+            Some(fake_open),
+            Some(fake_next),
+            Some(fake_rewind),
+            Some(fake_close),
+        );
+        assert!(reader_callbacks().is_some());
+        snapeye_studio_set_reader_callbacks(std::ptr::null_mut(), None, None, None, None);
+        assert!(reader_callbacks().is_none());
     }
 
     #[test]
