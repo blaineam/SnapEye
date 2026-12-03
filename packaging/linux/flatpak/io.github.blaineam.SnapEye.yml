@@ -32,16 +32,20 @@ add-extensions:
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
-  # The CMake modules (ayatana-ido, libayatana-indicator) would otherwise install into /app/lib64,
-  # which neither pkg-config nor the runtime linker searches. Autotools modules ignore this -D.
-  config-opts:
-    - -DCMAKE_INSTALL_LIBDIR=lib
+  # The CMake tray libraries install into /app/lib64: let later modules' pkg-config find them
+  # (the snapeye module below then moves them into /app/lib, where the runtime linker looks).
+  append-pkg-config-path: /app/lib64/pkgconfig
   env:
     CARGO_HOME: /run/build/snapeye/cargo
     CARGO_NET_OFFLINE: 'true'
 
 modules:
   - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
+
+  - name: merge-lib64
+    buildsystem: simple
+    build-commands:
+      - if [ -d /app/lib64 ]; then mkdir -p /app/lib && cp -a /app/lib64/. /app/lib/ && rm -rf /app/lib64; fi
 
   - name: snapeye
     buildsystem: simple

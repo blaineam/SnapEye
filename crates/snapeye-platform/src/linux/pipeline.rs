@@ -209,12 +209,8 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            // A compositor only sends a frame when something changed, so a still desktop would
-            // record a single frame: repeat the last one at the frame rate.
-            let keepalive = (1000 / plan.fps.max(1)).max(1);
-            let mut s = format!(
-                "pipewiresrc fd={fd} path={node} do-timestamp=true keepalive-time={keepalive} ! queue ! videoconvert"
-            );
+            let mut s =
+                format!("pipewiresrc fd={fd} path={node} do-timestamp=true ! queue ! videoconvert");
             if let Some(c) = crop {
                 s += &format!(
                     " ! videocrop left={} top={} right={} bottom={}",
@@ -224,6 +220,13 @@ fn source_fragment(plan: &Plan) -> String {
                     full.1 as i32 - c.y - c.height as i32
                 );
             }
+            // A compositor only sends a frame when something changed, so a still desktop would
+            // record a single frame. A live compositor element repeats the last frame at the
+            // frame rate instead (and ends cleanly on EOS, unlike the source's keepalive timer).
+            s += &format!(
+                " ! compositor latency=100000000 ! video/x-raw,framerate={}/1",
+                plan.fps.max(1)
+            );
             s
         }
     }
@@ -425,7 +428,8 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true keepalive-time="));
+        assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true"));
+        assert!(s.contains("compositor latency=100000000 ! video/x-raw,framerate="));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
     }
 
