@@ -1249,6 +1249,15 @@ if (want("phone-camera")) {
   await advance(page, 4000);
   await page.waitForFunction(() => document.querySelector('[data-testid="phone-signal"]')?.textContent.includes("No picture for"));
   check((await tid(page, "phone-status").textContent()).includes("no picture"), "when pictures stop it says so", "no signal");
+  // the phone drops: a clear notice and a new code for the same camera
+  await page.evaluate(() => window.studioTest.engine.press("phone_demo_lost"));
+  await tid(page, "phone-lost").waitFor();
+  check((await tid(page, "phone-status").textContent()).includes("Lost"), "a dropped phone is shown as lost", "lost");
+  await tid(page, "phone-reconnect").click();
+  await tid(page, "phone-offer").waitFor();
+  check((await tid(page, "phone-offer").inputValue()).endsWith("9876543210"), "a new code is made for the same phone camera", "reconnect");
+  await tid(page, "phone-code").fill("snapeye-answer-ok"); await tid(page, "phone-connect").click();
+  await page.evaluate(() => window.studioTest.engine.press("phone_demo_picture"));
   await tid(page, "phone-close").click();
   await page.waitForFunction(() => window.studioTest.engine.state().phone.state === "idle");
   check(await tid(page, "phone-pair").count() === 1, "Disconnect returns to unpaired", "closed");

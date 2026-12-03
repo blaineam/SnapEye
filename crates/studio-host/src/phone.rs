@@ -1,83 +1,151 @@
 //! A phone or iPad as a camera over WebRTC: the computer makes a pairing code, the phone answers
-//! it, and the phone's H.264 video is decoded and fed to a pushed source with its own scene.
+//! it, and its video and sound become a pushed source with its own scene and mixer input.
+//!
+//! The link itself (WebRTC, H.264 and Opus decoding, lost and reconnect) is `studio-io`'s
+//! `PhoneSource`; this module is the host it plugs into ([`HostSink`]) and the window's presses.
 //! Nothing is opened until "pair a phone" is pressed, and closing it removes the source again.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::{json, Value};
 use studio_core::scene::{Source, SourceKind};
 use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
-use studio_io::rtcio::{Incoming, Receiver};
-use studio_video::h264live::H264Decoder;
+use studio_io::phone_source::{Options, PhoneSource, SourceSink, SourceState};
+use studio_video::frame::Frame;
 
 use crate::Rig;
 
-/// The id of the source a paired phone becomes.
+/// The id of the source a paired phone becomes (its mixer input has the same id).
 pub const PHONE_SOURCE: &str = "phone";
 
-#[derive(Default)]
-struct Pairing {
-    state: &'static str,
-    offer_code: String,
-    error: String,
-    receiver: Option<Arc<Receiver>>,
-    stop: Option<Arc<AtomicBool>>,
-    thread: Option<JoinHandle<()>>,
-    /// Show-clock time of the newest picture.
-    last_picture: Option<Micros>,
-}
+/// Sound waiting for the mixer, per source: mono, 48 kHz. The engine's tick takes it block by block.
+pub type PhoneAudio = Arc<Mutex<HashMap<String, VecDeque<f32>>>>;
 
-type Shared = Arc<Mutex<Pairing>>;
-
-pub struct PhoneSurface {
-    pairing: Shared,
+/// What the phone's link needs from the show.
+pub struct HostSink {
     rig: Arc<Mutex<Rig>>,
     start: Instant,
+    audio: PhoneAudio,
+    last_picture: AtomicU64,
+    state: Mutex<Option<SourceState>>,
+}
+
+impl SourceSink for HostSink {
+    fn source_add(&self, id: &str, name: &str) -> Result<(), String> {
+        let mut g = self
+            .rig
+            .lock()
+            .map_err(|_| "The engine stopped".to_string())?;
+        let v = g
+            .video
+            .as_mut()
+            .ok_or("There is no video engine for pictures")?;
+        if v.studio.project().sources.iter().any(|s| s.id == id) {
+            return Ok(()); // a reconnect: the source is still in the show
+        }
+        let source = Source {
+            id: id.into(),
+            name: name.into(),
+            kind: SourceKind::Phone { peer: id.into() },
+        };
+        v.studio
+            .add_source_scene(source, name)
+            .map_err(|e| e.to_string())?;
+        let _ = v.add_push_source(id, name);
+        Ok(())
+    }
+
+    fn source_remove(&self, id: &str) {
+        if let Ok(mut g) = self.rig.lock() {
+            if let Some(v) = &mut g.video {
+                if v.studio.remove_source(id).is_ok() {
+                    v.remove_source(id);
+                }
+            }
+        }
+        if let Ok(mut a) = self.audio.lock() {
+            a.remove(id);
+        }
+    }
+
+    fn frame(&self, id: &str, width: u32, height: u32, bgra: &[u8]) {
+        let now = self.start.elapsed().as_micros() as u64;
+        if bgra.len() != width as usize * height as usize * 4 {
+            return;
+        }
+        let Some(f) = Frame::from_bgra(width, height, bgra, width as usize * 4, true, now) else {
+            return;
+        };
+        if let Ok(mut g) = self.rig.lock() {
+            if let Some(v) = &mut g.video {
+                v.set_source_frame(id, f);
+            }
+        }
+        self.last_picture.store(now + 1, Ordering::Relaxed);
+    }
+
+    fn audio(&self, id: &str, stereo: &[f32]) {
+        if let Ok(mut a) = self.audio.lock() {
+            let q = a.entry(id.to_string()).or_default();
+            q.extend(stereo.chunks_exact(2).map(|p| (p[0] + p[1]) * 0.5));
+            let cap = 48_000; // never more than a second behind
+            while q.len() > cap {
+                q.pop_front();
+            }
+        }
+    }
+
+    fn state(&self, _id: &str, s: &SourceState) {
+        *self.state.lock().unwrap() = Some(s.clone());
+    }
+}
+
+pub struct PhoneSurface {
+    sink: Arc<HostSink>,
+    source: Option<PhoneSource>,
+    offer_code: String,
+    answered: bool,
+    error: String,
     bind: String,
 }
 
 impl PhoneSurface {
-    pub fn new(rig: Arc<Mutex<Rig>>, start: Instant, bind: String) -> Self {
+    pub fn new(rig: Arc<Mutex<Rig>>, start: Instant, bind: String, audio: PhoneAudio) -> Self {
         PhoneSurface {
-            pairing: Arc::new(Mutex::new(Pairing {
-                state: "idle",
-                ..Default::default()
-            })),
-            rig,
-            start,
+            sink: Arc::new(HostSink {
+                rig,
+                start,
+                audio,
+                last_picture: AtomicU64::new(0),
+                state: Mutex::new(None),
+            }),
+            source: None,
+            offer_code: String::new(),
+            answered: false,
+            error: String::new(),
             bind,
         }
     }
 
-    fn close(&self) {
-        let (receiver, stop, thread) = {
-            let mut p = self.pairing.lock().unwrap();
-            let t = (p.receiver.take(), p.stop.take(), p.thread.take());
-            p.state = "idle";
-            p.offer_code.clear();
-            p.error.clear();
-            p.last_picture = None;
-            t
-        };
-        if let Some(s) = stop {
-            s.store(true, Ordering::SeqCst);
+    fn close(&mut self) {
+        if let Some(s) = self.source.take() {
+            s.stop();
         }
-        if let Some(t) = thread {
-            let _ = t.join();
-        }
-        if let Some(r) = receiver.and_then(|r| Arc::try_unwrap(r).ok()) {
-            r.close();
-        }
-        if let Ok(mut g) = self.rig.lock() {
-            if let Some(v) = &mut g.video {
-                if v.studio.remove_source(PHONE_SOURCE).is_ok() {
-                    v.remove_source(PHONE_SOURCE);
-                }
-            }
+        self.offer_code.clear();
+        self.answered = false;
+        self.error.clear();
+        self.sink.last_picture.store(0, Ordering::Relaxed);
+        *self.sink.state.lock().unwrap() = None;
+    }
+
+    fn options(&self) -> Options {
+        Options {
+            udp: self.bind.clone(),
+            ..Options::default()
         }
     }
 }
@@ -88,92 +156,30 @@ impl Drop for PhoneSurface {
     }
 }
 
-/// Make the phone's source and scene, once.
-fn ensure_source(rig: &Arc<Mutex<Rig>>) {
-    let Ok(mut g) = rig.lock() else { return };
-    let Some(v) = &mut g.video else { return };
-    if v.studio
-        .project()
-        .sources
-        .iter()
-        .any(|s| s.id == PHONE_SOURCE)
-    {
-        return;
-    }
-    let source = Source {
-        id: PHONE_SOURCE.into(),
-        name: "Phone camera".into(),
-        kind: SourceKind::Phone {
-            peer: PHONE_SOURCE.into(),
-        },
-    };
-    if v.studio.add_source_scene(source, "Phone camera").is_ok() {
-        let _ = v.add_push_source(PHONE_SOURCE, "Phone camera");
-    }
-}
-
-fn receive(
-    receiver: Arc<Receiver>,
-    pairing: Shared,
-    rig: Arc<Mutex<Rig>>,
-    start: Instant,
-    stop: Arc<AtomicBool>,
-) {
-    let mut decoder: Option<H264Decoder> = None;
-    while !stop.load(Ordering::SeqCst) {
-        let Some(item) = receiver.next(Duration::from_millis(100)) else {
-            continue;
-        };
-        let now = start.elapsed().as_micros() as u64;
-        match item {
-            Incoming::Connected => {
-                if let Ok(mut p) = pairing.lock() {
-                    p.state = "connected";
-                }
-            }
-            Incoming::Closed => {
-                if let Ok(mut p) = pairing.lock() {
-                    p.state = "closed";
-                }
-                break;
-            }
-            Incoming::Video { annexb, .. } => {
-                let d = decoder.get_or_insert_with(H264Decoder::new);
-                if let Err(e) = d.push(&annexb, now) {
-                    if let Ok(mut p) = pairing.lock() {
-                        p.error = format!("The phone's picture can't be shown here: {e}");
-                    }
-                    continue;
-                }
-                if let Some(f) = d.latest() {
-                    ensure_source(&rig);
-                    if let Ok(mut g) = rig.lock() {
-                        if let Some(v) = &mut g.video {
-                            v.set_source_frame(PHONE_SOURCE, f);
-                        }
-                    }
-                    if let Ok(mut p) = pairing.lock() {
-                        p.last_picture = Some(now);
-                        p.state = "connected";
-                        p.error.clear();
-                    }
-                }
-            }
-            Incoming::Audio { .. } => {}
-        }
-    }
-}
-
 impl Surface for PhoneSurface {
     fn state(&self) -> StateView {
-        let p = self.pairing.lock().unwrap();
-        let now = self.start.elapsed().as_micros() as u64;
+        let now = self.sink.start.elapsed().as_micros() as u64;
+        let last = self.sink.last_picture.load(Ordering::Relaxed);
+        let st = self.source.as_ref().map(|s| s.state());
+        let mut error = self.error.clone();
+        let state = match &st {
+            None => "idle",
+            Some(SourceState::Waiting) if self.answered => "connecting",
+            Some(SourceState::Waiting) => "waiting",
+            Some(SourceState::Live) => "connected",
+            Some(SourceState::Lost) => "lost",
+            Some(SourceState::Removed) => "idle",
+            Some(SourceState::Failed(m)) => {
+                error = m.clone();
+                "failed"
+            }
+        };
         StateView {
             items: vec![json!({
-                "kind": "phone", "id": "phone", "state": p.state,
-                "offerCode": p.offer_code, "error": p.error, "source": PHONE_SOURCE,
-                "canDecode": H264Decoder::available(),
-                "pictureAgeMs": p.last_picture.map(|t| now.saturating_sub(t) / 1000),
+                "kind": "phone", "id": "phone", "state": state,
+                "offerCode": self.offer_code, "error": error, "source": PHONE_SOURCE,
+                "canDecode": !matches!(st, Some(SourceState::Failed(_))),
+                "pictureAgeMs": if last == 0 { Value::Null } else { json!(now.saturating_sub(last - 1) / 1000) },
             })],
             ..Default::default()
         }
@@ -184,12 +190,15 @@ impl Surface for PhoneSurface {
         match id {
             "phone_offer" => {
                 self.close();
-                let (receiver, code) =
-                    Receiver::offer(&self.bind).map_err(|e| refuse(e.to_string()))?;
-                let mut p = self.pairing.lock().unwrap();
-                p.receiver = Some(Arc::new(receiver));
-                p.offer_code = code;
-                p.state = "waiting";
+                let (source, code) = PhoneSource::start(
+                    self.sink.clone(),
+                    PHONE_SOURCE,
+                    "Phone camera",
+                    self.options(),
+                )
+                .map_err(refuse)?;
+                self.source = Some(source);
+                self.offer_code = code;
                 Ok(())
             }
             "phone_answer" => {
@@ -198,27 +207,20 @@ impl Surface for PhoneSurface {
                     .unwrap_or("")
                     .trim()
                     .to_string();
-                let receiver = self
-                    .pairing
-                    .lock()
-                    .unwrap()
-                    .receiver
-                    .clone()
-                    .ok_or_else(|| refuse("Pair a phone first, then paste its answer".into()))?;
-                receiver
-                    .accept_answer(&code)
-                    .map_err(|e| refuse(e.to_string()))?;
-                let stop = Arc::new(AtomicBool::new(false));
-                let (pairing, rig, start) = (self.pairing.clone(), self.rig.clone(), self.start);
-                let (r2, s2) = (receiver, stop.clone());
-                let thread = std::thread::Builder::new()
-                    .name("studio-phone".into())
-                    .spawn(move || receive(r2, pairing, rig, start, s2))
-                    .map_err(|e| refuse(e.to_string()))?;
-                let mut p = self.pairing.lock().unwrap();
-                p.state = "connecting";
-                p.stop = Some(stop);
-                p.thread = Some(thread);
+                let Some(source) = &self.source else {
+                    return Err(refuse("Pair a phone first, then paste its answer".into()));
+                };
+                source.accept_answer(&code).map_err(refuse)?;
+                self.answered = true;
+                Ok(())
+            }
+            "phone_reconnect" => {
+                let Some(source) = &self.source else {
+                    return Err(refuse("Pair a phone first".into()));
+                };
+                self.offer_code = source.reconnect().map_err(refuse)?;
+                self.answered = false;
+                self.sink.last_picture.store(0, Ordering::Relaxed);
                 Ok(())
             }
             "phone_close" => {

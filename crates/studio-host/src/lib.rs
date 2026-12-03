@@ -1600,6 +1600,8 @@ fn start(config: &HostConfig) -> Running {
     let follow_keep = follow.clone();
     let rig_keep = rig.clone();
     let phone_start = Instant::now();
+    let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
+    let phone_audio_tick = phone_audio.clone();
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
@@ -1645,6 +1647,7 @@ fn start(config: &HostConfig) -> Running {
             rig.clone(),
             phone_start,
             config.phone_bind.clone(),
+            phone_audio.clone(),
         ))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
@@ -1738,7 +1741,25 @@ fn start(config: &HostConfig) -> Running {
                 if let Ok(mut a) = audio.lock() {
                     // No microphones are attached yet: silence keeps the meters and ramps moving.
                     // The levels still go to the director the way live ones will.
-                    let out = a.process(&[], 1600);
+                    // Sound from paired phones: one block per tick for each that has a mixer input.
+                    let mut blocks: Vec<(String, Vec<f32>)> = vec![];
+                    if let Ok(mut q) = phone_audio_tick.lock() {
+                        for (id, buf) in q.iter_mut() {
+                            if a.mixer_ref().channel_levels(id).is_none() {
+                                buf.clear(); // no mixer input for it (yet): don't let it pile up
+                                continue;
+                            }
+                            let n = buf.len().min(1600);
+                            let mut b: Vec<f32> = buf.drain(..n).collect();
+                            b.resize(1600, 0.0);
+                            blocks.push((id.clone(), b));
+                        }
+                    }
+                    let inputs: Vec<(&str, &[f32])> = blocks
+                        .iter()
+                        .map(|(i, b)| (i.as_str(), b.as_slice()))
+                        .collect();
+                    let out = a.process(&inputs, 1600);
                     if let Ok(mut v) = vcam_tick.lock() {
                         v.send_audio(&out.program.l, &out.program.r);
                     }
@@ -2366,7 +2387,6 @@ mod tests {
         use studio_io::rtcio::PhoneSender;
         use studio_video::delay::SegmentCodec;
         use studio_video::gstmedia::{GstSinks, H264SegmentCodec};
-        use studio_video::h264live::H264Decoder;
         use studio_video::sources::TestPattern;
         let s = StudioState::new(HostConfig {
             phone_bind: "127.0.0.1:0".into(),
@@ -2414,7 +2434,11 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         assert!(phone.wait_connected(Duration::from_secs(15)));
         // Real H.264 from the phone (when this machine can encode and decode it).
-        let can = H264Decoder::available() && GstSinks::new(false).is_some();
+        let ffmpeg = std::process::Command::new("ffmpeg")
+            .arg("-version")
+            .output()
+            .is_ok();
+        let can = ffmpeg && GstSinks::new(false).is_some();
         if can {
             let sinks = GstSinks::new(false).unwrap();
             let mut codec = H264SegmentCodec::new(sinks.encoder().clone(), 25);
@@ -2441,7 +2465,7 @@ mod tests {
             }
             assert!(got, "the phone's picture became the phone scene");
         } else {
-            eprintln!("not decoded here: no H.264 decoder or encoder");
+            eprintln!("not decoded here: needs ffmpeg and an H.264 encoder");
         }
         // Closing takes the source and scene away again.
         let r = handle(&s, &json!({"op": "press", "id": "phone_close"}));

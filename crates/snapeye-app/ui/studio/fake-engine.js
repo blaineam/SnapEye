@@ -278,6 +278,8 @@ export function createFakeEngine(opts = {}) {
         case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.error = ""; P.pictureAgeMs = null; break; }
         case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
         case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
+        case "phone_demo_lost": { s.phone.state = "lost"; break; }
+        case "phone_reconnect": { const P = s.phone; if (P.state === "idle") throw new Error("Pair a phone first"); P.state = "waiting"; P.offerCode = "snapeye-offer-9876543210"; P.pictureAgeMs = null; break; }
         case "phone_close": { const P = s.phone; P.state = "idle"; P.offerCode = ""; P.pictureAgeMs = null; break; }
         case "follow_install": { const F = s.follow; if (F.hasModel) throw new Error("The speech engine is already installed"); if (["downloading", "verifying", "unpacking"].includes(F.install.phase)) throw new Error("Already installing"); F.install = { phase: "downloading", item: "Speech engine (Vosk)", done: 0, total: 50e6, error: "", at: now, fail: !!s.follow.failNext }; s.follow.failNext = false; break; }
         case "follow_demo_install_fails": s.follow.failNext = true; break;
