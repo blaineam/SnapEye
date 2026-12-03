@@ -2121,6 +2121,98 @@ mod tests {
     }
 
     #[test]
+    fn a_recorded_show_can_be_edited_and_rerendered_through_the_host() {
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-host-rerender-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let d2 = dir.clone();
+        let s = StudioState::new(HostConfig {
+            recordings: Arc::new(move || Ok(d2.clone())),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        if r["ok"] == false {
+            assert!(r["error"].as_str().unwrap().contains("encoder"), "{r}");
+            eprintln!("skipped: {}", r["error"]);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1500));
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let edit = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "edit")
+                .unwrap()
+                .clone()
+        };
+        let e0 = edit(&r);
+        assert_eq!(e0["editable"], true);
+        // Edit it: cut to another scene half a second in, and add a lower third.
+        let first = e0["events"][0]["scene"].as_str().unwrap().to_string();
+        let other = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["kind"] == "scene")
+            .filter_map(|i| i["id"].as_str())
+            .find(|id| *id != first)
+            .unwrap()
+            .to_string();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "edit:add_cut", "arg": {"at": 500_000, "scene": other}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "edit:add_title", "arg": {
+                "template": "lower-third", "values": {"name": "Ana"}, "start": 100_000, "end": 900_000}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let e1 = edit(&r);
+        assert_eq!(e1["events"].as_array().unwrap().len(), 2);
+        assert_eq!(e1["titles"].as_array().unwrap().len(), 1);
+        // Re-render it and wait for the new file.
+        let r = handle(&s, &json!({"op": "press", "id": "rerender"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let mut last = Value::Null;
+        for _ in 0..450 {
+            std::thread::sleep(Duration::from_millis(200));
+            last = edit(&handle(&s, &json!({"op": "state"})))["rerender"].clone();
+            if last["state"] != "running" {
+                break;
+            }
+        }
+        assert_eq!(last["state"], "done", "{last}");
+        assert_eq!(last["upToDate"], true);
+        let path = std::path::PathBuf::from(last["path"].as_str().unwrap());
+        assert!(path.exists() && std::fs::metadata(&path).unwrap().len() > 1000);
+        // An edit after the render says the render is older than the cut.
+        let r = handle(&s, &json!({"op": "press", "id": "edit:undo"}));
+        assert_eq!(edit(&r)["rerender"]["upToDate"], false);
+        // It opens as a recording at the canvas size.
+        match studio_video::open_iso(&path, 1920, 1080, studio_core::time::Fps::F30) {
+            Ok(mut reader) => {
+                let f = reader.frame_at(300_000).expect("a picture at 0.3 s");
+                assert_eq!((f.width, f.height), (1920, 1080));
+            }
+            Err(e) => eprintln!("not decoded here: {e}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn keys_press_controls_and_can_be_rebound() {
         let s = StudioState::default();
         let keys = |r: &Value| {

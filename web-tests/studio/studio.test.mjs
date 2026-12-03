@@ -50,6 +50,8 @@ const server = http.createServer(async (req, res) => {
   catch { res.writeHead(404).end("not found"); }
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
+// STUDIO_ONLY=stage,layouts runs just those blocks (the drag checks, repeated in CI to catch flakiness).
+const want = (name) => !process.env.STUDIO_ONLY || process.env.STUDIO_ONLY.split(",").includes(name);
 const base = `http://127.0.0.1:${server.address().port}/studio/index.html`;
 
 let failures = 0, passes = 0;
@@ -71,7 +73,7 @@ const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click()
 const tid = (page, id) => page.getByTestId(id);
 
 // ---- shell, tabs, accessibility basics
-{
+if (want("shell-tabs-accessibility-basics")) {
   const page = await open();
   const names = await page.getByRole("tab").allTextContents();
   check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Layouts,Cameras,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
@@ -90,7 +92,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- switcher: preview, take, cut, transitions, hotkeys, origin shown
-{
+if (want("switcher")) {
   const page = await open();
   let s = await state(page);
   check(s.program === "wide" && s.preview === "pulpit", "Preview and Program start on different scenes", `${s.program}/${s.preview}`);
@@ -124,7 +126,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- rundown and cues
-{
+if (want("rundown-and-cues")) {
   const page = await open();
   await page.keyboard.press(" ");
   let s = await state(page);
@@ -150,7 +152,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- scenes editor: drag, resize, keyboard, luma key
-{
+if (want("scenes-editor")) {
   const page = await open();
   await tab(page, "Scenes");
   await page.getByLabel("Scene", { exact: true }).selectOption("slides");
@@ -189,7 +191,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- chroma key and background removal
-{
+if (want("chroma-key-and-background-removal")) {
   const page = await open();
   await tab(page, "Scenes");
   await page.getByLabel("Scene", { exact: true }).selectOption("pulpit");
@@ -262,7 +264,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- titles
-{
+if (want("titles")) {
   const page = await open();
   await tab(page, "Titles");
   await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="role"]').fill("Worship leader");
@@ -276,7 +278,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- mixer
-{
+if (want("mixer")) {
   const page = await open();
   await tab(page, "Mixer");
   check(await page.locator(".strip").count() === 5, "four inputs and the master have strips", "wrong strip count");
@@ -301,7 +303,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- auto-director: indicators, manual override with countdown, pace, test mode
-{
+if (want("auto-director")) {
   const page = await open();
   await tab(page, "Auto-director");
   await tid(page, "director-toggle").click();
@@ -334,7 +336,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- standby by voice, with confirmation, cancel, undo window
-{
+if (want("standby-by-voice-with-confirmation-cancel-undo-window")) {
   const page = await open();
   await tab(page, "Auto-director");
   await tid(page, "hear-unsure").click();
@@ -362,7 +364,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- self-tuning clean-up (check boxes)
-{
+if (want("self-tuning-clean-up")) {
   const page = await open();
   await tab(page, "Mixer");
   const cu = async () => (await state(page)).cleanup;
@@ -397,7 +399,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- camera control, IP cameras and colour matching
-{
+if (want("camera-control-ip-cameras-and-colour-matching")) {
   const page = await open();
   await tab(page, "Cameras");
   const cam = async (id) => (await state(page)).cameras.find((c) => c.id === id);
@@ -482,7 +484,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- presentation mode (optional): slides, songs, outputs, stage display, looks, phone clicker
-{
+if (want("stage")) {
   const page = await open();
   check((await page.getByRole("tab").allTextContents()).every((n) => n !== "Presentation"), "a user who only wants cameras never sees Presentation", "Presentation tab shown by default");
   await tab(page, "Setup");
@@ -552,7 +554,18 @@ const tid = (page, id) => page.getByTestId(id);
   check(await tid(page, "ident-o3").count() === 0, "only screens offer Identify (the browser output does not)", "identify on browser");
   // stage layout
   await page.getByRole("radio", { name: "Stage display" }).click();
-  const el = page.locator('.stel.drag[data-sel="0"]'); await el.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowDown");
+  // The stage is redrawn when the state changes; focus the element again if it was replaced before the key arrived.
+  const rectNow = async () => (await P()).roles.find((r) => r.id === "leader").elements[0].rect;
+  const x0 = (await rectNow())[0];
+  for (let tries = 0; tries < 8 && (await rectNow())[0] === x0; tries++) {
+    await page.locator('.stel.drag[data-sel="0"]').focus(); await page.keyboard.press("ArrowRight");
+    await page.waitForFunction((x) => window.studioTest.engine.state().presentation.roles.find((r) => r.id === "leader").elements[0].rect[0] !== x, x0, { timeout: 1000 }).catch(() => {});
+  }
+  const y0 = (await rectNow())[1];
+  for (let tries = 0; tries < 8 && (await rectNow())[1] === y0; tries++) {
+    await page.locator('.stel.drag[data-sel="0"]').focus(); await page.keyboard.press("Shift+ArrowDown");
+    await page.waitForFunction((y) => window.studioTest.engine.state().presentation.roles.find((r) => r.id === "leader").elements[0].rect[1] !== y, y0, { timeout: 1000 }).catch(() => {});
+  }
   const r0 = (await P()).roles.find((r) => r.id === "leader").elements[0].rect;
   check(Math.abs(r0[0] - 0.04) < 1e-6 && Math.abs(r0[1] - 0.10) < 1e-6, "stage elements move with the keyboard", JSON.stringify(r0));
   const sb = await page.getByTestId("stage-canvas").boundingBox(); const eb = await page.locator('.stel.drag[data-sel="1"]').boundingBox();
@@ -622,7 +635,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- phone clicker
-{
+if (want("phone-clicker")) {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
   await tab(page, "Presentation");
@@ -639,7 +652,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- multi-view layouts
-{
+if (want("layouts")) {
   const page = await open();
   await tab(page, "Layouts");
   const S = async () => state(page);
@@ -726,7 +739,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- virtual camera and microphone
-{
+if (want("virtual-camera-and-microphone")) {
   const page = await open();
   await tab(page, "Record & stream");
   const V = async () => (await state(page)).vcam;
@@ -756,7 +769,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- live captions
-{
+if (want("live-captions")) {
   const page = await open();
   await tab(page, "Captions");
   await tid(page, "captions-toggle").click();
@@ -792,7 +805,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- recording, edit list, editor, export
-{
+if (want("recording-edit-list-editor-export")) {
   const page = await open();
   await tab(page, "Edit");
   check(await tid(page, "edit-empty").count() === 1, "before any recording the editor explains what to do", "no empty state");
@@ -839,7 +852,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- stream and local backup
-{
+if (want("stream-and-local-backup")) {
   const page = await open();
   await tab(page, "Record & stream");
   await tid(page, "go-live").click();
@@ -859,7 +872,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- setup wizard
-{
+if (want("setup-wizard")) {
   const page = await open("", {});
   await page.context().close();
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -879,7 +892,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- phone remote view
-{
+if (want("phone-remote-view")) {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.getByRole("tab").allTextContents();
   check(names.join() === "Switcher,Rundown,Mixer,Layouts,Cameras,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
@@ -905,7 +918,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- the page against the real wire format (state, press, set_option), through the adapter
-{
+if (want("the-page-against-the-real-wire-format")) {
   const page = await open("&remote=1&t=tok");
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?remote=1&t=tok`);
   await page.waitForSelector(".scene");
@@ -958,7 +971,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- keyboard cue input: the engine's key map, rebinding in Setup
-{
+if (want("keyboard-cue-input")) {
   const page = await open("&keys=1");
   const keys = (await state(page)).keys;
   check(keys.bindings.some((b) => b.chord === "Space" && b.press === "take") && keys.bindings.some((b) => b.chord === "1" && b.press === "preview:wide"), "the usual keys are there: Space takes, 1-9 choose the preview", JSON.stringify(keys.bindings.slice(0, 3)));
@@ -1004,7 +1017,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- slide autopilot (follow): arm, where, confidence, undo, sensitivity, teleprompter
-{
+if (want("slide-autopilot")) {
   const page = await open("&follow=1");
   await tab(page, "Autopilot");
   check((await tid(page, "follow-status").textContent()).includes("Off") && await tid(page, "follow-pos").innerText() === "No slides loaded", "autopilot starts off with no slides", `${await tid(page, "follow-status").textContent()} / ${await tid(page, "follow-pos").innerText()}`);
@@ -1082,7 +1095,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- edit timeline shows the titles that were on air
-{
+if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();
   await page.evaluate(() => window.studioTest.engine.press("record"));
   await advance(page, 2000);
@@ -1106,7 +1119,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- the editor: cuts, trims, titles, undo and redo
-{
+if (want("the-editor")) {
   const page = await open("&editreal=1");
   const rec = async () => { await page.evaluate(() => window.studioTest.engine.press("record")); };
   await rec(); await advance(page, 2000);
@@ -1188,7 +1201,7 @@ const tid = (page, id) => page.getByTestId(id);
 }
 
 // ---- dark mode and reduced motion
-{
+if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   check(bg !== "rgb(244, 245, 249)", `dark mode uses its own colours (${bg})`, "dark mode not applied");
