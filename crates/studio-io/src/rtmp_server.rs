@@ -5,7 +5,7 @@
 use crate::amf::{self, Amf};
 use crate::avc;
 use crate::rtmp::*;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -67,6 +67,15 @@ pub struct RtmpTestServer {
 
 impl RtmpTestServer {
     pub fn start() -> std::io::Result<Self> {
+        Self::start_inner(None)
+    }
+
+    /// A server that speaks TLS (`rtmps://`) with the given certificate chain and key.
+    pub fn start_tls(config: Arc<rustls::ServerConfig>) -> std::io::Result<Self> {
+        Self::start_inner(Some(config))
+    }
+
+    fn start_inner(tls: Option<Arc<rustls::ServerConfig>>) -> std::io::Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let addr = listener.local_addr()?;
@@ -79,9 +88,17 @@ impl RtmpTestServer {
                 match listener.accept() {
                     Ok((sock, _)) => {
                         let _ = sock.set_nonblocking(false);
-                        let (s, f) = (s2.clone(), f2.clone());
+                        let (s, f, tls) = (s2.clone(), f2.clone(), tls.clone());
                         std::thread::spawn(move || {
-                            let _ = serve(sock, s, f);
+                            let _ = sock.set_read_timeout(Some(Duration::from_secs(10)));
+                            let io: Box<dyn Transport> = match tls {
+                                Some(cfg) => match rustls::ServerConnection::new(cfg) {
+                                    Ok(c) => Box::new(rustls::StreamOwned::new(c, sock)),
+                                    Err(_) => return,
+                                },
+                                None => Box::new(sock),
+                            };
+                            let _ = serve(io, s, f);
                         });
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(10)),
@@ -98,6 +115,10 @@ impl RtmpTestServer {
 
     pub fn url(&self, app: &str) -> String {
         format!("rtmp://127.0.0.1:{}/{app}", self.addr.port())
+    }
+    /// The same address with the secure scheme (for a server made with [`Self::start_tls`]).
+    pub fn secure_url(&self, host: &str, app: &str) -> String {
+        format!("rtmps://{host}:{}/{app}", self.addr.port())
     }
     pub fn sessions(&self) -> Vec<Session> {
         self.sessions.lock().unwrap().clone()
@@ -118,7 +139,7 @@ impl Drop for RtmpTestServer {
 
 fn reply(
     w: &ChunkWriter,
-    io: &mut TcpStream,
+    io: &mut dyn Transport,
     csid: u32,
     sid: u32,
     vals: &[Amf],
@@ -151,18 +172,17 @@ fn status(code: &str) -> Amf {
 }
 
 fn serve(
-    mut io: TcpStream,
+    mut io: Box<dyn Transport>,
     sessions: Arc<Mutex<Vec<Session>>>,
     faults: Arc<Mutex<Faults>>,
 ) -> std::io::Result<()> {
-    io.set_read_timeout(Some(Duration::from_secs(10)))?;
     server_handshake(&mut io)?;
     let mut reader = ChunkReader::default();
     let writer = ChunkWriter::default();
     let mut me = Session::default();
     let mut idx: Option<usize> = None;
     loop {
-        let m = reader.read_message(&mut io)?;
+        let m = reader.read_message(&mut *io)?;
         match m.kind {
             MSG_COMMAND_AMF0 => {
                 let v = amf::decode(&m.payload);

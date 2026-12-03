@@ -17,3 +17,4 @@ pub mod secrets;
 pub mod stream;
 pub mod streamdeck;
 pub mod surface;
+pub mod tls;

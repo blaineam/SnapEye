@@ -12,6 +12,8 @@ publish.workspace = true
 midi-hw = ["dep:midir"]
 
 [dependencies]
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+rustls-native-certs = "0.8"
 midir = { version = "0.10", optional = true }
 thiserror.workspace = true
 serde.workspace = true
@@ -29,4 +31,5 @@ workspace = true
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
 studio-audio = { path = "../studio-audio" }

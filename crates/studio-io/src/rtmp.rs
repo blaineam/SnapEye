@@ -32,6 +32,26 @@ pub enum RtmpError {
     BadUrl(String),
 }
 
+/// Connect to `host:port`, trying every address the name has (a name may list IPv6 first and
+/// only serve IPv4), with the timeouts every RTMP socket needs.
+pub fn tcp_connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, RtmpError> {
+    let mut last: Option<io::Error> = None;
+    for addr in (host, port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&addr, timeout) {
+            Ok(tcp) => {
+                tcp.set_read_timeout(Some(timeout))?;
+                tcp.set_write_timeout(Some(timeout))?;
+                tcp.set_nodelay(true)?;
+                return Ok(tcp);
+            }
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last
+        .map(RtmpError::Io)
+        .unwrap_or_else(|| RtmpError::BadUrl("host not found".into())))
+}
+
 /// Anything RTMP can run over: plain TCP, or TLS for `rtmps://`.
 pub trait Transport: Read + Write + Send {}
 impl<T: Read + Write + Send> Transport for T {}
@@ -273,21 +293,22 @@ pub struct RtmpPublisher {
 }
 
 impl RtmpPublisher {
-    /// Connect over plain TCP (`rtmp://`). For `rtmps://` wrap a TLS stream and use [`Self::over`].
+    /// Connect: plain TCP for `rtmp://`, TLS with the system's trusted roots for `rtmps://`.
     pub fn connect(url: &RtmpUrl, timeout: Duration) -> Result<Self, RtmpError> {
+        Self::connect_with(url, timeout, crate::tls::client_config(&[]))
+    }
+
+    /// As [`Self::connect`], with an explicit TLS configuration for `rtmps://` (tests trust a
+    /// self-signed certificate this way).
+    pub fn connect_with(
+        url: &RtmpUrl,
+        timeout: Duration,
+        tls: std::sync::Arc<rustls::ClientConfig>,
+    ) -> Result<Self, RtmpError> {
         if url.secure {
-            return Err(RtmpError::BadUrl(
-                "rtmps needs a TLS transport; use RtmpPublisher::over".into(),
-            ));
+            return Self::over(crate::tls::connect(&url.host, url.port, timeout, tls)?, url);
         }
-        let addr = (url.host.as_str(), url.port)
-            .to_socket_addrs()?
-            .next()
-            .ok_or_else(|| RtmpError::BadUrl("host not found".into()))?;
-        let tcp = TcpStream::connect_timeout(&addr, timeout)?;
-        tcp.set_read_timeout(Some(timeout))?;
-        tcp.set_write_timeout(Some(timeout))?;
-        tcp.set_nodelay(true)?;
+        let tcp = tcp_connect(&url.host, url.port, timeout)?;
         Self::over(Box::new(tcp), url)
     }
 
