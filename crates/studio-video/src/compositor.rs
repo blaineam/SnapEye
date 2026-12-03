@@ -485,6 +485,16 @@ impl Compositor {
         missing
     }
 
+    /// Fill `target` with black.
+    pub fn clear(&self, target: &GpuImage) {
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        drop(Self::begin(&mut enc, target));
+        self.gpu.queue.submit(Some(enc.finish()));
+    }
+
     fn full_place(&self, dx: f32, dy: f32, alpha: f32) -> Place {
         let (cw, ch) = (self.width as f32, self.height as f32);
         Place {
@@ -508,7 +518,6 @@ impl Compositor {
         incoming: &GpuImage,
         tf: &TransitionFrame,
         stinger: Option<&GpuImage>,
-        dip_color: Option<[u8; 3]>,
         target: &GpuImage,
     ) {
         let mut enc = self
@@ -540,7 +549,8 @@ impl Compositor {
                     [0.0; 4],
                 );
             }
-            if let (Some(dip), Some(c)) = (tf.dip, dip_color) {
+            if let Some(dip) = tf.dip {
+                let c = dip.color;
                 self.draw(
                     &mut pass,
                     None,

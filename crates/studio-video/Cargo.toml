@@ -13,8 +13,7 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
 thiserror.workspace = true
-
-[dev-dependencies]
+font8x8 = "0.3"
 png = "0.18"
 
 [lints]

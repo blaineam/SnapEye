@@ -354,11 +354,7 @@ fn at(
 ) -> Frame {
     let tf = t.frame(elapsed);
     let out = r.c.target();
-    let dip = match t {
-        Transition::Dip { color, .. } => Some(*color),
-        _ => None,
-    };
-    r.c.render_transition(a, b, &tf, st, dip, &out);
+    r.c.render_transition(a, b, &tf, st, &out);
     r.c.read(&out, elapsed)
 }
 

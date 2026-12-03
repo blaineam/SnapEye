@@ -1,0 +1,330 @@
+//! Video sources: what feeds the compositor. Cameras and capture cards, screens and windows are
+//! provided per platform behind [`VideoSource`]; this module holds the trait, the shared show
+//! clock, and the sources that need no hardware (test pattern, flat colour, still image).
+
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use studio_core::time::{Fps, Micros};
+
+use crate::frame::Frame;
+
+/// The show clock every source stamps its frames with, in microseconds since the show started.
+/// Cloning shares the same clock. Tests use [`ShowClock::manual`] and move it by hand.
+#[derive(Clone)]
+pub struct ShowClock(Arc<ClockInner>);
+
+enum ClockInner {
+    Real(Instant),
+    Manual(Mutex<Micros>),
+}
+
+impl ShowClock {
+    pub fn start() -> Self {
+        ShowClock(Arc::new(ClockInner::Real(Instant::now())))
+    }
+
+    pub fn manual() -> Self {
+        ShowClock(Arc::new(ClockInner::Manual(Mutex::new(0))))
+    }
+
+    pub fn now(&self) -> Micros {
+        match &*self.0 {
+            ClockInner::Real(t) => t.elapsed().as_micros() as Micros,
+            ClockInner::Manual(m) => *m.lock().expect("clock lock"),
+        }
+    }
+
+    /// Move a manual clock (does nothing on the real one).
+    pub fn set(&self, t: Micros) {
+        if let ClockInner::Manual(m) = &*self.0 {
+            *m.lock().expect("clock lock") = t;
+        }
+    }
+
+    /// Convert a time on another monotonic clock (for example a camera's 100 ns ticks) to the
+    /// show clock, given what that clock read at `anchor_now` on the show clock.
+    pub fn from_device(device_us: i64, device_anchor_us: i64, show_anchor_us: Micros) -> Micros {
+        let delta = device_us - device_anchor_us;
+        if delta >= 0 {
+            show_anchor_us.saturating_add(delta as u64)
+        } else {
+            show_anchor_us.saturating_sub(delta.unsigned_abs())
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SourceError {
+    #[error("{0}")]
+    Open(String),
+    #[error("could not read the image: {0}")]
+    Image(String),
+}
+
+/// Something that produces pictures.
+pub trait VideoSource: Send {
+    /// The newest picture at or before `now` that has not been returned yet, if any.
+    fn poll(&mut self, now: Micros) -> Option<Frame>;
+    /// The current picture size, once known.
+    fn size(&self) -> Option<(u32, u32)>;
+    /// A short description for the source list ("Test pattern", the camera's name).
+    fn describe(&self) -> String;
+}
+
+/// The system's cameras and capture cards (a capture card is a camera to the OS), implemented per
+/// platform. Windows is in [`crate::win`].
+pub trait CameraProvider {
+    fn list(&self) -> Vec<CameraDevice>;
+    fn open(&self, device: &str, clock: &ShowClock) -> Result<Box<dyn VideoSource>, SourceError>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CameraDevice {
+    pub id: String,
+    pub name: String,
+}
+
+/// SMPTE-style colour bars with a moving marker and a frame counter drawn as a row of binary
+/// squares, so a test can read back which frame (and therefore which time) it is looking at.
+pub struct TestPattern {
+    pub width: u32,
+    pub height: u32,
+    pub fps: Fps,
+    last: Option<u64>,
+}
+
+pub const COUNTER_BITS: u32 = 16;
+
+impl TestPattern {
+    pub fn new(width: u32, height: u32, fps: Fps) -> Self {
+        TestPattern {
+            width,
+            height,
+            fps,
+            last: None,
+        }
+    }
+
+    /// The picture for frame number `n`.
+    pub fn frame_number(&self, n: u64) -> Frame {
+        const BARS: [[u8; 3]; 7] = [
+            [191, 191, 191],
+            [191, 191, 0],
+            [0, 191, 191],
+            [0, 191, 0],
+            [191, 0, 191],
+            [191, 0, 0],
+            [0, 0, 191],
+        ];
+        let (w, h) = (self.width, self.height);
+        let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+        let marker_x = (n % u64::from(w.max(1))) as u32;
+        let cell = (w / COUNTER_BITS).max(1);
+        for y in 0..h {
+            for x in 0..w {
+                let px = if y < h / 8 {
+                    // Counter row: bit i (least significant first) is white or black.
+                    let bit = (x / cell).min(COUNTER_BITS - 1);
+                    if (n >> bit) & 1 == 1 {
+                        [255, 255, 255]
+                    } else {
+                        [0, 0, 0]
+                    }
+                } else if (h * 7 / 8..h).contains(&y) && x.abs_diff(marker_x) < 3 {
+                    [255, 255, 255]
+                } else {
+                    BARS[(x as usize * BARS.len() / w.max(1) as usize).min(BARS.len() - 1)]
+                };
+                rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+            }
+        }
+        Frame::new(w, h, rgba, self.fps.time_of(n))
+    }
+
+    /// Read the frame number back out of a picture (the counter row).
+    pub fn read_counter(f: &Frame) -> u64 {
+        let cell = (f.width / COUNTER_BITS).max(1);
+        let y = (f.height / 16).min(f.height.saturating_sub(1));
+        (0..COUNTER_BITS).fold(0u64, |n, bit| {
+            let x = (bit * cell + cell / 2).min(f.width.saturating_sub(1));
+            n | (u64::from(f.pixel(x, y)[0] > 127) << bit)
+        })
+    }
+}
+
+impl VideoSource for TestPattern {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        let n = self.fps.frame_at(now);
+        if self.last == Some(n) {
+            return None;
+        }
+        self.last = Some(n);
+        Some(self.frame_number(n))
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        Some((self.width, self.height))
+    }
+    fn describe(&self) -> String {
+        "Test pattern".into()
+    }
+}
+
+/// A flat colour (also the "no signal" picture).
+pub struct ColorSource {
+    frame: Frame,
+    sent: bool,
+}
+
+impl ColorSource {
+    pub fn new(width: u32, height: u32, rgba: [u8; 4]) -> Self {
+        ColorSource {
+            frame: Frame::solid(width, height, rgba, 0),
+            sent: false,
+        }
+    }
+}
+
+impl VideoSource for ColorSource {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        if self.sent {
+            return None;
+        }
+        self.sent = true;
+        let mut f = self.frame.clone();
+        f.pts = now;
+        Some(f)
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        Some((self.frame.width, self.frame.height))
+    }
+    fn describe(&self) -> String {
+        "Colour".into()
+    }
+}
+
+/// A still picture from a PNG file (slides exported as images, a logo, a "please stand by" card).
+pub struct ImageSource {
+    frame: Frame,
+    sent: bool,
+    name: String,
+}
+
+impl ImageSource {
+    pub fn from_png(bytes: &[u8], name: &str) -> Result<Self, SourceError> {
+        let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+        dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+        let mut reader = dec
+            .read_info()
+            .map_err(|e| SourceError::Image(e.to_string()))?;
+        let mut buf = vec![
+            0u8;
+            reader
+                .output_buffer_size()
+                .ok_or_else(|| SourceError::Image("too large".into()))?
+        ];
+        let info = reader
+            .next_frame(&mut buf)
+            .map_err(|e| SourceError::Image(e.to_string()))?;
+        let (w, h) = (info.width, info.height);
+        let data = &buf[..info.buffer_size()];
+        let rgba: Vec<u8> = match info.color_type {
+            png::ColorType::Rgba => data.to_vec(),
+            png::ColorType::Rgb => data
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect(),
+            png::ColorType::Grayscale => data.iter().flat_map(|g| [*g, *g, *g, 255]).collect(),
+            png::ColorType::GrayscaleAlpha => data
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .flat_map(|p| [p[0], p[0], p[0], p[1]])
+                .collect(),
+            png::ColorType::Indexed => {
+                return Err(SourceError::Image("indexed colour was not expanded".into()))
+            }
+        };
+        Ok(ImageSource {
+            frame: Frame::new(w, h, rgba, 0),
+            sent: false,
+            name: name.into(),
+        })
+    }
+
+    pub fn from_file(path: &std::path::Path) -> Result<Self, SourceError> {
+        let bytes = std::fs::read(path).map_err(|e| SourceError::Image(e.to_string()))?;
+        Self::from_png(
+            &bytes,
+            &path
+                .file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().into()),
+        )
+    }
+}
+
+impl VideoSource for ImageSource {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        if self.sent {
+            return None;
+        }
+        self.sent = true;
+        let mut f = self.frame.clone();
+        f.pts = now;
+        Some(f)
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        Some((self.frame.width, self.frame.height))
+    }
+    fn describe(&self) -> String {
+        self.name.clone()
+    }
+}
+
+/// Encode a frame as PNG (golden images, thumbnails).
+pub fn encode_png(f: &Frame) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, f.width, f.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().expect("png header");
+        w.write_image_data(&f.rgba).expect("png data");
+    }
+    out
+}
+
+/// A scripted stand-in for a camera: hands out frames from a list when the clock reaches their
+/// time, for tests of sync, delay and re-render.
+pub struct ScriptedSource {
+    frames: std::collections::VecDeque<Frame>,
+    size: Option<(u32, u32)>,
+}
+
+impl ScriptedSource {
+    pub fn new(frames: Vec<Frame>) -> Self {
+        let size = frames.first().map(|f| (f.width, f.height));
+        ScriptedSource {
+            frames: frames.into(),
+            size,
+        }
+    }
+}
+
+impl VideoSource for ScriptedSource {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        let mut out = None;
+        while self.frames.front().is_some_and(|f| f.pts <= now) {
+            out = self.frames.pop_front();
+        }
+        out
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        self.size
+    }
+    fn describe(&self) -> String {
+        "Scripted".into()
+    }
+}

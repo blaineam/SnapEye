@@ -7,6 +7,9 @@
 pub mod compositor;
 pub mod frame;
 pub mod gpu;
+pub mod program;
+pub mod sources;
+pub mod titleraster;
 
 pub use compositor::{ChromaKey, Compositor, GpuImage, SceneFx};
 pub use frame::Frame;
