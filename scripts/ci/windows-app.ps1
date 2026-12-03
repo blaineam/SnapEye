@@ -281,6 +281,8 @@ $cfg.capture_delay_seconds = 3                    # the countdown, tested below
 $cfg.replay.enabled = $true; $cfg.replay.seconds = 6   # the replay buffer starts with the app
 $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
 $errLog = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
+# The web views listen for a debugger on 9222, so a blank Studio window can be asked what went wrong.
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 $p = Start-Process $app -ArgumentList '--background' -PassThru -RedirectStandardError $errLog -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'app-stdout.txt')
 $base = 'http://127.0.0.1:7878'
 $up = $false
@@ -289,6 +291,29 @@ Check $up 'the remote answers on port 7878 once it is on' 'the remote never star
 # HttpClient, because Invoke-WebRequest turns a redirect it was told not to follow into an error.
 $handler = [System.Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false
 $http = [System.Net.Http.HttpClient]::new($handler)
+# Ask the Studio page itself (through the web view's debugging port) why it looks blank.
+function Show-WebViewDiagnostics {
+    try {
+        $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5
+        Write-Host "    web view pages: $(@($pages | ForEach-Object { $_.url }) -join ', ')"
+        $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0]
+        if (-not $pg) { Write-Host '    (no Studio page in the web view)'; return }
+        $ws = [System.Net.WebSockets.ClientWebSocket]::new()
+        $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        $id = 0
+        foreach ($expr in @('document.readyState', '(window.__TAURI__ !== undefined)', 'JSON.stringify(window.__studioErrors || [])', 'document.body.innerText.slice(0, 400)', 'JSON.stringify(Array.from(document.scripts).map(function (x) { return x.src }))')) {
+            $id++
+            $msg = (@{ id = $id; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true } } | ConvertTo-Json -Depth 5 -Compress)
+            $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+            $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+            $buf = New-Object byte[] 65536
+            $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+            Write-Host "    $expr => $([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count))"
+        }
+        $ws.Dispose()
+    } catch { Write-Host "    (could not read the web view: $($_.Exception.Message))" }
+}
+
 function Req([string]$method, [string]$path, $cookie, [string]$body = $null, [bool]$mark = $true) {
     $m = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$base$path")
     if ($cookie) { [void]$m.Headers.TryAddWithoutValidation('Cookie', "snapeye_remote=$cookie") }
@@ -384,6 +409,7 @@ if ($up) {
             try { $bmp = [System.Drawing.Bitmap]::new("$OutDir/app-studio.png"); for ($x = 0; $x -lt $bmp.Width; $x += 17) { for ($y = 0; $y -lt $bmp.Height; $y += 17) { $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }; $bmp.Dispose() } catch { }
         }
         Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" "the Studio window is blank ($($seen.Count) colours after 30 s)"
+        if ($seen.Count -le 25) { Write-Host '--- the Studio page, asked through the web view debugger'; Show-WebViewDiagnostics }
         if ($seen.Count -le 25) { Write-Host '--- app.log (the Studio window looks blank)'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host }
         $sp = Req GET '/studio/' $token
         Check ($sp.StatusCode -eq 200 -and $sp.Content -like '*SnapEye Studio*') 'the same Studio page is served to a paired phone' "the Studio page gave $($sp.StatusCode)"

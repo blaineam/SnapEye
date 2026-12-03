@@ -235,6 +235,7 @@ pub fn run() {
             crate::studio::studio_dispatch,
             crate::studio::studio_login_get,
             crate::studio::studio_login_set,
+            crate::studio::studio_log,
             crate::edit::markup_state,
             crate::edit::markup_set,
             crate::edit::markup_undo,

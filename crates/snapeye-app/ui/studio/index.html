@@ -7,6 +7,21 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="studio.css">
+<script>
+// A blank page must never be blank: record what goes wrong (also in the app's log when the app is
+// there to hear it) and show it in the window.
+window.__studioErrors = [];
+(function () {
+  function say(m) {
+    window.__studioErrors.push(m);
+    try { var t = window.__TAURI__ && window.__TAURI__.core; if (t) t.invoke("studio_log", { line: "studio page: " + m }); } catch (e) { /* no app to tell */ }
+    var main = document.getElementById("main") || document.body;
+    if (main && !document.querySelector("[data-pageerror]")) { var d = document.createElement("div"); d.setAttribute("data-pageerror", ""); d.setAttribute("role", "alert"); d.style.cssText = "margin:32px auto;max-width:640px;padding:16px;border:1px solid #c0392b;border-radius:10px;font:15px system-ui,sans-serif"; d.textContent = "Studio's page could not start: " + m; main.prepend(d); }
+  }
+  window.addEventListener("error", function (e) { say((e.message || (e.target && (e.target.src || e.target.href)) || "an error") + (e.filename ? " (" + e.filename + ":" + e.lineno + ")" : "")); }, true);
+  window.addEventListener("unhandledrejection", function (e) { say("unhandled: " + ((e.reason && e.reason.message) || e.reason)); });
+})();
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the controls</a>

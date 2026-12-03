@@ -95,3 +95,9 @@ pub fn open_studio(app: &AppHandle) {
         Err(e) => crate::app::log_line(&format!("studio window failed: {e}")),
     }
 }
+
+/// A line from the Studio page for the app's log (its own errors, when it can't start).
+#[tauri::command]
+pub fn studio_log(line: String) {
+    crate::app::log_line(&line.chars().take(400).collect::<String>());
+}
