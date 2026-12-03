@@ -92,6 +92,32 @@ caption ingest). Quick mode shows a floating caption window while recording and 
 Accessibility is the point: captions are on by default for Studio's stream when a model is present,
 and every automatic caption has a way to hide or correct it.
 
+## Chroma key and background removal (owner idea, 2026-12-02)
+
+Clean green-screen keying and background removal for any camera source, live and in the edit
+re-render. Three layers, so it always works and gets better where the machine allows:
+
+1. **Built-in keyer (always available, real time, our own code).** Key in a chroma space (not
+   RGB distance), soft matte with adjustable tolerance and softness, spill suppression (despill),
+   edge erode/feather, garbage and holdout mattes, a colour picker for the screen, and light
+   wrap. Runs in the wgpu compositor, deterministic, golden-image tested.
+2. **Optional neural matting with a permissively licensed model** (candidates to verify before
+   choosing: MODNet, Apache-2.0; BackgroundMattingV2, MIT; Robust Video Matting, GPL-3.0, which is
+   compatible with AGPL but check the weights' terms). Runs through ONNX Runtime (MIT) on the GPU
+   where present, with the model downloaded by the user, never bundled; gives background removal
+   without a green screen and cleaner hair and edges with one.
+3. **Bring your own keyer.** A documented external-process hook (frames in, alpha and foreground
+   out over a pipe or shared memory) so a user can plug in a heavier tool they install themselves.
+
+**CorridorKey (Corridor Digital, released March 2026) cannot be bundled.** It is a neural green
+screen keyer that reconstructs clean foreground colour and a linear alpha, but its licence is CC
+BY-NC-SA 4.0 with Corridor's own terms: non-commercial, share-alike, not OSI-approved, and not
+compatible with distributing SnapEye under AGPL or on the app stores. (Corridor licenses it
+commercially through Beeble.) It also needs a rough alpha hint and a capable GPU, so it suits
+offline re-render better than live streaming. What we can do: support it through layer 3 when a
+user has installed it themselves under its own terms, and say so plainly in the app; never ship
+its code or weights. Read its LICENSE before any change to this position.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
