@@ -218,3 +218,7 @@ textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px
 .status, .rec-controls { flex-wrap: wrap; }
 .mon-wrap, .mon-head { min-width: 0; } .mon-head { flex-wrap: wrap; gap: 4px 8px; }
 .grid > *, .stack > * { min-width: 0; }
+
+/* A QR code is always dark on light, whatever the theme, so a camera can read it */
+.qr { background: #fff; padding: 8px; border-radius: 10px; width: 220px; max-width: 100%; line-height: 0; border: 1px solid var(--line); }
+.qr svg { width: 100%; height: auto; display: block; }

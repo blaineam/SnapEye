@@ -47,6 +47,8 @@ export const presetLayouts = () => [
 ];
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
 
+const FAKE_QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#fff"/><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h1v1H4zM6 6h1v1H6z" fill="#000"/></svg>';
+
 export function createFakeEngine(opts = {}) {
   let now = 0, seq = 0;
   const subs = new Set();
@@ -275,12 +277,12 @@ export function createFakeEngine(opts = {}) {
           for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
           s.keys.bindings = out; break;
         }
-        case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.error = ""; P.pictureAgeMs = null; break; }
+        case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.qrSvg = FAKE_QR; P.error = ""; P.pictureAgeMs = null; break; }
         case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
         case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
         case "phone_demo_lost": { s.phone.state = "lost"; break; }
-        case "phone_reconnect": { const P = s.phone; if (P.state === "idle") throw new Error("Pair a phone first"); P.state = "waiting"; P.offerCode = "snapeye-offer-9876543210"; P.pictureAgeMs = null; break; }
-        case "phone_close": { const P = s.phone; P.state = "idle"; P.offerCode = ""; P.pictureAgeMs = null; break; }
+        case "phone_reconnect": { const P = s.phone; if (P.state === "idle") throw new Error("Pair a phone first"); P.state = "waiting"; P.offerCode = "snapeye-offer-9876543210"; P.qrSvg = FAKE_QR; P.pictureAgeMs = null; break; }
+        case "phone_close": { const P = s.phone; P.state = "idle"; P.offerCode = ""; P.qrSvg = ""; P.pictureAgeMs = null; break; }
         case "follow_install": { const F = s.follow; if (F.hasModel) throw new Error("The speech engine is already installed"); if (["downloading", "verifying", "unpacking"].includes(F.install.phase)) throw new Error("Already installing"); F.install = { phase: "downloading", item: "Speech engine (Vosk)", done: 0, total: 50e6, error: "", at: now, fail: !!s.follow.failNext }; s.follow.failNext = false; break; }
         case "follow_demo_install_fails": s.follow.failNext = true; break;
         case "follow_load": {

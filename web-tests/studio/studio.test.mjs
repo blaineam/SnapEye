@@ -1237,6 +1237,8 @@ if (want("phone-camera")) {
   await tid(page, "phone-pair").click();
   await tid(page, "phone-offer").waitFor();
   check((await tid(page, "phone-offer").inputValue()).startsWith("snapeye-offer"), "pairing shows the code for the phone", "offer");
+  const qr = await tid(page, "phone-qr").evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, svg: !!e.querySelector("svg"), w: e.getBoundingClientRect().width }));
+  check(qr.svg && qr.bg === "rgb(255, 255, 255)" && qr.w > 100, "the pairing code is also shown as a QR code, dark on white", JSON.stringify(qr));
   await tid(page, "phone-code").fill("garbage"); await tid(page, "phone-connect").click();
   await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("isn't the code"));
   check((await state(page)).phone.state === "waiting", "a wrong answer is refused in words and pairing stays open", "wrong answer");
