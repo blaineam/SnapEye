@@ -24,7 +24,7 @@ export function toSnapshot(sv, ctx = {}) {
   for (const i of items.filter((x) => x.kind === "camera")) byId.set(i.id, { ...(byId.get(i.id) ?? {}), ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== null)) });
   const cameras = [...byId.values()].map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.type ?? i.source ?? "uvc" }));
   const mi = items.find((i) => i.kind === "match");
-  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "", media: i.media ?? null }));
+  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "", media: i.media ?? null, bug: i.bug ?? null }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
   const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db), chain: [] }));
@@ -46,6 +46,11 @@ export function toSnapshot(sv, ctx = {}) {
           sceneId: have.has("preview:c-" + p.id) ? "c-" + p.id : null, state: c.state ?? "idle", positionMs: Math.round((c.position_us ?? 0) / 1000), loop: !!c.loop, volume: c.volume ?? 1,
           playOnTake: c.play_on_take ?? true, onEnd: c.on_end ?? "hold", error: c.error ?? "" };
       }) };
+    })(),
+    bug: (() => {
+      const marks = items.filter((i) => i.kind === "bug"), set = items.find((i) => i.kind === "bug_settings");
+      if (!marks.length && !set && !controls.some((c) => c.id === "bug_enable")) return null;
+      return { marks: marks.map((m) => ({ outputs: {}, alpha: 0, visible: false, enabled: false, ...m })), safeArea: set?.safe_area ?? "off", live: !!set?.live };
     })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
@@ -92,6 +97,7 @@ export function toRequest(id, arg, snap) {
     case "take": case "cut": case "record": return press(id);
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);
+    case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });

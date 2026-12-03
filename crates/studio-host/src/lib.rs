@@ -3081,6 +3081,70 @@ mod tests {
     }
 
     #[test]
+    fn a_brand_mark_can_be_set_shown_and_removed_through_the_protocol() {
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        let marks = |r: &Value| -> Vec<Value> {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["kind"] == "bug")
+                .cloned()
+                .collect()
+        };
+        assert!(marks(&st).is_empty());
+        // A wrong picture type, and a mark with no picture, are refused in words.
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"image": "/x/logo.gif"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"anchor": "top_left"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        // A real mark starts down; the page's changes reach it; an out-of-range change does not.
+        let dir = std::env::temp_dir().join(format!("snapeye-bug-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let logo = dir.join("logo.png");
+        std::fs::write(&logo, b"not really a picture").unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"image": logo, "anchor": "top_left", "size_pct": 15}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let m = &marks(&r)[0];
+        assert_eq!(m["anchor"], "top_left");
+        assert_eq!(m["size_pct"], 15.0);
+        assert_eq!(m["enabled"], false);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"size_pct": 90}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"mark": "bug", "outputs": {"recording": false}}}),
+        );
+        assert_eq!(marks(&r)[0]["outputs"]["recording"], false);
+        assert_eq!(marks(&r)[0]["outputs"]["stream"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_enable", "arg": {"mark": "bug", "on": true}}),
+        );
+        assert_eq!(marks(&r)[0]["enabled"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_clear", "arg": {"mark": "bug"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(marks(&r).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn keys_press_controls_and_can_be_rebound() {
         let s = StudioState::default();
         let keys = |r: &Value| {

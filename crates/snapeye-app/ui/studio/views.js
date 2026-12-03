@@ -22,6 +22,7 @@ import { presentationView } from "./presentation.js";
 import { followView } from "./follow.js";
 import { phoneCard, mountPhone } from "./phone.js";
 import { mediaView, clipOfScene } from "./media.js";
+import { brandCard, mountBrand } from "./bug.js";
 import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
@@ -255,6 +256,7 @@ views.rundown = {
       <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
       ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name]), c.scene, `data-cuescene="${i}"`)}
       ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
+      ${s.bug?.marks.length ? sel(`Cue ${i + 1} brand mark`, [["", "brand mark: no change"], ["on", "mark up"], ["off", "mark down"]], c.bug ? (c.bug.on ? "on" : "off") : "", `data-cuebug="${i}"`) : ""}
       ${s.media?.clips.length ? `${sel(`Cue ${i + 1} media`, [["", "media: no change"], ["play", "play"], ["pause", "pause"], ["stop", "stop"], ["restart", "restart"]], c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}` : ""}
       ${s.layouts?.length ? sel(`Cue ${i + 1} layout`, [["", "layout: no change"], ...s.layouts.map((l) => [l.id, l.name])], c.layout ?? "", `data-cuelayout="${i}"`) : ""}
       <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Go to cue ${i + 1}">Go</button>
@@ -265,6 +267,7 @@ views.rundown = {
   mount(main, s, ctx) {
     main.querySelectorAll("[data-cuename]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_rename", { index: +e.dataset.cuename, name: e.value })));
     main.querySelectorAll("[data-cuescene]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_scene", { index: +e.dataset.cuescene, scene: e.value })));
+    main.querySelectorAll("[data-cuebug]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_bug", { index: +e.dataset.cuebug, on: e.value === "" ? null : e.value === "on" })));
     main.querySelectorAll("[data-cuemedia]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemedia, cue = s.cues[i]; ctx.send("cue_media", { index: i, op: e.value || null, clip: e.value ? (cue.media?.clip ?? s.media.clips[0].id) : null }); }));
     main.querySelectorAll("[data-cuemediaclip]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemediaclip; ctx.send("cue_media", { index: i, op: s.cues[i].media.op, clip: e.value }); }));
     main.querySelectorAll("[data-cuelayout]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_layout", { index: +e.dataset.cuelayout, layout: e.value || null })));
@@ -580,9 +583,9 @@ function vcamCard(s) {
     ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b></label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
 }
 views.stream = {
-  render(s) {
+  render(s, ctx) {
     const r = s.recording, st = s.stream, b = s.backup;
-    return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
+    return `<div class="grid cols2">${vcamCard(s)}${brandCard(s, ctx)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
       <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
@@ -594,6 +597,7 @@ views.stream = {
       <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div></div>`;
   },
   mount(main, s, ctx) {
+    mountBrand(main, s, ctx);
     const vc = (sel2, ev, fn) => main.querySelector(sel2)?.addEventListener(ev, fn);
     vc("[data-vcamon]", "change", (e) => ctx.send("vcam_on", e.target.checked));
     vc("[data-vcamsrc]", "change", (e) => ctx.send("vcam_source", { source: e.target.value, layout: s.vcam.layout }));

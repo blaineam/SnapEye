@@ -1,3 +1,4 @@
+import { bugOverlay } from "./bug.js";
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: "#d65a8a", bed: "#4a5568" };
 export const colorOf = (id) => COLORS[id] || "#5a6a8a";
@@ -24,7 +25,7 @@ export function monitor(s, sceneId, kind, titles = true) {
   const c = s.captions;
   const cap = kind === "pgm" && c.enabled && c.burn && !c.hidden ? `<div class="caption ${c.position} ${c.size}" data-testid="caption-on-air">${esc(c.onAir)}</div>` : "";
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
-  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${tiled}${layers}${t}${cap}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
+  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${tiled}${layers}${t}${cap}${kind === "pgm" ? bugOverlay(s) : ""}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
 }
 export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {

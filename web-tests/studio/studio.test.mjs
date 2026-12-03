@@ -1417,6 +1417,65 @@ if (want("media")) {
   await ph.context().close();
 }
 
+// ---- brand mark (the bug): picture, corner, size, outputs, fades, show and hide
+if (want("brand-mark")) {
+  const page = await open("&bug=1&keys=1&media=1");
+  await tab(page, "Record & stream");
+  check(await tid(page, "brand-card").count() === 1 && (await tid(page, "bug-state").textContent()).includes("None"), "the brand card starts with no mark", "initial");
+  // a wrong picture type is refused in words
+  await page.locator("[data-bugimage]").fill("C:\\Brand\\logo.gif"); await tid(page, "bug-image-go").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("PNG, SVG or WebP"));
+  await page.locator("[data-bugimage]").fill("C:\\Brand\\logo.png"); await tid(page, "bug-image-go").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 1);
+  check((await state(page)).bug.marks[0].enabled === false, "a new mark starts down", "starts up");
+  // corner, size, opacity, fades
+  await tid(page, "anchor-top_left").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].anchor === "top_left");
+  check(await tid(page, "anchor-top_left").getAttribute("aria-checked") === "true", "the corner picker shows the chosen corner", "anchor");
+  await page.locator('[data-bugnum="size_pct"]').fill("20"); await page.locator('[data-bugnum="size_pct"]').dispatchEvent("change");
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].size_pct === 20);
+  check((await tid(page, "bug-size-val").textContent()) === "20%", "the size slider is shown and sent", "size");
+  // outputs: off the recording
+  await page.locator('[data-bugout="recording"]').uncheck();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].outputs.recording === false);
+  check((await state(page)).bug.marks[0].outputs.stream === true, "switching one output off leaves the others", "outputs");
+  // show now with its fade; the program tile shows it
+  await tid(page, "bug-toggle").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].enabled === true);
+  await advance(page, 700);
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].visible === true);
+  await tab(page, "Switcher");
+  check(await tid(page, "bug-on-air").count() >= 1, "the program tile shows the mark where it will be", "no overlay");
+  await tab(page, "Record & stream");
+  check((await tid(page, "bug-state").textContent()).includes("On"), "the card says it is on", "state");
+  // taking it down fades out
+  await tid(page, "bug-toggle").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].enabled === false);
+  await advance(page, 1000);
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].visible === false);
+  check(true, "taking it down fades it out", "");
+  // range errors are refused in words and change nothing
+  await page.evaluate(() => window.studioTest.engine.press("bug_set", { mark: "bug", size_pct: 80 })).catch(() => {});
+  check((await state(page)).bug.marks[0].size_pct === 20, "a setting out of range changes nothing", "changed");
+  // only while live: waits for the stream to be live
+  await page.locator('[data-bugnum="only_while_live"]').check();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].only_while_live === true);
+  await tid(page, "bug-toggle").click(); await advance(page, 1000);
+  check((await state(page)).bug.marks[0].visible === false, "with 'only while live' the mark waits until the stream is live", "shown too early");
+  // the key and the cue action
+  check((await state(page)).keys.offered.includes("bug_enable"), "the key editor offers the brand mark key", "key");
+  await tab(page, "Rundown");
+  await page.locator('[data-cuebug="0"]').selectOption("on");
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].bug?.on === true);
+  check(true, "a cue can put the mark up", "");
+  // remove
+  await tab(page, "Record & stream");
+  await tid(page, "bug-clear").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 0);
+  check((await tid(page, "bug-state").textContent()).includes("None"), "removing the mark leaves the card empty again", "removed");
+  await page.context().close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

@@ -214,9 +214,11 @@ export function createFakeEngine(opts = {}) {
   const lvl = (t, i) => -48 + 40 * Math.abs(Math.sin(t / 700 + i * 1.7)) * (speakingAt(t)[MICS[i]] ? 1 : 0.15);
 
   const keyDefaults = () => [["Space", "take"], ["Enter", "go"], ["Backspace", "back"], ["Escape", "hide_titles"], ["Ctrl+R", "record"], ...s.scenes.slice(0, 9).map((x, i) => [String(i + 1), "preview:" + x.id])].map(([chord, press]) => ({ chord, press }));
-  const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
+  const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...(s.bug ? ["bug_enable"] : []), ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
+  s.bug = opts.bug ? { marks: [], safeArea: "off", live: false } : null;
+  if (s.keys) s.keys.offered = keyOffered();
   s.media = opts.media ? { clips: [] } : null;
   s.phone = opts.phone ? { state: "idle", offerCode: "", error: "", canDecode: true, pictureAgeMs: null } : null;
   let recStartAt = 0;
@@ -265,6 +267,7 @@ export function createFakeEngine(opts = {}) {
           }
         }
       }
+      if (s.bug) for (const m of s.bug.marks) { const up = m.enabled && (!m.only_while_live || s.bug.live), fade = Math.max(1, up ? m.fade_in_ms : m.fade_out_ms); m.alpha = Math.max(0, Math.min(1, m.alpha + (up ? 1 : -1) * ms / fade)); m.visible = m.alpha > 0; }
       if (s.recording.phase === "preparing" && now >= recStartAt) startRecording();
       if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
@@ -328,6 +331,29 @@ export function createFakeEngine(opts = {}) {
           break;
         }
         case "cue_media": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.op && !["play", "pause", "stop", "restart"].includes(arg.op)) throw new Error("Choose play, pause, stop or restart"); if (arg.clip) clipById(arg.clip); c.media = arg.op ? { op: arg.op, clip: arg.clip } : null; break; }
+        case "bug_set": {
+          const B = s.bug; if (!B) throw new Error("This engine has no brand mark");
+          const ANC = ["top_left", "top_right", "bottom_left", "bottom_right", "top_center", "bottom_center"];
+          let m = B.marks.find((x) => x.id === (arg.mark ?? (B.marks.length === 1 ? B.marks[0].id : "bug")));
+          if (!m) {
+            if (B.marks.length >= 2) throw new Error("Two marks are the most: take one away first");
+            if (!arg.image) throw new Error("A new mark needs a picture");
+            m = { id: arg.mark ?? "bug", image: "", anchor: "bottom_right", margin_pct: 2, size_pct: 10, opacity: 1, fade_in_ms: 500, fade_out_ms: 500, only_while_live: false, outputs: { stream: true, recording: true, virtual_camera: true, ndi: true, srt: true, preview: true }, enabled: false, alpha: 0, visible: false };
+            B.marks.push(m);
+          }
+          if ("image" in arg) { if (!/\.(png|svg|webp)$/i.test(String(arg.image)) && !/^m-|^[A-Za-z0-9_-]+$/.test(String(arg.image))) throw new Error("The mark must be a PNG, SVG or WebP picture"); m.image = arg.image; }
+          if ("anchor" in arg) { if (!ANC.includes(arg.anchor)) throw new Error("Pick a corner or the top or bottom middle"); m.anchor = arg.anchor; }
+          const rng = (k, lo, hi, what) => { if (k in arg) { const v = +arg[k]; if (!(v >= lo && v <= hi)) throw new Error(`${what} must be from ${lo} to ${hi}`); m[k] = v; } };
+          rng("margin_pct", 0, 20, "The distance from the edge"); rng("size_pct", 1, 50, "The size"); rng("opacity", 0, 1, "The opacity"); rng("fade_in_ms", 0, 5000, "The fade in"); rng("fade_out_ms", 0, 5000, "The fade out");
+          if ("only_while_live" in arg) m.only_while_live = !!arg.only_while_live;
+          if (arg.outputs) Object.assign(m.outputs, Object.fromEntries(Object.entries(arg.outputs).map(([k, v]) => [k, !!v])));
+          if ("enabled" in arg) m.enabled = !!arg.enabled;
+          if ("safe_area" in arg) { if (!["off", "action", "title"].includes(arg.safe_area)) throw new Error("Safe area is off, action or title"); B.safeArea = arg.safe_area; }
+          break;
+        }
+        case "bug_enable": { const B = s.bug; if (!B?.marks.length) throw new Error("Add a mark first"); const ms = arg?.mark ? B.marks.filter((x) => x.id === arg.mark) : B.marks; if (!ms.length) throw new Error("No such mark"); const on = arg?.on ?? !ms.some((x) => x.enabled); for (const m of ms) m.enabled = !!on; break; }
+        case "bug_clear": { const B = s.bug; if (!B) throw new Error("This engine has no brand mark"); B.marks = arg?.mark ? B.marks.filter((x) => x.id !== arg.mark) : []; break; }
+        case "cue_bug": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); c.bug = arg.on === null || arg.on === undefined ? null : { mark: arg.mark ?? null, on: !!arg.on }; break; }
         case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.qrSvg = FAKE_QR; P.error = ""; P.pictureAgeMs = null; break; }
         case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
         case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
@@ -367,6 +393,7 @@ export function createFakeEngine(opts = {}) {
           if (i < 0 || i >= s.cues.length) throw new Error(i < 0 ? "Already at the first cue" : "That was the last cue");
           s.cueIndex = i; const c = s.cues[i]; airScene(c.scene, "cue");
           if (c.media && s.media) { const mc = clipById(c.media.clip); if (c.media.op === "play") mediaPlay(mc, false); else if (c.media.op === "restart") mediaPlay(mc, true); else if (c.media.op === "pause") { if (mc.state === "playing") mc.state = "paused"; } else if (c.media.op === "stop") { mc.state = "idle"; mc.positionMs = 0; } }
+          if (c.bug && s.bug) for (const m of s.bug.marks) if (!c.bug.mark || m.id === c.bug.mark) m.enabled = c.bug.on;
           if (c.title) s.titlesOn = [{ ...c.title }]; if (c.layout) { s.layout.active = c.layout; s.layout.changedAt = now; }
           s.preview = s.cues[i + 1]?.scene ?? s.preview; s.director.holdMs = 0; break;
         }
