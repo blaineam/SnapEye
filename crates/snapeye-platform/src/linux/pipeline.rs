@@ -212,12 +212,8 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            // A compositor only sends a frame when something changed. keepalive-time (the setting
-            // GNOME Shell's own screen recorder uses) repeats the last one every second, so a
-            // still desktop still has frames for `videorate` to fill the gaps between.
-            let mut s = format!(
-                "pipewiresrc fd={fd} path={node} do-timestamp=true keepalive-time=1000 ! queue ! videoconvert"
-            );
+            let mut s =
+                format!("pipewiresrc fd={fd} path={node} do-timestamp=true ! queue ! videoconvert");
             if let Some(c) = crop {
                 s += &format!(
                     " ! videocrop left={} top={} right={} bottom={}",
@@ -227,7 +223,17 @@ fn source_fragment(plan: &Plan) -> String {
                     full.1 as i32 - c.y - c.height as i32
                 );
             }
-            s
+            // A compositor only sends a frame when something changed (a still desktop would
+            // record one frame), and pipewiresrc's keepalive timer stops the recorder from
+            // finishing on EOS. So the picture is laid over a black live clock source at the frame
+            // rate: the compositor then emits a frame every tick and repeats the last picture.
+            let (w, h) = crop.as_ref().map_or(*full, |c| (c.width, c.height));
+            let fps = plan.fps.max(1);
+            format!(
+                "videotestsrc is-live=true pattern=black ! video/x-raw,width={w},height={h},framerate={fps}/1 ! wlsrc. \
+                 {s} ! wlsrc. \
+                 compositor name=wlsrc sink_1::width={w} sink_1::height={h} ! video/x-raw,width={w},height={h},framerate={fps}/1"
+            )
         }
     }
 }
@@ -444,8 +450,13 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true"));
-        assert!(s.contains("keepalive-time=1000"));
+        assert!(s.contains("pipewiresrc fd=7 path=42 do-timestamp=true ! queue"));
+        assert!(
+            !s.contains("keepalive"),
+            "the keepalive timer stops EOS from finishing"
+        );
+        assert!(s.starts_with("videotestsrc is-live=true pattern=black ! video/x-raw,width=640,height=480,framerate=30/1 ! wlsrc."));
+        assert!(s.contains("compositor name=wlsrc sink_1::width=640 sink_1::height=480"));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
     }
 

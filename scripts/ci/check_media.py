@@ -11,12 +11,14 @@ import sys
 
 
 def probe(path):
-    out = subprocess.run(
+    r = subprocess.run(
         ["ffprobe", "-v", "error", "-count_frames", "-show_entries",
          "stream=codec_type,codec_name,width,height,start_time,duration,nb_read_frames",
          "-show_entries", "format=duration", "-of", "json", path],
-        check=True, capture_output=True, text=True).stdout
-    return json.loads(out)
+        capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"FAIL: ffprobe could not read {path} (exit {r.returncode}): {r.stderr.strip()}")
+    return json.loads(r.stdout)
 
 
 def mean_volume(path, index):
