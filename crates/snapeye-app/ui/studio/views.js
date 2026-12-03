@@ -452,6 +452,18 @@ views.captions = {
 };
 
 /* ------------------------------------------------------------------- edit */
+function titlePanel(s, ed, si) {
+  const T = (ed.titles ?? [])[si.title];
+  const tpl = s.titleTemplates ?? [];
+  return `<div class="card" data-testid="title-panel"><h2>Titles</h2><div class="stack">
+    ${T ? `<div class="small"><b>${esc(Object.values(T.values ?? {}).join(" · ") || T.template)}</b> <span class="muted">(${esc(T.template)})</span></div>
+      <label class="f">Shows from (seconds)<input type="number" step="0.1" min="0" value="${(T.at / 1000).toFixed(1)}" data-tstart></label>
+      <label class="f">Until (seconds)<input type="number" step="0.1" min="0" value="${((T.until ?? ed.duration) / 1000).toFixed(1)}" data-tend></label>
+      <div class="row"><button class="btn small" data-tdelete data-testid="title-delete">Remove this title</button></div>` : `<div class="muted small">Pick a title on the timeline to move or remove it.</div>`}
+    ${tpl.length ? `<h3 style="margin:8px 0 0">Add a title</h3><div class="row">${sel("Template", tpl.map((t) => [t.id, t.name]), tpl[0].id, "data-taddtpl")}<input type="text" data-taddname placeholder="Name" aria-label="Title text"></div>
+      <div class="row"><label class="f small">From (s)<input type="number" step="0.1" min="0" value="0" data-taddat style="width:80px"></label><label class="f small">For (s)<input type="number" step="0.1" min="0.1" value="3" data-taddlen style="width:80px"></label><button class="btn small primary" data-taddgo data-testid="title-add">Add</button></div>` : ""}</div></div>`;
+}
+
 views.edit = {
   render(s, ctx) {
     const ed = s.edit, ev = ed.events, D = ed.duration, si = ctx.ui.selection;
@@ -462,23 +474,34 @@ views.edit = {
     const cur = segs[si.cut];
     if (!ev.length) return `<div class="card"><div class="empty" data-testid="edit-empty"><b>Nothing to edit yet.</b><p>Record a show and every camera is kept as its own file, with a log of each switch. Then you can move cuts and change shots here.</p><button class="btn primary" data-act="record">Start recording</button></div></div>`;
     return `<div class="grid"><div class="card"><h2>Edit list <span class="row"><span class="pill ${ed.rendered ? "ok" : "info"}" data-testid="render-state"><i></i>${ed.rendered ? "Render is up to date" : "Changes not rendered yet"}</span>
-      <button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button><button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
+      <button class="btn small" data-act="edit_undo" data-testid="edit-undo" ${ed.canUndo ? "" : "disabled"}>Undo</button><button class="btn small" data-act="edit_redo" data-testid="edit-redo" ${ed.canRedo ? "" : "disabled"}>Redo</button>
+      ${ed.canRender === false ? "" : `<button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button>`}<button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
       <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}</div>
         ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}"><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
         <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}">${esc(sceneName(s, g.scene))}</div>`).join("")}
           ${segs.slice(1).map((g) => `<button class="cut" data-cut="${g.i}" style="left:${left(g.at)}" role="slider" aria-label="Cut ${g.i} at ${fmtTime(g.at)}" aria-valuemin="0" aria-valuemax="${D}" aria-valuenow="${g.at}" aria-valuetext="${(g.at / 1000).toFixed(1)} seconds"></button>`).join("")}</div></div>
-      ${(ed.titles ?? []).length ? `<div class="track"><b>Titles</b><div class="lane" data-testid="title-lane">${ed.titles.map((t, i) => { const end = t.until ?? D; return `<div class="seg-bar" style="left:${left(t.at)};width:${Math.max(0.5, ((end - t.at) / D) * 100)}%;background:#6b4fd6" data-title="${i}" title="${esc(Object.values(t.values ?? {}).join(" · "))}" role="img" aria-label="Title ${esc(t.template)}: ${esc(Object.values(t.values ?? {}).join(", "))}, ${fmtTime(t.at)} to ${fmtTime(end)}">${esc(Object.values(t.values ?? {})[0] ?? t.template)}</div>`; }).join("")}</div></div>` : ""}</div>
+      ${(ed.titles ?? []).length ? `<div class="track"><b>Titles</b><div class="lane" data-testid="title-lane">${ed.titles.map((t, i) => { const end = t.until ?? D; return `<div class="seg-bar ${si.title === i ? "sel" : ""}" tabindex="0" role="button" data-pick-title="${i}" style="left:${left(t.at)};width:${Math.max(0.5, ((end - t.at) / D) * 100)}%;background:#6b4fd6" data-title="${i}" title="${esc(Object.values(t.values ?? {}).join(" · "))}" aria-label="Title ${esc(t.template)}: ${esc(Object.values(t.values ?? {}).join(", "))}, ${fmtTime(t.at)} to ${fmtTime(end)}">${esc(Object.values(t.values ?? {})[0] ?? t.template)}</div>`; }).join("")}</div></div>` : ""}</div>
       <p class="muted small">Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched shots were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.</p></div>
       <div class="grid cols2"><div class="card" data-testid="shot-panel"><h2>Shot ${si.cut + 1}</h2><div class="stack">
-        <label class="f">Camera or scene ${sel("Shot", s.scenes.filter((x) => x.id !== "standby").map((x) => [x.id, x.name]), cur.scene, "data-shotpick")}</label>
-        <label class="f">Starts at (seconds)<input type="number" step="0.1" min="0" value="${(cur.at / 1000).toFixed(1)}" data-cuttime ${cur.i === 0 ? "disabled" : ""}></label>
+        ${ed.canSetShot === false ? `<div class="muted small" data-testid="shot-scene">Scene: <b>${esc(sceneName(s, cur.scene))}</b></div>` : `<label class="f">Camera or scene ${sel("Shot", s.scenes.filter((x) => x.id !== "standby").map((x) => [x.id, x.name]), cur.scene, "data-shotpick")}</label>`}
+        <label class="f">Starts at (seconds)<input type="number" step="0.1" min="0" value="${(cur.at / 1000).toFixed(1)}" data-cuttime ${cur.i === 0 && !ed.canTrim ? "disabled" : ""}></label>
+        ${ed.canTrim && cur.i === segs.length - 1 ? `<label class="f">Program ends at (seconds)<input type="number" step="0.1" min="0" value="${(D / 1000).toFixed(1)}" data-trimout></label>` : ""}
         <div class="muted small">Made by: ${esc(cur.origin)}${cur.origin === "auto" ? " (the auto-director)" : ""}</div>
-        <div class="row"><button class="btn small" data-act="edit_remove_cut" data-arg="${cur.i}" ${cur.i === 0 ? "disabled" : ""}>Delete this cut</button><button class="btn small" data-splitshot>Split in the middle</button></div></div></div>
+        <div class="row"><button class="btn small" data-act="edit_remove_cut" data-arg="${cur.i}" ${cur.i === 0 && !ed.canTrim ? "disabled" : ""}>Delete this cut</button><button class="btn small" data-splitshot>Split in the middle</button></div></div></div>
+      ${(ed.editable !== false) ? titlePanel(s, ed, si) : `<div class="card"><div class="muted small" data-testid="edit-locked">Stop the recording to edit it here.</div></div>`}
       <div class="card"><h2>Export</h2>${ed.exported ? `<pre data-testid="export-text" style="max-height:200px;overflow:auto;font-size:12px;margin:0;white-space:pre-wrap">${esc(ed.exported.text)}</pre><div class="row" style="margin-top:8px"><button class="btn small" data-savexp>Save ${ed.exported.format.toUpperCase()}</button></div>` : `<p class="muted small">Export the cuts to open the same edit in DaVinci Resolve, Premiere, or Final Cut. The camera files are referenced, not copied.</p>`}</div></div></div>`;
   },
   mount(main, s, ctx) {
     const si = ctx.ui.selection, ed = s.edit, D = ed.duration, lane = main.querySelector("[data-lane]");
     main.querySelectorAll("[data-seg]").forEach((e) => { const pick = () => { si.cut = +e.dataset.seg; ctx.rerender(); }; e.addEventListener("click", pick); e.addEventListener("keydown", (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), pick())); });
+    main.querySelectorAll("[data-pick-title]").forEach((e) => { const pick = () => { si.title = +e.dataset.pickTitle; ctx.rerender(); }; e.addEventListener("click", pick); e.addEventListener("keydown", (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), pick())); });
+    const T = (ed.titles ?? [])[si.title], secs = (el) => Math.round(+el.value * 1000);
+    main.querySelector("[data-tstart]")?.addEventListener("change", (e) => ctx.send("edit_title_move", { index: si.title, start: secs(e.target), end: secs(main.querySelector("[data-tend]")) }));
+    main.querySelector("[data-tend]")?.addEventListener("change", (e) => ctx.send("edit_title_move", { index: si.title, start: secs(main.querySelector("[data-tstart]")), end: secs(e.target) }));
+    main.querySelector("[data-tdelete]")?.addEventListener("click", () => { ctx.send("edit_title_delete", si.title); si.title = null; });
+    main.querySelector("[data-taddgo]")?.addEventListener("click", () => { const at = secs(main.querySelector("[data-taddat]")); ctx.send("edit_title_add", { template: main.querySelector("[data-taddtpl]").value, values: { name: main.querySelector("[data-taddname]").value }, start: at, end: at + secs(main.querySelector("[data-taddlen]")) }); });
+    main.querySelector("[data-trimout]")?.addEventListener("change", (e) => ctx.send("edit_trim_out", { segment: ed.events.length - 1, at: secs(e.target) }));
+    void T;
     main.querySelector("[data-shotpick]")?.addEventListener("change", (e) => ctx.send("edit_set_shot", { index: si.cut, scene: e.target.value }));
     main.querySelector("[data-cuttime]")?.addEventListener("change", (e) => ctx.send("edit_move_cut", { index: si.cut, at: Math.round(+e.target.value * 1000) }));
     main.querySelector("[data-splitshot]")?.addEventListener("click", () => { const a = ed.events[si.cut].at, b = ed.events[si.cut + 1]?.at ?? D; ctx.send("edit_add_cut", { at: Math.round((a + b) / 2), scene: ed.events[si.cut].scene }); });

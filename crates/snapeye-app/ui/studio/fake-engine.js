@@ -140,7 +140,7 @@ export function createFakeEngine(opts = {}) {
     recording: { on: false, startedAt: 0, isos: [] },
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 40000, events: [], titles: [], rendered: false, version: 1, exported: null },
+    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: !opts.editReal, canRender: !opts.editReal, rendered: false, version: 1, exported: null },
     captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
@@ -210,6 +210,11 @@ export function createFakeEngine(opts = {}) {
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
   let followSlides = [];
+  const editUndo = [], editRedo = [];
+  const editSnap = () => JSON.stringify({ e: s.edit.events, t: s.edit.titles, d: s.edit.duration });
+  const editRestore = (j) => { const o = JSON.parse(j); s.edit.events = o.e; s.edit.titles = o.t; s.edit.duration = o.d; s.edit.rendered = false; };
+  const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
+  const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
@@ -381,13 +386,19 @@ export function createFakeEngine(opts = {}) {
           if (!s.recording.on) { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; note("Recording started as the local backup"); }
           s.stream.live = true; s.stream.startedAt = now; break;
         }
+        case "edit_undo": { const u = editUndo.pop(); if (!u) throw new Error("Nothing to undo"); editRedo.push(editSnap()); editRestore(u); editSync(); break; }
+        case "edit_redo": { const r = editRedo.pop(); if (!r) throw new Error("Nothing to redo"); editUndo.push(editSnap()); editRestore(r); editSync(); break; }
+        case "edit_trim_out": { editPush(); const ev = s.edit.events; const at = arg.at; if (at < ev[ev.length - 1].at + 500) throw new Error("The last shot must stay at least half a second long"); s.edit.duration = Math.min(at, s.edit.recorded ?? at); s.edit.rendered = false; editSync(); break; }
+        case "edit_title_move": { editPush(); const T = s.edit.titles[arg.index]; if (!T) throw new Error("No such title"); if (!(arg.end > arg.start)) throw new Error("A title must be on screen for some time"); T.at = arg.start; T.until = arg.end; s.edit.rendered = false; editSync(); break; }
+        case "edit_title_delete": { editPush(); if (!s.edit.titles[arg]) throw new Error("No such title"); s.edit.titles.splice(arg, 1); editSync(); break; }
+        case "edit_title_add": { editPush(); if (!(arg.end > arg.start)) throw new Error("A title must be on screen for some time"); s.edit.titles.push({ at: arg.start, until: arg.end, template: arg.template, values: arg.values ?? {} }); s.edit.titles.sort((a, b) => a.at - b.at); editSync(); break; }
         case "edit_move_cut": {
-          const ev = s.edit.events; const i = arg.index; if (i <= 0 || i >= ev.length) throw new Error("The first shot can't move");
-          ev[i].at = clamp(arg.at, ev[i - 1].at + 500, (ev[i + 1]?.at ?? s.edit.duration) - 500); s.edit.rendered = false; break;
+          const ev = s.edit.events; const i = arg.index; if (i < 0 || i >= ev.length) throw new Error("No such shot");
+          editPush(); ev[i].at = clamp(arg.at, i ? ev[i - 1].at + 500 : 0, (ev[i + 1]?.at ?? s.edit.duration) - 500); s.edit.rendered = false; editSync(); break;
         }
-        case "edit_set_shot": { s.edit.events[arg.index].scene = arg.scene; s.edit.events[arg.index].origin = "edited"; s.edit.rendered = false; break; }
-        case "edit_add_cut": { const ev = s.edit.events; let i = ev.findIndex((e) => e.at > arg.at); if (i < 0) i = ev.length; ev.splice(i, 0, { at: arg.at, scene: arg.scene, origin: "edited", transition: "cut" }); s.edit.rendered = false; break; }
-        case "edit_remove_cut": { if (arg <= 0) throw new Error("The first shot can't be removed"); s.edit.events.splice(arg, 1); s.edit.rendered = false; break; }
+        case "edit_set_shot": { editPush(); editSync(); s.edit.events[arg.index].scene = arg.scene; s.edit.events[arg.index].origin = "edited"; s.edit.rendered = false; break; }
+        case "edit_add_cut": { editPush(); editSync(); const ev = s.edit.events; let i = ev.findIndex((e) => e.at > arg.at); if (i < 0) i = ev.length; ev.splice(i, 0, { at: arg.at, scene: arg.scene, origin: "edited", transition: "cut" }); s.edit.rendered = false; break; }
+        case "edit_remove_cut": { editPush(); editSync(); if (arg <= 0) throw new Error("The first shot can't be removed"); s.edit.events.splice(arg, 1); s.edit.rendered = false; break; }
         case "edit_render": s.edit.rendered = true; note("Re-rendered from the original camera files"); break;
         case "edit_export": s.edit.exported = { format: arg, text: exportText(arg) }; break;
         case "captions_on": {

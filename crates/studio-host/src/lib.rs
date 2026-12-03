@@ -264,8 +264,142 @@ impl Surface for CompositeSurface {
     }
 }
 
-/// The shots and titles of the recording in progress (or the one that just ended), in
-/// milliseconds, for the editor's timeline. Cuts cannot be edited from the window yet.
+/// The editor of a finished recording: the edit session (cuts, trims, titles, undo) and the last
+/// export. Empty until a recording ends.
+#[derive(Default)]
+pub struct EditorPart {
+    session: Option<studio_core::editor::EditSession>,
+    exported: Option<(String, String)>,
+}
+
+type SharedEditor = Arc<Mutex<EditorPart>>;
+
+impl EditorPart {
+    /// Open the editor on a finished recording.
+    fn load(&mut self, list: studio_core::edit::EditList, end: Micros, project: &Project) {
+        self.session = Some(studio_core::editor::EditSession::new(list, end, project));
+        self.exported = None;
+    }
+
+    fn item(&self) -> Option<Value> {
+        let ed = self.session.as_ref()?;
+        let list = ed.list();
+        let end = ed.end();
+        let ms = |t: Micros| t / 1000;
+        let st = ed.state();
+        let shots: Vec<Value> = st
+            .items
+            .iter()
+            .filter(|i| i["kind"] == "shot")
+            .map(|i| {
+                let t = &i["transition"];
+                let kind = t
+                    .as_str()
+                    .or_else(|| t["kind"].as_str())
+                    .unwrap_or("cut")
+                    .to_lowercase();
+                serde_json::json!({
+                    "at": ms(i["start"].as_u64().unwrap_or(0)), "scene": i["scene"],
+                    "origin": i["origin"].as_str().map(str::to_lowercase),
+                    "transition": kind,
+                })
+            })
+            .collect();
+        let titles: Vec<Value> = st
+            .items
+            .iter()
+            .filter(|i| i["kind"] == "title")
+            .map(|i| {
+                serde_json::json!({
+                    "at": ms(i["start"].as_u64().unwrap_or(0)),
+                    "until": ms(i["end"].as_u64().unwrap_or(0)),
+                    "template": i["template"], "values": i["values"],
+                })
+            })
+            .collect();
+        let _ = list;
+        Some(serde_json::json!({
+            "kind": "edit", "id": "edit", "editable": true,
+            "canUndo": ed.can_undo(), "canRedo": ed.can_redo(),
+            "canSetShot": false, "canRender": false,
+            "duration": ms(end).max(1000), "events": shots, "titles": titles,
+            "exported": self.exported.as_ref().map(|(f, t)| serde_json::json!({"format": f, "text": t})),
+        }))
+    }
+}
+
+struct EditorSurface(SharedEditor);
+
+impl Surface for EditorSurface {
+    fn state(&self) -> StateView {
+        let Ok(g) = self.0.lock() else {
+            return StateView::default();
+        };
+        let mut v = g.session.as_ref().map(Surface::state).unwrap_or_default();
+        v.items = g.item().into_iter().collect();
+        v.title = String::new();
+        v.status = String::new();
+        v.preview = None;
+        v
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let mut g = self
+            .0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        if id == "edit_export" {
+            let Some(ed) = g.session.as_ref() else {
+                return Err(PressError::Refused(
+                    "Record a show first, then edit it here".into(),
+                ));
+            };
+            let fmt = arg.and_then(Value::as_str).unwrap_or("fcpxml").to_string();
+            let text = match fmt.as_str() {
+                "edl" => studio_core::edl::to_cmx3600(
+                    ed.list(),
+                    ed.end(),
+                    &studio_core::edl::EdlOptions::default(),
+                ),
+                "fcpxml" => studio_core::fcpxml::to_fcpxml(
+                    ed.list(),
+                    ed.end(),
+                    &studio_core::fcpxml::FcpxmlOptions {
+                        name: "SnapEye Studio".into(),
+                        width: 1920,
+                        height: 1080,
+                        media: Default::default(),
+                    },
+                ),
+                _ => return Err(PressError::Refused("Export FCPXML or EDL".into())),
+            };
+            g.exported = Some((fmt, text));
+            return Ok(());
+        }
+        if !id.starts_with("edit:") {
+            return Err(PressError::Unknown(id.into()));
+        }
+        match g.session.as_mut() {
+            Some(ed) => {
+                let r = ed.press(now, id, arg);
+                if r.is_ok() {
+                    g.exported = None; // an export of the old cuts would be stale
+                }
+                r
+            }
+            None => Err(PressError::Refused(
+                "Record a show first, then edit it here".into(),
+            )),
+        }
+    }
+
+    fn set_option(&mut self, _now: Micros, id: &str, _value: &Value) -> Result<(), PressError> {
+        Err(PressError::Unknown(id.into()))
+    }
+}
+
+/// The shots and titles of the recording in progress, in milliseconds, for the timeline. It
+/// cannot be edited until the recording ends ([`EditorPart`]).
 fn edit_item(e: &studio_core::edit::EditList) -> Value {
     let ms = |t: Micros| t / 1000;
     let end = e
@@ -287,7 +421,7 @@ fn edit_item(e: &studio_core::edit::EditList) -> Value {
         })
         .collect();
     serde_json::json!({
-        "kind": "edit", "id": "edit",
+        "kind": "edit", "id": "edit", "editable": false,
         "duration": ms(end).max(1000), "events": events,
         "titles": title_spans(e),
     })
@@ -848,6 +982,8 @@ pub struct Rig {
     /// What the page should say about the last thing that finished (a saved recording).
     note: String,
     recording_dir: Option<std::path::PathBuf>,
+    /// The editor of the recording that just ended.
+    editor: SharedEditor,
     /// Where a new recording goes (from the host).
     recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
     /// The adapter in use, `None` without video; software rendering is said so.
@@ -879,6 +1015,11 @@ impl Rig {
                 "Saved {} camera files and the program to {place}",
                 m.sources.len()
             );
+            if let Some(list) = v.studio.edit_list().cloned() {
+                if let Ok(mut e) = self.editor.lock() {
+                    e.load(list, m.length_us, v.studio.project());
+                }
+            }
             if !m.problems.is_empty() {
                 self.note.push_str(&format!(
                     ". {} problems: {}",
@@ -892,6 +1033,9 @@ impl Rig {
         std::fs::create_dir_all(&dir)
             .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
         start_media(v, now, &dir)?;
+        if let Ok(mut e) = self.editor.lock() {
+            *e = EditorPart::default();
+        }
         self.recording_dir = Some(dir);
         Ok(())
     }
@@ -1018,7 +1162,12 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
-        if let Some(e) = g.studio().edit_list() {
+        let editing = g
+            .editor
+            .lock()
+            .map(|e| e.session.is_some())
+            .unwrap_or(false);
+        if let (false, Some(e)) = (editing, g.studio().edit_list()) {
             s.items.push(edit_item(e));
         }
         if !g.note.is_empty() {
@@ -1244,6 +1393,7 @@ fn start(config: &HostConfig) -> Running {
                 (None, Some(studio), None)
             }
         };
+    let editor: SharedEditor = Arc::new(Mutex::new(EditorPart::default()));
     let rig = Arc::new(Mutex::new(Rig {
         video,
         bare,
@@ -1251,6 +1401,7 @@ fn start(config: &HostConfig) -> Running {
         captions: Captions::default(),
         note: String::new(),
         recording_dir: None,
+        editor: editor.clone(),
         recordings: config.recordings.clone(),
         adapter,
     }));
@@ -1320,6 +1471,7 @@ fn start(config: &HostConfig) -> Running {
         .with(clean)
         .with(studio_pilot::surface::PilotSurface(follow.clone()))
         .with(VcamSurface(vcam.clone()))
+        .with(EditorSurface(editor.clone()))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
             cameras.clone(),
@@ -1743,6 +1895,84 @@ mod tests {
             assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
         }
         let _ = s.preview_frame();
+    }
+
+    #[test]
+    fn a_finished_recording_can_be_edited_and_exported() {
+        use studio_core::edit::{EditEvent, EditList, Origin, TitleEvent};
+        let project = starter_project();
+        let scenes: Vec<String> = project.scenes.iter().map(|s| s.id.clone()).collect();
+        assert!(scenes.len() >= 2);
+        let mut list = EditList::new(studio_core::time::Fps::F30);
+        let shot = |at: u64, scene: &str| EditEvent {
+            at,
+            scene: scene.into(),
+            source: None,
+            transition: studio_core::transition::Transition::Cut,
+            origin: Origin::Manual,
+        };
+        list.events = vec![shot(0, &scenes[0]), shot(4_000_000, &scenes[1])];
+        list.record_title(TitleEvent {
+            at: 1_000_000,
+            template: "lower".into(),
+            values: [("name".to_string(), "Ana".to_string())].into(),
+            shown: true,
+        });
+        list.record_title(TitleEvent {
+            at: 3_000_000,
+            template: "lower".into(),
+            values: Default::default(),
+            shown: false,
+        });
+        let shared: SharedEditor = Arc::new(Mutex::new(EditorPart::default()));
+        let mut surface = EditorSurface(shared.clone());
+        assert!(
+            surface.state().items.is_empty(),
+            "nothing before a recording"
+        );
+        assert!(surface.press(0, "edit:undo", None).is_err());
+        shared.lock().unwrap().load(list, 10_000_000, &project);
+        let item = |s: &EditorSurface| s.state().items[0].clone();
+        let it = item(&surface);
+        assert_eq!(it["editable"], true);
+        assert_eq!(it["events"].as_array().unwrap().len(), 2);
+        assert_eq!(it["events"][1]["at"], 4000);
+        assert_eq!(it["titles"][0]["at"], 1000);
+        assert_eq!(it["titles"][0]["until"], 3000);
+        assert_eq!(it["canUndo"], false);
+        // move the second cut to 5 s, then undo
+        let arg = json!({"index": 1, "at": 5_000_000});
+        surface.press(0, "edit:move_cut", Some(&arg)).unwrap();
+        assert_eq!(item(&surface)["events"][1]["at"], 5000);
+        assert_eq!(item(&surface)["canUndo"], true);
+        surface.press(0, "edit:undo", None).unwrap();
+        assert_eq!(item(&surface)["events"][1]["at"], 4000);
+        // a refused edit says why and changes nothing
+        let bad = json!({"index": 0, "at": 9_000_000});
+        assert!(surface.press(0, "edit:move_cut", Some(&bad)).is_err());
+        assert_eq!(item(&surface)["events"][1]["at"], 4000);
+        // the title can be moved and removed
+        let mv = json!({"index": 0, "start": 2_000_000});
+        surface.press(0, "edit:move_title", Some(&mv)).unwrap();
+        assert_eq!(item(&surface)["titles"][0]["at"], 2000);
+        surface
+            .press(0, "edit:delete_title", Some(&json!({"index": 0})))
+            .unwrap();
+        assert!(item(&surface)["titles"].as_array().unwrap().is_empty());
+        // export follows the edits, and an edit clears a stale export
+        surface
+            .press(0, "edit_export", Some(&json!("edl")))
+            .unwrap();
+        assert_eq!(item(&surface)["exported"]["format"], "edl");
+        assert!(item(&surface)["exported"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("FCM"));
+        surface.press(0, "edit:undo", None).unwrap();
+        assert!(item(&surface)["exported"].is_null());
+        assert!(surface
+            .press(0, "edit_export", Some(&json!("zip")))
+            .is_err());
     }
 
     #[test]

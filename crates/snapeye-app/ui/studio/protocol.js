@@ -103,6 +103,15 @@ export function toRequest(id, arg, snap) {
       const att = (snap.standby.attention || "studio").toLowerCase(), said = String(arg.phrase);
       return press(id, { ...arg, phrase: said.toLowerCase().startsWith(att) ? said : `${att} ${said}` });
     }
+    case "edit_move_cut": return press("edit:move_cut", { index: arg.index, at: arg.at * 1000 });
+    case "edit_trim_out": return press("edit:trim_out", { segment: arg.segment, at: arg.at * 1000 });
+    case "edit_add_cut": return press("edit:add_cut", { at: arg.at * 1000, scene: arg.scene });
+    case "edit_remove_cut": return press("edit:delete_cut", { index: +arg });
+    case "edit_undo": return press("edit:undo"); case "edit_redo": return press("edit:redo");
+    case "edit_title_add": return press("edit:add_title", { template: arg.template, values: arg.values, start: arg.start * 1000, end: arg.end * 1000 });
+    case "edit_title_move": return press("edit:move_title", { index: arg.index, start: arg.start * 1000, end: arg.end * 1000 });
+    case "edit_title_delete": return press("edit:delete_title", { index: +arg });
+    case "edit_export": return press("edit_export", arg);
     case "cleanup_feature": case "cleanup_strength": case "cleanup_bypass": case "cleanup_learn": case "cleanup_freeze": case "cleanup_loudness": return press(id, arg);
     case "captions_on": case "captions_burn": case "captions_hide": case "captions_sidecar": case "captions_stream": case "caption_position": case "caption_size": case "captions_delay": case "captions_model": case "caption_say": case "caption_correct": return press(id, arg);
     case "chroma_on": case "chroma_set": case "chroma_preset": case "chroma_pick": case "chroma_keyer": return press(id, arg);

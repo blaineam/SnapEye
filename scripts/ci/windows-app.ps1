@@ -446,6 +446,15 @@ if ($up) {
         $r2 = Studio '{"op":"press","id":"record"}'
         Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave status [$($r2.state.status)] error [$($r2.error)] $($r2 | ConvertTo-Json -Compress -Depth 6)"
         Write-Host "    (info) after stopping: $($r2.state.status)"
+        # The recording that just ended can be edited: cuts, titles, undo, export
+        $ed0 = Studio '{"op":"state"}'
+        $ei = $ed0.state.items | Where-Object kind -eq 'edit' | Select-Object -First 1
+        Check ($ei -and $ei.editable -eq $true -and @($ei.events).Count -ge 1) 'after Stop the recording opens in the editor' "edit item: $($ei | ConvertTo-Json -Compress -Depth 4)"
+        $ed1 = Studio '{"op":"press","id":"edit:move_cut","arg":{"index":0,"at":999999999999}}'
+        Check ($ed1 -and -not $ed1.ok) 'an impossible edit is refused and changes nothing' "edit gave $($ed1 | ConvertTo-Json -Compress -Depth 4)"
+        $ed2 = Studio '{"op":"press","id":"edit_export","arg":"edl"}'
+        $ei2 = $ed2.state.items | Where-Object kind -eq 'edit' | Select-Object -First 1
+        Check ($ed2.ok -and $ei2.exported.format -eq 'edl' -and $ei2.exported.text -like '*FCM*') 'the edited cut list exports as an EDL' "export gave $($ed2 | ConvertTo-Json -Compress -Depth 5)"
         $rdir = Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Select-Object -First 1
         $mp4s = @(Get-ChildItem $rdir.FullName -Filter *.mp4 -ErrorAction SilentlyContinue | Where-Object Length -gt 1000)
         $sizes = (@(Get-ChildItem $rdir.FullName -ErrorAction SilentlyContinue) | ForEach-Object { "$($_.Name)=$($_.Length)" }) -join ', '

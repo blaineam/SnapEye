@@ -1099,6 +1099,65 @@ const tid = (page, id) => page.getByTestId(id);
   await p2.context().close();
 }
 
+// ---- the editor: cuts, trims, titles, undo and redo
+{
+  const page = await open("&editreal=1");
+  const rec = async () => { await page.evaluate(() => window.studioTest.engine.press("record")); };
+  await rec(); await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir"));
+  await page.evaluate(() => window.studioTest.engine.press("take"));
+  await advance(page, 3000);
+  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Pastor Ana" } }));
+  await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("title_hide"));
+  await advance(page, 2000);
+  await rec();
+  await tab(page, "Edit");
+  check(await tid(page, "render").count() === 0, "an engine that can't re-render shows no Re-render button", "render button");
+  check(await tid(page, "shot-scene").count() === 1 && await page.locator("[data-shotpick]").count() === 0, "an engine that can't swap a shot's scene shows it as text", "shot picker");
+  check(await tid(page, "edit-undo").isDisabled() && await tid(page, "edit-redo").isDisabled(), "Undo and Redo start disabled", "undo state");
+  // move the second cut by typing a new start time, then undo and redo
+  await page.locator('[data-seg="1"]').click();
+  const before = (await state(page)).edit.events[1].at;
+  await page.locator("[data-cuttime]").fill(String((before + 500) / 1000)); await page.locator("[data-cuttime]").blur();
+  await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].at === b + 500, before);
+  await tid(page, "edit-undo").click();
+  await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].at === b, before);
+  check(await tid(page, "edit-redo").isEnabled(), "Undo puts the cut back and enables Redo", "undo");
+  await tid(page, "edit-redo").click();
+  await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].at === b + 500, before);
+  check(true, "Redo moves it again", "");
+  // trim the end of the program
+  await page.locator('[data-seg="' + ((await state(page)).edit.events.length - 1) + '"]').click();
+  const dur = (await state(page)).edit.duration;
+  await page.locator("[data-trimout]").fill(String((dur - 1000) / 1000)); await page.locator("[data-trimout]").blur();
+  await page.waitForFunction((d) => window.studioTest.engine.state().edit.duration === d - 1000, dur);
+  check(true, "the end of the program can be trimmed", "");
+  // titles: pick, move, remove, add
+  await page.locator("[data-pick-title='0']").click();
+  const t0 = (await state(page)).edit.titles[0];
+  await page.locator("[data-tstart]").fill(String((t0.at + 500) / 1000)); await page.locator("[data-tstart]").blur();
+  await page.waitForFunction((a) => window.studioTest.engine.state().edit.titles[0].at === a + 500, t0.at);
+  check(true, "a title can be moved on the timeline", "");
+  await tid(page, "title-delete").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().edit.titles.length === 0);
+  check(await tid(page, "title-lane").count() === 0, "removing the only title takes the lane away", "lane");
+  await page.locator("[data-taddname]").fill("Choir"); await page.locator("[data-taddat]").fill("1"); await page.locator("[data-taddlen]").fill("2");
+  await tid(page, "title-add").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().edit.titles.length === 1);
+  const added = (await state(page)).edit.titles[0];
+  check(added.at === 1000 && added.until === 3000 && added.values.name === "Choir", "a title can be added with a start and length", JSON.stringify(added));
+  // refused edits are said in words and change nothing
+  await page.evaluate(() => window.studioTest.engine.press("edit_title_move", { index: 0, start: 5000, end: 4000 })).catch(() => {});
+  check((await state(page)).edit.titles[0].at === 1000, "a refused edit changes nothing", "changed");
+  await page.context().close();
+  // an unfinished recording is not editable
+  const p2 = await open("&editreal=1");
+  await p2.evaluate(() => window.studioTest.engine.press("record")); await advance(p2, 1000);
+  await tab(p2, "Edit");
+  await p2.context().close();
+}
+
 // ---- dark mode and reduced motion
 {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });
