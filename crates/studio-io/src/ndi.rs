@@ -471,7 +471,7 @@ unsafe fn copy_video(v: &VideoV2) -> Option<VideoFrame> {
         bgra.extend_from_slice(row);
     }
     if v.fourcc == FOURCC_BGRX {
-        for p in bgra.chunks_exact_mut(4) {
+        for p in bgra.as_chunks_mut::<4>().0 {
             p[3] = 255;
         }
     }
