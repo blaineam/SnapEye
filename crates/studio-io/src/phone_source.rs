@@ -244,21 +244,16 @@ fn pump(sink: &dyn SourceSink, shared: &Shared, id: &str, opts: &Options) {
             }
             Some(Incoming::Video { annexb, .. }) => {
                 media = true;
-                if let Some((sps, _)) = crate::avc::find_sps_pps(&annexb) {
-                    if let Some((w, h)) = crate::avc::sps_resolution(&sps) {
-                        if video.as_ref().is_none_or(|d| d.size() != (w, h)) {
-                            match H264Decoder::new(w, h) {
-                                Ok(d) => video = Some(d),
-                                Err(e) => {
-                                    set_state(sink, shared, id, SourceState::Failed(e));
-                                    video = None;
-                                }
-                            }
-                        }
+                if video.is_none() {
+                    match H264Decoder::new() {
+                        Ok(d) => video = Some(d),
+                        Err(e) => set_state(sink, shared, id, SourceState::Failed(e)),
                     }
                 }
                 if let Some(d) = &mut video {
-                    let _ = d.push(&annexb);
+                    if let Err(e) = d.push(&annexb) {
+                        set_state(sink, shared, id, SourceState::Failed(e));
+                    }
                 }
             }
             Some(Incoming::Audio { opus, .. }) => {
@@ -284,7 +279,7 @@ fn pump(sink: &dyn SourceSink, shared: &Shared, id: &str, opts: &Options) {
                 set_state(sink, shared, id, SourceState::Live);
             }
         }
-        if let Some(d) = &video {
+        if let Some(d) = &mut video {
             for p in d.pictures() {
                 sink.frame(id, p.width, p.height, &p.bgra);
                 shared.pictures.fetch_add(1, Ordering::Relaxed);

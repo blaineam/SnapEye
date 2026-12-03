@@ -164,6 +164,14 @@ fn a_phone_becomes_a_source_with_picture_and_sound_and_comes_back_after_a_drop()
         eprintln!("ffmpeg not installed; skipping");
         return;
     }
+    if !studio_video::h264live::H264Decoder::available() {
+        assert!(
+            std::env::var_os("STUDIO_REQUIRE_DECODER").is_none(),
+            "an H.264 decoder is required here"
+        );
+        eprintln!("no system H.264 decoder; skipping");
+        return;
+    }
     let (video, audio) = (video_units(), opus_packets());
     assert!(
         video.len() >= 80 && audio.len() >= 100,

@@ -56,6 +56,12 @@ jobs:
             Windows) choco install ffmpeg -y --no-progress ;;
           esac
           echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
+      # The phone's picture is decoded by the system's own decoder (GStreamer on Linux).
+      - name: GStreamer (Linux), the H.264 decoder for phone sources
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+          echo "STUDIO_REQUIRE_DECODER=1" >> "$GITHUB_ENV"
       - name: The host's recording test needs ffmpeg here too (Linux x86)
         if: matrix.os == 'ubuntu-latest'
         run: echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
@@ -263,8 +269,14 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: ffmpeg (picture decoding) and software Vulkan (the compositor)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg mesa-vulkan-drivers libvulkan1
+      # The product never runs ffmpeg: the picture is decoded by GStreamer, and ffmpeg is removed
+      # from this runner to prove it.
+      - name: GStreamer (the decoder) and software Vulkan (the compositor); no ffmpeg
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav mesa-vulkan-drivers libvulkan1
+          sudo apt-get remove -y ffmpeg ffprobe 2>/dev/null || true
+          sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
+          if command -v ffmpeg; then echo "ffmpeg is still on PATH"; exit 1; fi
       - run: cargo build --locked -p studio-io --example browser_receiver
       - run: cargo build --locked -p studio-host --example phone_host
       - run: npm ci --ignore-scripts

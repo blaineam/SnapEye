@@ -5,18 +5,29 @@
 //! follows `snapeye_core::encoder` (a hardware encoder when one starts, software otherwise).
 //!
 //! What exists today:
-//! - [`FfmpegEncoder`]: x264 and AAC through an `ffmpeg` found on the machine (never bundled).
-//!   It is the software fallback, and what CI uses to test the whole path.
+//! - `FfmpegEncoder` (only with the `ffmpeg-tools` feature, which the product does not turn on):
+//!   x264 and AAC through an `ffmpeg` found on the machine. It is a test tool, what CI uses to
+//!   make real H.264 and AAC and to check the whole path; the product never runs ffmpeg.
+//! - Windows: Media Foundation's own encoders (nothing to install).
 //! - The hardware encoders of `snapeye-platform` (Media Foundation on Windows) write to files
 //!   through a sink writer and do not yet expose packets; a packet-producing Media Foundation
 //!   encoder is the open item in the release gate.
 
+#[cfg(feature = "ffmpeg-tools")]
 use crate::avc;
 use crate::stream::Packet;
-use snapeye_core::encoder::{select, EncoderInfo, EncoderProbe, Selection};
+#[cfg(any(windows, feature = "ffmpeg-tools"))]
+use snapeye_core::encoder::EncoderInfo;
+use snapeye_core::encoder::Selection;
+#[cfg(feature = "ffmpeg-tools")]
+use snapeye_core::encoder::{select, EncoderProbe};
+#[cfg(feature = "ffmpeg-tools")]
 use std::io::{Read, Write};
+#[cfg(feature = "ffmpeg-tools")]
 use std::process::{Child, ChildStdin, Command, Stdio};
+#[cfg(feature = "ffmpeg-tools")]
 use std::sync::mpsc::{channel, Receiver, Sender};
+#[cfg(feature = "ffmpeg-tools")]
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,6 +69,7 @@ pub trait ProgramEncoder: Send {
     fn finish(self: Box<Self>) -> Vec<Packet>;
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// Where `ffmpeg` is, if it is installed (`SNAPEYE_FFMPEG` overrides the search).
 pub fn find_ffmpeg() -> Option<String> {
     let cand = std::env::var("SNAPEYE_FFMPEG").unwrap_or_else(|_| "ffmpeg".into());
@@ -71,8 +83,10 @@ pub fn find_ffmpeg() -> Option<String> {
         .map(|_| cand)
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 struct FfmpegProbe;
 
+#[cfg(feature = "ffmpeg-tools")]
 impl EncoderProbe for FfmpegProbe {
     fn encoders(&mut self) -> Vec<EncoderInfo> {
         if find_ffmpeg().is_some() {
@@ -85,6 +99,10 @@ impl EncoderProbe for FfmpegProbe {
         Ok(())
     }
 }
+
+/// Said when no encoder can start on this computer.
+pub const NO_ENCODER: &str =
+    "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.";
 
 /// Pick and start an encoder, preferring hardware. Today only the software one can produce
 /// packets; the selection result says what was chosen so the UI can show it.
@@ -105,12 +123,19 @@ pub fn start_best(
             },
         ));
     }
-    let sel = select(&mut FfmpegProbe, prefer_hardware).map_err(|_| {
-        "No video encoder is available for streaming. Install ffmpeg (free, from ffmpeg.org) and try again, or record to a file instead.".to_owned()
-    })?;
-    Ok((Box::new(FfmpegEncoder::start(settings)?), sel))
+    #[cfg(feature = "ffmpeg-tools")]
+    {
+        let sel = select(&mut FfmpegProbe, prefer_hardware).map_err(|_| NO_ENCODER.to_owned())?;
+        Ok((Box::new(FfmpegEncoder::start(settings)?), sel))
+    }
+    #[cfg(not(feature = "ffmpeg-tools"))]
+    {
+        let _ = (settings, prefer_hardware);
+        Err(NO_ENCODER.to_owned())
+    }
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// x264 and AAC through two `ffmpeg` processes.
 pub struct FfmpegEncoder {
     s: EncoderSettings,
@@ -122,6 +147,7 @@ pub struct FfmpegEncoder {
     audio_frames_in: u64,
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 impl FfmpegEncoder {
     pub fn start(s: EncoderSettings) -> Result<Self, String> {
         let ff = find_ffmpeg().ok_or("ffmpeg is not installed")?;
@@ -210,6 +236,7 @@ impl FfmpegEncoder {
     }
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// Split the Annex B stream at access unit delimiters and emit packets.
 fn read_video(
     mut out: impl Read,
@@ -262,6 +289,7 @@ fn read_video(
     emit(&buf, &tx, &mut sent_config);
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// Cuts an ADTS byte stream into raw AAC frames and reads the AudioSpecificConfig from the
 /// first header. Shared by every encoder that produces ADTS.
 pub struct AdtsParser {
@@ -271,6 +299,7 @@ pub struct AdtsParser {
     config_sent: bool,
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 impl AdtsParser {
     pub fn new(sample_rate: u32) -> Self {
         Self {
@@ -319,6 +348,7 @@ impl AdtsParser {
     }
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 fn read_audio(mut out: impl Read, tx: Sender<Packet>, rate: u32) {
     let mut parser = AdtsParser::new(rate);
     let mut chunk = vec![0u8; 16384];
@@ -334,6 +364,7 @@ fn read_audio(mut out: impl Read, tx: Sender<Packet>, rate: u32) {
     }
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// BGRA to NV12 (BT.709, limited range), the input format of the hardware and Media Foundation
 /// H.264 encoders. `w` and `h` must be even.
 pub fn bgra_to_nv12(bgra: &[u8], w: usize, h: usize) -> Vec<u8> {
@@ -375,6 +406,7 @@ pub fn bgra_to_nv12(bgra: &[u8], w: usize, h: usize) -> Vec<u8> {
     out
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// Interleaved f32 to little-endian 16-bit PCM, as the AAC encoders of the operating systems take.
 pub fn f32_to_s16le(samples: &[f32]) -> Vec<u8> {
     samples
@@ -383,6 +415,7 @@ pub fn f32_to_s16le(samples: &[f32]) -> Vec<u8> {
         .collect()
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 impl ProgramEncoder for FfmpegEncoder {
     fn push_video(&mut self, bgra: &[u8], pts_ms: u32) -> Result<(), String> {
         let need = (self.s.width * self.s.height * 4) as usize;
@@ -434,11 +467,13 @@ impl ProgramEncoder for FfmpegEncoder {
     }
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 /// Configuration packets go before the media they describe.
 fn order_config_first(v: &mut [Packet]) {
     v.sort_by_key(|p| !matches!(p, Packet::VideoConfig { .. } | Packet::AudioConfig { .. }));
 }
 
+#[cfg(feature = "ffmpeg-tools")]
 impl Drop for FfmpegEncoder {
     fn drop(&mut self) {
         for c in &mut self.children {
@@ -447,7 +482,7 @@ impl Drop for FfmpegEncoder {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "ffmpeg-tools"))]
 mod tests {
     use super::*;
 

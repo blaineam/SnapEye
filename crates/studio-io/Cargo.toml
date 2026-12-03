@@ -12,6 +12,8 @@ publish.workspace = true
 midi-hw = ["dep:midir"]
 streamdeck-hw = ["dep:hidapi"]
 default = ["srt", "webrtc-stack"]
+# Test tools that run the `ffmpeg` program (a software encoder for tests). Never on in the product.
+ffmpeg-tools = []
 webrtc-stack = ["dep:webrtc", "dep:rtc", "dep:async-trait", "dep:futures", "dep:tokio", "dep:bytes"]
 srt = ["dep:srt-tokio", "dep:tokio", "dep:bytes", "dep:futures"]
 
@@ -40,6 +42,7 @@ snapeye-remote = { path = "../snapeye-remote" }
 studio-core = { path = "../studio-core" }
 studio-camera = { path = "../studio-camera" }
 snapeye-core = { path = "../snapeye-core" }
+studio-video = { path = "../studio-video" }
 studio-captions = { path = "../studio-captions" }
 font8x8 = "0.3"
 opus-pure = "0.2"
@@ -54,6 +57,7 @@ hidapi = { version = "2", default-features = false, features = ["windows-native"
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole"] }
 
 [dev-dependencies]
+studio-io = { path = ".", features = ["ffmpeg-tools"] }
 rqrr = "0.11"
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
 studio-audio = { path = "../studio-audio" }

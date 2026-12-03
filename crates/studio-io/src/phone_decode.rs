@@ -1,34 +1,12 @@
-//! Decoding what a phone or browser sends: H.264 pictures and Opus sound, through the `ffmpeg`
-//! program on the machine (never bundled, found the same way the software encoder is). Each decoder
-//! is one ffmpeg process fed on standard input and read on standard output by a thread, so a
-//! slow decode never blocks the network side. Without ffmpeg there is a plain-words error.
+//! Decoding what a phone or browser sends: H.264 pictures through the system's own decoder
+//! (`studio-video`'s live decoder) and Opus sound in pure Rust. No program is run and nothing is
+//! looked up by name at run time.
 
-use crate::encode::find_ffmpeg;
-use std::io::{Read, Write};
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver};
+use std::time::Instant;
+use studio_video::h264live::{DecodeError, H264Decoder as PlatformDecoder};
 
-pub const NO_DECODER: &str = "Phone and browser pictures need the free ffmpeg program to be installed on this computer. Install it and try again.";
-
-fn spawn(args: &[&str]) -> Result<Child, String> {
-    let ff = find_ffmpeg().ok_or(NO_DECODER)?;
-    Command::new(ff)
-        .args([
-            "-v",
-            "error",
-            "-nostdin",
-            "-flags",
-            "low_delay",
-            "-threads",
-            "1",
-        ])
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("ffmpeg could not start: {e}"))
-}
+/// Said when this computer has no way to decode a phone's picture.
+pub const NO_DECODER: &str = "This computer cannot show a phone's or browser's picture yet: it needs the system's H.264 decoder (Media Foundation on Windows, GStreamer on Linux and Mac).";
 
 /// A decoded picture: top-down BGRA.
 pub struct Picture {
@@ -37,79 +15,50 @@ pub struct Picture {
     pub bgra: Vec<u8>,
 }
 
-/// H.264 (Annex B access units in, BGRA pictures out) at one fixed size; a new size needs a new
-/// decoder ([`crate::phone_source`] does that).
+/// H.264 (Annex B access units in, the newest BGRA picture out), through the system's own decoder
+/// (`studio-video`'s live decoder: nothing is bundled or looked up by name at run time).
 pub struct H264Decoder {
-    child: Child,
-    width: u32,
-    height: u32,
-    out: Receiver<Vec<u8>>,
+    inner: PlatformDecoder,
+    started: Instant,
 }
 
 impl H264Decoder {
-    pub fn new(width: u32, height: u32) -> Result<Self, String> {
-        let mut child = spawn(&[
-            "-probesize",
-            "1500",
-            "-analyzeduration",
-            "0",
-            "-f",
-            "h264",
-            "-i",
-            "-",
-            "-f",
-            "rawvideo",
-            "-fps_mode",
-            "passthrough",
-            "-pix_fmt",
-            "bgra",
-            "-",
-        ])?;
-        let mut stdout = child.stdout.take().ok_or("no decoder output")?;
-        let (tx, out) = channel();
-        let size = width as usize * height as usize * 4;
-        std::thread::spawn(move || loop {
-            let mut buf = vec![0u8; size];
-            if stdout.read_exact(&mut buf).is_err() || tx.send(buf).is_err() {
-                return;
-            }
-        });
+    pub fn new() -> Result<Self, String> {
+        if !PlatformDecoder::available() {
+            return Err(NO_DECODER.to_owned());
+        }
         Ok(Self {
-            child,
-            width,
-            height,
-            out,
+            inner: PlatformDecoder::new(),
+            started: Instant::now(),
         })
     }
 
-    pub fn size(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
-
     pub fn push(&mut self, annexb: &[u8]) -> Result<(), String> {
-        let si = self.child.stdin.as_mut().ok_or("decoder closed")?;
-        si.write_all(annexb)
-            .and_then(|()| si.flush())
-            .map_err(|_| "the decoder stopped".to_owned())
+        let now = self.started.elapsed().as_micros() as u64;
+        self.inner.push(annexb, now).map_err(|e| match e {
+            DecodeError::Unavailable => NO_DECODER.to_owned(),
+            DecodeError::Stopped(m) => format!("the decoder stopped: {m}"),
+        })
     }
 
-    /// Every picture decoded so far.
-    pub fn pictures(&self) -> Vec<Picture> {
-        self.out
-            .try_iter()
-            .map(|bgra| Picture {
-                width: self.width,
-                height: self.height,
-                bgra,
+    /// The newest picture since the last call, if there is one (older ones are dropped, so a
+    /// phone's feed never queues).
+    pub fn pictures(&mut self) -> Vec<Picture> {
+        self.inner
+            .latest()
+            .map(|f| {
+                let mut bgra = f.rgba;
+                for p in bgra.as_chunks_mut::<4>().0 {
+                    p.swap(0, 2);
+                }
+                Picture {
+                    width: f.width,
+                    height: f.height,
+                    bgra,
+                }
             })
+            .into_iter()
             .collect()
-    }
-}
-
-impl Drop for H264Decoder {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
     }
 }
 
