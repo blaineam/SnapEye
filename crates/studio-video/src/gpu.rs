@@ -125,61 +125,6 @@ pub fn device_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits::default().or_worse_values_from(adapter)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{device_limits, policy, Prefer};
-
-    #[test]
-    fn the_adapter_policy_prefers_software_on_windows_ci_unless_told_otherwise() {
-        use Prefer::{Fastest, Software};
-        assert_eq!(
-            policy(Fastest, "", false),
-            Fastest,
-            "normal machines keep the fastest adapter"
-        );
-        assert_eq!(
-            policy(Fastest, "", true),
-            Software,
-            "a Windows CI runner uses WARP"
-        );
-        assert_eq!(
-            policy(Fastest, "hardware", true),
-            Fastest,
-            "unless asked for hardware"
-        );
-        assert_eq!(
-            policy(Fastest, "software", false),
-            Software,
-            "or asked for software"
-        );
-        assert_eq!(
-            policy(Software, "hardware", true),
-            Software,
-            "software stays software"
-        );
-    }
-
-    #[test]
-    fn requested_limits_never_exceed_the_adapters() {
-        let defaults = wgpu::Limits::default();
-        let mut sim = defaults.clone();
-        sim.max_inter_stage_shader_variables = 15;
-        sim.max_texture_dimension_2d = 4096;
-        let asked = device_limits(&sim);
-        assert_eq!(asked.max_inter_stage_shader_variables, 15);
-        assert_eq!(asked.max_texture_dimension_2d, 4096);
-        // An adapter better than the defaults still gets the defaults, not more.
-        let mut big = defaults.clone();
-        big.max_texture_dimension_2d = 32768;
-        assert_eq!(
-            device_limits(&big).max_texture_dimension_2d,
-            defaults.max_texture_dimension_2d
-        );
-        // The engine's own needs (a 4K canvas) fit under a simulator-class adapter.
-        assert!(device_limits(&sim).max_texture_dimension_2d >= 4096);
-    }
-}
-
 /// What to ask for, after the machine's policy. `STUDIO_GPU=software` always asks for the
 /// software adapter and `STUDIO_GPU=hardware` never overrides. Otherwise, on a Windows CI runner
 /// (GitHub sets `CI`), the "fastest" adapter is the software one: hosted runners expose a virtual
@@ -239,4 +184,59 @@ pub fn try_adapter(index: usize) -> Result<String, String> {
         .poll(wgpu::PollType::wait_indefinitely())
         .map_err(|e| e.to_string())?;
     Ok(a.get_info().name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{device_limits, policy, Prefer};
+
+    #[test]
+    fn the_adapter_policy_prefers_software_on_windows_ci_unless_told_otherwise() {
+        use Prefer::{Fastest, Software};
+        assert_eq!(
+            policy(Fastest, "", false),
+            Fastest,
+            "normal machines keep the fastest adapter"
+        );
+        assert_eq!(
+            policy(Fastest, "", true),
+            Software,
+            "a Windows CI runner uses WARP"
+        );
+        assert_eq!(
+            policy(Fastest, "hardware", true),
+            Fastest,
+            "unless asked for hardware"
+        );
+        assert_eq!(
+            policy(Fastest, "software", false),
+            Software,
+            "or asked for software"
+        );
+        assert_eq!(
+            policy(Software, "hardware", true),
+            Software,
+            "software stays software"
+        );
+    }
+
+    #[test]
+    fn requested_limits_never_exceed_the_adapters() {
+        let defaults = wgpu::Limits::default();
+        let mut sim = defaults.clone();
+        sim.max_inter_stage_shader_variables = 15;
+        sim.max_texture_dimension_2d = 4096;
+        let asked = device_limits(&sim);
+        assert_eq!(asked.max_inter_stage_shader_variables, 15);
+        assert_eq!(asked.max_texture_dimension_2d, 4096);
+        // An adapter better than the defaults still gets the defaults, not more.
+        let mut big = defaults.clone();
+        big.max_texture_dimension_2d = 32768;
+        assert_eq!(
+            device_limits(&big).max_texture_dimension_2d,
+            defaults.max_texture_dimension_2d
+        );
+        // The engine's own needs (a 4K canvas) fit under a simulator-class adapter.
+        assert!(device_limits(&sim).max_texture_dimension_2d >= 4096);
+    }
 }
