@@ -441,6 +441,10 @@ pub struct IsoRecorder {
     frames_written: BTreeMap<String, u64>,
     titles: TitleTrack,
     audio_format: Option<AudioFormat>,
+    /// The recording-clock time of the last program picture, to notice a stall.
+    last_program_rel: Option<Micros>,
+    /// Notes about stalls, added to the manifest's problems.
+    stalls: Vec<String>,
     program_audio: Option<AudioLane>,
     source_audio: BTreeMap<String, AudioLane>,
 }
@@ -482,6 +486,8 @@ impl IsoRecorder {
             frames_written: BTreeMap::new(),
             titles: TitleTrack::default(),
             audio_format: None,
+            last_program_rel: None,
+            stalls: Vec::new(),
             program_audio: None,
             source_audio: BTreeMap::new(),
         })
@@ -610,6 +616,18 @@ impl IsoRecorder {
 
     pub fn program_frame(&mut self, f: &Frame) -> Result<(), RecordError> {
         let rel = self.rel(f.pts);
+        // A long gap between program pictures is held on the frame grid (so sound and picture stay
+        // together), and said out loud: something stopped the engine.
+        if let Some(last) = self.last_program_rel {
+            if rel.saturating_sub(last) > 1_000_000 {
+                self.stalls.push(format!(
+                    "the picture stalled for {:.1} s at {:.1} s",
+                    (rel - last) as f64 / 1e6,
+                    last as f64 / 1e6
+                ));
+            }
+        }
+        self.last_program_rel = Some(rel);
         if self.want_program && self.program.is_none() {
             let name = "program.mp4".to_string();
             let sink = self.factory.create_av(
@@ -648,7 +666,7 @@ impl IsoRecorder {
         captions: Option<&CaptionLayer>,
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
-        let mut problems = Vec::new();
+        let mut problems = std::mem::take(&mut self.stalls);
         // Audio that arrived since the last tick goes into the files before they are closed.
         if let Err(e) = self.drain_audio() {
             problems.push(format!("audio: {e}"));

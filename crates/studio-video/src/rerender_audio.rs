@@ -28,6 +28,13 @@ pub const AAC_PRIMING_FRAMES: usize = 1024;
 /// The platform's own decoder: Media Foundation on Windows, GStreamer elsewhere.
 pub fn platform_audio() -> OpenAudio {
     Box::new(|path| {
+        // The host app's own decoder, when one is registered (AVAssetReader on iOS and macOS).
+        #[cfg(not(windows))]
+        if let Some(cb) = crate::callbacks::reader_callbacks() {
+            if cb.read_audio.is_some() {
+                return crate::callbacks::callback_audio(cb, path);
+            }
+        }
         #[cfg(windows)]
         {
             let (rate, channels, samples) =

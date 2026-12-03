@@ -150,6 +150,37 @@ extern "C" fn r_next(
     1
 }
 
+/// The sound the fake file holds: 1.25 s of a ramp, so the pulled chunks can be checked exactly.
+const FAKE_SOUND_FRAMES: u64 = 60_000;
+
+extern "C" fn r_audio(
+    _u: *mut c_void,
+    handle: *mut c_void,
+    at_us: u64,
+    frames: u32,
+    out: *mut f32,
+) -> i32 {
+    // SAFETY: `handle` from `r_open`; `out` has frames * 2 floats.
+    let c = unsafe { &*(handle as *const Cursor) };
+    if c.path.contains("silent") {
+        return 0;
+    }
+    let first = at_us * 48_000 / 1_000_000;
+    let o = unsafe { std::slice::from_raw_parts_mut(out, frames as usize * 2) };
+    let mut real = 0;
+    for (i, f) in o.chunks_mut(2).enumerate() {
+        let n = first + i as u64;
+        if n < FAKE_SOUND_FRAMES {
+            f[0] = n as f32 / FAKE_SOUND_FRAMES as f32;
+            f[1] = -f[0];
+            real += 1;
+        } else {
+            f.fill(0.0);
+        }
+    }
+    real
+}
+
 extern "C" fn r_rewind(_u: *mut c_void, handle: *mut c_void) -> i32 {
     // SAFETY: as above.
     unsafe { &mut *(handle as *mut Cursor) }.at = 0;
@@ -181,6 +212,7 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
         next: r_next,
         rewind: r_rewind,
         close: r_close,
+        read_audio: Some(r_audio),
     }));
     let sinks = default_sinks(false).expect("the app's writer is used");
 
@@ -267,6 +299,21 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
     assert!(f.pts <= Fps::F25.time_of(5));
     assert!(r.frame_at(0).is_some(), "rewinds to the start");
     assert!(open_iso(std::path::Path::new("/virtual/none.mp4"), 1, 1, Fps::F25).is_err());
+
+    // The recorded sound, pulled through the app's reader in 1 s chunks: all of it, nothing more.
+    let pcm = studio_video::rerender_audio::platform_audio()(std::path::Path::new(&iso_path))
+        .expect("the app's reader has sound for this file");
+    assert_eq!((pcm.rate, pcm.channels), (48_000, 2));
+    assert_eq!(pcm.samples.len(), 2 * 60_000, "exactly the real frames");
+    assert_eq!(pcm.samples[2 * 30_000], 0.5);
+    assert_eq!(pcm.samples[2 * 30_000 + 1], -0.5);
+    assert!(
+        studio_video::rerender_audio::platform_audio()(std::path::Path::new(
+            &dir.join("silent.mp4")
+        ))
+        .is_none(),
+        "a missing or soundless file has no audio"
+    );
 
     // A writer that refuses is an error, not a crash.
     let mut s2 = default_sinks(false).unwrap();

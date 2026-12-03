@@ -702,3 +702,31 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
     // Start within 40 ms: audio begins at the origin, pictures within one frame of it.
     assert!(prog[0].pts < 40_000 + 5_000);
 }
+
+#[test]
+fn a_stall_of_more_than_a_second_is_reported_with_its_length_and_time() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    for n in 0..10u64 {
+        eng.tick(Fps::F25.time_of(n)).unwrap();
+    }
+    // Nothing for 1.5 s, then ticks again; and a short 0.5 s gap that is not worth a note.
+    let resume = Fps::F25.time_of(9) + 1_500_000;
+    for n in 0..5u64 {
+        eng.tick(resume + Fps::F25.time_of(n)).unwrap();
+    }
+    eng.tick(resume + 4 * 40_000 + 500_000).unwrap();
+    let m = eng.stop_recording(resume + 2_000_000).unwrap();
+    assert_eq!(m.problems.len(), 1, "{:?}", m.problems);
+    assert!(
+        m.problems[0].contains("stalled for 1.5 s at 0.4 s"),
+        "{:?}",
+        m.problems
+    );
+}

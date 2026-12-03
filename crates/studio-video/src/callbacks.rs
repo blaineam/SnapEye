@@ -83,6 +83,20 @@ pub struct ReaderCallbacks {
     ) -> i32,
     pub rewind: extern "C" fn(user: *mut c_void, handle: *mut c_void) -> i32,
     pub close: extern "C" fn(user: *mut c_void, handle: *mut c_void),
+    /// Optional (null): the file's sound, pulled by time. Fill `out` with `frames` interleaved
+    /// stereo 32-bit float sample frames at 48 kHz, starting `at_us` microseconds into the file
+    /// (zero-padded past the end). Return how many of them are real audio: 0 for a file with no
+    /// sound track, negative on error. The decoder is the app's (AVAssetReader), which also takes
+    /// off any encoder delay, so the sound lines up with the picture.
+    pub read_audio: Option<
+        extern "C" fn(
+            user: *mut c_void,
+            handle: *mut c_void,
+            at_us: u64,
+            frames: u32,
+            out: *mut f32,
+        ) -> i32,
+    >,
 }
 
 // SAFETY: the app promises its callbacks and `user` pointer may be used from any thread (the
@@ -298,4 +312,47 @@ impl IsoReader for CallbackIso {
         }
         self.current.clone()
     }
+}
+
+/// The recorded sound of a file through the app's `read_audio` callback (48 kHz stereo), or `None`
+/// when the app has none, the file has no sound, or reading failed.
+pub fn callback_audio(
+    cb: ReaderCallbacks,
+    path: &Path,
+) -> Option<crate::rerender_audio::DecodedAudio> {
+    let read = cb.read_audio?;
+    let c = CString::new(path.to_string_lossy().as_bytes()).ok()?;
+    let (mut w, mut h) = (0u32, 0u32);
+    let handle = (cb.open)(cb.user, c.as_ptr(), &mut w, &mut h);
+    if handle.is_null() {
+        return None;
+    }
+    const CHUNK: u32 = 48_000;
+    let mut samples: Vec<f32> = Vec::new();
+    let mut at_frames = 0u64;
+    let mut ok = true;
+    loop {
+        let mut buf = vec![0f32; CHUNK as usize * 2];
+        let at_us = (at_frames as u128 * 1_000_000 / 48_000) as u64;
+        let n = read(cb.user, handle, at_us, CHUNK, buf.as_mut_ptr());
+        if n < 0 {
+            ok = false;
+            break;
+        }
+        if n == 0 {
+            break; // no sound track, or the end
+        }
+        let real = (n as usize).min(CHUNK as usize);
+        samples.extend_from_slice(&buf[..real * 2]);
+        at_frames += real as u64;
+        if real < CHUNK as usize {
+            break;
+        }
+    }
+    (cb.close)(cb.user, handle);
+    (ok && !samples.is_empty()).then_some(crate::rerender_audio::DecodedAudio {
+        rate: 48_000,
+        channels: 2,
+        samples,
+    })
 }
