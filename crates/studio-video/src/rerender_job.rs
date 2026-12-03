@@ -96,8 +96,26 @@ impl RerenderJob {
     pub fn start(
         req: RerenderRequest,
         gpu: Arc<Gpu>,
+        sinks: Box<dyn SinkFactory>,
+        open: OpenIso,
+    ) -> RerenderJob {
+        Self::start_with_audio(
+            req,
+            gpu,
+            sinks,
+            open,
+            Some(crate::rerender_audio::platform_audio()),
+        )
+    }
+
+    /// As [`RerenderJob::start`], reading the recorded program audio with `audio` (`None`: the
+    /// result is silent). `start` uses the platform's decoder.
+    pub fn start_with_audio(
+        req: RerenderRequest,
+        gpu: Arc<Gpu>,
         mut sinks: Box<dyn SinkFactory>,
         open: OpenIso,
+        audio: Option<crate::rerender_audio::OpenAudio>,
     ) -> RerenderJob {
         let shared = Arc::new(Shared {
             status: Mutex::new(RerenderStatus::Starting),
@@ -108,7 +126,7 @@ impl RerenderJob {
         let thread = std::thread::Builder::new()
             .name("studio-rerender".into())
             .spawn(move || {
-                let result = run(&req, gpu, sinks.as_mut(), &open, &s2);
+                let result = run(&req, gpu, sinks.as_mut(), &open, audio.as_ref(), &s2);
                 let status = match result {
                     Ok(s) => s,
                     Err(e) => {
@@ -158,6 +176,7 @@ fn run(
     gpu: Arc<Gpu>,
     sinks: &mut dyn SinkFactory,
     open: &OpenIso,
+    audio_open: Option<&crate::rerender_audio::OpenAudio>,
     shared: &Shared,
 ) -> Result<RerenderStatus, RecordError> {
     let manifest = Manifest::read(&req.dir)?;
@@ -182,11 +201,29 @@ fn run(
     for (id, g) in manifest.read_grades(&req.dir)? {
         program.set_source_grade(&id, Some(&g));
     }
-    let mut sink = sinks.create(
+    // The recorded program sound, cut like the picture (today the edit only trims the end, so
+    // the kept stretch is `0..length`), with short dips at the ends.
+    let sound = manifest
+        .program
+        .as_ref()
+        .and_then(|p| audio_open?(&req.dir.join(p)))
+        .map(|a| {
+            let kept = [(0, req.length_us)];
+            let samples = crate::rerender_audio::remap_audio(&a, &kept, 10_000);
+            (a.rate, a.channels, samples)
+        })
+        .filter(|(_, _, s)| !s.is_empty());
+    let mut sink = sinks.create_av(
         &req.out,
         manifest.canvas_width,
         manifest.canvas_height,
         manifest.fps,
+        sound
+            .as_ref()
+            .map(|(rate, channels, _)| crate::record::AudioFormat {
+                rate: *rate,
+                channels: *channels,
+            }),
     )?;
     let total = manifest.fps.frame_at(req.length_us);
     *shared.status.lock().expect("status lock") = RerenderStatus::Running { done: 0, total };
@@ -209,6 +246,23 @@ fn run(
             !shared.cancel.load(Ordering::SeqCst)
         },
     )?;
+    if let Some((rate, channels, samples)) = &sound {
+        if !summary.cancelled {
+            // 10 ms blocks, in order and gap-free from the start of the file.
+            let per = (*rate as usize / 100) * usize::from(*channels);
+            let mut written = 0usize;
+            for chunk in samples.chunks(per.max(1)) {
+                let at = (written / usize::from(*channels)) as u128 * 1_000_000 / u128::from(*rate);
+                sink.write_audio(&studio_core::audio_track::AudioBlock {
+                    at_us: at as u64,
+                    rate: *rate,
+                    channels: *channels,
+                    samples: chunk.to_vec(),
+                })?;
+                written += chunk.len();
+            }
+        }
+    }
     let frames = sink.finish()?;
     if summary.cancelled {
         let _ = std::fs::remove_file(&req.out);

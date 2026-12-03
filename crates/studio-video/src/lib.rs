@@ -24,6 +24,7 @@ pub mod outputs;
 pub mod program;
 pub mod record;
 pub mod rerender;
+pub mod rerender_audio;
 pub mod rerender_job;
 pub mod sources;
 pub mod stinger;

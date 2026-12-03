@@ -654,3 +654,147 @@ fn a_real_recording_with_a_slow_start_is_the_length_it_was_pressed_for() {
         m.length_us
     );
 }
+
+#[test]
+fn an_edited_re_render_carries_the_tone_cut_to_the_picture_without_clicks_and_in_sync() {
+    use studio_core::audio_track::AudioBlock;
+    use studio_core::edit::EditList;
+    use studio_video::rerender_job::{platform_open, RerenderJob, RerenderRequest, RerenderStatus};
+    let Some(s) = sinks() else { return };
+    if pick_aac(&studio_video::gstmedia::has_element).is_none() {
+        assert!(
+            std::env::var("STUDIO_REQUIRE_GST").is_err(),
+            "an AAC encoder is required here"
+        );
+        return;
+    }
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let mut eng = Engine::new(
+        Studio::new(project()),
+        studio_video::program::Program::new(gpu.clone(), W, H),
+    );
+    eng.add_source(
+        "cam1",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [255, 0, 0, 255],
+        )),
+    );
+    eng.add_source(
+        "cam2",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [0, 0, 255, 255],
+        )),
+    );
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(0, dir.path(), Box::new(s)).unwrap();
+    let mut audio = eng.audio_sinks().expect("recording");
+    // 3 s: a steady 440 Hz, with an 880 Hz beep (100 ms) as the picture cuts to blue at 1.0 s.
+    let rate = 48_000u32;
+    for i in 0..300u64 {
+        let at = i * 10_000;
+        let mut samples = Vec::with_capacity(960);
+        for k in 0..480usize {
+            let n = (i as usize) * 480 + k;
+            let t = n as f32 / rate as f32;
+            let mut v = 0.4 * (2.0 * std::f32::consts::PI * 440.0 * t).sin();
+            if (1.0..1.1).contains(&t) {
+                v += 0.4 * (2.0 * std::f32::consts::PI * 880.0 * t).sin();
+            }
+            samples.extend([v, v]);
+        }
+        audio
+            .program
+            .write(&AudioBlock {
+                at_us: at,
+                rate,
+                channels: 2,
+                samples,
+            })
+            .unwrap();
+    }
+    for n in 0..75u64 {
+        let now = Fps::F25.time_of(n);
+        if now == secs(1) {
+            eng.studio
+                .switch(now, "pastor", Some(Transition::Cut), Origin::Manual)
+                .unwrap();
+        }
+        eng.tick(now).unwrap();
+    }
+    let m = eng.stop_recording(secs(3)).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+
+    // Edit: keep the cut at 1.0 s, swap the 2.0 s shot's scene (picture only), trim to 2.0 s.
+    let edit =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join("edit-list.json")).unwrap())
+            .unwrap();
+    let out = dir.path().join("edited.mp4");
+    let mut job = RerenderJob::start(
+        RerenderRequest {
+            dir: dir.path().to_path_buf(),
+            project: project(),
+            edit,
+            length_us: secs(2),
+            out: out.clone(),
+        },
+        gpu,
+        Box::new(GstSinks::new(false).unwrap()),
+        platform_open(),
+    );
+    let st = job.wait();
+    assert!(matches!(st, RerenderStatus::Done { .. }), "{st:?}");
+
+    let pcm = decode_audio(&out, rate, 2).expect("the re-render has sound");
+    let audio_s = pcm.len() as f32 / 2.0 / rate as f32;
+    let mut iso = GstIso::open(&out, W, H, Fps::F25).unwrap();
+    let mut n = 0u64;
+    while iso
+        .frame_at(Fps::F25.time_of(n))
+        .is_some_and(|f| f.pts == Fps::F25.time_of(n))
+        && n < 200
+    {
+        n += 1;
+    }
+    let video_s = n as f32 / 25.0;
+    assert!(
+        (audio_s - video_s).abs() < 0.08,
+        "sound {audio_s} s vs picture {video_s} s"
+    );
+    assert!((video_s - 2.0).abs() < 0.1, "trimmed to 2 s: {video_s}");
+    // The 440 Hz tone is there; the join and the trimmed end do not click.
+    let mid = &pcm[2 * 48_000 + 2000..2 * 48_000 + 20_000];
+    assert!(goertzel(mid, 2, rate as f32, 440.0) > 0.1);
+    // Peak step of the whole file after the first 40 ms (the encoder's start): a natural
+    // 0.4 + 0.4 swing moves ~0.05 per sample, a click moves far more.
+    let steps = pcm[2 * 2000..]
+        .chunks(2)
+        .map(|f| f[0])
+        .collect::<Vec<_>>()
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0f32, f32::max);
+    assert!(steps < 0.2, "no click: max step {steps}");
+    // Sync: the beep starts when the picture turns blue (1.0 s), within 40 ms.
+    let win = 480usize;
+    let beep = (0..pcm.len() / 2 - win)
+        .step_by(48)
+        .find(|f| goertzel(&pcm[f * 2..(f + win) * 2], 2, rate as f32, 880.0) > 0.12)
+        .expect("the beep") as f32
+        / rate as f32;
+    let flip = (0..50u64)
+        .find(|k| {
+            iso.frame_at(Fps::F25.time_of(*k))
+                .is_some_and(|f| f.pixel(W / 2, H / 2)[2] > 128)
+        })
+        .map(|k| Fps::F25.time_of(k) as f32 / 1e6)
+        .expect("the picture turns blue");
+    assert!(
+        (beep - flip).abs() < 0.06,
+        "beep at {beep} s, picture at {flip} s"
+    );
+}
