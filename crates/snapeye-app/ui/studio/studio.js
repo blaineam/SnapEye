@@ -25,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 const volatile = (s) => {
   const c = JSON.parse(JSON.stringify(s));
   delete c.clock; delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
-  delete c.director.speaking; delete c.director.holdMs;
+  delete c.director.speaking; for (const x of Object.values(c.cleanup || {})) for (const f of Object.values(x.features)) delete f.working; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
   if (c.transition.active) c.transition.active = { to: c.transition.active.to };
@@ -121,7 +121,7 @@ document.addEventListener("keydown", (e) => {
 const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
-document.addEventListener("focusout", () => setTimeout(() => render(), 0));
+document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#main").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
 engine.start?.();
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };

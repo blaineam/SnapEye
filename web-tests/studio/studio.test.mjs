@@ -14,11 +14,11 @@ await mkdir(shots, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 // A stand-in for the app's /api/studio: speaks the StateView wire format of design/STUDIO-PROTOCOL.md
 // like studio-core does, so the page's adapter is tested against the real shape end to end.
-const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
+const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
 const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
   controls: [...["wide", "pulpit", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
   options: [{ id: "gain:mic1", type: "range", value: mock.gain, label: "g" }, { id: "busgain:master", type: "range", value: 0, label: "bg" }, { id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
-  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Pulpit mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "pulpit", index: 0, chroma: mock.chroma }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
+  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Pulpit mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "pulpit", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
   preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
 const mockPress = (r) => {
   mock.presses.push(r); mock.status = "";
@@ -32,6 +32,7 @@ const mockPress = (r) => {
     else if (id === "auto") mock.auto = !mock.auto;
     else if (id === "mute:mic1") mock.mute = !mock.mute;
     else if (id.startsWith("caption")) { /* accepted */ }
+    else if (id === "cleanup_feature") mock.noise = r.arg.on;
     else if (id === "chroma_on") mock.chroma.on = r.arg.on ?? !mock.chroma.on;
     else if (id === "chroma_set") Object.assign(mock.chroma, r.arg.patch);
     else if (id === "standby") { mock.standby = !mock.standby; mock.program = mock.standby ? "standby" : "wide"; }
@@ -359,6 +360,41 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- self-tuning clean-up (check boxes)
+{
+  const page = await open();
+  await tab(page, "Mixer");
+  const cu = async () => (await state(page)).cleanup;
+  check(await page.locator("[data-cufeat]").count() === 9 && await page.locator("[data-cufeat]:checked").count() === 0, "each microphone offers its clean-up check boxes, all off to begin with", "check boxes missing");
+  await page.locator('[data-cufeat="noise"]').check(); await page.locator('[data-cufeat="tone"]').check();
+  check((await cu()).mic1.features.noise.on && (await cu()).mic1.features.tone.on, "ticking a box turns that clean-up on for the feed", "not on");
+  await advance(page, 3000);
+  const w = await page.locator('[data-work="mic1:noise"]').evaluate((e) => e.style.width);
+  check(parseFloat(w) > 0 && await page.locator('[data-work="mic1:gate"]').evaluate((e) => e.style.width) === "0%", `the working meter moves for what is on (${w}) and stays still for what is off`, `meter ${w}`);
+  await page.locator('[data-custr="noise"]').fill("0.9");
+  check(Math.abs((await cu()).mic1.features.noise.strength - 0.9) < 1e-6, "strength can be set", "strength not saved");
+  await tid(page, "cleanup-freeze").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Learn first"), "Freeze explains it needs Learn first", "no explanation");
+  await tid(page, "cleanup-learn").click();
+  check((await cu()).mic1.learn === "learned", "Learn does a first pass", "not learned");
+  await tid(page, "cleanup-freeze").click();
+  check((await cu()).mic1.frozen && (await tid(page, "cleanup-freeze").getAttribute("aria-pressed")) === "true", "Freeze holds the learned settings", "not frozen");
+  await advance(page, 1000);
+  check(await page.locator('[data-work="mic1:noise"]').evaluate((e) => e.style.width) === "0%", "a frozen feed's meter shows nothing is changing", "frozen but moving");
+  await tid(page, "cleanup-freeze").click();
+  await tid(page, "cleanup-bypass").click();
+  check((await cu()).mic1.bypass && (await tid(page, "cleanup-bypass").textContent()).includes("original"), "Bypass lets you hear the original to compare", "no bypass");
+  await tid(page, "cleanup-bypass").click();
+  await page.locator("[data-cleanuppick]").selectOption("master");
+  check(await page.locator("[data-cufeat]").count() === 3 && (await tid(page, "cleanup-loud").textContent()).includes("-23 LUFS"), "the master offers tone, level, limiter and a loudness target (broadcast -23 LUFS)", "master panel");
+  await page.locator("[data-culoud]").selectOption("web");
+  check((await cu()).master.loudness.lufs === -16, "the loudness target can be changed to web (-16 LUFS)", "preset not applied");
+  await page.locator("[data-cleanuppick]").selectOption("slides");
+  check(await page.locator('[data-cufeat="ducking"]').count() === 1 && await page.locator('[data-cufeat="gate"]').count() === 0, "a music feed offers ducking instead of the voice clean-ups", "music profile");
+  await page.screenshot({ path: join(shots, "cleanup-light.png") });
+  await page.context().close();
+}
+
 // ---- live captions
 {
   const page = await open();
@@ -514,6 +550,8 @@ const tid = (page, id) => page.getByTestId(id);
   await page.waitForFunction(() => document.querySelector('[data-testid="standby-pill"]'));
   check(true, "wire format: standby is sent and shown in the top bar", "");
   await tab(page, "Mixer");
+  await page.locator('[data-cufeat="noise"]').check();
+  check(mock.presses.some((p) => p.id === "cleanup_feature" && p.arg.id === "mic1" && p.arg.feature === "noise" && p.arg.on === true), "wire format: a clean-up check box sends cleanup_feature", JSON.stringify(mock.presses.slice(-2)));
   check(await page.locator(".strip").count() === 2 && (await page.getByLabel("Pulpit mic level in dB").inputValue()) === "-6", "wire format: the mixer shows the engine's channels and levels", "mixer not read");
   await page.getByRole("button", { name: "Mute" }).first().click();
   const f2 = page.getByLabel("Pulpit mic level in dB"); await f2.focus(); await f2.press("ArrowUp");

@@ -1,4 +1,4 @@
-import { TRANSITIONS } from "./fake-engine.js";
+import { TRANSITIONS, CLEANUP_FEATURES } from "./fake-engine.js";
 import { esc, colorOf, srcName, sceneName, fmtTime, fmtSec, fmtBytes, sel, monitor, lyr, lowerThird, originLine } from "./ui-lib.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -255,13 +255,36 @@ const strip = (c, master) => `<div class="strip ${master ? "master" : ""} ${c.mu
   <button class="btn small" data-mute="${c.id}" aria-pressed="${c.mute}">${c.mute ? "Muted" : "Mute"}</button>
   <div class="stack" aria-label="Plugin chain">${c.chain.map((p) => `<div class="plug ${p.bypass ? "byp" : ""}"><span>${esc(p.name)}</span><span class="row"><button class="btn small quiet" data-byp="${c.id}:${p.id}" aria-pressed="${p.bypass}" aria-label="Bypass ${esc(p.name)} on ${esc(c.name)}">${p.bypass ? "Off" : "On"}</button><button class="btn small quiet" data-rmp="${c.id}:${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span></div>`).join("") || `<span class="muted small">No plugins</span>`}
   ${sel("Add plugin to " + c.name, [["", "+ Add plugin"], ...PLUGINS.map((p) => [p, p])], "", `data-addp="${c.id}" class="small"`)}</div></div>`;
+const LOUD = [["broadcast", "Broadcast (-23 LUFS)"], ["web", "Web and streaming (-16 LUFS)"], ["podcast", "Podcast (-16 LUFS)"]];
+function cleanupCard(s, ctx) {
+  const ids = [...s.mixer.channels.map((c) => c.id), "master"].filter((id) => s.cleanup[id]);
+  if (!ids.length) return `<div class="card"><h2>Self-tuning clean-up</h2><div class="empty" data-testid="cleanup-none">This engine has no clean-up yet.</div></div>`;
+  const id = ids.includes(ctx.ui.selection.cleanup) ? ctx.ui.selection.cleanup : ids[0]; ctx.ui.selection.cleanup = id;
+  const c = s.cleanup[id], name = id === "master" ? "Master" : s.mixer.channels.find((x) => x.id === id)?.name ?? id;
+  const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"];
+  return `<div class="card" data-testid="cleanup"><h2>Self-tuning clean-up <span class="row">${sel("Feed", ids.map((i) => [i, i === "master" ? "Master" : s.mixer.channels.find((x) => x.id === i)?.name ?? i]), id, "data-cleanuppick")}</span></h2><div class="stack">
+    <p class="muted small" style="margin:0">Tick what you want for <b>${esc(name)}</b>. It tunes itself to the sound it hears; the bar shows how hard each one is working. Heard as: <b data-testid="cleanup-source">${esc(c.source)}</b>.</p>
+    <div class="row"><button class="btn small ${c.learn === "learned" ? "" : "primary"}" data-cu="cleanup_learn" data-testid="cleanup-learn">${c.learn === "learned" ? "Learn again" : "Learn"}</button>
+      <button class="btn small" data-cu="cleanup_freeze" aria-pressed="${c.frozen}" data-testid="cleanup-freeze">${c.frozen ? "Frozen: settings held" : "Freeze settings"}</button>
+      <button class="btn small" data-cu="cleanup_bypass" aria-pressed="${c.bypass}" data-testid="cleanup-bypass">${c.bypass ? "Bypassed (hear the original)" : "Bypass to compare"}</button></div>
+    ${Object.entries(c.features).map(([f, v]) => `<div class="cu-row"><label class="row"><input type="checkbox" data-cufeat="${f}" ${v.on ? "checked" : ""}> <b>${esc(names[f]?.[0] ?? f)}</b></label><span class="muted small cu-desc">${esc(names[f]?.[1] ?? "")}</span>
+      <label class="cu-str small muted">Strength <input type="range" min="0" max="1" step="0.05" value="${v.strength}" data-custr="${f}" aria-label="${esc(names[f]?.[0] ?? f)} strength"></label>
+      <div class="bar" role="meter" aria-label="${esc(names[f]?.[0] ?? f)} working" aria-valuemin="0" aria-valuemax="1"><i data-work="${id}:${f}" style="width:${Math.round(v.working * 100)}%"></i></div></div>`).join("")}
+    ${c.loudness ? `<label class="f">Loudness target ${sel("Loudness target", LOUD, c.loudness.preset, "data-culoud")}</label><div class="muted small" data-testid="cleanup-loud">${c.loudness.lufs} LUFS, true peak ${c.loudness.truePeak} dB</div>` : ""}</div></div>`;
+}
 views.mixer = {
-  render(s) { return `<div class="card"><h2>Mixer <span class="muted small">Plugins run in their own process: one that crashes is bypassed, never the stream</span></h2><div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c)).join("")}${strip(s.mixer.master, true)}</div></div>`; },
+  render(s, ctx) { return `<div class="grid"><div class="card"><h2>Mixer <span class="muted small">Plugins run in their own process: one that crashes is bypassed, never the stream</span></h2><div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c)).join("")}${strip(s.mixer.master, true)}</div></div>${cleanupCard(s, ctx)}</div>`; },
   mount(main, s, ctx) {
     main.querySelectorAll("[data-gain]").forEach((e) => e.addEventListener("change", () => ctx.send("mixer_gain", { id: e.dataset.gain, db: +e.value })));
     main.querySelectorAll("[data-mute]").forEach((e) => (e.onclick = (ev) => { ev.stopPropagation(); ctx.send("mixer_mute", { id: e.dataset.mute }); }));
     main.querySelectorAll("[data-byp]").forEach((e) => e.addEventListener("click", () => { const [id, plugin] = e.dataset.byp.split(":"); ctx.send("plugin_bypass", { id, plugin }); }));
     main.querySelectorAll("[data-rmp]").forEach((e) => e.addEventListener("click", () => { const [id, plugin] = e.dataset.rmp.split(":"); ctx.send("plugin_remove", { id, plugin }); }));
+    const cid = ctx.ui.selection.cleanup;
+    main.querySelector("[data-cleanuppick]")?.addEventListener("change", (e) => { ctx.ui.selection.cleanup = e.target.value; ctx.rerender(); });
+    main.querySelectorAll("[data-cu]").forEach((e) => e.addEventListener("click", () => ctx.send(e.dataset.cu, { id: cid })));
+    main.querySelectorAll("[data-cufeat]").forEach((e) => e.addEventListener("change", () => ctx.send("cleanup_feature", { id: cid, feature: e.dataset.cufeat, on: e.checked })));
+    main.querySelectorAll("[data-custr]").forEach((e) => e.addEventListener("change", () => ctx.send("cleanup_strength", { id: cid, feature: e.dataset.custr, value: +e.value })));
+    main.querySelector("[data-culoud]")?.addEventListener("change", (e) => ctx.send("cleanup_loudness", { id: cid, preset: e.target.value }));
     main.querySelectorAll("[data-addp]").forEach((e) => e.addEventListener("change", () => e.value && ctx.send("plugin_add", { id: e.dataset.addp, name: e.value })));
   },
 };
@@ -406,6 +429,7 @@ export function patchLive(root, s) {
   q("[data-count=hold]").forEach((e) => (e.textContent = fmtSec(s.director.holdMs)));
   q("[data-rectime]").forEach((e) => (e.textContent = s.recording.on ? fmtTime(now - s.recording.startedAt) : e.textContent));
   q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
+  for (const [id, c] of Object.entries(s.cleanup || {})) for (const [f, v] of Object.entries(c.features)) q(`[data-work="${id}:${f}"]`).forEach((e) => (e.style.width = Math.round(v.working * 100) + "%"));
   const cc = s.captions;
   q("[data-testid=caption-on-air]").forEach((e) => (e.textContent = cc.onAir));
   q("[data-cc=hearing]").forEach((e) => { e.textContent = cc.hearing || "(listening…)"; e.classList.toggle("prov", !cc.hearingFinal); });

@@ -19,6 +19,8 @@ export const CHROMA_GREEN = { on: true, keyer: "builtin", color: [0, 177, 64], s
 const CHROMA_BLUE = { ...CHROMA_GREEN, color: [0, 71, 187] };
 const rect = (x, y, w, h) => ({ x, y, w, h });
 const layer = (source, r, extra = {}) => ({ source, rect: r, opacity: 1, visible: true, luma: null, ...extra });
+export const CLEANUP_FEATURES = [["tone", "Tone balance", "Evens out the sound against a target curve for what it hears (voice, music, room)"], ["level", "Level and dynamics", "Keeps the volume steady without squashing it"], ["noise", "Noise reduction", "Takes out hiss and steady background noise"], ["hum", "Hum removal", "Finds and removes mains hum and its harmonics"], ["gate", "Gate", "Quietens the microphone between words, following the noise floor"], ["deess", "De-ess", "Softens harsh S sounds"], ["room", "Room and reverb reduction", "Makes a distant or echoey voice sound closer"], ["feedback", "Feedback guard", "Catches a howl before it builds"], ["ducking", "Auto-ducking", "Lowers music while someone speaks"], ["masking", "Mic masking", "Keeps two people talking at once clear"]];
+const FEATURES_FOR = (kind) => (kind === "master" ? ["tone", "level", "limiter"] : kind === "music" ? ["tone", "level", "ducking"] : ["tone", "level", "noise", "hum", "gate", "deess", "room", "feedback", "masking"]);
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
 
 export function createFakeEngine(opts = {}) {
@@ -59,6 +61,7 @@ export function createFakeEngine(opts = {}) {
       ],
       master: { id: "master", name: "Master", gain: 0, mute: false, level: -60, chain: [{ id: "lim", name: "Limiter", bypass: false }] },
     },
+    cleanup: Object.fromEntries([["mic1", "voice"], ["mic2", "room"], ["mic3", "voice"], ["slides", "music"], ["master", "master"]].map(([id, kind]) => [id, { channel: id, source: kind === "master" ? "unknown" : kind, bypass: false, frozen: false, learn: "idle", features: Object.fromEntries(FEATURES_FOR(kind).map((f) => [f, { on: false, strength: 0.5, working: 0 }])), ...(kind === "master" ? { loudness: { preset: "broadcast", lufs: -23, truePeak: -1 } } : {}) }])),
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -145,6 +148,10 @@ export function createFakeEngine(opts = {}) {
         c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
         c.cues = cueList();
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
+      for (const [cid, cl] of Object.entries(s.cleanup)) {
+        const lv = cid === "master" ? s.mixer.master.level : (s.mixer.channels.find((c) => c.id === cid)?.level ?? -90);
+        for (const f of Object.values(cl.features)) f.working = f.on && !cl.bypass && !cl.frozen && lv > -55 ? Math.round(Math.min(1, ((lv + 55) / 55) * (0.4 + f.strength * 0.6)) * 100) / 100 : 0;
+      }
       if (s.recording.on) s.backup.bytes += ms * 400;
       if (s.recording.on && s.edit.duration < now - s.recording.startedAt) s.edit.duration = now - s.recording.startedAt;
       emit();
@@ -271,6 +278,12 @@ export function createFakeEngine(opts = {}) {
         case "captions_delay": s.captions.delayMs = clamp(arg, 0, 30000); break;
         case "captions_model": s.captions.model.present = !!arg; if (!arg) s.captions.enabled = false; break;
         case "caption_correct": { const l = SPEECH.find(([i]) => i === arg.id); if (!l) throw new Error("No such caption"); const x = String(arg.text).trim().slice(0, 120); if (!x) delete s.captions.fixes[arg.id]; else s.captions.fixes[arg.id] = x; if (s.captions.enabled) s.captions.cues = cueList(); break; }
+        case "cleanup_feature": { const f = cl(arg).features[arg.feature]; if (!f) throw new Error("This feed doesn't have that clean-up"); f.on = arg.on ?? !f.on; if (f.on && cl(arg).learn === "idle") cl(arg).learn = "idle"; break; }
+        case "cleanup_strength": { const f = cl(arg).features[arg.feature]; if (!f) throw new Error("This feed doesn't have that clean-up"); f.strength = clamp(arg.value, 0, 1); break; }
+        case "cleanup_bypass": cl(arg).bypass = arg.on ?? !cl(arg).bypass; break;
+        case "cleanup_freeze": { const c = cl(arg); if (c.learn !== "learned") throw new Error("Press Learn first: there is nothing to hold yet"); c.frozen = arg.on ?? !c.frozen; break; }
+        case "cleanup_learn": { const c = cl(arg); if (!Object.values(c.features).some((f) => f.on)) throw new Error("Tick at least one clean-up first"); c.learn = "learned"; c.frozen = false; note("Learned from the last seconds of this feed"); break; }
+        case "cleanup_loudness": { const c = cl(arg); if (!c.loudness) throw new Error("Loudness is set on the master"); const P = { broadcast: [-23, -1], web: [-16, -1], podcast: [-16, -1.5] }[arg.preset]; if (!P) throw new Error("Pick broadcast, web or podcast"); c.loudness = { preset: arg.preset, lufs: P[0], truePeak: P[1] }; break; }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;
@@ -282,6 +295,7 @@ export function createFakeEngine(opts = {}) {
       emit();
     },
   };
+  function cl(a) { const c = s.cleanup[a.id]; if (!c) throw new Error(`no channel '${a.id}'`); return c; }
   function layerOf(a) { const L = sceneOf(a.scene)?.layers[a.index]; if (!L) throw new Error("no such layer"); return L; }
   function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }
   function doStandby(kind) {

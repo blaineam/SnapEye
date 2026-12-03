@@ -27,6 +27,17 @@ Layer state carries `chroma` (`on`, `keyer`: builtin | neural | external, `color
 picture; the engine answers with `pick_key_color`), `chroma_keyer`, `chroma_external` (program path).
 All take `{scene, index, ...}`. Over the wire format (`protocol.js`) the surface adds `{"kind":"layer","scene","index","chroma":{...}}` items and one `{"kind":"keyers","keyers":{...}}` item to the StateView, and the presses go through unchanged as `press(id, arg)` (`chroma_external` sends `{program}`). `engine.chroma_press` / `chroma_state` / `keyers_state` in `studio-video` are what the app's surface must expose that way; the app does not host the GPU engine yet. Mattes are fractions of the layer's picture.
 
+## Clean-up presses (page to engine)
+
+Items: `{"kind":"cleanup","channel":<id|"master">,"source":"voice|instrument|music|room|unknown","bypass","frozen","learn":"idle|learning|learned","features":{<id>:{"on","strength":0..1,"working":0..1}},"loudness"?:{"preset":"broadcast|web|podcast","lufs","truePeak"}}`.
+Presses (all `{id:<channel>,...}`): `cleanup_feature {feature,on?}`, `cleanup_strength {feature,value}`,
+`cleanup_bypass {on?}`, `cleanup_learn`, `cleanup_freeze {on?}`, `cleanup_loudness {preset}` (id "master").
+
+## Captions presses
+
+Item `{"kind":"captions",...}` (see `studio.rs`); presses `captions_on|burn|hide|sidecar|stream`,
+`caption_position`, `caption_size`, `captions_delay`, `caption_say` (rehearsal line), `caption_correct {id,text}`.
+
 ## Principles in the UI
 
 Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",
