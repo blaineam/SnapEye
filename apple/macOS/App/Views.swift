@@ -12,6 +12,12 @@ struct MenuContent: View {
         Button(m.isRecording ? "Stop Recording" : "Record Screen  (\(m.settings.hotkeys.record))") { m.toggleRecording() }
         Divider()
         Text(m.status)
+        Button("Present a Deck…") {
+            let panel = NSOpenPanel(); panel.allowedContentTypes = [.pdf, .json, .init(filenameExtension: "pptx") ?? .data]
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do { StudioWindowController.shared.present(deck: try SlideDeck(url: url)) }
+            catch { let a = NSAlert(error: error); a.runModal() }
+        }
         Button("Open Studio") { StudioWindowController.shared.show() }
         Button("Show SnapEye") { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
         SettingsLink { Text("Settings…") }

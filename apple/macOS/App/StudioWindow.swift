@@ -48,7 +48,16 @@ final class StudioWindowController: NSObject, WKScriptMessageHandlerWithReply, W
         }
     }
 
+    /// Present a deck: the presentation windows draw its slides instead of the engine's picture.
+    func present(deck: SlideDeck) {
+        let source = DeckFrameSource(deck: deck)
+        deckSource = source
+        AppModel.shared.presentation.source = source
+    }
+    var deckSource: DeckFrameSource?
+
     func pumpOnce() {
+        if deckSource != nil { return }   // a loaded deck owns the presentation windows
         guard let host else { return }
         if let f = host.frame() { frames.push(.main, width: f.width, height: f.height, rgba: f.rgba) }
         let listening = host.pilotListening
