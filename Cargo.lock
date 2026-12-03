@@ -5833,6 +5833,7 @@ dependencies = [
  "studio-host",
  "studio-slides",
  "studio-vcam",
+ "studio-video",
 ]
 
 [[package]]
