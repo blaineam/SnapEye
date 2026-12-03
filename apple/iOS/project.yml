@@ -63,7 +63,7 @@ targets:
       - target: SnapEyeBroadcast
         embed: true
     scheme:
-      testTargets: [SnapEyeUITests]
+      testTargets: [SnapEyeTests, SnapEyeUITests]
 
   SnapEyeBroadcast:
     type: app-extension
@@ -92,6 +92,21 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: SnapEyeKit
+
+  SnapEyeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: SnapEye
+      - package: WebRTC
+      - package: SnapEyeKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/SnapEye.app/SnapEye
+        BUNDLE_LOADER: $(TEST_HOST)
 
   SnapEyeUITests:
     type: bundle.ui-testing

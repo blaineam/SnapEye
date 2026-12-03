@@ -22,7 +22,12 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
     private var previewViews: [RTCVideoRenderer] = []
     private var videoTrack: RTCVideoTrack?
 
-    override init() {
+    /// Tests: send generated frames instead of opening a camera (CI runners have none).
+    let syntheticVideo: Bool
+    private var synthTask: Task<Void, Never>?
+
+    init(syntheticVideo: Bool = false) {
+        self.syntheticVideo = syntheticVideo
         var c: AsyncStream<LinkState>.Continuation!
         stateUpdates = AsyncStream { c = $0 }
         continuation = c
@@ -35,7 +40,7 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
     func answer(offer: SessionDescription, front: Bool, microphone: Bool) async throws -> SessionDescription {
         close()
         useFront = front
-        try configureAudioSession()
+        if !syntheticVideo { try configureAudioSession() }
         let cfg = RTCConfiguration()
         cfg.sdpSemantics = .unifiedPlan
         // Same rule as phone.js: a public address in the offer means the computer wants a STUN server.
@@ -84,7 +89,29 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         try s.setActive(true)
     }
 
+    private func startSynthetic() {
+        guard let vs = videoSource else { return }
+        synthTask = Task {
+            var n = 0
+            while !Task.isCancelled {
+                var pb: CVPixelBuffer?
+                CVPixelBufferCreate(nil, 320, 240, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
+                if let pb {
+                    CVPixelBufferLockBaseAddress(pb, [])
+                    memset(CVPixelBufferGetBaseAddress(pb), Int32(n * 9 % 256), CVPixelBufferGetDataSize(pb))
+                    CVPixelBufferUnlockBaseAddress(pb, [])
+                    let frame = RTCVideoFrame(buffer: RTCCVPixelBuffer(pixelBuffer: pb), rotation: ._0,
+                                              timeStampNs: Int64(n) * 33_000_000)
+                    vs.capturer(RTCVideoCapturer(), didCapture: frame)
+                }
+                n += 1
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+    }
+
     private func startCapture(front: Bool) async throws {
+        if syntheticVideo { startSynthetic(); return }
         guard let vs = videoSource else { return }
         let cap = RTCCameraVideoCapturer(delegate: vs)
         capturer = cap
@@ -110,6 +137,7 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
     func setMicrophone(enabled: Bool) { audioTrack?.isEnabled = enabled }
 
     func close() {
+        synthTask?.cancel(); synthTask = nil
         Task { [c = capturer] in await c?.stopCapture() }; capturer = nil
         pc?.close(); pc = nil
         videoTrack = nil; audioTrack = nil; videoSource = nil
