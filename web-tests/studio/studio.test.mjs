@@ -184,6 +184,79 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- chroma key and background removal
+{
+  const page = await open();
+  await tab(page, "Scenes");
+  await page.getByLabel("Scene", { exact: true }).selectOption("pulpit");
+  const L = async () => (await state(page)).scenes.find((x) => x.id === "pulpit").layers[0];
+  check(await tid(page, "key-state").textContent().then((x) => x.includes("Off")) && await page.locator("[data-ck]").count() === 0, "background removal starts off, with the controls out of the way", "key not off");
+  await page.locator("[data-ckon]").check();
+  check((await L()).chroma.on && (await tid(page, "key-state").textContent()).includes("Keying") && (await page.locator(".layerrow").first().textContent()).includes("keyed"), "turning it on shows a clear Keying indicator on the panel and the layer", "no indicator");
+  check(await page.locator('.mon-wrap, #canvas .lyr.keyed').count() >= 1, "a keyed layer is drawn see-through on the canvas", "not drawn keyed");
+  const ck = async () => (await L()).chroma;
+  check((await ck()).color.join() === "0,177,64" && (await tid(page, "key-hex").textContent()) === "#00b140", "it starts as a green screen (#00b140)", "default colour");
+  await page.getByRole("button", { name: "Blue" }).click();
+  check((await ck()).color.join() === "0,71,187", "the Blue preset sets the screen colour", "no blue");
+  // eyedropper
+  const canvasBox = async () => { await page.getByTestId("canvas").scrollIntoViewIfNeeded(); return page.getByTestId("canvas").boundingBox(); };
+  await tid(page, "eyedropper").click();
+  let cv = await canvasBox();
+  await page.mouse.click(cv.x + cv.width * 0.5, cv.y + cv.height * 0.5);
+  check((await ck()).color.join() === "196,150,126", "the eyedropper reads the colour under the click from the picture", `colour ${(await ck()).color}`);
+  await tid(page, "eyedropper").click();
+  cv = await canvasBox();
+  await page.mouse.click(cv.x + cv.width * 0.1, cv.y + cv.height * 0.5);
+  check((await ck()).color.join() === "0,177,64", "and picking the screen sets it back", `colour ${(await ck()).color}`);
+  // sliders
+  for (const [id, v, want] of [["similarity", "0.3", 0.3], ["smoothness", "0.2", 0.2], ["despill", "0.8", 0.8], ["erode", "2", 2], ["feather", "3", 3], ["lightWrap", "0.5", 0.5], ["wrapRadius", "4", 4]]) {
+    await page.locator(`[data-ck="${id}"]`).fill(v);
+    check(Math.abs((await ck())[id] - want) < 1e-6, `${id} can be set`, `${id} = ${(await ck())[id]}`);
+  }
+  // garbage and holdout mattes drawn on the canvas
+  await tid(page, "draw-garbage").click();
+  cv = await canvasBox();
+  await page.mouse.move(cv.x + cv.width * 0.2, cv.y + cv.height * 0.1); await page.mouse.down();
+  await page.mouse.move(cv.x + cv.width * 0.8, cv.y + cv.height * 0.9, { steps: 5 }); await page.mouse.up();
+  const g = (await ck()).garbage;
+  check(Math.abs(g[0] - 0.2) < 0.03 && Math.abs(g[2] - 0.8) < 0.03 && Math.abs(g[1] - 0.1) < 0.03, `a garbage matte can be drawn (${g.map((v) => v.toFixed(2))})`, `garbage ${g}`);
+  check(await page.locator('[data-k="garbage"]').count() === 1, "the area outside it is shown as removed", "no garbage overlay");
+  await tid(page, "draw-holdout").click();
+  cv = await canvasBox();
+  await page.mouse.move(cv.x + cv.width * 0.4, cv.y + cv.height * 0.3); await page.mouse.down();
+  await page.mouse.move(cv.x + cv.width * 0.6, cv.y + cv.height * 0.7, { steps: 5 }); await page.mouse.up();
+  const h = (await ck()).holdout;
+  check(h[0] > 0.35 && h[2] < 0.65, `a holdout can be drawn (${h.map((v) => v.toFixed(2))})`, `holdout ${h}`);
+  // views
+  await page.getByRole("radio", { name: "Matte only" }).click();
+  check(await page.locator('#canvas .lyr[data-view="matte"] .matte-white').count() === 2, "Matte only shows the matte in black and white", "no matte view");
+  await page.getByRole("radio", { name: "Before", exact: true }).click();
+  check(await page.locator('#canvas .lyr[data-view="before"]:not(.keyed)').count() === 1 && await page.locator("[data-k=garbage]").count() === 0, "Before shows the picture without the key", "before view still keyed");
+  await page.getByRole("radio", { name: "Before | After" }).click();
+  check(await page.locator('[data-k="before"]').count() === 1, "Before | After splits the picture", "no split");
+  await page.getByRole("radio", { name: "Result" }).click();
+  await page.screenshot({ path: join(shots, "chroma-light.png") });
+  await page.getByRole("button", { name: "Reset mattes" }).click();
+  check(JSON.stringify((await ck()).garbage) === "[0,0,1,1]" && (await ck()).holdout[0] === -1, "Reset mattes clears both", "mattes stayed");
+  // keyers
+  await page.getByRole("radio", { name: /Neural/ }).click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("model") && (await ck()).keyer === "builtin", "the neural keyer is shown unavailable and says why", "neural accepted");
+  await page.getByRole("radio", { name: /Your own/ }).click();
+  check((await ck()).keyer === "builtin", "your own keyer needs its program first", "external accepted without a program");
+  await page.locator("[data-ckext]").fill("C:\\Tools\\mykeyer.exe"); await page.locator("[data-ckextset]").click();
+  await page.getByRole("radio", { name: /Your own/ }).click();
+  check((await ck()).keyer === "external", "with a program chosen, your own keyer can be used", "external refused");
+  // off keeps settings
+  await page.locator("[data-ckon]").uncheck();
+  check(!(await L()).chroma.on && (await L()).chroma.similarity === 0.3 && (await tid(page, "key-state").textContent()).includes("Off"), "turning it off keeps the settings and shows Off", "settings lost");
+  // luma and chroma coexist; program monitor shows the keyed layer
+  await page.locator("[data-ckon]").check();
+  await tab(page, "Switcher");
+  await page.getByRole("button", { name: /Pulpit/ }).first().click();
+  check(await page.locator(".mon.pvw .lyr.keyed").count() === 1, "the preview monitor shows a keyed layer", "monitor not keyed");
+  await page.context().close();
+}
+
 // ---- titles
 {
   const page = await open();

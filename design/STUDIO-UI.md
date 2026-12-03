@@ -18,6 +18,15 @@ and (served at `/studio/`) by a paired phone or tablet.
   page needs and is the spec for what the real engine must grow into (scene and layer editing,
   plugin chains, edit-list editing, stream keys, speaking levels, hold countdown, backup status).
 
+## Chroma key presses (page to engine)
+
+Layer state carries `chroma` (`on`, `keyer`: builtin | neural | external, `color` [r,g,b], `similarity` 0-0.6,
+`smoothness` 0-0.6, `despill` 0-1, `erode` 0-6, `feather` 0-6, `garbage` [x0,y0,x1,y1], `holdout` (-1s = off),
+`lightWrap` 0-1, `wrapRadius` 1-6) and `keyers` says which are available. Presses: `chroma_on`,
+`chroma_set` (a patch), `chroma_preset` (green|blue), `chroma_pick` (x, y as fractions of the layer's
+picture; the engine answers with `pick_key_color`), `chroma_keyer`, `chroma_external` (program path).
+All take `{scene, index, ...}`. Mattes are fractions of the layer's picture.
+
 ## Principles in the UI
 
 Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",

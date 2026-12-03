@@ -77,6 +77,27 @@ function autoStrip(s) {
 }
 
 /* ----------------------------------------------------------------- scenes */
+const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+const SLIDERS = [["similarity", "Tolerance", 0, 0.6, 0.01], ["smoothness", "Softness", 0, 0.6, 0.01], ["despill", "Despill (remove green spill)", 0, 1, 0.05], ["erode", "Edge erode (px)", 0, 6, 0.5], ["feather", "Edge feather (px)", 0, 6, 0.5], ["lightWrap", "Light wrap", 0, 1, 0.05], ["wrapRadius", "Wrap radius (px)", 1, 6, 0.5]];
+function chromaPanel(s, L, si) {
+  const c = L.chroma, k = s.keyers, mode = si.ckmode || null, view = si.ckview || "result";
+  const head = `<h3 style="margin:10px 0 0;font-size:15px">Background removal <span class="pill ${c?.on ? "ok" : ""}" data-testid="key-state"><i></i>${c?.on ? "Keying" : "Off"}</span></h3>`;
+  const toggle = `<label class="row"><input type="checkbox" data-ckon ${c?.on ? "checked" : ""}> <b>Remove a screen colour</b> <span class="muted small">green or blue screens</span></label>`;
+  if (!c?.on) return head + toggle;
+  const keyerBtn = (id, label) => `<button role="radio" aria-checked="${c.keyer === id}" data-ckkeyer="${id}" ${k[id].available ? "" : 'class="unavail"'} title="${esc(k[id].why || "")}">${label}${k[id].available ? "" : " (unavailable)"}</button>`;
+  return head + toggle + `<div class="stack" data-testid="chroma">
+    <div class="seg" role="radiogroup" aria-label="Keyer">${keyerBtn("builtin", "Built-in")}${keyerBtn("neural", "Neural")}${keyerBtn("external", "Your own")}</div>
+    ${c.keyer === "external" || !k.external.available ? `<label class="f">Your keyer's program (never bundled) <span class="row"><input type="text" data-ckext value="${esc(k.external.command)}" placeholder="C:\\Tools\\mykeyer.exe"><button class="btn small" data-ckextset>Use</button></span></label>` : ""}
+    <div class="row"><span class="swatch" style="background:${hex(c.color)};width:26px;height:26px;border-radius:8px" data-testid="key-swatch"></span><code data-testid="key-hex">${hex(c.color)}</code>
+      <button class="btn small" data-ckmode="pick" aria-pressed="${mode === "pick"}" data-testid="eyedropper">Pick from the picture</button>
+      <button class="btn small" data-ckpreset="green">Green</button><button class="btn small" data-ckpreset="blue">Blue</button></div>
+    ${mode === "pick" ? `<p class="muted small" style="margin:0">Click the screen colour on the canvas.</p>` : ""}
+    ${SLIDERS.map(([id, label, a, b, st]) => `<label class="f">${label} <span data-testid="ck-${id}-val">${c[id]}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${c[id]}" data-ck="${id}" aria-label="${label}"></label>`).join("")}
+    <div class="row"><button class="btn small" data-ckmode="garbage" aria-pressed="${mode === "garbage"}" data-testid="draw-garbage">Draw garbage matte</button><button class="btn small" data-ckmode="holdout" aria-pressed="${mode === "holdout"}" data-testid="draw-holdout">Draw holdout</button><button class="btn small quiet" data-ckresetmatte>Reset mattes</button></div>
+    ${mode === "garbage" || mode === "holdout" ? `<p class="muted small" style="margin:0">Drag a box on the canvas. ${mode === "garbage" ? "Everything outside it is removed." : "Everything inside it is kept whole."}</p>` : ""}
+    <div><div class="muted small">View</div><div class="seg" role="radiogroup" aria-label="Key view">${[["result", "Result"], ["before", "Before"], ["matte", "Matte only"], ["split", "Before | After"]].map(([v, l]) => `<button role="radio" aria-checked="${view === v}" data-ckview="${v}">${l}</button>`).join("")}</div></div></div>`;
+}
+
 views.scenes = {
   render(s, ctx) {
     const sc = s.scenes.find((x) => x.id === ctx.ui.selection.scene) ?? s.scenes[0]; ctx.ui.selection.scene = sc.id;
@@ -87,7 +108,7 @@ views.scenes = {
         <div class="canvas" id="canvas" data-testid="canvas">${sc.layers.map((l, i) => lyr(s, l, `data-i="${i}" tabindex="0" role="button" aria-label="${esc(srcName(s, l.source))}, layer ${i + 1}. Arrow keys move, Alt plus arrows resize" ${i === li ? 'data-sel="1"' : ""}`).replace('class="lyr', `class="lyr ${i === li ? "sel" : ""}`)).join("")}${L && L.visible ? "" : ""}</div>
         <p class="muted small">Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move, <kbd>Alt</kbd>+arrows resize, <kbd>Shift</kbd> for bigger steps.</p></div>
       <div class="card"><h2>Layers</h2><div class="stack">
-        ${sc.layers.map((l, i) => `<div class="layerrow" role="option" aria-selected="${i === li}" data-layer="${i}"><span class="swatch" style="background:${colorOf(l.source)}"></span><span class="grow">${esc(srcName(s, l.source))}${l.luma ? " · keyed" : ""}</span>
+        ${sc.layers.map((l, i) => `<div class="layerrow" role="option" aria-selected="${i === li}" data-layer="${i}"><span class="swatch" style="background:${colorOf(l.source)}"></span><span class="grow">${esc(srcName(s, l.source))}${l.luma || l.chroma?.on ? " · keyed" : ""}</span>
           <button class="btn small quiet" data-up="${i}" aria-label="Move layer down in the stack">↑</button><button class="btn small quiet" data-down="${i}" aria-label="Move layer up in the stack">↓</button>
           <label class="small"><input type="checkbox" data-vis="${i}" ${l.visible ? "checked" : ""} aria-label="Show ${esc(srcName(s, l.source))}"></label></div>`).join("") || `<div class="empty">No layers yet. Add a source below.</div>`}
         <div class="row">${sel("Source to add", s.sources.map((x) => [x.id, x.name]), s.sources[0].id, 'id="addsrc"')}<button class="btn small" data-addlayer>Add</button></div></div>
@@ -98,6 +119,7 @@ views.scenes = {
           ${L.luma ? `<label class="f">Threshold <span data-testid="luma-th">${pct(L.luma.threshold)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.threshold)}" data-lk="threshold" aria-label="Luma key threshold"></label>
           <label class="f">Softness <span>${pct(L.luma.softness)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.softness)}" data-lk="softness" aria-label="Luma key softness"></label>
           <label class="row"><input type="checkbox" data-lk="invert" ${L.luma.invert ? "checked" : ""}> Invert (keep the dark parts)</label>` : ""}
+          ${chromaPanel(s, L, ctx.ui.selection)}
           <button class="btn small danger" data-removelayer>Remove layer</button></div>` : ""}</div></div>`;
   },
   mount(main, s, ctx) {
@@ -115,6 +137,34 @@ views.scenes = {
     const lk = () => { const l = { ...sc.layers[si.layer].luma }; main.querySelectorAll("[data-lk]").forEach((e) => (l[e.dataset.lk] = e.type === "checkbox" ? e.checked : +e.value / 100)); return l; };
     main.querySelector("[data-luma]")?.addEventListener("change", (e) => ctx.send("layer_set", { scene: sc.id, index: si.layer, luma: e.target.checked ? { threshold: 0.12, softness: 0.05, invert: false } : null }));
     main.querySelectorAll("[data-lk]").forEach((e) => e.addEventListener("change", () => ctx.send("layer_set", { scene: sc.id, index: si.layer, luma: lk() })));
+    const L0 = sc.layers[si.layer];
+    const key = (patch) => ctx.send("chroma_set", { scene: sc.id, index: si.layer, patch });
+    main.querySelector("[data-ckon]")?.addEventListener("change", (e) => ctx.send("chroma_on", { scene: sc.id, index: si.layer, on: e.target.checked }));
+    main.querySelectorAll("[data-ck]").forEach((e) => e.addEventListener("change", () => key({ [e.dataset.ck]: +e.value })));
+    main.querySelectorAll("[data-ck]").forEach((e) => e.addEventListener("input", () => { const o = main.querySelector(`[data-testid="ck-${e.dataset.ck}-val"]`); if (o) o.textContent = e.value; }));
+    main.querySelectorAll("[data-ckkeyer]").forEach((e) => e.addEventListener("click", () => ctx.send("chroma_keyer", { scene: sc.id, index: si.layer, keyer: e.dataset.ckkeyer })));
+    main.querySelectorAll("[data-ckpreset]").forEach((e) => e.addEventListener("click", () => ctx.send("chroma_preset", { scene: sc.id, index: si.layer, preset: e.dataset.ckpreset })));
+    main.querySelectorAll("[data-ckview]").forEach((e) => e.addEventListener("click", () => { si.ckview = e.dataset.ckview; ctx.rerender(); }));
+    main.querySelectorAll("[data-ckmode]").forEach((e) => e.addEventListener("click", () => { si.ckmode = si.ckmode === e.dataset.ckmode ? null : e.dataset.ckmode; ctx.rerender(); }));
+    main.querySelector("[data-ckresetmatte]")?.addEventListener("click", () => key({ garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1] }));
+    main.querySelector("[data-ckextset]")?.addEventListener("click", () => ctx.send("chroma_external", main.querySelector("[data-ckext]").value));
+    if (L0?.chroma?.on) paintChroma(main.querySelector(`.lyr[data-i="${si.layer}"]`), L0, si.ckview || "result");
+    const cvEl = main.querySelector("#canvas");
+    if (L0?.chroma?.on && (si.ckmode === "pick" || si.ckmode === "garbage" || si.ckmode === "holdout")) {
+      cvEl.classList.add("drawing");
+      cvEl.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const lel = cvEl.querySelector(`.lyr[data-i="${si.layer}"]`), bx = lel.getBoundingClientRect();
+        const f = (m) => [clamp((m.clientX - bx.left) / bx.width, 0, 1), clamp((m.clientY - bx.top) / bx.height, 0, 1)];
+        const [x0, y0] = f(e);
+        if (si.ckmode === "pick") { si.ckmode = null; ctx.send("chroma_pick", { scene: sc.id, index: si.layer, x: x0, y: y0 }); return; }
+        const kind = si.ckmode; ctx.ui.dragging = true; cvEl.setPointerCapture(e.pointerId);
+        const box = document.createElement("div"); box.className = "matte-draw"; lel.append(box);
+        const move = (m) => { const [x1, y1] = f(m); Object.assign(box.style, { left: Math.min(x0, x1) * 100 + "%", top: Math.min(y0, y1) * 100 + "%", width: Math.abs(x1 - x0) * 100 + "%", height: Math.abs(y1 - y0) * 100 + "%" }); box._r = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]; };
+        const up = () => { cvEl.removeEventListener("pointermove", move); cvEl.removeEventListener("pointerup", up); ctx.ui.dragging = false; si.ckmode = null; const r = box._r; box.remove(); if (r && r[2] - r[0] > 0.02 && r[3] - r[1] > 0.02) key({ [kind]: r }); else ctx.rerender(); };
+        cvEl.addEventListener("pointermove", move); cvEl.addEventListener("pointerup", up);
+      }, true);
+    }
     // drag and resize on the canvas
     const cv = main.querySelector("#canvas");
     cv.querySelectorAll(".lyr").forEach((el) => {
@@ -141,6 +191,23 @@ views.scenes = {
     });
   },
 };
+
+/** Show what the key does to the selected layer: the removed area, the mattes, and the chosen view. */
+function paintChroma(el, L, view) {
+  if (!el) return;
+  const c = L.chroma, add = (cls, r, extra = "") => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, { left: r[0] * 100 + "%", top: r[1] * 100 + "%", width: (r[2] - r[0]) * 100 + "%", height: (r[3] - r[1]) * 100 + "%" }); if (extra) d.dataset.k = extra; el.append(d); return d; };
+  el.dataset.view = view;
+  if (view === "before") { el.classList.remove("keyed"); return; }
+  const hasHold = c.holdout[0] >= 0;
+  if (view === "matte") {
+    el.style.backgroundImage = "none"; el.style.backgroundColor = "#000"; el.style.mixBlendMode = "normal"; el.style.opacity = 1; el.textContent = "";
+    add("matte-white", c.garbage, "garbage-keep"); if (hasHold) add("matte-white", c.holdout, "holdout");
+    return;
+  }
+  if (view === "split") { const h = add("split-before", [0, 0, 0.5, 1], "before"); h.style.background = colorOf(L.source); }
+  const g = c.garbage; if (g[0] > 0 || g[1] > 0 || g[2] < 1 || g[3] < 1) add("garbage-box", g, "garbage");
+  if (hasHold) add("holdout-box", c.holdout, "holdout");
+}
 
 /* ----------------------------------------------------------------- titles */
 views.titles = {

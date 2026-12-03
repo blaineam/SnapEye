@@ -15,6 +15,8 @@ const MICS = ["cam1", "cam2", "cam3"];
 const TALK = [["cam1", 0, 6000], ["cam2", 6000, 9000], ["cam1", 9000, 12000], ["cam2", 12000, 14000], ["cam1", 14000, 24000], ["cam3", 24000, 27000], ["cam1", 27000, 29000], ["cam3", 29000, 31000], ["cam1", 31000, 40000]];
 // What the pretend speaker says, and when (ms): [id, from, to, text]
 const SPEECH = [["l1", 0, 5500, "Good morning everyone and welcome"], ["l2", 6000, 8500, "Thanks for joining us today"], ["l3", 9500, 11500, "Please open your Bibles"], ["l4", 14500, 22000, "Let us read together from the book of Psalms"], ["l5", 24500, 26500, "The choir will now lead us"], ["l6", 31500, 38000, "Thank you all for coming this morning"]];
+export const CHROMA_GREEN = { on: true, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 };
+const CHROMA_BLUE = { ...CHROMA_GREEN, color: [0, 71, 187] };
 const rect = (x, y, w, h) => ({ x, y, w, h });
 const layer = (source, r, extra = {}) => ({ source, rect: r, opacity: 1, visible: true, luma: null, ...extra });
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
@@ -32,6 +34,7 @@ export function createFakeEngine(opts = {}) {
       { id: "slides", name: "Slides over camera", layers: [layer("cam2", rect(0, 0, 1, 1)), layer("slides", rect(0, 0, 1, 1), { luma: { threshold: 0.12, softness: 0.05, invert: false } })] },
       { id: "standby", name: "Please stand by", layers: [layer("bed", rect(0, 0, 1, 1))] },
     ],
+    keyers: { builtin: { available: true }, neural: { available: false, why: "No background-removal model is installed" }, external: { available: false, command: "" } },
     program: "wide", preview: "pulpit", beforeStandby: null,
     transition: { kind: "fade", ms: 500, active: null },
     cues: [
@@ -176,6 +179,30 @@ export function createFakeEngine(opts = {}) {
           if (arg.luma !== undefined) L.luma = arg.luma && { threshold: clamp(arg.luma.threshold, 0, 1), softness: clamp(arg.luma.softness, 0, 1), invert: !!arg.luma.invert };
           break;
         }
+        case "chroma_on": { const L = layerOf(arg); L.chroma = L.chroma ? { ...L.chroma, on: arg.on ?? !L.chroma.on } : { ...CHROMA_GREEN }; break; }
+        case "chroma_set": {
+          const L = layerOf(arg); if (!L.chroma) throw new Error("Turn the key on first");
+          const c = L.chroma, p = arg.patch || {};
+          const num = (k, a, b) => { if (k in p) c[k] = clamp(p[k], a, b); };
+          num("similarity", 0, 0.6); num("smoothness", 0, 0.6); num("despill", 0, 1); num("erode", 0, 6); num("feather", 0, 6); num("lightWrap", 0, 1); num("wrapRadius", 1, 6);
+          if ("color" in p) { if (!Array.isArray(p.color) || p.color.length !== 3) throw new Error("Pick a screen colour"); c.color = p.color.map((v) => clamp(Math.round(v), 0, 255)); }
+          for (const k of ["garbage", "holdout"]) if (k in p) { const r = p[k]; if (!Array.isArray(r) || r.length !== 4) throw new Error("A matte is four numbers"); c[k] = r.map((v) => (v < 0 ? -1 : clamp(v, 0, 1))); if (k === "garbage" && (c.garbage[2] <= c.garbage[0] || c.garbage[3] <= c.garbage[1])) c.garbage = [0, 0, 1, 1]; }
+          break;
+        }
+        case "chroma_preset": { const L = layerOf(arg); const base = arg.preset === "blue" ? CHROMA_BLUE : CHROMA_GREEN; L.chroma = { ...base, keyer: L.chroma?.keyer ?? "builtin" }; break; }
+        case "chroma_pick": {              // the eyedropper: the engine reads the pixel of the live picture
+          const L = layerOf(arg); if (!L.chroma) throw new Error("Turn the key on first");
+          const { x, y } = arg; if (x < 0 || x > 1 || y < 0 || y > 1) throw new Error("Click inside the picture");
+          L.chroma.color = x < 0.35 || x > 0.65 ? [0, 177, 64] : [196, 150, 126];   // the pretend studio: green screen at the sides, a person in the middle
+          break;
+        }
+        case "chroma_keyer": {
+          const L = layerOf(arg); if (!L.chroma) throw new Error("Turn the key on first");
+          const k = s.keyers[arg.keyer]; if (!k) throw new Error("Unknown keyer");
+          if (!k.available) throw new Error(arg.keyer === "neural" ? "No background-removal model is installed yet" : "Choose the program of your own keyer first (it is never bundled)");
+          L.chroma.keyer = arg.keyer; break;
+        }
+        case "chroma_external": { const cmd = String(arg ?? "").trim(); s.keyers.external = { available: !!cmd, command: cmd }; for (const sc of s.scenes) for (const l of sc.layers) if (l.chroma?.keyer === "external" && !cmd) l.chroma.keyer = "builtin"; break; }
         case "layer_add": sceneOf(arg.scene).layers.push(layer(arg.source, rect(0.6, 0.6, 0.35, 0.35))); break;
         case "layer_remove": sceneOf(arg.scene).layers.splice(arg.index, 1); break;
         case "layer_order": { const L = sceneOf(arg.scene).layers; const j = arg.index + arg.by; if (j >= 0 && j < L.length) [L[arg.index], L[j]] = [L[j], L[arg.index]]; break; }
@@ -251,6 +278,7 @@ export function createFakeEngine(opts = {}) {
       emit();
     },
   };
+  function layerOf(a) { const L = sceneOf(a.scene)?.layers[a.index]; if (!L) throw new Error("no such layer"); return L; }
   function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }
   function doStandby(kind) {
     const sb = s.standby;

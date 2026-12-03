@@ -162,3 +162,13 @@ body { grid-template-columns: minmax(0, 1fr); } .tabs { max-width: 100%; }
 .caption.bottom { bottom: 5%; } .caption.top { top: 5%; } .caption.small { font-size: 2.4cqw; } .caption.large { font-size: 4.2cqw; }
 .heard { min-height: 3.2em; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px dashed var(--line); font-size: 17px; } .heard.prov { font-style: italic; color: var(--muted); }
 .cuelist { max-height: 260px; overflow: auto; display: grid; gap: 6px; } .cuerow { display: flex; gap: 8px; align-items: center; } .cuerow input { flex: 1; min-height: 34px; }
+
+/* chroma key */
+.canvas.drawing { cursor: crosshair; } .canvas.drawing .lyr { cursor: crosshair; }
+.garbage-box, .holdout-box, .matte-draw { position: absolute; border: 2px dashed #fff; pointer-events: none; }
+.garbage-box { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .72); border-color: var(--accent-2); }
+.holdout-box { border-color: var(--ok); background: rgba(60, 207, 152, .18); } .matte-draw { background: rgba(255, 255, 255, .22); }
+.matte-white { position: absolute; background: #fff; pointer-events: none; }
+.split-before { position: absolute; pointer-events: none; border-right: 2px solid #fff; }
+.seg button.unavail { opacity: .55; }
+code { font: 600 13px ui-monospace, monospace; }

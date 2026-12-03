@@ -19,7 +19,7 @@ export function monitor(s, sceneId, kind, titles = true) {
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
   return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${layers}${t}${cap}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
 }
-export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
+export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {
   const tpl = s.titleTemplates.find((t) => t.id === o.template); const v = o.values || {};
   return `<div class="lowerthird" data-testid="title-on-air">${esc(v.name ?? v.text ?? tpl?.name)}${v.role ? `<small>${esc(v.role)}</small>` : ""}</div>`;
