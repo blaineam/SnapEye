@@ -5,27 +5,27 @@
 # Waves use the GitHub API sparingly: one dispatch per workflow, one list call per workflow for the report.
 set -euo pipefail
 REF="${2:-main}"
-STATE="${TMPDIR:-/tmp}/snapeye-wave.json"
-# Workflows that make up a wave (release and security workflows are not part of it).
-WORKFLOWS=(ci.yml windows-displays.yml windows-game-capture.yml linux.yml linux-packages.yml
-  studio-audio.yml studio-speech.yml studio-clean.yml studio-video.yml studio-camera.yml studio-propresenter.yml vcam.yml studio-slides.yml studio-follow.yml
-  android.yml apple.yml macos.yml)
+DIR="${SNAPEYE_WAVE_DIR:-${TMPDIR:-/tmp}/snapeye-waves}"; mkdir -p "$DIR"
 case "${1:-}" in
   start)
     sha=$(git rev-parse "origin/$REF" 2>/dev/null || git rev-parse "$REF")
+    n=$(( $(ls "$DIR"/wave-*.json 2>/dev/null | sed 's/.*wave-\([0-9]*\).json/\1/' | sort -n | tail -1) + 1 ))
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    printf '{"sha":"%s","ref":"%s","started":"%s"}\n' "$sha" "$REF" "$now" > "$STATE"
-    gh workflow run wave.yml --ref "$REF" >/dev/null && echo "dispatched wave.yml (all workflows in one run)" || { echo "FAILED to dispatch wave.yml"; exit 1; }
-    echo "wave started on ${sha:0:9} at $now; read it with: scripts/ci/wave.sh report" ;;
+    gh workflow run wave.yml --ref "$REF" >/dev/null || { echo "FAILED to dispatch wave.yml"; exit 1; }
+    id=""
+    for _ in 1 2 3 4 5 6; do sleep 8
+      id=$(gh run list --workflow wave.yml --event workflow_dispatch --limit 5 --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$now\")][0].databaseId")
+      [ -n "$id" ] && [ "$id" != null ] && break; done
+    printf '{"wave":%s,"sha":"%s","ref":"%s","started":"%s","run":"%s"}\n' "$n" "$sha" "$REF" "$now" "${id:-}" > "$DIR/wave-$n.json"
+    echo "wave $n started on ${sha:0:9} at $now (run ${id:-unknown}); read it with: scripts/ci/wave.sh report $n" ;;
   report)
-    started=$(python3 -c "import json;print(json.load(open('$STATE'))['started'])")
-    sha=$(python3 -c "import json;print(json.load(open('$STATE'))['sha'])")
-    echo "wave on ${sha:0:9}, started $started"
-    id=$(gh run list --workflow wave.yml --event workflow_dispatch --limit 3 --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$started\")][0].databaseId")
-    [ -n "$id" ] && [ "$id" != null ] || { echo "wave run not started yet"; exit 0; }
-    gh run view "$id" --json status,conclusion,jobs --jq '"run '"$id"': " + .status + " " + (.conclusion // "-"),
+    n="${2:-$(ls "$DIR"/wave-*.json | sed 's/.*wave-\([0-9]*\).json/\1/' | sort -n | tail -1)}"
+    f="$DIR/wave-$n.json"; [ -f "$f" ] || { echo "no wave $n"; exit 1; }
+    id=$(python3 -c "import json;print(json.load(open('$f'))['run'])"); sha=$(python3 -c "import json;print(json.load(open('$f'))['sha'])")
+    echo "wave $n on ${sha:0:9}, run $id"
+    gh run view "$id" --json status,conclusion,jobs --jq '"status: " + .status + " " + (.conclusion // "-"),
       (.jobs | group_by(.conclusion // .status) | map("  " + (.[0].conclusion // .[0].status) + ": " + (length|tostring)) | .[]),
       "--- failed jobs",
-      (.jobs[] | select(.conclusion=="failure") | "  " + .name)' ;;
+      (.jobs[] | select(.conclusion=="failure") | "  " + (.databaseId|tostring) + "\t" + .name)' ;;
   *) sed -n '2,7p' "$0"; exit 2 ;;
 esac
