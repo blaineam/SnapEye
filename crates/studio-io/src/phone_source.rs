@@ -290,7 +290,7 @@ fn pump(sink: &dyn SourceSink, shared: &Shared, id: &str, opts: &Options) {
                 shared.pictures.fetch_add(1, Ordering::Relaxed);
             }
         }
-        if let Some(d) = &audio {
+        if let Some(d) = &mut audio {
             let s = d.samples();
             if !s.is_empty() {
                 sink.audio(id, &s);

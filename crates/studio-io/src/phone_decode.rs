@@ -113,38 +113,6 @@ impl Drop for H264Decoder {
     }
 }
 
-fn crc32_ogg(data: &[u8]) -> u32 {
-    let mut crc = 0u32;
-    for &b in data {
-        crc ^= u32::from(b) << 24;
-        for _ in 0..8 {
-            crc = if crc & 0x8000_0000 != 0 {
-                (crc << 1) ^ 0x04c1_1db7
-            } else {
-                crc << 1
-            };
-        }
-    }
-    crc
-}
-
-fn ogg_page(kind: u8, granule: u64, serial: u32, seq: u32, packet: &[u8]) -> Vec<u8> {
-    let mut segs = vec![255u8; packet.len() / 255];
-    segs.push((packet.len() % 255) as u8);
-    let mut p = b"OggS".to_vec();
-    p.extend_from_slice(&[0, kind]);
-    p.extend_from_slice(&granule.to_le_bytes());
-    p.extend_from_slice(&serial.to_le_bytes());
-    p.extend_from_slice(&seq.to_le_bytes());
-    p.extend_from_slice(&[0; 4]);
-    p.push(segs.len() as u8);
-    p.extend_from_slice(&segs);
-    p.extend_from_slice(packet);
-    let crc = crc32_ogg(&p);
-    p[22..26].copy_from_slice(&crc.to_le_bytes());
-    p
-}
-
 /// Samples (at 48 kHz) in one Opus packet, from its table-of-contents byte(s).
 pub fn opus_packet_samples(p: &[u8]) -> u64 {
     let Some(&toc) = p.first() else { return 0 };
@@ -162,96 +130,34 @@ pub fn opus_packet_samples(p: &[u8]) -> u64 {
     ms10 * 48 / 10 * frames
 }
 
-/// Opus packets in, interleaved stereo f32 at 48 kHz out. The packets are wrapped in Ogg pages
-/// for ffmpeg, which has no raw Opus input.
+/// Opus packets in, interleaved stereo f32 at 48 kHz out (a pure-Rust decoder: nothing to
+/// install, on any system).
 pub struct OpusDecoder {
-    child: Child,
-    out: Receiver<Vec<f32>>,
-    seq: u32,
-    granule: u64,
+    dec: opus_pure::OpusDecoder,
+    out: Vec<f32>,
 }
 
 impl OpusDecoder {
     pub fn new() -> Result<Self, String> {
-        let mut child = spawn(&[
-            "-probesize",
-            "4096",
-            "-analyzeduration",
-            "0",
-            "-f",
-            "ogg",
-            "-i",
-            "-",
-            "-f",
-            "f32le",
-            "-ac",
-            "2",
-            "-ar",
-            "48000",
-            "-",
-        ])?;
-        let mut stdout = child.stdout.take().ok_or("no decoder output")?;
-        let (tx, out) = channel();
-        std::thread::spawn(move || {
-            let mut buf = vec![0u8; 3840 * 2];
-            loop {
-                let n = match stdout.read(&mut buf) {
-                    Ok(0) | Err(_) => return,
-                    Ok(n) => n,
-                };
-                let samples = buf[..n]
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|b| f32::from_le_bytes(*b))
-                    .collect();
-                if tx.send(samples).is_err() {
-                    return;
-                }
-            }
-        });
-        let mut me = Self {
-            child,
-            out,
-            seq: 0,
-            granule: 0,
-        };
-        let mut head = b"OpusHead".to_vec();
-        head.extend_from_slice(&[1, 2, 0, 0]);
-        head.extend_from_slice(&48_000u32.to_le_bytes());
-        head.extend_from_slice(&[0, 0, 0]);
-        let mut tags = b"OpusTags".to_vec();
-        tags.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]);
-        me.write(&ogg_page(2, 0, 1, 0, &head))?;
-        me.write(&ogg_page(0, 0, 1, 1, &tags))?;
-        me.seq = 2;
-        Ok(me)
-    }
-
-    fn write(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let si = self.child.stdin.as_mut().ok_or("decoder closed")?;
-        si.write_all(bytes)
-            .and_then(|()| si.flush())
-            .map_err(|_| "the decoder stopped".to_owned())
+        Ok(Self {
+            dec: opus_pure::OpusDecoder::new(48_000, 2).map_err(|e| e.to_string())?,
+            out: vec![],
+        })
     }
 
     pub fn push(&mut self, packet: &[u8]) -> Result<(), String> {
-        self.granule += opus_packet_samples(packet);
-        let page = ogg_page(0, self.granule, 1, self.seq, packet);
-        self.seq += 1;
-        self.write(&page)
+        let mut buf = vec![0f32; 5760 * 2];
+        let n = self
+            .dec
+            .decode(packet, 5760, &mut buf)
+            .map_err(|e| e.to_string())?;
+        self.out.extend_from_slice(&buf[..n * 2]);
+        Ok(())
     }
 
-    /// Everything decoded so far, interleaved stereo.
-    pub fn samples(&self) -> Vec<f32> {
-        self.out.try_iter().flatten().collect()
-    }
-}
-
-impl Drop for OpusDecoder {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+    /// Everything decoded since the last call, interleaved stereo.
+    pub fn samples(&mut self) -> Vec<f32> {
+        std::mem::take(&mut self.out)
     }
 }
 
@@ -268,15 +174,5 @@ mod tests {
         assert_eq!(opus_packet_samples(&[0xe9]), 480);
         assert_eq!(opus_packet_samples(&[0xeb, 3]), 720);
         assert_eq!(opus_packet_samples(&[]), 0);
-    }
-
-    #[test]
-    fn the_ogg_checksum_matches_a_known_page() {
-        // A page's own CRC field must verify the same way a decoder checks it.
-        let mut page = ogg_page(2, 0, 1, 0, b"OpusHead");
-        let stored = u32::from_le_bytes(page[22..26].try_into().unwrap());
-        page[22..26].copy_from_slice(&[0; 4]);
-        assert_eq!(crc32_ogg(&page), stored);
-        assert_eq!(&page[..4], b"OggS");
     }
 }
