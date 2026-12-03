@@ -1227,6 +1227,10 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
                 ))
             }
             "scatterChart" => Some((c, ChartKind::Scatter, false)),
+            "bubbleChart" => Some((c, ChartKind::Bubble, false)),
+            "radarChart" => Some((c, ChartKind::Radar, false)),
+            "stockChart" => Some((c, ChartKind::Stock, false)),
+            "surfaceChart" | "surface3DChart" => Some((c, ChartKind::Surface, false)),
             _ => None,
         }
     })?;
@@ -1254,47 +1258,76 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
         }
         v
     };
-    let mut categories = Vec::new();
-    let mut series = Vec::new();
-    for ser in node
-        .children()
-        .filter(|c| c.is_element() && c.tag_name().name() == "ser")
-    {
-        if let Some(cat) = child(ser, "cat") {
-            if categories.is_empty() {
-                categories = cache(cat);
+    let read_series = |node: Node| -> (Vec<String>, Vec<Series>) {
+        let mut categories = Vec::new();
+        let mut series = Vec::new();
+        for ser in node
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "ser")
+        {
+            if let Some(cat) = child(ser, "cat") {
+                if categories.is_empty() {
+                    categories = cache(cat);
+                }
             }
+            let xs: Vec<f64> = child(ser, "xVal")
+                .map(|v| {
+                    cache(v)
+                        .iter()
+                        .map(|s| s.parse::<f64>().unwrap_or(0.0))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let values: Vec<f64> = child(ser, "val")
+                .or_else(|| child(ser, "yVal"))
+                .map(|v| {
+                    cache(v)
+                        .iter()
+                        .map(|s| s.parse::<f64>().unwrap_or(0.0))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let name = child(ser, "tx")
+                .map(|t| cache(t).join(""))
+                .unwrap_or_default();
+            let color = child(ser, "spPr")
+                .and_then(|p| child(p, "solidFill"))
+                .and_then(|f| resolve_color(f, theme));
+            let sizes: Vec<f64> = child(ser, "bubbleSize")
+                .map(|v| {
+                    cache(v)
+                        .iter()
+                        .map(|s| s.parse::<f64>().unwrap_or(0.0))
+                        .collect()
+                })
+                .unwrap_or_default();
+            series.push(Series {
+                name,
+                values,
+                xs,
+                sizes,
+                color,
+            });
         }
-        let xs: Vec<f64> = child(ser, "xVal")
-            .map(|v| {
-                cache(v)
-                    .iter()
-                    .map(|s| s.parse::<f64>().unwrap_or(0.0))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let values: Vec<f64> = child(ser, "val")
-            .or_else(|| child(ser, "yVal"))
-            .map(|v| {
-                cache(v)
-                    .iter()
-                    .map(|s| s.parse::<f64>().unwrap_or(0.0))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let name = child(ser, "tx")
-            .map(|t| cache(t).join(""))
-            .unwrap_or_default();
-        let color = child(ser, "spPr")
-            .and_then(|p| child(p, "solidFill"))
-            .and_then(|f| resolve_color(f, theme));
-        series.push(Series {
-            name,
-            values,
-            xs,
-            color,
-        });
+        (categories, series)
+    };
+    let (categories, series) = read_series(node);
+    // a combo chart: line charts laid over the bars or areas
+    let mut overlay = Vec::new();
+    if matches!(kind, ChartKind::Column | ChartKind::Bar | ChartKind::Area) {
+        for other in plot.children().filter(|c| {
+            c.is_element()
+                && matches!(c.tag_name().name(), "lineChart" | "line3DChart")
+                && *c != node
+        }) {
+            overlay.extend(read_series(other).1);
+        }
     }
+    let secondary = plot
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "valAx")
+        .count()
+        >= 2;
     if series.is_empty() {
         return None;
     }
@@ -1320,11 +1353,16 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
                     .and_then(|p| child(p, "ln"))
                     .is_some_and(|l| child(l, "noFill").is_some())
             });
+    let filled = kind == ChartKind::Radar
+        && child(node, "radarStyle").and_then(|s| s.attribute("val")) == Some("filled");
     Some(ChartData {
         kind,
         stacked,
         depth,
         lines,
+        filled,
+        overlay,
+        secondary,
         title,
         categories,
         series,

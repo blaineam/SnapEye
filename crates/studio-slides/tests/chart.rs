@@ -63,6 +63,9 @@ fn column_heights_are_proportional_to_the_values() {
         stacked: false,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         title: "Attendance".into(),
         categories: vec!["Jan".into(), "Feb".into(), "Mar".into()],
         series: vec![series("People", &[25.0, 50.0, 100.0], None)],
@@ -101,6 +104,9 @@ fn stacked_columns_add_up_and_each_series_keeps_its_colour() {
         stacked: true,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         title: String::new(),
         categories: vec!["One".into()],
         series: vec![series("A", &[30.0], Some(a)), series("B", &[60.0], Some(b))],
@@ -115,6 +121,9 @@ fn stacked_columns_add_up_and_each_series_keeps_its_colour() {
         stacked: false,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         ..d
     };
     let (f2, _) = render_slide(&slide_of(&d2), 960, 540);
@@ -132,6 +141,9 @@ fn horizontal_bars_grow_to_the_right() {
         stacked: false,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into()],
         series: vec![series("s", &[10.0, 20.0], None)],
@@ -157,6 +169,9 @@ fn line_charts_draw_rising_and_falling_segments() {
         stacked: false,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into(), "c".into()],
         series: vec![series("s", &[10.0, 40.0, 20.0], Some(c))],
@@ -190,6 +205,9 @@ fn pie_slices_sit_at_their_angles_and_stay_round() {
         stacked: false,
         depth: false,
         lines: false,
+        filled: false,
+        overlay: vec![],
+        secondary: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into(), "c".into(), "d".into()],
         series: vec![series("s", &[25.0, 25.0, 25.0, 25.0], None)],
@@ -247,6 +265,9 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
             stacked: false,
             depth: false,
             lines: false,
+            filled: false,
+            overlay: vec![],
+            secondary: false,
             title: String::new(),
             categories: vec![],
             series: vec![],
@@ -256,6 +277,9 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
             stacked: false,
             depth: false,
             lines: false,
+            filled: false,
+            overlay: vec![],
+            secondary: false,
             title: String::new(),
             categories: vec![],
             series: vec![series("s", &[0.0, 0.0], None)],
@@ -265,6 +289,9 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
             stacked: false,
             depth: false,
             lines: false,
+            filled: false,
+            overlay: vec![],
+            secondary: false,
             title: "t".into(),
             categories: vec!["a".into()],
             series: vec![series("s", &[f64::from(0u8)], None)],
@@ -330,6 +357,7 @@ fn scatter_charts_place_points_by_both_numbers() {
             values: vec![10.0, 50.0],
             xs: vec![10.0, 50.0],
             color: Some(c),
+            ..Default::default()
         }],
         ..Default::default()
     };
@@ -450,4 +478,193 @@ fn quads_draw_any_convex_four_sided_shape() {
         "outside the slanted right edge at the bottom"
     );
     assert_eq!(f.px(70, 25), [255, 255, 255, 255]);
+}
+
+fn dots_of(f: &Frame, c: Color) -> Vec<(u32, u32, usize)> {
+    // connected blobs of colour c: (centre x, centre y, pixels), by a flood fill
+    let (w, h) = (f.width as usize, f.height as usize);
+    let mut seen = vec![false; w * h];
+    let on = |x: usize, y: usize| {
+        let p = f.px(x as u32, y as u32);
+        (p[0] as i32 - c.0 as i32).abs() < 40
+            && (p[1] as i32 - c.1 as i32).abs() < 40
+            && (p[2] as i32 - c.2 as i32).abs() < 40
+    };
+    let mut out = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            if seen[y * w + x] || !on(x, y) {
+                continue;
+            }
+            let (mut stack, mut n, mut sx, mut sy) = (vec![(x, y)], 0usize, 0usize, 0usize);
+            seen[y * w + x] = true;
+            while let Some((cx, cy)) = stack.pop() {
+                n += 1;
+                sx += cx;
+                sy += cy;
+                for (nx, ny) in [
+                    (cx.wrapping_sub(1), cy),
+                    (cx + 1, cy),
+                    (cx, cy.wrapping_sub(1)),
+                    (cx, cy + 1),
+                ] {
+                    if nx < w && ny < h && !seen[ny * w + nx] && on(nx, ny) {
+                        seen[ny * w + nx] = true;
+                        stack.push((nx, ny));
+                    }
+                }
+            }
+            out.push(((sx / n) as u32, (sy / n) as u32, n));
+        }
+    }
+    out
+}
+
+#[test]
+fn bubbles_are_sized_by_their_third_number() {
+    // bubbles are see-through: their colour shows blended with the white slide
+    let drawn = Color::rgb(30, 136, 229);
+    let c = Color(
+        (drawn.0 as f32 * 0.667 + 255.0 * 0.333) as u8,
+        (drawn.1 as f32 * 0.667 + 255.0 * 0.333) as u8,
+        (drawn.2 as f32 * 0.667 + 255.0 * 0.333) as u8,
+        255,
+    );
+    let d = ChartData {
+        kind: ChartKind::Bubble,
+        series: vec![Series {
+            name: "s".into(),
+            values: vec![10.0, 40.0],
+            xs: vec![10.0, 40.0],
+            sizes: vec![10.0, 40.0],
+            color: Some(drawn),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    let mut blobs: Vec<_> = dots_of(&f, c).into_iter().filter(|b| b.2 > 100).collect();
+    blobs.sort_by_key(|b| b.0);
+    assert_eq!(blobs.len(), 2, "{blobs:?}");
+    assert!(
+        blobs[1].2 as f32 > blobs[0].2 as f32 * 2.0,
+        "the bigger number is the bigger bubble: {blobs:?}"
+    );
+}
+
+#[test]
+fn radar_charts_put_each_value_on_its_spoke() {
+    let c = Color::rgb(192, 57, 43);
+    let d = ChartData {
+        kind: ChartKind::Radar,
+        filled: true,
+        categories: vec!["N".into(), "E".into(), "S".into(), "W".into()],
+        series: vec![series("s", &[40.0, 10.0, 40.0, 10.0], Some(c))],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    // a long north-south diamond: coloured high above and below the centre, not far left or right
+    let (cx, cy) = (480u32, 245u32);
+    let hit = |dx: i32, dy: i32| {
+        let p = f.px((cx as i32 + dx) as u32, (cy as i32 + dy) as u32);
+        p[0] > 150 && p[1] < 215 && p[2] < 215
+    };
+    assert!(hit(0, -90) && hit(0, 90), "reaches far up and down");
+    assert!(!hit(110, 0) && !hit(-110, 0), "short toward east and west");
+    assert!(hit(10, 0), "filled");
+    let open = ChartData { filled: false, ..d };
+    assert!(
+        !{
+            let p = render_slide(&slide_of(&open), 960, 540).0.px(cx + 10, cy);
+            p[1] < 215 && p[2] < 215
+        },
+        "an open polygon is not filled"
+    );
+}
+
+#[test]
+fn stock_charts_draw_high_low_lines_and_open_close_bodies() {
+    let d = ChartData {
+        kind: ChartKind::Stock,
+        categories: vec!["Mon".into(), "Tue".into()],
+        series: vec![
+            series("Open", &[10.0, 20.0], None),
+            series("High", &[15.0, 25.0], None),
+            series("Low", &[8.0, 12.0], None),
+            series("Close", &[14.0, 13.0], None),
+        ],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    let up = dots_of(&f, PALETTE[1]);
+    let down = dots_of(&f, PALETTE[2]);
+    assert!(up.iter().any(|b| b.2 > 100), "Monday closed up");
+    assert!(down.iter().any(|b| b.2 > 100), "Tuesday closed down");
+    // a high-low-close chart (no opens) draws lines and close ticks without bodies
+    let hlc = ChartData {
+        series: d.series[1..].to_vec(),
+        ..d
+    };
+    let f = render_slide(&slide_of(&hlc), 960, 540).0;
+    assert!(dots_of(&f, PALETTE[1]).iter().all(|b| b.2 < 100));
+}
+
+#[test]
+fn surface_charts_colour_cells_by_height() {
+    let d = ChartData {
+        kind: ChartKind::Surface,
+        categories: vec!["a".into(), "b".into(), "c".into()],
+        series: vec![
+            series("r1", &[0.0, 5.0, 10.0], None),
+            series("r2", &[0.0, 5.0, 10.0], None),
+        ],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    let (low, high) = (f.px(60, 100), f.px(900, 100));
+    assert_ne!(low, high, "low and high cells differ");
+    assert_eq!(
+        f.px(60, 100),
+        f.px(60, 400),
+        "cells in a column of equal height match"
+    );
+}
+
+#[test]
+fn combo_charts_lay_lines_over_columns_with_their_own_axis() {
+    let line = Color::rgb(126, 87, 194);
+    let d = ChartData {
+        kind: ChartKind::Column,
+        categories: vec!["a".into(), "b".into(), "c".into()],
+        series: vec![series("bars", &[10.0, 20.0, 30.0], None)],
+        overlay: vec![series("rate", &[2.0, 1.0, 3.0], Some(line))],
+        secondary: true,
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    assert!(colour_count(&f, PALETTE[0]) > 10_000, "the columns");
+    assert!(colour_count(&f, line) > 300, "the line on top");
+    // on its own axis the largest overlay value (3) reaches the top of the plot, as high as the tallest column's axis top
+    let ys: Vec<u32> = (0..540u32)
+        .filter(|&y| (0..960u32).any(|x| f.px(x, y) == [line.0, line.1, line.2, 255]))
+        .collect();
+    let bar_top = (0..540u32)
+        .find(|&y| {
+            (0..960u32).any(|x| f.px(x, y) == [PALETTE[0].0, PALETTE[0].1, PALETTE[0].2, 255])
+        })
+        .unwrap();
+    assert!(
+        *ys.first().unwrap() < bar_top,
+        "line peak above the tallest bar on a separate scale"
+    );
+    // shared scale: the line's 3 is tiny next to bars of 30
+    let shared = ChartData {
+        secondary: false,
+        ..d
+    };
+    let g = render_slide(&slide_of(&shared), 960, 540).0;
+    let ys2: Vec<u32> = (0..540u32)
+        .filter(|&y| (0..960u32).any(|x| g.px(x, y) == [line.0, line.1, line.2, 255]))
+        .collect();
+    assert!(*ys2.first().unwrap() > bar_top + 100);
 }

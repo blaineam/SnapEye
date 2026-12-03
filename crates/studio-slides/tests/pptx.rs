@@ -826,7 +826,7 @@ fn charts_are_redrawn_from_their_numbers() {
 
 #[test]
 fn unsupported_chart_types_and_missing_parts_are_reported() {
-    let area = CHART_XML.replace("barChart", "stockChart");
+    let area = CHART_XML.replace("barChart", "ofPieChart");
     let slide = sld(&frame_xml(
         "http://schemas.openxmlformats.org/drawingml/2006/chart",
         r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
@@ -1216,4 +1216,96 @@ fn smartart_layouts_we_do_not_draw_are_reported_for_flattening() {
         .report
         .iter()
         .any(|r| r.status == ReportStatus::Dropped && r.detail.contains("SmartArt")));
+}
+
+#[test]
+fn combo_radar_bubble_stock_and_surface_charts_import() {
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#;
+    let ser_of = |name: &str, color: &str, vals: &str| {
+        format!(
+            r#"<c:ser><c:tx><c:strRef><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{name}</c:v></c:pt></c:strCache></c:strRef></c:tx><c:spPr><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></c:spPr><c:cat><c:strRef><c:strCache><c:ptCount val="3"/><c:pt idx="0"><c:v>A</c:v></c:pt><c:pt idx="1"><c:v>B</c:v></c:pt><c:pt idx="2"><c:v>C</c:v></c:pt></c:strCache></c:strRef></c:cat><c:val><c:numRef><c:numCache><c:ptCount val="3"/>{vals}</c:numCache></c:numRef></c:val></c:ser>"#
+        )
+    };
+    let pts = |v: [u32; 3]| {
+        format!(
+            r#"<c:pt idx="0"><c:v>{}</c:v></c:pt><c:pt idx="1"><c:v>{}</c:v></c:pt><c:pt idx="2"><c:v>{}</c:v></c:pt>"#,
+            v[0], v[1], v[2]
+        )
+    };
+    let chart = |plot: String| {
+        format!(
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea>{plot}</c:plotArea></c:chart></c:chartSpace>"#
+        )
+    };
+    let red = Color::rgb(192, 57, 43);
+    let count = |d: &Deck, f: &dyn Fn(&Shape) -> bool| shapes(d).iter().filter(|s| f(s)).count();
+    // combo: bars plus a line on a second axis
+    let combo = chart(format!(
+        r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{}</c:barChart><c:lineChart>{}</c:lineChart><c:valAx/><c:valAx/>"#,
+        ser_of("bars", "C0392B", &pts([10, 20, 30])),
+        ser_of("line", "7E57C2", &pts([1, 2, 3]))
+    ));
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &combo)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    assert_eq!(
+        count(&d, &|s| s.fill == Some(red) && s.kind == ShapeKind::Rect),
+        3,
+        "three bars"
+    );
+    assert!(
+        count(&d, &|s| s.fill == Some(Color::rgb(126, 87, 194))
+            && s.kind == ShapeKind::Ellipse)
+            == 3,
+        "three line markers"
+    );
+    // radar, filled: spokes, rings and fan slices
+    let radar = chart(format!(
+        r#"<c:radarChart><c:radarStyle val="filled"/>{}</c:radarChart>"#,
+        ser_of("s", "C0392B", &pts([3, 5, 4]))
+    ));
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &radar)]);
+    assert!(d.warnings.is_empty());
+    assert_eq!(
+        count(&d, &|s| matches!(s.kind, ShapeKind::Quad(_))),
+        3,
+        "a fan slice per spoke"
+    );
+    assert_eq!(
+        count(&d, &|s| s.kind == ShapeKind::Ellipse && s.fill.is_none()),
+        4,
+        "four rings"
+    );
+    // stock: high, low, close
+    let stock = chart(format!(
+        r#"<c:stockChart>{}{}{}</c:stockChart>"#,
+        ser_of("High", "C0392B", &pts([15, 16, 17])),
+        ser_of("Low", "C0392B", &pts([8, 9, 10])),
+        ser_of("Close", "C0392B", &pts([12, 13, 14]))
+    ));
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &stock)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    // surface
+    let surface = chart(format!(
+        r#"<c:surfaceChart>{}{}</c:surfaceChart>"#,
+        ser_of("r1", "C0392B", &pts([1, 2, 3])),
+        ser_of("r2", "C0392B", &pts([3, 2, 1]))
+    ));
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &surface)]);
+    assert!(d.warnings.is_empty());
+    assert_eq!(shapes(&d).len(), 6, "a cell for each of 2 rows x 3 columns");
+    // bubble keeps its sizes
+    let bubble = chart(format!(
+        r#"<c:bubbleChart><c:ser><c:xVal><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:xVal><c:yVal><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>5</c:v></c:pt><c:pt idx="1"><c:v>6</c:v></c:pt></c:numCache></c:numRef></c:yVal><c:bubbleSize><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>9</c:v></c:pt></c:numCache></c:numRef></c:bubbleSize></c:ser></c:bubbleChart>"#
+    ));
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &bubble)]);
+    let dots: Vec<&Shape> = shapes(&d)
+        .into_iter()
+        .filter(|s| s.kind == ShapeKind::Ellipse)
+        .collect();
+    assert_eq!(dots.len(), 2);
+    assert!(dots[1].rect.h > dots[0].rect.h * 2.0, "sizes are kept");
 }
