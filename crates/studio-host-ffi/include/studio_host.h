@@ -16,6 +16,15 @@ int snapeye_studio_frame(SnapEyeStudio *h, int preview, unsigned *width, unsigne
 int snapeye_studio_pilot_listening(SnapEyeStudio *h);
 // Mono float samples for the autopilot at `rate` Hz.
 void snapeye_studio_pilot_feed(SnapEyeStudio *h, const float *samples, unsigned long count, unsigned rate);
+// Virtual camera: create the picture ring file at ring_path (the camera extension reads it) and feed it the program
+// picture as BGRA. 1 on success, 0 on failure. vcam_stop shows readers the no-signal card.
+int snapeye_studio_vcam_start(SnapEyeStudio *h, const char *ring_path);
+void snapeye_studio_vcam_stop(SnapEyeStudio *h);
+// Virtual microphone: audio output device names as JSON (free with snapeye_studio_string_free); play the program
+// sound into the named device (a virtual cable such as BlackHole). macOS only; 1 on success, 0 on failure.
+char *snapeye_studio_mic_devices(void);
+int snapeye_studio_mic_start(SnapEyeStudio *h, const char *device);
+void snapeye_studio_mic_stop(SnapEyeStudio *h);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

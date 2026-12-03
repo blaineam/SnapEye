@@ -14,6 +14,10 @@ crate-type = ["staticlib", "rlib"]
 serde_json.workspace = true
 studio-host = { path = "../studio-host" }
 studio-slides = { path = "../studio-slides" }
+studio-vcam = { path = "../studio-vcam" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 
 [lints]
 workspace = true

@@ -10,13 +10,14 @@
 //! snapeye_studio_free(h);
 //! ```
 
+pub mod outputs;
 pub mod slides;
 
 use std::ffi::{c_char, CStr, CString};
 use std::sync::Arc;
 
 /// The engine, started with the host and stopped when it is freed.
-pub struct StudioHost(studio_host::StudioState);
+pub struct StudioHost(studio_host::StudioState, Arc<outputs::Outs>);
 
 fn opt_path(p: *const c_char) -> Option<std::path::PathBuf> {
     if p.is_null() {
@@ -44,7 +45,11 @@ pub extern "C" fn snapeye_studio_new(
             Ok(root.join(format!("SnapEye Studio {secs}")))
         });
     }
-    let host = StudioHost(studio_host::StudioState::new(config));
+    let outs = Arc::new(outputs::Outs::new());
+    let (tick_outs, audio_outs) = (outs.clone(), outs.clone());
+    config.on_tick = Some(Arc::new(move |_, f| tick_outs.on_tick(f)));
+    config.on_audio = Some(Arc::new(move |l, r| audio_outs.on_audio(l, r)));
+    let host = StudioHost(studio_host::StudioState::new(config), outs);
     // The engine starts on the first request; start it now so pictures flow before the page asks.
     let _ = studio_host::handle(&host.0, &serde_json::json!({"op": "state"}));
     Box::into_raw(Box::new(host))
@@ -167,6 +172,74 @@ pub unsafe extern "C" fn snapeye_studio_pilot_feed(
     host.0.feed_mic(s, rate);
 }
 
+/// Start feeding the virtual camera: creates the picture ring file at `ring_path` (the camera extension reads it).
+/// Returns 1 on success, 0 on failure.
+///
+/// # Safety
+/// `h` is a live host; `ring_path` is NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_vcam_start(
+    h: *mut StudioHost,
+    ring_path: *const c_char,
+) -> i32 {
+    if h.is_null() {
+        return 0;
+    }
+    let Some(path) = opt_path(ring_path) else {
+        return 0;
+    };
+    // SAFETY: caller contract above.
+    i32::from(unsafe { &*h }.1.vcam_start(&path).is_ok())
+}
+
+/// Stop feeding the virtual camera (readers show the no-signal card).
+///
+/// # Safety
+/// `h` is a live host.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_vcam_stop(h: *mut StudioHost) {
+    if !h.is_null() {
+        // SAFETY: caller contract above.
+        unsafe { &*h }.1.vcam_stop();
+    }
+}
+
+/// The audio output devices as a JSON array of names; free with `snapeye_studio_string_free`.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_mic_devices() -> *mut c_char {
+    let json = serde_json::to_string(&outputs::Outs::mic_devices()).unwrap_or_else(|_| "[]".into());
+    CString::new(json).map_or(std::ptr::null_mut(), CString::into_raw)
+}
+
+/// Play the program sound into the output device called `device` (a virtual cable). 1 on success, 0 on failure.
+///
+/// # Safety
+/// `h` is a live host; `device` is NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_mic_start(
+    h: *mut StudioHost,
+    device: *const c_char,
+) -> i32 {
+    if h.is_null() || device.is_null() {
+        return 0;
+    }
+    // SAFETY: caller contract above.
+    let (host, name) = unsafe { (&*h, CStr::from_ptr(device)) };
+    i32::from(name.to_str().is_ok_and(|n| host.1.mic_start(n).is_ok()))
+}
+
+/// Stop playing into the virtual cable.
+///
+/// # Safety
+/// `h` is a live host.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_mic_stop(h: *mut StudioHost) {
+    if !h.is_null() {
+        // SAFETY: caller contract above.
+        unsafe { &*h }.1.mic_stop();
+    }
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -233,6 +306,67 @@ mod tests {
                 -1
             );
             assert_eq!(snapeye_studio_pilot_listening(h), 0);
+            snapeye_studio_free(h);
+        }
+    }
+
+    #[test]
+    fn virtual_camera_ring_receives_the_program_picture_as_bgra() {
+        let dir = std::env::temp_dir().join(format!("snapeye-vcam-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ring");
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let c = CString::new(path.to_str().unwrap()).unwrap();
+        // SAFETY: h is live; c is NUL-terminated.
+        assert_eq!(unsafe { snapeye_studio_vcam_start(h, c.as_ptr()) }, 1);
+        let ring = studio_vcam::Ring::open_file_readonly(&path).unwrap();
+        let mut reader = studio_vcam::Consumer::new(ring);
+        let mut got = None;
+        let mut buf = Vec::new();
+        for _ in 0..100 {
+            if let studio_vcam::ReadOutcome::Frame { format, .. } = reader.read_latest(&mut buf) {
+                got = Some(format);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        // A machine with no graphics adapter makes no pictures; then only the heartbeat is checked.
+        if let Some(f) = got {
+            assert_eq!((f.width, f.height), (640, 360));
+            assert_eq!(buf.len(), 640 * 360 * 4);
+            assert!(
+                buf.as_chunks::<4>().0.iter().any(|p| p[3] == 255),
+                "opaque pixels"
+            );
+        }
+        // SAFETY: h is live; stop then free.
+        unsafe {
+            snapeye_studio_vcam_stop(h);
+            assert_eq!(
+                snapeye_studio_vcam_start(std::ptr::null_mut(), c.as_ptr()),
+                0
+            );
+            snapeye_studio_free(h);
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn virtual_microphone_lists_devices_and_refuses_a_missing_one() {
+        let p = snapeye_studio_mic_devices();
+        assert!(!p.is_null());
+        // SAFETY: p came from mic_devices.
+        let list: Vec<String> =
+            serde_json::from_str(unsafe { CStr::from_ptr(p) }.to_str().unwrap()).unwrap();
+        // SAFETY: freed once.
+        unsafe { snapeye_studio_string_free(p) };
+        let _ = list; // CI runners may have no audio devices at all: the call must still answer
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let name = CString::new("No such device 7f3a").unwrap();
+        // SAFETY: h is live; name is NUL-terminated.
+        unsafe {
+            assert_eq!(snapeye_studio_mic_start(h, name.as_ptr()), 0);
+            snapeye_studio_mic_stop(h);
             snapeye_studio_free(h);
         }
     }

@@ -43,4 +43,26 @@ final class StudioHost: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         samples.withUnsafeBufferPointer { snapeye_studio_pilot_feed(handle, $0.baseAddress, UInt($0.count), UInt32(rate)) }
     }
+
+    // MARK: Outputs
+
+    /// Start the virtual camera: the program picture goes into the ring file the camera extension reads.
+    @discardableResult func vcamStart(ringFile: URL) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return snapeye_studio_vcam_start(handle, ringFile.path) != 0
+    }
+    func vcamStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_vcam_stop(handle) }
+
+    /// Audio output devices; a virtual cable (BlackHole, Loopback) appears here once installed.
+    static func micDevices() -> [String] {
+        guard let p = snapeye_studio_mic_devices() else { return [] }
+        defer { snapeye_studio_string_free(p) }
+        return (try? JSONDecoder().decode([String].self, from: Data(String(cString: p).utf8))) ?? []
+    }
+    /// Play the program sound into the named output device (the virtual microphone other apps listen to).
+    @discardableResult func micStart(device: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return snapeye_studio_mic_start(handle, device) != 0
+    }
+    func micStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_mic_stop(handle) }
 }
