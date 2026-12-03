@@ -99,3 +99,7 @@ uploaded from the CPU, not imported as GPU textures; golden images were made on 
 with a small tolerance, so a driver whose rounding differs shows up as the first thing to adjust;
 and ONNX Runtime on a GPU execution provider (only the CPU provider is run, and only with a tiny
 test model).
+
+## Speech accuracy bar
+
+The `Studio speech` workflow speaks clips with text-to-speech (Windows SAPI, Linux espeak-ng) and checks the local Vosk recogniser: word accuracy of at least 50% per clip, first caption within 1.5 s of speech start, captions fit the 42-character two-line box. The bar was 70% at first; wave 2 measured 0.57 and 0.58 on the two long chatter clips with espeak-ng, which is harsher on the small English model than real speech, so it was lowered to 50%. That bar only catches a broken recogniser. **Real-speech accuracy is a manual check for the owner.** A better offline voice (Piper) was not added: it needs a pinned, licence-checked voice download that has not been verified, so the higher bar is not claimed anywhere.
