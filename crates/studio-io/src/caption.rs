@@ -96,6 +96,14 @@ fn char_back(b: u8) -> char {
 
 /// Break text into at most two lines of 32 columns, on word boundaries.
 pub fn layout(text: &str) -> Vec<String> {
+    let mut lines = layout_all(text);
+    // Keep the last two lines (what was said most recently).
+    let skip = lines.len().saturating_sub(2);
+    lines.split_off(skip)
+}
+
+/// All the lines of 32 columns the text needs, on word boundaries.
+pub fn layout_all(text: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for para in text.split('\n') {
         let mut cur = String::new();
@@ -113,9 +121,7 @@ pub fn layout(text: &str) -> Vec<String> {
             lines.push(cur);
         }
     }
-    // Keep the last two lines (what was said most recently).
-    let skip = lines.len().saturating_sub(2);
-    lines.split_off(skip)
+    lines
 }
 
 /// Every byte pair that loads `text` into hidden memory and then flips it on screen.
@@ -178,10 +184,46 @@ impl Cea608Encoder {
 
     /// Add a final cue. A cue id already taken, or a provisional cue, is ignored, so feeding the
     /// same cue twice (after a reconnect, or from a rebuilt buffer) never repeats a caption.
+    ///
+    /// The caption lines of `studio-captions` are up to 42 characters but 608 has 32 columns, so
+    /// a cue that needs more than two 608 lines is shown as consecutive two-line captions, the
+    /// cue's time shared out by length, rather than dropping words.
     pub fn push_cue(&mut self, cue: Cue) -> bool {
         if cue.provisional || cue.text.trim().is_empty() || !self.seen.insert(cue.id) {
             return false;
         }
+        let lines = layout_all(&cue.text);
+        if lines.len() <= 2 {
+            self.push_one(cue);
+            return true;
+        }
+        let pages: Vec<String> = lines.chunks(2).map(|c| c.join("\n")).collect();
+        let total: u64 = pages.iter().map(|p| p.len() as u64).sum::<u64>().max(1);
+        let span = cue.end_us.saturating_sub(cue.start_us);
+        let (mut at, mut used) = (cue.start_us, 0u64);
+        let n = pages.len();
+        for (k, text) in pages.into_iter().enumerate() {
+            used += text.len() as u64;
+            let end = if k + 1 == n {
+                cue.end_us
+            } else {
+                cue.start_us + span * used / total
+            };
+            // Parts get ids that cannot clash with real cue ids.
+            let id = (1 << 63) | (cue.id << 8) | k as u64;
+            self.push_one(Cue {
+                id,
+                start_us: at,
+                end_us: end,
+                text,
+                provisional: false,
+            });
+            at = end;
+        }
+        true
+    }
+
+    fn push_one(&mut self, cue: Cue) {
         // Cues that this one starts inside (or right at the end of) lose their clear.
         let (start, id) = (cue.start_us, cue.id);
         let runs_into: Vec<u64> = self
@@ -194,7 +236,6 @@ impl Cea608Encoder {
             .retain(|d| !(d.clear && runs_into.contains(&d.cue) && d.cue != id));
         self.cues.push(cue.clone());
         self.schedule(&cue, None);
-        true
     }
 
     /// Queue the load for `cue`. `now_us` set means "it is on screen already": load immediately.
@@ -580,6 +621,39 @@ mod tests {
         assert!((1_900_000..2_100_000).contains(t_on), "appears at {t_on}");
         assert_eq!(off, &Shown::Cleared);
         assert!((4_000_000..4_150_000).contains(t_off), "clears at {t_off}");
+    }
+
+    #[test]
+    fn a_long_cue_is_shown_as_consecutive_captions_not_cut_short() {
+        // Two 42-column lines (the studio-captions limit) need three or four 32-column lines.
+        let text = "Brothers and sisters, welcome to this morning's service\nwhere we will read from the book of Romans";
+        let mut enc = Cea608Encoder::new(30.0);
+        assert!(enc.push_cue(cue(5, 2_000_000, 8_000_000, text)));
+        let mut d = Cea608Decoder::default();
+        let mut shown = vec![];
+        for f in 0..300u64 {
+            if let Some(s) = enc.on_frame(f * 1_000_000 / 30) {
+                shown.extend(d.feed(s));
+            }
+        }
+        let texts: Vec<String> = shown
+            .iter()
+            .filter_map(|s| {
+                if let Shown::Text(t) = s {
+                    Some(t.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert!(texts.len() >= 2, "{shown:?}");
+        let words: Vec<&str> = texts.iter().flat_map(|t| t.split_whitespace()).collect();
+        let want: Vec<&str> = text.split_whitespace().collect();
+        assert_eq!(words, want, "every word, once, in order");
+        assert!(texts
+            .iter()
+            .all(|t| t.lines().count() <= 2 && t.lines().all(|l| l.chars().count() <= 32)));
+        assert_eq!(shown.last(), Some(&Shown::Cleared));
     }
 
     #[test]
