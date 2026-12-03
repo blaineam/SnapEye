@@ -764,12 +764,12 @@ fn parse_graphic_frame<R: Read + Seek>(
                     ink,
                 ));
                 ctx.warnings.push(format!(
-                    "approx: slide {slide_no}: a chart is redrawn from its numbers (bar, column, line or pie); chart styling beyond series colours, title and legend is not carried"
+                    "approx: slide {slide_no}: a chart is redrawn from its numbers (bar, column, line, area, scatter or pie; 3-D charts as a 2-D projection with depth faces); chart styling beyond series colours, title and legend is not carried"
                 ));
                 return;
             }
             None => {
-                ctx.warnings.push(format!("slide {slide_no}: this chart type (area, scatter, stock, combo, 3-D) is not drawn by the editable import (use the flattened import for this slide)"));
+                ctx.warnings.push(format!("slide {slide_no}: this chart type (stock, surface, radar, bubble, combo) is not drawn by the editable import (use the flattened import for this slide)"));
                 return;
             }
         }
@@ -1152,7 +1152,7 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
     let (node, kind, stacked) = plot.children().filter(|c| c.is_element()).find_map(|c| {
         let name = c.tag_name().name();
         match name {
-            "barChart" => {
+            "barChart" | "bar3DChart" => {
                 let horizontal = child(c, "barDir").and_then(|d| d.attribute("val")) == Some("bar");
                 let grouping = child(c, "grouping")
                     .and_then(|g| g.attribute("val"))
@@ -1167,8 +1167,19 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
                     grouping == "stacked" || grouping == "percentStacked",
                 ))
             }
-            "lineChart" => Some((c, ChartKind::Line, false)),
-            "pieChart" | "doughnutChart" => Some((c, ChartKind::Pie, false)),
+            "lineChart" | "line3DChart" => Some((c, ChartKind::Line, false)),
+            "pieChart" | "pie3DChart" | "doughnutChart" => Some((c, ChartKind::Pie, false)),
+            "areaChart" | "area3DChart" => {
+                let grouping = child(c, "grouping")
+                    .and_then(|g| g.attribute("val"))
+                    .unwrap_or("standard");
+                Some((
+                    c,
+                    ChartKind::Area,
+                    grouping == "stacked" || grouping == "percentStacked",
+                ))
+            }
+            "scatterChart" => Some((c, ChartKind::Scatter, false)),
             _ => None,
         }
     })?;
@@ -1207,7 +1218,16 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
                 categories = cache(cat);
             }
         }
+        let xs: Vec<f64> = child(ser, "xVal")
+            .map(|v| {
+                cache(v)
+                    .iter()
+                    .map(|s| s.parse::<f64>().unwrap_or(0.0))
+                    .collect()
+            })
+            .unwrap_or_default();
         let values: Vec<f64> = child(ser, "val")
+            .or_else(|| child(ser, "yVal"))
             .map(|v| {
                 cache(v)
                     .iter()
@@ -1224,6 +1244,7 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
         series.push(Series {
             name,
             values,
+            xs,
             color,
         });
     }
@@ -1239,9 +1260,24 @@ fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
                 .collect::<String>()
         })
         .unwrap_or_default();
+    let depth = node.tag_name().name().ends_with("3DChart");
+    let lines = kind == ChartKind::Scatter
+        && child(node, "scatterStyle")
+            .and_then(|s| s.attribute("val"))
+            .is_some_and(|v| v.contains("line") || v == "smooth")
+        && !node
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "ser")
+            .any(|s| {
+                child(s, "spPr")
+                    .and_then(|p| child(p, "ln"))
+                    .is_some_and(|l| child(l, "noFill").is_some())
+            });
     Some(ChartData {
         kind,
         stacked,
+        depth,
+        lines,
         title,
         categories,
         series,

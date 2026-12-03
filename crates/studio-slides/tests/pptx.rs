@@ -826,7 +826,7 @@ fn charts_are_redrawn_from_their_numbers() {
 
 #[test]
 fn unsupported_chart_types_and_missing_parts_are_reported() {
-    let area = CHART_XML.replace("barChart", "areaChart");
+    let area = CHART_XML.replace("barChart", "stockChart");
     let slide = sld(&frame_xml(
         "http://schemas.openxmlformats.org/drawingml/2006/chart",
         r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
@@ -1003,4 +1003,62 @@ fn an_unknown_table_style_is_named_in_the_report_and_explicit_formatting_still_s
         .report
         .iter()
         .any(|r| r.status == ReportStatus::Approximated && r.detail.contains("{DEAD-BEEF}")));
+}
+
+#[test]
+fn area_scatter_and_3d_charts_import_to_their_drawings() {
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#;
+    let red = Color::rgb(192, 57, 43);
+    let quads = |d: &Deck| {
+        shapes(d)
+            .iter()
+            .filter(|s| matches!(s.kind, ShapeKind::Quad(_)) && s.fill == Some(red))
+            .count()
+    };
+    // an area chart: one quad slice per segment
+    let area = CHART_XML.replace("barChart", "areaChart");
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &area)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    assert_eq!(quads(&d), 1, "two points make one slice");
+    // a 3-D bar chart: the bars plus their top and side faces
+    let bars3d = CHART_XML
+        .replace("<c:barChart>", "<c:bar3DChart>")
+        .replace("</c:barChart>", "</c:bar3DChart>");
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &bars3d)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    let faces = shapes(&d)
+        .iter()
+        .filter(|s| matches!(s.kind, ShapeKind::Quad(_)))
+        .count();
+    assert_eq!(faces, 4, "a top and a side for each of two bars");
+    // a scatter chart reads xVal and yVal
+    let scatter = CHART_XML
+        .replace(
+            "<c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>",
+            "<c:scatterChart><c:scatterStyle val=\"lineMarker\"/>",
+        )
+        .replace("</c:barChart>", "</c:scatterChart>")
+        .replace("<c:cat>", "<c:xVal>")
+        .replace("</c:cat>", "</c:xVal>")
+        .replace("<c:val>", "<c:yVal>")
+        .replace("</c:val>", "</c:yVal>")
+        .replace(
+            "<c:pt idx=\"0\"><c:v>Q1</c:v>",
+            "<c:pt idx=\"0\"><c:v>1</c:v>",
+        )
+        .replace(
+            "<c:pt idx=\"1\"><c:v>Q2</c:v>",
+            "<c:pt idx=\"1\"><c:v>2</c:v>",
+        );
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &scatter)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    let dots = shapes(&d)
+        .iter()
+        .filter(|s| s.kind == ShapeKind::Ellipse && s.fill == Some(red))
+        .count();
+    assert_eq!(dots, 2);
 }

@@ -3,27 +3,38 @@
 
 use crate::model::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChartKind {
     /// Vertical bars.
+    #[default]
     Column,
     /// Horizontal bars.
     Bar,
     Line,
     Pie,
+    /// Filled areas under the lines.
+    Area,
+    /// Points (and optionally lines) on two number axes.
+    Scatter,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Series {
     pub name: String,
     pub values: Vec<f64>,
+    /// The x numbers of a scatter series (empty for other charts).
+    pub xs: Vec<f64>,
     pub color: Option<Color>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartData {
     pub kind: ChartKind,
     pub stacked: bool,
+    /// A 3-D chart, drawn as its 2-D projection with depth faces.
+    pub depth: bool,
+    /// Scatter charts join their points with lines.
+    pub lines: bool,
     pub title: String,
     pub categories: Vec<String>,
     pub series: Vec<Series>,
@@ -98,6 +109,52 @@ fn line_shape(kind: ShapeKind, rect: Rect, color: Color, w: f32) -> Element {
         radius: 0.0,
         text: None,
     })
+}
+
+fn quad_shape(pts: [(f32, f32); 4], fill: Color) -> Element {
+    let (x0, x1) = (
+        pts.iter().map(|p| p.0).fold(f32::MAX, f32::min),
+        pts.iter().map(|p| p.0).fold(f32::MIN, f32::max),
+    );
+    let (y0, y1) = (
+        pts.iter().map(|p| p.1).fold(f32::MAX, f32::min),
+        pts.iter().map(|p| p.1).fold(f32::MIN, f32::max),
+    );
+    let (w, h) = ((x1 - x0).max(1e-5), (y1 - y0).max(1e-5));
+    // corners must run clockwise on screen (positive shoelace sum): flip when they do not
+    let area: f32 = (0..4)
+        .map(|i| pts[i].0 * pts[(i + 1) % 4].1 - pts[(i + 1) % 4].0 * pts[i].1)
+        .sum();
+    let mut pts = pts;
+    if area < 0.0 {
+        pts.reverse();
+    }
+    let mut q = [0.0f32; 8];
+    for (i, p) in pts.iter().enumerate() {
+        q[2 * i] = (p.0 - x0) / w;
+        q[2 * i + 1] = (p.1 - y0) / h;
+    }
+    Element::Shape(Shape {
+        kind: ShapeKind::Quad(q),
+        rect: Rect::new(x0, y0, w, h),
+        fill: Some(fill),
+        stroke: None,
+        radius: 0.0,
+        text: None,
+    })
+}
+
+fn shade(c: Color, k: f32) -> Color {
+    let m = |v: u8| {
+        if k >= 1.0 {
+            (v as f32 + (255.0 - v as f32) * (k - 1.0))
+                .round()
+                .min(255.0) as u8
+        } else {
+            (v as f32 * k).round() as u8
+        }
+    };
+    Color(m(c.0), m(c.1), m(c.2), c.3)
 }
 
 fn color_of(d: &ChartData, i: usize) -> Color {
@@ -182,6 +239,28 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
             let side_w = side_h / aspect; // the same length on screen
             let (cx, cy) = (frame.x + frame.w / 2.0, top + plot_h / 2.0);
             let rect = Rect::new(cx - side_w / 2.0, cy - side_h / 2.0, side_w, side_h);
+            if d.depth {
+                // the pie's thickness: the same slices, darker, a little lower
+                let mut at = 0.0f32;
+                for (i, v) in vals.iter().enumerate() {
+                    if *v <= 0.0 {
+                        continue;
+                    }
+                    let sweep = (*v / total) as f32 * 360.0;
+                    out.push(Element::Shape(Shape {
+                        kind: ShapeKind::Wedge {
+                            start: at,
+                            end: at + sweep,
+                        },
+                        rect: Rect::new(rect.x, rect.y + side_h * 0.05, rect.w, rect.h),
+                        fill: Some(shade(PALETTE[i % PALETTE.len()], 0.6)),
+                        stroke: None,
+                        radius: 0.0,
+                        text: None,
+                    }));
+                    at += sweep;
+                }
+            }
             let mut at = 0.0f32;
             for (i, v) in vals.iter().enumerate() {
                 if *v <= 0.0 {
@@ -202,7 +281,106 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
                 at += sweep;
             }
         }
-        ChartKind::Column | ChartKind::Line | ChartKind::Bar => {
+        ChartKind::Scatter => {
+            let pts: Vec<(usize, f64, f64)> =
+                d.series
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(si, s)| {
+                        s.values.iter().enumerate().map(move |(i, y)| {
+                            (si, s.xs.get(i).copied().unwrap_or(i as f64 + 1.0), *y)
+                        })
+                    })
+                    .collect();
+            if pts.is_empty() {
+                return out;
+            }
+            let (xmin, xmax) = pts
+                .iter()
+                .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
+            let (ymin, ymax) = pts
+                .iter()
+                .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.2), a.1.max(p.2)));
+            let (x0, x1) = (xmin.min(0.0), nice_max(xmax.max(1e-9)));
+            let (y0, y1) = (ymin.min(0.0), nice_max(ymax.max(1e-9)));
+            let label_w = frame.w * 0.09;
+            let cat_h = fh * 0.08;
+            let (px, py, pw, ph) = (frame.x + label_w, top, frame.w - label_w, plot_h - cat_h);
+            for step in 0..=4 {
+                let f = step as f32 / 4.0;
+                let gy = py + ph - ph * f;
+                out.push(rect_shape(Rect::new(px, gy, pw, 0.0025), grid));
+                out.push(text(
+                    Rect::new(frame.x, gy - cat_h / 2.0, label_w * 0.92, cat_h),
+                    &fmt_num(y0 + (y1 - y0) * f as f64),
+                    cat_h * 0.55,
+                    ink,
+                    HAlign::Right,
+                    false,
+                ));
+                out.push(text(
+                    Rect::new(px + pw * f - frame.w * 0.05, py + ph, frame.w * 0.1, cat_h),
+                    &fmt_num(x0 + (x1 - x0) * f as f64),
+                    cat_h * 0.55,
+                    ink,
+                    HAlign::Center,
+                    false,
+                ));
+            }
+            let at = |x: f64, y: f64| {
+                (
+                    px + pw * ((x - x0) / (x1 - x0)) as f32,
+                    py + ph - ph * ((y - y0) / (y1 - y0)) as f32,
+                )
+            };
+            for (si, s) in d.series.iter().enumerate() {
+                let col = color_of(d, si);
+                let line: Vec<(f32, f32)> = s
+                    .values
+                    .iter()
+                    .enumerate()
+                    .map(|(i, y)| at(s.xs.get(i).copied().unwrap_or(i as f64 + 1.0), *y))
+                    .collect();
+                if d.lines {
+                    for w in line.windows(2) {
+                        let ((xa, ya), (xb, yb)) = (w[0], w[1]);
+                        let (l, r) = if xa <= xb {
+                            ((xa, ya), (xb, yb))
+                        } else {
+                            ((xb, yb), (xa, ya))
+                        };
+                        let kind = if r.1 <= l.1 {
+                            ShapeKind::LineUp
+                        } else {
+                            ShapeKind::Line
+                        };
+                        out.push(line_shape(
+                            kind,
+                            Rect::new(
+                                l.0,
+                                l.1.min(r.1),
+                                (r.0 - l.0).max(0.0005),
+                                (r.1 - l.1).abs().max(0.0005),
+                            ),
+                            col,
+                            0.006,
+                        ));
+                    }
+                }
+                for (x, y) in &line {
+                    let (rw, rh) = (0.012 / aspect, 0.012);
+                    out.push(Element::Shape(Shape {
+                        kind: ShapeKind::Ellipse,
+                        rect: Rect::new(x - rw, y - rh, rw * 2.0, rh * 2.0),
+                        fill: Some(col),
+                        stroke: None,
+                        radius: 0.0,
+                        text: None,
+                    }));
+                }
+            }
+        }
+        ChartKind::Column | ChartKind::Line | ChartKind::Bar | ChartKind::Area => {
             let n = d
                 .categories
                 .len()
@@ -240,6 +418,13 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
             } else {
                 (frame.x + label_w, top, frame.w - label_w, plot_h - cat_h)
             };
+            // 3-D charts keep their front faces inside the plot and push depth up and to the right
+            let (ddx, ddy) = if d.depth {
+                (0.014f32, -0.024f32)
+            } else {
+                (0.0, 0.0)
+            };
+            let (py, pw, ph) = (py - ddy, pw - ddx, ph + ddy);
             // gridlines and value labels, 4 steps
             for step in 0..=4 {
                 let f = step as f32 / 4.0;
@@ -287,8 +472,20 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
                         false,
                     ));
                 } else {
+                    let lx = if d.kind == ChartKind::Area {
+                        // area charts run edge to edge: the points sit on the ticks
+                        px + pw
+                            * if n > 1 {
+                                c as f32 / (n - 1) as f32
+                            } else {
+                                0.5
+                            }
+                            - slot / 2.0
+                    } else {
+                        px + slot * c as f32
+                    };
                     out.push(text(
-                        Rect::new(px + slot * c as f32, py + ph, slot, cat_h),
+                        Rect::new(lx, py + ph, slot, cat_h),
                         &name,
                         cat_h * 0.55,
                         ink,
@@ -296,7 +493,7 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
                         false,
                     ));
                 }
-                if d.kind == ChartKind::Line {
+                if matches!(d.kind, ChartKind::Line | ChartKind::Area) {
                     continue;
                 }
                 let band = slot * 0.7;
@@ -328,7 +525,69 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
                         )
                     };
                     if r.w > 0.0 && r.h > 0.0 {
-                        out.push(rect_shape(r, color_of(d, si)));
+                        let col = color_of(d, si);
+                        if d.depth {
+                            // top face (lighter) and right face (darker)
+                            out.push(quad_shape(
+                                [
+                                    (r.x, r.y),
+                                    (r.x + ddx, r.y + ddy),
+                                    (r.x + r.w + ddx, r.y + ddy),
+                                    (r.x + r.w, r.y),
+                                ],
+                                shade(col, 1.25),
+                            ));
+                            out.push(quad_shape(
+                                [
+                                    (r.x + r.w, r.y),
+                                    (r.x + r.w + ddx, r.y + ddy),
+                                    (r.x + r.w + ddx, r.y + r.h + ddy),
+                                    (r.x + r.w, r.y + r.h),
+                                ],
+                                shade(col, 0.7),
+                            ));
+                        }
+                        out.push(rect_shape(r, col));
+                    }
+                }
+            }
+            if d.kind == ChartKind::Area && n >= 2 {
+                let xs: Vec<f32> = (0..n)
+                    .map(|c| px + pw * c as f32 / (n - 1) as f32)
+                    .collect();
+                let y_of = |v: f64| py + ph - ph * (v / top_v) as f32;
+                let mut lower = vec![0.0f64; n];
+                for (si, s) in d.series.iter().enumerate() {
+                    let col = color_of(d, si);
+                    let upper: Vec<f64> = (0..n)
+                        .map(|c| {
+                            let v = s.values.get(c).copied().unwrap_or(0.0).max(0.0);
+                            if d.stacked {
+                                lower[c] + v
+                            } else {
+                                v
+                            }
+                        })
+                        .collect();
+                    for c in 0..n - 1 {
+                        let seg = |off: (f32, f32), colour: Color| {
+                            quad_shape(
+                                [
+                                    (xs[c] + off.0, y_of(upper[c]) + off.1),
+                                    (xs[c + 1] + off.0, y_of(upper[c + 1]) + off.1),
+                                    (xs[c + 1] + off.0, y_of(lower[c + 1]) + off.1),
+                                    (xs[c] + off.0, y_of(lower[c]) + off.1),
+                                ],
+                                colour,
+                            )
+                        };
+                        if d.depth {
+                            out.push(seg((ddx, ddy), shade(col, 0.6)));
+                        }
+                        out.push(seg((0.0, 0.0), col));
+                    }
+                    if d.stacked {
+                        lower = upper;
                     }
                 }
             }
@@ -344,6 +603,23 @@ pub fn chart_elements(d: &ChartData, frame: Rect, aspect: f32, ink: Color) -> Ve
                         })
                         .collect();
                     let col = color_of(d, si);
+                    if d.depth {
+                        for w in pts.windows(2) {
+                            let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+                            let kind = if y1 <= y0 {
+                                ShapeKind::LineUp
+                            } else {
+                                ShapeKind::Line
+                            };
+                            let r = Rect::new(
+                                x0 + ddx,
+                                y0.min(y1) + ddy,
+                                x1 - x0,
+                                (y1 - y0).abs().max(0.0005),
+                            );
+                            out.push(line_shape(kind, r, shade(col, 0.6), 0.008));
+                        }
+                    }
                     for w in pts.windows(2) {
                         let ((x0, y0), (x1, y1)) = (w[0], w[1]);
                         let kind = if y1 <= y0 {

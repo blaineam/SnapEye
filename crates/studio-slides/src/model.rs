@@ -263,6 +263,9 @@ pub enum ShapeKind {
         start: f32,
         end: f32,
     },
+    /// Any convex four-sided shape: corners clockwise as (x, y) fractions of the box, so
+    /// `[x0, y0, x1, y1, x2, y2, x3, y3]` (bars' sides, area-chart slices).
+    Quad([f32; 8]),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

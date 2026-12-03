@@ -736,6 +736,20 @@ fn sdf_shape(kind: ShapeKind, rect: (f32, f32, f32, f32), radius: f32, px: f32, 
                 .max(edge(ccx, ccy, bx, by_))
                 .max(edge(bx, by_, ax, ay))
         }
+        ShapeKind::Quad(q) => {
+            let p = |i: usize| (x + q[2 * i] * w, y + q[2 * i + 1] * h);
+            let mut d = f32::MIN;
+            for i in 0..4 {
+                let (a, b) = (p(i), p((i + 1) % 4));
+                let (ex, ey) = (b.0 - a.0, b.1 - a.1);
+                let len = (ex * ex + ey * ey).sqrt();
+                if len < 1e-4 {
+                    continue; // two corners coincide: a triangle
+                }
+                d = d.max(((px - a.0) * ey - (py - a.1) * ex) / len);
+            }
+            d
+        }
         ShapeKind::Wedge { start, end } => {
             let r = (w.min(h)) / 2.0;
             let circle = (qx * qx + qy * qy).sqrt() - r;

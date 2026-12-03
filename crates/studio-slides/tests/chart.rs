@@ -23,6 +23,7 @@ fn series(name: &str, v: &[f64], c: Option<Color>) -> Series {
         name: name.into(),
         values: v.to_vec(),
         color: c,
+        ..Default::default()
     }
 }
 
@@ -60,6 +61,8 @@ fn column_heights_are_proportional_to_the_values() {
     let d = ChartData {
         kind: ChartKind::Column,
         stacked: false,
+        depth: false,
+        lines: false,
         title: "Attendance".into(),
         categories: vec!["Jan".into(), "Feb".into(), "Mar".into()],
         series: vec![series("People", &[25.0, 50.0, 100.0], None)],
@@ -96,6 +99,8 @@ fn stacked_columns_add_up_and_each_series_keeps_its_colour() {
     let d = ChartData {
         kind: ChartKind::Column,
         stacked: true,
+        depth: false,
+        lines: false,
         title: String::new(),
         categories: vec!["One".into()],
         series: vec![series("A", &[30.0], Some(a)), series("B", &[60.0], Some(b))],
@@ -108,6 +113,8 @@ fn stacked_columns_add_up_and_each_series_keeps_its_colour() {
     // a legend swatch for each series
     let d2 = ChartData {
         stacked: false,
+        depth: false,
+        lines: false,
         ..d
     };
     let (f2, _) = render_slide(&slide_of(&d2), 960, 540);
@@ -123,6 +130,8 @@ fn horizontal_bars_grow_to_the_right() {
     let d = ChartData {
         kind: ChartKind::Bar,
         stacked: false,
+        depth: false,
+        lines: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into()],
         series: vec![series("s", &[10.0, 20.0], None)],
@@ -146,6 +155,8 @@ fn line_charts_draw_rising_and_falling_segments() {
     let d = ChartData {
         kind: ChartKind::Line,
         stacked: false,
+        depth: false,
+        lines: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into(), "c".into()],
         series: vec![series("s", &[10.0, 40.0, 20.0], Some(c))],
@@ -177,6 +188,8 @@ fn pie_slices_sit_at_their_angles_and_stay_round() {
     let d = ChartData {
         kind: ChartKind::Pie,
         stacked: false,
+        depth: false,
+        lines: false,
         title: String::new(),
         categories: vec!["a".into(), "b".into(), "c".into(), "d".into()],
         series: vec![series("s", &[25.0, 25.0, 25.0, 25.0], None)],
@@ -232,6 +245,8 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
         ChartData {
             kind: ChartKind::Column,
             stacked: false,
+            depth: false,
+            lines: false,
             title: String::new(),
             categories: vec![],
             series: vec![],
@@ -239,6 +254,8 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
         ChartData {
             kind: ChartKind::Pie,
             stacked: false,
+            depth: false,
+            lines: false,
             title: String::new(),
             categories: vec![],
             series: vec![series("s", &[0.0, 0.0], None)],
@@ -246,6 +263,8 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
         ChartData {
             kind: ChartKind::Line,
             stacked: false,
+            depth: false,
+            lines: false,
             title: "t".into(),
             categories: vec!["a".into()],
             series: vec![series("s", &[f64::from(0u8)], None)],
@@ -253,4 +272,182 @@ fn empty_or_degenerate_charts_draw_nothing_and_do_not_panic() {
     ] {
         let _ = render_slide(&slide_of(&d), 320, 180);
     }
+}
+
+fn colour_count(f: &Frame, c: Color) -> usize {
+    count_color(f, c, (0, 0, f.width, f.height))
+}
+
+#[test]
+fn area_charts_fill_under_the_line_and_stack() {
+    let (a, b) = (Color::rgb(200, 0, 0), Color::rgb(0, 0, 200));
+    let flat = ChartData {
+        kind: ChartKind::Area,
+        categories: vec!["a".into(), "b".into(), "c".into()],
+        series: vec![series("s", &[40.0, 40.0, 40.0], Some(a))],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&flat), 960, 540).0;
+    let base = colour_count(&f, a);
+    assert!(base > 20_000, "a wide filled area: {base}");
+    // a rising area has about half the fill of a flat one at its top value
+    let rising = ChartData {
+        series: vec![series("s", &[0.0, 20.0, 40.0], Some(a))],
+        ..flat.clone()
+    };
+    let r = colour_count(&render_slide(&slide_of(&rising), 960, 540).0, a);
+    assert!((r as f32 / base as f32 - 0.5).abs() < 0.12, "{r} vs {base}");
+    // stacked: the second series sits on top of the first and both colours show
+    let st = ChartData {
+        stacked: true,
+        series: vec![
+            series("a", &[20.0, 20.0, 20.0], Some(a)),
+            series("b", &[20.0, 20.0, 20.0], Some(b)),
+        ],
+        ..flat
+    };
+    let f = render_slide(&slide_of(&st), 960, 540).0;
+    let (na, nb) = (colour_count(&f, a), colour_count(&f, b));
+    assert!((na as f32 / nb as f32 - 1.0).abs() < 0.15, "{na} {nb}");
+    let (ya, yb) = (
+        (0..540u32)
+            .find(|&y| (0..960u32).any(|x| f.px(x, y) == [a.0, a.1, a.2, 255]))
+            .unwrap(),
+        (0..540u32)
+            .find(|&y| (0..960u32).any(|x| f.px(x, y) == [b.0, b.1, b.2, 255]))
+            .unwrap(),
+    );
+    assert!(yb < ya, "b is stacked above a");
+}
+
+#[test]
+fn scatter_charts_place_points_by_both_numbers() {
+    let c = Color::rgb(192, 57, 43);
+    let d = ChartData {
+        kind: ChartKind::Scatter,
+        series: vec![Series {
+            name: "s".into(),
+            values: vec![10.0, 50.0],
+            xs: vec![10.0, 50.0],
+            color: Some(c),
+        }],
+        ..Default::default()
+    };
+    let f = render_slide(&slide_of(&d), 960, 540).0;
+    let find = |f: &Frame| -> Vec<(u32, u32)> {
+        // centres of the two dots: scan for the colour in two halves
+        let mut out = Vec::new();
+        for half in [(0u32, 480u32), (480, 960)] {
+            let pts: Vec<(u32, u32)> = (0..540u32)
+                .flat_map(|y| (half.0..half.1).map(move |x| (x, y)))
+                .filter(|&(x, y)| f.px(x, y) == [c.0, c.1, c.2, 255])
+                .collect();
+            if pts.is_empty() {
+                continue;
+            }
+            let n = pts.len() as u32;
+            out.push((
+                pts.iter().map(|p| p.0).sum::<u32>() / n,
+                pts.iter().map(|p| p.1).sum::<u32>() / n,
+            ));
+        }
+        out
+    };
+    let p = find(&f);
+    assert_eq!(p.len(), 2, "two dots: {p:?}");
+    assert!(
+        p[1].0 > p[0].0 && p[1].1 < p[0].1,
+        "x grows right and y grows up: {p:?}"
+    );
+    // with lines the connecting pixels appear too
+    let lined = ChartData { lines: true, ..d };
+    assert!(
+        colour_count(&render_slide(&slide_of(&lined), 960, 540).0, c) > colour_count(&f, c) + 150
+    );
+}
+
+#[test]
+fn three_d_charts_add_depth_faces_but_keep_the_front_the_same() {
+    let blue = PALETTE[0];
+    let flat = ChartData {
+        kind: ChartKind::Column,
+        categories: vec!["a".into(), "b".into()],
+        series: vec![series("s", &[30.0, 60.0], None)],
+        ..Default::default()
+    };
+    let deep = ChartData {
+        depth: true,
+        ..flat.clone()
+    };
+    let (f2, f3) = (
+        render_slide(&slide_of(&flat), 960, 540).0,
+        render_slide(&slide_of(&deep), 960, 540).0,
+    );
+    let front2 = colour_count(&f2, blue);
+    let front3 = colour_count(&f3, blue);
+    assert!(
+        front3 > front2 / 2 && front3 < front2 * 2,
+        "a front face of similar size: {front2} vs {front3}"
+    );
+    // the top is lighter and the side darker than the front colour
+    let lighter = Color(
+        ((blue.0 as f32) + (255.0 - blue.0 as f32) * 0.25) as u8,
+        ((blue.1 as f32) + (255.0 - blue.1 as f32) * 0.25) as u8,
+        ((blue.2 as f32) + (255.0 - blue.2 as f32) * 0.25) as u8,
+        255,
+    );
+    let darker = Color(
+        (blue.0 as f32 * 0.7) as u8,
+        (blue.1 as f32 * 0.7) as u8,
+        (blue.2 as f32 * 0.7) as u8,
+        255,
+    );
+    assert!(colour_count(&f3, lighter) > 200, "top faces");
+    assert!(colour_count(&f3, darker) > 200, "side faces");
+    assert_eq!(colour_count(&f2, darker), 0);
+    // 3-D pie: darker thickness underneath, area and line variants draw
+    for kind in [ChartKind::Pie, ChartKind::Area, ChartKind::Line] {
+        let d = ChartData {
+            kind,
+            depth: true,
+            categories: vec!["a".into(), "b".into(), "c".into()],
+            series: vec![series("s", &[10.0, 30.0, 20.0], None)],
+            ..Default::default()
+        };
+        let f = render_slide(&slide_of(&d), 640, 360).0;
+        assert!(
+            colour_count(&f, Color::WHITE) < 640 * 360,
+            "{kind:?} drew something"
+        );
+    }
+}
+
+#[test]
+fn quads_draw_any_convex_four_sided_shape() {
+    let mut s = Slide::new("q");
+    s.background = Background::Solid {
+        color: Color::BLACK,
+    };
+    // a parallelogram leaning right, drawn with corners in the "wrong" order too
+    s.elements.push(Element::Shape(Shape {
+        kind: ShapeKind::Quad([0.3, 0.0, 1.0, 0.0, 0.7, 1.0, 0.0, 1.0]),
+        rect: Rect::new(0.2, 0.2, 0.6, 0.6),
+        fill: Some(Color::WHITE),
+        stroke: None,
+        radius: 0.0,
+        text: None,
+    }));
+    let f = render_slide(&s, 100, 100).0;
+    assert_eq!(f.px(50, 50), [255, 255, 255, 255]);
+    assert_eq!(
+        f.px(22, 25),
+        [0, 0, 0, 255],
+        "outside the slanted left edge at the top"
+    );
+    assert_eq!(
+        f.px(77, 75),
+        [0, 0, 0, 255],
+        "outside the slanted right edge at the bottom"
+    );
+    assert_eq!(f.px(70, 25), [255, 255, 255, 255]);
 }
