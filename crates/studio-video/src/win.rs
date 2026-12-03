@@ -118,6 +118,8 @@ pub struct Mp4Iso {
     current: Option<Frame>,
     ahead: Option<Frame>,
     done: bool,
+    /// The first picture's stamp: the H.264 encoder starts a frame late, files begin at zero.
+    origin: Option<Micros>,
 }
 
 impl Mp4Iso {
@@ -128,6 +130,7 @@ impl Mp4Iso {
             current: None,
             ahead: None,
             done: false,
+            origin: None,
         })
     }
 
@@ -137,12 +140,9 @@ impl Mp4Iso {
         for p in d.bgra.as_chunks::<4>().0 {
             rgba.extend_from_slice(&[p[2], p[1], p[0], 255]);
         }
-        Some(Frame::new(
-            d.width,
-            d.height,
-            rgba,
-            (d.pts_100ns.max(0) / 10) as Micros,
-        ))
+        let pts = (d.pts_100ns.max(0) / 10) as Micros;
+        let origin = *self.origin.get_or_insert(pts);
+        Some(Frame::new(d.width, d.height, rgba, pts - origin))
     }
 }
 
