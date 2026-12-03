@@ -14,7 +14,7 @@ studio-auto = { path = "../studio-auto" }
 studio-audio = { path = "../studio-audio" }
 studio-audio-rt = { path = "../studio-audio-rt" }
 studio-video = { path = "../studio-video" }
-studio-io = { path = "../studio-io", default-features = false }
+studio-io = { path = "../studio-io", default-features = false, features = ["webrtc-stack"] }
 studio-camera = { path = "../studio-camera" }
 studio-color = { path = "../studio-color" }
 studio-clean = { path = "../studio-clean", features = ["surface"] }

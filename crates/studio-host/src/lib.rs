@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+mod phone;
+
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
 use studio_audio::plugin::fake::FakeHost;
@@ -51,6 +53,8 @@ pub struct HostConfig {
     /// Called with each block of program sound (left, right) at [`AUDIO_RATE`], for a virtual
     /// microphone or a stream.
     pub on_audio: Option<AudioHook>,
+    /// The local address a paired phone's WebRTC connection listens on.
+    pub phone_bind: String,
 }
 
 /// The sample rate of the program sound given to [`HostConfig::on_audio`].
@@ -94,6 +98,7 @@ impl Default for HostConfig {
             log: Arc::new(|m| eprintln!("{m}")),
             on_tick: None,
             on_audio: None,
+            phone_bind: "0.0.0.0:0".into(),
         }
     }
 }
@@ -1594,6 +1599,7 @@ fn start(config: &HostConfig) -> Running {
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
     let follow_keep = follow.clone();
     let rig_keep = rig.clone();
+    let phone_start = Instant::now();
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
@@ -1635,6 +1641,11 @@ fn start(config: &HostConfig) -> Running {
         .with(studio_pilot::surface::PilotSurface(follow.clone()))
         .with(VcamSurface(vcam.clone()))
         .with(EditorSurface(editor.clone()))
+        .with(phone::PhoneSurface::new(
+            rig.clone(),
+            phone_start,
+            config.phone_bind.clone(),
+        ))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
             cameras.clone(),
@@ -1646,7 +1657,7 @@ fn start(config: &HostConfig) -> Running {
     let scene_ids = surface.scene_ids();
     let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
 
-    let start = Instant::now();
+    let start = phone_start;
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     let cameras_tick = cameras.clone();
@@ -2347,6 +2358,101 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         assert!(!scenes(&r).contains(&"phone1".to_string()));
         assert_eq!(s.set_source_frame("phone1", &pic), Some(false));
+    }
+
+    #[test]
+    fn a_phone_can_be_paired_and_its_pictures_become_a_scene() {
+        use studio_core::time::Fps;
+        use studio_io::rtcio::PhoneSender;
+        use studio_video::delay::SegmentCodec;
+        use studio_video::gstmedia::{GstSinks, H264SegmentCodec};
+        use studio_video::h264live::H264Decoder;
+        use studio_video::sources::TestPattern;
+        let s = StudioState::new(HostConfig {
+            phone_bind: "127.0.0.1:0".into(),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let phone_item = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "phone")
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(phone_item(&st)["state"], "idle");
+        // Answering before there is an offer is refused in words.
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "phone_answer", "arg": {"code": "x"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = handle(&s, &json!({"op": "press", "id": "phone_offer"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let item = phone_item(&r);
+        assert_eq!(item["state"], "waiting");
+        let offer = item["offerCode"].as_str().unwrap().to_string();
+        assert!(!offer.is_empty());
+        // A bad code is refused and the pairing stays open.
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "phone_answer", "arg": {"code": "nonsense"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        // The phone answers; the two connect.
+        let (mut phone, answer) = PhoneSender::answer("127.0.0.1:0", &offer).unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "phone_answer", "arg": {"code": answer}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(phone.wait_connected(Duration::from_secs(15)));
+        // Real H.264 from the phone (when this machine can encode and decode it).
+        let can = H264Decoder::available() && GstSinks::new(false).is_some();
+        if can {
+            let sinks = GstSinks::new(false).unwrap();
+            let mut codec = H264SegmentCodec::new(sinks.encoder().clone(), 25);
+            let tp = TestPattern::new(320, 180, Fps::F25);
+            let frames: Vec<_> = (0..12).map(|i| tp.frame_number(i)).collect();
+            let data = codec.encode(&frames).unwrap();
+            let stream = &data[12 + 8 * 12..];
+            let mut got = false;
+            for _ in 0..60 {
+                phone
+                    .send_video(stream, Duration::from_millis(480))
+                    .unwrap();
+                std::thread::sleep(Duration::from_millis(250));
+                let r = handle(&s, &json!({"op": "state"}));
+                let scene = r["state"]["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i["kind"] == "scene" && i["id"] == "phone");
+                if scene && phone_item(&r)["pictureAgeMs"].is_number() {
+                    got = true;
+                    break;
+                }
+            }
+            assert!(got, "the phone's picture became the phone scene");
+        } else {
+            eprintln!("not decoded here: no H.264 decoder or encoder");
+        }
+        // Closing takes the source and scene away again.
+        let r = handle(&s, &json!({"op": "press", "id": "phone_close"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(phone_item(&r)["state"], "idle");
+        assert!(!r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["kind"] == "scene" && i["id"] == "phone"));
+        phone.close();
     }
 
     #[test]

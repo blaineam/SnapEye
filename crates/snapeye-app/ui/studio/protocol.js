@@ -33,6 +33,7 @@ export function toSnapshot(sv, ctx = {}) {
   const now = ctx.now ?? 0;
   return {
     clock: now,
+    phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
     keys: items.find((i) => i.kind === "keys") ?? null,
     keyers,
@@ -75,6 +76,7 @@ export function toRequest(id, arg, snap) {
   switch (id) {
     case "set_preview": return press("preview:" + arg);
     case "take": case "cut": case "record": return press(id);
+    case "phone_offer": case "phone_answer": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });
     case "keys_set": case "keys_reset": return press(id, arg);

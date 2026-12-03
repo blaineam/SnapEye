@@ -209,6 +209,7 @@ export function createFakeEngine(opts = {}) {
   const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
+  s.phone = opts.phone ? { state: "idle", offerCode: "", error: "", canDecode: true, pictureAgeMs: null } : null;
   let followSlides = [];
   const editUndo = [], editRedo = [];
   const editSnap = () => JSON.stringify({ e: s.edit.events, t: s.edit.titles, d: s.edit.duration });
@@ -240,6 +241,7 @@ export function createFakeEngine(opts = {}) {
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
       if (s.edit.rerender?.state === "running") { const R = s.edit.rerender, el = now - R.startedAt; R.fraction = Math.min(1, el / 3000); if (el >= 3000) { if (s.edit.failNext) { s.edit.failNext = false; s.edit.rerender = { state: "failed", fraction: 0, path: null, error: "The program file could not be written" }; } else { s.edit.rerender = { state: "done", fraction: 1, path: "Recordings/program-edited.mp4", error: null, upToDate: true }; s.edit.rendered = true; } } }
       if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
+      if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
       { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
         if (A.undo && now >= A.undo.until) A.undo = null;
@@ -273,6 +275,10 @@ export function createFakeEngine(opts = {}) {
           for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
           s.keys.bindings = out; break;
         }
+        case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.error = ""; P.pictureAgeMs = null; break; }
+        case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
+        case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
+        case "phone_close": { const P = s.phone; P.state = "idle"; P.offerCode = ""; P.pictureAgeMs = null; break; }
         case "follow_install": { const F = s.follow; if (F.hasModel) throw new Error("The speech engine is already installed"); if (["downloading", "verifying", "unpacking"].includes(F.install.phase)) throw new Error("Already installing"); F.install = { phase: "downloading", item: "Speech engine (Vosk)", done: 0, total: 50e6, error: "", at: now, fail: !!s.follow.failNext }; s.follow.failNext = false; break; }
         case "follow_demo_install_fails": s.follow.failNext = true; break;
         case "follow_load": {

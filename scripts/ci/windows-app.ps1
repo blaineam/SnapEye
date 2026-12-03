@@ -434,6 +434,15 @@ if ($up) {
         $f4 = Studio '{"op":"press","id":"follow_arm","arg":false}'
         $fi4 = $f4.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
         Check ($f4.ok -and $fi4.state -eq 'off' -and -not $fi4.listening) 'disarming stops listening' "disarm gave $($f4 | ConvertTo-Json -Compress -Depth 6)"
+        # A phone as a camera: pairing makes a code, a bad answer is refused, closing returns to unpaired
+        $ph0 = Studio '{"op":"press","id":"phone_offer"}'
+        $pi0 = $ph0.state.items | Where-Object kind -eq 'phone' | Select-Object -First 1
+        Check ($ph0.ok -and $pi0.state -eq 'waiting' -and $pi0.offerCode.Length -gt 20) 'pairing a phone makes a code to give it' "offer gave $($ph0 | ConvertTo-Json -Compress -Depth 5)"
+        $ph1 = Studio '{"op":"press","id":"phone_answer","arg":{"code":"nonsense"}}'
+        Check ($ph1 -and -not $ph1.ok) 'a wrong answer code is refused' "answer gave $($ph1 | ConvertTo-Json -Compress -Depth 4)"
+        $ph2 = Studio '{"op":"press","id":"phone_close"}'
+        $pi2 = $ph2.state.items | Where-Object kind -eq 'phone' | Select-Object -First 1
+        Check ($ph2.ok -and $pi2.state -eq 'idle') 'closing the pairing returns to unpaired' "close gave $($ph2 | ConvertTo-Json -Compress -Depth 5)"
         # Keyboard: the usual keys exist and an unbound key is harmless
         $k0 = Studio '{"op":"state"}'
         $ki = $k0.state.items | Where-Object kind -eq 'keys' | Select-Object -First 1

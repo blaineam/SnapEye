@@ -1229,6 +1229,35 @@ if (want("focus")) {
   await page.context().close();
 }
 
+// ---- phone camera: pair, see pictures arrive, lose the signal, disconnect
+if (want("phone-camera")) {
+  const page = await open("&phone=1");
+  await tab(page, "Cameras");
+  check((await tid(page, "phone-status").textContent()).includes("Not paired"), "the phone card starts unpaired", "initial");
+  await tid(page, "phone-pair").click();
+  await tid(page, "phone-offer").waitFor();
+  check((await tid(page, "phone-offer").inputValue()).startsWith("snapeye-offer"), "pairing shows the code for the phone", "offer");
+  await tid(page, "phone-code").fill("garbage"); await tid(page, "phone-connect").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("isn't the code"));
+  check((await state(page)).phone.state === "waiting", "a wrong answer is refused in words and pairing stays open", "wrong answer");
+  await tid(page, "phone-code").fill("snapeye-answer-ok"); await tid(page, "phone-connect").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().phone.state === "connecting");
+  check((await tid(page, "phone-signal").textContent()).includes("No picture yet"), "connecting says no picture yet", "connecting");
+  await page.evaluate(() => window.studioTest.engine.press("phone_demo_picture"));
+  await page.waitForFunction(() => document.querySelector('[data-testid="phone-signal"]')?.textContent.includes("arriving"));
+  check((await tid(page, "phone-status").textContent()).includes("Connected"), "pictures arriving shows Connected", "connected");
+  await advance(page, 4000);
+  await page.waitForFunction(() => document.querySelector('[data-testid="phone-signal"]')?.textContent.includes("No picture for"));
+  check((await tid(page, "phone-status").textContent()).includes("no picture"), "when pictures stop it says so", "no signal");
+  await tid(page, "phone-close").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().phone.state === "idle");
+  check(await tid(page, "phone-pair").count() === 1, "Disconnect returns to unpaired", "closed");
+  await page.context().close();
+  const ph = await open("&phone=1&remote=1", { viewport: { width: 390, height: 844 } }); await tab(ph, "Cameras");
+  check(await tid(ph, "phone-card").count() === 0, "the phone does not offer pairing from the remote", "remote");
+  await ph.context().close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

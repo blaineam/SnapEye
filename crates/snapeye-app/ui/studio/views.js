@@ -20,6 +20,7 @@ function wire(main, ctx, handlers = {}) {
 
 import { presentationView } from "./presentation.js";
 import { followView } from "./follow.js";
+import { phoneCard, mountPhone } from "./phone.js";
 import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
@@ -387,7 +388,8 @@ function matchCard(s) {
     <div class="match-grid">${s.cameras.map(row).join("")}</div></div></div>`;
 }
 views.cameras = {
-  render(s, ctx) {
+  render(s, ctx) { return this.inner(s, ctx) + phoneCard(s, ctx); },
+  inner(s, ctx) {
     const id = s.cameras.some((c) => c.id === ctx.ui.selection.cam) ? ctx.ui.selection.cam : s.cameras[0]?.id; ctx.ui.selection.cam = id;
     const c = s.cameras.find((x) => x.id === id);
     if (!c) return `<div class="grid cols2">${addCamera(s, ctx)}<div class="card"><div class="empty" data-testid="no-cameras">No cameras yet. Add one by its address, or set up cameras in Setup.</div></div></div>`;
@@ -395,6 +397,7 @@ views.cameras = {
       <div class="stack">${addCamera(s, ctx)}</div></div>${matchCard(s)}</div>`;
   },
   mount(main, s, ctx) {
+    mountPhone(main, s, ctx);
     const si = ctx.ui.selection, id = si.cam, send = ctx.send;
     main.querySelectorAll("[data-cam]").forEach((e) => e.addEventListener("click", () => { si.cam = e.dataset.cam; ctx.rerender(); }));
     main.querySelectorAll("[data-ctl]").forEach((e) => { e.addEventListener("change", () => send("cam_set", { id, control: e.dataset.ctl, value: +e.value })); e.addEventListener("input", () => { const o = main.querySelector(`[data-testid="ctl-${id}-${e.dataset.ctl}-val"]`); if (o) o.textContent = e.value; }); });
