@@ -83,4 +83,21 @@ final class StudioHost: @unchecked Sendable {
     }
     private struct SendableHandle: @unchecked Sendable { let p: OpaquePointer?; init(_ p: OpaquePointer?) { self.p = p } }
     func micStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_mic_stop(handle) }
+
+    // MARK: Pushed cameras
+
+    /// Register a camera as a source with its own scene (the `source_add` press). False when the engine refuses.
+    @discardableResult func addSource(id: String, name: String) -> Bool {
+        let r = dispatch(["op": "press", "id": "source_add", "arg": ["id": id, "name": name, "kind": ["type": "phone", "peer": id]]])
+        return r?["ok"] as? Bool == true
+    }
+    @discardableResult func removeSource(id: String) -> Bool {
+        dispatch(["op": "press", "id": "source_remove", "arg": ["id": id]])?["ok"] as? Bool == true
+    }
+    /// Push a BGRA camera buffer (with row padding) into a registered source. True when accepted.
+    @discardableResult func pushFrame(source id: String, width: Int, height: Int, bytesPerRow: Int, bgra: UnsafeRawPointer, opaque: Bool = true) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return snapeye_studio_source_frame_bgra(handle, id, UInt32(width), UInt32(height), UInt(bytesPerRow),
+                                                bgra.assumingMemoryBound(to: UInt8.self), opaque ? 1 : 0) == 1
+    }
 }

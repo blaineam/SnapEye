@@ -64,4 +64,16 @@ final class StudioHostTests: XCTestCase {
         XCTAssertFalse(host.micStart(device: "No such device 7f3a"))
         host.micStop()
     }
+
+    func testAPushedCameraBecomesASourceAndTakesFrames() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let px = [UInt8](repeating: 90, count: 8 * 4 * 6)      // 8x6 BGRA, stride 32
+        XCTAssertFalse(px.withUnsafeBytes { host.pushFrame(source: "cam9", width: 8, height: 6, bytesPerRow: 32, bgra: $0.baseAddress!) }, "not registered yet")
+        XCTAssertTrue(host.addSource(id: "cam9", name: "Test camera"))
+        XCTAssertTrue(px.withUnsafeBytes { host.pushFrame(source: "cam9", width: 8, height: 6, bytesPerRow: 32, bgra: $0.baseAddress!) })
+        let s = try XCTUnwrap(host.dispatch(["op": "state"]))
+        let items = ((s["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        XCTAssertTrue(items.contains { $0["id"] as? String == "cam9" }, "its scene is in the state")
+        XCTAssertTrue(host.removeSource(id: "cam9"))
+    }
 }

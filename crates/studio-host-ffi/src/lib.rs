@@ -275,6 +275,48 @@ pub unsafe extern "C" fn snapeye_studio_source_frame(
     i32::from(host.0.set_source_frame(id, &frame) == Some(true))
 }
 
+/// Like `snapeye_studio_source_frame` for a BGRA camera buffer with row padding (what AVFoundation and Core Video
+/// hand over): `stride` is the bytes per row, `opaque` non-zero ignores the alpha channel (BGRX).
+///
+/// # Safety
+/// `h` is a live host; `source_id` is NUL-terminated; `bgra` has `stride * height` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_source_frame_bgra(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+) -> i32 {
+    let (w, hh) = (width as usize, height as usize);
+    if h.is_null() || source_id.is_null() || bgra.is_null() || w == 0 || hh == 0 || stride < w * 4 {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, id, src) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(source_id),
+            std::slice::from_raw_parts(bgra, stride * hh),
+        )
+    };
+    let Ok(id) = id.to_str() else { return -1 };
+    let mut rgba = Vec::with_capacity(w * hh * 4);
+    for row in src.chunks(stride).take(hh) {
+        for px in row[..w * 4].as_chunks::<4>().0 {
+            rgba.extend_from_slice(&[px[2], px[1], px[0], if opaque != 0 { 255 } else { px[3] }]);
+        }
+    }
+    let frame = studio_host::Frame {
+        width,
+        height,
+        rgba,
+    };
+    i32::from(host.0.set_source_frame(id, &frame) == Some(true))
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -435,6 +477,20 @@ mod tests {
             assert_eq!(
                 snapeye_studio_source_frame(h, std::ptr::null(), 64, 36, px.as_ptr(), px.len()),
                 -1
+            );
+            // BGRA with row padding: 2 pixels wide, stride 12.
+            let bgra = [
+                255u8, 0, 0, 255, 0, 255, 0, 255, 9, 9, 9, 9, 0, 0, 255, 255, 255, 255, 255, 255,
+                9, 9, 9, 9,
+            ];
+            assert_eq!(
+                snapeye_studio_source_frame_bgra(h, id.as_ptr(), 2, 2, 12, bgra.as_ptr(), 1),
+                1
+            );
+            assert_eq!(
+                snapeye_studio_source_frame_bgra(h, id.as_ptr(), 2, 2, 4, bgra.as_ptr(), 1),
+                -1,
+                "stride too small"
             );
             snapeye_studio_free(h);
         }

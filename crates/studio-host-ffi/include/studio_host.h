@@ -28,6 +28,8 @@ void snapeye_studio_mic_stop(SnapEyeStudio *h);
 // Push a camera picture (RGBA, top row first) into a source registered with the source_add press. 1 accepted,
 // 0 unknown source / engine not running / wrong length, -1 bad arguments.
 int snapeye_studio_source_frame(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, const unsigned char *rgba, unsigned long len);
+// The same for a BGRA camera buffer with row padding: stride = bytes per row, opaque != 0 ignores alpha (BGRX).
+int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 
