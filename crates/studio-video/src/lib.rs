@@ -4,11 +4,13 @@
 //!
 //! Everything that can run without a camera or a window is tested on a software adapter in CI.
 
+pub mod capture_source;
 pub mod compositor;
 pub mod delay;
 pub mod engine;
 pub mod frame;
 pub mod gpu;
+pub mod outputs;
 pub mod program;
 pub mod record;
 pub mod rerender;
@@ -18,3 +20,6 @@ pub mod titleraster;
 pub use compositor::{ChromaKey, Compositor, GpuImage, SceneFx};
 pub use frame::Frame;
 pub use gpu::{gpu_for_tests, Gpu, GpuError, Prefer};
+
+#[cfg(windows)]
+pub mod win;

@@ -11,6 +11,7 @@ mod monitors;
 mod overlay;
 mod record;
 mod replay;
+pub mod studio_media;
 pub mod trim;
 mod vr;
 mod windows_list;

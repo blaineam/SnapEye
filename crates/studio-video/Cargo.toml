@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 studio-core = { path = "../studio-core" }
+snapeye-core = { path = "../snapeye-core" }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan"] }
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
@@ -20,6 +21,9 @@ png = "0.18"
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dependencies]
+snapeye-platform = { path = "../snapeye-platform" }
 
 [dev-dependencies]
 tempfile = "3"

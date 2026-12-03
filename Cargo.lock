@@ -3917,6 +3917,8 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "snapeye-core",
+ "snapeye-platform",
  "studio-core",
  "tempfile",
  "thiserror 2.0.21",

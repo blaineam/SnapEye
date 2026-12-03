@@ -14,6 +14,9 @@ pub mod openvr_abi;
 mod pngdec;
 #[cfg(windows)]
 mod win;
+/// Media glue for Studio's video engine (MP4 writer and reader, cameras, output windows).
+#[cfg(windows)]
+pub use win::studio_media as studio_win;
 
 #[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 /// Placeholder backend that reports nothing supported. Replaced per-OS as
