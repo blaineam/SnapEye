@@ -109,6 +109,8 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
+| Import fidelity: PowerPoint formatting preserved (positions, fonts, colours, effects, backgrounds, notes) with an import report and font substitution warnings | - | - | owner priority 2026-12-02; tested with fixture decks and per-feature golden renders; eyeball comparison with PowerPoint is manual |
+| ProPresenter library import: .pro (v7), .pro6, .probundle and playlists into the slide model with an import report | - | - | owner idea 2026-12-02; tested with fixture files; format knowledge from openly licensed sources only |
 | Autopilot for songs: follow the singers through the lyrics from the vocal microphones, tolerant of harmonies, ad-libs, repeats, skipped or reordered sections and wording differences, with confidence and safe fallback | - | - | owner idea 2026-12-02; tested on recorded and synthesised singing against known timelines; real-service accuracy is manual |
 | Autopilot for speaking: follow the speaker by spoken scripture references, quoted scripture and key points matched to the prepared slides (order tolerant), plus teleprompter scrolling | - | - | owner idea 2026-12-02; tested on recorded sermons and synthetic speech against known timelines |
 | Autopilot safety: armed switch, visible position and confidence, undo window, manual override and resume, replay test mode | - | - | |

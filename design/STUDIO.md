@@ -202,9 +202,15 @@ Import a deck, build a service from slides, songs, scripture and media, and send
 room and to network displays, in step with the camera switching and the rundown. Optional: a user who
 only wants the cameras never sees it.
 
-- **Import**: PowerPoint (.pptx) parsed from its open file format into our own slide model (text with
-  styling, images, shapes, backgrounds, speaker notes, slide order, basic transitions), so slides are
-  themeable and editable and lyrics can be restyled; a flattened-image fallback through a headless
+- **Import, formatting preserved (owner: ideal)**: PowerPoint (.pptx) parsed from its open file format into
+  our own slide model, keeping the author's formatting by default: element positions and sizes, fonts,
+  sizes, weights, colours, outlines and shadows, paragraph and line spacing, bullets, text boxes with their
+  auto-fit behaviour, shapes and gradients, pictures with crop and effects, backgrounds, theme colours
+  and fonts from the master, speaker notes, slide order and basic transitions. Embedded fonts are used when
+  the file carries them; a missing font is reported with a metric-compatible substitute chosen, never
+  silently. The model is a layout model (positioned elements), not just reflowable text, so slides look
+  like the original and can still be restyled or reflowed on request (for example a lyrics style for all
+  song slides); a flattened-image fallback through a headless
   LibreOffice run (MPL-2.0, used as a separate program) for anything the parser cannot draw faithfully;
   PDF import; Keynote and Google Slides via their PPTX/PDF export (stated honestly in the UI).
 - **No bundled content (owner decision, 2026-12-02)**: SnapEye ships no songs, no lyrics and no scripture
@@ -212,6 +218,15 @@ only wants the cameras never sees it.
   scripture slides, key points from slide text and notes), so there is nothing to license on our side and
   nothing to keep current. An optional "add a Bible or songbook file" lets a user bring their own text
   for references that are not on a prepared slide.
+- **ProPresenter library import** (so a church can move over): ProPresenter 7 documents (`.pro`, the
+  protobuf format), ProPresenter 6 (`.pro6`, XML), exported bundles (`.probundle`, with their media) and
+  playlists, read from files the user has (no ProPresenter install needed), mapped into the same slide
+  model with groups/arrangements, backgrounds, media references, fonts and text styling, CCLI metadata,
+  and cues/macros listed in an import report as not carried over where we have no equivalent. Format
+  knowledge must come from openly licensed community documentation or protobuf definitions with licences
+  checked (never from ProPresenter's own software or proprietary files we are not entitled to), and the
+  importer reads only the user's own files. Each import ends with a report of what was preserved,
+  approximated and dropped.
 - **Content**: song library with lyrics sections and arrangements (verse/chorus order), CCLI-friendly
   metadata and a usage log the user can report from (SnapEye does not hold any licence for the user),
   scripture, announcements, countdown and clock, lower thirds, backgrounds and motion
