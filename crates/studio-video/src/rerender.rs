@@ -193,12 +193,50 @@ pub fn render_progress(
     sink: &mut dyn FrameSink,
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> Result<RenderSummary, RecordError> {
+    render_kept(
+        project, edit, readers, program, stinger, titles, fps, length_us, None, sink, progress,
+    )
+}
+
+/// The recording-clock time a program time falls at, given the kept stretches laid end to end.
+/// Past the end of them it stays on the last picture.
+pub fn source_time(kept: &[(Micros, Micros)], program: Micros) -> Micros {
+    let mut acc = 0;
+    for &(from, to) in kept {
+        let len = to - from;
+        if program < acc + len {
+            return from + (program - acc);
+        }
+        acc += len;
+    }
+    kept.last().map_or(program, |&(_, to)| to)
+}
+
+/// As [`render_progress`], reading the recorded pictures through `kept` (the stretches of the
+/// recording the program is made from, in order, as after a ripple delete): program time `t`
+/// shows what was recorded at `source_time(kept, t)`, while the edit list, titles and layouts are
+/// already on the program clock. `None` reads the recording as it is.
+#[allow(clippy::too_many_arguments)]
+pub fn render_kept(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    program: &mut Program,
+    stinger: Option<&crate::stinger::Stinger>,
+    titles: TitleSource<'_>,
+    fps: Fps,
+    length_us: Micros,
+    kept: Option<&[(Micros, Micros)]>,
+    sink: &mut dyn FrameSink,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
     let mut edit_titles = EditTitles::new(edit);
     for n in 0..total {
         let t = fps.time_of(n);
+        let src_t = kept.map_or(t, |k| source_time(k, t));
         for (id, r) in readers.iter_mut() {
-            if let Some(f) = r.frame_at(t) {
+            if let Some(f) = r.frame_at(src_t) {
                 // Only a changed picture needs sending to the GPU.
                 if program.source_pts(id) != Some(f.pts) {
                     program.set_source_frame(id, &f);

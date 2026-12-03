@@ -17,7 +17,7 @@ use crate::gpu::Gpu;
 use crate::htmltitle::HtmlTitleRaster;
 use crate::program::Program;
 use crate::record::{Manifest, RecordError, SinkFactory};
-use crate::rerender::{render_progress, IsoReader, TitleSource};
+use crate::rerender::{render_kept, IsoReader, TitleSource};
 
 /// Where a job is.
 #[derive(Clone, Debug, PartialEq)]
@@ -180,6 +180,23 @@ fn run(
     shared: &Shared,
 ) -> Result<RerenderStatus, RecordError> {
     let manifest = Manifest::read(&req.dir)?;
+    // The stretches of the recording the program is made from: what a ripple delete left, cut to
+    // the editor's end. With nothing deleted it is the recording from the start, `length` long.
+    let kept: Vec<(u64, u64)> = if req.edit.removed.is_empty() {
+        vec![(0, req.length_us)]
+    } else {
+        let mut left = req.length_us;
+        let mut out = Vec::new();
+        for r in req.edit.kept_ranges(manifest.length_us) {
+            if left == 0 {
+                break;
+            }
+            let len = (r.to_us - r.from_us).min(left);
+            out.push((r.from_us, r.from_us + len));
+            left -= len;
+        }
+        out
+    };
     let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
     for s in &manifest.sources {
         let r = open(&req.dir.join(&s.file), s.width, s.height, manifest.fps)
@@ -191,7 +208,7 @@ fn run(
     // The recorded captions, moved onto the edited output's clock (today the edit only trims the
     // end, so the kept stretch is `0..length`) and burned in again.
     if let Some(cues) = manifest.read_captions(&req.dir)? {
-        let cues = crate::caption::remap_cues(&cues, &[(0, req.length_us)]);
+        let cues = crate::caption::remap_cues(&cues, &kept);
         program.set_captions(Some(crate::caption::CaptionLayer {
             style: Default::default(),
             cues,
@@ -208,7 +225,6 @@ fn run(
         .as_ref()
         .and_then(|p| audio_open?(&req.dir.join(p)))
         .map(|a| {
-            let kept = [(0, req.length_us)];
             let samples = crate::rerender_audio::remap_audio(&a, &kept, 10_000);
             (a.rate, a.channels, samples)
         })
@@ -227,7 +243,7 @@ fn run(
     )?;
     let total = manifest.fps.frame_at(req.length_us);
     *shared.status.lock().expect("status lock") = RerenderStatus::Running { done: 0, total };
-    let summary = render_progress(
+    let summary = render_kept(
         &req.project,
         &req.edit,
         &mut readers,
@@ -236,6 +252,7 @@ fn run(
         TitleSource::EditList,
         manifest.fps,
         req.length_us,
+        Some(&kept),
         sink.as_mut(),
         &mut |done, total| {
             shared.done.store(done, Ordering::SeqCst);
