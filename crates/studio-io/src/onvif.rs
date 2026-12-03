@@ -118,17 +118,52 @@ impl OnvifClient {
             None => String::new(),
         };
         let xml = envelope(&header, body);
-        let r = request(
+        let ctype = (
+            "Content-Type",
+            format!("application/soap+xml; charset=utf-8; action=\"{action}\""),
+        );
+        let mut r = request(
             &url,
             "POST",
-            &[(
-                "Content-Type",
-                format!("application/soap+xml; charset=utf-8; action=\"{action}\""),
-            )],
+            std::slice::from_ref(&ctype),
             &xml,
             self.timeout,
             self.pin.as_deref(),
         )?;
+        // Some cameras guard the whole service with HTTP Digest as well: answer the challenge
+        // once with the same login (MD5 only; anything else is reported as unauthorised).
+        if r.status == 401 {
+            if let (Some((u, p)), Some(ch)) = (
+                &self.creds,
+                r.header("www-authenticate")
+                    .and_then(studio_camera::http::parse_digest),
+            ) {
+                if ch.algorithm.eq_ignore_ascii_case("MD5") {
+                    let mut c = [0u8; 8];
+                    let _ = getrandom::fill(&mut c);
+                    let cnonce: String = c.iter().map(|b| format!("{b:02x}")).collect();
+                    let auth = studio_camera::http::digest_header(
+                        &ch,
+                        &studio_camera::onvif::Credentials {
+                            user: u.clone(),
+                            password: p.clone(),
+                        },
+                        "POST",
+                        &url.path,
+                        1,
+                        &cnonce,
+                    );
+                    r = request(
+                        &url,
+                        "POST",
+                        &[ctype, ("Authorization", auth)],
+                        &xml,
+                        self.timeout,
+                        self.pin.as_deref(),
+                    )?;
+                }
+            }
+        }
         let sender_fault = r.body.contains("NotAuthorized")
             || r.body.contains("Sender not Authorized")
             || r.body.contains("not authorized");

@@ -58,6 +58,7 @@ fn onvif_cfg(rtsp_uri: &str) -> OnvifConfig {
         model: "IPC-9000".into(),
         firmware: "V5.7.1".into(),
         serial: "SN1".into(),
+        http_digest: false,
         rtsp_uri: rtsp_uri.into(),
     }
 }

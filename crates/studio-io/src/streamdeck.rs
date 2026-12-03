@@ -10,6 +10,7 @@
 //! glance); drawn labels come with the text-rendering work.
 
 use crate::surface::SurfaceController;
+use font8x8::UnicodeFonts;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +140,85 @@ pub fn solid_jpeg(size: u32, rgb: [u8; 3]) -> Vec<u8> {
     out
 }
 
+/// Break a label into at most `lines` lines of `width` characters (words kept whole when they fit,
+/// long words cut, the rest dropped).
+pub fn wrap_label(label: &str, width: usize, lines: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in label.split_whitespace() {
+        let mut word: Vec<char> = word.chars().collect();
+        loop {
+            let used = cur.chars().count();
+            if used + usize::from(used > 0) + word.len() <= width {
+                if used > 0 {
+                    cur.push(' ');
+                }
+                cur.extend(word.iter());
+                break;
+            }
+            if used > 0 {
+                out.push(std::mem::take(&mut cur));
+                continue;
+            }
+            // a word longer than the line: cut it
+            cur.extend(word.drain(..width.min(word.len())));
+            out.push(std::mem::take(&mut cur));
+            if word.is_empty() {
+                break;
+            }
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out.truncate(lines);
+    out
+}
+
+/// A key face: the colour with the control's label drawn in white (8x8 bitmap font, centred; the
+/// font is the same one the title and caption layers use). An empty label gives a plain face.
+pub fn face_jpeg(size: u32, rgb: [u8; 3], label: &str) -> Vec<u8> {
+    let mut img = image::RgbImage::from_pixel(size, size, image::Rgb(rgb));
+    let scale = (size / 72).max(1);
+    let glyph = 8 * scale;
+    let width = (size / glyph).max(1) as usize;
+    let lines = wrap_label(label, width, (size / (glyph + scale)).max(1) as usize);
+    let line_h = glyph + scale;
+    let top = (size.saturating_sub(lines.len() as u32 * line_h)) / 2;
+    for (li, line) in lines.iter().enumerate() {
+        let w = line.chars().count() as u32 * glyph;
+        let x0 = size.saturating_sub(w) / 2;
+        let y0 = top + li as u32 * line_h;
+        for (ci, ch) in line.chars().enumerate() {
+            let g = font8x8::BASIC_FONTS
+                .get(ch)
+                .or_else(|| font8x8::LATIN_FONTS.get(ch))
+                .or_else(|| font8x8::BASIC_FONTS.get('?'))
+                .unwrap_or([0; 8]);
+            for (row, bits) in g.iter().enumerate() {
+                for col in 0..8u32 {
+                    if (bits >> col) & 1 == 1 {
+                        for dy in 0..scale {
+                            for dx in 0..scale {
+                                let px = x0 + ci as u32 * glyph + col * scale + dx;
+                                let py = y0 + row as u32 * scale + dy;
+                                if px < size && py < size {
+                                    img.put_pixel(px, py, image::Rgb([255, 255, 255]));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    img.write_with_encoder(enc)
+        .expect("encoding a key face works");
+    out
+}
+
 /// Face colours (none is yellow, gold or amber): lit toggles are green, the main action blue,
 /// disabled keys near black, everything else slate.
 pub fn face_color(active: bool, primary: bool, disabled: bool) -> [u8; 3] {
@@ -167,7 +247,7 @@ pub struct Deck {
     layout: Vec<Option<String>>,
     ctl: SurfaceController,
     tracker: KeyTracker,
-    shown: HashMap<usize, [u8; 3]>,
+    shown: HashMap<usize, ([u8; 3], String)>,
     slides: Option<crate::slides::SlidesHub>,
 }
 
@@ -204,18 +284,18 @@ impl Deck {
     pub fn refresh(&mut self) -> Result<(), String> {
         let state = self.ctl.state();
         for key in 0..self.model.keys {
-            let color = match self.layout[key]
+            let face = match self.layout[key]
                 .as_deref()
                 .and_then(|id| state.controls.iter().find(|c| c.id == id))
             {
-                Some(c) => face_color(c.active, c.primary, c.disabled),
-                None => [0, 0, 0],
+                Some(c) => (face_color(c.active, c.primary, c.disabled), c.label.clone()),
+                None => ([0, 0, 0], String::new()),
             };
-            if self.shown.get(&key) != Some(&color) {
-                for p in image_packets(key as u8, &solid_jpeg(self.model.image, color)) {
+            if self.shown.get(&key) != Some(&face) {
+                for p in image_packets(key as u8, &face_jpeg(self.model.image, face.0, &face.1)) {
                     self.dev.write(&p)?;
                 }
-                self.shown.insert(key, color);
+                self.shown.insert(key, face);
             }
         }
         Ok(())

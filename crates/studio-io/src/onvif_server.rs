@@ -23,6 +23,9 @@ pub struct OnvifConfig {
     pub firmware: String,
     pub serial: String,
     pub rtsp_uri: String,
+    /// Also demand HTTP Digest sign-in (a 401 challenge, then the checked response) before
+    /// anything is answered, as cameras that protect the whole device service do.
+    pub http_digest: bool,
 }
 
 pub struct OnvifTestServer {
@@ -110,7 +113,7 @@ fn serve(
 ) -> std::io::Result<()> {
     let mut buf = vec![];
     let mut tmp = [0u8; 4096];
-    let body = loop {
+    let (body, head) = loop {
         let n = io.read(&mut tmp)?;
         if n == 0 {
             return Ok(());
@@ -127,10 +130,15 @@ fn serve(
                 })
                 .unwrap_or(0);
             if buf.len() >= h + 4 + len {
-                break text[h + 4..].to_owned();
+                break (text[h + 4..].to_owned(), text[..h].to_owned());
             }
         }
     };
+    if cfg.http_digest && !http_digest_ok(cfg, &head) {
+        let out = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"onvif\", nonce=\"abc123nonce\", qop=\"auth\", algorithm=MD5\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        io.write_all(out.as_bytes())?;
+        return io.flush();
+    }
     let reply = |xml: String, status: &str| {
         format!("HTTP/1.1 {status}\r\nContent-Type: application/soap+xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{xml}", xml.len())
     };
@@ -160,4 +168,50 @@ fn serve(
     };
     io.write_all(out.as_bytes())?;
     io.flush()
+}
+
+fn md5_hex(s: &str) -> String {
+    use md5::Digest;
+    md5::Md5::digest(s.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Check the `Authorization: Digest` header of a request against the configured login.
+fn http_digest_ok(cfg: &OnvifConfig, head: &str) -> bool {
+    let Some(line) = head
+        .lines()
+        .find(|l| l.to_ascii_lowercase().starts_with("authorization:"))
+    else {
+        return false;
+    };
+    let Some(rest) = line.split_once("Digest") else {
+        return false;
+    };
+    let field = |k: &str| -> Option<String> {
+        let at = rest.1.find(&format!("{k}="))?;
+        let v = &rest.1[at + k.len() + 1..];
+        Some(if let Some(q) = v.strip_prefix('"') {
+            q[..q.find('"')?].to_owned()
+        } else {
+            v[..v.find(',').unwrap_or(v.len())].trim().to_owned()
+        })
+    };
+    let (Some(user), Some(nonce), Some(uri), Some(resp), Some(nc), Some(cnonce)) = (
+        field("username"),
+        field("nonce"),
+        field("uri"),
+        field("response"),
+        field("nc"),
+        field("cnonce"),
+    ) else {
+        return false;
+    };
+    if user != cfg.user || nonce != "abc123nonce" {
+        return false;
+    }
+    let ha1 = md5_hex(&format!("{}:onvif:{}", cfg.user, cfg.pass));
+    let ha2 = md5_hex(&format!("POST:{uri}"));
+    resp == md5_hex(&format!("{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}"))
 }

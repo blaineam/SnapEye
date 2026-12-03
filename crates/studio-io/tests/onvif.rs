@@ -11,6 +11,7 @@ fn cfg(open: bool) -> OnvifConfig {
         model: "IPC-9000".into(),
         firmware: "V5.7.1 build 2024".into(),
         serial: "SN12345".into(),
+        http_digest: false,
         rtsp_uri: "rtsp://127.0.0.1:554/live".into(),
     }
 }
@@ -227,4 +228,18 @@ fn vendor_http_profiles_work_over_https_with_a_pin_and_credentials_come_from_the
     let look = studio_io::soap::credential_lookup(store);
     assert_eq!(look("camera/ip:10.0.0.5").as_deref(), Some("admin:hunter2"));
     assert_eq!(look("camera/other"), None);
+}
+
+#[test]
+fn a_camera_that_wants_http_digest_as_well_is_answered() {
+    let mut c = cfg(false);
+    c.http_digest = true;
+    let s = OnvifTestServer::start(c, None).unwrap();
+    let good = OnvifClient::new(&s.url("http"), Some(("admin", "hunter2-secret")), None);
+    let (info, _) = good.describe().unwrap();
+    assert_eq!(info.manufacturer, "Acme");
+    let bad = OnvifClient::new(&s.url("http"), Some(("admin", "wrong")), None);
+    assert!(matches!(bad.describe(), Err(OnvifError::Unauthorized)));
+    let none = OnvifClient::new(&s.url("http"), None, None);
+    assert!(matches!(none.describe(), Err(OnvifError::Unauthorized)));
 }

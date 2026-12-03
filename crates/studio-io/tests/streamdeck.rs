@@ -180,3 +180,51 @@ fn keys_run_the_show_and_faces_follow_it() {
     assert_eq!(fails.len(), 1);
     assert!(fails[0].contains("nonsense"));
 }
+
+#[test]
+fn labels_wrap_to_the_key_and_are_drawn_in_white() {
+    use studio_io::streamdeck::{face_jpeg, wrap_label};
+    assert_eq!(wrap_label("Cut", 9, 3), ["Cut"]);
+    assert_eq!(wrap_label("Preview wide", 9, 3), ["Preview", "wide"]);
+    assert_eq!(wrap_label("Extraordinarily", 9, 3), ["Extraordi", "narily"]);
+    assert_eq!(wrap_label("a b c d e f g h i j k l", 3, 2).len(), 2);
+    assert!(wrap_label("", 9, 3).is_empty());
+
+    let color = face_color(false, false, false);
+    let plain = image::load_from_memory(&face_jpeg(72, color, ""))
+        .unwrap()
+        .to_rgb8();
+    let text = image::load_from_memory(&face_jpeg(72, color, "CUT"))
+        .unwrap()
+        .to_rgb8();
+    assert_eq!(text.dimensions(), (72, 72));
+    let white = |i: &image::RgbImage| i.pixels().filter(|p| p.0.iter().all(|&c| c > 200)).count();
+    assert_eq!(white(&plain), 0);
+    assert!(white(&text) > 40, "the letters are drawn: {}", white(&text));
+    // the text sits in the middle band, not the corners
+    assert!(text.get_pixel(1, 1).0.iter().all(|&c| c < 120));
+    // different words give different faces
+    assert_ne!(face_jpeg(72, color, "CUT"), face_jpeg(72, color, "FADE"));
+}
+
+#[test]
+fn a_changed_label_redraws_the_key() {
+    let (ctl, _) = control_support::controller();
+    let fake = Arc::new(Mutex::new(FakeDeck::default()));
+    let mut deck = Deck::new(
+        Box::new(fake.clone()),
+        MODELS[0],
+        vec![Some("cut".to_owned())],
+        ctl,
+        80,
+    )
+    .unwrap();
+    deck.refresh().unwrap();
+    // faces now carry the control's label, so the key-0 upload differs from a plain face
+    let pages: Vec<Vec<u8>> = fake.lock().unwrap().writes.clone();
+    let plain = image_packets(0, &solid_jpeg(72, face_color(false, true, false)));
+    assert_ne!(
+        &pages[..plain.len().min(pages.len())],
+        &plain[..plain.len().min(pages.len())]
+    );
+}

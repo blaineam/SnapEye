@@ -17,6 +17,7 @@ pub mod flv;
 pub mod http;
 pub mod jpeg_tables;
 pub mod midi;
+pub mod mp4;
 pub mod ndi;
 pub mod onvif;
 #[doc(hidden)]

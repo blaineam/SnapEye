@@ -66,15 +66,116 @@ pub fn default_store() -> Box<dyn SecretStore> {
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        Box::new(NoStore)
+        // Linux: the desktop's Secret Service (GNOME Keyring, KWallet) through `secret-tool`
+        // when that is installed; otherwise the honest "cannot save" state.
+        match SecretToolStore::new("SnapEye Studio") {
+            Some(s) => Box::new(s),
+            None => Box::new(NoStore),
+        }
     }
 }
+
+#[cfg(unix)]
+pub use secret_tool::SecretToolStore;
 
 #[cfg(windows)]
 pub use win::WindowsStore;
 
 #[cfg(target_os = "macos")]
 pub use mac::KeychainStore;
+
+/// The freedesktop Secret Service through the `secret-tool` program (libsecret's command line;
+/// run as a separate program, never linked or bundled). The secret goes in on standard input and
+/// out on standard output, never on a command line.
+#[cfg(unix)]
+mod secret_tool {
+    use super::{SecretError, SecretStore};
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    pub struct SecretToolStore {
+        program: std::path::PathBuf,
+        service: String,
+    }
+
+    impl SecretToolStore {
+        /// `None` when `secret-tool` is not on the PATH.
+        pub fn new(service: &str) -> Option<Self> {
+            let path = std::env::var_os("PATH")?;
+            let program = std::env::split_paths(&path)
+                .map(|d| d.join("secret-tool"))
+                .find(|p| p.is_file())?;
+            Some(Self::with_program(program, service))
+        }
+
+        pub fn with_program(program: std::path::PathBuf, service: &str) -> Self {
+            Self {
+                program,
+                service: service.into(),
+            }
+        }
+
+        fn run(
+            &self,
+            args: &[&str],
+            account: &str,
+            stdin: Option<&str>,
+        ) -> Result<(bool, String, String), SecretError> {
+            let mut c = Command::new(&self.program);
+            c.args(args)
+                .args(["service", &self.service, "account", account])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            let mut child = c
+                .spawn()
+                .map_err(|e| SecretError::Store(format!("secret-tool: {e}")))?;
+            if let Some(mut si) = child.stdin.take() {
+                if let Some(t) = stdin {
+                    let _ = si.write_all(t.as_bytes());
+                }
+            }
+            let out = child
+                .wait_with_output()
+                .map_err(|e| SecretError::Store(format!("secret-tool: {e}")))?;
+            Ok((
+                out.status.success(),
+                String::from_utf8_lossy(&out.stdout).into_owned(),
+                String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+            ))
+        }
+    }
+
+    impl SecretStore for SecretToolStore {
+        fn set(&self, account: &str, secret: &str) -> Result<(), SecretError> {
+            let label = format!("{} ({account})", self.service);
+            let label_arg = format!("--label={label}");
+            let (ok, _, err) = self.run(&["store", &label_arg], account, Some(secret))?;
+            if ok {
+                Ok(())
+            } else {
+                Err(SecretError::Store(err))
+            }
+        }
+        fn get(&self, account: &str) -> Result<Option<String>, SecretError> {
+            let (ok, out, err) = self.run(&["lookup"], account, None)?;
+            match (ok, out.is_empty(), err.is_empty()) {
+                (true, false, _) => Ok(Some(out)),
+                (_, true, true) => Ok(None), // not found: no output, no complaint
+                (_, _, false) => Err(SecretError::Store(err)),
+                _ => Ok(None),
+            }
+        }
+        fn delete(&self, account: &str) -> Result<(), SecretError> {
+            let (ok, _, err) = self.run(&["clear"], account, None)?;
+            if ok || err.is_empty() {
+                Ok(())
+            } else {
+                Err(SecretError::Store(err))
+            }
+        }
+    }
+}
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -341,5 +442,69 @@ mod tests {
         s.delete(&acct).unwrap();
         assert_eq!(s.get(&acct).unwrap(), None);
         s.delete(&acct).unwrap(); // deleting twice is fine
+    }
+
+    /// The Secret Service store against a stand-in `secret-tool` (a shell script that keeps
+    /// secrets in files and behaves like the real one: secret on stdin for `store`, printed
+    /// without a newline by `lookup`, exit 1 and silence when absent, a complaint when the
+    /// service is unreachable). Runs everywhere with a POSIX shell.
+    #[cfg(unix)]
+    #[test]
+    fn secret_tool_store_round_trip_with_a_stand_in_program() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("snapeye-st-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let prog = dir.join("secret-tool");
+        std::fs::write(
+            &prog,
+            format!(
+                r#"#!/bin/sh
+d="{}"
+cmd="$1"; shift
+while [ "${{1#--}}" != "$1" ]; do shift; done
+[ "$1" = service ] && [ "$3" = account ] || exit 2
+f="$d/$4"
+[ -n "$BREAK" ] && {{ echo "Cannot autolaunch D-Bus without X11 \$DISPLAY" >&2; exit 1; }}
+case "$cmd" in
+ store) cat > "$f";;
+ lookup) [ -f "$f" ] || exit 1; printf '%s' "$(cat "$f")";;
+ clear) rm -f "$f";;
+esac
+"#,
+                dir.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&prog, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let s = SecretToolStore::with_program(prog, "SnapEye Studio Test");
+        assert_eq!(s.get("acct").unwrap(), None);
+        s.set("acct", "k-é-123 with spaces").unwrap();
+        assert_eq!(
+            s.get("acct").unwrap().as_deref(),
+            Some("k-é-123 with spaces")
+        );
+        s.set("acct", "replaced").unwrap();
+        assert_eq!(s.get("acct").unwrap().as_deref(), Some("replaced"));
+        s.delete("acct").unwrap();
+        assert_eq!(s.get("acct").unwrap(), None);
+        s.delete("acct").unwrap();
+        // the secret never appears on a command line: it is on stdin only
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The real thing: only when asked (the Linux CI job starts a keyring under dbus).
+    #[cfg(unix)]
+    #[test]
+    fn real_secret_service_round_trip_when_asked() {
+        if std::env::var_os("SNAPEYE_REAL_SECRET_SERVICE").is_none() {
+            return;
+        }
+        let s = SecretToolStore::new("SnapEye Studio Test").expect("secret-tool is installed");
+        let acct = format!("test-{}", std::process::id());
+        assert_eq!(s.get(&acct).unwrap(), None);
+        s.set(&acct, "k-é-123").unwrap();
+        assert_eq!(s.get(&acct).unwrap().as_deref(), Some("k-é-123"));
+        s.delete(&acct).unwrap();
+        assert_eq!(s.get(&acct).unwrap(), None);
     }
 }

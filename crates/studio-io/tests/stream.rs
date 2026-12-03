@@ -106,6 +106,13 @@ fn the_server_receives_h264_aac_at_the_right_size_rate_and_format() {
     }
     let st = s.stop();
     assert_eq!(st.state, StreamState::Stopped);
+    // the server reads on its own thread: give it the time to take in what was sent
+    wait_for("the server to read everything", || {
+        server
+            .sessions()
+            .first()
+            .is_some_and(|g| g.video.len() >= 90 && g.audio.len() >= 45)
+    });
     let got = &server.sessions()[0];
     assert_eq!(got.app, "live2");
     assert_eq!(got.key, "secret-key-123");

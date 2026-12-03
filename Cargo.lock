@@ -5724,6 +5724,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "bytes",
+ "font8x8",
  "futures",
  "getrandom 0.3.4",
  "hidapi",

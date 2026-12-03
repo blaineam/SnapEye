@@ -109,6 +109,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --locked -p studio-io --all-targets --features midi-hw,streamdeck-hw -- -D warnings
       - run: cargo test --locked -p studio-io --features midi-hw,streamdeck-hw --test hw_smoke
+      - name: Secret Service round trip (GNOME Keyring under a private D-Bus session)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools dbus-x11
+          dbus-run-session -- sh -c 'echo -n "" | gnome-keyring-daemon --unlock --components=secrets >/dev/null && SNAPEYE_REAL_SECRET_SERVICE=1 cargo test --locked -p studio-io --lib secrets::tests::real_secret_service_round_trip_when_asked -- --exact --nocapture'
 
   site:
     # The marketing site in docs/ is mirrored by another site, so it must keep
