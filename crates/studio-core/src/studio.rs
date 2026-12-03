@@ -1865,7 +1865,10 @@ impl Studio {
         let num = |k: &str| a.get(k).and_then(Value::as_u64);
         let flag = |k: &str| a.get(k).and_then(Value::as_bool);
         // A bare string is the id (`media_remove "intro"`).
-        let main = text("id").or(a.as_str()).filter(|i| !i.is_empty());
+        let main = text("id")
+            .or(text("clip"))
+            .or(a.as_str())
+            .filter(|i| !i.is_empty());
         match id {
             "media_import" => {
                 // media_import {path, id?, name?, duration_us, size_bytes?, has_audio?, width?,

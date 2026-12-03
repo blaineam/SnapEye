@@ -201,8 +201,8 @@ microseconds into the file; the state also carries milliseconds for the window.
   `hold`, `black`, `previous`, `next_cue` (also `next`) or `scene:<id>`. `media_clip_add {id, media,
   name?, loop?, start_at_us?, end_at_us?, volume?, audio?, on_end?, play_on_take?, scene?,
   scene_name?}` makes a second clip of a pool file (a range, a different rule set), with a scene
-  unless `scene: false`; `source_add` takes the same kind. `media_set {id, loop?, volume?,
-  playOnTake?, onEnd?}` changes the rules of a clip (a playing one keeps its place). A clip with
+  unless `scene: false`; `source_add` takes the same kind. `media_set {id|clip, loop?, volume?,
+  playOnTake?|play_on_take?, onEnd?|on_end?}` changes the rules of a clip (a playing one keeps its place). A clip with
   no known length (file not in the pool, no `end_at_us`) cannot play.
 - **Play on take.** Taking a scene that shows a clip (a visible layer or a layout slot) starts the
   clip from its start. The scene leaving the program stops it (after the fade, for a fade).

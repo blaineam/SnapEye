@@ -635,6 +635,20 @@ fn the_studio_window_flow_import_scene_set_toggle_cue_and_remove() {
     ] {
         assert!(!ok(&press(&mut s, 0, "media_set", bad.clone())), "{bad}");
     }
+    // the clip key works as the id does
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "media_set",
+        json!({"clip":"Walk-In","on_end":"hold","play_on_take":true})
+    )));
+    assert_eq!(item(&s, "clip", "Walk-In")["onEnd"], "hold");
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "media_set",
+        json!({"id":"Walk-In","onEnd":"scene:cam1","playOnTake":false})
+    )));
     // toggle by id, seek in milliseconds, progress in milliseconds
     assert!(ok(&press(
         &mut s,
