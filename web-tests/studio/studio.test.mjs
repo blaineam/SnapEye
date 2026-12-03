@@ -1048,16 +1048,55 @@ const tid = (page, id) => page.getByTestId(id);
   // no speech model: say so and refuse
   const p2 = await open("&follow=nomodel"); await tab(p2, "Autopilot");
   check(await tid(p2, "follow-nomodel").count() === 1, "without a speech model the page says to install one", "nomodel");
-  await p2.locator("[data-fslides]").fill("One line"); await tid(p2, "follow-load").click();
-  await p2.waitForFunction(() => window.studioTest.engine.state().follow.loaded);
-  await tid(p2, "follow-switch").click(); await tid(p2, "follow-refusal").waitFor();
-  check((await tid(p2, "follow-refusal").innerText()).includes("speech model"), "arming without a model is refused in words", "model refusal");
+  // installing: progress, then it can listen
+  await tid(p2, "follow-install").click();
+  await tid(p2, "follow-install-progress").waitFor();
+  check((await tid(p2, "follow-install-progress").textContent()).includes("Speech engine"), "installing shows what is downloading and a progress bar", "progress");
+  await advance(p2, 3500);
+  await p2.waitForFunction(() => window.studioTest.engine.state().follow.hasModel);
+  check(await tid(p2, "follow-nomodel").count() === 0, "after the install the notice is gone", "notice stayed");
   await p2.context().close();
+  const p3 = await open("&follow=nomodel"); await tab(p3, "Autopilot");
+  await p3.evaluate(() => window.studioTest.engine.press("follow_demo_install_fails"));
+  await tid(p3, "follow-install").click(); await advance(p3, 2000);
+  await tid(p3, "follow-install-error").waitFor();
+  check((await tid(p3, "follow-install-error").textContent()).includes("Nothing was installed") && (await tid(p3, "follow-install").textContent()) === "Try again", "a failed install says so in words and offers Try again", await tid(p3, "follow-install-error").textContent());
+  await p3.context().close();
+  const p2b = await open("&follow=nomodel"); await tab(p2b, "Autopilot");
+  await p2b.locator("[data-fslides]").fill("One line"); await tid(p2b, "follow-load").click();
+  await p2b.waitForFunction(() => window.studioTest.engine.state().follow.loaded);
+  await tid(p2b, "follow-switch").click(); await tid(p2b, "follow-refusal").waitFor();
+  check((await tid(p2b, "follow-refusal").innerText()).includes("speech model"), "arming without a model is refused in words", "model refusal");
+  await p2b.context().close();
   // the phone gets arm, undo and sensitivity but not the slide loader
   const ph = await open("&follow=1&remote=1", { viewport: { width: 390, height: 844 } });
   await tab(ph, "Autopilot");
   check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "the phone shows the switch and the slider, not the loader", "remote");
   await ph.context().close();
+}
+
+// ---- edit timeline shows the titles that were on air
+{
+  const page = await open();
+  await page.evaluate(() => window.studioTest.engine.press("record"));
+  await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Pastor Ana", role: "Speaker" } }));
+  await advance(page, 3000);
+  await page.evaluate(() => window.studioTest.engine.press("title_hide"));
+  await advance(page, 1000);
+  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Second" } }));
+  await advance(page, 1000);
+  await page.evaluate(() => window.studioTest.engine.press("record"));
+  await tab(page, "Edit");
+  const bars = page.locator('[data-testid="title-lane"] [data-title]');
+  check(await bars.count() === 2, "the edit timeline has a bar for each time a title was on air", `bars ${await bars.count()}`);
+  check((await bars.first().getAttribute("aria-label")).includes("Pastor Ana") && (await bars.first().getAttribute("aria-label")).includes("0:02 to 0:05"), "a title bar says what it showed and when", await bars.first().getAttribute("aria-label"));
+  const w = await bars.first().evaluate((e) => e.getBoundingClientRect().width), lane = await tid(page, "title-lane").evaluate((e) => e.getBoundingClientRect().width);
+  check(w > 0 && w < lane * 0.9, "the bar's length matches how long it was up", `${w} of ${lane}`);
+  await page.context().close();
+  const p2 = await open(); await tab(p2, "Edit");
+  check(await tid(p2, "title-lane").count() === 0, "no title lane when no title was shown", "lane");
+  await p2.context().close();
 }
 
 // ---- dark mode and reduced motion

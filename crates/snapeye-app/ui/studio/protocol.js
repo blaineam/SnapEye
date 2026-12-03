@@ -60,7 +60,7 @@ export function toSnapshot(sv, ctx = {}) {
     recording: { on: !!sv.live, startedAt: ctx.recStart ?? now, isos: [] },
     backup: { on: false, bytes: 0, path: "" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 1000, events: [], rendered: false, version: 1, exported: null },
+    edit: (() => { const e = items.find((i) => i.kind === "edit"); return { duration: 1000, events: [], titles: [], rendered: false, version: 1, exported: null, ...(e ?? {}) }; })(),
     captions,
     log: ctx.log ?? [], wizard: { done: true, picked: [], layout: "single" },
     notices: sv.status && /standby|cancel|resuming/i.test(sv.status) ? [{ id: ctx.noticeId ?? 1, text: sv.status, at: now }] : [],
@@ -75,7 +75,7 @@ export function toRequest(id, arg, snap) {
   switch (id) {
     case "set_preview": return press("preview:" + arg);
     case "take": case "cut": case "record": return press(id);
-    case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
+    case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });
     case "keys_set": case "keys_reset": return press(id, arg);
     case "cue_go": return press("go"); case "cue_back": return press("back");

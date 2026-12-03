@@ -140,7 +140,7 @@ export function createFakeEngine(opts = {}) {
     recording: { on: false, startedAt: 0, isos: [] },
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 40000, events: [], rendered: false, version: 1, exported: null },
+    edit: { duration: 40000, events: [], titles: [], rendered: false, version: 1, exported: null },
     captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
@@ -210,7 +210,7 @@ export function createFakeEngine(opts = {}) {
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
   let followSlides = [];
-  s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
+  s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -233,6 +233,7 @@ export function createFakeEngine(opts = {}) {
         c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
         c.cues = cueList();
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
+      if (s.follow?.install?.at != null && ["downloading", "verifying", "unpacking"].includes(s.follow.install.phase)) { const I = s.follow.install, el = now - I.at; I.done = Math.min(I.total, Math.round((el / 3000) * I.total)); I.item = el < 2000 ? "Speech engine (Vosk)" : "English speech model (small)"; if (I.fail && el >= 1500) { s.follow.install = { phase: "failed", item: "", done: 0, total: 0, error: "The download did not match its checksum. Nothing was installed." }; } else if (el >= 3000) { s.follow.install = { phase: "ready", item: "", done: 0, total: 0, error: "" }; s.follow.hasModel = true; } else if (el >= 2600) I.phase = "unpacking"; else if (el >= 2000) I.phase = "verifying"; }
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
       { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
         if (A.undo && now >= A.undo.until) A.undo = null;
@@ -266,6 +267,8 @@ export function createFakeEngine(opts = {}) {
           for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
           s.keys.bindings = out; break;
         }
+        case "follow_install": { const F = s.follow; if (F.hasModel) throw new Error("The speech engine is already installed"); if (["downloading", "verifying", "unpacking"].includes(F.install.phase)) throw new Error("Already installing"); F.install = { phase: "downloading", item: "Speech engine (Vosk)", done: 0, total: 50e6, error: "", at: now, fail: !!s.follow.failNext }; s.follow.failNext = false; break; }
+        case "follow_demo_install_fails": s.follow.failNext = true; break;
         case "follow_load": {
           const F = s.follow; if (!F) throw new Error("This engine has no autopilot"); const sl = arg?.slides ?? [];
           if (!sl.length) throw new Error("Give at least one slide");
@@ -340,8 +343,8 @@ export function createFakeEngine(opts = {}) {
         case "layer_remove": sceneOf(arg.scene).layers.splice(arg.index, 1); break;
         case "layer_order": { const L = sceneOf(arg.scene).layers; const j = arg.index + arg.by; if (j >= 0 && j < L.length) [L[arg.index], L[j]] = [L[j], L[arg.index]]; break; }
         case "scene_add": s.scenes.push({ id: "s" + (++seq), name: arg?.name || "New scene", layers: [] }); break;
-        case "title_show": s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; break;
-        case "title_hide": s.titlesOn = []; break;
+        case "title_show": { s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; s.edit.titles.push({ at, until: null, template: arg.template, values: { ...arg.values } }); } break; }
+        case "title_hide": { s.titlesOn = []; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; } break; }
         case "mixer_gain": ch(arg.id).gain = clamp(arg.db, -60, 12); break;
         case "mixer_mute": ch(arg.id).mute = arg.mute ?? !ch(arg.id).mute; break;
         case "plugin_bypass": { const p = ch(arg.id).chain.find((x) => x.id === arg.plugin); if (!p) throw new Error("no such plugin"); p.bypass = arg.bypass ?? !p.bypass; break; }
@@ -367,7 +370,7 @@ export function createFakeEngine(opts = {}) {
         case "standby_phrases": Object.assign(s.standby.phrases, arg.phrases || {}); if (arg.attention != null) s.standby.attention = arg.attention; if (arg.enabled != null) s.standby.enabled = arg.enabled; break;
         case "record": {
           if (s.recording.on) { s.recording.on = false; s.backup.on = false; s.edit.rendered = false; s.edit.version++; note("Recording saved: program, every camera, and the edit list"); }
-          else { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; }
+          else { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; }
           break;
         }
         case "stream_key": s.stream.keySet = !!arg; break;
@@ -375,7 +378,7 @@ export function createFakeEngine(opts = {}) {
         case "stream": {
           if (s.stream.live) { s.stream.live = false; note("Stream ended. The local recording keeps going."); break; }
           if (!s.stream.keySet) throw new Error("Add your stream key first");
-          if (!s.recording.on) { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; note("Recording started as the local backup"); }
+          if (!s.recording.on) { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; note("Recording started as the local backup"); }
           s.stream.live = true; s.stream.startedAt = now; break;
         }
         case "edit_move_cut": {

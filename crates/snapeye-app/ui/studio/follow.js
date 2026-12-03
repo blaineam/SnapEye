@@ -13,6 +13,15 @@ export function slidesFromText(text) {
     .map((lines, i) => ({ id: `s${i + 1}`, group: "", lines }));
 }
 
+function installCard(F) {
+  const I = F.install ?? { phase: "idle" }, busy = ["downloading", "verifying", "unpacking"].includes(I.phase);
+  const pctDone = I.total ? Math.min(100, Math.round((I.done / I.total) * 100)) : 0;
+  return `<div class="banner info" style="margin:0;display:block" data-testid="follow-nomodel"><div class="row"><span class="grow">No speech engine is installed, so it can't listen yet.${F.canInstall === false ? " There isn't an official one for this computer." : " It is a one-time download (about 50 MB) that is checked before it is used and kept on this computer."}</span>
+    ${F.canInstall !== false && !busy ? `<button class="btn small primary" data-finstall data-testid="follow-install">${I.phase === "failed" ? "Try again" : "Install speech engine"}</button>` : ""}</div>
+    ${busy ? `<div data-testid="follow-install-progress" role="status"><div class="small">${esc(I.phase === "verifying" ? "Checking the download" : I.phase === "unpacking" ? "Unpacking" : "Downloading")}: ${esc(I.item ?? "")}</div><div class="bar" role="progressbar" aria-valuenow="${pctDone}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctDone}%"></i></div></div>` : ""}
+    ${I.phase === "failed" ? `<div class="small" role="alert" data-testid="follow-install-error">${esc(I.error ?? "The install failed")}</div>` : ""}</div>`;
+}
+
 export const followView = {
   render(s, ctx) {
     const F = s.follow, sub = ctx.remote ? "run" : (ctx.ui.selection.fsub || "run");
@@ -24,7 +33,7 @@ export const followView = {
       <div class="pill ${armed ? "info" : ""}" data-testid="follow-status"><i></i>${STATE[F.state] ?? esc(F.state)}${F.state === "armed" && F.listening ? " · listening" : ""}</div>
       ${F.refusal ? `<div class="banner" style="margin:0" role="status" data-testid="follow-refusal"><span class="grow">${esc(F.refusal)}</span></div>` : ""}
       ${F.error ? `<div class="banner" style="margin:0" role="alert" data-testid="follow-error"><span class="grow">${esc(F.error)}</span></div>` : ""}
-      ${!F.hasModel ? `<div class="banner info" style="margin:0" data-testid="follow-nomodel"><span class="grow">No speech model is installed, so it can't listen yet. Install one first.</span></div>` : ""}
+      ${!F.hasModel ? installCard(F) : ""}
       <div class="ap-where" data-testid="follow-where"><div class="muted small">Where I think we are</div>
         <b data-testid="follow-pos">${F.loaded ? `Slide ${F.believed + 1} of ${F.total}` : "No slides loaded"}</b>
         ${F.loaded ? `<div class="small" data-testid="follow-line">“${esc(F.line)}”</div><div class="row"><div class="bar" style="flex:1" role="meter" aria-label="Confidence" aria-valuenow="${pct(F.confidence)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(F.confidence)}%"></i></div><b data-testid="follow-conf">${pct(F.confidence)}%</b></div>` : ""}
@@ -46,6 +55,7 @@ export const followView = {
     const send = ctx.send, F = s.follow;
     main.querySelectorAll("[data-fsub]").forEach((b) => b.addEventListener("click", () => { ctx.ui.selection.fsub = b.dataset.fsub; ctx.rerender(); }));
     main.querySelector("[data-farm]")?.addEventListener("click", () => send("follow_arm", F.state === "off"));
+    main.querySelector("[data-finstall]")?.addEventListener("click", () => send("follow_install"));
     main.querySelector("[data-fundo]")?.addEventListener("click", () => send("follow_undo"));
     main.querySelector("[data-fsens]")?.addEventListener("change", (e) => send("follow_sensitivity", +e.target.value));
     main.querySelectorAll("[data-fstep]").forEach((b) => b.addEventListener("click", () => send(b.dataset.fstep)));

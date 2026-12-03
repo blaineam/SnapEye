@@ -210,6 +210,65 @@ impl Surface for CompositeSurface {
     }
 }
 
+/// The shots and titles of the recording in progress (or the one that just ended), in
+/// milliseconds, for the editor's timeline. Cuts cannot be edited from the window yet.
+fn edit_item(e: &studio_core::edit::EditList) -> Value {
+    let ms = |t: Micros| t / 1000;
+    let end = e
+        .events
+        .iter()
+        .map(|x| x.at)
+        .chain(e.title_events.iter().map(|x| x.at))
+        .max()
+        .unwrap_or(0);
+    let events: Vec<Value> = e
+        .events
+        .iter()
+        .map(|x| {
+            serde_json::json!({
+                "at": ms(x.at), "scene": x.scene,
+                "origin": format!("{:?}", x.origin).to_lowercase(),
+                "transition": "cut",
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "kind": "edit", "id": "edit",
+        "duration": ms(end).max(1000), "events": events,
+        "titles": title_spans(e),
+    })
+}
+
+/// When each title was up: from the moment it was shown until it was hidden or replaced
+/// (`until` is null while it is still up).
+fn title_spans(e: &studio_core::edit::EditList) -> Vec<Value> {
+    type Span<'a> = (
+        Micros,
+        Option<Micros>,
+        &'a str,
+        &'a std::collections::BTreeMap<String, String>,
+    );
+    let mut spans: Vec<Span> = vec![];
+    for ev in &e.title_events {
+        for sp in spans.iter_mut().filter(|sp| sp.1.is_none()) {
+            if ev.template.is_empty() || sp.2 == ev.template {
+                sp.1 = Some(ev.at);
+            }
+        }
+        if ev.shown && !ev.template.is_empty() {
+            spans.push((ev.at, None, &ev.template, &ev.values));
+        }
+    }
+    spans
+        .into_iter()
+        .map(|(at, until, t, v)| {
+            serde_json::json!({
+                "at": at / 1000, "until": until.map(|u| u / 1000), "template": t, "values": v,
+            })
+        })
+        .collect()
+}
+
 /// A first project so Studio is usable the moment it opens: three scenes over test-colour
 /// sources. The setup page replaces them with the real cameras.
 pub fn starter_project() -> Project {
@@ -906,6 +965,9 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
+        if let Some(e) = g.studio().edit_list() {
+            s.items.push(edit_item(e));
+        }
         if !g.note.is_empty() {
             s.status = g.note.clone();
         }
@@ -1523,6 +1585,42 @@ mod tests {
             handle(&s, &json!({"op": "press", "id": "standby_heard"}))["ok"],
             false
         );
+    }
+
+    #[test]
+    fn the_editor_sees_shots_and_how_long_each_title_was_up() {
+        use studio_core::edit::{EditList, TitleEvent};
+        let ev = |at: u64, template: &str, shown: bool| TitleEvent {
+            at,
+            template: template.into(),
+            values: [("name".to_string(), "Ana".to_string())].into(),
+            shown,
+        };
+        let mut e = EditList::new(studio_core::time::Fps::F30);
+        e.record_title(ev(2_000_000, "lower", true));
+        e.record_title(ev(5_000_000, "lower", false));
+        e.record_title(ev(6_000_000, "lower", true));
+        e.record_title(ev(7_000_000, "big", true));
+        e.record_title(ev(8_000_000, "", false));
+        let item = edit_item(&e);
+        let t = item["titles"].as_array().unwrap();
+        assert_eq!(t.len(), 3);
+        assert_eq!(
+            (t[0]["at"].clone(), t[0]["until"].clone()),
+            (2000.into(), 5000.into())
+        );
+        assert_eq!(
+            (t[1]["at"].clone(), t[1]["until"].clone()),
+            (6000.into(), 8000.into())
+        );
+        assert_eq!(
+            t[2]["until"], 8000,
+            "hiding with no name takes every title down"
+        );
+        assert_eq!(t[0]["values"]["name"], "Ana");
+        let mut open = EditList::new(studio_core::time::Fps::F30);
+        open.record_title(ev(1_000_000, "lower", true));
+        assert!(edit_item(&open)["titles"][0]["until"].is_null(), "still up");
     }
 
     #[test]
