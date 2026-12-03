@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Screen recording on Wayland, the way a user gets it: headless Sway, PipeWire, xdg-desktop-portal
+# with the wlroots backend (which shares the screen without asking), then the real command-line tool.
+set -euo pipefail
+cargo build --locked -p snapeye-cli
+cli=$PWD/target/debug/snapeye-cli
+out=$(mktemp -d)
+export out
+export XDG_RUNTIME_DIR=$out/run
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland
+unset DISPLAY
+export HOME=$out/home XDG_CONFIG_HOME=$out/home/.config
+mkdir -p "$XDG_CONFIG_HOME/xdg-desktop-portal-wlr" "$XDG_CONFIG_HOME/xdg-desktop-portal"
+printf '[screencast]\nchooser_type=none\noutput_name=HEADLESS-1\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal-wlr/config"
+printf '[preferred]\ndefault=wlr\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal/sway-portals.conf"
+cat > "$out/sway.conf" <<CONF
+xwayland disable
+output HEADLESS-1 mode 1280x720
+output * bg #ff0000 solid_color
+CONF
+sway -c "$out/sway.conf" > "$out/sway.log" 2>&1 &
+for _ in $(seq 1 50); do [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break; sleep 0.2; done
+[ -S "$XDG_RUNTIME_DIR/wayland-1" ] || { cat "$out/sway.log"; exit 1; }
+export WAYLAND_DISPLAY=wayland-1
+
+# shellcheck source=scripts/ci/linux-sound.sh
+source scripts/ci/linux-sound.sh
+
+portal_bin=$(ls /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal 2>/dev/null | head -1)
+wlr_bin=$(ls /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr 2>/dev/null | head -1)
+"$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
+sleep 1
+"$portal_bin" -r > "$out/portal.log" 2>&1 &
+sleep 3
+
+"$cli" doctor | tee "$out/doctor.txt"
+grep -q "video *yes" "$out/doctor.txt" || { tail -30 "$out"/portal*.log; exit 1; }
+
+if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4"; then
+  tail -40 "$out"/portal*.log "$out/sway.log"; exit 1
+fi
+python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720
+ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -
+y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)
+echo "average luma of the recorded desktop: $y (red is about 80, black 16)"
+awk -v y="$y" 'BEGIN{exit !(y > 50)}'
+
+echo "== a region of it"
+"$cli" record --seconds 3 --fps 30 --audio none --region 100,100,400,300 -o "$out/wl-region.mp4"
+python3 -I scripts/ci/check_media.py "$out/wl-region.mp4" --size 400x300
+echo ok

@@ -134,3 +134,48 @@ jobs:
       - run: cargo clippy --locked -p snapeye-app --all-targets -- -D warnings
       - run: cargo test --locked -p snapeye-app
       - run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/ci/linux-app.sh
+
+  record-wayland:
+    # Recording through the ScreenCast portal and PipeWire, on headless Sway with the wlroots portal.
+    name: Recording on Wayland (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install Sway, the portals, GStreamer and PipeWire
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sway dbus dbus-x11 ffmpeg xdg-desktop-portal xdg-desktop-portal-wlr \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire \
+            pipewire pipewire-pulse wireplumber pulseaudio-utils
+      - run: dbus-run-session -- bash scripts/ci/linux-sway-record.sh
+
+  record-v4l2:
+    # A real V4L2 device through v4l2loopback. Best effort: the module may not load on a hosted runner.
+    name: Webcam over V4L2 (v4l2loopback)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install v4l2loopback and GStreamer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth ffmpeg linux-modules-extra-$(uname -r) v4l2loopback-dkms linux-headers-$(uname -r) \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
+      - run: bash scripts/ci/linux-v4l2.sh
