@@ -119,6 +119,35 @@ user has installed it themselves under its own terms, and say so plainly in the 
 its code or weights. Read its LICENSE before any change to this position. **Decided by the owner, 2026-12-02: hook only;
 no commercial licence will be sought.**
 
+## Self-tuning audio clean-up (owner idea, 2026-12-02)
+
+Our own adaptive audio processing, as check boxes: tick what you want on a microphone, a camera's
+sound, a music feed or the master, and it tunes itself live to the audio it is assigned to. No
+knobs required, a Learn button for a first pass, and the plugin route (VST3 chains, for example
+Sonible's commercial plug-ins that a church already owns) stays available beside it. These are our own
+algorithms built from published techniques; we do not copy any vendor's code or models.
+
+Per-feed check boxes (each has a visible "working" meter showing what it is doing, a bypass for A/B,
+and a strength control that defaults to a sensible value):
+- **Tone balance**: running-spectrum analysis against a target curve for the detected source type
+  (voice, instrument, music, room), with narrow cuts where a feed has resonances or masks another
+  voice, bounded and smoothed so it never "breathes".
+- **Level and dynamics**: loudness-aware leveller plus a self-adjusting compressor (threshold, ratio and
+  release follow the feed's level distribution and crest factor).
+- **Noise reduction**, **hum removal** (auto-detected mains and harmonics), **gate/expander** that follows
+  the noise floor, **de-ess**, **room/reverb reduction**, **feedback guard**.
+- **Voice or music detection** switches the profile; **auto-ducking** lowers music under speech; a
+  mic-to-mic **masking** pass keeps simultaneous speakers clear.
+- **Master**: loudness target (broadcast, web, podcast presets by LUFS), true-peak limiter, and a master
+  tone check; always last in the chain.
+
+Rules: real-time and allocation-free on the audio thread, latency reported and compensated with the
+other feeds, every change rate-limited, nothing runs on a feed that is silent, a freeze button holds
+the learned settings, and the same engine runs offline in the edit-list re-render so a mix sounds the
+same afterwards. Candidate building blocks to licence-check before use: RNNoise or nnnoiseless
+(BSD-3), DeepFilterNet (MIT/Apache-2.0), WebRTC audio processing (BSD-3: noise suppression, gain
+control, echo cancellation), the `ebur128` crate (MIT) for BS.1770 loudness and true peak.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
