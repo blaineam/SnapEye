@@ -44,6 +44,9 @@ pub struct Capabilities {
     /// Can register a global hotkey directly (false on Wayland without the
     /// GlobalShortcuts portal; the app then shows the compositor-binding hint).
     pub global_hotkeys: bool,
+    /// Can capture a VR headset's eyes (SteamVR support exists on this OS; whether
+    /// SteamVR is running right now is [`CaptureBackend::vr_status`]).
+    pub vr: bool,
     pub notes: Vec<String>,
 }
 
@@ -178,6 +181,11 @@ pub trait CaptureBackend: Send {
     /// Displays, left to right. Empty if the backend can't enumerate them.
     fn monitors(&self) -> Vec<MonitorInfo> {
         Vec::new()
+    }
+
+    /// Whether SteamVR is running with a headset that can be captured right now.
+    fn vr_status(&self) -> crate::vr::VrStatus {
+        crate::vr::VrStatus::Unavailable("VR capture is not available on this platform".into())
     }
 
     /// Capturable windows, top-most first.

@@ -80,6 +80,8 @@ pub enum CaptureTarget {
     Window { id: u64 },
     /// A user-drawn region of the virtual desktop.
     Region { rect: Rect },
+    /// What one eye of a VR headset sees, lens-corrected (SteamVR).
+    VrEye { eye: crate::vr::Eye },
 }
 
 #[cfg(test)]

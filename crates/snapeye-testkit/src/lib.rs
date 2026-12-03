@@ -2,3 +2,4 @@
 
 #[cfg(windows)]
 pub mod tone;
+pub mod vrpattern;

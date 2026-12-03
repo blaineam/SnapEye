@@ -10,6 +10,7 @@ pub mod keysyms;
 #[cfg(target_os = "linux")]
 mod linux;
 mod pngdec;
+pub mod openvr_abi;
 #[cfg(windows)]
 mod win;
 

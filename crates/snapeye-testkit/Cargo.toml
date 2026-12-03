@@ -11,8 +11,10 @@ publish.workspace = true
 name = "snapeye_testkit"
 path = "src/lib.rs"
 
-[target.'cfg(windows)'.dependencies]
+[dependencies]
 snapeye-core = { path = "../snapeye-core" }
+
+[target.'cfg(windows)'.dependencies]
 snapeye-platform = { path = "../snapeye-platform" }
 windows = { version = "0.101", features = [
     "Win32_Foundation",

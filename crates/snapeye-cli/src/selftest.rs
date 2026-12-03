@@ -409,7 +409,9 @@ mod tests {
                 CaptureTarget::Screen { monitor: Some(i) } => self.monitors[*i as usize].rect,
                 CaptureTarget::Screen { monitor: None } => bounds(&desktop),
                 CaptureTarget::Region { rect } => *rect,
-                CaptureTarget::Window { .. } => Rect::new(100, 100, 300, 200),
+                CaptureTarget::Window { .. } | CaptureTarget::VrEye { .. } => {
+                    Rect::new(100, 100, 300, 200)
+                }
             };
             let rect = if self.off_by_one {
                 Rect::new(rect.x, rect.y, rect.width - 1, rect.height)

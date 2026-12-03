@@ -16,6 +16,7 @@ pub mod replay;
 pub mod settings;
 pub mod target;
 pub mod trim;
+pub mod vr;
 
 pub use backend::{
     Capabilities, CaptureBackend, Frame, FullscreenApp, HdrHandling, MonitorInfo, PickMode,
