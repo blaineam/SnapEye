@@ -203,6 +203,18 @@ impl Engine {
         }
     }
 
+    pub fn editor_resize_request(&mut self, channel: &str, slot: usize) -> Option<(u32, u32)> {
+        self.input_chains
+            .get_mut(channel)?
+            .editor_resize_request(slot)
+    }
+
+    pub fn editor_resized(&mut self, channel: &str, slot: usize, width: u32, height: u32) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.editor_resized(slot, width, height);
+        }
+    }
+
     pub fn close_editor(&mut self, channel: &str, slot: usize) {
         if let Some(c) = self.input_chains.get_mut(channel) {
             c.close_editor(slot);

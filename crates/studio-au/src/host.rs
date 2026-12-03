@@ -3,6 +3,10 @@
 
 use std::ffi::{c_char, c_void, CStr};
 
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject};
+use objc2::{msg_send, MainThreadMarker};
+use objc2_foundation::NSRect;
 use studio_audio::plugin::{
     ParamInfo, PluginError, PluginFormat, PluginHost, PluginInfo, PluginInstance,
 };
@@ -191,6 +195,21 @@ extern "C" {
     fn CFDataGetLength(d: CFDataRef) -> isize;
 }
 
+#[link(name = "CoreAudioKit", kind = "framework")]
+extern "C" {}
+
+/// `AudioUnit`'s pointee, so Objective-C message type encodings match.
+#[repr(C)]
+struct OpaqueAudioUnit {
+    _p: [u8; 0],
+}
+// SAFETY: the encoding Apple's headers give `AudioComponentInstance`.
+unsafe impl objc2::encode::RefEncode for OpaqueAudioUnit {
+    const ENCODING_REF: objc2::encode::Encoding = objc2::encode::Encoding::Pointer(
+        &objc2::encode::Encoding::Struct("OpaqueAudioComponentInstance", &[]),
+    );
+}
+
 const UTF8: u32 = 0x0800_0100;
 const GLOBAL: u32 = 0;
 const INPUT: u32 = 1;
@@ -351,6 +370,7 @@ pub struct AuPlugin {
     feed: Box<Feed>,
     out: [Vec<f32>; 2],
     params: Vec<(u32, f32, f32, f32, String, bool)>,
+    editor: Option<Retained<AnyObject>>,
 }
 
 // SAFETY: the unit is only touched through `&mut self`; the engine moves a plugin between threads
@@ -387,6 +407,7 @@ impl AuPlugin {
                 feed: Box::new(Feed { input: vec![] }),
                 out: [vec![], vec![]],
                 params: vec![],
+                editor: None,
             };
             // mono if the unit takes it, else stereo (both sides carry the same signal)
             if p.configure(1, rate).is_err() {
@@ -650,6 +671,41 @@ impl PluginInstance for AuPlugin {
         let mut v = 0f32;
         let s = unsafe { AudioUnitGetParameter(self.unit, id, GLOBAL, 0, &mut v) };
         (s == 0 && max > min).then(|| ((v - min) / (max - min)) as f64)
+    }
+
+    /// The unit's own view if it has one, else Apple's generic parameter view, added to the
+    /// `NSView` `parent`. Main thread only.
+    fn open_editor(&mut self, parent: u64) -> Result<(u32, u32), PluginError> {
+        let fail = |m: &str| PluginError::Failed(m.to_string());
+        MainThreadMarker::new().ok_or_else(|| fail("editors open on the main thread"))?;
+        if parent == 0 {
+            return Err(fail("no window to put the editor in"));
+        }
+        self.close_editor();
+        let class = AnyClass::get(c"AUGenericView").ok_or_else(|| fail("no generic view here"))?;
+        // SAFETY: Objective-C calls on the main thread with objects that outlive them; the view
+        // is retained by `self.editor` until it is removed.
+        unsafe {
+            let alloc: *mut AnyObject = msg_send![class, alloc];
+            let view: *mut AnyObject =
+                msg_send![alloc, initWithAudioUnit: self.unit as *mut OpaqueAudioUnit];
+            let view = Retained::from_raw(view).ok_or_else(|| fail("the unit has no view"))?;
+            let parent = parent as usize as *mut AnyObject;
+            let _: () = msg_send![parent, addSubview: &*view];
+            let frame: NSRect = msg_send![&*view, frame];
+            let size = (frame.size.width as u32, frame.size.height as u32);
+            self.editor = Some(view);
+            Ok(size)
+        }
+    }
+
+    fn close_editor(&mut self) {
+        if let Some(v) = self.editor.take() {
+            // SAFETY: the view is alive (we hold it) and this is the main thread.
+            unsafe {
+                let _: () = msg_send![&*v, removeFromSuperview];
+            }
+        }
     }
 
     fn set_param(&mut self, id: u32, value: f64) -> Result<(), PluginError> {

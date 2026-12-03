@@ -111,3 +111,17 @@ fn the_editor_attaches_to_a_window_reports_its_size_and_detaches() {
     );
     assert!(p.open_editor(0).is_err(), "no window, no editor");
 }
+
+#[test]
+fn an_editor_that_asks_for_a_new_size_gets_it_through_the_frame() {
+    let mut p = load(&gain());
+    assert_eq!(p.open_editor(0x1234).unwrap(), (320, 200));
+    assert_eq!(p.take_resize_request(), None);
+    p.set_param(3, 1.0); // the test editor asks its frame for 480 x 300
+    assert_eq!(p.take_resize_request(), Some((480, 300)));
+    assert_eq!(p.take_resize_request(), None, "taken once");
+    p.editor_resized(480, 300);
+    assert_eq!(p.param(4), Some(480.0), "the editor was told its new width");
+    p.close_editor();
+    assert_eq!(p.take_resize_request(), None);
+}

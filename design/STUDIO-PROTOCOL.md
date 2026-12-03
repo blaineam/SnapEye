@@ -343,3 +343,31 @@ Premiere or DaVinci Resolve; that is a manual check recorded in `RELEASE-GATE.md
 small whisper.cpp model): audio in, `Hypothesis {text, confidence, at}` out. The engine is not
 part of these crates. `FakeRecogniser` replays a script so the whole chain (phrase matching,
 the cancel window, the switch to standby and back) is tested without a model.
+
+## Plug-in editors
+
+A plug-in's own window (a VST3 editor, an Audio Unit view) is shown by the app, in a native window
+or panel of its own. The audio engine and the plug-in host are built; the app only places the
+window. The contract, for the Studio window code (`studio-host`, `snapeye-app`):
+
+| Command | Arguments | Does |
+|---|---|---|
+| `plugin_editor_open` | `channel`, `slot` | makes the native parent (`studio_plugin_window::EditorWindow::create(title, 100, 100)`, or the app's own panel handle), calls `Engine::open_editor(channel, slot, handle)` (through the device `Control` while audio runs), resizes the parent to the returned size, shows it |
+| `plugin_editor_close` | `channel`, `slot` | `Engine::close_editor(channel, slot)`, then drops the window |
+
+Events from the engine side the app must pump on the UI thread:
+
+| Event | When | What the app does |
+|---|---|---|
+| `plugin_editor_size` `{channel, slot, width, height}` | `Engine::editor_resize_request(channel, slot)` returns `Some((w, h))` (a plug-in resizing its own editor; poll it with the UI tick, a few times a second) | `window.resize_client(w, h)`, then `Engine::editor_resized(channel, slot, w, h)` so the plug-in knows |
+| `plugin_editor_closed` `{channel, slot}` | the user closes the window | `plugin_editor_close` |
+
+Handles: `HWND` on Windows, an `NSView*` on macOS (all editor calls on the main thread), an X11
+window id on Linux (`X11EmbedWindowID`). Audio Units use the same calls: their view is Apple's
+generic one unless the unit supplies its own. Parameters and automation are the other half of the
+same panel: `Engine::parameters(channel, slot)`, `set_param`, `start_automation_recording`,
+`stop_automation_recording`, `play_automation`.
+
+Tested: the test plug-in's editor opens in a real window on Windows (HWND), Linux (X11 under
+Xvfb) and macOS (NSView), with the size, a painted child view and a plug-in-requested resize;
+Apple's AUDelay view opens on macOS with a size. Not tested: real third-party editors.

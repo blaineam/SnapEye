@@ -9,6 +9,15 @@ publish.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 studio-audio = { path = "../studio-audio" }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSGeometry"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+studio-plugin-window = { path = "../studio-plugin-window" }
+
+[[test]]
+name = "editor_mac"
+harness = false
 
 [lints]
 workspace = true

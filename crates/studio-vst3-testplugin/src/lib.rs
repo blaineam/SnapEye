@@ -65,7 +65,16 @@ struct Inner {
     pos: usize,
     /// Whether the editor view is attached to a window.
     editor_open: bool,
+    /// The host's frame and our view (as a raw pointer), for asking the host to resize.
+    frame: Option<FramePtr>,
+    view_ptr: usize,
+    /// Width the host last told the view it has.
+    last_width: i32,
 }
+
+struct FramePtr(vst3::ComPtr<IPlugFrame>);
+// SAFETY: the host's frame is only called from the thread that asks for the resize.
+unsafe impl Send for FramePtr {}
 
 struct TestProcessor {
     inner: Arc<Mutex<Inner>>,
@@ -89,6 +98,9 @@ impl TestProcessor {
                 lines: vec![],
                 pos: 0,
                 editor_open: false,
+                frame: None,
+                view_ptr: 0,
+                last_width: 0,
             })),
         }
     }
@@ -102,6 +114,10 @@ const PARAM_GAIN: u32 = 0;
 const PARAM_EDITOR: u32 = 1;
 /// Read-only: how many times the editor's window has painted (Windows; always 0 elsewhere).
 const PARAM_PAINTS: u32 = 2;
+/// Writable: set to 1 and the editor asks its host frame for a 480 by 300 view; 0 asks for 320 by 200.
+const PARAM_RESIZE: u32 = 3;
+/// Read-only: the width the host last gave the view through `onSize`.
+const PARAM_WIDTH: u32 = 4;
 
 #[cfg(windows)]
 mod gui {
@@ -174,6 +190,101 @@ mod gui {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod gui_mac {
+    use std::ffi::c_void;
+
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send, MainThreadMarker};
+    use objc2_app_kit::NSView;
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+    /// `CGColorRef`'s pointee, so the message's type encoding matches.
+    #[repr(C)]
+    pub struct CGColor {
+        _p: [u8; 0],
+    }
+    // SAFETY: the same encoding Core Graphics' own bindings use.
+    unsafe impl objc2::encode::RefEncode for CGColor {
+        const ENCODING_REF: objc2::encode::Encoding =
+            objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("CGColor", &[]));
+    }
+
+    /// A red subview of the host's `NSView` (a layer with a background colour).
+    pub unsafe fn create_child(parent: *mut c_void, w: f64, h: f64) -> isize {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return 0;
+        };
+        let parent = &*(parent as *const NSView);
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(w, h));
+        let view: Retained<NSView> = NSView::initWithFrame(mtm.alloc::<NSView>(), frame);
+        view.setWantsLayer(true);
+        let layer: *mut AnyObject = msg_send![&*view, layer];
+        let red: *mut AnyObject = msg_send![class!(NSColor), redColor];
+        let cg: *const CGColor = msg_send![red, CGColor];
+        let _: () = msg_send![layer, setBackgroundColor: cg];
+        parent.addSubview(&view);
+        Retained::into_raw(view) as isize
+    }
+
+    pub unsafe fn destroy(v: isize) {
+        if v != 0 {
+            let view: Retained<NSView> = Retained::from_raw(v as *mut NSView).unwrap();
+            view.removeFromSuperview();
+        }
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+mod gui_x11 {
+    use std::sync::{Mutex, OnceLock};
+
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt, CreateWindowAux, WindowClass};
+    use x11rb::rust_connection::RustConnection;
+    use x11rb::COPY_DEPTH_FROM_PARENT;
+
+    static CONN: OnceLock<Mutex<Option<RustConnection>>> = OnceLock::new();
+
+    /// A red child window of the X window `parent` (painted by the server from its background).
+    pub fn create_child(parent: u32, w: u16, h: u16) -> u32 {
+        let Ok((conn, _)) = x11rb::connect(None) else {
+            return 0;
+        };
+        let Ok(id) = conn.generate_id() else { return 0 };
+        let ok = conn
+            .create_window(
+                COPY_DEPTH_FROM_PARENT,
+                id,
+                parent,
+                0,
+                0,
+                w,
+                h,
+                0,
+                WindowClass::INPUT_OUTPUT,
+                0,
+                &CreateWindowAux::new().background_pixel(0x00FF_0000),
+            )
+            .is_ok()
+            && conn.map_window(id).is_ok()
+            && conn.flush().is_ok();
+        if !ok {
+            return 0;
+        }
+        *CONN.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(conn);
+        id
+    }
+
+    pub fn destroy(id: u32) {
+        if let Some(Some(c)) = CONN.get().map(|m| m.lock().unwrap().take()) {
+            let _ = c.destroy_window(id);
+            let _ = c.flush();
+        }
+    }
+}
+
 #[cfg(windows)]
 fn paints() -> f64 {
     gui::PAINTS.load(std::sync::atomic::Ordering::SeqCst) as f64
@@ -187,7 +298,6 @@ fn paints() -> f64 {
 struct TestView {
     inner: Arc<Mutex<Inner>>,
     /// The editor's child window, where there is one.
-    #[cfg_attr(not(windows), allow(dead_code))]
     child: Mutex<isize>,
 }
 
@@ -219,13 +329,29 @@ impl IPlugViewTrait for TestView {
         {
             *self.child.lock().unwrap() = gui::create_child(parent, 320, 200);
         }
+        #[cfg(target_os = "macos")]
+        {
+            *self.child.lock().unwrap() = gui_mac::create_child(parent, 320.0, 200.0);
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            *self.child.lock().unwrap() =
+                gui_x11::create_child(parent as usize as u32, 320, 200) as isize;
+        }
         self.inner.lock().unwrap().editor_open = true;
         kResultOk
     }
     unsafe fn removed(&self) -> tresult {
         #[cfg(windows)]
         gui::destroy(std::mem::take(&mut *self.child.lock().unwrap()));
-        self.inner.lock().unwrap().editor_open = false;
+        #[cfg(target_os = "macos")]
+        gui_mac::destroy(std::mem::take(&mut *self.child.lock().unwrap()));
+        #[cfg(all(unix, not(target_os = "macos")))]
+        gui_x11::destroy(std::mem::take(&mut *self.child.lock().unwrap()) as u32);
+        let mut i = self.inner.lock().unwrap();
+        i.editor_open = false;
+        i.frame = None;
+        i.view_ptr = 0;
         kResultOk
     }
     unsafe fn onWheel(&self, _d: f32) -> tresult {
@@ -246,13 +372,17 @@ impl IPlugViewTrait for TestView {
         };
         kResultOk
     }
-    unsafe fn onSize(&self, _r: *mut ViewRect) -> tresult {
+    unsafe fn onSize(&self, r: *mut ViewRect) -> tresult {
+        let r = &*r;
+        self.inner.lock().unwrap().last_width = r.right - r.left;
         kResultOk
     }
     unsafe fn onFocus(&self, _s: TBool) -> tresult {
         kResultOk
     }
-    unsafe fn setFrame(&self, _f: *mut IPlugFrame) -> tresult {
+    unsafe fn setFrame(&self, f: *mut IPlugFrame) -> tresult {
+        let mut i = self.inner.lock().unwrap();
+        i.frame = vst3::ComRef::from_raw(f).map(|r| FramePtr(r.to_com_ptr()));
         kResultOk
     }
     unsafe fn canResize(&self) -> tresult {
@@ -275,7 +405,7 @@ impl IEditControllerTrait for TestProcessor {
     }
     unsafe fn getParameterCount(&self) -> i32 {
         if self.inner.lock().unwrap().kind == Kind::Gain {
-            3
+            5
         } else {
             0
         }
@@ -316,6 +446,28 @@ impl IEditControllerTrait for TestProcessor {
                 info.flags = ParameterInfo_::ParameterFlags_::kIsReadOnly as i32;
                 kResultOk
             }
+            3 => {
+                info.id = PARAM_RESIZE;
+                copy_wstring("Resize", &mut info.title);
+                copy_wstring("Resize", &mut info.shortTitle);
+                copy_wstring("", &mut info.units);
+                info.stepCount = 1;
+                info.defaultNormalizedValue = 0.0;
+                info.unitId = 0;
+                info.flags = 0;
+                kResultOk
+            }
+            4 => {
+                info.id = PARAM_WIDTH;
+                copy_wstring("Width", &mut info.title);
+                copy_wstring("Width", &mut info.shortTitle);
+                copy_wstring("", &mut info.units);
+                info.stepCount = 0;
+                info.defaultNormalizedValue = 0.0;
+                info.unitId = 0;
+                info.flags = ParameterInfo_::ParameterFlags_::kIsReadOnly as i32;
+                kResultOk
+            }
             _ => kInvalidArgument,
         }
     }
@@ -338,11 +490,30 @@ impl IEditControllerTrait for TestProcessor {
             PARAM_GAIN => i.a as f64 / 2.0,
             PARAM_EDITOR => i.editor_open as u8 as f64,
             PARAM_PAINTS => paints(),
+            PARAM_WIDTH => i.last_width as f64,
             _ => 0.0,
         }
     }
     unsafe fn setParamNormalized(&self, id: u32, v: f64) -> tresult {
-        if id == PARAM_GAIN {
+        if id == PARAM_RESIZE {
+            // the editor asks its host for a new size, as a plug-in does when the user
+            // changes something in its own window
+            let (frame, view) = {
+                let i = self.inner.lock().unwrap();
+                (i.frame.as_ref().map(|f| f.0.as_ptr()), i.view_ptr)
+            };
+            if let (Some(f), true) = (frame, view != 0) {
+                let (w, h) = if v >= 0.5 { (480, 300) } else { (320, 200) };
+                let mut r = ViewRect {
+                    left: 0,
+                    top: 0,
+                    right: w,
+                    bottom: h,
+                };
+                ((*(*f).vtbl).resizeView)(f, view as *mut IPlugView, &mut r);
+            }
+            kResultOk
+        } else if id == PARAM_GAIN {
             self.inner.lock().unwrap().a = (v * 2.0) as f32;
             kResultOk
         } else {
@@ -359,12 +530,14 @@ impl IEditControllerTrait for TestProcessor {
         {
             return std::ptr::null_mut();
         }
-        ComWrapper::new(TestView {
+        let view = ComWrapper::new(TestView {
             inner: self.inner.clone(),
             child: Mutex::new(0),
         })
         .to_com_ptr::<IPlugView>()
-        .map_or(std::ptr::null_mut(), |p| p.into_raw())
+        .map_or(std::ptr::null_mut(), |p| p.into_raw());
+        self.inner.lock().unwrap().view_ptr = view as usize;
+        view
     }
 }
 

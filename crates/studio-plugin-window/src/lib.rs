@@ -9,3 +9,13 @@
 mod win;
 #[cfg(windows)]
 pub use win::EditorWindow;
+
+#[cfg(all(unix, not(target_os = "macos")))]
+mod x11;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub use x11::EditorWindow;
+
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+pub use mac::EditorWindow;

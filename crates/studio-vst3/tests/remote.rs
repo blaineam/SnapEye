@@ -270,3 +270,19 @@ fn the_editor_opens_through_the_worker_process() {
     assert_eq!(c.param(0, 1), Some(0.0));
     assert!(c.open_editor(1, 0x4242).is_err());
 }
+
+#[test]
+fn a_resize_request_crosses_the_worker_process_boundary() {
+    let mut h = host("resize");
+    h.scan();
+    let spec = ChainSpec {
+        slots: vec![slot(&gain(), 1.0, 0, false)],
+    };
+    let mut c = Chain::build(&spec, &mut h, 48_000);
+    assert_eq!(c.open_editor(0, 0x4242).unwrap(), (320, 200));
+    c.set_param(0, 3, 1.0);
+    assert_eq!(c.editor_resize_request(0), Some((480, 300)));
+    c.editor_resized(0, 480, 300);
+    assert_eq!(c.param(0, 4), Some(480.0));
+    c.close_editor(0);
+}

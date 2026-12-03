@@ -14,6 +14,8 @@ pub const SET_PARAM: u8 = b'M';
 pub const GET_PARAM: u8 = b'N';
 pub const OPEN_EDITOR: u8 = b'O';
 pub const CLOSE_EDITOR: u8 = b'C';
+pub const POLL_RESIZE: u8 = b'Z';
+pub const EDITOR_SIZE: u8 = b'z';
 /// Worker to engine.
 pub const READY: u8 = b'R';
 pub const OK: u8 = b'K';

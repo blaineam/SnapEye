@@ -67,3 +67,35 @@ impl IParameterChangesTrait for Changes {
         std::ptr::null_mut()
     }
 }
+
+/// The host's `IPlugFrame`: a plug-in editor asks for a new size through it, and the host picks the
+/// request up with [`take_request`](FrameState::take) and resizes its window.
+#[derive(Default, Clone)]
+pub struct FrameState(pub std::sync::Arc<std::sync::Mutex<Option<(u32, u32)>>>);
+
+impl FrameState {
+    pub fn take(&self) -> Option<(u32, u32)> {
+        self.0.lock().ok()?.take()
+    }
+}
+
+pub struct Frame {
+    pub state: FrameState,
+}
+
+impl Class for Frame {
+    type Interfaces = (IPlugFrame,);
+}
+
+impl IPlugFrameTrait for Frame {
+    unsafe fn resizeView(&self, _view: *mut IPlugView, size: *mut ViewRect) -> tresult {
+        let r = &*size;
+        if let Ok(mut g) = self.state.0.lock() {
+            *g = Some((
+                (r.right - r.left).max(0) as u32,
+                (r.bottom - r.top).max(0) as u32,
+            ));
+        }
+        kResultOk
+    }
+}

@@ -93,6 +93,13 @@ pub trait PluginInstance: Send {
         Err(PluginError::Failed("this plugin has no editor".into()))
     }
     fn close_editor(&mut self) {}
+    /// A size the open editor asked for (a plug-in resizing its own window); the host resizes
+    /// the window and answers with [`PluginInstance::editor_resized`].
+    fn editor_resize_request(&mut self) -> Option<(u32, u32)> {
+        None
+    }
+    /// The size the editor's window now has.
+    fn editor_resized(&mut self, _width: u32, _height: u32) {}
 }
 
 /// One automatable parameter of a plugin.
@@ -326,6 +333,20 @@ impl Chain {
         match self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
             Some(p) => p.open_editor(parent),
             None => Err(PluginError::Failed("no plugin in that slot".into())),
+        }
+    }
+
+    pub fn editor_resize_request(&mut self, slot: usize) -> Option<(u32, u32)> {
+        self.slots
+            .get_mut(slot)?
+            .inst
+            .as_mut()?
+            .editor_resize_request()
+    }
+
+    pub fn editor_resized(&mut self, slot: usize, width: u32, height: u32) {
+        if let Some(p) = self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
+            p.editor_resized(width, height);
         }
     }
 

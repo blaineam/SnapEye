@@ -5,7 +5,7 @@ use std::sync::Arc;
 use vst3::{ComPtr, ComWrapper, Steinberg::Vst::*, Steinberg::*};
 
 use crate::module::{HostError, Module};
-use crate::params::Changes;
+use crate::params::{Changes, Frame, FrameState};
 use crate::stream::MemStream;
 
 pub struct Instance {
@@ -22,6 +22,7 @@ pub struct Instance {
     /// Parameter moves to hand to the plugin with the next block.
     pending: Vec<(u32, f64)>,
     view: Option<ComPtr<IPlugView>>,
+    frame: Option<(ComWrapper<Frame>, FrameState)>,
     // Keeps the library loaded for as long as the plugin lives (fields drop in order, so this
     // is declared last).
     _module: Arc<Module>,
@@ -125,6 +126,7 @@ impl Instance {
                 own_controller,
                 pending: vec![],
                 view: None,
+                frame: None,
                 component,
                 processor,
                 channels,
@@ -268,7 +270,15 @@ impl Instance {
                 return Err(fail("the editor would not attach to the window"));
             }
             let mut r: ViewRect = std::mem::zeroed();
+            let state = FrameState::default();
+            let frame = ComWrapper::new(Frame {
+                state: state.clone(),
+            });
+            if let Some(f) = frame.to_com_ptr::<IPlugFrame>() {
+                view.setFrame(f.as_ptr());
+            }
             view.getSize(&mut r);
+            self.frame = Some((frame, state));
             self.view = Some(view);
             Ok((
                 (r.right - r.left).max(0) as u32,
@@ -279,7 +289,30 @@ impl Instance {
 
     pub fn close_editor(&mut self) {
         if let Some(v) = self.view.take() {
-            unsafe { v.removed() };
+            unsafe {
+                v.removed();
+                v.setFrame(std::ptr::null_mut());
+            }
+        }
+        self.frame = None;
+    }
+
+    /// A size the editor asked for through its frame since the last call, in pixels. The host
+    /// resizes its window to it, then calls [`editor_resized`](Self::editor_resized).
+    pub fn take_resize_request(&self) -> Option<(u32, u32)> {
+        self.frame.as_ref().and_then(|(_, s)| s.take())
+    }
+
+    /// Tell the editor the size its window now has.
+    pub fn editor_resized(&self, width: u32, height: u32) {
+        if let Some(v) = &self.view {
+            let mut r = ViewRect {
+                left: 0,
+                top: 0,
+                right: width as i32,
+                bottom: height as i32,
+            };
+            unsafe { v.onSize(&mut r) };
         }
     }
 

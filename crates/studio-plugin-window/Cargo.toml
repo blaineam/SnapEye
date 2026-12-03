@@ -19,5 +19,23 @@ windows = { version = "0.101", features = [
 studio-vst3 = { path = "../studio-vst3" }
 studio-audio = { path = "../studio-audio" }
 
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+x11rb = "0.13"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
+studio-vst3 = { path = "../studio-vst3" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSWindow", "NSView", "NSResponder", "NSGraphics"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSDate", "NSRunLoop", "NSGeometry", "NSArray"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+studio-vst3 = { path = "../studio-vst3" }
+
+[[test]]
+name = "editor_mac"
+harness = false
+
 [lints]
 workspace = true

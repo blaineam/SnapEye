@@ -152,6 +152,22 @@ fn run(a: &[String]) -> i32 {
                     }
                 }
             }
+            POLL_RESIZE => match inst.take_resize_request() {
+                Some((w, h)) => {
+                    let mut b = w.to_le_bytes().to_vec();
+                    b.extend(h.to_le_bytes());
+                    let _ = send(&mut out, DATA, &b);
+                }
+                None => {
+                    let _ = send(&mut out, OK, &[]);
+                }
+            },
+            EDITOR_SIZE if payload.len() >= 8 => {
+                let w = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+                let h = u32::from_le_bytes(payload[4..8].try_into().unwrap());
+                inst.editor_resized(w, h);
+                let _ = send(&mut out, OK, &[]);
+            }
             CLOSE_EDITOR => {
                 inst.close_editor();
                 let _ = send(&mut out, OK, &[]);

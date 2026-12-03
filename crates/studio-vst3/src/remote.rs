@@ -233,6 +233,22 @@ impl PluginInstance for RemotePlugin {
         }
     }
 
+    fn editor_resize_request(&mut self) -> Option<(u32, u32)> {
+        match self.ask(POLL_RESIZE, &[], Duration::from_secs(5)) {
+            Ok((DATA, b)) if b.len() >= 8 => Some((
+                u32::from_le_bytes(b[0..4].try_into().unwrap()),
+                u32::from_le_bytes(b[4..8].try_into().unwrap()),
+            )),
+            _ => None,
+        }
+    }
+
+    fn editor_resized(&mut self, width: u32, height: u32) {
+        let mut m = width.to_le_bytes().to_vec();
+        m.extend(height.to_le_bytes());
+        let _ = self.ask(EDITOR_SIZE, &m, Duration::from_secs(5));
+    }
+
     fn close_editor(&mut self) {
         let _ = self.ask(CLOSE_EDITOR, &[], Duration::from_secs(5));
     }

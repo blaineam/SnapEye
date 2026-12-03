@@ -42,6 +42,17 @@ fn the_editor_is_sized_painted_and_repainted_in_a_real_window() {
         p.param(PAINTS).unwrap() > first,
         "and painted again on request"
     );
+    // the plug-in asks for a bigger editor: the window follows, and the plug-in is told
+    p.set_param(3, 1.0);
+    let (rw, rh) = p
+        .take_resize_request()
+        .expect("the editor asked for a size");
+    assert_eq!((rw, rh), (480, 300));
+    w.resize_client(rw, rh);
+    p.editor_resized(rw, rh);
+    w.pump(Duration::from_millis(100));
+    assert_eq!(w.client_size(), (480, 300));
+    assert_eq!(p.param(4), Some(480.0));
     p.close_editor();
     w.pump(Duration::from_millis(50));
     assert_eq!(w.child_size(), None, "the view is gone");
