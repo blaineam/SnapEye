@@ -109,7 +109,8 @@ pub fn resize_plane(src: &[f32], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<f32>
 /// The network input: NCHW floats, the picture resized to `(dw, dh)` and normalised to -1..1
 /// (`(v / 255 - 0.5) / 0.5`, MODNet's convention).
 pub fn prepare_input(f: &Frame, dw: u32, dh: u32) -> Vec<f32> {
-    let mut planes = vec![Vec::with_capacity(f.width as usize * f.height as usize); 3];
+    let n = f.width as usize * f.height as usize;
+    let mut planes: Vec<Vec<f32>> = (0..3).map(|_| Vec::with_capacity(n)).collect();
     for p in f.rgba.as_chunks::<4>().0 {
         for (c, plane) in planes.iter_mut().enumerate() {
             plane.push(f32::from(p[c]) / 255.0);
