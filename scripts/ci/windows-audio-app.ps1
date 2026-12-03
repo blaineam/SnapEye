@@ -12,8 +12,8 @@ $toneA = Join-Path $Dir 'tone-a.exe'; $toneB = Join-Path $Dir 'tone-b.exe'
 Copy-Item $tone $toneA -Force; Copy-Item $tone $toneB -Force
 
 function Start-Tones() {
-    $a = Start-Process $toneA -ArgumentList '440', '30' -PassThru -NoNewWindow
-    $b = Start-Process $toneB -ArgumentList '880', '30' -PassThru -NoNewWindow
+    $a = Start-Process $toneA -ArgumentList '440', '90' -PassThru -NoNewWindow
+    $b = Start-Process $toneB -ArgumentList '880', '90' -PassThru -NoNewWindow
     Start-Sleep -Seconds 2
     return @($a, $b)
 }

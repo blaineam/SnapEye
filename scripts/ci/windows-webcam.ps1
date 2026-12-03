@@ -50,13 +50,13 @@ Rec 'region' @('--region', '100,100,1280,720', '--audio', 'none', '--webcam', 't
 Rec 'with-audio' @('--display', '0', '--audio', 'system', '--webcam', 'test', '--webcam-file') ($full + @('--audio-streams', '1', '--overlay', '1498,826,384,216')) $cam
 
 # The real Media Foundation reading path, without a camera: a video file is read through the same
-# source-reader code a webcam uses (size choice, conversion to RGB, stride, timing). First make a
-# 6 second clip of the test pattern, then use it as the camera and check the overlay as above.
-$clip = (Resolve-Path $OutDir).Path + '\clip-webcam.mp4'
-& $snapeye record --display 0 --audio none --fps 30 --no-cursor --seconds 6 --size 1920x1080 --webcam test --webcam-file -o "$OutDir/clip.mp4" 2>&1 | Out-Null
-Check (Test-Path $clip) 'a clip of the test pattern was made to stand in for a camera' 'could not make the stand-in clip'
+# source-reader code a webcam uses (size choice, conversion to RGB, stride, timing). The camera's own
+# file from the first recording above (the test pattern, 4 seconds) is the stand-in camera, and the
+# overlay is checked as above.
+$clip = (Resolve-Path "$OutDir/bottom-right-webcam.mp4" -ErrorAction SilentlyContinue).Path
+Check ($null -ne $clip) 'the first recording left a camera clip to stand in for a camera' 'there is no camera clip to read'
 if (Test-Path $clip) {
-    $script:CamLabel = 'file clip-webcam.mp4'
+    $script:CamLabel = 'file bottom-right-webcam.mp4'
     Rec 'file-camera' @('--display', '0', '--audio', 'none', '--webcam', "file:$clip", '--webcam-file') ($full + @('--overlay', '1498,826,384,216')) $cam
     $script:CamLabel = 'test pattern'
     $bad = (& $snapeye record --display 0 --seconds 2 --audio none --webcam "file:$OutDir/missing.mp4" -o "$OutDir/nofile.mp4" 2>&1 | Out-String).Trim()
