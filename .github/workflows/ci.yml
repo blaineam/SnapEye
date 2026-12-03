@@ -45,6 +45,20 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
           echo "STUDIO_REQUIRE_FFPROBE=1" >> "$GITHUB_ENV"
+      # The host's recording test reads the files back with ffmpeg and ffprobe.
+      - name: ffmpeg (macOS, Linux arm, Windows) for the host's recording test
+        if: matrix.os != 'ubuntu-latest'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) brew install ffmpeg ;;
+            Linux) sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
+      - name: The host's recording test needs ffmpeg here too (Linux x86)
+        if: matrix.os == 'ubuntu-latest'
+        run: echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --locked -p studio-core -p studio-auto -p studio-audio -p studio-color # Studio's engine, on every OS, whatever else fails

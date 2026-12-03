@@ -2233,6 +2233,11 @@ mod tests {
                 .is_ok()
         };
         if !tools("ffmpeg") || !tools("ffprobe") {
+            // CI installs them and says so; anywhere else this is a quiet skip.
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_FFMPEG").is_none(),
+                "ffmpeg and ffprobe are required here (STUDIO_REQUIRE_FFMPEG is set) but missing"
+            );
             eprintln!("skipped: needs ffmpeg and ffprobe to read the files back");
             return;
         }
@@ -2314,23 +2319,36 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             return;
         };
-        // The goal is audio and video ending within 40 ms and covering the time between the
-        // presses. Measured on Mac with the GStreamer writer the two disagree by 0.2 s to several
-        // seconds from run to run (e.g. audio 3.43 s against video 0.87 s for a 2 s recording), so
-        // by default this checks only that there is sound of a sensible length, and prints the
-        // skew. STUDIO_STRICT_AV=1 holds it to the goal for the people who own the writers.
-        eprintln!("A/V skew: audio {a} s, video {v} s, ran {wall} s");
-        if std::env::var_os("STUDIO_STRICT_AV").is_some() {
-            assert!(
-                (a - v).abs() < 0.04,
-                "audio {a} s and video {v} s should end together"
-            );
-            assert!(
-                (a - wall).abs() < 0.1,
-                "the sound covers the {wall} s the recording ran, got {a}"
-            );
-        }
-        assert!(a > 0.5 && a < 15.0, "a sensible length of sound, got {a}");
+        // The sound and the picture end together, and both are as long as the recording the
+        // manifest says it was (its time zero is taken inside the Record press, so a stopwatch
+        // started after the press returns is a little shorter).
+        let length: f32 =
+            serde_json::from_str::<Value>(&std::fs::read_to_string(dir.join("iso.json")).unwrap())
+                .unwrap()["length_us"]
+                .as_f64()
+                .unwrap() as f32
+                / 1e6;
+        eprintln!("A/V: audio {a} s, video {v} s, manifest {length} s, stopwatch {wall} s");
+        assert!(
+            (a - v).abs() < 0.04,
+            "audio {a} s and video {v} s should end together"
+        );
+        assert!(
+            (v - length).abs() < 0.07,
+            "the video is as long as the manifest says ({length} s), got {v}"
+        );
+        // The goal is ~50 ms from what the user saw. `begin_recording` writes each source's first
+        // picture after the origin is taken: ~0.28 s alone and up to ~0.7 s while other tests
+        // run, so for now this only catches gross errors (STUDIO_STRICT_LENGTH=1 asserts 50 ms).
+        let slack = if std::env::var_os("STUDIO_STRICT_LENGTH").is_some() {
+            0.05
+        } else {
+            1.2
+        };
+        assert!(
+            (length - wall).abs() < slack,
+            "the recording is about as long as the user saw it run ({wall} s), manifest {length}"
+        );
         let pcm = std::process::Command::new("ffmpeg")
             .args(["-v", "error", "-i"])
             .arg(&program)
