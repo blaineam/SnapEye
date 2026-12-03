@@ -12,7 +12,13 @@ public enum Corner: String, Codable { case topLeft = "top_left", topRight = "top
 public struct AudioSettings: Codable, Equatable {
     public var systemAudio = true, microphone = false, separateTracks = false
     public var app: String?
-    enum CodingKeys: String, CodingKey { case systemAudio = "system_audio", microphone, separateTracks = "separate_tracks", app }
+    /// Quick-mode microphone clean-up (Rust `clean_microphone`). Stored and round-tripped; the Swift app has no
+    /// binding for the Studio engine yet, so it does not act on it.
+    public var cleanMicrophone = false
+    enum CodingKeys: String, CodingKey {
+        case systemAudio = "system_audio", microphone, separateTracks = "separate_tracks", app
+        case cleanMicrophone = "clean_microphone"
+    }
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -20,6 +26,29 @@ public struct AudioSettings: Codable, Equatable {
         microphone = try c.decodeIfPresent(Bool.self, forKey: .microphone) ?? false
         separateTracks = try c.decodeIfPresent(Bool.self, forKey: .separateTracks) ?? false
         app = try c.decodeIfPresent(String.self, forKey: .app)
+        cleanMicrophone = try c.decodeIfPresent(Bool.self, forKey: .cleanMicrophone) ?? false
+    }
+}
+
+/// Rust `captions` settings block. The Mac app recognises speech with SFSpeechRecognizer, so `library` and
+/// `model` (the Rust engine's choices) are kept for round-tripping only.
+public struct CaptionSettings: Codable, Equatable {
+    public var enabled = false
+    public var library: String?
+    public var model: String?
+    public init() {}
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        library = try c.decodeIfPresent(String.self, forKey: .library)
+        model = try c.decodeIfPresent(String.self, forKey: .model)
+    }
+    enum CodingKeys: String, CodingKey { case enabled, library, model }
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(enabled, forKey: .enabled)
+        try c.encode(library, forKey: .library)
+        try c.encode(model, forKey: .model)
     }
 }
 
@@ -81,11 +110,15 @@ public struct Settings: Codable, Equatable {
     public var hotkeys = Hotkeys.defaults
     public var remote = RemoteSettings()
     /// Live captions while recording (quick mode): on-device speech recognition of the microphone, a floating
-    /// caption and .srt/.vtt files beside the recording. Not part of the Rust settings file yet.
-    public var captions = false
+    /// caption and .srt/.vtt files beside the recording.
+    public var captionSettings = CaptionSettings()
+    public var captions: Bool {
+        get { captionSettings.enabled }
+        set { captionSettings.enabled = newValue }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case captions, startAtLogin = "start_at_login", showThumbnail = "show_thumbnail"
+        case captionSettings = "captions", startAtLogin = "start_at_login", showThumbnail = "show_thumbnail"
         case captureDelaySeconds = "capture_delay_seconds", destination, folder
         case imageFormat = "image_format", video, hotkeys, remote
     }
@@ -102,7 +135,7 @@ public struct Settings: Codable, Equatable {
         video = try c.decodeIfPresent(VideoSettings.self, forKey: .video) ?? VideoSettings()
         hotkeys = try c.decodeIfPresent(Hotkeys.self, forKey: .hotkeys) ?? .defaults
         remote = try c.decodeIfPresent(RemoteSettings.self, forKey: .remote) ?? RemoteSettings()
-        captions = try c.decodeIfPresent(Bool.self, forKey: .captions) ?? false
+        captionSettings = try c.decodeIfPresent(CaptionSettings.self, forKey: .captionSettings) ?? CaptionSettings()
     }
 
     /// Moment for the toolbar to leave plus the countdown, capped at 30 s (matches Rust).
