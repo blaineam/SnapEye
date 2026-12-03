@@ -140,8 +140,9 @@ public final class MP4Reader: @unchecked Sendable {
     public init(url: URL) throws {
         self.url = url
         let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .video).first else { throw MP4Error(message: "There is no video in that file.") }
-        let size = track.naturalSize.applying(track.preferredTransform)
+        guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
+        let geometry = Blocking.run { try await track.load(.naturalSize, .preferredTransform) }
+        let size = (geometry?.0 ?? .zero).applying(geometry?.1 ?? .identity)
         width = Int(abs(size.width)); height = Int(abs(size.height))
         (reader, output) = try Self.makeReader(asset: asset, track: track)
     }
@@ -173,7 +174,7 @@ public final class MP4Reader: @unchecked Sendable {
 
     public func rewind() throws {
         let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .video).first else { throw MP4Error(message: "There is no video in that file.") }
+        guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
         reader.cancelReading()
         (reader, output) = try Self.makeReader(asset: asset, track: track)
     }
@@ -185,7 +186,7 @@ public final class MP4Reader: @unchecked Sendable {
     public func readAudio(atMicros: Int64, frames: Int, into out: UnsafeMutablePointer<Float>) -> Int {
         memset(out, 0, frames * 2 * MemoryLayout<Float>.size)
         let asset = AVURLAsset(url: url)
-        guard frames > 0, let track = asset.tracks(withMediaType: .audio).first, let r = try? AVAssetReader(asset: asset) else { return 0 }
+        guard frames > 0, let track = asset.tracksSync(.audio).first, let r = try? AVAssetReader(asset: asset) else { return 0 }
         let o = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
@@ -215,4 +216,22 @@ public final class MP4Reader: @unchecked Sendable {
         }
         return real
     }
+}
+
+/// Blocking readers for the engine's synchronous file hooks and for tests (the async `load` API is the supported one;
+/// these wait on it).
+extension AVAsset {
+    public func tracksSync(_ type: AVMediaType) -> [AVAssetTrack] { Blocking.run { try await self.loadTracks(withMediaType: type) } ?? [] }
+}
+
+enum Blocking {
+    /// Runs async work to completion on the calling (non-main) thread.
+    static func run<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> T? {
+        let box = ResultBox<T>()
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { box.value = try? await work(); done.signal() }
+        done.wait()
+        return box.value
+    }
+    final class ResultBox<T>: @unchecked Sendable { var value: T? }
 }

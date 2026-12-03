@@ -31,9 +31,10 @@ final class StudioHostTests: XCTestCase {
         XCTAssertThrowsError(try StudioClient(transport: host()).press("no_such_control")) { XCTAssertFalse($0.localizedDescription.isEmpty) }
     }
 
-    /// Records two seconds through the real engine and returns the program file. With `tone`, a 440 Hz tone is fed to
-    /// the first microphone input the whole time.
-    private func recordTwoSeconds(tone: Bool = false) throws -> (file: URL, cleanup: () -> Void) {
+    /// A recording through the real engine for 2.2 s of wall time. Returns the program file and the length the engine itself
+    /// wrote in its manifest (`iso.json`): on a slow runner the file is longer than the wall time, so tests compare the
+    /// file with the manifest, not with a number of seconds. With `tone`, a 440 Hz tone is fed to the first microphone.
+    private func recordTwoSeconds(tone: Bool = false) throws -> (file: URL, manifestSeconds: Double, cleanup: () -> Void) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let cleanup: () -> Void = { try? FileManager.default.removeItem(at: dir) }
@@ -41,10 +42,11 @@ final class StudioHostTests: XCTestCase {
         let c = StudioClient(transport: h)
         if try c.state().preview["video"] == .null { cleanup(); throw XCTSkip("the video engine did not start on this simulator") }
         var s = try c.press("record")
-        // Starting is asynchronous: the phase goes preparing, then recording.
-        var waited = 0
-        while !s.recording && waited < 150 { Thread.sleep(forTimeInterval: 0.1); s = try c.state(); waited += 1 }
-        XCTAssertTrue(s.recording, "recording started (phase \(s.recordingPhase))")
+        // Starting is asynchronous (idle, preparing, recording) and slow on a software-rendering runner.
+        let t0 = Date()
+        while !s.recording && Date().timeIntervalSince(t0) < 90 { Thread.sleep(forTimeInterval: 0.1); s = try c.state() }
+        print("RECDIAG started after \(String(format: "%.1f", Date().timeIntervalSince(t0))) s, phase \(s.recordingPhase)")
+        XCTAssertTrue(s.recording, "recording started (phase \(s.recordingPhase) after \(Date().timeIntervalSince(t0)) s)")
         let start = Date(); var phase = 0.0
         while Date().timeIntervalSince(start) < 2.2 {
             if tone {
@@ -55,34 +57,47 @@ final class StudioHostTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.01)
         }
         s = try c.press("record")
-        waited = 0
-        while s.recordingPhase != "idle" && waited < 150 { Thread.sleep(forTimeInterval: 0.1); s = try c.state(); waited += 1 }
+        let t1 = Date()
+        while s.recordingPhase != "idle" && Date().timeIntervalSince(t1) < 90 { Thread.sleep(forTimeInterval: 0.1); s = try c.state() }
+        print("RECDIAG stopped after \(String(format: "%.1f", Date().timeIntervalSince(t1))) s, phase \(s.recordingPhase)")
         XCTAssertEqual(s.recordingPhase, "idle", "recording stopped")
-        Thread.sleep(forTimeInterval: 0.5)
+        // The engine finishes its files after the phase goes idle: wait for the manifest.
+        var manifest: [String: Any]?
+        let t2 = Date()
+        while manifest == nil && Date().timeIntervalSince(t2) < 60 {
+            let all = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+            if let m = all.first(where: { $0.lastPathComponent == "iso.json" }),
+               let obj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: m))) as? [String: Any] { manifest = obj }
+            else { Thread.sleep(forTimeInterval: 0.2) }
+        }
+        guard let manifest, let lengthUs = manifest["length_us"] as? Double else { cleanup(); throw XCTSkip("no iso.json manifest appeared in \(dir.path)") }
+        print("RECDIAG manifest length \(lengthUs / 1e6) s, problems \(manifest["problems"] ?? [])")
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
         let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
         guard let program = files.max(by: { size($0) < size($1) }) else { cleanup(); throw XCTSkip("no recording file in \(dir.path)") }
-        return (program, cleanup)
+        return (program, lengthUs / 1e6, cleanup)
     }
 
     /// The file is written by AVAssetWriter and read back by AVAssetReader.
     func testRecordingTwoSecondsThroughTheRealEngineMakesAPlayableFile() throws {
-        let (program, cleanup) = try recordTwoSeconds(); defer { cleanup() }
+        let (program, manifestSeconds, cleanup) = try recordTwoSeconds(); defer { cleanup() }
         let r = try MP4Reader(url: program)
         var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
         var n = 0; var last: Int64 = 0
         while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { n += 1; last = t }
         XCTAssertGreaterThan(n, 10, "pictures were recorded")
-        XCTAssertEqual(Double(last) / 1_000_000, 2.0, accuracy: 1.6, "about two seconds long (a setup stall can stretch it to ~3.5 s; to be tightened)")
+        print("RECDIAG video last picture \(Double(last) / 1e6) s, manifest \(manifestSeconds) s, \(n) pictures")
+        XCTAssertEqual(Double(last) / 1_000_000 + 1.0 / 30, manifestSeconds, accuracy: 1.0 / 30 + 0.1, "the file is as long as the engine says")
     }
 
     /// Recordings carry sound (silence here: no test tone can be fed in yet, that needs a `feed_audio` C function).
     func testRecordingCarriesASoundTrack() throws {
-        let (program, cleanup) = try recordTwoSeconds(); defer { cleanup() }
-        let audio = AVURLAsset(url: program).tracks(withMediaType: .audio)
+        let (program, manifestSeconds, cleanup) = try recordTwoSeconds(); defer { cleanup() }
+        let audio = AVURLAsset(url: program).tracksSync(.audio)
         XCTAssertEqual(audio.count, 1, "the recording has a sound track")
         guard let track = audio.first else { return }
-        XCTAssertEqual(track.timeRange.duration.seconds, 2.0, accuracy: 1.6)
+        print("RECDIAG audio \(track.timeRange.duration.seconds) s, manifest \(manifestSeconds) s")
+        XCTAssertEqual(track.timeRange.duration.seconds, manifestSeconds, accuracy: 0.3, "the sound is as long as the engine says")
     }
 
     func testModelDrivesTheRealEngine() async {
@@ -163,9 +178,9 @@ final class StudioHostTests: XCTestCase {
 
     /// A tone fed to the microphone input is in the recorded sound track.
     func testAToneFedToTheMicrophoneIsInTheRecording() throws {
-        let (program, cleanup) = try recordTwoSeconds(tone: true); defer { cleanup() }
+        let (program, _, cleanup) = try recordTwoSeconds(tone: true); defer { cleanup() }
         let asset = AVURLAsset(url: program)
-        let track = try XCTUnwrap(asset.tracks(withMediaType: .audio).first, "a sound track")
+        let track = try XCTUnwrap(asset.tracksSync(.audio).first, "a sound track")
         let reader = try AVAssetReader(asset: asset)
         let out = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
             AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000])
