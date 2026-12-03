@@ -35,7 +35,30 @@ final class AppEnvironment: ObservableObject {
     @Published var screenshotTick = 0
     /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
     let presentation = PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
+    @Published var deckName = "Sample slides"
+    @Published var deckError: String?
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
+
+    init() {
+        // UI tests cannot drive the system document picker, so they name a file to open through the same code path.
+        let a = ProcessInfo.processInfo.arguments
+        if let i = a.firstIndex(of: "-SNAPEYE_OPEN_DECK"), i + 1 < a.count { openDeck(url: URL(fileURLWithPath: a[i + 1])) }
+    }
+
+    /// Opens a .pptx, PDF or saved deck chosen in the document picker (security-scoped) or named by a test.
+    func openDeck(url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let deck = try StudioDeck(data: data)
+            presentation.stop(); presentation.use(deck)
+            deckName = url.deletingPathExtension().lastPathComponent
+            deckError = nil
+        } catch {
+            deckError = "Couldn't open \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
 
     func makeCameraLink() -> CameraLink {
         uiTest ? FakeCameraLink() : WebRTCCameraLink()

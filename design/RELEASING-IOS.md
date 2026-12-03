@@ -88,3 +88,7 @@ builds `crates/studio-host-ffi` for macOS, iOS device and iOS simulator into `ap
 (ignored by git); the app target links it and a pre-build step builds it once if it is missing. It needs the Rust
 targets `aarch64-apple-ios` and `aarch64-apple-ios-sim` (`rustup target add`). The broadcast extension does not
 link it, so its memory stays small.
+
+Size (measured 2026-12-03, unsigned Release archive, iOS device): the app is 22 MB installed (main binary
+8.3 MB with the engine, dead-stripped from the 86 MB static slice, plus WebRTC and the broadcast extension) and
+the .ipa zip is 11.3 MB. No trimming of the engine build is needed.

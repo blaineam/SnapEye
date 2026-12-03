@@ -2,6 +2,7 @@ import SwiftUI
 import AVKit
 import UIKit
 import SnapEyeKit
+import UniformTypeIdentifiers
 
 /// The system AirPlay route picker. The button is the OS's own; choosing a receiver is the OS's job.
 struct AirPlayPicker: UIViewRepresentable {
@@ -40,6 +41,7 @@ struct AudienceView: View {
 struct PresentScreen: View {
     @EnvironmentObject var env: AppEnvironment
     @ObservedObject var model: PresentationModel
+    @State private var picking = false
 
     var body: some View {
         Screen("Present") {
@@ -53,6 +55,12 @@ struct PresentScreen: View {
                     .font(.footnote).foregroundStyle(SE.muted)
             }
             SECard {
+                HStack {
+                    Text(env.deckName).font(.headline).accessibilityIdentifier("deck-name")
+                    Spacer()
+                    Button("Open deck") { picking = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("open-deck")
+                }
+                if let e = env.deckError { Text(e).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("deck-error") }
                 Text(model.stage.title.isEmpty ? "No slides" : model.stage.title)
                     .font(.title2.weight(.semibold)).accessibilityIdentifier("stage-title")
                 Text(model.stage.progress).foregroundStyle(SE.muted).accessibilityIdentifier("stage-progress")
@@ -71,7 +79,15 @@ struct PresentScreen: View {
                 }
             }
         }
+        .fileImporter(isPresented: $picking, allowedContentTypes: Self.deckTypes) { result in
+            switch result {
+            case .success(let url): env.openDeck(url: url)
+            case .failure(let e): env.deckError = e.localizedDescription
+            }
+        }
     }
+
+    static let deckTypes: [UTType] = [.pdf, .json, UTType(filenameExtension: "pptx") ?? .data]
 }
 
 /// With no second screen the slide covers this device's own screen; a double tap ends it.

@@ -89,4 +89,41 @@ final class SnapEyeUITests: XCTestCase {
         app.descendants(matching: .any)["audience-fullscreen"].doubleTap()
         XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5))
     }
+
+    private func decksDir() -> URL {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url.appendingPathComponent("crates/studio-slides/tests/decks")
+    }
+    private func launch(opening file: String) {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_OPEN_DECK", decksDir().appendingPathComponent(file).path]
+        app.launch()
+        openTab("Present")
+    }
+
+    func testOpensARealPptx() {
+        launch(opening: "basic.pptx")
+        XCTAssertTrue(app.staticTexts["deck-name"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["deck-name"].label, "basic")
+        XCTAssertFalse(app.staticTexts["deck-error"].exists)
+        XCTAssertNotEqual(app.staticTexts["stage-title"].label, "No slides")
+        XCTAssertFalse(app.staticTexts["stage-progress"].label.hasPrefix("1 of 3"), "not the sample deck")
+        app.buttons["present-start"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["audience-fullscreen"].waitForExistence(timeout: 5))
+    }
+
+    func testOpensAPdf() {
+        launch(opening: "text.pdf")
+        XCTAssertEqual(app.staticTexts["deck-name"].label, "text")
+        XCTAssertFalse(app.staticTexts["deck-error"].exists)
+        XCTAssertNotEqual(app.staticTexts["stage-title"].label, "No slides")
+    }
+
+    func testBadDeckShowsAnError() {
+        launch(opening: "does-not-exist.pptx")
+        XCTAssertTrue(app.staticTexts["deck-error"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["deck-name"].label, "Sample slides")
+    }
 }
