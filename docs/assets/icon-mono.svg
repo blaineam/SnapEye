@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SnapEye">
+  <g fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M200 340V260a60 60 0 0 1 60-60h80"/><path d="M684 200h80a60 60 0 0 1 60 60v80"/>
+    <path d="M824 684v80a60 60 0 0 1-60 60h-80"/><path d="M340 824h-80a60 60 0 0 1-60-60v-80"/>
+  </g>
+  <path fill-rule="evenodd" d="M236 512C328 392 424 352 512 352s184 40 276 160c-92 120-188 160-276 160S328 632 236 512ZM512 400a112 112 0 1 0 0 224 112 112 0 0 0 0-224Z" fill="#000"/>
+  <circle cx="512" cy="512" r="52" fill="#000"/>
+</svg>
