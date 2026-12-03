@@ -73,11 +73,18 @@ fn beginning_a_recording_and_its_first_ticks_do_not_wait_for_the_writers_to_star
     let m = eng.stop_recording(1_120_000).unwrap();
     assert!(m.problems.is_empty(), "{:?}", m.problems);
     let _ = std::fs::remove_dir_all(dir);
-    // Generous bounds (a loaded CI runner): the stall this guards against was 0.27 to 0.35 s.
-    let limit = std::time::Duration::from_millis(150);
+    eprintln!("baseline tick {base:?}; prepare {prepare:?}; begin {begin:?}; first tick {first:?}");
+    // The stall this guards against was a quarter of a second or more of waiting for the writers
+    // to start (and grows with how many there are). Starting the clock is a few milliseconds;
+    // the first tick is an ordinary tick (the first pictures go into the writers' queues). Both
+    // are judged against the runner's own tick speed, since hosted runners render in software.
+    let slack = std::time::Duration::from_millis(100);
     assert!(
-        begin < limit,
-        "begin_recording took {begin:?} (prepare {prepare:?})"
+        begin < slack + base,
+        "begin_recording took {begin:?} (baseline tick {base:?})"
     );
-    assert!(first < limit * 2, "the first tick after it took {first:?}");
+    assert!(
+        first < base * 3 + slack * 2,
+        "the first tick after it took {first:?} (baseline tick {base:?})"
+    );
 }

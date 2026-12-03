@@ -129,7 +129,6 @@ fn press_to_origin_with_three_sources_and_warmed_writers_is_quick() {
     let first = warm.elapsed();
     let dir = tempfile::tempdir().unwrap();
     // The press: take the sinks (cached now), open the files on a thread, wait, take the origin.
-    let press = Instant::now();
     let sinks2 = default_sinks(true).expect("cached");
     // The runner's own speed (software rendering on hosted runners): the wait for the files is
     // judged in ticks of its own, because the loop below ticks while it waits.
@@ -156,10 +155,11 @@ fn press_to_origin_with_three_sources_and_warmed_writers_is_quick() {
         "first default_sinks (the looking-around): {first:?}; press to origin: {to_origin:?}"
     );
     let _ = eng.stop_recording(now + 100_000);
-    if cfg!(target_os = "macos") {
-        assert!(
-            to_origin < Duration::from_millis(250),
-            "press to origin took {to_origin:?}"
-        );
-    }
+    eprintln!("baseline tick {base:?}");
+    // Opening the files is quick once the probes are cached; the loop notices it is done between
+    // ticks, so allow two ticks of the runner's own and a fixed quarter second.
+    assert!(
+        to_origin < Duration::from_millis(250) + base * 2,
+        "press to origin took {to_origin:?} (baseline tick {base:?})"
+    );
 }
