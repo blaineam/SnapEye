@@ -279,6 +279,46 @@ While recording, `title_events` keep every title shown (template and field value
 (an empty template means all titles came down). `EditList::titles_at(t)` returns what was up at `t`,
 for a re-render. The EDL notes them as `* TITLE <id> UP|DOWN AT <timecode>` and FCPXML as markers.
 
+## Editing a finished recording
+
+`studio_core::editor::EditSession` takes the edit list a recording produced, the recorded length and
+the project (for scene names and the source each scene credits), and is a surface of its own. All
+times are microseconds on the recording clock and snap to whole frames; every shot stays at least
+one frame long; no two neighbouring shots share a scene; a refused edit says why and changes
+nothing; every successful edit can be undone. State: `items` hold `{"kind":"shot","index","scene",
+"source","start","end","transition","origin"}` and `{"kind":"title","index","template","values",
+"start","end"}`; `preview` holds `{"end","fps"}`.
+
+```edit-ids
+edit:undo
+edit:redo
+edit:move_cut
+edit:trim_in
+edit:trim_out
+edit:delete_cut
+edit:add_cut
+edit:set_transition
+edit:add_title
+edit:move_title
+edit:delete_title
+```
+
+| press | argument |
+|---|---|
+| `edit:move_cut` | `{"index": n, "at": us}` moves the start of shot n (shot 0: the program start) |
+| `edit:trim_in` | `{"segment": n, "at": us}` the same as moving the cut that starts shot n |
+| `edit:trim_out` | `{"segment": n, "at": us}` moves the next cut; for the last shot, the end of the program (back from the recorded end, never past it) |
+| `edit:delete_cut` | `{"index": n}` the shot before runs on; deleting cut 0 starts the next shot at the program start; the last cut cannot go |
+| `edit:add_cut` | `{"at": us, "scene": id, "transition": {...}?}` cut to a scene inside an existing shot |
+| `edit:set_transition` | `{"index": n, "transition": {...}}` |
+| `edit:add_title` | `{"template": id, "values": {...}, "start": us, "end": us}` a span of one title; the same title may not overlap itself |
+| `edit:move_title` | `{"index": n, "start": us, "end": us?}` keeps the length when `end` is left out |
+| `edit:delete_title` | `{"index": n}` |
+| `edit:undo`, `edit:redo` | none |
+
+The exports (`to_cmx3600`, `to_fcpxml`) and the re-render read the same list, so they follow every
+edit. Layout and speaking events are time-based and are left as recorded.
+
 ## Exports
 
 From an edit list and the length of the recording:

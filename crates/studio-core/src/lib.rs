@@ -5,6 +5,7 @@
 //! are separate work that uses this crate.
 
 pub mod edit;
+pub mod editor;
 pub mod edl;
 pub mod fcpxml;
 pub mod keys;
