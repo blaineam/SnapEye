@@ -44,6 +44,10 @@ enum VideoFileBridge {
             return (try? Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().rewind()) != nil ? 0 : -1
         }, { _, handle in
             if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release() }
+        }, { _, handle, at, frames, out in
+            guard let handle, let out else { return -1 }
+            let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
+            return Int32(reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out))
         })
     }
 }
