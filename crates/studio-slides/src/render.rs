@@ -66,7 +66,75 @@ struct Line {
     underline: Vec<(f32, f32, usize)>,
 }
 
+/// Fonts a deck brought with it, registered process-wide (deduplicated by content) so every render
+/// of the same deck draws the same. Faces are leaked once each: a deck's fonts live as long as the app.
+struct Registered {
+    family: String,
+    bold: bool,
+    hash: u64,
+    font: &'static Font,
+}
+static REGISTRY: std::sync::RwLock<Vec<Registered>> = std::sync::RwLock::new(Vec::new());
+static ANY_REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn fnv(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ *b as u64).wrapping_mul(0x100000001b3)
+    })
+}
+
+/// Make a deck's embedded fonts available to the renderer. Returns how many faces were usable;
+/// unparsable data is skipped. Registering the same bytes again changes nothing.
+pub fn register_fonts(fonts: &[crate::model::EmbeddedFont]) -> usize {
+    let mut ok = 0;
+    for f in fonts {
+        let hash = fnv(&f.data);
+        let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
+        if reg
+            .iter()
+            .any(|r| r.hash == hash && r.family.eq_ignore_ascii_case(&f.family) && r.bold == f.bold)
+        {
+            ok += 1;
+            continue;
+        }
+        if let Ok(font) = Font::from_bytes(f.data.as_slice(), FontSettings::default()) {
+            reg.push(Registered {
+                family: f.family.clone(),
+                bold: f.bold,
+                hash,
+                font: Box::leak(Box::new(font)),
+            });
+            ANY_REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+            ok += 1;
+        }
+    }
+    ok
+}
+
+/// Is this family drawn as itself (built in, or registered from a deck)?
+pub fn font_available(family: &str) -> bool {
+    family.eq_ignore_ascii_case(BUILTIN_FAMILY)
+        || REGISTRY
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|r| r.family.eq_ignore_ascii_case(family))
+}
+
+fn registered(family: &str, bold: bool) -> Option<&'static Font> {
+    let reg = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+    reg.iter()
+        .find(|r| r.bold == bold && r.family.eq_ignore_ascii_case(family))
+        .or_else(|| reg.iter().find(|r| r.family.eq_ignore_ascii_case(family)))
+        .map(|r| r.font)
+}
+
 fn font_for(run: &Run) -> &'static Font {
+    if ANY_REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
+        if let Some(f) = run.font.as_deref().and_then(|f| registered(f, run.bold)) {
+            return f;
+        }
+    }
     if run.bold {
         &fonts().bold
     } else {
@@ -370,7 +438,7 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
     let pw2: Vec<(Vec<Word>, HAlign, bool, u8)> = pw;
     for r in &run_store {
         if let Some(f) = &r.font {
-            if !f.eq_ignore_ascii_case(BUILTIN_FAMILY)
+            if !font_available(f)
                 && !report
                     .substituted_fonts
                     .iter()

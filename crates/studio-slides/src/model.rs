@@ -395,6 +395,22 @@ pub struct Deck {
     /// What the import kept, approximated and dropped, by area (formatting fidelity report).
     #[serde(default)]
     pub report: Vec<ReportItem>,
+    /// Fonts the deck carried inside itself (PowerPoint "embed fonts"), as plain TrueType/OpenType
+    /// data, so the deck draws the same on a machine that lacks them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub embedded_fonts: Vec<EmbeddedFont>,
+}
+
+/// One face of an embedded font.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EmbeddedFont {
+    pub family: String,
+    #[serde(default)]
+    pub bold: bool,
+    #[serde(default)]
+    pub italic: bool,
+    #[serde(with = "b64")]
+    pub data: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -358,3 +358,156 @@ fn symlink_entries_and_garbage_xml_are_harmless() {
     )]);
     assert!(pptx::import(std::io::Cursor::new(z), "x").is_err());
 }
+
+// ---- embedded fonts -------------------------------------------------------------------------------
+
+const NOTO_BOLD: &[u8] = include_bytes!("../assets/NotoSans-Bold.ttf");
+
+/// basic.pptx with an embedded font added: family "Embedded Test" whose regular face is the bundled
+/// bold Noto (so a render using it is provably not the built-in regular face).
+fn deck_with_embedded_font(fntdata: Vec<u8>, xml_rid_target: &str) -> Vec<u8> {
+    use std::io::{Read, Write};
+    let src = std::fs::read(dir().join("basic.pptx")).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(src)).unwrap();
+    let mut parts: Vec<(String, Vec<u8>)> = Vec::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut b = Vec::new();
+        f.read_to_end(&mut b).unwrap();
+        parts.push((f.name().unwrap().to_string(), b));
+    }
+    for (n, b) in &mut parts {
+        if n == "ppt/presentation.xml" {
+            let x = String::from_utf8(b.clone()).unwrap();
+            let list = "<p:embeddedFontLst><p:embeddedFont><p:font typeface=\"Embedded Test\"/><p:regular r:id=\"rIdFont1\"/></p:embeddedFont></p:embeddedFontLst>";
+            let x = x.replacen("<p:sldSz", &format!("{list}<p:sldSz"), 1);
+            *b = x.into_bytes();
+        }
+        if n == "ppt/_rels/presentation.xml.rels" {
+            let x = String::from_utf8(b.clone()).unwrap();
+            let rel = format!("<Relationship Id=\"rIdFont1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/font\" Target=\"{xml_rid_target}\"/>");
+            *b = x
+                .replacen("</Relationships>", &format!("{rel}</Relationships>"), 1)
+                .into_bytes();
+        }
+    }
+    parts.push(("ppt/fonts/font1.fntdata".into(), fntdata));
+    let mut out = std::io::Cursor::new(Vec::new());
+    {
+        let mut w = zip::ZipWriter::new(&mut out);
+        for (n, b) in parts {
+            w.start_file(n, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            w.write_all(&b).unwrap();
+        }
+        w.finish().unwrap();
+    }
+    out.into_inner()
+}
+
+fn embedded_run_slide(font: &str, bold: bool) -> Slide {
+    let mut r = Run::new("Embedded fonts work")
+        .sized(0.14)
+        .colored(Color::WHITE);
+    r.bold = bold;
+    r.font = Some(font.to_owned());
+    let mut tb = TextBox::new(
+        Rect::new(0.05, 0.3, 0.9, 0.4),
+        vec![Paragraph {
+            runs: vec![r],
+            ..Default::default()
+        }],
+    );
+    tb.autofit = AutoFit::None;
+    let mut s = Slide::new("e");
+    s.background = Background::Solid {
+        color: Color::BLACK,
+    };
+    s.elements = vec![Element::Text(tb)];
+    s
+}
+
+#[test]
+fn embedded_fonts_are_loaded_used_and_reported_in_every_wrapping() {
+    use studio_slides::import::fonts::wrap_eot;
+    // plain TrueType (Google Slides style), EOT (PowerPoint), XOR-obfuscated EOT
+    for (label, data) in [
+        ("plain", NOTO_BOLD.to_vec()),
+        ("eot", wrap_eot(NOTO_BOLD, false)),
+        ("eot-xor", wrap_eot(NOTO_BOLD, true)),
+    ] {
+        let deck = pptx::import(
+            std::io::Cursor::new(deck_with_embedded_font(data, "fonts/font1.fntdata")),
+            label,
+        )
+        .unwrap();
+        assert_eq!(deck.embedded_fonts.len(), 1, "{label}");
+        assert_eq!(deck.embedded_fonts[0].family, "Embedded Test");
+        assert!(
+            deck.report
+                .iter()
+                .any(|r| r.status == ReportStatus::Preserved
+                    && r.area == "Fonts"
+                    && r.detail.contains("Embedded Test")),
+            "{label}: report says the font is used"
+        );
+        // the font is drawn as itself: the same pixels as the bold Noto, not the built-in regular
+        let (using, rep) = render_slide(&embedded_run_slide("Embedded Test", false), 640, 360);
+        let (bold, _) = render_slide(&embedded_run_slide("Noto Sans", true), 640, 360);
+        let (plain, _) = render_slide(&embedded_run_slide("Noto Sans", false), 640, 360);
+        assert_eq!(using, bold, "{label}: drawn with the embedded face");
+        assert_ne!(using, plain, "{label}");
+        assert!(
+            rep.substituted_fonts.is_empty(),
+            "{label}: nothing substituted"
+        );
+    }
+}
+
+#[test]
+fn embedded_fonts_survive_the_project_file() {
+    let deck = pptx::import(
+        std::io::Cursor::new(deck_with_embedded_font(
+            NOTO_BOLD.to_vec(),
+            "fonts/font1.fntdata",
+        )),
+        "persist",
+    )
+    .unwrap();
+    let mut lib = studio_slides::project::Library::default();
+    lib.decks.push(deck);
+    let j = studio_slides::project::to_json(&lib);
+    let back = studio_slides::project::from_json(&j).unwrap();
+    assert_eq!(back.decks[0].embedded_fonts, lib.decks[0].embedded_fonts);
+}
+
+#[test]
+fn compressed_or_damaged_embedded_fonts_are_reported_not_trusted() {
+    // an EOT whose flags say MicroType Express compression, and plain garbage
+    let mut compressed = studio_slides::import::fonts::wrap_eot(NOTO_BOLD, false);
+    compressed[12..16].copy_from_slice(&4u32.to_le_bytes());
+    for data in [compressed, b"not a font".to_vec()] {
+        let deck = pptx::import(
+            std::io::Cursor::new(deck_with_embedded_font(data, "fonts/font1.fntdata")),
+            "bad",
+        )
+        .unwrap();
+        assert!(deck.embedded_fonts.is_empty());
+        assert!(deck.report.iter().any(|r| r.status == ReportStatus::Dropped
+            && r.area == "Fonts"
+            && r.detail.contains("cannot be read")));
+    }
+}
+
+#[test]
+fn an_embedded_font_pointing_outside_the_package_is_ignored() {
+    let deck = pptx::import(
+        std::io::Cursor::new(deck_with_embedded_font(
+            NOTO_BOLD.to_vec(),
+            "../../../etc/passwd",
+        )),
+        "escape",
+    )
+    .unwrap();
+    assert!(deck.embedded_fonts.is_empty());
+}

@@ -1015,17 +1015,9 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         slides.push(s);
     }
 
-    let embedded_fonts = pkg
-        .zip
-        .file_names()
-        .any(|n| n.is_ok_and(|n| n.starts_with("ppt/fonts/")));
-    let report = build_report(
-        &slides,
-        &warnings,
-        animated,
-        gradient_shapes,
-        embedded_fonts,
-    );
+    let (embedded_fonts, summary) = read_embedded_fonts(&mut pkg, &pres, &pres_rels);
+    crate::render::register_fonts(&embedded_fonts);
+    let report = build_report(&slides, &warnings, animated, gradient_shapes, &summary);
     Ok(Deck {
         id: title.to_lowercase().replace(' ', "-"),
         title: title.to_owned(),
@@ -1034,7 +1026,70 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         origin: "Imported from PowerPoint (editable)".into(),
         warnings,
         report,
+        embedded_fonts,
     })
+}
+
+#[derive(Default)]
+struct EmbeddedSummary {
+    loaded: Vec<String>,
+    unusable: usize,
+}
+
+/// `<p:embeddedFontLst>`: each `<p:embeddedFont>` names a family and points at up to four faces.
+fn read_embedded_fonts<R: Read + Seek>(
+    pkg: &mut Pkg<R>,
+    pres: &Document,
+    rels: &Rels,
+) -> (Vec<EmbeddedFont>, EmbeddedSummary) {
+    use super::fonts::{decode_fntdata, FontData};
+    let mut out = Vec::new();
+    let mut sum = EmbeddedSummary::default();
+    let Some(list) = desc(pres.root_element(), "embeddedFontLst") else {
+        return (out, sum);
+    };
+    for ef in list
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "embeddedFont")
+    {
+        let Some(family) = child(ef, "font").and_then(|f| f.attribute("typeface")) else {
+            continue;
+        };
+        for (tag, bold, italic) in [
+            ("regular", false, false),
+            ("bold", true, false),
+            ("italic", false, true),
+            ("boldItalic", true, true),
+        ] {
+            let Some(rid) = child(ef, tag).and_then(|n| {
+                n.attributes()
+                    .find(|a| a.name() == "id")
+                    .map(|a| a.value().to_owned())
+            }) else {
+                continue;
+            };
+            let Some((_, path)) = rels.get(&rid) else {
+                continue;
+            };
+            match pkg.bytes(path).map(|b| decode_fntdata(&b)) {
+                Some(FontData::Font(data)) => {
+                    // the renderer has regular and bold faces; italic variants are kept in the deck
+                    // but only used when nothing else of the family exists
+                    if !sum.loaded.iter().any(|l| l == family) {
+                        sum.loaded.push(family.to_owned());
+                    }
+                    out.push(EmbeddedFont {
+                        family: family.to_owned(),
+                        bold,
+                        italic,
+                        data,
+                    });
+                }
+                _ => sum.unusable += 1,
+            }
+        }
+    }
+    (out, sum)
 }
 
 // A second Ctx over the same package with other rels, for layout and master parts.
@@ -1157,7 +1212,7 @@ fn build_report(
     warnings: &[String],
     animated: usize,
     gradient_shapes: usize,
-    embedded_fonts: bool,
+    embedded: &EmbeddedSummary,
 ) -> Vec<ReportItem> {
     let item = |status, area: &str, detail: String| ReportItem {
         status,
@@ -1182,9 +1237,7 @@ fn build_report(
                 for pa in &tb.paragraphs {
                     for run in &pa.runs {
                         if let Some(f) = &run.font {
-                            if !f.eq_ignore_ascii_case(crate::render::BUILTIN_FAMILY)
-                                && !fonts.contains(f)
-                            {
+                            if !crate::render::font_available(f) && !fonts.contains(f) {
                                 fonts.push(f.clone());
                             }
                         }
@@ -1196,8 +1249,18 @@ fn build_report(
     for f in fonts {
         r.push(item(ReportStatus::Approximated, "Fonts", format!("\"{f}\" is not available here and is drawn in {} (the original metrics may differ, so line breaks can move)", crate::render::BUILTIN_FAMILY)));
     }
-    if embedded_fonts {
-        r.push(item(ReportStatus::Dropped, "Fonts", "the deck embeds fonts (ppt/fonts); embedded fonts are not loaded yet, so the substitutes above are used".into()));
+    if !embedded.loaded.is_empty() {
+        r.push(item(
+            ReportStatus::Preserved,
+            "Fonts",
+            format!(
+                "the deck's embedded fonts are loaded and used: {}",
+                embedded.loaded.join(", ")
+            ),
+        ));
+    }
+    if embedded.unusable > 0 {
+        r.push(item(ReportStatus::Dropped, "Fonts", format!("{} embedded font file(s) are compressed or damaged and cannot be read here, so those faces are substituted", embedded.unusable)));
     }
     if gradient_shapes > 0 {
         r.push(item(

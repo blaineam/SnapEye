@@ -84,7 +84,12 @@ pub fn from_json(s: &str) -> Result<Library, ProjectError> {
         });
     }
     migrate(&mut v, version);
-    serde_json::from_value(v).map_err(|e| ProjectError::Parse(e.to_string()))
+    let lib: Library = serde_json::from_value(v).map_err(|e| ProjectError::Parse(e.to_string()))?;
+    // fonts a deck carried are made available to the renderer as soon as the project is open
+    for d in &lib.decks {
+        crate::render::register_fonts(&d.embedded_fonts);
+    }
+    Ok(lib)
 }
 
 /// v1 kept songs as `lyrics` (one string with blank-line separated parts) and had no usage log or

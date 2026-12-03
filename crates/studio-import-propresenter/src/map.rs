@@ -248,6 +248,7 @@ pub fn deck(p: &Presentation, rep: &mut ImportReport) -> ss::Deck {
         origin: describe(p),
         warnings: Vec::new(),
         report: deck_report(p, rep),
+        ..Default::default()
     }
 }
 
@@ -288,6 +289,7 @@ pub fn arranged_deck(p: &Presentation, index: Option<usize>, rep: &mut ImportRep
         origin: describe(p),
         warnings: Vec::new(),
         report: deck_report(p, rep),
+        ..Default::default()
     }
 }
 

@@ -85,6 +85,7 @@ pub fn pdf_to_deck(bytes: &[u8], title: &str, width: u32) -> Result<Deck, Flatte
             area: "Layout".into(),
             detail: "every page is a picture: exact look, but text cannot be edited, restyled or followed by the autopilot".into(),
         }],
+        embedded_fonts: Vec::new(),
     })
 }
 
