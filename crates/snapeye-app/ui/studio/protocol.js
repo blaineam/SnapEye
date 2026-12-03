@@ -12,7 +12,10 @@ export function toSnapshot(sv, ctx = {}) {
   const scenes = items.filter((i) => i.kind === "scene").map((i) => ({ id: i.id, name: i.name, layers: [{ source: i.id, rect: FULL, opacity: 1, visible: true, luma: null }] }));
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
   const standby = controls.find((c) => c.id === "standby");
-  const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: i.gain_db ?? 0, mute: !!i.mute, level: i.peak_db ?? -90, chain: [] }));
+  const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
+  const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db), chain: [] }));
+  const bus = items.find((i) => i.kind === "bus");
+  const master = bus ? { id: "master", bus: bus.id, name: bus.name, gain: opts["busgain:" + bus.id]?.value ?? 0, mute: !!bus.mute, level: lvl(bus.peak_db), chain: [] } : { id: "master", name: "Master", gain: 0, mute: false, level: -90, chain: [] };
   const now = ctx.now ?? 0;
   return {
     clock: now,
@@ -22,7 +25,7 @@ export function toSnapshot(sv, ctx = {}) {
     cues, cueIndex: items.findIndex((i) => i.kind === "cue" && i.current) < 0 ? -1 : cues.findIndex((c) => c.id === items.find((i) => i.kind === "cue" && i.current).id),
     titleTemplates: controls.filter((c) => c.id.startsWith("title:") && c.id !== "title_off").map((c) => ({ id: c.id.slice(6), name: c.label, fields: [{ id: "name", label: "Name", default: "" }, { id: "role", label: "Role", default: "" }, { id: "text", label: "Text", default: "" }] })),
     titlesOn: ctx.titlesOn ?? [],
-    mixer: { channels, master: { id: "master", name: "Master", gain: 0, mute: false, level: -90, chain: [] } },
+    mixer: { channels, master },
     director: { on: !!pv.auto?.on, pace: opts.pace?.value ?? 50, speaking: {}, holdMs: 0, holdTotal: 15000, lastShot: 0, lastReason: pv.auto?.on ? "Auto-director is on" : "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: !!sv.live, startedAt: ctx.recStart ?? now, isos: [] },
@@ -54,8 +57,8 @@ export function toRequest(id, arg, snap) {
     case "standby_now": return snap.standby.active ? null : press("standby");
     case "standby_resume": return snap.standby.active ? press("standby") : null;
     case "standby_cancel": return press("voice_cancel");
-    case "mixer_mute": return press("mute:" + arg.id);
-    case "mixer_gain": return { op: "set_option", id: "gain:" + arg.id, value: arg.db };
+    case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
+    case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
     default: throw new Error(NOT_YET);
   }

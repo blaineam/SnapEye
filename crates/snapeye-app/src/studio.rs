@@ -9,16 +9,73 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde_json::Value;
+use studio_audio::mixer::{Bus, Channel, Mixer};
 use studio_auto::{AutoStudio, DirectorConfig, Grammar};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
-use studio_core::ui::dispatch;
+use studio_core::time::Micros;
+use studio_core::ui::{dispatch, PressError, StateView, Surface};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+
+/// The switcher (with the auto-director) and the mixer presented as one surface: states are merged
+/// and a press goes to the first part that knows the id. (`studio-io` has the same join for the
+/// control surfaces; it is not linked here because it brings in the network stack, which Studio's
+/// window does not need yet.)
+#[derive(Default)]
+pub struct CompositeSurface {
+    parts: Vec<Box<dyn Surface + Send>>,
+}
+
+impl CompositeSurface {
+    fn with(mut self, part: impl Surface + Send + 'static) -> Self {
+        self.parts.push(Box::new(part));
+        self
+    }
+}
+
+impl Surface for CompositeSurface {
+    fn state(&self) -> StateView {
+        let mut out = StateView::default();
+        for (i, p) in self.parts.iter().enumerate() {
+            let s = p.state();
+            if i == 0 {
+                out.title = s.title;
+                out.status = s.status;
+                out.preview = s.preview;
+            }
+            out.live |= s.live;
+            out.controls.extend(s.controls);
+            out.options.extend(s.options);
+            out.items.extend(s.items);
+        }
+        out
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        for p in &mut self.parts {
+            match p.press(now, id, arg) {
+                Err(PressError::Unknown(_)) => continue,
+                other => return other,
+            }
+        }
+        Err(PressError::Unknown(id.into()))
+    }
+
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        for p in &mut self.parts {
+            match p.set_option(now, id, value) {
+                Err(PressError::Unknown(_)) => continue,
+                other => return other,
+            }
+        }
+        Err(PressError::Unknown(id.into()))
+    }
+}
 
 /// The engine and its clock (the show clock starts when the engine does).
 #[derive(Default)]
-pub struct StudioState(Mutex<Option<(AutoStudio, Instant)>>);
+pub struct StudioState(Mutex<Option<(CompositeSurface, Instant)>>);
 
 impl StudioState {
     #[cfg(test)]
@@ -54,7 +111,7 @@ pub fn starter_project() -> Project {
     p
 }
 
-fn new_engine() -> AutoStudio {
+fn new_engine() -> CompositeSurface {
     let mut studio = Studio::new(starter_project());
     let _ = studio.set_preview("wide");
     let _ = studio.cut(0, studio_core::edit::Origin::Manual);
@@ -63,12 +120,22 @@ fn new_engine() -> AutoStudio {
         scene: "pulpit".into(),
         mic: "cam1".into(),
     }];
-    AutoStudio::new(
+    let auto = AutoStudio::new(
         studio,
         DirectorConfig::new(cameras, "wide"),
         Grammar::default(),
         studio_core::time::secs(6),
-    )
+    );
+    // The mixer starts with the microphones a church usually has; the setup page renames them.
+    let mixer = Mixer::new(
+        48_000,
+        vec![
+            Channel::new("mic1", "Pulpit mic", "master"),
+            Channel::new("mic2", "Room mic", "master"),
+        ],
+        vec![Bus::new("master", "Master")],
+    );
+    CompositeSurface::default().with(auto).with(mixer)
 }
 
 /// Run one request of the wire format against the engine, starting it if this is the first.

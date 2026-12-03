@@ -14,14 +14,15 @@ await mkdir(shots, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 // A stand-in for the app's /api/studio: speaks the StateView wire format of design/STUDIO-PROTOCOL.md
 // like studio-core does, so the page's adapter is tested against the real shape end to end.
-const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "" };
+const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, gain: -6 };
 const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
   controls: [...["wide", "pulpit", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
-  options: [{ id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
-  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
+  options: [{ id: "gain:mic1", type: "range", value: mock.gain, label: "g" }, { id: "busgain:master", type: "range", value: 0, label: "bg" }, { id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
+  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Pulpit mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
   preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
 const mockPress = (r) => {
   mock.presses.push(r); mock.status = "";
+  if (r.op === "set_option" && r.id === "gain:mic1") mock.gain = r.value;
   if (r.op === "press") {
     const id = r.id;
     if (id.startsWith("preview:")) mock.preview = id.slice(8);
@@ -29,6 +30,7 @@ const mockPress = (r) => {
     else if (id === "go") { mock.cue++; mock.program = mock.cue === 0 ? "wide" : "pulpit"; }
     else if (id === "record") mock.rec = !mock.rec;
     else if (id === "auto") mock.auto = !mock.auto;
+    else if (id === "mute:mic1") mock.mute = !mock.mute;
     else if (id === "standby") { mock.standby = !mock.standby; mock.program = mock.standby ? "standby" : "wide"; }
     else return { ok: false, error: `no control called '${id}'` };
   }
@@ -430,6 +432,13 @@ const tid = (page, id) => page.getByTestId(id);
   await tid(page, "standby-now").click();
   await page.waitForFunction(() => document.querySelector('[data-testid="standby-pill"]'));
   check(true, "wire format: standby is sent and shown in the top bar", "");
+  await tab(page, "Mixer");
+  check(await page.locator(".strip").count() === 2 && (await page.getByLabel("Pulpit mic level in dB").inputValue()) === "-6", "wire format: the mixer shows the engine's channels and levels", "mixer not read");
+  await page.getByRole("button", { name: "Mute" }).first().click();
+  const f2 = page.getByLabel("Pulpit mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
+  await page.waitForFunction(() => document.querySelector(".strip.muted-ch"));
+  check(mock.presses.some((p) => p.id === "mute:mic1") && mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1" && p.value === -5.5), "wire format: mute and fader send mute:<channel> and set_option gain:<channel>", JSON.stringify(mock.presses.slice(-3)));
+  await tab(page, "Switcher");
   await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
   await tab(page, "Record & stream");
   await page.getByTestId("go-live").click();
