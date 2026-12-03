@@ -277,7 +277,8 @@ $cfg.remote.enabled = $true; $cfg.remote.token = $token
 $cfg.capture_delay_seconds = 3                    # the countdown, tested below
 $cfg.replay.enabled = $true; $cfg.replay.seconds = 6   # the replay buffer starts with the app
 $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
-$p = Start-Process $app -ArgumentList '--background' -PassThru
+$errLog = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
+$p = Start-Process $app -ArgumentList '--background' -PassThru -RedirectStandardError $errLog -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'app-stdout.txt')
 $base = 'http://127.0.0.1:7878'
 $up = $false
 for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Milliseconds 500; try { Invoke-WebRequest "$base/" -UseBasicParsing -SkipHttpErrorCheck | Out-Null; $up = $true } catch {} }
@@ -324,7 +325,8 @@ if ($up) {
     catch {
         # The app stopped answering: say whether it is still running and what it last wrote.
         Write-Host ("app process: " + $(if ($p.HasExited) { "exited with code $($p.ExitCode)" } else { 'still running' }))
-        Write-Host '--- app.log'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 40 | Write-Host
+        Write-Host '--- app.log'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host
+        Write-Host '--- stderr'; Get-Content $errLog -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host
         Write-Host '--- application errors'; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message.Substring(0, [Math]::Min(500, $_.Message.Length)) } | Write-Host
         throw
     }

@@ -151,6 +151,7 @@ fn say(title: &str, text: &str) {
 }
 
 pub fn run() {
+    install_panic_log();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |f: &str| args.iter().any(|a| a == f);
     let quiet = has("--quiet");
@@ -1081,6 +1082,21 @@ fn open_settings(app: &AppHandle) {
     if let Err(e) = built {
         log_line(&format!("could not open the settings window: {e}"));
     }
+}
+
+/// Write every panic (message, place, thread, backtrace) to app.log as well as stderr, so a crash
+/// on a machine nobody is watching leaves its reason behind.
+fn install_panic_log() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        log_line(&format!(
+            "PANIC on thread {}: {info}\n{}",
+            thread.name().unwrap_or("(unnamed)"),
+            std::backtrace::Backtrace::force_capture()
+        ));
+        previous(info);
+    }));
 }
 
 /// Append a line to `app.log` in the data folder (the app has no console to print to).
