@@ -479,6 +479,18 @@ struct Style {
     gradient: Option<Gradient>,
     bg_image: Option<String>,
     bg_size: BgSize,
+    transform: Vec<TOp>,
+    /// transform-origin as fractions of the box (0.5, 0.5 is the centre).
+    origin: (f32, f32),
+}
+
+/// One function of a `transform` list.
+#[derive(Clone, Debug, PartialEq)]
+enum TOp {
+    Translate(Len, Len),
+    Rotate(f32),
+    Scale(f32, f32),
+    Skew(f32, f32),
 }
 
 /// How a background picture fills its box.
@@ -521,6 +533,8 @@ impl Style {
             gradient: None,
             bg_image: None,
             bg_size: BgSize::Auto,
+            transform: Vec::new(),
+            origin: (0.5, 0.5),
         }
     }
 
@@ -972,10 +986,91 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
                 };
             }
         }
-        "float" | "transform" | "text-shadow" | "box-shadow" | "filter" | "grid" | "flex" => {
+        "transform" => s.transform = parse_transform(v, s.size, c),
+        "transform-origin" => s.origin = parse_origin(v),
+        "float" | "text-shadow" | "box-shadow" | "filter" | "grid" | "flex" => {
             notes.push(k.to_string());
         }
         _ => {}
+    }
+}
+
+/// The functions of a `transform` value, in order.
+fn parse_transform(v: &str, font: f32, c: &Ctx) -> Vec<TOp> {
+    let mut out = Vec::new();
+    let mut rest = v.trim();
+    while let Some(open) = rest.find('(') {
+        let name = rest[..open].trim().to_ascii_lowercase();
+        let Some(close) = rest[open..].find(')') else {
+            break;
+        };
+        let args: Vec<&str> = rest[open + 1..open + close]
+            .split([',', ' '])
+            .filter(|a| !a.is_empty())
+            .collect();
+        rest = rest[open + close + 1..].trim_start();
+        let len = |a: &str| parse_len(a, font, c.cw, c.ch).unwrap_or(Len::Px(0.0));
+        let deg = |a: &str| -> f32 {
+            let a = a.trim();
+            if let Some(n) = a.strip_suffix("deg") {
+                n.parse().unwrap_or(0.0)
+            } else if let Some(n) = a.strip_suffix("rad") {
+                n.parse::<f32>().unwrap_or(0.0).to_degrees()
+            } else if let Some(n) = a.strip_suffix("turn") {
+                n.parse::<f32>().unwrap_or(0.0) * 360.0
+            } else {
+                a.parse().unwrap_or(0.0)
+            }
+        };
+        let num = |a: &str| a.parse::<f32>().unwrap_or(1.0);
+        match (name.as_str(), args.as_slice()) {
+            ("translate", [x]) => out.push(TOp::Translate(len(x), Len::Px(0.0))),
+            ("translate", [x, y]) => out.push(TOp::Translate(len(x), len(y))),
+            ("translatex", [x]) => out.push(TOp::Translate(len(x), Len::Px(0.0))),
+            ("translatey", [y]) => out.push(TOp::Translate(Len::Px(0.0), len(y))),
+            ("rotate", [a]) => out.push(TOp::Rotate(deg(a))),
+            ("scale", [k]) => out.push(TOp::Scale(num(k), num(k))),
+            ("scale", [x, y]) => out.push(TOp::Scale(num(x), num(y))),
+            ("scalex", [x]) => out.push(TOp::Scale(num(x), 1.0)),
+            ("scaley", [y]) => out.push(TOp::Scale(1.0, num(y))),
+            ("skew", [x]) => out.push(TOp::Skew(deg(x), 0.0)),
+            ("skew", [x, y]) => out.push(TOp::Skew(deg(x), deg(y))),
+            ("skewx", [x]) => out.push(TOp::Skew(deg(x), 0.0)),
+            ("skewy", [y]) => out.push(TOp::Skew(0.0, deg(y))),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn parse_origin(v: &str) -> (f32, f32) {
+    let part = |t: &str, other: bool| -> Option<f32> {
+        match t {
+            "left" | "top" => Some(0.0),
+            "right" | "bottom" => Some(1.0),
+            "center" => Some(0.5),
+            t if t.ends_with('%') => t[..t.len() - 1].parse::<f32>().ok().map(|p| p / 100.0),
+            _ => {
+                let _ = other;
+                None
+            }
+        }
+    };
+    let toks: Vec<&str> = v.split_whitespace().collect();
+    match toks.as_slice() {
+        [a] => match *a {
+            "top" | "bottom" => (0.5, part(a, true).unwrap_or(0.5)),
+            _ => (part(a, false).unwrap_or(0.5), 0.5),
+        },
+        [a, b] => {
+            // `top left` is allowed: the keywords say which axis they mean.
+            if matches!(*a, "top" | "bottom") && matches!(*b, "left" | "right") {
+                (part(b, false).unwrap_or(0.5), part(a, true).unwrap_or(0.5))
+            } else {
+                (part(a, false).unwrap_or(0.5), part(b, true).unwrap_or(0.5))
+            }
+        }
+        _ => (0.5, 0.5),
     }
 }
 
@@ -1697,7 +1792,151 @@ fn sample_img(img: &Img, u: f32, v: f32) -> [f32; 4] {
     out
 }
 
+/// The 2x3 affine matrix of a box's transform about its origin: x' = a x + c y + e, y' = b x + d y + f.
+fn transform_matrix(b: &LBox) -> Option<[f32; 6]> {
+    let s = &b.style;
+    if s.transform.is_empty() {
+        return None;
+    }
+    let mul = |m: [f32; 6], n: [f32; 6]| {
+        // m * n (n applied first)
+        [
+            m[0] * n[0] + m[2] * n[1],
+            m[1] * n[0] + m[3] * n[1],
+            m[0] * n[2] + m[2] * n[3],
+            m[1] * n[2] + m[3] * n[3],
+            m[0] * n[4] + m[2] * n[5] + m[4],
+            m[1] * n[4] + m[3] * n[5] + m[5],
+        ]
+    };
+    let mut m = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+    for op in &s.transform {
+        let t = match op {
+            TOp::Translate(x, y) => [
+                1.0,
+                0.0,
+                0.0,
+                1.0,
+                resolve(*x, b.w).unwrap_or(0.0),
+                resolve(*y, b.h).unwrap_or(0.0),
+            ],
+            TOp::Rotate(a) => {
+                let (sn, cs) = a.to_radians().sin_cos();
+                [cs, sn, -sn, cs, 0.0, 0.0]
+            }
+            TOp::Scale(x, y) => [*x, 0.0, 0.0, *y, 0.0, 0.0],
+            TOp::Skew(ax, ay) => [
+                1.0,
+                ay.to_radians().tan(),
+                ax.to_radians().tan(),
+                1.0,
+                0.0,
+                0.0,
+            ],
+        };
+        m = mul(m, t);
+    }
+    // About the origin: translate(o) * m * translate(-o).
+    let (ox, oy) = (b.x + b.w * s.origin.0, b.y + b.h * s.origin.1);
+    let m = mul(
+        [1.0, 0.0, 0.0, 1.0, ox, oy],
+        mul(m, [1.0, 0.0, 0.0, 1.0, -ox, -oy]),
+    );
+    Some(m)
+}
+
+/// Draw `b` (and its children), through its transform if it has one.
 fn paint(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
+    let Some(m) = transform_matrix(b) else {
+        paint_plain(c, b, ctx);
+        return;
+    };
+    // The box and what is in it go onto a scratch canvas, and that is mapped through the matrix.
+    let mut layer = Canvas {
+        w: c.w,
+        h: c.h,
+        px: vec![0.0; c.px.len()],
+    };
+    paint_plain(&mut layer, b, ctx);
+    let det = m[0] * m[3] - m[1] * m[2];
+    if det.abs() < 1e-9 {
+        return;
+    }
+    let inv = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det];
+    // Where the corners of the canvas content land bounds the work.
+    let corners = [
+        (0.0, 0.0),
+        (c.w as f32, 0.0),
+        (0.0, c.h as f32),
+        (c.w as f32, c.h as f32),
+    ];
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (px, py) in corners {
+        let (dx, dy) = (m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
+        x0 = x0.min(dx);
+        y0 = y0.min(dy);
+        x1 = x1.max(dx);
+        y1 = y1.max(dy);
+    }
+    let (x0, x1) = (
+        (x0.floor() as i32).max(0),
+        (x1.ceil() as i32).min(c.w as i32),
+    );
+    let (y0, y1) = (
+        (y0.floor() as i32).max(0),
+        (y1.ceil() as i32).min(c.h as i32),
+    );
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (fx, fy) = (x as f32 + 0.5 - m[4], y as f32 + 0.5 - m[5]);
+            let (sx, sy) = (
+                inv[0] * fx + inv[2] * fy - 0.5,
+                inv[1] * fx + inv[3] * fy - 0.5,
+            );
+            if sx < -0.5 || sy < -0.5 || sx > layer.w as f32 - 0.5 || sy > layer.h as f32 - 0.5 {
+                continue;
+            }
+            let (ix, iy) = (sx.floor(), sy.floor());
+            let (tx, ty) = (sx - ix, sy - iy);
+            let at = |xx: f32, yy: f32| -> [f32; 4] {
+                let (xi, yi) = (xx as i32, yy as i32);
+                if xi < 0 || yi < 0 || xi as usize >= layer.w || yi as usize >= layer.h {
+                    return [0.0; 4];
+                }
+                let i = (yi as usize * layer.w + xi as usize) * 4;
+                let a = layer.px[i + 3];
+                [layer.px[i] * a, layer.px[i + 1] * a, layer.px[i + 2] * a, a]
+            };
+            let (p00, p10, p01, p11) = (
+                at(ix, iy),
+                at(ix + 1.0, iy),
+                at(ix, iy + 1.0),
+                at(ix + 1.0, iy + 1.0),
+            );
+            let mut out = [0f32; 4];
+            for k in 0..4 {
+                let top = p00[k] + (p10[k] - p00[k]) * tx;
+                let bot = p01[k] + (p11[k] - p01[k]) * tx;
+                out[k] = top + (bot - top) * ty;
+            }
+            if out[3] > 0.0 {
+                let a = out[3];
+                c.blend(
+                    x,
+                    y,
+                    [
+                        (out[0] / a * 255.0) as u8,
+                        (out[1] / a * 255.0) as u8,
+                        (out[2] / a * 255.0) as u8,
+                    ],
+                    a,
+                );
+            }
+        }
+    }
+}
+
+fn paint_plain(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
     let s = &b.style;
     fill_rrect(
         c,

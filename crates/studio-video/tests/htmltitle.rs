@@ -234,7 +234,6 @@ fn what_is_not_supported_is_said_not_hidden() {
         "@keyframes",
         "selector",
         "display: flex",
-        "transform",
         "font-family",
     ] {
         assert!(all.contains(want), "{want} missing from: {all}");
@@ -409,5 +408,107 @@ fn an_image_file_and_a_background_image_are_found_in_the_base_folder() {
     assert!(render(r#"<img src="logo.png">"#, W, H, None).is_none());
     assert!(
         unsupported(r#"<div style="background:linear-gradient(red, blue)">x</div>"#).is_empty()
+    );
+}
+
+// ---- transforms ----
+
+#[test]
+fn a_box_can_be_translated_scaled_and_rotated_about_its_centre() {
+    let base = "position:absolute;left:100px;top:100px;width:100px;height:20px;background:#00ff00";
+    let plain = render(&format!(r#"<div style="{base}"></div>"#), W, H, None).unwrap();
+    assert_eq!((plain.frame.width, plain.frame.height), (100, 20));
+    let near = |a: f32, b: f32| (a - b).abs() < 2.0;
+    // Moved right and down.
+    let t = render(
+        &format!(r#"<div style="{base};transform:translate(30px, 10px)"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        near(t.rect.x * W as f32, 130.0) && near(t.rect.y * H as f32, 110.0),
+        "{:?}",
+        t.rect
+    );
+    // Doubled about the centre (150, 110): 200x40 around it.
+    let t = render(
+        &format!(r#"<div style="{base};transform:scale(2)"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!((t.frame.width as i32 - 200).abs() <= 2 && (t.frame.height as i32 - 40).abs() <= 2);
+    assert!(near(t.rect.x * W as f32, 50.0));
+    // A quarter turn: 20 wide, 100 tall, about the same centre.
+    let t = render(
+        &format!(r#"<div style="{base};transform:rotate(90deg)"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        (t.frame.width as i32 - 20).abs() <= 2 && (t.frame.height as i32 - 100).abs() <= 2,
+        "{}x{}",
+        t.frame.width,
+        t.frame.height
+    );
+    assert!(
+        near((t.rect.x + t.rect.w / 2.0) * W as f32, 150.0)
+            && near((t.rect.y + t.rect.h / 2.0) * H as f32, 110.0)
+    );
+    // Half a turn about the left edge: the box lands to the left of where it was.
+    let t = render(
+        &format!(r#"<div style="{base};transform:rotate(180deg);transform-origin:left"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        near((t.rect.x + t.rect.w) * W as f32, 100.0),
+        "{:?}",
+        t.rect
+    );
+    // 45 degrees: the corners of the bounding rectangle are empty, the middle is not.
+    let t = render(
+        &format!(r#"<div style="{base};transform:rotate(45deg)"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert_eq!(t.frame.pixel(0, 0)[3], 0);
+    assert!(t.frame.pixel(t.frame.width / 2, t.frame.height / 2)[3] > 250);
+    // Text goes with its box.
+    let t = render(
+        r#"<div style="position:absolute;left:100px;top:100px;font-size:30px;transform:rotate(90deg)">Hello</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        t.frame.height > t.frame.width,
+        "the text runs downwards: {}x{}",
+        t.frame.width,
+        t.frame.height
+    );
+    // Several functions apply right to left, like CSS: scale first, then move.
+    let t = render(
+        &format!(r#"<div style="{base};transform:translate(100px,0) scale(0.5)"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!((t.frame.width as i32 - 50).abs() <= 2);
+    assert!(
+        near((t.rect.x + t.rect.w / 2.0) * W as f32, 250.0),
+        "{:?}",
+        t.rect
     );
 }
