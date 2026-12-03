@@ -1,0 +1,124 @@
+{
+ "basic.pptx": {
+  "slides": 2,
+  "aspect": 1.3333333333333333,
+  "texts": [
+   [
+    "Welcome Home",
+    "Sunday service"
+   ],
+   [
+    "Announcements",
+    "Potluck after service",
+    "Youth night Friday"
+   ]
+  ],
+  "notes": [
+   "Greet everyone",
+   "Mention the sign-up sheet"
+  ],
+  "warnings": 0
+ },
+ "styled.pptx": {
+  "slides": 1,
+  "aspect": 1.7777777777777777,
+  "texts": [
+   [
+    "Plain Bold Red italic",
+    "In a box"
+   ]
+  ],
+  "notes": [
+   ""
+  ],
+  "background": [
+   16,
+   32,
+   96
+  ],
+  "red_run": "Red italic",
+  "bold_run": "Bold ",
+  "pictures": 1,
+  "ellipse_fill": [
+   0,
+   200,
+   0
+  ],
+  "rect_fill": [
+   0,
+   0,
+   200
+  ],
+  "warnings": 0
+ },
+ "many.pptx": {
+  "slides": 12,
+  "aspect": 1.3333333333333333,
+  "texts": [
+   [
+    "Slide 1"
+   ],
+   [
+    "Slide 2"
+   ],
+   [
+    "Slide 3"
+   ],
+   [
+    "Slide 4"
+   ],
+   [
+    "Slide 5"
+   ],
+   [
+    "Slide 6"
+   ],
+   [
+    "Slide 7"
+   ],
+   [
+    "Slide 8"
+   ],
+   [
+    "Slide 9"
+   ],
+   [
+    "Slide 10"
+   ],
+   [
+    "Slide 11"
+   ],
+   [
+    "Slide 12"
+   ]
+  ],
+  "notes": [
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "warnings": 0
+ },
+ "table.pptx": {
+  "slides": 1,
+  "aspect": 1.3333333333333333,
+  "texts": [
+   [
+    "Schedule"
+   ]
+  ],
+  "notes": [
+   ""
+  ],
+  "warnings": 1
+ }
+}

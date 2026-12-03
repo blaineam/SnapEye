@@ -1,0 +1,1099 @@
+//! PowerPoint (.pptx) import: parsed from the open OOXML format into the slide model. Slides,
+//! layouts and masters (position, size and background inheritance), theme colours and fonts,
+//! text runs, shapes with basic geometry, pictures, group shapes, notes, slide order and simple
+//! transitions. What is not drawn faithfully (tables, charts, SmartArt, video, WordArt, vector
+//! pictures) is listed in [`Deck::warnings`] so the UI can offer the flattened-image fallback.
+
+use std::collections::HashMap;
+use std::io::{Read, Seek};
+
+use roxmltree::{Document, Node};
+
+use crate::model::*;
+
+#[derive(Debug, thiserror::Error)]
+pub enum PptxError {
+    #[error("not a PowerPoint file: {0}")]
+    NotPptx(String),
+    #[error("the file is damaged: {0}")]
+    Damaged(String),
+}
+
+const EMU_PER_PT: f32 = 12700.0;
+
+type Rels = HashMap<String, (String, String)>; // id -> (type suffix, resolved target path)
+
+struct Pkg<R: Read + Seek> {
+    zip: zip::ZipArchive<R>,
+}
+
+impl<R: Read + Seek> Pkg<R> {
+    fn bytes(&mut self, name: &str) -> Option<Vec<u8>> {
+        let mut f = self.zip.by_name(name.trim_start_matches('/')).ok()?;
+        let mut v = Vec::new();
+        f.read_to_end(&mut v).ok()?;
+        Some(v)
+    }
+    fn text(&mut self, name: &str) -> Option<String> {
+        String::from_utf8(self.bytes(name)?).ok()
+    }
+}
+
+fn dir_of(path: &str) -> &str {
+    path.rsplit_once('/').map(|x| x.0).unwrap_or("")
+}
+
+fn resolve(base_dir: &str, target: &str) -> String {
+    if let Some(t) = target.strip_prefix('/') {
+        return t.to_owned();
+    }
+    let mut parts: Vec<&str> = if base_dir.is_empty() {
+        vec![]
+    } else {
+        base_dir.split('/').collect()
+    };
+    for seg in target.split('/') {
+        match seg {
+            ".." => {
+                parts.pop();
+            }
+            "." | "" => {}
+            s => parts.push(s),
+        }
+    }
+    parts.join("/")
+}
+
+fn rels_for<R: Read + Seek>(pkg: &mut Pkg<R>, part: &str) -> Rels {
+    let dir = dir_of(part);
+    let file = part.rsplit('/').next().unwrap_or(part);
+    let path = if dir.is_empty() {
+        format!("_rels/{file}.rels")
+    } else {
+        format!("{dir}/_rels/{file}.rels")
+    };
+    let mut out = Rels::new();
+    let Some(xml) = pkg.text(&path) else {
+        return out;
+    };
+    let Ok(doc) = Document::parse(&xml) else {
+        return out;
+    };
+    for n in doc.descendants().filter(|n| n.has_tag_name("Relationship")) {
+        let (Some(id), Some(t), Some(target)) = (
+            n.attribute("Id"),
+            n.attribute("Type"),
+            n.attribute("Target"),
+        ) else {
+            continue;
+        };
+        let ty = t.rsplit('/').next().unwrap_or(t).to_owned();
+        let resolved = if n.attribute("TargetMode") == Some("External") {
+            target.to_owned()
+        } else {
+            resolve(dir, target)
+        };
+        out.insert(id.to_owned(), (ty, resolved));
+    }
+    out
+}
+
+fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+    n.children()
+        .find(|c| c.is_element() && c.tag_name().name() == name)
+}
+
+fn desc<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+    n.descendants()
+        .find(|c| c.is_element() && c.tag_name().name() == name)
+}
+
+fn num(n: Node, attr: &str) -> Option<f32> {
+    n.attribute(attr)?.parse().ok()
+}
+
+#[derive(Default, Clone)]
+struct Theme {
+    colors: HashMap<String, Color>,
+    major: String,
+    minor: String,
+}
+
+fn parse_theme(xml: &str) -> Theme {
+    let mut t = Theme::default();
+    let Ok(doc) = Document::parse(xml) else {
+        return t;
+    };
+    if let Some(cs) = desc(doc.root_element(), "clrScheme") {
+        for c in cs.children().filter(|c| c.is_element()) {
+            let name = c.tag_name().name().to_owned();
+            if let Some(inner) = c.children().find(|x| x.is_element()) {
+                let hex = inner
+                    .attribute("val")
+                    .filter(|_| inner.tag_name().name() == "srgbClr")
+                    .or_else(|| inner.attribute("lastClr"));
+                if let Some(col) = hex.and_then(Color::parse_hex) {
+                    t.colors.insert(name, col);
+                }
+            }
+        }
+    }
+    if let Some(fs) = desc(doc.root_element(), "fontScheme") {
+        t.major = child(fs, "majorFont")
+            .and_then(|m| child(m, "latin"))
+            .and_then(|l| l.attribute("typeface"))
+            .unwrap_or("")
+            .to_owned();
+        t.minor = child(fs, "minorFont")
+            .and_then(|m| child(m, "latin"))
+            .and_then(|l| l.attribute("typeface"))
+            .unwrap_or("")
+            .to_owned();
+    }
+    t
+}
+
+fn scheme_name(s: &str) -> &str {
+    match s {
+        "tx1" => "dk1",
+        "bg1" => "lt1",
+        "tx2" => "dk2",
+        "bg2" => "lt2",
+        o => o,
+    }
+}
+
+fn lum_adjust(c: Color, lum_mod: Option<f32>, lum_off: Option<f32>) -> Color {
+    if lum_mod.is_none() && lum_off.is_none() {
+        return c;
+    }
+    let (r, g, b) = (c.0 as f32 / 255.0, c.1 as f32 / 255.0, c.2 as f32 / 255.0);
+    let (mx, mn) = (r.max(g).max(b), r.min(g).min(b));
+    let l = (mx + mn) / 2.0;
+    let d = mx - mn;
+    let (mut h, s) = if d == 0.0 {
+        (0.0, 0.0)
+    } else {
+        let s = d / (1.0 - (2.0 * l - 1.0).abs());
+        let h = if mx == r {
+            ((g - b) / d).rem_euclid(6.0)
+        } else if mx == g {
+            (b - r) / d + 2.0
+        } else {
+            (r - g) / d + 4.0
+        };
+        (h, s)
+    };
+    h *= 60.0;
+    let l2 = (l * lum_mod.unwrap_or(1.0) + lum_off.unwrap_or(0.0)).clamp(0.0, 1.0);
+    let cc = (1.0 - (2.0 * l2 - 1.0).abs()) * s;
+    let x = cc * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = l2 - cc / 2.0;
+    let (r1, g1, b1) = match (h / 60.0) as u32 {
+        0 => (cc, x, 0.0),
+        1 => (x, cc, 0.0),
+        2 => (0.0, cc, x),
+        3 => (0.0, x, cc),
+        4 => (x, 0.0, cc),
+        _ => (cc, 0.0, x),
+    };
+    let f = |v: f32| ((v + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color(f(r1), f(g1), f(b1), c.3)
+}
+
+/// Resolve a colour element (srgbClr, schemeClr, sysClr, prstClr) with its modifiers.
+fn resolve_color(n: Node, theme: &Theme) -> Option<Color> {
+    let inner = n.children().find(|c| c.is_element())?;
+    let base = match inner.tag_name().name() {
+        "srgbClr" => Color::parse_hex(inner.attribute("val")?)?,
+        "schemeClr" => *theme.colors.get(scheme_name(inner.attribute("val")?))?,
+        "sysClr" => Color::parse_hex(inner.attribute("lastClr")?)?,
+        "prstClr" => match inner.attribute("val")? {
+            "black" => Color::BLACK,
+            "white" => Color::WHITE,
+            "red" => Color::rgb(255, 0, 0),
+            "green" => Color::rgb(0, 128, 0),
+            "blue" => Color::rgb(0, 0, 255),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let pct = |name: &str| {
+        child(inner, name)
+            .and_then(|m| num(m, "val"))
+            .map(|v| v / 100000.0)
+    };
+    let mut c = lum_adjust(base, pct("lumMod"), pct("lumOff"));
+    if let Some(a) = pct("alpha") {
+        c.3 = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+    }
+    Some(c)
+}
+
+#[derive(Clone, Copy)]
+struct Xf {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// Maps child coordinates of a group into slide EMU.
+#[derive(Clone, Copy)]
+struct GroupMap {
+    off: (f32, f32),
+    ext: (f32, f32),
+    ch_off: (f32, f32),
+    ch_ext: (f32, f32),
+}
+
+impl GroupMap {
+    fn identity() -> Self {
+        GroupMap {
+            off: (0.0, 0.0),
+            ext: (1.0, 1.0),
+            ch_off: (0.0, 0.0),
+            ch_ext: (1.0, 1.0),
+        }
+    }
+    fn apply(&self, x: Xf) -> Xf {
+        let sx = if self.ch_ext.0 == 0.0 {
+            1.0
+        } else {
+            self.ext.0 / self.ch_ext.0
+        };
+        let sy = if self.ch_ext.1 == 0.0 {
+            1.0
+        } else {
+            self.ext.1 / self.ch_ext.1
+        };
+        Xf {
+            x: self.off.0 + (x.x - self.ch_off.0) * sx,
+            y: self.off.1 + (x.y - self.ch_off.1) * sy,
+            w: x.w * sx,
+            h: x.h * sy,
+        }
+    }
+}
+
+fn xfrm_of(sp_pr: Node) -> Option<Xf> {
+    let x =
+        child(sp_pr, "xfrm").or_else(|| child(sp_pr, "grpSpPr").and_then(|g| child(g, "xfrm")))?;
+    let off = child(x, "off")?;
+    let ext = child(x, "ext")?;
+    Some(Xf {
+        x: num(off, "x")?,
+        y: num(off, "y")?,
+        w: num(ext, "cx")?,
+        h: num(ext, "cy")?,
+    })
+}
+
+#[derive(Clone, Default)]
+struct Placeholder {
+    ty: String,
+    idx: Option<String>,
+    xf: Option<Xf>,
+    size_pt: Option<f32>,
+    color: Option<Color>,
+    bold: Option<bool>,
+    align: Option<HAlign>,
+}
+
+fn ph_of(sp: Node) -> Option<(String, Option<String>)> {
+    let ph = desc(child(sp, "nvSpPr")?, "ph")?;
+    Some((
+        ph.attribute("type").unwrap_or("body").to_owned(),
+        ph.attribute("idx").map(str::to_owned),
+    ))
+}
+
+fn algn(a: &str) -> Option<HAlign> {
+    match a {
+        "l" | "just" => Some(HAlign::Left),
+        "ctr" => Some(HAlign::Center),
+        "r" => Some(HAlign::Right),
+        _ => None,
+    }
+}
+
+fn collect_placeholders(doc: &Document, theme: &Theme) -> Vec<Placeholder> {
+    let mut out = Vec::new();
+    for sp in doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "sp")
+    {
+        let Some((ty, idx)) = ph_of(sp) else { continue };
+        let mut p = Placeholder {
+            ty,
+            idx,
+            ..Default::default()
+        };
+        if let Some(pr) = child(sp, "spPr") {
+            p.xf = xfrm_of(pr);
+        }
+        if let Some(l1) = child(sp, "txBody")
+            .and_then(|t| child(t, "lstStyle"))
+            .and_then(|l| child(l, "lvl1pPr"))
+        {
+            p.align = l1.attribute("algn").and_then(algn);
+            if let Some(d) = child(l1, "defRPr") {
+                p.size_pt = num(d, "sz").map(|v| v / 100.0);
+                p.bold = d.attribute("b").map(|b| b == "1");
+                p.color = child(d, "solidFill").and_then(|f| resolve_color(f, theme));
+            }
+        }
+        out.push(p);
+    }
+    out
+}
+
+fn same_ph(a: &Placeholder, ty: &str, idx: &Option<String>) -> bool {
+    match (&a.idx, idx) {
+        (Some(x), Some(y)) if x == y => true,
+        _ => {
+            a.ty == ty
+                || (ty == "ctrTitle" && a.ty == "title")
+                || (ty == "subTitle" && a.ty == "body")
+        }
+    }
+}
+
+/// Master text styles by placeholder kind: (size pt, colour, bold, align).
+fn master_style(doc: &Document, ty: &str, theme: &Theme) -> Placeholder {
+    let mut p = Placeholder::default();
+    let key = if ty == "title" || ty == "ctrTitle" {
+        "titleStyle"
+    } else if ty == "body" || ty == "subTitle" || ty == "obj" {
+        "bodyStyle"
+    } else {
+        "otherStyle"
+    };
+    if let Some(l1) = desc(doc.root_element(), key).and_then(|s| child(s, "lvl1pPr")) {
+        p.align = l1.attribute("algn").and_then(algn);
+        if let Some(d) = child(l1, "defRPr") {
+            p.size_pt = num(d, "sz").map(|v| v / 100.0);
+            p.bold = d.attribute("b").map(|b| b == "1");
+            p.color = child(d, "solidFill").and_then(|f| resolve_color(f, theme));
+        }
+    }
+    p
+}
+
+struct Ctx<'a, R: Read + Seek> {
+    pkg: &'a mut Pkg<R>,
+    theme: &'a Theme,
+    rels: &'a Rels,
+    slide_w: f32,
+    slide_h: f32,
+    layout_ph: Vec<Placeholder>,
+    master_ph: Vec<Placeholder>,
+    master_doc_styles: &'a dyn Fn(&str) -> Placeholder,
+    warnings: Vec<String>,
+    slide_no: usize,
+    default_text: Color,
+}
+
+fn rect_of(x: Xf, w: f32, h: f32) -> Rect {
+    Rect::new(x.x / w, x.y / h, x.w / w, x.h / h)
+}
+
+fn fill_of(sp_pr: Node, theme: &Theme) -> (Option<Color>, bool) {
+    // (colour, explicit no fill)
+    if child(sp_pr, "noFill").is_some() {
+        return (None, true);
+    }
+    if let Some(f) = child(sp_pr, "solidFill") {
+        return (resolve_color(f, theme), false);
+    }
+    if let Some(g) = child(sp_pr, "gradFill") {
+        // a gradient is approximated by its first stop
+        if let Some(gs) = desc(g, "gs") {
+            return (resolve_color(gs, theme), false);
+        }
+    }
+    (None, false)
+}
+
+fn parse_text_body<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    body: Node,
+    ph: &Placeholder,
+    style_color: Option<Color>,
+    rect: Rect,
+    dark_bg: bool,
+) -> Option<TextBox> {
+    let mut paragraphs = Vec::new();
+    let default_color = ph.color.or(style_color).unwrap_or(if dark_bg {
+        Color::WHITE
+    } else {
+        ctx.default_text
+    });
+    let base_pt = ph.size_pt.unwrap_or(18.0);
+    for p in body
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "p")
+    {
+        let ppr = child(p, "pPr");
+        let align = ppr
+            .and_then(|n| n.attribute("algn"))
+            .and_then(algn)
+            .or(ph.align);
+        let bullet = ppr
+            .map(|n| child(n, "buChar").is_some() || child(n, "buAutoNum").is_some())
+            .unwrap_or(false);
+        let level = ppr.and_then(|n| num(n, "lvl")).unwrap_or(0.0) as u8;
+        let mut runs = Vec::new();
+        for r in p.children().filter(|c| c.is_element()) {
+            let name = r.tag_name().name();
+            let text: String = match name {
+                "r" | "fld" => child(r, "t")
+                    .and_then(|t| t.text())
+                    .unwrap_or("")
+                    .to_owned(),
+                "br" => "\n".to_owned(),
+                _ => continue,
+            };
+            if text.is_empty() {
+                continue;
+            }
+            let rpr = child(r, "rPr");
+            let sz = rpr
+                .and_then(|n| num(n, "sz"))
+                .map(|v| v / 100.0)
+                .unwrap_or(base_pt);
+            let color = rpr
+                .and_then(|n| child(n, "solidFill"))
+                .and_then(|f| resolve_color(f, ctx.theme))
+                .unwrap_or(default_color);
+            let font = rpr
+                .and_then(|n| child(n, "latin"))
+                .and_then(|l| l.attribute("typeface"))
+                .map(str::to_owned)
+                .or_else(|| {
+                    let t = if ph.ty == "title" || ph.ty == "ctrTitle" {
+                        &ctx.theme.major
+                    } else {
+                        &ctx.theme.minor
+                    };
+                    (!t.is_empty()).then(|| t.clone())
+                });
+            runs.push(Run {
+                text,
+                size: sz * EMU_PER_PT / ctx.slide_h,
+                bold: rpr
+                    .and_then(|n| n.attribute("b"))
+                    .map(|b| b == "1")
+                    .unwrap_or(ph.bold.unwrap_or(false)),
+                italic: rpr
+                    .and_then(|n| n.attribute("i"))
+                    .map(|b| b == "1")
+                    .unwrap_or(false),
+                underline: rpr
+                    .and_then(|n| n.attribute("u"))
+                    .map(|u| u != "none")
+                    .unwrap_or(false),
+                color,
+                font,
+            });
+        }
+        if runs.is_empty() {
+            // keep empty paragraphs as spacing, sized like the placeholder
+            let mut r = Run::new("");
+            r.size = base_pt * EMU_PER_PT / ctx.slide_h;
+            runs.push(r);
+        }
+        paragraphs.push(Paragraph {
+            runs,
+            align,
+            bullet,
+            level,
+        });
+    }
+    if paragraphs.iter().all(|p| p.text().trim().is_empty()) {
+        return None;
+    }
+    let body_pr = child(body, "bodyPr");
+    let anchor = body_pr.and_then(|b| b.attribute("anchor")).unwrap_or("t");
+    let first_align = paragraphs
+        .iter()
+        .find_map(|p| p.align)
+        .unwrap_or(HAlign::Left);
+    let mut tb = TextBox::new(rect, paragraphs);
+    tb.halign = first_align;
+    tb.valign = match anchor {
+        "ctr" => VAlign::Middle,
+        "b" => VAlign::Bottom,
+        _ => VAlign::Top,
+    };
+    // PowerPoint's own shrink-on-overflow is honoured; otherwise draw as authored.
+    tb.autofit = if body_pr
+        .map(|b| child(b, "normAutofit").is_some())
+        .unwrap_or(false)
+    {
+        AutoFit::Shrink
+    } else {
+        AutoFit::None
+    };
+    tb.line_height = 1.2;
+    Some(tb)
+}
+
+fn image_from<R: Read + Seek>(ctx: &mut Ctx<R>, rid: &str) -> Option<ImageData> {
+    let (_, target) = ctx.rels.get(rid)?.clone();
+    let ext = target.rsplit('.').next().unwrap_or("").to_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg") {
+        ctx.warnings.push(format!(
+            "slide {}: picture format .{ext} is not drawn (use the flattened import)",
+            ctx.slide_no
+        ));
+        return None;
+    }
+    let bytes = ctx.pkg.bytes(&target)?;
+    Some(ImageData {
+        name: target.rsplit('/').next().unwrap_or("image").to_owned(),
+        bytes,
+    })
+}
+
+fn geom_kind(prst: &str) -> Option<ShapeKind> {
+    Some(match prst {
+        "rect" | "flowChartProcess" | "snip1Rect" | "snip2SameRect" => ShapeKind::Rect,
+        "roundRect" | "round1Rect" | "round2SameRect" => ShapeKind::RoundRect,
+        "ellipse" | "flowChartConnector" => ShapeKind::Ellipse,
+        "triangle" | "rtTriangle" => ShapeKind::Triangle,
+        "line" | "straightConnector1" => ShapeKind::Line,
+        _ => return None,
+    })
+}
+
+fn walk_tree<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    tree: Node,
+    map: GroupMap,
+    elements: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    for n in tree.children().filter(|c| c.is_element()) {
+        match n.tag_name().name() {
+            "sp" => parse_sp(ctx, n, map, elements, dark_bg),
+            "pic" => {
+                let Some(sp_pr) = child(n, "spPr") else {
+                    continue;
+                };
+                let Some(xf) = xfrm_of(sp_pr) else { continue };
+                let Some(rid) = desc(n, "blip").and_then(|b| {
+                    b.attributes()
+                        .find(|a| a.name() == "embed")
+                        .map(|a| a.value().to_owned())
+                }) else {
+                    continue;
+                };
+                if let Some(image) = image_from(ctx, &rid) {
+                    let x = map.apply(xf);
+                    elements.push(Element::Picture(Picture {
+                        rect: rect_of(x, ctx.slide_w, ctx.slide_h),
+                        image,
+                        fit: ImageFit::Stretch,
+                        opacity: 1.0,
+                    }));
+                }
+            }
+            "grpSp" => {
+                let mut inner = map;
+                if let Some(x) = child(n, "grpSpPr").and_then(|g| child(g, "xfrm")) {
+                    let g = |p: &str, a: &str| child(x, p).and_then(|c| num(c, a)).unwrap_or(0.0);
+                    let outer = map.apply(Xf {
+                        x: g("off", "x"),
+                        y: g("off", "y"),
+                        w: g("ext", "cx"),
+                        h: g("ext", "cy"),
+                    });
+                    inner = GroupMap {
+                        off: (outer.x, outer.y),
+                        ext: (outer.w, outer.h),
+                        ch_off: (g("chOff", "x"), g("chOff", "y")),
+                        ch_ext: (g("chExt", "cx"), g("chExt", "cy")),
+                    };
+                }
+                walk_tree(ctx, n, inner, elements, dark_bg);
+            }
+            "graphicFrame" => {
+                let uri = desc(n, "graphicData")
+                    .and_then(|g| g.attribute("uri"))
+                    .unwrap_or("");
+                let what = if uri.ends_with("/table") {
+                    "table"
+                } else if uri.contains("chart") {
+                    "chart"
+                } else if uri.contains("diagram") {
+                    "SmartArt diagram"
+                } else {
+                    "embedded object"
+                };
+                ctx.warnings.push(format!("slide {}: {what} is not drawn by the editable import (use the flattened import for this slide)", ctx.slide_no));
+            }
+            "AlternateContent" => {
+                if let Some(c) = child(n, "Choice").or_else(|| child(n, "Fallback")) {
+                    walk_tree(ctx, c, map, elements, dark_bg);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn parse_sp<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    sp: Node,
+    map: GroupMap,
+    elements: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    let sp_pr = child(sp, "spPr");
+    let ph_ident = ph_of(sp);
+    // inherit from layout, then master
+    let mut ph = Placeholder::default();
+    if let Some((ty, idx)) = &ph_ident {
+        ph.ty = ty.clone();
+        ph.idx = idx.clone();
+        let m = (ctx.master_doc_styles)(ty);
+        let lay = ctx.layout_ph.iter().find(|p| same_ph(p, ty, idx)).cloned();
+        let mas = ctx
+            .master_ph
+            .iter()
+            .find(|p| same_ph(p, ty, &None))
+            .cloned();
+        for src in [Some(m), mas, lay].into_iter().flatten() {
+            ph.xf = src.xf.or(ph.xf);
+            ph.size_pt = src.size_pt.or(ph.size_pt);
+            ph.color = src.color.or(ph.color);
+            ph.bold = src.bold.or(ph.bold);
+            ph.align = src.align.or(ph.align);
+        }
+    }
+    let own = sp_pr.and_then(xfrm_of);
+    let Some(raw) = own.or(ph.xf) else { return };
+    let xf = map.apply(raw);
+    let rect = rect_of(xf, ctx.slide_w, ctx.slide_h);
+
+    let prst = sp_pr
+        .and_then(|p| child(p, "prstGeom"))
+        .and_then(|g| g.attribute("prst"))
+        .unwrap_or("rect");
+    let kind = geom_kind(prst);
+    if kind.is_none()
+        && !prst.is_empty()
+        && sp_pr
+            .map(|p| child(p, "prstGeom").is_some())
+            .unwrap_or(false)
+        && ph_ident.is_none()
+    {
+        // unusual geometry: drawn as its bounding rectangle, said so
+        ctx.warnings.push(format!(
+            "slide {}: shape '{prst}' is drawn as a rectangle",
+            ctx.slide_no
+        ));
+    }
+    let (fill, _no_fill) = sp_pr
+        .map(|p| fill_of(p, ctx.theme))
+        .unwrap_or((None, false));
+    let stroke = sp_pr.and_then(|p| child(p, "ln")).and_then(|l| {
+        let c = child(l, "solidFill").and_then(|f| resolve_color(f, ctx.theme))?;
+        let w = num(l, "w").unwrap_or(12700.0);
+        Some((c, w / ctx.slide_h))
+    });
+    let style_font = child(sp, "style")
+        .and_then(|s| child(s, "fontRef"))
+        .and_then(|f| resolve_color(f, ctx.theme));
+    let text =
+        child(sp, "txBody").and_then(|b| parse_text_body(ctx, b, &ph, style_font, rect, dark_bg));
+
+    let is_textbox =
+        ph_ident.is_some() || sp.descendants().any(|n| n.attribute("txBox") == Some("1"));
+    if is_textbox && fill.is_none() && stroke.is_none() {
+        if let Some(t) = text {
+            elements.push(Element::Text(t));
+        }
+        return;
+    }
+    if fill.is_some() || stroke.is_some() {
+        // text inside a drawn shape is centred unless the paragraphs say otherwise
+        let text = text.map(|mut t| {
+            if t.paragraphs.iter().all(|p| p.align.is_none()) {
+                t.halign = HAlign::Center;
+            }
+            t
+        });
+        elements.push(Element::Shape(Shape {
+            kind: kind.unwrap_or(ShapeKind::Rect),
+            rect,
+            fill,
+            stroke,
+            radius: if kind == Some(ShapeKind::RoundRect) {
+                0.16
+            } else {
+                0.0
+            },
+            text,
+        }));
+    } else if let Some(t) = text {
+        elements.push(Element::Text(t));
+    }
+}
+
+fn parse_background<R: Read + Seek>(ctx: &mut Ctx<R>, doc: &Document) -> Option<Background> {
+    let bg = desc(doc.root_element(), "bg")?;
+    let pr = child(bg, "bgPr")?;
+    if let Some(f) = child(pr, "solidFill") {
+        return resolve_color(f, ctx.theme).map(|color| Background::Solid { color });
+    }
+    if let Some(g) = child(pr, "gradFill") {
+        let stops: Vec<Color> = g
+            .descendants()
+            .filter(|n| n.is_element() && n.tag_name().name() == "gs")
+            .filter_map(|s| resolve_color(s, ctx.theme))
+            .collect();
+        if stops.len() >= 2 {
+            let ang = desc(g, "lin")
+                .and_then(|l| num(l, "ang"))
+                .unwrap_or(5400000.0)
+                / 60000.0;
+            // OOXML 90 degrees = top to bottom; ours is 0 = top to bottom
+            return Some(Background::Gradient {
+                from: stops[0],
+                to: stops[stops.len() - 1],
+                angle: ang - 90.0,
+            });
+        }
+    }
+    if let Some(b) = child(pr, "blipFill") {
+        let rid = desc(b, "blip").and_then(|n| {
+            n.attributes()
+                .find(|a| a.name() == "embed")
+                .map(|a| a.value().to_owned())
+        })?;
+        let image = image_from(ctx, &rid)?;
+        return Some(Background::Image {
+            image,
+            fit: ImageFit::Cover,
+        });
+    }
+    None
+}
+
+fn is_dark(c: Color) -> bool {
+    (c.0 as u32 * 299 + c.1 as u32 * 587 + c.2 as u32 * 114) / 1000 < 110
+}
+
+fn transition_of(doc: &Document) -> SlideTransition {
+    let Some(t) = desc(doc.root_element(), "transition") else {
+        return SlideTransition::default();
+    };
+    let ms = t
+        .attributes()
+        .find(|a| a.name() == "dur")
+        .and_then(|a| a.value().parse().ok())
+        .unwrap_or(match t.attribute("spd") {
+            Some("fast") => 500,
+            Some("slow") => 1000,
+            _ => 750,
+        });
+    let kind = t
+        .children()
+        .filter(|c| c.is_element())
+        .find_map(|c| match c.tag_name().name() {
+            "fade" | "dissolve" => Some(TransitionKind::Fade),
+            "push" | "cover" | "pull" => Some(TransitionKind::Push),
+            "wipe" | "split" | "blinds" => Some(TransitionKind::Wipe),
+            "cut" => Some(TransitionKind::Cut),
+            _ => None,
+        })
+        .unwrap_or(TransitionKind::Cut);
+    SlideTransition {
+        kind,
+        ms: if kind == TransitionKind::Cut { 0 } else { ms },
+    }
+}
+
+/// Parse a .pptx. Never panics on bad input; returns an error or a deck with warnings.
+pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError> {
+    let zip = zip::ZipArchive::new(reader).map_err(|e| PptxError::NotPptx(e.to_string()))?;
+    let mut pkg = Pkg { zip };
+    let pres_xml = pkg
+        .text("ppt/presentation.xml")
+        .ok_or_else(|| PptxError::NotPptx("no ppt/presentation.xml".into()))?;
+    let pres = Document::parse(&pres_xml).map_err(|e| PptxError::Damaged(e.to_string()))?;
+    let sz = desc(pres.root_element(), "sldSz")
+        .ok_or_else(|| PptxError::Damaged("no slide size".into()))?;
+    let (slide_w, slide_h) = (
+        num(sz, "cx").unwrap_or(9144000.0),
+        num(sz, "cy").unwrap_or(6858000.0),
+    );
+    let pres_rels = rels_for(&mut pkg, "ppt/presentation.xml");
+    let mut warnings = Vec::new();
+
+    let order: Vec<String> = desc(pres.root_element(), "sldIdLst")
+        .map(|l| {
+            l.children()
+                .filter(|c| c.is_element())
+                .filter_map(|c| {
+                    c.attributes()
+                        .find(|a| {
+                            a.name() == "id"
+                                && a.namespace()
+                                    .is_some_and(|ns| ns.ends_with("relationships"))
+                        })
+                        .map(|a| a.value().to_owned())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if order.is_empty() {
+        warnings.push("the file contains no slides".to_owned());
+    }
+
+    let mut slides = Vec::new();
+    for (i, rid) in order.iter().enumerate() {
+        let Some((_, slide_path)) = pres_rels.get(rid) else {
+            warnings.push(format!("slide {}: missing from the package", i + 1));
+            continue;
+        };
+        let Some(xml) = pkg.text(slide_path) else {
+            warnings.push(format!("slide {}: part {slide_path} is missing", i + 1));
+            continue;
+        };
+        let Ok(doc) = Document::parse(&xml) else {
+            warnings.push(format!("slide {}: damaged XML", i + 1));
+            continue;
+        };
+        let rels = rels_for(&mut pkg, slide_path);
+        let layout_path = rels
+            .values()
+            .find(|(t, _)| t == "slideLayout")
+            .map(|(_, p)| p.clone());
+        let layout_xml = layout_path.as_ref().and_then(|p| pkg.text(p));
+        let layout_rels = layout_path
+            .as_ref()
+            .map(|p| rels_for(&mut pkg, p))
+            .unwrap_or_default();
+        let master_path = layout_rels
+            .values()
+            .find(|(t, _)| t == "slideMaster")
+            .map(|(_, p)| p.clone());
+        let master_xml = master_path.as_ref().and_then(|p| pkg.text(p));
+        let master_rels = master_path
+            .as_ref()
+            .map(|p| rels_for(&mut pkg, p))
+            .unwrap_or_default();
+        let theme_xml = master_rels
+            .values()
+            .find(|(t, _)| t == "theme")
+            .and_then(|(_, p)| pkg.text(p));
+        let theme = theme_xml.as_deref().map(parse_theme).unwrap_or_default();
+        let layout_doc = layout_xml.as_deref().and_then(|x| Document::parse(x).ok());
+        let master_doc = master_xml.as_deref().and_then(|x| Document::parse(x).ok());
+        let layout_ph = layout_doc
+            .as_ref()
+            .map(|d| collect_placeholders(d, &theme))
+            .unwrap_or_default();
+        let master_ph = master_doc
+            .as_ref()
+            .map(|d| collect_placeholders(d, &theme))
+            .unwrap_or_default();
+        let master_styles = |ty: &str| {
+            master_doc
+                .as_ref()
+                .map(|d| master_style(d, ty, &theme))
+                .unwrap_or_default()
+        };
+
+        let default_text = theme.colors.get("dk1").copied().unwrap_or(Color::BLACK);
+        let mut ctx = Ctx {
+            pkg: &mut pkg,
+            theme: &theme,
+            rels: &rels,
+            slide_w,
+            slide_h,
+            layout_ph,
+            master_ph,
+            master_doc_styles: &master_styles,
+            warnings: Vec::new(),
+            slide_no: i + 1,
+            default_text,
+        };
+        // background: slide, else layout, else master, else the theme's light colour
+        let mut background = parse_background(&mut ctx, &doc);
+        if background.is_none() {
+            if let Some(d) = &layout_doc {
+                let lr = layout_rels.clone();
+                let mut c2 = Ctx {
+                    rels: &lr,
+                    ..reborrow(&mut ctx)
+                };
+                background = parse_background(&mut c2, d);
+            }
+        }
+        if background.is_none() {
+            if let Some(d) = &master_doc {
+                let mr = master_rels.clone();
+                let mut c2 = Ctx {
+                    rels: &mr,
+                    ..reborrow(&mut ctx)
+                };
+                background = parse_background(&mut c2, d);
+            }
+        }
+        let background = background.unwrap_or(Background::Solid {
+            color: theme.colors.get("lt1").copied().unwrap_or(Color::WHITE),
+        });
+        let dark_bg = matches!(&background, Background::Solid { color } if is_dark(*color))
+            || matches!(&background, Background::Gradient { from, .. } if is_dark(*from));
+
+        let mut elements = Vec::new();
+        // master and layout decoration (non-placeholder shapes) sit behind the slide's own
+        if let (Some(d), Some(_)) = (&layout_doc, &layout_path) {
+            if let Some(tree) = desc(d.root_element(), "spTree") {
+                let lr = layout_rels.clone();
+                let mut c2 = Ctx {
+                    rels: &lr,
+                    ..reborrow(&mut ctx)
+                };
+                let mut deco = Vec::new();
+                walk_decoration(&mut c2, tree, &mut deco, dark_bg);
+                elements.extend(deco);
+            }
+        }
+        if let Some(tree) = desc(doc.root_element(), "spTree") {
+            walk_tree(&mut ctx, tree, GroupMap::identity(), &mut elements, dark_bg);
+        }
+
+        let slide_warnings = std::mem::take(&mut ctx.warnings);
+        warnings.extend(slide_warnings);
+        let notes_path = rels
+            .values()
+            .find(|(t, _)| t == "notesSlide")
+            .map(|(_, p)| p.clone());
+        let notes = notes_path
+            .and_then(|p| pkg.text(&p))
+            .map(|x| notes_text(&x))
+            .unwrap_or_default();
+
+        let mut s = Slide::new(format!("s{}", i + 1));
+        s.label = format!("Slide {}", i + 1);
+        s.background = background;
+        s.elements = elements;
+        s.notes = notes;
+        s.transition = transition_of(&doc);
+        slides.push(s);
+    }
+
+    Ok(Deck {
+        id: title.to_lowercase().replace(' ', "-"),
+        title: title.to_owned(),
+        aspect: slide_w / slide_h,
+        slides,
+        origin: "Imported from PowerPoint (editable)".into(),
+        warnings,
+    })
+}
+
+// A second Ctx over the same package with other rels, for layout and master parts.
+fn reborrow<'a, 'b, R: Read + Seek>(c: &'a mut Ctx<'b, R>) -> Ctx<'a, R> {
+    Ctx {
+        pkg: &mut *c.pkg,
+        theme: c.theme,
+        rels: c.rels,
+        slide_w: c.slide_w,
+        slide_h: c.slide_h,
+        layout_ph: Vec::new(),
+        master_ph: Vec::new(),
+        master_doc_styles: c.master_doc_styles,
+        warnings: Vec::new(),
+        slide_no: c.slide_no,
+        default_text: c.default_text,
+    }
+}
+
+/// Layout decoration: pictures and filled shapes that are not placeholders.
+fn walk_decoration<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    tree: Node,
+    out: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    for n in tree.children().filter(|c| c.is_element()) {
+        match n.tag_name().name() {
+            "sp" if ph_of(n).is_none() => parse_sp(ctx, n, GroupMap::identity(), out, dark_bg),
+            "pic" => {
+                let mut v = Vec::new();
+                let holder = n.document().root_element();
+                let _ = holder;
+                walk_tree_single(ctx, n, &mut v, dark_bg);
+                out.extend(v);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn walk_tree_single<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    pic: Node,
+    out: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    // reuse walk_tree by treating the picture's parent as the tree but only this child matters
+    let Some(sp_pr) = child(pic, "spPr") else {
+        return;
+    };
+    let Some(xf) = xfrm_of(sp_pr) else { return };
+    let _ = dark_bg;
+    let Some(rid) = desc(pic, "blip").and_then(|b| {
+        b.attributes()
+            .find(|a| a.name() == "embed")
+            .map(|a| a.value().to_owned())
+    }) else {
+        return;
+    };
+    if let Some(image) = image_from(ctx, &rid) {
+        out.push(Element::Picture(Picture {
+            rect: rect_of(xf, ctx.slide_w, ctx.slide_h),
+            image,
+            fit: ImageFit::Stretch,
+            opacity: 1.0,
+        }));
+    }
+}
+
+fn notes_text(xml: &str) -> String {
+    let Ok(doc) = Document::parse(xml) else {
+        return String::new();
+    };
+    let mut out = Vec::new();
+    for sp in doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "sp")
+    {
+        let is_body = desc(sp, "ph")
+            .map(|p| p.attribute("type") == Some("body"))
+            .unwrap_or(false);
+        if !is_body {
+            continue;
+        }
+        if let Some(tx) = child(sp, "txBody") {
+            for p in tx
+                .children()
+                .filter(|c| c.is_element() && c.tag_name().name() == "p")
+            {
+                let t: String = p
+                    .descendants()
+                    .filter(|n| n.is_element() && n.tag_name().name() == "t")
+                    .filter_map(|n| n.text())
+                    .collect();
+                out.push(t);
+            }
+        }
+    }
+    out.join("\n").trim().to_owned()
+}

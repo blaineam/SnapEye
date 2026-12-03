@@ -1,0 +1,16 @@
+//! SnapEye Studio presentation mode: the slide, song and scripture model, the layout and text
+//! engine that draws a slide deterministically, importers (PowerPoint, PDF, OpenLyrics, plain
+//! text, scripture), the show state machine and the output/Cast/browser plumbing. Pure Rust with
+//! no operating-system code in the model and engine, so it builds for every target including
+//! WebAssembly (the `net` and `cast` modules are native-only).
+
+pub mod frame;
+pub mod import;
+pub mod model;
+pub mod project;
+pub mod render;
+pub mod scripture;
+pub mod songs;
+
+pub use frame::Frame;
+pub use model::*;

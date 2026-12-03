@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io", "crates/studio-video", "crates/studio-vst3-testplugin", "crates/studio-vst3", "crates/studio-speech", "crates/studio-captions", "crates/studio-integration", "crates/studio-color", "crates/studio-camera"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io", "crates/studio-video", "crates/studio-vst3-testplugin", "crates/studio-vst3", "crates/studio-speech", "crates/studio-captions", "crates/studio-integration", "crates/studio-color", "crates/studio-camera", "crates/studio-slides"]
 
 [workspace.package]
 version = "0.1.0"
@@ -38,4 +38,10 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.studio-camera]
+opt-level = 3
+
+# Text layout, the PDF renderer and the scripture parser are slow unoptimised.
+[profile.dev.package.studio-slides]
+opt-level = 3
+[profile.dev.package.hayro]
 opt-level = 3

@@ -1,0 +1,750 @@
+//! The layout and text engine: turns a [`Slide`] into a [`Frame`] deterministically. The same
+//! slide at the same size gives the same pixels on every platform (golden tests compare with a
+//! small tolerance for floating-point differences between CPUs).
+
+use std::sync::OnceLock;
+
+use fontdue::{Font, FontSettings};
+
+use crate::frame::Frame;
+use crate::model::*;
+
+const REGULAR: &[u8] = include_bytes!("../assets/NotoSans-Regular.ttf");
+const BOLD: &[u8] = include_bytes!("../assets/NotoSans-Bold.ttf");
+
+/// The built-in font's family name; requests for anything else are reported as substituted.
+pub const BUILTIN_FAMILY: &str = "Noto Sans";
+
+struct Fonts {
+    regular: Font,
+    bold: Font,
+}
+
+fn fonts() -> &'static Fonts {
+    static F: OnceLock<Fonts> = OnceLock::new();
+    F.get_or_init(|| Fonts {
+        regular: Font::from_bytes(REGULAR, FontSettings::default()).expect("bundled font"),
+        bold: Font::from_bytes(BOLD, FontSettings::default()).expect("bundled font"),
+    })
+}
+
+/// What happened while rendering that the user should know about.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RenderReport {
+    /// Requested font families that were not available and drawn in the built-in font.
+    pub substituted_fonts: Vec<String>,
+    /// Text boxes whose text did not fit even at the smallest size.
+    pub overflowed: usize,
+    /// The scale autofit chose for each text box, in drawing order.
+    pub fit_scales: Vec<f32>,
+}
+
+#[derive(Clone)]
+struct Word {
+    /// Each glyph with its own style, so a word can span runs ("Hal" + bold "le" + "lujah").
+    chars: Vec<(char, usize)>,
+    space_after: bool,
+}
+
+struct StyleTable<'a> {
+    runs: Vec<&'a Run>,
+}
+
+struct GlyphPos {
+    ch: char,
+    x: f32,
+    px: f32,
+    run: usize,
+}
+
+struct Line {
+    glyphs: Vec<GlyphPos>,
+    width: f32,
+    ascent: f32,
+    height: f32,
+    align: HAlign,
+    underline: Vec<(f32, f32, usize)>,
+}
+
+fn font_for(run: &Run) -> &'static Font {
+    if run.bold {
+        &fonts().bold
+    } else {
+        &fonts().regular
+    }
+}
+
+fn advance(run: &Run, ch: char, px: f32) -> f32 {
+    font_for(run).metrics(ch, px).advance_width
+}
+
+/// Lay a text box's paragraphs out at a scale. Returns lines and total height, in pixels.
+fn layout_at(
+    tb: &TextBox,
+    styles: &StyleTable,
+    para_words: &[(Vec<Word>, HAlign, bool, u8)],
+    scale: f32,
+    slide_h: f32,
+    slide_w: f32,
+    box_w: f32,
+) -> (Vec<Line>, f32, bool) {
+    let mut lines: Vec<Line> = Vec::new();
+    let mut too_wide = false;
+    for (words, palign, bullet, level) in para_words {
+        let indent = *level as f32 * 0.03 * slide_w + if *bullet { 0.02 * slide_w } else { 0.0 };
+        let avail = (box_w - indent).max(1.0);
+        let mut cur: Vec<(char, usize, f32)> = Vec::new(); // char, run, x
+        let mut cur_w = 0.0f32;
+        let mut first_in_para = true;
+        let flush = |cur: &mut Vec<(char, usize, f32)>,
+                     cur_w: &mut f32,
+                     lines: &mut Vec<Line>,
+                     first: &mut bool| {
+            let mut asc = 0.0f32;
+            let mut h = 0.0f32;
+            let mut glyphs = Vec::new();
+            let mut ul: Vec<(f32, f32, usize)> = Vec::new();
+            for &(ch, run, x) in cur.iter() {
+                let r = styles.runs[run];
+                let px = r.size * slide_h * scale;
+                let lm = font_for(r).horizontal_line_metrics(px);
+                let (a, d) = lm
+                    .map(|m| (m.ascent, -m.descent))
+                    .unwrap_or((px * 0.9, px * 0.25));
+                asc = asc.max(a);
+                h = h.max((a + d) * tb.line_height);
+                glyphs.push(GlyphPos { ch, x, px, run });
+                if r.underline {
+                    let adv = advance(r, ch, px);
+                    match ul.last_mut() {
+                        Some(last) if last.2 == run && (last.1 - x).abs() < 0.5 => last.1 = x + adv,
+                        _ => ul.push((x, x + adv, run)),
+                    }
+                }
+            }
+            if cur.is_empty() {
+                // An empty paragraph still takes a line of the first run's size.
+                let r = styles.runs.first().copied();
+                let px = r.map(|r| r.size).unwrap_or(0.06) * slide_h * scale;
+                h = px * tb.line_height;
+                asc = px * 0.9;
+            }
+            let ind = indent;
+            let a = *palign;
+            let w = *cur_w;
+            lines.push(Line {
+                glyphs,
+                width: w + ind,
+                ascent: asc,
+                height: h,
+                align: a,
+                underline: ul,
+            });
+            // bullets: a leading glyph is added by the caller via x offsets; mark indent in glyph x
+            if let Some(l) = lines.last_mut() {
+                for g in &mut l.glyphs {
+                    g.x += ind;
+                }
+                for u in &mut l.underline {
+                    u.0 += ind;
+                    u.1 += ind;
+                }
+            }
+            if *first && *bullet {
+                // draw a bullet dot in front of the first line
+                let run = cur.first().map(|c| c.1).unwrap_or(0);
+                let l = lines.last_mut().expect("line");
+                let px = l.glyphs.first().map(|g| g.px).unwrap_or(20.0);
+                l.glyphs.insert(
+                    0,
+                    GlyphPos {
+                        ch: '\u{2022}',
+                        x: ind - 0.02 * slide_w,
+                        px,
+                        run,
+                    },
+                );
+            }
+            *first = false;
+            cur.clear();
+            *cur_w = 0.0;
+        };
+        if words.is_empty() {
+            flush(&mut cur, &mut cur_w, &mut lines, &mut first_in_para);
+            continue;
+        }
+        for w in words {
+            let mut ww = 0.0f32;
+            for &(ch, run) in &w.chars {
+                let r = styles.runs[run];
+                ww += advance(r, ch, r.size * slide_h * scale);
+            }
+            let sp = w
+                .chars
+                .last()
+                .map(|&(_, run)| {
+                    let r = styles.runs[run];
+                    advance(r, ' ', r.size * slide_h * scale)
+                })
+                .unwrap_or(0.0);
+            if !cur.is_empty() && cur_w + ww > avail + 0.01 {
+                // drop trailing space from width
+                flush(&mut cur, &mut cur_w, &mut lines, &mut first_in_para);
+            }
+            if ww > avail {
+                too_wide = true;
+            }
+            let mut x = cur_w;
+            let mut prev: Option<(char, usize)> = None;
+            for &(ch, run) in &w.chars {
+                let r = styles.runs[run];
+                let px = r.size * slide_h * scale;
+                if let Some((pc, pr)) = prev {
+                    if pr == run {
+                        if let Some(k) = font_for(r).horizontal_kern(pc, ch, px) {
+                            x += k;
+                        }
+                    }
+                }
+                cur.push((ch, run, x));
+                x += advance(r, ch, px);
+                prev = Some((ch, run));
+            }
+            cur_w = x;
+            if w.space_after {
+                cur_w += sp;
+            }
+        }
+        // the trailing space of the last word must not count in the line width
+        if let Some(last) = words.last() {
+            if last.space_after {
+                if let Some(&(_, run)) = last.chars.last() {
+                    let r = styles.runs[run];
+                    cur_w -= advance(r, ' ', r.size * slide_h * scale);
+                }
+            }
+        }
+        flush(&mut cur, &mut cur_w, &mut lines, &mut first_in_para);
+    }
+    let total: f32 = lines.iter().map(|l| l.height).sum();
+    (lines, total, too_wide)
+}
+
+fn split_words(p: &Paragraph, styles_idx: &mut Vec<Run>) -> Vec<Word> {
+    let mut words: Vec<Word> = Vec::new();
+    let mut cur = Word {
+        chars: Vec::new(),
+        space_after: false,
+    };
+    for r in &p.runs {
+        let idx = styles_idx.len();
+        styles_idx.push(Run {
+            text: String::new(),
+            ..r.clone()
+        });
+        for ch in r.text.chars() {
+            if ch == '\n' {
+                // a soft line break inside a paragraph is handled by the caller splitting paragraphs
+                continue;
+            }
+            if ch == ' ' || ch == '\t' {
+                if !cur.chars.is_empty() {
+                    cur.space_after = true;
+                    words.push(std::mem::replace(
+                        &mut cur,
+                        Word {
+                            chars: Vec::new(),
+                            space_after: false,
+                        },
+                    ));
+                }
+            } else {
+                cur.chars.push((ch, idx));
+            }
+        }
+    }
+    if !cur.chars.is_empty() {
+        words.push(cur);
+    }
+    words
+}
+
+/// Split paragraphs on embedded newlines so each line break becomes its own paragraph.
+fn normalise(tb: &TextBox) -> Vec<Paragraph> {
+    let mut out = Vec::new();
+    for p in &tb.paragraphs {
+        let mut cur = Paragraph {
+            runs: Vec::new(),
+            ..p.clone()
+        };
+        for r in &p.runs {
+            let mut parts = r.text.split('\n');
+            if let Some(first) = parts.next() {
+                cur.runs.push(Run {
+                    text: first.into(),
+                    ..r.clone()
+                });
+            }
+            for rest in parts {
+                out.push(std::mem::replace(
+                    &mut cur,
+                    Paragraph {
+                        runs: Vec::new(),
+                        bullet: false,
+                        ..p.clone()
+                    },
+                ));
+                cur.runs.push(Run {
+                    text: rest.into(),
+                    ..r.clone()
+                });
+            }
+        }
+        out.push(cur);
+    }
+    out
+}
+
+fn mask_blur(mask: &mut [f32], w: usize, h: usize, r: usize) {
+    if r == 0 {
+        return;
+    }
+    let mut tmp = vec![0.0f32; mask.len()];
+    let k = (2 * r + 1) as f32;
+    for y in 0..h {
+        let mut acc = 0.0;
+        for x in 0..=r.min(w - 1) {
+            acc += mask[y * w + x];
+        }
+        for x in 0..w {
+            tmp[y * w + x] = acc / k;
+            let add = x + r + 1;
+            if add < w {
+                acc += mask[y * w + add];
+            }
+            if x >= r {
+                acc -= mask[y * w + x - r];
+            }
+        }
+    }
+    for x in 0..w {
+        let mut acc = 0.0;
+        for y in 0..=r.min(h - 1) {
+            acc += tmp[y * w + x];
+        }
+        for y in 0..h {
+            mask[y * w + x] = acc / k;
+            let add = y + r + 1;
+            if add < h {
+                acc += tmp[add * w + x];
+            }
+            if y >= r {
+                acc -= tmp[(y - r) * w + x];
+            }
+        }
+    }
+}
+
+fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
+    let (fw, fh) = (frame.width as f32, frame.height as f32);
+    let bx = tb.rect.x * fw;
+    let by = tb.rect.y * fh;
+    let bw = tb.rect.w * fw;
+    let bh = tb.rect.h * fh;
+    let pad = tb.padding * bw;
+    let (ix, iy, iw, ih) = (
+        bx + pad,
+        by + pad,
+        (bw - 2.0 * pad).max(1.0),
+        (bh - 2.0 * pad).max(1.0),
+    );
+
+    let paras = normalise(tb);
+    let mut run_store: Vec<Run> = Vec::new();
+    let mut pw: Vec<(Vec<Word>, HAlign, bool, u8)> = Vec::new();
+    for p in &paras {
+        let words = split_words(p, &mut run_store);
+        pw.push((words, p.align.unwrap_or(tb.halign), p.bullet, p.level));
+    }
+    // the alignment Option is folded into the tuple; Line.align uses palign.unwrap_or, so wrap it
+    let pw2: Vec<(Vec<Word>, HAlign, bool, u8)> = pw;
+    for r in &run_store {
+        if let Some(f) = &r.font {
+            if !f.eq_ignore_ascii_case(BUILTIN_FAMILY)
+                && !report
+                    .substituted_fonts
+                    .iter()
+                    .any(|s| s.eq_ignore_ascii_case(f))
+            {
+                report.substituted_fonts.push(f.clone());
+            }
+        }
+    }
+    let styles = StyleTable {
+        runs: run_store.iter().collect(),
+    };
+    if styles.runs.is_empty() {
+        return;
+    }
+    // wrap Option<HAlign> semantics: layout_at expects Option, so adapt
+    let para_words: Vec<(Vec<Word>, HAlign, bool, u8)> = pw2;
+
+    let fits = |scale: f32| {
+        let (lines, total, wide) = layout_at_adapt(tb, &styles, &para_words, scale, fh, fw, iw);
+        (lines, total <= ih && !wide, total)
+    };
+    let mut scale = 1.0f32;
+    match tb.autofit {
+        AutoFit::None => {}
+        AutoFit::Shrink | AutoFit::Fill => {
+            let (mut lo, mut hi) = (
+                0.05f32,
+                if tb.autofit == AutoFit::Fill {
+                    6.0
+                } else {
+                    1.0
+                },
+            );
+            if tb.autofit == AutoFit::Shrink && fits(1.0).1 {
+                lo = 1.0;
+                hi = 1.0;
+            }
+            for _ in 0..14 {
+                if (hi - lo).abs() < 0.002 {
+                    break;
+                }
+                let mid = (lo + hi) / 2.0;
+                if fits(mid).1 {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            scale = lo;
+        }
+    }
+    let (lines, ok, total) = fits(scale);
+    if !ok && tb.autofit != AutoFit::None {
+        report.overflowed += 1;
+    }
+    report.fit_scales.push(scale);
+
+    let mut y = match tb.valign {
+        VAlign::Top => iy,
+        VAlign::Middle => iy + (ih - total) / 2.0,
+        VAlign::Bottom => iy + ih - total,
+    };
+    let mut placed: Vec<(f32, f32, &Line)> = Vec::new(); // line origin x, baseline y
+    for l in &lines {
+        let x0 = match l.align {
+            HAlign::Left => ix,
+            HAlign::Center => ix + (iw - l.width) / 2.0,
+            HAlign::Right => ix + iw - l.width,
+        };
+        placed.push((x0, y + l.ascent + (l.height - l.ascent * 1.0) * 0.0, l));
+        y += l.height;
+    }
+
+    // Build the coverage layers: one pass per decoration, then the fill.
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let blit = |mask: &mut [f32], dx: f32, dy: f32| {
+        for (x0, base, l) in &placed {
+            for g in &l.glyphs {
+                let r = styles.runs[g.run];
+                let (m, bmp) = font_for(r).rasterize(g.ch, g.px);
+                if m.width == 0 {
+                    continue;
+                }
+                let gx = (x0 + g.x + dx).round() as i32 + m.xmin;
+                let gy = (base + dy).round() as i32 - m.height as i32 - m.ymin;
+                for row in 0..m.height {
+                    let shear = if r.italic {
+                        ((m.height - row) as f32 * 0.2) as i32
+                    } else {
+                        0
+                    };
+                    for col in 0..m.width {
+                        let c = bmp[row * m.width + col] as f32 / 255.0;
+                        if c == 0.0 {
+                            continue;
+                        }
+                        let px = gx + col as i32 + shear;
+                        let py = gy + row as i32;
+                        if px < 0 || py < 0 || px >= w as i32 || py >= h as i32 {
+                            continue;
+                        }
+                        let i = py as usize * w + px as usize;
+                        mask[i] = mask[i].max(c);
+                    }
+                }
+            }
+        }
+    };
+    let composite = |frame: &mut Frame, mask: &[f32], c: Color| {
+        for (i, &m) in mask.iter().enumerate() {
+            if m > 0.0 {
+                frame.blend((i % w) as i32, (i / w) as i32, c, m);
+            }
+        }
+    };
+    if let Some(s) = tb.shadow {
+        let mut mask = vec![0.0f32; w * h];
+        blit(&mut mask, s.dx * fh, s.dy * fh);
+        mask_blur(&mut mask, w, h, (s.blur * fh).round() as usize);
+        composite(frame, &mask, s.color);
+    }
+    if let Some(o) = tb.outline {
+        let rad = (o.width * fh).max(1.0);
+        let mut mask = vec![0.0f32; w * h];
+        for k in 0..16 {
+            let a = k as f32 * std::f32::consts::TAU / 16.0;
+            blit(&mut mask, a.cos() * rad, a.sin() * rad);
+        }
+        composite(frame, &mask, o.color);
+    }
+    // Fill: each run has its own colour, so draw run by run.
+    let mut by_run: Vec<usize> = Vec::new();
+    for (_, _, l) in &placed {
+        for g in &l.glyphs {
+            if !by_run.contains(&g.run) {
+                by_run.push(g.run);
+            }
+        }
+    }
+    for run in by_run {
+        let mut mask = vec![0.0f32; w * h];
+        for (x0, base, l) in &placed {
+            for g in l.glyphs.iter().filter(|g| g.run == run) {
+                let r = styles.runs[g.run];
+                let (m, bmp) = font_for(r).rasterize(g.ch, g.px);
+                if m.width == 0 {
+                    continue;
+                }
+                let gx = (x0 + g.x).round() as i32 + m.xmin;
+                let gy = base.round() as i32 - m.height as i32 - m.ymin;
+                for row in 0..m.height {
+                    let shear = if r.italic {
+                        ((m.height - row) as f32 * 0.2) as i32
+                    } else {
+                        0
+                    };
+                    for col in 0..m.width {
+                        let c = bmp[row * m.width + col] as f32 / 255.0;
+                        let px = gx + col as i32 + shear;
+                        let py = gy + row as i32;
+                        if c > 0.0 && px >= 0 && py >= 0 && px < w as i32 && py < h as i32 {
+                            let i = py as usize * w + px as usize;
+                            mask[i] = mask[i].max(c);
+                        }
+                    }
+                }
+            }
+            for &(a, b, r) in l.underline.iter().filter(|u| u.2 == run) {
+                let px = styles.runs[r].size * fh * scale;
+                let t = (px * 0.06).max(1.0).round() as i32;
+                let uy = base.round() as i32 + (px * 0.1).round() as i32;
+                for yy in uy..uy + t {
+                    for xx in (x0 + a).round() as i32..(x0 + b).round() as i32 {
+                        if xx >= 0 && yy >= 0 && xx < w as i32 && yy < h as i32 {
+                            mask[yy as usize * w + xx as usize] = 1.0;
+                        }
+                    }
+                }
+            }
+        }
+        composite(frame, &mask, styles.runs[run].color);
+    }
+}
+
+// layout_at takes paragraph alignment as a plain HAlign (already resolved against the box).
+fn layout_at_adapt(
+    tb: &TextBox,
+    styles: &StyleTable,
+    para_words: &[(Vec<Word>, HAlign, bool, u8)],
+    scale: f32,
+    fh: f32,
+    fw: f32,
+    iw: f32,
+) -> (Vec<Line>, f32, bool) {
+    layout_at(tb, styles, para_words, scale, fh, fw, iw)
+}
+
+fn sdf_shape(kind: ShapeKind, rect: (f32, f32, f32, f32), radius: f32, px: f32, py: f32) -> f32 {
+    let (x, y, w, h) = rect;
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let (qx, qy) = (px - cx, py - cy);
+    match kind {
+        ShapeKind::Rect => {
+            let dx = qx.abs() - w / 2.0;
+            let dy = qy.abs() - h / 2.0;
+            dx.max(dy)
+        }
+        ShapeKind::RoundRect => {
+            let r = radius * w.min(h);
+            let dx = qx.abs() - (w / 2.0 - r);
+            let dy = qy.abs() - (h / 2.0 - r);
+            (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r
+        }
+        ShapeKind::Ellipse => {
+            let (a, b) = (w / 2.0, h / 2.0);
+            let k = ((qx / a).powi(2) + (qy / b).powi(2)).sqrt();
+            (k - 1.0) * a.min(b)
+        }
+        ShapeKind::Triangle => {
+            // apex top centre, base along the bottom
+            let (ax, ay) = (cx, y);
+            let (bx, by_) = (x, y + h);
+            let (ccx, ccy) = (x + w, y + h);
+            let edge = |x0: f32, y0: f32, x1: f32, y1: f32| {
+                let (ex, ey) = (x1 - x0, y1 - y0);
+                let len = (ex * ex + ey * ey).sqrt();
+                ((px - x0) * ey - (py - y0) * ex) / len
+            };
+            edge(ax, ay, ccx, ccy)
+                .max(edge(ccx, ccy, bx, by_))
+                .max(edge(bx, by_, ax, ay))
+        }
+        ShapeKind::Line => {
+            // diagonal from top-left to bottom-right; distance to the segment
+            let (x0, y0, x1, y1) = (x, y, x + w, y + h);
+            let (dx, dy) = (x1 - x0, y1 - y0);
+            let l2 = (dx * dx + dy * dy).max(1e-6);
+            let t = (((px - x0) * dx + (py - y0) * dy) / l2).clamp(0.0, 1.0);
+            let (qx, qy) = (x0 + t * dx, y0 + t * dy);
+            ((px - qx).powi(2) + (py - qy).powi(2)).sqrt()
+        }
+    }
+}
+
+fn draw_shape(frame: &mut Frame, s: &Shape, report: &mut RenderReport) {
+    let (fw, fh) = (frame.width as f32, frame.height as f32);
+    let r = (s.rect.x * fw, s.rect.y * fh, s.rect.w * fw, s.rect.h * fh);
+    let x0 = (r.0 - 2.0).floor().max(0.0) as i32;
+    let y0 = (r.1 - 2.0).floor().max(0.0) as i32;
+    let x1 = ((r.0 + r.2 + 2.0).ceil() as i32).min(frame.width as i32);
+    let y1 = ((r.1 + r.3 + 2.0).ceil() as i32).min(frame.height as i32);
+    let stroke_w = s.stroke.map(|(_, w)| (w * fh).max(1.0)).unwrap_or(0.0);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let d = sdf_shape(s.kind, r, s.radius, x as f32 + 0.5, y as f32 + 0.5);
+            if s.kind == ShapeKind::Line {
+                if let Some((c, _)) = s.stroke {
+                    frame.blend(x, y, c, (0.5 + stroke_w / 2.0 - d).clamp(0.0, 1.0));
+                }
+                continue;
+            }
+            if let Some(c) = s.fill {
+                frame.blend(x, y, c, (0.5 - d).clamp(0.0, 1.0));
+            }
+            if let Some((c, _)) = s.stroke {
+                let ring = (stroke_w / 2.0 - (d + stroke_w / 2.0).abs() + 0.5).clamp(0.0, 1.0);
+                frame.blend(x, y, c, ring);
+            }
+        }
+    }
+    if let Some(t) = &s.text {
+        draw_text_box(frame, t, report);
+    }
+}
+
+fn draw_image(frame: &mut Frame, img: &ImageData, rect: Rect, fit: ImageFit, opacity: f32) {
+    let Ok(dec) = image::load_from_memory(&img.bytes) else {
+        return;
+    };
+    let src = dec.to_rgba8();
+    let (fw, fh) = (frame.width as f32, frame.height as f32);
+    let (bx, by, bw, bh) = (rect.x * fw, rect.y * fh, rect.w * fw, rect.h * fh);
+    let (sw, sh) = (src.width() as f32, src.height() as f32);
+    let (dw, dh, crop) = match fit {
+        ImageFit::Stretch => (bw, bh, None),
+        ImageFit::Contain => {
+            let k = (bw / sw).min(bh / sh);
+            (sw * k, sh * k, None)
+        }
+        ImageFit::Cover => {
+            let k = (bw / sw).max(bh / sh);
+            (sw * k, sh * k, Some(()))
+        }
+    };
+    let (dw_i, dh_i) = (dw.round().max(1.0) as u32, dh.round().max(1.0) as u32);
+    let scaled = image::imageops::resize(&src, dw_i, dh_i, image::imageops::FilterType::Triangle);
+    let ox = bx + (bw - dw) / 2.0;
+    let oy = by + (bh - dh) / 2.0;
+    for y in 0..dh_i {
+        for x in 0..dw_i {
+            let (px, py) = (ox.round() as i32 + x as i32, oy.round() as i32 + y as i32);
+            if crop.is_some()
+                && ((px as f32) < bx
+                    || (py as f32) < by
+                    || (px as f32) >= bx + bw
+                    || (py as f32) >= by + bh)
+            {
+                continue;
+            }
+            let p = scaled.get_pixel(x, y).0;
+            frame.blend(px, py, Color(p[0], p[1], p[2], p[3]), opacity);
+        }
+    }
+}
+
+fn draw_background(frame: &mut Frame, bg: &Background) {
+    match bg {
+        Background::Solid { color } => *frame = Frame::solid(frame.width, frame.height, *color),
+        Background::Motion { fallback, .. } => {
+            *frame = Frame::solid(frame.width, frame.height, *fallback)
+        }
+        Background::Gradient { from, to, angle } => {
+            let a = angle.to_radians();
+            let (dx, dy) = (a.sin(), a.cos());
+            let (w, h) = (frame.width as f32, frame.height as f32);
+            let span = (w * dx.abs() + h * dy.abs()).max(1.0);
+            for y in 0..frame.height {
+                for x in 0..frame.width {
+                    let t = (((x as f32 - w / 2.0) * dx + (y as f32 - h / 2.0) * dy) / span + 0.5)
+                        .clamp(0.0, 1.0);
+                    let l = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+                    let i = (y as usize * frame.width as usize + x as usize) * 4;
+                    frame.rgba[i..i + 4].copy_from_slice(&[
+                        l(from.0, to.0),
+                        l(from.1, to.1),
+                        l(from.2, to.2),
+                        l(from.3, to.3),
+                    ]);
+                }
+            }
+        }
+        Background::Image { image, fit } => {
+            *frame = Frame::solid(frame.width, frame.height, Color::BLACK);
+            draw_image(frame, image, Rect::FULL, *fit, 1.0);
+        }
+    }
+}
+
+/// Render a slide at a size. The background is drawn first (use [`render_overlay`] for a
+/// transparent result: text only, for lyrics over camera and the key output).
+pub fn render_slide(slide: &Slide, width: u32, height: u32) -> (Frame, RenderReport) {
+    let mut frame = Frame::solid(width, height, Color::BLACK);
+    let mut report = RenderReport::default();
+    draw_background(&mut frame, &slide.background);
+    draw_elements(&mut frame, slide, &mut report);
+    (frame, report)
+}
+
+/// Render only the slide's elements on a transparent canvas: the layer composited over camera,
+/// and the source of the key/alpha output.
+pub fn render_overlay(slide: &Slide, width: u32, height: u32) -> (Frame, RenderReport) {
+    let mut frame = Frame::solid(width, height, Color::CLEAR);
+    let mut report = RenderReport::default();
+    draw_elements(&mut frame, slide, &mut report);
+    (frame, report)
+}
+
+fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
+    for e in &slide.elements {
+        match e {
+            Element::Text(t) => draw_text_box(frame, t, report),
+            Element::Shape(s) => draw_shape(frame, s, report),
+            Element::Picture(p) => draw_image(frame, &p.image, p.rect, p.fit, p.opacity),
+        }
+    }
+}

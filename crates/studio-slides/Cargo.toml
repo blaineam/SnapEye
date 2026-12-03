@@ -1,0 +1,27 @@
+[package]
+name = "studio-slides"
+description = "SnapEye Studio presentation mode: slide, song and scripture model, layout and text engine, importers and show control (pure Rust, no OS code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+fontdue = { version = "0.9", default-features = false }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+roxmltree = "0.20"
+# PPTX is a zip of XML; pure-Rust deflate keeps this crate buildable for wasm32.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Pure-Rust PDF renderer (Apache-2.0 OR MIT): PDF import and the LibreOffice-flattened fallback.
+hayro = { version = "0.9", features = ["embed-fonts"] }
+
+[dev-dependencies]
+
+[lints]
+workspace = true
