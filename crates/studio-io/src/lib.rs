@@ -11,6 +11,7 @@ pub mod caption;
 pub mod caption_post;
 pub mod encode;
 pub mod flv;
+pub mod jpeg_tables;
 pub mod midi;
 pub mod ndi;
 pub mod phone_code;
@@ -19,6 +20,10 @@ pub mod rtcio;
 pub mod rtmp;
 #[doc(hidden)]
 pub mod rtmp_server;
+pub mod rtp;
+pub mod rtsp;
+#[doc(hidden)]
+pub mod rtsp_server;
 pub mod secrets;
 #[cfg(feature = "srt")]
 pub mod srt;
