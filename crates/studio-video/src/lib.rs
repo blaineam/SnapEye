@@ -6,6 +6,7 @@
 
 pub mod caption;
 pub mod capture_source;
+pub mod chroma;
 pub mod compositor;
 pub mod delay;
 pub mod engine;

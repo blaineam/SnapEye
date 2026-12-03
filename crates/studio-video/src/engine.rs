@@ -42,6 +42,8 @@ pub struct Engine {
     delay: Option<DelayBuffer>,
     fps: Fps,
     fx: SceneFx,
+    chroma: crate::chroma::ChromaControls,
+    external: Option<crate::keyer::ExternalKeyer>,
     last: BTreeMap<String, Frame>,
     stream_captions: Option<crate::caption::CaptionLayer>,
     stinger: Option<crate::stinger::Stinger>,
@@ -59,6 +61,8 @@ impl Engine {
             delay: None,
             fps,
             fx: SceneFx::default(),
+            chroma: Default::default(),
+            external: None,
             last: BTreeMap::new(),
             stream_captions: None,
             stinger: None,
@@ -112,16 +116,14 @@ impl Engine {
     /// The preview (what the next take will put on air) as a picture.
     pub fn render_preview(&mut self) -> Option<Frame> {
         let id = self.studio.preview()?.clone();
-        Some(
-            self.program
-                .render_scene(self.studio.project(), &id, &self.fx)
-                .0,
-        )
+        let fx = self.effective_fx();
+        Some(self.program.render_scene(self.studio.project(), &id, &fx).0)
     }
 
     /// Show this tick on the open outputs: program, preview and the sanctuary screens.
     pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
         use crate::outputs::OutputRole;
+        let fx = self.effective_fx();
         outputs.present(OutputRole::Program, &out.live);
         if outputs.count(OutputRole::Preview) > 0 {
             if let Some(p) = self.render_preview() {
@@ -131,15 +133,52 @@ impl Engine {
         if outputs.count(OutputRole::Sanctuary) > 0 {
             match self.sanctuary_scene.clone() {
                 Some(id) => {
-                    let f = self
-                        .program
-                        .render_scene(self.studio.project(), &id, &self.fx)
-                        .0;
+                    let f = self.program.render_scene(self.studio.project(), &id, &fx).0;
                     outputs.present(OutputRole::Sanctuary, &f);
                 }
                 None => outputs.present(OutputRole::Sanctuary, &out.live),
             }
         }
+    }
+
+    /// The effects in force: the ones set directly plus what the chroma controls ask for.
+    fn effective_fx(&self) -> SceneFx {
+        let mut fx = self.fx.clone();
+        fx.by_scene.extend(self.chroma.fx().by_scene);
+        fx
+    }
+
+    /// A chroma key press from the Studio page (`chroma_on`, `chroma_set`, `chroma_preset`,
+    /// `chroma_pick`, `chroma_keyer`, `chroma_external`).
+    pub fn chroma_press(&mut self, name: &str, args: &serde_json::Value) -> Result<(), String> {
+        let picker = EnginePicker {
+            project: self.studio.project(),
+            last: &self.last,
+        };
+        self.chroma.press(name, args, &picker)?;
+        if self.chroma.external_dirty {
+            self.chroma.external_dirty = false;
+            self.external = None;
+            if let Some(p) = self.chroma.external_program.clone() {
+                match crate::keyer::ExternalKeyer::spawn(&p, &[]) {
+                    Ok(k) => self.external = Some(k),
+                    Err(e) => {
+                        self.chroma.external_program = None;
+                        return Err(e.to_string());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The `chroma` state of one layer, for the page.
+    pub fn chroma_state(&self, scene: &str, index: usize) -> serde_json::Value {
+        self.chroma.state_json(scene, index)
+    }
+
+    pub fn keyers_state(&self) -> serde_json::Value {
+        self.chroma.keyers_json()
     }
 
     pub fn set_fx(&mut self, fx: SceneFx) {
@@ -201,8 +240,28 @@ impl Engine {
         self.studio
             .tick(now)
             .map_err(|e| EngineError::Studio(e.to_string()))?;
+        let external_sources: Vec<String> = self
+            .chroma
+            .external_layers()
+            .iter()
+            .filter_map(|(sc, i)| {
+                self.studio
+                    .project()
+                    .scene(sc)
+                    .and_then(|s| s.layers.get(*i))
+                    .map(|l| l.source.clone())
+            })
+            .collect();
         for (id, src) in self.sources.iter_mut() {
-            if let Some(f) = src.poll(now) {
+            if let Some(mut f) = src.poll(now) {
+                if external_sources.contains(id) {
+                    if let Some(k) = &mut self.external {
+                        use crate::keyer::Keyer;
+                        if let Ok(keyed) = k.key(&f) {
+                            f = keyed;
+                        }
+                    }
+                }
                 self.program.set_source_frame(id, &f);
                 if let Some(iso) = &mut self.iso {
                     iso.source_frame(id, &f)?;
@@ -211,6 +270,7 @@ impl Engine {
             }
         }
         let plan = Plan::from_studio(&mut self.studio, now);
+        let fx = self.effective_fx();
         let stinger_frame = plan
             .transition
             .as_ref()
@@ -218,7 +278,7 @@ impl Engine {
             .and_then(|st| self.stinger.as_ref()?.frame_at(st.position_us));
         let live = self
             .program
-            .render(self.studio.project(), &plan, &self.fx, stinger_frame, now);
+            .render(self.studio.project(), &plan, &fx, stinger_frame, now);
         if let Some(iso) = &mut self.iso {
             iso.program_frame(&live)?;
         }
@@ -234,5 +294,25 @@ impl Engine {
             (d, _) => d,
         };
         Ok(TickOutput { live, delayed })
+    }
+}
+
+struct EnginePicker<'a> {
+    project: &'a studio_core::project::Project,
+    last: &'a BTreeMap<String, Frame>,
+}
+
+impl crate::chroma::Picker for EnginePicker<'_> {
+    fn pick(&self, scene: &str, index: usize, x: f32, y: f32) -> Option<[u8; 3]> {
+        let layer = self.project.scene(scene)?.layers.get(index)?;
+        let f = self.last.get(&layer.source)?;
+        let (px, py) = ((x * f.width as f32) as u32, (y * f.height as f32) as u32);
+        Some(crate::compositor::pick_key_color(
+            f,
+            px.saturating_sub(2),
+            py.saturating_sub(2),
+            5,
+            5,
+        ))
     }
 }

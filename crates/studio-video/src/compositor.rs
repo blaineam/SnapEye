@@ -88,7 +88,18 @@ pub fn pick_key_color(f: &Frame, x: u32, y: u32, w: u32, h: u32) -> [u8; 3] {
 /// Extra per-layer effects beside a scene, keyed by layer index.
 #[derive(Clone, Debug, Default)]
 pub struct SceneFx {
+    /// Keys that apply to that layer index of any scene.
     pub chroma: HashMap<usize, ChromaKey>,
+    /// Keys for one layer of one scene (by scene id and layer index); these win.
+    pub by_scene: HashMap<(String, usize), ChromaKey>,
+}
+
+impl SceneFx {
+    pub fn chroma_for(&self, scene: &str, layer: usize) -> Option<&ChromaKey> {
+        self.by_scene
+            .get(&(scene.to_string(), layer))
+            .or_else(|| self.chroma.get(&layer))
+    }
 }
 
 #[repr(C)]
@@ -570,7 +581,7 @@ impl Compositor {
             };
             let keying = if let Some(k) = l.luma_key {
                 Keying::Luma([k.threshold, k.softness, if k.invert { 1.0 } else { 0.0 }])
-            } else if let Some(k) = fx.chroma.get(&i) {
+            } else if let Some(k) = fx.chroma_for(&scene.id, i) {
                 Keying::Chroma(*k)
             } else {
                 Keying::None
@@ -605,7 +616,9 @@ impl Compositor {
         let wraps = |i: usize, l: &Layer| {
             l.visible
                 && l.luma_key.is_none()
-                && fx.chroma.get(&i).is_some_and(|k| k.light_wrap > 0.0)
+                && fx
+                    .chroma_for(&scene.id, i)
+                    .is_some_and(|k| k.light_wrap > 0.0)
         };
         let (mut from, mut keep) = (0usize, false);
         loop {
