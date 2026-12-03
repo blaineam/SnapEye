@@ -53,7 +53,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   code to copy, share or scan back), the phone remote (pair by QR or link, buttons from the computer),
   and screen capture (in-app ReplayKit recording with microphone and camera bubble, a whole-screen
   broadcast extension that writes straight to a file, screenshots to Photos). Nothing is uploaded.
-  Not released; see `design/RELEASING-IOS.md`.
+  Not released; see `design/RELEASING-IOS.md`. The iOS icon set (light, dark, tinted) is generated from the
+  brand master by `apple/scripts/make-ios-icons.sh`.
 - Browser client tests on Chromium, Firefox and WebKit: end-to-end flows, service worker and offline, axe
   accessibility in light and dark, keyboard and reduced-motion, phone-sized screens, visual regression
   (baselines made in CI), the shared phone-code vectors, and the remote engine against the real
