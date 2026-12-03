@@ -195,6 +195,38 @@ sources and lets you adjust them from Studio, so nobody has to switch to the cam
   credentials handed over from the credential store) for anything we do not model.
 - **Colour match** and **presets** from the camera-control section apply to these cameras like any other.
 
+## Presentation mode: slides, songs and screens (owner idea, 2026-12-02)
+
+For a church or any event that would otherwise need ProPresenter: Studio can run the whole presentation.
+Import a deck, build a service from slides, songs, scripture and media, and send it to the screens in the
+room and to network displays, in step with the camera switching and the rundown. Optional: a user who
+only wants the cameras never sees it.
+
+- **Import**: PowerPoint (.pptx) parsed from its open file format into our own slide model (text with
+  styling, images, shapes, backgrounds, speaker notes, slide order, basic transitions), so slides are
+  themeable and editable and lyrics can be restyled; a flattened-image fallback through a headless
+  LibreOffice run (MPL-2.0, used as a separate program) for anything the parser cannot draw faithfully;
+  PDF import; Keynote and Google Slides via their PPTX/PDF export (stated honestly in the UI).
+- **Content**: song library with lyrics sections and arrangements (verse/chorus order), CCLI-friendly
+  metadata and a usage log the user can report from (SnapEye does not hold any licence for the user),
+  scripture with public-domain and open-licensed translations built in and a way to add licensed
+  translations the user owns, announcements, countdown and clock, lower thirds, backgrounds and motion
+  loops, video and audio cues, props and messages.
+- **Outputs**, each chosen per output and hidden when the platform cannot do it: **physical displays**
+  (a borderless full-screen window on each selected monitor, with a live preview and identify), **stage
+  or confidence display** (current and next slide, notes, timer) on its own output, **alpha/key output**
+  for lower thirds over camera, **NDI** out, **any browser or smart TV** at a local address (a web page
+  that follows the show over WebSocket: the universal fallback and the easiest way to reach tablets,
+  smart TVs and streaming sticks), **Chromecast** (Google Cast CASTV2 protocol, sending the slides as
+  images or a local low-latency HLS stream to the default media receiver), **AirPlay** (native system
+  APIs on Apple platforms; on Windows and Linux only where a receiver and an open protocol path exist,
+  to be researched and reported honestly), and **Miracast/wireless displays** where the OS presents them
+  as ordinary monitors.
+- **Running it**: triggers with keyboard, clicker, phone remote, MIDI, Stream Deck; groups and
+  playlists; "looks" (a saved arrangement of backgrounds, fonts and screens); live edit of a slide; clear
+  layers (text, media, props, all); the presentation output can be composited into the program feed as
+  a layer (church livestream with lyrics or a luma-keyed deck) and driven by the rundown cues.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
