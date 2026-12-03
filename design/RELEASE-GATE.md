@@ -69,7 +69,7 @@ says `pending CI`.
 | Save to Desktop / folder / clipboard; PNG, JPEG; Apple-style unique names; countdown; preview thumbnail | yes | pending CI | fake source for pixels and names, UI test for the app flow. WebP: built only where ImageIO can encode it (reported, never faked). The thumbnail window itself is not asserted |
 | Video up to 60 fps, hardware HEVC/H.264, MP4 | yes | pending CI | production writer on synthetic frames read back (size, frames, codec, duration) plus a real 2.5 s recording in CI |
 | System audio, microphone, mixed into one track or separate tracks, A/V sync | yes | pending CI | timeline/mixer maths and file-level A/V offset tested on synthetic audio; the runner has no microphone, so the microphone path is manual |
-| Webcam overlay and separate full-resolution camera file | yes | - | overlay geometry is not even unit-tested yet; the runner has no camera. Manual only |
+| Webcam overlay and separate full-resolution camera file | yes | pending CI | compositor geometry and pixels tested with a synthetic camera frame; the camera file writer is the tested video writer. The runner has no camera, so AVCapture device capture is manual |
 | Phone camera receiver (WebRTC, same code format as `phone.js`) | yes | - | app code builds; shared code format is covered by SnapEyeKit golden tests. No CI test drives a connection |
 | Phone remote server (Network.framework, cookie auth, `X-SnapEye`, off by default) | yes | pending CI | rules and a real loopback socket round trip |
 | Menu bar app, settings, launch at login (SMAppService), global shortcuts (Carbon) | yes | pending CI | UI test drives the real app on a fake source. Hotkey delivery and launch at login are not exercised in CI |
