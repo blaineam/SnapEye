@@ -1,0 +1,39 @@
+name: Linux
+# Runs SnapEye on real Linux sessions: a real X server, and a Wayland desktop portal. Free runners
+# are headless, so the sessions are virtual (Xvfb, a mock portal on a private D-Bus), but the code
+# under test is the real backend talking the real protocols. design/TESTING.md has the reasoning.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+  SNAPEYE_REQUIRE_SESSION: "1"
+
+jobs:
+  x11:
+    name: X11 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install a headless X server and tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth xclip x11-utils
+      - name: Backend tests against a real X server (two displays, a window, hotkeys)
+        run: xvfb-run -a -s "-screen 0 3840x1080x24" cargo test --locked -p snapeye-platform --test x11_session -- --nocapture
+      - name: The command-line tool on a real X session
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" bash scripts/ci/linux-x11.sh

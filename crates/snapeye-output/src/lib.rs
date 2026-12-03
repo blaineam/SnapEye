@@ -198,7 +198,55 @@ pub fn save_in(dir: &Path, frame: &Frame, format: ImageFormat, stamp: Stamp) -> 
     Err(Error::Backend("could not find a free file name".into()))
 }
 
+/// On Linux a clipboard only lives as long as the program that owns it, so a short-lived command
+/// hands the picture to `wl-copy` or `xclip`, which stay behind to serve it. Returns false if
+/// neither is installed or both failed, so the caller can fall back to owning it directly.
+#[cfg(target_os = "linux")]
+fn copy_with_helper(frame: &Frame) -> bool {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+    let Ok(png) = encode(frame, snapeye_core::settings::ImageFormat::Png) else {
+        return false;
+    };
+    let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+    let mut helpers: Vec<(&str, &[&str])> = Vec::new();
+    if set("WAYLAND_DISPLAY") {
+        helpers.push(("wl-copy", &["--type", "image/png"]));
+    }
+    if set("DISPLAY") {
+        helpers.push((
+            "xclip",
+            &["-selection", "clipboard", "-t", "image/png", "-i"],
+        ));
+    }
+    for (cmd, args) in helpers {
+        let Ok(mut child) = Command::new(cmd)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            continue;
+        };
+        let wrote = child
+            .stdin
+            .take()
+            .is_some_and(|mut i| i.write_all(&png).is_ok());
+        if wrote && child.wait().is_ok_and(|s| s.success()) {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn copy_to_clipboard(frame: &Frame) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if copy_with_helper(frame) {
+        return Ok(());
+    }
     let mut clipboard = arboard::Clipboard::new()
         .map_err(|e| Error::Backend(format!("clipboard unavailable: {e}")))?;
     clipboard

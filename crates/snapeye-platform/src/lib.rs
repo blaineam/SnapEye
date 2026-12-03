@@ -6,10 +6,14 @@ use snapeye_core::{
 
 pub mod envpath;
 pub mod keys;
+pub mod keysyms;
+#[cfg(target_os = "linux")]
+mod linux;
+mod pngdec;
 #[cfg(windows)]
 mod win;
 
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 /// Placeholder backend that reports nothing supported. Replaced per-OS as
 /// real backends land; keeps the workspace building on every platform.
 pub struct UnimplementedBackend {
@@ -38,7 +42,11 @@ pub fn default_backend() -> Box<dyn CaptureBackend> {
     {
         Box::new(win::WindowsBackend::new())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        Box::new(linux::LinuxBackend::new())
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         Box::new(UnimplementedBackend {
             os: std::env::consts::OS,
@@ -50,6 +58,8 @@ pub fn default_backend() -> Box<dyn CaptureBackend> {
 pub struct HotkeyListener {
     #[cfg(windows)]
     inner: win::hotkeys::Listener,
+    #[cfg(target_os = "linux")]
+    inner: linux::Listener,
 }
 
 /// The result of waiting for a shortcut.
@@ -74,7 +84,16 @@ impl HotkeyListener {
                 Err(RecvTimeoutError::Disconnected) => HotkeyWait::Closed,
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        {
+            use std::sync::mpsc::RecvTimeoutError;
+            match self.inner.events.recv_timeout(limit) {
+                Ok(id) => HotkeyWait::Pressed(id),
+                Err(RecvTimeoutError::Timeout) => HotkeyWait::Timeout,
+                Err(RecvTimeoutError::Disconnected) => HotkeyWait::Closed,
+            }
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             let _ = limit;
             HotkeyWait::Closed
@@ -88,7 +107,11 @@ impl HotkeyListener {
         {
             self.inner.events.recv().ok()
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.events.recv().ok()
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             None
         }
@@ -103,7 +126,13 @@ pub fn listen_hotkeys(bindings: &[(u32, Hotkey)]) -> Result<HotkeyListener> {
             inner: win::hotkeys::listen(bindings)?,
         })
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        Ok(HotkeyListener {
+            inner: linux::listen(bindings)?,
+        })
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = bindings;
         Err(Error::Unsupported(
@@ -117,7 +146,9 @@ pub fn listen_hotkeys(bindings: &[(u32, Hotkey)]) -> Result<HotkeyListener> {
 pub fn on_interrupt(handler: Box<dyn Fn() + Send + Sync>) {
     #[cfg(windows)]
     win::interrupt::install(handler);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    linux::install_interrupt(handler);
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = handler;
     }
