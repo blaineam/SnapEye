@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+studio-slides = { path = "../studio-slides" }
 serde.workspace = true
 thiserror.workspace = true
 # Protobuf runtime (MIT OR Apache-2.0), hand-written message definitions in src/pb.rs, no protoc.

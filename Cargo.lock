@@ -5692,6 +5692,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "studio-slides",
  "thiserror 2.0.21",
  "zip",
 ]

@@ -24,7 +24,7 @@ to the project (`write_media`) under rewritten names. `ImportReport` lists every
 **preserved, approximated, dropped, unknown or failed**, per source file, serialisable and with a
 plain-text rendering for the import dialog.
 
-Mapping into the `studio-slides` model (a `map` module) is added once that crate is on main (see Status).
+`map` converts an imported presentation into a `studio-slides` `Deck` (every slide in file order, each tagged with its group), the deck in arrangement order, and a lyrics `Song` when the file is a song.
 
 ## What is dropped on purpose (always listed in the report)
 
@@ -100,7 +100,9 @@ ProPresenter itself.
 
 ## Status
 
-- Built: all of the above, parsing into the importer's own intermediate model.
-- Pending: the `map` module converting into `studio-slides` decks and the golden-render tests
-  through the slide engine, waiting for `studio-slides` to be on main (the crate is not yet
-  pushed); the import dialog, library browser and progress UI are `se-studio-ui`'s.
+- Built: everything above, parsing into the importer's own intermediate model and mapping it into
+  `studio-slides` (`map::deck`, `map::arranged_deck`, `map::song`), with render tests through the
+  slide engine (position, colour and outline of drawn text, backgrounds, media).
+- Not built: the import dialog, library browser and progress UI (`se-studio-ui`); saving imported
+  decks into a Studio project is the project layer's job (`ImportOutcome::write_media` copies the
+  media next to it).

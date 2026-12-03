@@ -7,12 +7,13 @@
 //! `design/STUDIO-PROPRESENTER.md`).
 //!
 //! The result is an [`ImportOutcome`] in the importer's own intermediate model ([`ir`]) plus an
-//! [`ImportReport`] listing what was preserved, approximated and dropped. Conversion into
-//! `studio-slides` decks follows once that crate is on main.
+//! [`ImportReport`] listing what was preserved, approximated and dropped. [`map`] converts it into
+//! `studio-slides` decks and songs.
 
 pub mod container;
 pub mod fixtures;
 pub mod ir;
+pub mod map;
 pub mod media;
 pub mod pb;
 pub mod pro6;
