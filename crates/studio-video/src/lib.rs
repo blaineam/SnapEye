@@ -13,6 +13,7 @@ pub mod delay;
 pub mod engine;
 pub mod frame;
 pub mod gpu;
+pub mod gstcamera;
 pub mod gstmedia;
 pub mod htmltitle;
 pub mod keyer;
@@ -43,6 +44,20 @@ pub fn default_sinks(hardware: bool) -> Option<Box<dyn record::SinkFactory>> {
     #[cfg(not(windows))]
     {
         gstmedia::GstSinks::new(hardware).map(|s| Box::new(s) as Box<dyn record::SinkFactory>)
+    }
+}
+
+/// The platform's cameras and capture cards: Media Foundation on Windows, GStreamer (V4L2 on Linux,
+/// AVFoundation on macOS) elsewhere. On Linux and macOS this needs GStreamer installed; without it
+/// only the device list is empty and opening any camera says why.
+pub fn default_cameras() -> Box<dyn sources::CameraProvider> {
+    #[cfg(windows)]
+    {
+        Box::new(win::WinCameras)
+    }
+    #[cfg(not(windows))]
+    {
+        Box::new(gstcamera::GstCameras)
     }
 }
 

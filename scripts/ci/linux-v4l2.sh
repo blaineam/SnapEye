@@ -22,4 +22,6 @@ xvfb-run -a -s "-screen 0 1280x720x24" "$cli" record --seconds 5 --fps 30 --audi
 grep -q "webcam: SnapEye Test Camera" "$out/rec.txt"
 python3 -I scripts/ci/check_media.py "$out/o.mp4" --frames 110-190 --audio 0
 python3 -I scripts/ci/check_media.py "$out/cam.mp4" --audio 0
+# Studio's camera provider reads the same device and gets frames of the size it asked for.
+STUDIO_V4L2_DEVICE=/dev/video10 STUDIO_REQUIRE_GST=1 cargo test --locked -p studio-video --test gstcamera a_real_v4l2_device -- --nocapture
 echo ok

@@ -106,3 +106,7 @@ gives the UI what it needs to open the camera's own page (URL, embeddable or not
 
 Everything vendor-specific here was written from public documentation as we understood it and has only been
 run against our own simulators: the first real camera of each brand is expected to teach us something.
+
+## Picture capture on Linux and macOS (`studio_video::gstcamera`)
+
+The pictures (not the controls) of a camera come through `CameraProvider`. Windows uses Media Foundation; Linux and macOS run `gst-launch-1.0` as a separate process (`v4l2src` or `avfvideosrc`) that converts and scales to RGBA at the requested size and writes frames to a pipe, so SnapEye links no GStreamer code. Open a camera as `id`, or `id#1920x1080@25`; ids are `/dev/videoN`, `avf:N`, `test` and `test:<pattern>`. Controls for the same camera are the separate `CameraControl` back ends above: V4L2 pairs with `/dev/videoN`; macOS webcams have none.
