@@ -13,6 +13,8 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 
 use studio_core::time::{Fps, Micros};
 
+use studio_core::audio_track::AudioBlock;
+
 use crate::frame::Frame;
 use crate::record::{FrameSink, RecordError, SinkFactory};
 use crate::rerender::IsoReader;
@@ -141,6 +143,37 @@ pub fn decode_to_pngs(path: &Path, dir: &Path) -> Result<(), String> {
     }
 }
 
+/// Decode a file's audio track to interleaved 32-bit float at `rate` and `channels`; `None` when
+/// the file has no audio track.
+pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
+    let mut args = vec!["-q".to_string(), "filesrc".into()];
+    args.push(format!("location=\"{}\"", path.display()));
+    args.extend(
+        format!(
+            "! qtdemux name=d d.audio_0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels={channels} ! fdsink fd=1"
+        )
+        .split_whitespace()
+        .map(String::from),
+    );
+    let out = Command::new("gst-launch-1.0")
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() || out.stdout.is_empty() {
+        return None;
+    }
+    Some(
+        out.stdout
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect(),
+    )
+}
+
 /// Is a GStreamer element installed?
 pub fn has_element(name: &str) -> bool {
     Command::new("gst-inspect-1.0")
@@ -185,6 +218,48 @@ pub fn pick_encoder(hardware: bool) -> Option<Encoder> {
 /// MP4 files through the platform's encoder.
 pub struct GstSinks {
     encoder: Encoder,
+    /// The AAC encoder element, when one is installed (without it files are video only).
+    aac: Option<&'static str>,
+}
+
+/// AAC encoders to try, best first.
+pub const AAC_ENCODERS: [&str; 4] = ["avenc_aac", "fdkaacenc", "faac", "voaacenc"];
+
+/// The first installed AAC encoder among `candidates`.
+pub fn pick_aac(has: &dyn Fn(&str) -> bool) -> Option<&'static str> {
+    AAC_ENCODERS.into_iter().find(|e| has(e))
+}
+
+/// The arguments that mux a finished video-only MP4 and raw float PCM into one MP4 with AAC,
+/// copying the video as it is.
+pub fn mux_pipeline(
+    video: &Path,
+    pcm: &Path,
+    rate: u32,
+    channels: u8,
+    aac: &str,
+    out: &Path,
+) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-e".into(), "-q".into()];
+    a.extend(["mp4mux", "name=mux", "!", "filesink"].map(String::from));
+    a.push(format!("location=\"{}\"", out.display()));
+    a.extend(["filesrc"].map(String::from));
+    a.push(format!("location=\"{}\"", video.display()));
+    a.extend(
+        "! qtdemux name=d d.video_0 ! h264parse ! queue ! mux."
+            .split_whitespace()
+            .map(String::from),
+    );
+    a.push("filesrc".into());
+    a.push(format!("location=\"{}\"", pcm.display()));
+    a.extend(
+        format!(
+            "! rawaudioparse format=pcm pcm-format=f32le sample-rate={rate} num-channels={channels} ! audioconvert ! audioresample ! {aac} bitrate=128000 ! aacparse ! queue ! mux."
+        )
+        .split_whitespace()
+        .map(String::from),
+    );
+    a
 }
 
 impl GstSinks {
@@ -193,7 +268,8 @@ impl GstSinks {
         if !available() {
             return None;
         }
-        pick_encoder(hardware).map(|encoder| GstSinks { encoder })
+        let aac = pick_aac(&has_element);
+        pick_encoder(hardware).map(|encoder| GstSinks { encoder, aac })
     }
 
     pub fn encoder(&self) -> &Encoder {
@@ -229,6 +305,8 @@ impl SinkFactory for GstSinks {
             next: 0,
             last: None,
             path: path.to_path_buf(),
+            aac: self.aac,
+            audio: None,
         }))
     }
 }
@@ -245,6 +323,9 @@ struct GstSink {
     next: u64,
     last: Option<Vec<u8>>,
     path: PathBuf,
+    aac: Option<&'static str>,
+    /// The raw PCM written so far: (file, writer, rate, channels).
+    audio: Option<(PathBuf, std::io::BufWriter<std::fs::File>, u32, u8)>,
 }
 
 impl GstSink {
@@ -290,6 +371,33 @@ impl FrameSink for GstSink {
         Ok(())
     }
 
+    fn write_audio(&mut self, b: &AudioBlock) -> Result<(), RecordError> {
+        if self.aac.is_none() {
+            return Ok(());
+        }
+        if self.audio.is_none() {
+            let p = self.path.with_extension("audio.raw");
+            let f = std::fs::File::create(&p)
+                .map_err(|e| RecordError::Io(p.display().to_string(), e.to_string()))?;
+            self.audio = Some((p, std::io::BufWriter::new(f), b.rate, b.channels));
+        }
+        let (p, w, rate, ch) = self.audio.as_mut().expect("just made");
+        if (*rate, *ch) != (b.rate, b.channels) {
+            return Err(RecordError::Sink(
+                "the audio format changed mid-file".into(),
+            ));
+        }
+        for s in &b.samples {
+            w.write_all(&s.to_le_bytes())
+                .map_err(|e| RecordError::Io(p.display().to_string(), e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn carries_audio(&self) -> bool {
+        self.aac.is_some()
+    }
+
     fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
         drop(self.stdin.take()); // end of input: GStreamer ends the stream and closes the file
         let mut err = String::new();
@@ -306,6 +414,30 @@ impl FrameSink for GstSink {
                 self.path.display(),
                 err.trim()
             )));
+        }
+        if let (Some((raw, mut w, rate, ch)), Some(aac)) = (self.audio.take(), self.aac) {
+            w.flush()
+                .map_err(|e| RecordError::Io(raw.display().to_string(), e.to_string()))?;
+            drop(w);
+            let video = self.path.with_extension("video.mp4");
+            std::fs::rename(&self.path, &video)
+                .map_err(|e| RecordError::Io(self.path.display().to_string(), e.to_string()))?;
+            let out = Command::new("gst-launch-1.0")
+                .args(mux_pipeline(&video, &raw, rate, ch, aac, &self.path))
+                .stdin(Stdio::null())
+                .output()
+                .map_err(|e| RecordError::Sink(format!("could not start GStreamer: {e}")))?;
+            let _ = std::fs::remove_file(&raw);
+            if !out.status.success() {
+                // Keep the picture-only file rather than lose the take.
+                let _ = std::fs::rename(&video, &self.path);
+                return Err(RecordError::Sink(format!(
+                    "the audio could not be added to {}: {}",
+                    self.path.display(),
+                    String::from_utf8_lossy(&out.stderr).trim()
+                )));
+            }
+            let _ = std::fs::remove_file(&video);
         }
         Ok(self.next)
     }
@@ -534,8 +666,17 @@ impl SegmentCodec for H264SegmentCodec {
             .split_whitespace()
             .map(String::from)
             .collect();
-        let raw = run_filter(&args, data[at..].to_vec())?;
         let size = w as usize * h as usize * 4;
+        // The decoder now and then drops the very last picture at end of stream: decode again,
+        // and if it still comes up one short, hold the last picture for the missing time.
+        let mut raw = run_filter(&args, data[at..].to_vec())?;
+        if raw.len() != size * n {
+            raw = run_filter(&args, data[at..].to_vec())?;
+        }
+        if raw.len() + size == size * n && raw.len() >= size {
+            let last = raw[raw.len() - size..].to_vec();
+            raw.extend_from_slice(&last);
+        }
         if raw.len() != size * n {
             return Err(DelayError::Codec(format!(
                 "decoded {} pictures, expected {n}",

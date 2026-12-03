@@ -432,3 +432,149 @@ fn the_engine_picks_the_codec_and_delays_the_program() {
         d.pts
     );
 }
+
+// ---- audio in the files ----
+
+use studio_video::gstmedia::{decode_audio, mux_pipeline, pick_aac, AAC_ENCODERS};
+
+/// Energy of `x` (interleaved stereo, left channel) at `hz`, by the Goertzel recurrence.
+pub fn goertzel(x: &[f32], channels: usize, rate: f32, hz: f32) -> f32 {
+    let w = 2.0 * std::f32::consts::PI * hz / rate;
+    let c = 2.0 * w.cos();
+    let (mut s1, mut s2) = (0.0f32, 0.0f32);
+    for f in x.chunks(channels) {
+        let s = f[0] + c * s1 - s2;
+        s2 = s1;
+        s1 = s;
+    }
+    let n = (x.len() / channels) as f32;
+    (s1 * s1 + s2 * s2 - c * s1 * s2).sqrt() / n
+}
+
+#[test]
+fn the_aac_choice_and_the_mux_arguments_are_pure_and_tested() {
+    assert_eq!(pick_aac(&|e: &str| e == "faac"), Some("faac"));
+    assert_eq!(pick_aac(&|_: &str| true), Some(AAC_ENCODERS[0]));
+    assert_eq!(pick_aac(&|_: &str| false), None);
+    let a = mux_pipeline(
+        Path::new("/a b/v.mp4"),
+        Path::new("/a b/a.raw"),
+        48_000,
+        2,
+        "avenc_aac",
+        Path::new("/a b/out.mp4"),
+    );
+    assert!(a.contains(&"location=\"/a b/v.mp4\"".to_string()));
+    assert!(a.contains(&"sample-rate=48000".to_string()));
+    assert!(a.contains(&"num-channels=2".to_string()));
+    assert!(a.contains(&"avenc_aac".to_string()));
+    assert_eq!(a.iter().filter(|s| s.starts_with("location=")).count(), 3);
+}
+
+#[test]
+fn a_recording_with_a_tone_has_an_aac_track_of_the_right_length_pitch_and_sync() {
+    use studio_core::audio_track::AudioBlock;
+    let Some(s) = sinks() else { return };
+    if pick_aac(&studio_video::gstmedia::has_element).is_none() {
+        assert!(
+            std::env::var("STUDIO_REQUIRE_GST").is_err(),
+            "an AAC encoder is required here"
+        );
+        return;
+    }
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let mut eng = Engine::new(
+        Studio::new(project()),
+        studio_video::program::Program::new(gpu, W, H),
+    );
+    eng.add_source(
+        "cam1",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [255, 0, 0, 255],
+        )),
+    );
+    eng.add_source(
+        "cam2",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [0, 0, 255, 255],
+        )),
+    );
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(0, dir.path(), Box::new(s)).unwrap();
+    let mut audio = eng.audio_sinks().expect("recording");
+    // 2 s: picture red, then blue from 1.0 s; a 440 Hz tone from 1.0 s on, in 10 ms blocks.
+    let rate = 48_000u32;
+    let mut phase = 0usize;
+    for i in 0..100u64 {
+        let at = 1_000_000 + i * 10_000;
+        if at >= 2_000_000 {
+            break;
+        }
+        let mut samples = Vec::with_capacity(960);
+        for _ in 0..480 {
+            let v = 0.5 * (2.0 * std::f32::consts::PI * 440.0 * phase as f32 / rate as f32).sin();
+            samples.extend([v, v]);
+            phase += 1;
+        }
+        audio
+            .program
+            .write(&AudioBlock {
+                at_us: at,
+                rate,
+                channels: 2,
+                samples,
+            })
+            .unwrap();
+    }
+    for n in 0..50u64 {
+        let now = Fps::F25.time_of(n);
+        if now == secs(1) {
+            eng.studio
+                .switch(now, "pastor", Some(Transition::Cut), Origin::Manual)
+                .unwrap();
+        }
+        eng.tick(now).unwrap();
+    }
+    let m = eng.stop_recording(secs(2)).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+
+    let prog = dir.path().join("program.mp4");
+    let pcm = decode_audio(&prog, rate, 2).expect("the program file has an audio track");
+    let secs_of_audio = pcm.len() as f32 / 2.0 / rate as f32;
+    assert!(
+        (secs_of_audio - 2.0).abs() < 0.15,
+        "about 2 s of audio: {secs_of_audio}"
+    );
+    // Pitch: strong at 440 Hz in the second half, weak at 1000 Hz and silent in the first.
+    let half = pcm.len() / 2;
+    let on = goertzel(&pcm[half + 4000..], 2, rate as f32, 440.0);
+    let off = goertzel(&pcm[half + 4000..], 2, rate as f32, 1000.0);
+    assert!(on > 0.1 && on > 20.0 * off, "440 Hz {on} vs 1000 Hz {off}");
+    let quiet = pcm[..half - 8000]
+        .iter()
+        .fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!(quiet < 0.02, "silent before the tone: {quiet}");
+    // Sync: the tone starts when the picture turns blue (1.0 s), within 40 ms.
+    let onset = pcm
+        .chunks(2)
+        .position(|f| f[0].abs() > 0.1)
+        .expect("a tone") as f32
+        / rate as f32;
+    let mut iso = GstIso::open(&prog, W, H, Fps::F25).unwrap();
+    let flip = (0..50u64)
+        .find(|n| {
+            iso.frame_at(Fps::F25.time_of(*n))
+                .is_some_and(|f| f.pixel(W / 2, H / 2)[2] > 128)
+        })
+        .map(|n| Fps::F25.time_of(n) as f32 / 1e6)
+        .expect("the picture turns blue");
+    assert!(
+        (onset - flip).abs() < 0.04,
+        "tone at {onset} s, picture at {flip} s"
+    );
+}
