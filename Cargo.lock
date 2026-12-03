@@ -6030,6 +6030,7 @@ dependencies = [
 name = "studio-host"
 version = "0.1.0"
 dependencies = [
+ "image",
  "serde_json",
  "studio-audio",
  "studio-audio-rt",
