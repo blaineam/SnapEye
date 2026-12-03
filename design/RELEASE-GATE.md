@@ -59,7 +59,10 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
 | Android app (Kotlin, Compose): phone camera, remote, capture | - | - | |
-| iOS and iPadOS app (Swift, SwiftUI): phone camera, remote, capture | - | - | |
+| iOS and iPadOS app: phone camera (WebRTC answer, QR scan, copy/share/QR of the answer code, flip, mic, dim) | yes | partly | codec and session logic tested in CI (golden codes shared with the browser and Android, both directions); the UI flow is tested on iPhone and iPad simulators with a fake WebRTC link. A real camera and a real WebRTC connection to the Windows app are not exercised in CI (no camera on runners) |
+| iOS and iPadOS app: phone remote (scan or paste, buttons from `/api/state`, press) | yes | yes | client tested against a fake server with the real auth rules; simulator UI test pairs, presses and unpairs |
+| iOS and iPadOS app: capture (in-app ReplayKit recording with mic and camera bubble, whole-screen broadcast extension, screenshots to Photos, iPad shortcuts and pointer) | yes | partly | file naming and hand-over folder tested; simulator UI test reaches the screen. ReplayKit and the broadcast extension cannot run on a simulator in CI, so the real recording path is manual |
+| iOS and iPadOS app: App Store basics (icon, privacy manifest, usage strings, release doc) | yes | - | `design/RELEASING-IOS.md`; nothing submitted |
 
 ## Browser client
 

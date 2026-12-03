@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Native iOS and iPadOS app (Swift, SwiftUI, in `apple/iOS`) and the shared `apple/SnapEyeKit` package:
+  the phone as a camera and microphone for SnapEye on a computer (scan or paste the link, WebRTC answer
+  code to copy, share or scan back), the phone remote (pair by QR or link, buttons from the computer),
+  and screen capture (in-app ReplayKit recording with microphone and camera bubble, a whole-screen
+  broadcast extension that writes straight to a file, screenshots to Photos). Nothing is uploaded.
+  Not released; see `design/RELEASING-IOS.md`.
 - Studio engine (logic only, not usable yet): `studio-core` (scenes, transitions, titles, rundown,
   edit list, EDL and FCPXML export, versioned project file, state/press surface), `studio-auto`
   (voice-activity detection, auto-director with look-ahead, keyword spotting, standby/resume state
