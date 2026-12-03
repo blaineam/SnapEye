@@ -13,6 +13,7 @@ studio-core = { path = "../studio-core" }
 studio-audio = { path = "../studio-audio" }
 studio-clean = { path = "../studio-clean" }
 cpal = { version = "0.16", optional = true }
+studio-vcam = { path = "../studio-vcam", optional = true, features = ["cable-out"] }
 
 [dev-dependencies]
 claxon = "0.4"
@@ -22,6 +23,8 @@ workspace = true
 
 [features]
 cpal = ["dep:cpal"]
+# The program can be sent to a virtual audio cable (a microphone for other apps).
+vcam-out = ["dep:studio-vcam"]
 
 [[bin]]
 name = "studio-audio-capture"

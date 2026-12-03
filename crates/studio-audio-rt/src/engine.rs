@@ -48,6 +48,13 @@ pub struct Engine {
     ducking: Option<Ducking>,
     masking: Option<Masking>,
     taps: Vec<Tap>,
+    sink: Option<Box<dyn ProgramSink>>,
+}
+
+/// Where the program (after the delay) goes besides the output device: a virtual audio cable
+/// another app records as a microphone, a stream encoder, a file.
+pub trait ProgramSink: Send {
+    fn push(&mut self, left: &[f32], right: &[f32]);
 }
 
 struct Tap {
@@ -93,6 +100,7 @@ impl Engine {
             delay: ProgramDelay::new(sample_rate),
             recorder: None,
             taps: vec![],
+            sink: None,
             problems: vec![],
             standby: None,
             ducking: None,
@@ -261,6 +269,15 @@ impl Engine {
         }
     }
 
+    /// Send a copy of the program to `sink` as it is produced (replaces the previous sink).
+    pub fn set_program_sink(&mut self, sink: Box<dyn ProgramSink>) {
+        self.sink = Some(sink);
+    }
+
+    pub fn clear_program_sink(&mut self) {
+        self.sink = None;
+    }
+
     pub fn start_recording(&mut self, r: Recorder) {
         self.recorder = Some(r);
     }
@@ -347,6 +364,9 @@ impl Engine {
         }
         let mut program = buses.remove(&self.program_bus).unwrap_or_default();
         self.delay.process(&mut program.l, &mut program.r);
+        if let Some(s) = &mut self.sink {
+            s.push(&program.l, &program.r);
+        }
         Output {
             program,
             live: buses,

@@ -6,10 +6,14 @@
 pub mod backend;
 #[cfg(feature = "cpal")]
 pub mod device;
+pub mod duplex;
 pub mod engine;
 pub mod flac;
 pub mod hosts;
 pub mod program_delay;
 pub mod recorder;
+pub mod ring;
 pub mod stereo_chain;
+#[cfg(feature = "vcam-out")]
+pub mod vcam_out;
 pub mod wav;

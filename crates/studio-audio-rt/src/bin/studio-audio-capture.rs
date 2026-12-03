@@ -50,14 +50,17 @@ fn main() {
     };
     let rec = Recorder::start(&out, &["mic"], run.sample_rate, 0).expect("recorder");
     let path = rec.paths()["mic"].clone();
-    run.engine.lock().unwrap().start_recording(rec);
+    run.control.send(move |e| e.start_recording(rec));
     println!(
         "recording {seconds} s at {} Hz to {}",
         run.sample_rate,
         out.display()
     );
     std::thread::sleep(Duration::from_secs_f64(seconds));
-    run.engine.lock().unwrap().stop_recording().expect("stop");
+    run.control
+        .ask(Duration::from_secs(5), |e| e.stop_recording())
+        .expect("the engine answered")
+        .expect("stop");
     drop(run);
 
     let (rate, samples) = wav::read(std::fs::File::open(&path).unwrap()).unwrap();

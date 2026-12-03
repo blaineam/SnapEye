@@ -436,3 +436,34 @@ fn an_input_tap_hears_the_processed_blocks_and_never_blocks_the_audio() {
     }
     assert_eq!(tap.dropped.load(std::sync::atomic::Ordering::Relaxed), 8);
 }
+
+#[test]
+fn the_program_is_copied_to_a_sink_after_the_delay() {
+    use std::sync::{Arc, Mutex};
+    struct Grab(Arc<Mutex<(Vec<f32>, Vec<f32>)>>);
+    impl studio_audio_rt::engine::ProgramSink for Grab {
+        fn push(&mut self, l: &[f32], r: &[f32]) {
+            let mut g = self.0.lock().unwrap();
+            g.0.extend_from_slice(l);
+            g.1.extend_from_slice(r);
+        }
+    }
+    let got = Arc::new(Mutex::new((vec![], vec![])));
+    let mut e = engine(&["mic"]);
+    e.delay().set_seconds(0.25); // 2000 frames at 8 kHz
+    e.set_program_sink(Box::new(Grab(got.clone())));
+    let x = impulse(100, 4000);
+    let mut out = vec![];
+    for c in x.chunks(500) {
+        out.extend(e.process(&[("mic", c)], c.len()).program.l);
+    }
+    let g = got.lock().unwrap();
+    assert_eq!(g.0.len(), 4000, "every block reached the sink");
+    assert_eq!(g.0, out, "the sink hears exactly the delayed program");
+    let at = g.0.iter().position(|v| v.abs() > 1e-6).unwrap();
+    assert_eq!(at, 2100, "the sink is delayed like the picture");
+    drop(g);
+    e.clear_program_sink();
+    e.process(&[("mic", &x[..500])], 500);
+    assert_eq!(got.lock().unwrap().0.len(), 4000, "cleared");
+}

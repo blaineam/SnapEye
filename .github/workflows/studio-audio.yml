@@ -34,7 +34,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --locked -p studio-audio-rt --features cpal --bins
+      - run: cargo build --locked -p studio-audio-rt --features cpal,vcam-out --bins
       - run: cargo build --locked -p snapeye-testkit --bin tone
       - name: Add a virtual speaker and microphone
         run: ./scripts/ci/windows-virtual-audio.ps1

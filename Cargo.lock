@@ -5613,6 +5613,7 @@ dependencies = [
  "studio-audio",
  "studio-clean",
  "studio-core",
+ "studio-vcam",
  "thiserror 2.0.21",
 ]
 
