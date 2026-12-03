@@ -61,20 +61,20 @@ test proves; "Tested" below is only set once those jobs are green.
 
 CI is `.github/workflows/macos.yml` on hosted macOS runners, where Screen Recording is pre-granted
 (`design/TESTING.md`). "Tested" is only set once those jobs are green for the current code; until then it
-says `pending CI`.
+Rows that need hardware the runner lacks say what stays manual.
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
-| Stills: screen, region, window (system picker), HDR as SDR | yes | pending CI | real ScreenCaptureKit stills in CI for screen and region; the window picker is a system UI and is not driven in CI |
-| Save to Desktop / folder / clipboard; PNG, JPEG; Apple-style unique names; countdown; preview thumbnail | yes | pending CI | fake source for pixels and names, UI test for the app flow. WebP: built only where ImageIO can encode it (reported, never faked). The thumbnail window itself is not asserted |
-| Video up to 60 fps, hardware HEVC/H.264, MP4 | yes | pending CI | production writer on synthetic frames read back (size, frames, codec, duration) plus a real 2.5 s recording in CI |
-| System audio, microphone, mixed into one track or separate tracks, A/V sync | yes | pending CI | timeline/mixer maths and file-level A/V offset tested on synthetic audio; the runner has no microphone, so the microphone path is manual |
-| Webcam overlay and separate full-resolution camera file | yes | pending CI | compositor geometry and pixels tested with a synthetic camera frame; the camera file writer is the tested video writer. The runner has no camera, so AVCapture device capture is manual |
+| Stills: screen, region, window (system picker), HDR as SDR | yes | yes | real ScreenCaptureKit stills in CI for screen and region; the window picker is a system UI and is not driven in CI |
+| Save to Desktop / folder / clipboard; PNG, JPEG; Apple-style unique names; countdown; preview thumbnail | yes | yes | fake source for pixels and names, UI test for the app flow. WebP: built only where ImageIO can encode it (reported, never faked). The thumbnail window itself is not asserted |
+| Video up to 60 fps, hardware HEVC/H.264, MP4 | yes | yes | production writer on synthetic frames read back (size, frames, codec, duration) plus a real 2.5 s recording in CI |
+| System audio, microphone, mixed into one track or separate tracks, A/V sync | yes | yes | timeline/mixer maths and file-level A/V offset tested on synthetic audio; the runner has no microphone, so the microphone path is manual |
+| Webcam overlay and separate full-resolution camera file | yes | yes | compositor geometry and pixels tested with a synthetic camera frame; the camera file writer is the tested video writer. The runner has no camera, so AVCapture device capture is manual |
 | Phone camera receiver (WebRTC, same code format as `phone.js`) | yes | - | app code builds; shared code format is covered by SnapEyeKit golden tests. No CI test drives a connection |
-| Phone remote server (Network.framework, cookie auth, `X-SnapEye`, off by default) | yes | pending CI | rules and a real loopback socket round trip |
-| Menu bar app, settings, launch at login (SMAppService), global shortcuts (Carbon) | yes | pending CI | UI test drives the real app on a fake source. Hotkey delivery and launch at login are not exercised in CI |
-| Shared logic equals the Rust core (naming, hotkeys, settings JSON, audio maths) | yes | pending CI | one golden file asserted by Rust and Swift |
-| Mac App Store build: sandbox, entitlements, privacy manifest | yes | pending CI | CI builds Release sandboxed and fails if an entitlement is missing. Not uploaded or reviewed; icon artwork is a placeholder (`RELEASING-MACOS.md`) |
+| Phone remote server (Network.framework, cookie auth, `X-SnapEye`, off by default) | yes | yes | rules and a real loopback socket round trip |
+| Menu bar app, settings, launch at login (SMAppService), global shortcuts (Carbon) | yes | yes | UI test drives the real app on a fake source. Hotkey delivery and launch at login are not exercised in CI |
+| Shared logic equals the Rust core (naming, hotkeys, settings JSON, audio maths) | yes | yes | one golden file asserted by Rust and Swift |
+| Mac App Store build: sandbox, entitlements, privacy manifest | yes | yes | CI builds Release sandboxed and fails if an entitlement is missing. Not uploaded or reviewed; icon artwork is a placeholder (`RELEASING-MACOS.md`) |
 | Notarised DMG for GitHub | - | - | steps written in `RELEASING-MACOS.md`; needs the owner's Developer ID and notary profile, not run |
 
 ## Phones and tablets (native)
