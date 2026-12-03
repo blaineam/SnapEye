@@ -221,6 +221,7 @@ fn shapes_and_pictures_draw() {
         },
         fit: ImageFit::Cover,
         opacity: 1.0,
+        crop: None,
     }));
     let (f, _) = render_slide(&s, W, H);
     assert_eq!(
@@ -287,6 +288,7 @@ fn golden_announcement_with_shapes_and_bullets() {
         bullet: true,
         align: Some(HAlign::Left),
         level: 0,
+        ..Default::default()
     })
     .collect();
     let mut b = TextBox::new(Rect::new(0.08, 0.28, 0.84, 0.6), bullets);

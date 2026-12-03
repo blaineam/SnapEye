@@ -165,6 +165,7 @@ fn slide(
                         },
                         fit: ss::ImageFit::Stretch,
                         opacity: pic.opacity,
+                        crop: None,
                     })),
                     None => rep.approximated(
                         src,

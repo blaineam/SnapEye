@@ -449,6 +449,8 @@ fn parse_text_body<R: Read + Seek>(
         ctx.default_text
     });
     let base_pt = ph.size_pt.unwrap_or(18.0);
+    let mut box_outline: Option<Outline> = None;
+    let mut box_shadow: Option<Shadow> = None;
     for p in body
         .children()
         .filter(|c| c.is_element() && c.tag_name().name() == "p")
@@ -485,6 +487,33 @@ fn parse_text_body<R: Read + Seek>(
                 .and_then(|n| child(n, "solidFill"))
                 .and_then(|f| resolve_color(f, ctx.theme))
                 .unwrap_or(default_color);
+            // text outline (`a:ln`) and text shadow (`a:effectLst/a:outerShdw`): the model keeps one of each
+            // per text box, taken from the first run that has them
+            if box_outline.is_none() {
+                box_outline = rpr.and_then(|n| child(n, "ln")).and_then(|l| {
+                    let c = child(l, "solidFill").and_then(|f| resolve_color(f, ctx.theme))?;
+                    let w = num(l, "w").unwrap_or(12700.0);
+                    Some(Outline {
+                        color: c,
+                        width: w / ctx.slide_h,
+                    })
+                });
+            }
+            if box_shadow.is_none() {
+                box_shadow = rpr
+                    .and_then(|n| child(n, "effectLst"))
+                    .and_then(|e| child(e, "outerShdw"))
+                    .map(|s| {
+                        let dist = num(s, "dist").unwrap_or(0.0);
+                        let dir = (num(s, "dir").unwrap_or(0.0) / 60_000.0).to_radians();
+                        Shadow {
+                            color: resolve_color(s, ctx.theme).unwrap_or(Color(0, 0, 0, 128)),
+                            dx: dist * dir.cos() / ctx.slide_h,
+                            dy: dist * dir.sin() / ctx.slide_h,
+                            blur: num(s, "blurRad").unwrap_or(0.0) / ctx.slide_h,
+                        }
+                    });
+            }
             let font = rpr
                 .and_then(|n| child(n, "latin"))
                 .and_then(|l| l.attribute("typeface"))
@@ -522,11 +551,38 @@ fn parse_text_body<R: Read + Seek>(
             r.size = base_pt * EMU_PER_PT / ctx.slide_h;
             runs.push(r);
         }
+        let first_size = runs.first().map(|r| r.size).unwrap_or(0.05);
+        let pts = |v: f32| v / 100.0 * EMU_PER_PT / ctx.slide_h;
+        // `a:spcPct` (thousandths of a percent) or `a:spcPts` (hundredths of a point)
+        let spacing = |tag: &str| -> Option<(bool, f32)> {
+            let n = ppr.and_then(|n| child(n, tag))?;
+            if let Some(v) = child(n, "spcPct").and_then(|c| num(c, "val")) {
+                Some((true, v / 100_000.0))
+            } else {
+                child(n, "spcPts")
+                    .and_then(|c| num(c, "val"))
+                    .map(|v| (false, pts(v)))
+            }
+        };
+        let line_spacing = match spacing("lnSpc") {
+            Some((true, m)) => m,
+            // an exact line height, expressed against the natural 1.2 of the first run
+            Some((false, frac)) => (frac / (first_size * 1.2)).clamp(0.3, 4.0),
+            None => 1.0,
+        };
+        let around = |tag: &str| match spacing(tag) {
+            Some((true, pct)) => pct * first_size,
+            Some((false, frac)) => frac,
+            None => 0.0,
+        };
         paragraphs.push(Paragraph {
             runs,
             align,
             bullet,
             level,
+            line_spacing,
+            space_before: around("spcBef"),
+            space_after: around("spcAft"),
         });
     }
     if paragraphs.iter().all(|p| p.text().trim().is_empty()) {
@@ -555,6 +611,8 @@ fn parse_text_body<R: Read + Seek>(
         AutoFit::None
     };
     tb.line_height = 1.2;
+    tb.outline = box_outline;
+    tb.shadow = box_shadow;
     Some(tb)
 }
 
@@ -615,6 +673,7 @@ fn walk_tree<R: Read + Seek>(
                         image,
                         fit: ImageFit::Stretch,
                         opacity: 1.0,
+                        crop: crop_of(n),
                     }));
                 }
             }
@@ -1156,8 +1215,22 @@ fn walk_tree_single<R: Read + Seek>(
             image,
             fit: ImageFit::Stretch,
             opacity: 1.0,
+            crop: crop_of(pic),
         }));
     }
+}
+
+/// `a:blipFill/a:srcRect`: the sides cut away, in thousandths of a percent of the picture.
+fn crop_of(pic: Node) -> Option<Crop> {
+    let r = desc(pic, "srcRect")?;
+    let f = |k: &str| num(r, k).unwrap_or(0.0) / 100_000.0;
+    let c = Crop {
+        left: f("l"),
+        top: f("t"),
+        right: f("r"),
+        bottom: f("b"),
+    };
+    (c != Crop::default()).then_some(c)
 }
 
 fn notes_text(xml: &str) -> String {
@@ -1223,6 +1296,8 @@ fn build_report(
     let mut r = vec![
         item(ReportStatus::Preserved, "Layout", format!("{t} text boxes, {sh} shapes and {p} pictures keep their authored positions and sizes ({} slides, in order)", slides.len())),
         item(ReportStatus::Preserved, "Text", "run styles (size, bold, italic, underline, colour from the deck or its theme), alignment, bullets and levels, notes".into()),
+        item(ReportStatus::Preserved, "Text", "line spacing (multiple or exact), space before and after paragraphs, text outline and text shadow (one of each per text box, from its first styled run)".into()),
+        item(ReportStatus::Preserved, "Pictures", "crops (a:srcRect)".into()),
         item(ReportStatus::Preserved, "Backgrounds", "solid, two-stop gradient and picture backgrounds, inherited from layout and master".into()),
     ];
     let mut fonts: Vec<String> = Vec::new();

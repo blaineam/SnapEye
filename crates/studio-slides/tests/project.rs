@@ -71,6 +71,7 @@ fn project_round_trips_and_migrates_and_refuses_newer() {
         },
         fit: ImageFit::Contain,
         opacity: 1.0,
+        crop: None,
     }));
     deck.slides.push(sl);
     lib.decks.push(deck);

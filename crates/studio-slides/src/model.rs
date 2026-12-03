@@ -138,7 +138,7 @@ impl Run {
 }
 
 /// A paragraph: runs plus alignment and a bullet.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Paragraph {
     pub runs: Vec<Run>,
     #[serde(default)]
@@ -148,6 +148,29 @@ pub struct Paragraph {
     /// Indent level (bullets), each level is 3% of the slide width.
     #[serde(default)]
     pub level: u8,
+    /// Line spacing as a multiple of the box's line height (1.0 = as the box says); PowerPoint's
+    /// "Line spacing: Multiple 0.9" or an exact point size converted for the first run.
+    #[serde(default = "one")]
+    pub line_spacing: f32,
+    /// Space before and after the paragraph, as fractions of the slide height.
+    #[serde(default)]
+    pub space_before: f32,
+    #[serde(default)]
+    pub space_after: f32,
+}
+
+impl Default for Paragraph {
+    fn default() -> Self {
+        Paragraph {
+            runs: Vec::new(),
+            align: None,
+            bullet: false,
+            level: 0,
+            line_spacing: 1.0,
+            space_before: 0.0,
+            space_after: 0.0,
+        }
+    }
 }
 
 impl Paragraph {
@@ -284,6 +307,18 @@ pub struct Picture {
     pub fit: ImageFit,
     #[serde(default = "one")]
     pub opacity: f32,
+    /// Part of the picture cut away (PowerPoint's crop), as fractions of the picture's own size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<Crop>,
+}
+
+/// Fractions of a picture removed from each side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Crop {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
 }
 fn one() -> f32 {
     1.0

@@ -70,6 +70,7 @@ pub fn pdf_to_deck(bytes: &[u8], title: &str, width: u32) -> Result<Deck, Flatte
             },
             fit: ImageFit::Contain,
             opacity: 1.0,
+            crop: None,
         }));
         slides.push(s);
     }

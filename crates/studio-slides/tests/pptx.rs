@@ -511,3 +511,161 @@ fn an_embedded_font_pointing_outside_the_package_is_ignored() {
     .unwrap();
     assert!(deck.embedded_fonts.is_empty());
 }
+
+// ---- spacing, outline, shadow, crop -------------------------------------------------------------------
+
+fn one_slide_deck(slide_xml: &str, image: Option<Vec<u8>>) -> Deck {
+    let slide_rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/img.png"/></Relationships>"#;
+    let mut parts: Vec<(&str, Vec<u8>)> = vec![
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels("slides/slide1.xml").into_bytes(),
+        ),
+        ("ppt/slides/slide1.xml", slide_xml.as_bytes().to_vec()),
+    ];
+    if let Some(img) = image {
+        parts.push((
+            "ppt/slides/_rels/slide1.xml.rels",
+            slide_rels.as_bytes().to_vec(),
+        ));
+        parts.push(("ppt/media/img.png", img));
+    }
+    pptx::import(std::io::Cursor::new(zip_of(&parts)), "t").unwrap()
+}
+
+const NS: &str = r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+
+fn text_slide(ppr: &str, rpr: &str) -> String {
+    format!(
+        r#"<p:sld {NS}><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="457200"/><a:ext cx="8229600" cy="3000000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:pPr{ppr}</a:pPr><a:r><a:rPr sz="3200"{rpr}</a:rPr><a:t>Line one</a:t></a:r></a:p><a:p><a:r><a:rPr sz="3200"/><a:t>Line two</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#
+    )
+}
+
+fn first_text(d: &Deck) -> &TextBox {
+    d.slides[0]
+        .elements
+        .iter()
+        .find_map(|e| {
+            if let Element::Text(t) = e {
+                Some(t)
+            } else {
+                None
+            }
+        })
+        .unwrap()
+}
+
+#[test]
+fn line_and_paragraph_spacing_are_imported_and_change_the_layout() {
+    let tight = one_slide_deck(
+        &text_slide("><a:lnSpc><a:spcPct val=\"80000\"/></a:lnSpc>", ">"),
+        None,
+    );
+    let spaced = one_slide_deck(
+        &text_slide(
+            "><a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1800\"/></a:spcBef><a:spcAft><a:spcPts val=\"1200\"/></a:spcAft>",
+            ">",
+        ),
+        None,
+    );
+    let (t, s) = (
+        &first_text(&tight).paragraphs[0],
+        &first_text(&spaced).paragraphs[0],
+    );
+    assert!((t.line_spacing - 0.8).abs() < 1e-3 && (s.line_spacing - 1.5).abs() < 1e-3);
+    // 18 pt and 12 pt on a 540 pt tall slide
+    assert!(
+        (s.space_before - 18.0 / 540.0).abs() < 1e-3,
+        "{}",
+        s.space_before
+    );
+    assert!((s.space_after - 12.0 / 540.0).abs() < 1e-3);
+    // the text block ends lower when lines are spaced out and paragraphs have space around them
+    let ink_bottom = |d: &Deck| {
+        let (f, _) = render_slide(&d.slides[0], 640, 360);
+        (0..360u32)
+            .rev()
+            .find(|&y| (0..640).any(|x| f.px(x, y)[0] < 100))
+            .unwrap()
+    };
+    let (a, b) = (ink_bottom(&tight), ink_bottom(&spaced));
+    assert!(b > a + 20, "tight ends at {a}, spaced at {b}");
+}
+
+#[test]
+fn text_outline_and_shadow_are_imported() {
+    let d = one_slide_deck(
+        &text_slide(
+            ">",
+            "><a:ln w=\"25400\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln><a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill><a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"50800\" dir=\"2700000\"><a:srgbClr val=\"000000\"><a:alpha val=\"50000\"/></a:srgbClr></a:outerShdw></a:effectLst>",
+        ),
+        None,
+    );
+    let tb = first_text(&d);
+    let o = tb.outline.expect("outline");
+    assert_eq!(o.color, Color::rgb(255, 0, 0));
+    assert!((o.width - 25400.0 / 6858000.0).abs() < 1e-6);
+    let sh = tb.shadow.expect("shadow");
+    // 4 pt at 45 degrees: down and to the right equally
+    assert!(sh.dx > 0.0 && (sh.dx - sh.dy).abs() < 1e-5);
+    assert!(sh.blur > 0.0);
+    // and the red outline is really drawn
+    let (f, _) = render_slide(&d.slides[0], 640, 360);
+    let red = (0..360u32)
+        .flat_map(|y| (0..640u32).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let p = f.px(x, y);
+            p[0] > 200 && p[1] < 60 && p[2] < 60
+        })
+        .count();
+    assert!(red > 50, "outline pixels drawn: {red}");
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Preserved && r.detail.contains("outline")));
+}
+
+#[test]
+fn picture_crops_are_imported_and_applied() {
+    // left half red, right half blue
+    let mut img = image::RgbaImage::new(40, 20);
+    for (x, _, p) in img.enumerate_pixels_mut() {
+        *p = if x < 20 {
+            image::Rgba([255, 0, 0, 255])
+        } else {
+            image::Rgba([0, 0, 255, 255])
+        };
+    }
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let slide = |crop: &str| {
+        format!(
+            r#"<p:sld {NS}><p:cSld><p:spTree><p:pic><p:nvPicPr><p:cNvPr id="3" name="p"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId9"/>{crop}<a:stretch/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/></a:xfrm></p:spPr></p:pic></p:spTree></p:cSld></p:sld>"#
+        )
+    };
+    let none = one_slide_deck(&slide(""), Some(png.clone()));
+    let cropped = one_slide_deck(&slide(r#"<a:srcRect l="50000"/>"#), Some(png));
+    let pic = |d: &Deck| match &d.slides[0].elements[0] {
+        Element::Picture(p) => p.clone(),
+        _ => panic!(),
+    };
+    assert_eq!(pic(&none).crop, None);
+    assert_eq!(
+        pic(&cropped).crop,
+        Some(Crop {
+            left: 0.5,
+            ..Default::default()
+        })
+    );
+    let (a, _) = render_slide(&none.slides[0], 160, 90);
+    let (b, _) = render_slide(&cropped.slides[0], 160, 90);
+    assert!(a.px(20, 45)[0] > 200, "uncropped left side is red");
+    let p = b.px(20, 45);
+    assert!(
+        p[2] > 200 && p[0] < 60,
+        "the red half is cut away; blue fills the picture: {p:?}"
+    );
+}

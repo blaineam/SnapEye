@@ -146,11 +146,38 @@ fn advance(run: &Run, ch: char, px: f32) -> f32 {
     font_for(run).metrics(ch, px).advance_width
 }
 
+/// One paragraph ready for layout.
+struct ParaLayout {
+    words: Vec<Word>,
+    align: HAlign,
+    bullet: bool,
+    level: u8,
+    line: f32,
+    before: f32,
+    after: f32,
+}
+
+/// Space before pushes the first line's baseline down; space after lengthens the last line.
+fn space_paragraph(lines: &mut [Line], start: usize, before: f32, after: f32) {
+    if start >= lines.len() {
+        return;
+    }
+    if before > 0.0 {
+        lines[start].ascent += before;
+        lines[start].height += before;
+    }
+    if after > 0.0 {
+        if let Some(l) = lines.last_mut() {
+            l.height += after;
+        }
+    }
+}
+
 /// Lay a text box's paragraphs out at a scale. Returns lines and total height, in pixels.
 fn layout_at(
     tb: &TextBox,
     styles: &StyleTable,
-    para_words: &[(Vec<Word>, HAlign, bool, u8)],
+    para_words: &[ParaLayout],
     scale: f32,
     slide_h: f32,
     slide_w: f32,
@@ -158,7 +185,12 @@ fn layout_at(
 ) -> (Vec<Line>, f32, bool) {
     let mut lines: Vec<Line> = Vec::new();
     let mut too_wide = false;
-    for (words, palign, bullet, level) in para_words {
+    for pl in para_words {
+        let (words, palign, bullet, level) = (&pl.words, &pl.align, &pl.bullet, &pl.level);
+        let lh = tb.line_height * pl.line;
+        let para_start = lines.len();
+        let before = pl.before * slide_h * scale;
+        let after = pl.after * slide_h * scale;
         let indent = *level as f32 * 0.03 * slide_w + if *bullet { 0.02 * slide_w } else { 0.0 };
         let avail = (box_w - indent).max(1.0);
         let mut cur: Vec<(char, usize, f32)> = Vec::new(); // char, run, x
@@ -180,7 +212,7 @@ fn layout_at(
                     .map(|m| (m.ascent, -m.descent))
                     .unwrap_or((px * 0.9, px * 0.25));
                 asc = asc.max(a);
-                h = h.max((a + d) * tb.line_height);
+                h = h.max((a + d) * lh);
                 glyphs.push(GlyphPos { ch, x, px, run });
                 if r.underline {
                     let adv = advance(r, ch, px);
@@ -194,7 +226,7 @@ fn layout_at(
                 // An empty paragraph still takes a line of the first run's size.
                 let r = styles.runs.first().copied();
                 let px = r.map(|r| r.size).unwrap_or(0.06) * slide_h * scale;
-                h = px * tb.line_height;
+                h = px * lh;
                 asc = px * 0.9;
             }
             let ind = indent;
@@ -239,6 +271,7 @@ fn layout_at(
         };
         if words.is_empty() {
             flush(&mut cur, &mut cur_w, &mut lines, &mut first_in_para);
+            space_paragraph(&mut lines, para_start, before, after);
             continue;
         }
         for w in words {
@@ -293,6 +326,7 @@ fn layout_at(
             }
         }
         flush(&mut cur, &mut cur_w, &mut lines, &mut first_in_para);
+        space_paragraph(&mut lines, para_start, before, after);
     }
     let total: f32 = lines.iter().map(|l| l.height).sum();
     (lines, total, too_wide)
@@ -429,13 +463,21 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
 
     let paras = normalise(tb);
     let mut run_store: Vec<Run> = Vec::new();
-    let mut pw: Vec<(Vec<Word>, HAlign, bool, u8)> = Vec::new();
+    let mut pw: Vec<ParaLayout> = Vec::new();
     for p in &paras {
         let words = split_words(p, &mut run_store);
-        pw.push((words, p.align.unwrap_or(tb.halign), p.bullet, p.level));
+        pw.push(ParaLayout {
+            words,
+            align: p.align.unwrap_or(tb.halign),
+            bullet: p.bullet,
+            level: p.level,
+            line: p.line_spacing.max(0.1),
+            before: p.space_before,
+            after: p.space_after,
+        });
     }
     // the alignment Option is folded into the tuple; Line.align uses palign.unwrap_or, so wrap it
-    let pw2: Vec<(Vec<Word>, HAlign, bool, u8)> = pw;
+    let pw2: Vec<ParaLayout> = pw;
     for r in &run_store {
         if let Some(f) = &r.font {
             if !font_available(f)
@@ -455,7 +497,7 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
         return;
     }
     // wrap Option<HAlign> semantics: layout_at expects Option, so adapt
-    let para_words: Vec<(Vec<Word>, HAlign, bool, u8)> = pw2;
+    let para_words: Vec<ParaLayout> = pw2;
 
     let fits = |scale: f32| {
         let (lines, total, wide) = layout_at_adapt(tb, &styles, &para_words, scale, fh, fw, iw);
@@ -628,7 +670,7 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
 fn layout_at_adapt(
     tb: &TextBox,
     styles: &StyleTable,
-    para_words: &[(Vec<Word>, HAlign, bool, u8)],
+    para_words: &[ParaLayout],
     scale: f32,
     fh: f32,
     fw: f32,
@@ -715,11 +757,37 @@ fn draw_shape(frame: &mut Frame, s: &Shape, report: &mut RenderReport) {
     }
 }
 
-fn draw_image(frame: &mut Frame, img: &ImageData, rect: Rect, fit: ImageFit, opacity: f32) {
+fn draw_image(
+    frame: &mut Frame,
+    img: &ImageData,
+    rect: Rect,
+    fit: ImageFit,
+    opacity: f32,
+    crop: Option<Crop>,
+) {
     let Ok(dec) = image::load_from_memory(&img.bytes) else {
         return;
     };
-    let src = dec.to_rgba8();
+    let mut src = dec.to_rgba8();
+    if let Some(c) = crop {
+        let (w, h) = (src.width() as f32, src.height() as f32);
+        let x0 = (c.left.clamp(0.0, 0.95) * w).round() as u32;
+        let y0 = (c.top.clamp(0.0, 0.95) * h).round() as u32;
+        let x1 = (w - c.right.clamp(0.0, 0.95) * w)
+            .round()
+            .max(x0 as f32 + 1.0) as u32;
+        let y1 = (h - c.bottom.clamp(0.0, 0.95) * h)
+            .round()
+            .max(y0 as f32 + 1.0) as u32;
+        src = image::imageops::crop_imm(
+            &src,
+            x0,
+            y0,
+            x1.min(src.width()) - x0,
+            y1.min(src.height()) - y0,
+        )
+        .to_image();
+    }
     let (fw, fh) = (frame.width as f32, frame.height as f32);
     let (bx, by, bw, bh) = (rect.x * fw, rect.y * fh, rect.w * fw, rect.h * fh);
     let (sw, sh) = (src.width() as f32, src.height() as f32);
@@ -783,7 +851,7 @@ fn draw_background(frame: &mut Frame, bg: &Background) {
         }
         Background::Image { image, fit } => {
             *frame = Frame::solid(frame.width, frame.height, Color::BLACK);
-            draw_image(frame, image, Rect::FULL, *fit, 1.0);
+            draw_image(frame, image, Rect::FULL, *fit, 1.0, None);
         }
     }
 }
@@ -812,7 +880,7 @@ fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
         match e {
             Element::Text(t) => draw_text_box(frame, t, report),
             Element::Shape(s) => draw_shape(frame, s, report),
-            Element::Picture(p) => draw_image(frame, &p.image, p.rect, p.fit, p.opacity),
+            Element::Picture(p) => draw_image(frame, &p.image, p.rect, p.fit, p.opacity, p.crop),
         }
     }
 }
