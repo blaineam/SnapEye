@@ -4855,6 +4855,7 @@ dependencies = [
  "studio-audio-rt",
  "studio-auto",
  "studio-core",
+ "studio-io",
  "studio-video",
  "tauri",
  "tauri-build",

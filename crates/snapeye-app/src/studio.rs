@@ -19,6 +19,8 @@ use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::Micros;
 use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
+use studio_io::cameras::CameraManager;
+use studio_io::secrets::default_store;
 use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
 use studio_video::engine::Engine as VideoEngine;
 use studio_video::program::Program;
@@ -544,7 +546,9 @@ fn start() -> Running {
             audio.clone(),
             |e: &AudioEngine| e.mixer_ref(),
             |e: &mut AudioEngine| e.mixer(),
-        ));
+        ))
+        // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
+        .with(CameraManager::new(Arc::from(default_store())));
 
     let start = Instant::now();
     let stop = Arc::new(AtomicBool::new(false));
