@@ -160,6 +160,12 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 | Multi-view layouts (picture in picture, side by side, speaker and strip, gallery, content and sidebar), switchable live with motion, logged in the edit list, auto layout | partly | pending wave | Drawing half built in `studio-video`; the model, edit-list log and cues are `studio-core`'s (`layout.rs`: presets, `Project.layouts`, `scene_layouts`, `Studio::set_layout`, `layout_events`/`speaking_events`). The compositor draws `Studio::scene_tiles` for scenes with a layout, with tile style (border, rounded corners, shadow, name label, speaking highlight; mirror, crop and zoom come in the layer) and a keyed presenter as a tile (`Engine::set_layout_key`); the re-render uses `tiles_at`. Golden images for 9 presets and 5 mid-animation frames, style and highlight pixel checks, a keyed presenter tile, and a test that a recording with a 0.8 s glide and a cut re-renders identically. A transition between two layout scenes re-renders identically too (`scene_tiles_at` for the outgoing scene). Unbuilt: the drag editor. Wave pending |
 | Studio engine builds for the browser (WebAssembly), iOS and Android | yes | pending wave | CI job `studio-portable`: `cargo check` of the three crates for those targets. The web and phone clients that use it are unbuilt |
 
+## Release pipeline
+
+| Feature | Built | Tested | Notes |
+|---|---|---|---|
+| Automated release pipeline: single VERSION source with consistency test, conventional-commit release PR, tag-triggered builds for every platform (EXE installer and zips, MSIX, DMG, APK and AAB, iOS and Mac App Store builds, Linux packages), draft release, approval gate, store upload steps, site links | - | - | owner direction 2026-12-03; design/RELEASE-PIPELINE.md; dry runs prove everything except real store acceptance |
+
 ## Release steps (only when every row above is yes and yes)
 
 See `RELEASING.md`. The first release number is 1.0.0.
