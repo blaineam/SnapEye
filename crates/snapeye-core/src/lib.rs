@@ -12,6 +12,7 @@ pub mod naming;
 pub mod recording;
 pub mod settings;
 pub mod target;
+pub mod trim;
 
 pub use backend::{
     Capabilities, CaptureBackend, Frame, FullscreenApp, HdrHandling, MonitorInfo, PickMode,
