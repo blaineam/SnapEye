@@ -80,7 +80,9 @@ extern "C" fn finish(_u: *mut c_void, handle: *mut c_void) -> i64 {
     FILES.lock().unwrap().as_ref().unwrap()[&*path].2.len() as i64
 }
 
-static AUDIO: Mutex<Option<HashMap<String, (u32, u32, u64, Vec<f32>)>>> = Mutex::new(None);
+/// path -> (rate, channels, first position, samples)
+type AudioFiles = HashMap<String, (u32, u32, u64, Vec<f32>)>;
+static AUDIO: Mutex<Option<AudioFiles>> = Mutex::new(None);
 
 extern "C" fn write_audio(
     _u: *mut c_void,
