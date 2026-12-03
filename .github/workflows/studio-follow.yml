@@ -5,13 +5,7 @@ name: Studio follow
 # sums, and used only by this test; SnapEye ships neither. Test audio comes from espeak-ng (GPL-3.0)
 # running as a separate program on the runner.
 on:
-  pull_request:
-    paths:
-      - "crates/studio-follow/**"
-      - "scripts/ci/follow-clips.sh"
-      - ".github/workflows/studio-follow.yml"
-  push:
-    branches: [studio-follow-ci]
+  # Run in waves (design/CI-WAVES.md): dispatched by scripts/ci/wave.sh.
   workflow_dispatch:
 
 permissions:

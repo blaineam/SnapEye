@@ -8,7 +8,7 @@ REF="${2:-main}"
 STATE="${TMPDIR:-/tmp}/snapeye-wave.json"
 # Workflows that make up a wave (release and security workflows are not part of it).
 WORKFLOWS=(ci.yml windows-displays.yml windows-game-capture.yml linux.yml linux-packages.yml
-  studio-audio.yml studio-speech.yml studio-clean.yml studio-video.yml studio-camera.yml studio-propresenter.yml vcam.yml studio-slides.yml
+  studio-audio.yml studio-speech.yml studio-clean.yml studio-video.yml studio-camera.yml studio-propresenter.yml vcam.yml studio-slides.yml studio-follow.yml
   android.yml apple.yml macos.yml)
 case "${1:-}" in
   start)
