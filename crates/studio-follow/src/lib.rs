@@ -7,6 +7,7 @@ pub mod embed;
 pub mod follower;
 pub mod lead;
 pub mod model;
+pub mod partial;
 pub mod replay;
 pub mod scripture;
 pub mod sim;
