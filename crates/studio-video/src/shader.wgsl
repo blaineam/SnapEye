@@ -21,6 +21,8 @@ struct Draw {
     holdout: vec4<f32>,  // chroma: x0, y0, x1, y1 in picture uv; inside is kept whole
     texel: vec4<f32>,    // 1/width, 1/height of the source picture, _, _
     key3: vec4<f32>,     // chroma: light wrap amount, wrap radius px, _, _
+    style: vec4<f32>,    // tile: corner radius px, border px, shadow blur px, _
+    border_col: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> d: Draw;
@@ -79,6 +81,16 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     var uv = local / d.size + vec2<f32>(0.5, 0.5);
     if (uv.x < 0.0 || uv.x >= 1.0 || uv.y < 0.0 || uv.y >= 1.0) {
         discard;
+    }
+    // Rounded rectangle distance (pixels, negative inside) for tile styling and shadows.
+    var half = d.size * 0.5;
+    if (d.kind == 2u) { half = half - vec2<f32>(d.style.z, d.style.z); }
+    let rr = min(d.style.x, min(half.x, half.y));
+    let qq = abs(local) - half + vec2<f32>(rr, rr);
+    let sd = length(max(qq, vec2<f32>(0.0, 0.0))) + min(max(qq.x, qq.y), 0.0) - rr;
+    if (d.kind == 2u) {
+        let s = 0.5 * pow(1.0 - clamp(sd / max(d.style.z, 1.0), 0.0, 1.0), 2.0);
+        return vec4<f32>(0.0, 0.0, 0.0, s * d.opacity);
     }
     var rgba = d.color;
     var cuv = vec2<f32>(0.0, 0.0);
@@ -160,5 +172,13 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         }
         a = a * cov;
     }
-    return vec4<f32>(rgba.rgb, a);
+    var outc = rgba.rgb;
+    if (d.style.x > 0.0 || d.style.y > 0.0) {
+        a = a * clamp(0.5 - sd, 0.0, 1.0);
+        if (d.style.y > 0.0) {
+            let bm = clamp(sd + d.style.y + 0.5, 0.0, 1.0) * d.border_col.a;
+            outc = mix(outc, d.border_col.rgb, bm);
+        }
+    }
+    return vec4<f32>(outc, a);
 }

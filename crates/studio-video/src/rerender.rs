@@ -75,11 +75,11 @@ pub fn render_with_stinger(
     sink: &mut dyn FrameSink,
 ) -> Result<RenderSummary, RecordError> {
     render_full(
-        project, edit, readers, program, stinger, None, fps, length_us, sink,
+        project, edit, readers, program, stinger, None, None, fps, length_us, sink,
     )
 }
 
-/// The full re-render: stinger animation and the titles that were on air.
+/// The full re-render: stinger animation, the titles that were on air and the layout log.
 #[allow(clippy::too_many_arguments)]
 pub fn render_full(
     project: &Project,
@@ -88,6 +88,7 @@ pub fn render_full(
     program: &mut Program,
     stinger: Option<&crate::stinger::Stinger>,
     titles: Option<&crate::record::TitleTrack>,
+    layout: Option<&crate::layout::LayoutTimeline>,
     fps: Fps,
     length_us: Micros,
     sink: &mut dyn FrameSink,
@@ -107,6 +108,7 @@ pub fn render_full(
         if let Some(track) = titles {
             plan.titles = track.at(t, fps.time_of(1).max(1));
         }
+        program.set_layout(layout.and_then(|l| l.frame_at(t)));
         let st = plan
             .transition
             .as_ref()

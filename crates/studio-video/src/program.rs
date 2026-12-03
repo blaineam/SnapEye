@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use studio_core::edit::EditList;
 use studio_core::project::Project;
+use studio_core::scene::Scene;
 use studio_core::studio::Studio;
 use studio_core::time::Micros;
 use studio_core::title::TitleLook;
@@ -109,6 +110,9 @@ pub struct Program {
     captions: Option<CaptionLayer>,
     stage: ColorStage,
     grades: HashMap<String, PreparedGrade>,
+    layout_keys: HashMap<String, crate::compositor::ChromaKey>,
+    label_cache: HashMap<(String, u32), Frame>,
+    layout: Option<crate::layout::LayoutFrame>,
 }
 
 impl Program {
@@ -126,6 +130,9 @@ impl Program {
             captions: None,
             stage,
             grades: HashMap::new(),
+            layout_keys: HashMap::new(),
+            label_cache: HashMap::new(),
+            layout: None,
         }
     }
 
@@ -149,6 +156,63 @@ impl Program {
 
     pub fn captions_mut(&mut self) -> Option<&mut CaptionLayer> {
         self.captions.as_mut()
+    }
+
+    /// Put a layout on air (drawn instead of the plan's scene) or take it off. Set before each
+    /// [`Program::render`]; the live engine and the re-render both do, from the same timeline.
+    pub fn set_layout(&mut self, frame: Option<crate::layout::LayoutFrame>) {
+        self.layout = frame;
+    }
+
+    /// Key a source wherever it appears as a tile (a keyed presenter over content).
+    pub fn set_layout_key(&mut self, source: &str, key: Option<crate::compositor::ChromaKey>) {
+        match key {
+            Some(k) => self.layout_keys.insert(source.into(), k),
+            None => self.layout_keys.remove(source),
+        };
+    }
+
+    /// The scene and the tile effects for a layout frame.
+    fn layout_scene(&mut self, f: &crate::layout::LayoutFrame, fx: &SceneFx) -> (Scene, SceneFx) {
+        const ID: &str = "layout";
+        let scene = f.to_scene(ID);
+        let mut out = fx.clone();
+        let h = self.comp.height as f32;
+        for (i, t) in f.tiles.iter().enumerate() {
+            let sp = t.speaking.clamp(0.0, 1.0);
+            let mix =
+                |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * sp).round() as u8;
+            let (b, hl) = (t.style.border_rgba, t.style.highlight_rgba);
+            let border_px = t.style.border * h + sp * 0.004 * h;
+            let label = t.label.as_ref().map(|name| {
+                let key = (name.clone(), self.comp.height);
+                self.label_cache
+                    .entry(key)
+                    .or_insert_with(|| name_plate(name, self.comp.height))
+                    .clone()
+            });
+            if t.style.radius > 0.0 || border_px > 0.0 || t.style.shadow || label.is_some() {
+                out.tiles.insert(
+                    (ID.into(), i),
+                    crate::compositor::TileFx {
+                        radius_px: t.style.radius * h,
+                        border_px,
+                        border_rgba: [
+                            mix(b[0], hl[0]),
+                            mix(b[1], hl[1]),
+                            mix(b[2], hl[2]),
+                            mix(b[3], hl[3]),
+                        ],
+                        shadow: t.style.shadow,
+                        label,
+                    },
+                );
+            }
+            if let Some(k) = self.layout_keys.get(&t.source) {
+                out.by_scene.insert((ID.into(), i), *k);
+            }
+        }
+        (scene, out)
     }
 
     pub fn compositor(&self) -> &Compositor {
@@ -257,25 +321,31 @@ impl Program {
         stinger: Option<&Frame>,
         pts: Micros,
     ) -> Frame {
+        let layout = self.layout.clone();
+        let layout_scene = layout.as_ref().map(|f| self.layout_scene(f, fx));
         let slots = &self.slots;
         let images = |id: &str| slots.get(id).map(Slot::shown);
         let scene = |id: &Option<String>| id.as_deref().and_then(|i| project.scene(i));
-        match (
-            &plan.transition,
-            scene(&plan.outgoing),
-            scene(&plan.incoming),
-        ) {
-            (Some(tf), Some(from), Some(to)) => {
-                self.comp.render_scene(from, &images, fx, &self.a);
-                self.comp.render_scene(to, &images, fx, &self.b);
-                let st = stinger.map(|f| self.comp.upload(f));
-                self.comp
-                    .render_transition(&self.a, &self.b, tf, st.as_ref(), &self.out);
+        if let Some((sc, lfx)) = &layout_scene {
+            self.comp.render_scene(sc, &images, lfx, &self.out);
+        } else {
+            match (
+                &plan.transition,
+                scene(&plan.outgoing),
+                scene(&plan.incoming),
+            ) {
+                (Some(tf), Some(from), Some(to)) => {
+                    self.comp.render_scene(from, &images, fx, &self.a);
+                    self.comp.render_scene(to, &images, fx, &self.b);
+                    let st = stinger.map(|f| self.comp.upload(f));
+                    self.comp
+                        .render_transition(&self.a, &self.b, tf, st.as_ref(), &self.out);
+                }
+                (_, _, Some(to)) => {
+                    self.comp.render_scene(to, &images, fx, &self.out);
+                }
+                _ => self.comp.clear(&self.out),
             }
-            (_, _, Some(to)) => {
-                self.comp.render_scene(to, &images, fx, &self.out);
-            }
-            _ => self.comp.clear(&self.out),
         }
         for (html, look) in &plan.titles {
             let (w, h) = (self.comp.width, self.comp.height);
@@ -298,4 +368,16 @@ impl Program {
         }
         self.comp.read(&self.out, pts)
     }
+}
+
+/// The name plate on a tile: white text on a translucent dark bar, sized to the canvas height.
+fn name_plate(name: &str, canvas_h: u32) -> Frame {
+    use crate::titleraster::blit_text;
+    let scale = ((canvas_h as f32 * 0.03) / 8.0).round().max(1.0) as u32;
+    let pad = scale * 2;
+    let chars = name.chars().count().max(1) as u32;
+    let (w, h) = (chars * 8 * scale + 2 * pad, 8 * scale + 2 * pad);
+    let mut f = Frame::solid(w, h, [0, 0, 0, 170], 0);
+    blit_text(&mut f, name, pad, pad, scale, [255, 255, 255, 255]);
+    f
 }

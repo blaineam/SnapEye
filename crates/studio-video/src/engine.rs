@@ -47,6 +47,7 @@ pub struct Engine {
     last: BTreeMap<String, Frame>,
     stream_captions: Option<crate::caption::CaptionLayer>,
     grades: BTreeMap<String, studio_color::Grade>,
+    layout: crate::layout::LayoutTimeline,
     stinger: Option<crate::stinger::Stinger>,
     sanctuary_scene: Option<String>,
 }
@@ -67,6 +68,7 @@ impl Engine {
             last: BTreeMap::new(),
             stream_captions: None,
             grades: BTreeMap::new(),
+            layout: crate::layout::LayoutTimeline::new(f32::from(1u8) * 16.0 / 9.0),
             stinger: None,
             sanctuary_scene: None,
         }
@@ -102,6 +104,36 @@ impl Engine {
         if let Some(l) = self.program.captions_mut() {
             l.push(cue);
         }
+    }
+
+    /// Put a layout on air now, animated as the spec says. The change is logged for the re-render.
+    pub fn set_layout(&mut self, now: Micros, spec: crate::layout::LayoutSpec) {
+        self.sync_layout_aspect();
+        self.layout.set(now, spec);
+    }
+
+    /// Take the layout off air (back to the program scene).
+    pub fn clear_layout(&mut self, now: Micros) {
+        self.layout.off(now);
+    }
+
+    /// Who is speaking, 0..1 per source, for the tile highlight (logged when it changes).
+    pub fn set_speaking(&mut self, now: Micros, levels: BTreeMap<String, f32>) {
+        self.layout.speaking(now, levels);
+    }
+
+    /// Key a source wherever it appears as a layout tile.
+    pub fn set_layout_key(&mut self, source: &str, key: Option<crate::compositor::ChromaKey>) {
+        self.program.set_layout_key(source, key);
+    }
+
+    pub fn layout_timeline(&self) -> &crate::layout::LayoutTimeline {
+        &self.layout
+    }
+
+    fn sync_layout_aspect(&mut self) {
+        let c = &self.studio.project().canvas;
+        self.layout.canvas_aspect = c.width as f32 / c.height.max(1) as f32;
     }
 
     /// Set (or clear) the colour grade of a source. It is applied before keying and compositing
@@ -244,7 +276,7 @@ impl Engine {
             .take()
             .ok_or_else(|| EngineError::Studio("not recording".into()))?;
         let captions = self.program.captions_mut().map(|c| c.clone());
-        Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades)?)
+        Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades, &self.layout)?)
     }
 
     pub fn edit_list(&self) -> Option<&EditList> {
@@ -286,6 +318,7 @@ impl Engine {
             }
         }
         let plan = Plan::from_studio(&mut self.studio, now);
+        self.program.set_layout(self.layout.frame_at(now));
         if let Some(iso) = &mut self.iso {
             iso.title_frame(now, &plan.titles);
         }

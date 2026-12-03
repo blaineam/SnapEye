@@ -92,6 +92,19 @@ pub struct SceneFx {
     pub chroma: HashMap<usize, ChromaKey>,
     /// Keys for one layer of one scene (by scene id and layer index); these win.
     pub by_scene: HashMap<(String, usize), ChromaKey>,
+    /// Tile styling for one layer of one scene (rounded corners, border, shadow, name label).
+    pub tiles: HashMap<(String, usize), TileFx>,
+}
+
+/// How a tile is dressed, in canvas pixels and colours.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TileFx {
+    pub radius_px: f32,
+    pub border_px: f32,
+    pub border_rgba: [u8; 4],
+    pub shadow: bool,
+    /// The name plate for the tile (drawn inside its bottom left corner).
+    pub label: Option<Frame>,
 }
 
 impl SceneFx {
@@ -122,6 +135,8 @@ struct Draw {
     holdout: [f32; 4],
     texel: [f32; 4],
     key3: [f32; 4],
+    style: [f32; 4],
+    border_col: [f32; 4],
 }
 
 /// Where and how a texture is placed on the canvas, in canvas pixels.
@@ -133,6 +148,10 @@ struct Place {
     crop: [f32; 4],
     mirror: bool,
     opacity: f32,
+    /// radius px, border px, shadow blur px, _ (tile style)
+    style: [f32; 4],
+    border: [f32; 4],
+    shadow: bool,
 }
 
 enum Keying {
@@ -458,8 +477,16 @@ impl Compositor {
             wipe,
             opacity: p.opacity,
             mirror: if p.mirror { 1.0 } else { 0.0 },
-            kind: if image.is_some() { 0 } else { 1 },
+            kind: if p.shadow {
+                2
+            } else if image.is_some() {
+                0
+            } else {
+                1
+            },
             keymode,
+            style: p.style,
+            border_col: p.border,
             key2: chroma.map_or([0.0; 4], |k| {
                 [
                     k.despill,
@@ -560,6 +587,9 @@ impl Compositor {
             crop: [c.left, c.top, c.right, c.bottom],
             mirror: l.transform.mirror,
             opacity: l.opacity,
+            style: [0.0; 4],
+            border: [0.0; 4],
+            shadow: false,
         }
     }
 
@@ -591,15 +621,48 @@ impl Compositor {
             } else {
                 Keying::None
             };
-            self.draw_bg(
-                pass,
-                Some(img),
-                self.layer_place(l),
-                keying,
-                [0.0; 4],
-                [0.0; 4],
-                bg,
-            );
+            let mut place = self.layer_place(l);
+            if let Some(t) = fx.tiles.get(&(scene.id.clone(), i)) {
+                if t.shadow {
+                    let blur = (self.height as f32 * 0.03).max(4.0);
+                    let mut sh = place;
+                    sh.size = [place.size[0] + 2.0 * blur, place.size[1] + 2.0 * blur];
+                    sh.center = [place.center[0], place.center[1] + blur * 0.4];
+                    sh.style = [t.radius_px, 0.0, blur, 0.0];
+                    sh.shadow = true;
+                    sh.opacity = l.opacity;
+                    self.draw(pass, None, sh, Keying::None, [0.0; 4], [0.0; 4]);
+                }
+                place.style = [t.radius_px, t.border_px, 0.0, 0.0];
+                place.border = t.border_rgba.map(|c| f32::from(c) / 255.0);
+            }
+            self.draw_bg(pass, Some(img), place, keying, [0.0; 4], [0.0; 4], bg);
+            if let Some(label) = fx
+                .tiles
+                .get(&(scene.id.clone(), i))
+                .and_then(|t| t.label.as_ref())
+            {
+                let lw = label.width as f32;
+                let lh = label.height as f32;
+                let pad = (self.height as f32 * 0.012).max(2.0);
+                let (left, bottom) = (
+                    place.center[0] - place.size[0] / 2.0 + pad,
+                    place.center[1] + place.size[1] / 2.0 - pad,
+                );
+                let tex = self.upload(label);
+                let lp = Place {
+                    center: [left + lw / 2.0, bottom - lh / 2.0],
+                    size: [lw, lh],
+                    rotation_deg: 0.0,
+                    crop: [0.0; 4],
+                    mirror: false,
+                    opacity: l.opacity,
+                    style: [0.0; 4],
+                    border: [0.0; 4],
+                    shadow: false,
+                };
+                self.draw(pass, Some(&tex), lp, Keying::None, [0.0; 4], [0.0; 4]);
+            }
         }
     }
 
@@ -698,6 +761,9 @@ impl Compositor {
             crop: [0.0; 4],
             mirror: false,
             opacity: alpha,
+            style: [0.0; 4],
+            border: [0.0; 4],
+            shadow: false,
         }
     }
 
@@ -818,6 +884,9 @@ impl Compositor {
                     crop: [0.0; 4],
                     mirror: false,
                     opacity: alpha,
+                    style: [0.0; 4],
+                    border: [0.0; 4],
+                    shadow: false,
                 },
                 Keying::None,
                 [0.0; 4],
