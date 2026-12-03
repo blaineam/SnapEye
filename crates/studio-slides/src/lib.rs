@@ -10,6 +10,7 @@ pub mod detect;
 pub mod frame;
 pub mod import;
 pub mod model;
+pub mod motion;
 pub mod output;
 pub mod project;
 pub mod render;

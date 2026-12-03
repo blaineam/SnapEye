@@ -415,6 +415,9 @@ pub struct Slide {
     /// Render-time only: how each element is drawn right now (set by the show for animated slides).
     #[serde(skip)]
     pub view: Vec<crate::anim::ElementView>,
+    /// Render-time only: the current picture of a motion background (set by the show).
+    #[serde(skip)]
+    pub backdrop: Option<std::sync::Arc<crate::frame::Frame>>,
 }
 
 impl Slide {

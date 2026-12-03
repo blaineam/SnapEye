@@ -13,7 +13,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 fontdue = { version = "0.9", default-features = false }
 base64 = "0.22"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
 roxmltree = "0.20"
 # PPTX is a zip of XML; pure-Rust deflate keeps this crate buildable for wasm32.
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }

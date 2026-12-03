@@ -128,6 +128,9 @@ pub fn effective_slide(s: &Snapshot) -> Slide {
             color: Color::BLACK,
         };
     }
+    if s.layers.media {
+        slide.backdrop = s.backdrop.clone();
+    }
     let views = if slide.builds.is_empty() {
         Vec::new()
     } else {
@@ -433,6 +436,13 @@ pub trait PresentationOutput: Send {
     fn identify(&mut self, _on: bool) -> Result<(), OutputError> {
         Ok(())
     }
+    /// Does this output use the picture of the slide that comes next, to be ready for it (a TV that
+    /// can load ahead)? Rendering it costs a frame per slide change, so it is asked first.
+    fn wants_prefetch(&self) -> bool {
+        false
+    }
+    /// The picture the next slide will have on this output.
+    fn prefetch(&mut self, _next: &Frame) {}
 }
 
 /// Pictures kept in memory: tests and thumbnails.
@@ -482,6 +492,8 @@ struct Slot {
     last_tick: i64,
     /// Errors do not stop the show: the output is marked and retried on the next change.
     error: Option<String>,
+    /// The slide index whose successor was last offered to the output.
+    prefetched_for: Option<usize>,
 }
 
 #[derive(Default)]
@@ -506,6 +518,7 @@ impl OutputHub {
             last_seq: None,
             last_tick: -1,
             error: None,
+            prefetched_for: None,
         });
     }
 
@@ -569,6 +582,19 @@ impl OutputHub {
                     updated += 1;
                 }
                 Err(e) => s.error = Some(e.to_string()),
+            }
+            // an output that can load ahead gets the next slide's picture once per slide
+            if s.error.is_none() && s.out.wants_prefetch() && s.prefetched_for != Some(snap.index) {
+                s.prefetched_for = Some(snap.index);
+                if let Some(next) = &snap.next {
+                    let mut ahead = snap.clone();
+                    ahead.current = Some(next.clone());
+                    ahead.build_step = 0;
+                    ahead.build_ms = 0;
+                    ahead.backdrop = None;
+                    let f = render_feed(&s.feed, &ahead, size.0, size.1, clock_ms_of_day);
+                    s.out.prefetch(&f);
+                }
             }
         }
         updated

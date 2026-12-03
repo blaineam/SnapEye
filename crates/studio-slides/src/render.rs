@@ -884,8 +884,43 @@ pub fn render_slide(slide: &Slide, width: u32, height: u32) -> (Frame, RenderRep
     let mut frame = Frame::solid(width, height, Color::BLACK);
     let mut report = RenderReport::default();
     draw_background(&mut frame, &slide.background);
+    if let (Background::Motion { .. }, Some(b)) = (&slide.background, &slide.backdrop) {
+        draw_backdrop(&mut frame, b);
+    }
     draw_elements(&mut frame, slide, &mut report);
     (frame, report)
+}
+
+/// A motion background's current picture, scaled to cover the slide.
+fn draw_backdrop(frame: &mut Frame, b: &Frame) {
+    let Some(src) = image::RgbaImage::from_raw(b.width, b.height, b.rgba.clone()) else {
+        return;
+    };
+    let (fw, fh) = (frame.width as f32, frame.height as f32);
+    let k = (fw / b.width as f32).max(fh / b.height as f32);
+    let (dw, dh) = (
+        (b.width as f32 * k).round().max(1.0) as u32,
+        (b.height as f32 * k).round().max(1.0) as u32,
+    );
+    let scaled = if (dw, dh) == (b.width, b.height) {
+        src
+    } else {
+        image::imageops::resize(&src, dw, dh, image::imageops::FilterType::Triangle)
+    };
+    let (ox, oy) = (
+        (dw as i32 - frame.width as i32) / 2,
+        (dh as i32 - frame.height as i32) / 2,
+    );
+    for y in 0..frame.height {
+        for x in 0..frame.width {
+            let (sx, sy) = (x as i32 + ox, y as i32 + oy);
+            if sx < 0 || sy < 0 || sx >= dw as i32 || sy >= dh as i32 {
+                continue;
+            }
+            let p = scaled.get_pixel(sx as u32, sy as u32).0;
+            frame.blend(x as i32, y as i32, Color(p[0], p[1], p[2], p[3]), 1.0);
+        }
+    }
 }
 
 /// Render only the slide's elements on a transparent canvas: the layer composited over camera,

@@ -3,13 +3,16 @@
 //! first, over TLS to port 8009. A slide is sent by pointing the receiver at a picture URL served by
 //! our own [`crate::browser::BrowserServer`] (`LOAD` with `image/png`).
 //!
-//! Honest limits: a Cast receiver presents a per-device certificate signed by a Google CA that is not
-//! in the operating system's trust store, and proves itself with a `deviceauth` challenge. We accept
-//! the certificate without checking it and do not verify the device authentication. On a hostile
-//! network someone could pose as the TV and see the slides; nothing secret is sent besides the
-//! picture URL (which carries the pairing token of the picture server). Each slide change is a new
-//! `LOAD`, so the TV updates in roughly half a second to a second, not instantly; a faster
-//! low-latency stream is not built.
+//! Device authentication: [`crate::cast_auth`] challenges the TV and checks its answer against this
+//! connection's certificate; Google's Cast root certificates are supplied by the host, so without them
+//! the result is "signature only". Plain `connect_tls` still accepts the certificate unchecked.
+//!
+//! Latency: each slide change is a `LOAD`, so the TV updates in roughly half a second to a second. With
+//! [`CastOutput::start_preloading`] the next slide is queued ahead (`QUEUE_INSERT`: the TV downloads it
+//! without showing it) and the change is one `QUEUE_UPDATE` jump; a TV that refuses queue messages is
+//! detected and driven with plain loads. This is not video streaming: there is no Cast mirroring sender,
+//! so animations and motion backgrounds on a Chromecast are limited to slide-by-slide pictures. How fast
+//! a particular TV jumps is a manual check.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
@@ -45,7 +48,7 @@ pub struct CastMessage {
     pub payload: Payload,
 }
 
-fn put_varint(out: &mut Vec<u8>, mut v: u64) {
+pub(crate) fn put_varint(out: &mut Vec<u8>, mut v: u64) {
     loop {
         let b = (v & 0x7F) as u8;
         v >>= 7;
@@ -57,7 +60,7 @@ fn put_varint(out: &mut Vec<u8>, mut v: u64) {
     }
 }
 
-fn put_bytes(out: &mut Vec<u8>, field: u32, data: &[u8]) {
+pub(crate) fn put_bytes(out: &mut Vec<u8>, field: u32, data: &[u8]) {
     put_varint(out, ((field << 3) | 2) as u64);
     put_varint(out, data.len() as u64);
     out.extend_from_slice(data);
@@ -206,9 +209,37 @@ pub struct CastSession<S: Read + Write> {
     request_id: u32,
     pub transport_id: String,
     pub session_id: String,
+    media_session_id: Option<u64>,
 }
 
 impl<S: Read + Write> CastSession<S> {
+    pub(crate) fn stream_mut(&mut self) -> &mut S {
+        &mut self.stream
+    }
+
+    /// The underlying stream (to read the TLS peer certificate from).
+    pub fn stream_ref(&self) -> &S {
+        &self.stream
+    }
+
+    /// A session on a connected stream without launching the receiver app: for the device-authentication
+    /// check, which happens on the platform connection before anything else.
+    pub fn open_raw(stream: S) -> Self {
+        CastSession {
+            stream,
+            request_id: 0,
+            transport_id: String::new(),
+            session_id: String::new(),
+            media_session_id: None,
+        }
+    }
+
+    /// Open the platform connection (`CONNECT` to the platform receiver); the first write also
+    /// completes a TLS handshake.
+    pub fn touch(&mut self) -> Result<(), CastError> {
+        self.send(PLATFORM_RECEIVER, NS_CONNECTION, json!({"type": "CONNECT"}))
+    }
+
     fn send(&mut self, dest: &str, ns: &str, v: Value) -> Result<(), CastError> {
         write_message(
             &mut self.stream,
@@ -269,13 +300,15 @@ impl<S: Read + Write> CastSession<S> {
 
     /// Connect to the platform, launch the Default Media Receiver and connect to its transport.
     pub fn open(stream: S) -> Result<Self, CastError> {
-        let mut s = CastSession {
-            stream,
-            request_id: 0,
-            transport_id: String::new(),
-            session_id: String::new(),
-        };
-        s.send(PLATFORM_RECEIVER, NS_CONNECTION, json!({"type": "CONNECT"}))?;
+        let mut s = CastSession::open_raw(stream);
+        s.touch()?;
+        s.launch()?;
+        Ok(s)
+    }
+
+    /// Launch the Default Media Receiver on an already connected platform session.
+    pub(crate) fn launch(&mut self) -> Result<(), CastError> {
+        let s = self;
         let id = s.next_id();
         s.send(
             PLATFORM_RECEIVER,
@@ -298,7 +331,7 @@ impl<S: Read + Write> CastSession<S> {
         s.session_id = status["sessionId"].as_str().unwrap_or("").to_owned();
         let t = s.transport_id.clone();
         s.send(&t, NS_CONNECTION, json!({"type": "CONNECT"}))?;
-        Ok(s)
+        Ok(())
     }
 
     /// Show a picture the receiver fetches from `url`.
@@ -312,6 +345,98 @@ impl<S: Read + Write> CastSession<S> {
                 "type": "LOAD", "requestId": id, "sessionId": self.session_id, "autoplay": true, "currentTime": 0,
                 "media": {"contentId": url, "streamType": "NONE", "contentType": content_type}
             }),
+        )?;
+        self.wait_for(NS_MEDIA, "MEDIA_STATUS", None)?;
+        Ok(())
+    }
+
+    fn media_session_id(v: &Value) -> Option<u64> {
+        v["status"].get(0)?["mediaSessionId"].as_u64()
+    }
+
+    fn queue_item_ids(&mut self) -> Result<Vec<u64>, CastError> {
+        let id = self.next_id();
+        let t = self.transport_id.clone();
+        self.send(
+            &t,
+            NS_MEDIA,
+            json!({"type": "QUEUE_GET_ITEM_IDS", "requestId": id, "mediaSessionId": self.media_session_id.unwrap_or(0)}),
+        )?;
+        let v = self.wait_for(NS_MEDIA, "QUEUE_ITEM_IDS", Some(id))?;
+        Ok(v["itemIds"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_u64()).collect())
+            .unwrap_or_default())
+    }
+
+    fn queue_item(url: &str, content_type: &str) -> Value {
+        json!({"media": {"contentId": url, "streamType": "NONE", "contentType": content_type},
+               "autoplay": true, "preloadTime": 0})
+    }
+
+    /// Start a queue with one picture, shown now. Returns its item id. The queue lets the next slide
+    /// be loaded ahead and shown by a jump (see [`CastSession::queue_insert`], [`CastSession::queue_jump`]).
+    pub fn queue_load(&mut self, url: &str, content_type: &str) -> Result<u64, CastError> {
+        let id = self.next_id();
+        let t = self.transport_id.clone();
+        self.send(
+            &t,
+            NS_MEDIA,
+            json!({"type": "QUEUE_LOAD", "requestId": id, "sessionId": self.session_id,
+                   "items": [Self::queue_item(url, content_type)], "startIndex": 0, "repeatMode": "REPEAT_OFF"}),
+        )?;
+        let st = self.wait_for(NS_MEDIA, "MEDIA_STATUS", None)?;
+        self.media_session_id = Self::media_session_id(&st);
+        self.queue_item_ids()?
+            .last()
+            .copied()
+            .ok_or_else(|| CastError::Protocol("the TV listed no queue items".into()))
+    }
+
+    /// Add a picture at the end of the queue so the TV fetches it now, without showing it.
+    pub fn queue_insert(&mut self, url: &str, content_type: &str) -> Result<u64, CastError> {
+        let id = self.next_id();
+        let t = self.transport_id.clone();
+        self.send(
+            &t,
+            NS_MEDIA,
+            json!({"type": "QUEUE_INSERT", "requestId": id, "sessionId": self.session_id,
+                   "mediaSessionId": self.media_session_id.unwrap_or(0),
+                   "items": [Self::queue_item(url, content_type)]}),
+        )?;
+        self.wait_for(NS_MEDIA, "MEDIA_STATUS", None)?;
+        self.queue_item_ids()?
+            .last()
+            .copied()
+            .ok_or_else(|| CastError::Protocol("the TV listed no queue items".into()))
+    }
+
+    /// Show a queued picture now.
+    pub fn queue_jump(&mut self, item_id: u64) -> Result<(), CastError> {
+        let id = self.next_id();
+        let t = self.transport_id.clone();
+        self.send(
+            &t,
+            NS_MEDIA,
+            json!({"type": "QUEUE_UPDATE", "requestId": id, "sessionId": self.session_id,
+                   "mediaSessionId": self.media_session_id.unwrap_or(0), "currentItemId": item_id}),
+        )?;
+        self.wait_for(NS_MEDIA, "MEDIA_STATUS", None)?;
+        Ok(())
+    }
+
+    /// Drop pictures already shown so the queue stays short.
+    pub fn queue_remove(&mut self, item_ids: &[u64]) -> Result<(), CastError> {
+        if item_ids.is_empty() {
+            return Ok(());
+        }
+        let id = self.next_id();
+        let t = self.transport_id.clone();
+        self.send(
+            &t,
+            NS_MEDIA,
+            json!({"type": "QUEUE_REMOVE", "requestId": id, "sessionId": self.session_id,
+                   "mediaSessionId": self.media_session_id.unwrap_or(0), "itemIds": item_ids}),
         )?;
         self.wait_for(NS_MEDIA, "MEDIA_STATUS", None)?;
         Ok(())
@@ -397,8 +522,13 @@ pub struct CastDevice {
 /// A Cast output: publishes each slide as a picture through the picture server and tells the TV to
 /// load the new URL. A worker thread owns the TV connection and always loads the newest slide, so a
 /// slow TV skips ahead instead of falling behind.
+///
+/// With [`CastOutput::start_preloading`] the TV is also given the *next* slide's picture ahead of time
+/// (a queue item it fetches but does not show), and the change is one jump message. A TV that refuses
+/// queue messages is detected on the first refusal and driven with plain loads from then on.
 pub struct CastOutput<S: Read + Write + Send + 'static> {
     pic: BrowserOutput,
+    next: Option<(BrowserOutput, String)>,
     shared: Arc<(Mutex<Pending>, Condvar)>,
     label: String,
     frame_base: String,
@@ -407,10 +537,151 @@ pub struct CastOutput<S: Read + Write + Send + 'static> {
 
 #[derive(Default)]
 struct Pending {
-    url: Option<String>,
+    /// (url, picture hash) to show now
+    show: Option<(String, u64)>,
+    /// (url, picture hash) of the next slide, to load ahead
+    prefetch: Option<(String, u64)>,
     stop: bool,
     last_error: Option<String>,
     loaded: u64,
+    jumped: u64,
+    queue_refused: bool,
+}
+
+fn picture_hash(f: &Frame) -> u64 {
+    f.rgba.iter().fold(
+        0xcbf29ce484222325u64 ^ ((f.width as u64) << 32 | f.height as u64),
+        |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3),
+    )
+}
+
+/// What the worker knows about the TV's queue.
+#[derive(Default)]
+struct QueueState {
+    /// the item on screen
+    shown: Option<u64>,
+    /// the loaded-ahead item: (picture hash, item id)
+    staged: Option<(u64, u64)>,
+    refused: bool,
+}
+
+fn worker<S: Read + Write + Send + 'static>(
+    mut session: CastSession<S>,
+    sh: Arc<(Mutex<Pending>, Condvar)>,
+    preload: bool,
+) {
+    let mut q = QueueState {
+        refused: !preload,
+        ..Default::default()
+    };
+    loop {
+        enum Job {
+            Show(String, u64),
+            Prefetch(String, u64),
+        }
+        let job = {
+            let (m, cv) = &*sh;
+            let mut p = m.lock().expect("pending");
+            while p.show.is_none() && p.prefetch.is_none() && !p.stop {
+                let (g, t) = cv.wait_timeout(p, Duration::from_secs(5)).expect("pending");
+                p = g;
+                if t.timed_out() && p.show.is_none() && p.prefetch.is_none() {
+                    if let Err(e) = session.heartbeat() {
+                        p.last_error = Some(e.to_string());
+                        return;
+                    }
+                }
+            }
+            if p.stop {
+                break;
+            }
+            // showing the newest slide comes before loading ahead
+            if let Some((u, h)) = p.show.take() {
+                Job::Show(u, h)
+            } else {
+                let (u, h) = p.prefetch.take().expect("a job");
+                Job::Prefetch(u, h)
+            }
+        };
+        let result: Result<bool, CastError> = match job {
+            Job::Show(url, hash) => show(&mut session, &mut q, &url, hash).map(|jumped| {
+                let (m, _) = &*sh;
+                let mut p = m.lock().expect("pending");
+                p.loaded += 1;
+                if jumped {
+                    p.jumped += 1;
+                }
+                p.queue_refused = q.refused && preload;
+                true
+            }),
+            Job::Prefetch(url, hash) => {
+                if q.refused || q.shown.is_none() {
+                    Ok(false)
+                } else {
+                    match session.queue_insert(&url, "image/png") {
+                        Ok(id) => {
+                            // anything staged before is stale
+                            let old = q.staged.replace((hash, id)).map(|x| x.1);
+                            if let Some(old) = old {
+                                let _ = session.queue_remove(&[old]);
+                            }
+                            Ok(true)
+                        }
+                        Err(CastError::Refused(_)) => {
+                            q.refused = true;
+                            sh.0.lock().expect("pending").queue_refused = true;
+                            Ok(false)
+                        }
+                        Err(e) => Err(e),
+                    }
+                }
+            }
+        };
+        if let Err(e) = result {
+            sh.0.lock().expect("pending").last_error = Some(e.to_string());
+            return;
+        }
+    }
+    session.close();
+}
+
+/// Put a picture on the TV: jump to it if it is already staged, else load it. Returns whether it was a jump.
+fn show<S: Read + Write>(
+    session: &mut CastSession<S>,
+    q: &mut QueueState,
+    url: &str,
+    hash: u64,
+) -> Result<bool, CastError> {
+    if !q.refused {
+        if let Some((h, id)) = q.staged {
+            if h == hash {
+                match session.queue_jump(id) {
+                    Ok(()) => {
+                        if let Some(old) = q.shown.replace(id) {
+                            let _ = session.queue_remove(&[old]);
+                        }
+                        q.staged = None;
+                        return Ok(true);
+                    }
+                    Err(CastError::Refused(_)) => q.refused = true,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        if !q.refused {
+            match session.queue_load(url, "image/png") {
+                Ok(id) => {
+                    q.shown = Some(id);
+                    q.staged = None;
+                    return Ok(false);
+                }
+                Err(CastError::Refused(_)) => q.refused = true,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    session.load_image(url, "image/png")?;
+    Ok(false)
 }
 
 impl<S: Read + Write + Send + 'static> CastOutput<S> {
@@ -421,46 +692,36 @@ impl<S: Read + Write + Send + 'static> CastOutput<S> {
         pic: BrowserOutput,
         frame_url: String,
     ) -> Self {
+        Self::build(label, session, pic, frame_url, None)
+    }
+
+    /// Like [`CastOutput::start`], and also loads the next slide ahead through a second picture view
+    /// (`next_pic`, published at `next_url`), so a slide change is a jump instead of a fetch.
+    pub fn start_preloading(
+        label: &str,
+        session: CastSession<S>,
+        pic: BrowserOutput,
+        frame_url: String,
+        next_pic: BrowserOutput,
+        next_url: String,
+    ) -> Self {
+        Self::build(label, session, pic, frame_url, Some((next_pic, next_url)))
+    }
+
+    fn build(
+        label: &str,
+        session: CastSession<S>,
+        pic: BrowserOutput,
+        frame_url: String,
+        next: Option<(BrowserOutput, String)>,
+    ) -> Self {
         let shared: Arc<(Mutex<Pending>, Condvar)> = Arc::default();
         let sh = shared.clone();
-        std::thread::spawn(move || {
-            let mut session = session;
-            loop {
-                let url = {
-                    let (m, cv) = &*sh;
-                    let mut p = m.lock().expect("pending");
-                    while p.url.is_none() && !p.stop {
-                        let (g, t) = cv.wait_timeout(p, Duration::from_secs(5)).expect("pending");
-                        p = g;
-                        if t.timed_out() && p.url.is_none() {
-                            if let Err(e) = session.heartbeat() {
-                                p.last_error = Some(e.to_string());
-                                return;
-                            }
-                        }
-                    }
-                    if p.stop {
-                        break;
-                    }
-                    p.url.take()
-                };
-                if let Some(url) = url {
-                    let r = session.load_image(&url, "image/png");
-                    let (m, _) = &*sh;
-                    let mut p = m.lock().expect("pending");
-                    match r {
-                        Ok(()) => p.loaded += 1,
-                        Err(e) => {
-                            p.last_error = Some(e.to_string());
-                            return;
-                        }
-                    }
-                }
-            }
-            session.close();
-        });
+        let preload = next.is_some();
+        std::thread::spawn(move || worker(session, sh, preload));
         CastOutput {
             pic,
+            next,
             shared,
             label: label.into(),
             frame_base: frame_url,
@@ -471,6 +732,16 @@ impl<S: Read + Write + Send + 'static> CastOutput<S> {
     /// How many slides the TV confirmed.
     pub fn loaded(&self) -> u64 {
         self.shared.0.lock().expect("pending").loaded
+    }
+
+    /// How many of those were a jump to a slide the TV already had.
+    pub fn jumped(&self) -> u64 {
+        self.shared.0.lock().expect("pending").jumped
+    }
+
+    /// The TV refused queue messages, so slides are sent as plain loads.
+    pub fn queue_refused(&self) -> bool {
+        self.shared.0.lock().expect("pending").queue_refused
     }
 }
 
@@ -496,14 +767,30 @@ impl<S: Read + Write + Send + 'static> PresentationOutput for CastOutput<S> {
     }
     fn present(&mut self, frame: &Frame, seq: u64) -> Result<(), OutputError> {
         self.pic.present(frame, seq)?;
+        let hash = picture_hash(frame);
         let (m, cv) = &*self.shared;
         let mut p = m.lock().expect("pending");
         if let Some(e) = &p.last_error {
             return Err(OutputError::Failed(e.clone()));
         }
-        p.url = Some(frame_url_for(&self.frame_base, seq));
+        p.show = Some((frame_url_for(&self.frame_base, seq), hash));
         drop(p);
         cv.notify_all();
         Ok(())
+    }
+    fn wants_prefetch(&self) -> bool {
+        self.next.is_some()
+    }
+    fn prefetch(&mut self, next: &Frame) {
+        let Some((pic, base)) = &mut self.next else {
+            return;
+        };
+        let hash = picture_hash(next);
+        if pic.present(next, hash).is_err() {
+            return;
+        }
+        let (m, cv) = &*self.shared;
+        m.lock().expect("pending").prefetch = Some((frame_url_for(base, hash), hash));
+        cv.notify_all();
     }
 }

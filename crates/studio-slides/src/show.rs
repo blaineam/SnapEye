@@ -125,6 +125,8 @@ pub struct Snapshot {
     /// Animation clicks played on the current slide, and ms since the latest one started.
     pub build_step: u32,
     pub build_ms: i64,
+    /// The current picture of a motion background, when a player is registered for it.
+    pub backdrop: Option<std::sync::Arc<crate::frame::Frame>>,
 }
 
 #[derive(Debug, Default)]
@@ -147,6 +149,21 @@ pub struct Show {
     /// Animation clicks played on the current slide, and ms since the latest one started.
     build_step: u32,
     build_ms: i64,
+    /// Motion backgrounds by source name, and how long the current slide has been up (for the loop).
+    motion: MotionMap,
+    motion_ms: i64,
+}
+
+/// The registered motion sources (a `dyn` trait object is not `Debug`).
+#[derive(Default, Clone)]
+struct MotionMap(
+    std::collections::HashMap<String, std::sync::Arc<dyn crate::motion::MotionSource>>,
+);
+
+impl std::fmt::Debug for MotionMap {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.0.keys()).finish()
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -306,6 +323,7 @@ impl Show {
         self.pending = None;
         self.build_step = 0;
         self.build_ms = 0;
+        self.motion_ms = 0;
         self.black = false;
         self.layers = None;
         self.auto_ms = self.cues[i]
@@ -352,6 +370,25 @@ impl Show {
         self.stage_idx = Some(i);
         self.pending = Some((i, self.lead_ms));
         self.bump();
+    }
+
+    /// Register the player for a motion background: `source` is the name a slide's
+    /// `Background::Motion { source }` carries.
+    pub fn set_motion(
+        &mut self,
+        source: impl Into<String>,
+        player: std::sync::Arc<dyn crate::motion::MotionSource>,
+    ) {
+        self.motion.0.insert(source.into(), player);
+        self.bump();
+    }
+
+    fn current_motion(&self) -> Option<&std::sync::Arc<dyn crate::motion::MotionSource>> {
+        let cue = self.started.then(|| self.cues.get(self.index)).flatten()?;
+        match &cue.slide.background {
+            Background::Motion { source, .. } => self.motion.0.get(source),
+            _ => None,
+        }
     }
 
     pub fn lead_ms(&self) -> i64 {
@@ -517,6 +554,11 @@ impl Show {
                 self.pending = Some((target, left));
             }
         }
+        if self.current_motion().is_some() {
+            // the background moves: every tick is a new picture
+            self.motion_ms += dt_ms;
+            visible_change = true;
+        }
         if self.started {
             if let Some(c) = self.cues.get(self.index) {
                 if !c.slide.builds.is_empty()
@@ -596,6 +638,9 @@ impl Show {
             audience_in_ms: self.pending.map(|p| p.1),
             build_step: self.build_step,
             build_ms: self.build_ms,
+            backdrop: self
+                .current_motion()
+                .and_then(|m| m.frame_at(self.motion_ms)),
             stage_label: scue
                 .map(|c| {
                     if c.slide.group.is_empty() {
