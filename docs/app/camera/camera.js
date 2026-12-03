@@ -89,7 +89,10 @@ async function drawQr(text) {
   const cv = $("answer-qr");
   try {
     await loadScript("../vendor/qrcode-generator-1.4.4.js");
-    const q = window.qrcode(0, "L"); q.addData(text); q.make();
+    let q = window.qrcode(0, "L"); q.addData(text); q.make();
+    // Version 23 (109 modules) is the one size jsQR cannot read back; the next size up is the same
+    // code with more room, so use that (found by scanning every length from 100 to 2200 characters).
+    if (q.getModuleCount() === 109) { q = window.qrcode(24, "L"); q.addData(text); q.make(); }
     // Four modules of white all round (the quiet zone scanners need) and at least 3 pixels a module.
     const n = q.getModuleCount(), quiet = 4, px = Math.max(3, Math.floor(360 / (n + 2 * quiet)));
     cv.width = cv.height = (n + 2 * quiet) * px; const g = cv.getContext("2d");
