@@ -12,16 +12,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 serde_json.workspace = true
-studio-core = { path = "../studio-core" }
-studio-auto = { path = "../studio-auto" }
-studio-audio = { path = "../studio-audio" }
-studio-audio-rt = { path = "../studio-audio-rt" }
-studio-video = { path = "../studio-video" }
-studio-io = { path = "../studio-io", default-features = false }
-studio-camera = { path = "../studio-camera" }
-studio-color = { path = "../studio-color" }
-studio-clean = { path = "../studio-clean", features = ["surface"] }
-studio-pilot = { path = "../studio-pilot" }
+studio-host = { path = "../studio-host" }
 studio-slides = { path = "../studio-slides" }
 
 [lints]

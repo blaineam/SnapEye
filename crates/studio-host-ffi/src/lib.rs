@@ -10,14 +10,13 @@
 //! snapeye_studio_free(h);
 //! ```
 
-pub mod host;
 pub mod slides;
 
 use std::ffi::{c_char, CStr, CString};
-use std::sync::Mutex;
+use std::sync::Arc;
 
 /// The engine, started with the host and stopped when it is freed.
-pub struct StudioHost(Mutex<host::Running>);
+pub struct StudioHost(studio_host::StudioState);
 
 fn opt_path(p: *const c_char) -> Option<std::path::PathBuf> {
     if p.is_null() {
@@ -33,12 +32,22 @@ pub extern "C" fn snapeye_studio_new(
     recordings_dir: *const c_char,
     keys_file: *const c_char,
 ) -> *mut StudioHost {
-    if let Some(d) = opt_path(recordings_dir) {
-        let _ = host::RECORDINGS.set(d);
+    let mut config = studio_host::HostConfig {
+        keys_file: opt_path(keys_file),
+        ..studio_host::HostConfig::default()
+    };
+    if let Some(root) = opt_path(recordings_dir) {
+        config.recordings = Arc::new(move || {
+            let secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            Ok(root.join(format!("SnapEye Studio {secs}")))
+        });
     }
-    Box::into_raw(Box::new(StudioHost(Mutex::new(host::start(opt_path(
-        keys_file,
-    ))))))
+    let host = StudioHost(studio_host::StudioState::new(config));
+    // The engine starts on the first request; start it now so pictures flow before the page asks.
+    let _ = studio_host::handle(&host.0, &serde_json::json!({"op": "state"}));
+    Box::into_raw(Box::new(host))
 }
 
 /// One request (JSON text) against the engine; the reply is JSON text to free with
@@ -62,10 +71,7 @@ pub unsafe extern "C" fn snapeye_studio_dispatch(
     let Ok(req) = serde_json::from_str::<serde_json::Value>(text) else {
         return std::ptr::null_mut();
     };
-    let reply = match host.0.lock() {
-        Ok(mut run) => run.handle(&req),
-        Err(_) => serde_json::json!({"ok": false, "error": "Studio stopped unexpectedly"}),
-    };
+    let reply = studio_host::handle(&host.0, &req);
     CString::new(reply.to_string()).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
@@ -101,21 +107,18 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     }
     // SAFETY: caller contract above.
     let host = unsafe { &*h };
-    let Ok(run) = host.0.lock() else { return -1 };
-    let Ok(mut f) = run.frames.lock() else {
-        return -1;
+    let frame = if preview != 0 {
+        host.0.preview_frame()
+    } else {
+        host.0.program_frame()
     };
-    if preview != 0 {
-        f.want_preview = true;
-    }
-    let pic = if preview != 0 { &f.preview } else { &f.program };
-    match pic {
-        Some((w, hh, px)) if px.len() <= out_len => {
-            // SAFETY: out holds out_len >= px.len() bytes; width/height are writable.
+    match frame {
+        Some(f) if f.rgba.len() <= out_len => {
+            // SAFETY: out holds out_len >= f.rgba.len() bytes; width/height are writable.
             unsafe {
-                std::ptr::copy_nonoverlapping(px.as_ptr(), out, px.len());
-                *width = *w;
-                *height = *hh;
+                std::ptr::copy_nonoverlapping(f.rgba.as_ptr(), out, f.rgba.len());
+                *width = f.width;
+                *height = f.height;
             }
             1
         }
@@ -133,7 +136,16 @@ pub unsafe extern "C" fn snapeye_studio_pilot_listening(h: *mut StudioHost) -> i
         return 0;
     }
     // SAFETY: caller contract above.
-    unsafe { &*h }.0.lock().is_ok_and(|r| r.listening()).into()
+    let host = unsafe { &*h };
+    let state = studio_host::handle(&host.0, &serde_json::json!({"op": "state"}));
+    state["state"]["items"]
+        .as_array()
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|i| i["kind"] == "follow" && i["listening"] == true)
+        })
+        .into()
 }
 
 /// Give the autopilot `count` mono float samples at `rate` Hz.
@@ -152,9 +164,7 @@ pub unsafe extern "C" fn snapeye_studio_pilot_feed(
     }
     // SAFETY: caller contract above.
     let (host, s) = unsafe { (&*h, std::slice::from_raw_parts(samples, count)) };
-    if let Ok(run) = host.0.lock() {
-        run.feed_mic(s, rate);
-    }
+    host.0.feed_mic(s, rate);
 }
 
 /// Stop the engine and free the host.
