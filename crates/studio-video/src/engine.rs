@@ -316,3 +316,49 @@ impl crate::chroma::Picker for EnginePicker<'_> {
         ))
     }
 }
+
+/// The ids of the chroma presses.
+pub const CHROMA_PRESSES: [&str; 6] = [
+    "chroma_on",
+    "chroma_set",
+    "chroma_preset",
+    "chroma_pick",
+    "chroma_keyer",
+    "chroma_external",
+];
+
+impl Engine {
+    /// The chroma part of a Surface's `StateView.items`: one `{"kind":"layer",...}` per layer of
+    /// every scene and one `{"kind":"keyers",...}` (wire format in `design/STUDIO-UI.md`).
+    pub fn chroma_items(&self) -> Vec<serde_json::Value> {
+        let mut items = Vec::new();
+        for scene in &self.studio.project().scenes {
+            for index in 0..scene.layers.len() {
+                items.push(serde_json::json!({
+                    "kind": "layer",
+                    "scene": scene.id,
+                    "index": index,
+                    "chroma": self.chroma_state(&scene.id, index),
+                }));
+            }
+        }
+        items.push(serde_json::json!({"kind": "keyers", "keyers": self.keyers_state()}));
+        items
+    }
+
+    /// Handle a Surface press if it is a chroma press: `None` means "not mine".
+    pub fn chroma_surface_press(
+        &mut self,
+        id: &str,
+        arg: Option<&serde_json::Value>,
+    ) -> Option<Result<(), studio_core::ui::PressError>> {
+        if !CHROMA_PRESSES.contains(&id) {
+            return None;
+        }
+        let null = serde_json::Value::Null;
+        Some(
+            self.chroma_press(id, arg.unwrap_or(&null))
+                .map_err(studio_core::ui::PressError::Refused),
+        )
+    }
+}

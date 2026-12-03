@@ -184,3 +184,24 @@ fn an_external_keyer_chosen_by_press_keys_the_layers_source() {
     assert_eq!(centre(&mut e, 0), RED);
     assert_eq!(e.chroma_state("a", 1)["keyer"], "external");
 }
+
+#[test]
+fn the_surface_helpers_emit_items_and_route_presses() {
+    let Some(mut e) = engine() else { return };
+    let items = e.chroma_items();
+    // Two scenes with two layers, plus the keyers entry.
+    assert_eq!(items.len(), 5);
+    assert_eq!(items[0]["kind"], "layer");
+    assert_eq!(items[3]["scene"], "b");
+    assert_eq!(items[3]["index"], 1);
+    assert_eq!(items[4]["kind"], "keyers");
+    assert!(
+        e.chroma_surface_press("take", None).is_none(),
+        "not a chroma press"
+    );
+    e.chroma_surface_press("chroma_on", Some(&json!({"scene": "a", "index": 1})))
+        .unwrap()
+        .unwrap();
+    assert_eq!(e.chroma_items()[1]["chroma"]["on"], true);
+    assert!(e.chroma_surface_press("chroma_on", None).unwrap().is_err());
+}
