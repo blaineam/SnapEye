@@ -213,7 +213,7 @@ pub fn markup_redo(app: AppHandle) -> Result<History, String> {
 
 /// Burn the markup in and save a copy next to the original, or copy it to the clipboard.
 #[tauri::command]
-pub fn markup_finish(
+pub async fn markup_finish(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     action: String,
@@ -367,11 +367,11 @@ pub async fn trim_apply(
 }
 
 #[tauri::command]
-pub fn markup_open_last(app: AppHandle) {
+pub async fn markup_open_last(app: AppHandle) {
     open_markup_last(&app);
 }
 
 #[tauri::command]
-pub fn trim_open_last(app: AppHandle) {
+pub async fn trim_open_last(app: AppHandle) {
     open_trim_last(&app);
 }
