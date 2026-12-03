@@ -1286,11 +1286,15 @@ fn record(
             .unwrap_or_default();
         let target = writer.clone();
         let audio_offset = i64::from(options.audio_offset_ms) * 10_000;
+        let tap = options.audio_tap.clone();
         engine = Some(audio::Engine::start(
             sources,
             track_plan,
             start_100ns,
             move |track, pts, dur, pcm| {
+                if let Some(t) = &tap {
+                    (t.0)(track, pts, pcm);
+                }
                 // SAFETY: builds a sample around a copy of the PCM block and hands it to the writer.
                 unsafe {
                     let sample = MFCreateSample().map_err(be)?;

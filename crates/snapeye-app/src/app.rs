@@ -40,6 +40,8 @@ const TOOLBAR_VR_ROW: f64 = 46.0;
 struct Active {
     rec: Box<dyn Recording>,
     started: Instant,
+    /// Live captions, when they are on for this recording.
+    captions: Option<snapeye_captions::LiveCaptions>,
 }
 
 /// What the little preview window shows after a capture.
@@ -245,6 +247,7 @@ pub fn run() {
             reveal,
             list_cameras,
             list_audio_apps,
+            get_caption,
             get_remote,
             new_remote_token,
         ])
@@ -764,27 +767,36 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
         Err(e) => return toast(app, error_toast("Couldn't start recording", e.to_string())),
     };
     let mut backend = snapeye_platform::default_backend();
-    let started =
-        match backend.start_recording(&target, &path, &record_options(&settings, true, &path)) {
-            Ok(r) => Ok(r),
-            // No webcam (or it is blocked): record without it rather than not at all.
-            Err(e)
-                if settings.video.webcam.overlay
-                    && e.to_string().to_lowercase().contains("camera") =>
-            {
-                toast(
-                    app,
-                    error_toast("Recording without the webcam", e.to_string()),
-                );
-                backend.start_recording(&target, &path, &record_options(&settings, false, &path))
-            }
-            Err(e) => Err(e),
-        };
+    let captions = start_captions(app, &settings);
+    let tap = captions.as_ref().map(|c| c.tap());
+    let options = |webcam: bool| {
+        let mut o = record_options(&settings, webcam, &path);
+        o.audio_tap = tap.clone();
+        o
+    };
+    let started = match backend.start_recording(&target, &path, &options(true)) {
+        Ok(r) => Ok(r),
+        // No webcam (or it is blocked): record without it rather than not at all.
+        Err(e)
+            if settings.video.webcam.overlay && e.to_string().to_lowercase().contains("camera") =>
+        {
+            toast(
+                app,
+                error_toast("Recording without the webcam", e.to_string()),
+            );
+            backend.start_recording(&target, &path, &options(false))
+        }
+        Err(e) => Err(e),
+    };
     match started {
         Ok(rec) => {
+            if captions.is_some() {
+                open_captions(app);
+            }
             *state(app).recording.lock().unwrap() = Some(Active {
                 rec,
                 started: Instant::now(),
+                captions,
             });
             if let Some(item) = state(app).record_item.lock().unwrap().as_ref() {
                 let _ = item.set_text("Stop recording");
@@ -794,6 +806,68 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
         }
         Err(e) => toast(app, error_toast("Couldn't start recording", e.to_string())),
     }
+}
+
+/// Live captions for this recording, if they are switched on and set up. Says why when they are not.
+fn start_captions(app: &AppHandle, settings: &Settings) -> Option<snapeye_captions::LiveCaptions> {
+    let c = &settings.captions;
+    if !c.enabled {
+        return None;
+    }
+    let (Some(lib), Some(model)) = (&c.library, &c.model) else {
+        toast(
+            app,
+            error_toast(
+                "Captions are off for this recording",
+                "Choose the Vosk library and a speech model in Settings first.".into(),
+            ),
+        );
+        return None;
+    };
+    match snapeye_captions::LiveCaptions::from_vosk(lib, model) {
+        Ok(c) => Some(c),
+        Err(e) => {
+            toast(app, error_toast("Captions are off for this recording", e));
+            None
+        }
+    }
+}
+
+/// A caption strip over the bottom of the screen while recording. It is shown to you and kept out
+/// of the recording itself (the captions are saved beside the video as .srt and .vtt).
+fn open_captions(app: &AppHandle) {
+    close_window(app, "captions");
+    let (ax, ay, aw, ah) = primary_area(app);
+    let (w, h) = (1000.0, 110.0);
+    let built = WebviewWindowBuilder::new(app, "captions", WebviewUrl::App("captions.html".into()))
+        .title("SnapEye Captions")
+        .inner_size(w, h)
+        .position(ax + (aw - w) / 2.0, ay + ah - h - 70.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .content_protected(true)
+        .build();
+    if let Ok(w) = built {
+        let _ = w.set_ignore_cursor_events(true);
+    }
+}
+
+/// The caption showing now (empty when none), for the caption strip.
+#[tauri::command]
+fn get_caption(state: tauri::State<'_, AppState>) -> String {
+    let g = state.recording.lock().unwrap();
+    g.as_ref()
+        .and_then(|a| {
+            a.captions
+                .as_ref()
+                .map(|c| c.current_text(a.started.elapsed().as_micros() as u64))
+        })
+        .unwrap_or_default()
 }
 
 fn error_toast(title: &str, detail: String) -> Toast {
@@ -828,10 +902,17 @@ fn finish_recording(app: &AppHandle) {
         let _ = item.set_text("Start recording");
     }
     set_tray_tooltip(app, "SnapEye");
+    close_window(app, "captions");
     match active.rec.stop() {
         Ok(s) => {
             crate::edit::remember_video(app, s.path.clone());
             let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
+            if let Some(c) = &active.captions {
+                match c.finish(&s.path) {
+                    Ok((_, _, n)) => detail.push_str(&format!(", {n} captions saved beside it")),
+                    Err(e) => detail.push_str(&format!(", captions not saved: {e}")),
+                }
+            }
             if !s.audio_tracks.is_empty() {
                 detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
             }

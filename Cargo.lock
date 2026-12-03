@@ -5317,6 +5317,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "snapeye-captions"
+version = "0.1.0"
+dependencies = [
+ "snapeye-core",
+ "studio-captions",
+ "studio-speech",
+]
+
+[[package]]
 name = "snapeye-cli"
 version = "0.1.0"
 dependencies = [

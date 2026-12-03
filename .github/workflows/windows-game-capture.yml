@@ -90,3 +90,45 @@ jobs:
           name: app-audio
           path: shots
           retention-days: 7
+
+  captions:
+    name: live captions
+    runs-on: windows-latest
+    env:
+      MODEL_SHA: 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Add a virtual speaker and microphone
+        run: ./scripts/ci/windows-virtual-audio.ps1
+      - name: Fetch Vosk and the model
+        shell: pwsh
+        run: |
+          $w = Join-Path $env:RUNNER_TEMP 'vosk'
+          New-Item -ItemType Directory -Force -Path $w | Out-Null
+          function Get-Pinned($url, $sha, $name) {
+            $p = Join-Path $w $name
+            Invoke-WebRequest -Uri $url -OutFile $p -UseBasicParsing
+            $h = (Get-FileHash $p -Algorithm SHA256).Hash
+            if ($h -ne $sha.ToUpper()) { throw "$name SHA-256 is $h, expected $sha" }
+            Expand-Archive -Path $p -DestinationPath $w -Force
+          }
+          Get-Pinned 'https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip' 'f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b' 'vosk.zip'
+          Get-Pinned 'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip' $env:MODEL_SHA 'model.zip'
+          "VOSK_LIB=$w\vosk-win64-0.3.45\libvosk.dll" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "VOSK_MODEL=$w\vosk-model-small-en-us-0.15" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Speak, record with captions, check the files
+        run: ./scripts/ci/windows-captions.ps1 -Dir "$PWD/target/debug" -Lib $env:VOSK_LIB -Model $env:VOSK_MODEL -OutDir shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: captions
+          path: shots
+          retention-days: 7

@@ -2,7 +2,20 @@
 //! file and hands back a [`Recording`] to stop it.
 
 use crate::{camera::WebcamOptions, game::Overhead, Error, Result};
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+/// A listener on the sound being recorded, for things that work from it as it happens (live
+/// captions). Called for every block of every audio track with the track number, the block's time
+/// in 100 ns ticks since recording began, and 48 kHz stereo 16-bit PCM. It runs on the audio
+/// thread, so it must be quick and must not block.
+#[derive(Clone)]
+pub struct AudioTap(pub Arc<dyn Fn(usize, i64, &[u8]) + Send + Sync>);
+
+impl std::fmt::Debug for AudioTap {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AudioTap")
+    }
+}
 
 /// One application whose sound is recorded on its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +91,8 @@ pub struct RecordOptions {
     /// Record only this application's sound instead of everything the computer plays.
     /// Takes the place of `system_audio`.
     pub audio_app: Option<AudioApp>,
+    /// Hear the sound as it is recorded (see [`AudioTap`]).
+    pub audio_tap: Option<AudioTap>,
     /// Game mode: the recorder backs off to cost a running game the least (see `game::apply`).
     pub game_mode: bool,
 }
@@ -97,6 +112,7 @@ impl Default for RecordOptions {
             audio_offset_ms: 0,
             webcam: None,
             audio_app: None,
+            audio_tap: None,
             game_mode: false,
         }
     }

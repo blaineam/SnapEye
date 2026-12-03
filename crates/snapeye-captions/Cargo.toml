@@ -1,0 +1,16 @@
+[package]
+name = "snapeye-captions"
+description = "Live captions while SnapEye records: the recorder's sound goes to a local recogniser, captions show as they form and are saved as .srt and .vtt beside the video"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+snapeye-core = { path = "../snapeye-core" }
+studio-captions = { path = "../studio-captions" }
+studio-speech = { path = "../studio-speech" }
+
+[lints]
+workspace = true

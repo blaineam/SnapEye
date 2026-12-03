@@ -390,11 +390,15 @@ fn capture(
         }
         let st = state.clone();
         let offset = i64::from(options.audio_offset_ms) * 10_000;
+        let tap = options.audio_tap.clone();
         engine = Some(audio::Engine::start(
             sources,
             track_plan,
             start_100ns,
             move |track, pts, _dur, pcm| {
+                if let Some(t) = &tap {
+                    (t.0)(track, pts, pcm);
+                }
                 if let Ok(mut g) = st.pcm.lock() {
                     if let Some(t) = g.get_mut(track) {
                         t.push((pts + offset).max(0), pcm);

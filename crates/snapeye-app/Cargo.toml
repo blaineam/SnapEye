@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 snapeye-core = { path = "../snapeye-core" }
+snapeye-captions = { path = "../snapeye-captions" }
 snapeye-platform = { path = "../snapeye-platform" }
 snapeye-output = { path = "../snapeye-output" }
 snapeye-remote = { path = "../snapeye-remote" }

@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 snapeye-core = { path = "../snapeye-core" }
+snapeye-captions = { path = "../snapeye-captions" }
 snapeye-platform = { path = "../snapeye-platform" }
 snapeye-output = { path = "../snapeye-output" }
 clap.workspace = true

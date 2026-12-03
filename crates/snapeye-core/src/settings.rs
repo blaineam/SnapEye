@@ -84,6 +84,19 @@ impl Default for ReplaySettings {
     }
 }
 
+/// Live captions while recording: a caption window over the screen, and `.srt` and `.vtt` files
+/// beside the video. Recognition runs on this computer with Vosk (Apache-2.0) and a speech model
+/// the user downloads; SnapEye ships neither.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(default)]
+pub struct CaptionSettings {
+    pub enabled: bool,
+    /// The Vosk library (`libvosk.dll`).
+    pub library: Option<PathBuf>,
+    /// The unpacked speech model folder.
+    pub model: Option<PathBuf>,
+}
+
 fn default_replay_hotkey() -> Hotkey {
     "Ctrl+Shift+7".parse().expect("default hotkey is valid")
 }
@@ -122,6 +135,8 @@ pub struct Settings {
     pub video: VideoSettings,
     #[serde(default)]
     pub replay: ReplaySettings,
+    #[serde(default)]
+    pub captions: CaptionSettings,
     pub hotkeys: Hotkeys,
     pub remote: RemoteSettings,
 }
@@ -164,6 +179,7 @@ impl Default for Settings {
                 game_mode: GameModeSettings::default(),
             },
             replay: ReplaySettings::default(),
+            captions: CaptionSettings::default(),
             // Windows/Linux analogues of Cmd+Shift+3/4/5.
             hotkeys: Hotkeys {
                 screen: hk("Ctrl+Shift+3"),
@@ -204,6 +220,7 @@ mod tests {
         v["video"].as_object_mut().unwrap().remove("game_mode");
         v["video"]["audio"].as_object_mut().unwrap().remove("app");
         v.as_object_mut().unwrap().remove("replay");
+        v.as_object_mut().unwrap().remove("captions");
         v["hotkeys"].as_object_mut().unwrap().remove("replay");
         let s: Settings = serde_json::from_value(v).unwrap();
         assert_eq!(s.replay.seconds, 30);

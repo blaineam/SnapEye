@@ -44,6 +44,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   setting: GPU encoder first, one fixed frame rate, no pointer or webcam, low priority, and a printed
   measure of what the recorder used), recording one program's sound (`--audio-app NAME|PID`, an app
   picker in settings, `snapeye audio-apps`) and a tested GPU-encoder choice with software fallback.
+  Live captions while recording (`record --captions`, Settings > Live captions): a local recogniser
+  (Vosk, with a model you download) hears the recorded sound, a caption strip shows on your screen
+  without being recorded, and `.srt` and `.vtt` files are saved beside the video.
   CI: `.github/workflows/windows-game-capture.yml`.
 - Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
   window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a

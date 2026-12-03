@@ -113,6 +113,21 @@ struct RecordArgs {
     /// `spotify`) or process id. See `snapeye audio-apps`.
     #[arg(long, value_name = "NAME|PID", conflicts_with = "audio")]
     audio_app: Option<String>,
+    /// Live captions: listen to the sound being recorded with a local recogniser (Vosk) and write
+    /// `.srt` and `.vtt` files beside the video. Needs the Vosk library and a speech model, named
+    /// with `--captions-lib` and `--captions-model` or the `SNAPEYE_VOSK_LIB` and
+    /// `SNAPEYE_VOSK_MODEL` environment variables. Nothing leaves this computer.
+    #[arg(long)]
+    captions: bool,
+    /// The Vosk library (`libvosk.dll`).
+    #[arg(long, requires = "captions")]
+    captions_lib: Option<PathBuf>,
+    /// The unpacked Vosk speech model folder.
+    #[arg(long, requires = "captions")]
+    captions_model: Option<PathBuf>,
+    /// Keep the caption showing now in this text file, for an overlay to show.
+    #[arg(long, requires = "captions")]
+    captions_live_file: Option<PathBuf>,
     /// Record the way that costs a running game the least: GPU encoder, one fixed frame rate,
     /// no mouse pointer or webcam, one audio track, low priority. Prints what it measured.
     #[arg(long)]
@@ -676,6 +691,19 @@ fn record(a: RecordArgs) -> Res {
         ..Default::default()
     };
     let mut options = options;
+    let captions = if a.captions {
+        let made = match (&a.captions_lib, &a.captions_model) {
+            (Some(lib), Some(model)) => snapeye_captions::LiveCaptions::from_vosk(lib, model),
+            _ => snapeye_captions::LiveCaptions::from_env(),
+        };
+        let c = made.map_err(|e| {
+            format!("live captions need the Vosk library and a speech model ({e}); see --help")
+        })?;
+        options.audio_tap = Some(c.tap());
+        Some(c)
+    } else {
+        None
+    };
     if a.game_mode {
         snapeye_core::game::apply(
             &mut options,
@@ -715,6 +743,19 @@ fn record(a: RecordArgs) -> Res {
         .into_iter()
         .map(|r| Arc::new(Mutex::new(Some(r))))
         .collect();
+    // The caption showing now, for an overlay to read.
+    let live_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if let (Some(c), Some(file)) = (&captions, &a.captions_live_file) {
+        let (c, file, stop) = (c.clone(), file.clone(), live_stop.clone());
+        let started = std::time::Instant::now();
+        std::thread::spawn(move || {
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                let now_us = started.elapsed().as_micros() as u64;
+                let _ = std::fs::write(&file, c.current_text(now_us));
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        });
+    }
     // Ctrl+C finishes the file instead of leaving an unplayable one.
     let for_handler = shared.clone();
     snapeye_platform::on_interrupt(Box::new(move || {
@@ -739,6 +780,17 @@ fn record(a: RecordArgs) -> Res {
     });
     for s in &shared {
         finish_shared(s);
+    }
+    live_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(c) = &captions {
+        match c.finish(&path) {
+            Ok((srt, vtt, n)) => println!(
+                "captions: {n} caption(s), saved {} and {}",
+                srt.display(),
+                vtt.display()
+            ),
+            Err(e) => eprintln!("snapeye: could not save the captions: {e}"),
+        }
     }
     if let Some(o) = cost {
         println!("overhead: {}", o.line());

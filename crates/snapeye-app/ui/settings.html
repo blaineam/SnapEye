@@ -61,6 +61,13 @@
     <div class="row"><span>Record the sound of one program<small>Instead of everything you hear. The list shows programs playing sound now.</small></span><span><select id="app"></select> <button class="btn" id="app-refresh" type="button">Refresh</button></span></div>
   </section>
 
+  <h2>Live captions</h2>
+  <section>
+    <div class="row"><span>Caption recordings as you speak<small>A caption strip shows on your screen (it is not recorded into the video), and .srt and .vtt files are saved beside the video. Everything is recognised on this computer.</small></span><label class="switch"><input type="checkbox" id="caps"><i></i></label></div>
+    <div class="row"><span>Vosk library<small>The file libvosk.dll from vosk-win64 (Apache-2.0)</small></span><input type="text" id="caplib" placeholder="C:\\Tools\\vosk\\libvosk.dll" style="flex:1;max-width:330px"></div>
+    <div class="row"><span>Speech model folder<small>An unpacked Vosk model, for example vosk-model-small-en-us-0.15</small></span><input type="text" id="capmodel" placeholder="C:\\Tools\\vosk\\vosk-model-small-en-us-0.15" style="flex:1;max-width:330px"></div>
+  </section>
+
   <h2>Games</h2>
   <section>
     <div class="row"><span>Game mode<small>Costs a running game the least: graphics card encoding, one steady frame rate, no pointer or webcam, one sound track, low priority</small></span><label class="switch"><input type="checkbox" id="game"><i></i></label></div>
@@ -141,6 +148,7 @@
     $("camfile").checked = s.video.webcam.save_separate_full_res;
     $("login").checked = s.start_at_login; $("remote").checked = s.remote.enabled;
     $("game").checked = s.video.game_mode.enabled; $("gamefps").value = String(s.video.game_mode.fps);
+    $("caps").checked = s.captions.enabled; $("caplib").value = s.captions.library || ""; $("capmodel").value = s.captions.model || "";
     $("replay").checked = s.replay.enabled; $("replaysecs").value = String(s.replay.seconds);
   }
   // The programs whose sound can be recorded alone; the one saved in settings stays listed even if it is not running.
@@ -165,6 +173,7 @@
     s.video.webcam.save_separate_full_res = $("camfile").checked; s.start_at_login = $("login").checked; s.remote.enabled = $("remote").checked;
     s.video.audio.app = $("app").value || null;
     s.video.game_mode.enabled = $("game").checked; s.video.game_mode.fps = Number($("gamefps").value);
+    s.captions.enabled = $("caps").checked; s.captions.library = $("caplib").value.trim() || null; s.captions.model = $("capmodel").value.trim() || null;
     s.replay.enabled = $("replay").checked; s.replay.seconds = Number($("replaysecs").value);
     return s;
   }

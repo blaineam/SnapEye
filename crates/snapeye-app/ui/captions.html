@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SnapEye Captions</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { display: flex; align-items: flex-end; justify-content: center; font-family: "Segoe UI", system-ui, sans-serif; }
+  #cap { max-width: 96%; padding: 10px 22px; border-radius: 14px; background: rgba(12, 14, 22, .82); color: #fff;
+    font-size: 30px; line-height: 1.25; text-align: center; white-space: pre-line; opacity: 0; transition: opacity .15s; }
+  #cap.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #cap { transition: none; } }
+</style></head>
+<body>
+  <div id="cap" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+<script>
+  const cap = document.getElementById("cap");
+  async function tick() {
+    let text = "";
+    try { text = await invoke("get_caption"); } catch (e) {}
+    if (cap.textContent !== text) cap.textContent = text;
+    cap.classList.toggle("on", text.length > 0);
+  }
+  setInterval(tick, 200);
+</script>
+</body></html>
