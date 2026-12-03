@@ -49,6 +49,7 @@ impl OnvifTestServer {
                         let _ = s.set_nonblocking(false);
                         let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
                         let (cfg, tls, rq) = (cfg.clone(), tls.clone(), rq.clone());
+                        let secure = tls.is_some();
                         std::thread::spawn(move || {
                             let io: Box<dyn Transport> = match tls {
                                 Some(c) => match rustls::ServerConnection::new(c) {
@@ -58,7 +59,7 @@ impl OnvifTestServer {
                                 None => Box::new(s),
                             };
                             rq.fetch_add(1, Ordering::Relaxed);
-                            let _ = serve(io, &cfg, port);
+                            let _ = serve(io, &cfg, port, secure);
                         });
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(10)),
@@ -101,7 +102,12 @@ fn authorized(cfg: &OnvifConfig, body: &str) -> bool {
     user == cfg.user && digest == password_digest(&nonce, created, &cfg.pass)
 }
 
-fn serve(mut io: Box<dyn Transport>, cfg: &OnvifConfig, port: u16) -> std::io::Result<()> {
+fn serve(
+    mut io: Box<dyn Transport>,
+    cfg: &OnvifConfig,
+    port: u16,
+    secure: bool,
+) -> std::io::Result<()> {
     let mut buf = vec![];
     let mut tmp = [0u8; 4096];
     let body = loop {
@@ -136,7 +142,7 @@ fn serve(mut io: Box<dyn Transport>, cfg: &OnvifConfig, port: u16) -> std::io::R
     } else if body.contains("GetDeviceInformation") {
         reply(env(&format!("<tds:GetDeviceInformationResponse><tds:Manufacturer>{}</tds:Manufacturer><tds:Model>{}</tds:Model><tds:FirmwareVersion>{}</tds:FirmwareVersion><tds:SerialNumber>{}</tds:SerialNumber></tds:GetDeviceInformationResponse>", cfg.manufacturer, cfg.model, cfg.firmware, cfg.serial)), "200 OK")
     } else if body.contains("GetCapabilities") {
-        reply(env(&format!("<tds:GetCapabilitiesResponse><tds:Capabilities><tt:Media><tt:XAddr>http://127.0.0.1:{port}/onvif/media_service</tt:XAddr></tt:Media></tds:Capabilities></tds:GetCapabilitiesResponse>")), "200 OK")
+        reply(env(&format!("<tds:GetCapabilitiesResponse><tds:Capabilities><tt:Media><tt:XAddr>{}://127.0.0.1:{port}/onvif/media_service</tt:XAddr></tt:Media></tds:Capabilities></tds:GetCapabilitiesResponse>", if secure { "https" } else { "http" })), "200 OK")
     } else if body.contains("GetProfiles") {
         reply(env("<trt:GetProfilesResponse><trt:Profiles token=\"sub\" fixed=\"true\"><tt:VideoEncoderConfiguration><tt:Encoding>H264</tt:Encoding><tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution></tt:VideoEncoderConfiguration></trt:Profiles><trt:Profiles token=\"main\" fixed=\"true\"><tt:VideoEncoderConfiguration><tt:Encoding>H264</tt:Encoding><tt:Resolution><tt:Width>1920</tt:Width><tt:Height>1080</tt:Height></tt:Resolution></tt:VideoEncoderConfiguration></trt:Profiles></trt:GetProfilesResponse>"), "200 OK")
     } else if body.contains("GetStreamUri") {
