@@ -32,6 +32,7 @@ pub mod rtsp;
 #[doc(hidden)]
 pub mod rtsp_server;
 pub mod secrets;
+pub mod slides;
 pub mod soap;
 #[cfg(feature = "srt")]
 pub mod srt;

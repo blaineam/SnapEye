@@ -106,6 +106,7 @@ pub struct MidiRouter {
     map: MidiMap,
     ctl: SurfaceController,
     last_cc: [[u8; 128]; 16],
+    slides: Option<crate::slides::SlidesHub>,
     /// What the last message did, for a "MIDI monitor" line (`None` when it matched nothing).
     pub last_result: Option<Result<(), String>>,
 }
@@ -116,8 +117,16 @@ impl MidiRouter {
             map,
             ctl,
             last_cc: [[0; 128]; 16],
+            slides: None,
             last_result: None,
         }
+    }
+
+    /// Also hand every note-on to the presentation engine (its own trigger map decides what, if
+    /// anything, a note means; channel is 1 to 16).
+    pub fn with_slides(mut self, hub: crate::slides::SlidesHub) -> Self {
+        self.slides = Some(hub);
+        self
     }
 
     /// Handle raw bytes from a port. Returns how many bindings fired.
@@ -129,6 +138,15 @@ impl MidiRouter {
     }
 
     pub fn on_message(&mut self, m: MidiMsg) -> usize {
+        if let (Some(h), MidiMsg::NoteOn { ch, note, .. }) = (&self.slides, m) {
+            let _ = h
+                .lock()
+                .unwrap()
+                .trigger(crate::slides::SlideTrigger::Midi {
+                    channel: ch + 1,
+                    note,
+                });
+        }
         let mut fired = 0;
         let mut result = None;
         // Rising edge through the middle for press-from-controller, so a button that sends 127

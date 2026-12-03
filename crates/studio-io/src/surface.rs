@@ -73,6 +73,7 @@ type Clock = Arc<dyn Fn() -> Micros + Send + Sync>;
 pub struct SurfaceController {
     surface: Arc<Mutex<dyn Surface + Send>>,
     clock: Clock,
+    slides: Option<crate::slides::SlidesHub>,
 }
 
 impl SurfaceController {
@@ -83,6 +84,22 @@ impl SurfaceController {
         Self {
             surface,
             clock: Arc::new(clock),
+            slides: None,
+        }
+    }
+
+    /// Route `slides` requests and slide triggers to the presentation engine.
+    pub fn with_slides(mut self, hub: crate::slides::SlidesHub) -> Self {
+        self.slides = Some(hub);
+        self
+    }
+
+    /// A control input for the presentation engine (MIDI, Stream Deck, remote). With no
+    /// presentation engine attached it is quietly ignored.
+    pub fn slide_trigger(&self, t: crate::slides::SlideTrigger) -> Result<(), String> {
+        match &self.slides {
+            Some(h) => h.lock().unwrap().trigger(t),
+            None => Ok(()),
         }
     }
 
@@ -92,6 +109,34 @@ impl SurfaceController {
 
     /// One request in the protocol of `design/STUDIO-PROTOCOL.md`.
     pub fn request(&self, request: &Value) -> Value {
+        // Presentation requests: {"op":"slides","action":{..}} and {"op":"slides_remote","command":".."}.
+        match request.get("op").and_then(Value::as_str) {
+            Some("slides") => {
+                let Some(h) = &self.slides else {
+                    return serde_json::json!({"ok": false, "error": "no presentation is open"});
+                };
+                let Some(action) = request.get("action") else {
+                    return serde_json::json!({"ok": false, "error": "slides needs an action"});
+                };
+                return match h.lock().unwrap().action(action) {
+                    Ok(r) => serde_json::json!({"ok": true, "result": r, "state": self.state()}),
+                    Err(e) => serde_json::json!({"ok": false, "error": e}),
+                };
+            }
+            Some("slides_remote") => {
+                let cmd = request.get("command").and_then(Value::as_str).unwrap_or("");
+                if cmd.is_empty() {
+                    return serde_json::json!({"ok": false, "error": "slides_remote needs a command"});
+                }
+                return match self.slide_trigger(crate::slides::SlideTrigger::Remote {
+                    command: cmd.to_owned(),
+                }) {
+                    Ok(()) => serde_json::json!({"ok": true, "state": self.state()}),
+                    Err(e) => serde_json::json!({"ok": false, "error": e}),
+                };
+            }
+            _ => {}
+        }
         let now = (self.clock)();
         dispatch(&mut *self.surface.lock().unwrap(), now, request)
     }

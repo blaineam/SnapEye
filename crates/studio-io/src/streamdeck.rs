@@ -168,6 +168,7 @@ pub struct Deck {
     ctl: SurfaceController,
     tracker: KeyTracker,
     shown: HashMap<usize, [u8; 3]>,
+    slides: Option<crate::slides::SlidesHub>,
 }
 
 impl Deck {
@@ -189,7 +190,14 @@ impl Deck {
             ctl,
             tracker: KeyTracker::default(),
             shown: HashMap::new(),
+            slides: None,
         })
+    }
+
+    /// Keys with no control bound to them go to the presentation engine as `StreamDeck { key }`.
+    pub fn with_slides(mut self, hub: crate::slides::SlidesHub) -> Self {
+        self.slides = Some(hub);
+        self
     }
 
     /// Redraw any key whose face changed.
@@ -222,6 +230,14 @@ impl Deck {
                 for k in self.tracker.presses(&keys) {
                     if let Some(id) = self.layout[k].clone() {
                         if let Err(e) = self.ctl.press(&id, None) {
+                            failures.push(e);
+                        }
+                    } else if let Some(h) = &self.slides {
+                        if let Err(e) = h
+                            .lock()
+                            .unwrap()
+                            .trigger(crate::slides::SlideTrigger::StreamDeck { key: k })
+                        {
                             failures.push(e);
                         }
                     }
