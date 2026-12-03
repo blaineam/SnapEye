@@ -116,6 +116,11 @@ pub struct Program {
 }
 
 impl Program {
+    /// The size the program renders at (what the program file is made at).
+    pub fn size(&self) -> (u32, u32) {
+        (self.comp.width, self.comp.height)
+    }
+
     pub fn new(gpu: Arc<Gpu>, width: u32, height: u32) -> Program {
         let stage = ColorStage::new(gpu.clone());
         let comp = Compositor::new(gpu, width, height);

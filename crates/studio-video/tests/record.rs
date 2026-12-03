@@ -592,3 +592,113 @@ fn audio_that_a_writer_cannot_take_is_reported_not_silently_lost() {
         m.problems
     );
 }
+
+/// Opening a file takes a long time, as it does when an encoder starts up.
+struct SlowFactory<F>(F, std::time::Duration);
+impl<F: studio_video::record::SinkFactory> studio_video::record::SinkFactory for SlowFactory<F> {
+    fn create(
+        &mut self,
+        p: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: Fps,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        std::thread::sleep(self.1);
+        self.0.create(p, w, h, fps)
+    }
+}
+
+#[test]
+fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_seconds() {
+    use studio_core::audio_track::AudioBlock;
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    let t0 = std::time::Instant::now();
+    let clock = |t0: &std::time::Instant| t0.elapsed().as_micros() as u64;
+    // The show is running before Record is pressed.
+    for _ in 0..5 {
+        eng.tick(clock(&t0)).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
+    // Record: the slow setup (1.5 s per file) happens first, then the origin is taken once.
+    let prepared = eng
+        .prepare_recording(
+            dir.path(),
+            Box::new(SlowFactory(
+                MemoryFactory(store.clone()),
+                std::time::Duration::from_millis(1500),
+            )),
+            None,
+        )
+        .unwrap();
+    let origin = clock(&t0);
+    eng.begin_recording(prepared, origin).unwrap();
+    assert_eq!(eng.recording_origin(), Some(origin));
+    let mut audio = eng.audio_sinks().unwrap();
+    // Audio and pictures share the origin: the first block starts at zero.
+    let mut sent = 0u64;
+    let mut last_tick = origin;
+    while clock(&t0) - origin < 2_000_000 {
+        last_tick = clock(&t0);
+        eng.tick(last_tick).unwrap();
+        // Audio for the time elapsed so far, in 10 ms blocks.
+        while sent * 10_000 + 10_000 <= last_tick - origin {
+            audio
+                .program
+                .write(&AudioBlock {
+                    at_us: sent * 10_000,
+                    rate: 48_000,
+                    channels: 2,
+                    samples: vec![0.1; 960],
+                })
+                .unwrap();
+            sent += 1;
+        }
+        // Tick on the frame schedule, not 40 ms after the last tick finished.
+        let next = origin + (((last_tick - origin) / 40_000) + 1) * 40_000;
+        std::thread::sleep(std::time::Duration::from_micros(
+            next.saturating_sub(clock(&t0)),
+        ));
+    }
+    let end = clock(&t0);
+    let m = eng.stop_recording(end).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+    assert!(
+        m.length_us.abs_diff(end - origin) < 5_000,
+        "the manifest length is the real recorded length: {} vs {}",
+        m.length_us,
+        end - origin
+    );
+    assert!(
+        (1_900_000..=2_500_000).contains(&m.length_us),
+        "{}",
+        m.length_us
+    );
+    let prog = store.frames(&dir.path().join("program.mp4"));
+    assert!(
+        (44..=62).contains(&prog.len()),
+        "about 2 s of pictures at 25 fps: {}",
+        prog.len()
+    );
+    assert!(
+        prog[0].pts < 45_000,
+        "the first picture is within a frame of the origin: {}",
+        prog[0].pts
+    );
+    assert!(
+        prog.last().unwrap().pts.abs_diff(last_tick - origin) < 5_000,
+        "the last picture is the last tick, not a back-fill"
+    );
+    let a = store.audio(&dir.path().join("program.mp4")).unwrap();
+    let audio_s = a.samples.len() as f32 / 2.0 / 48_000.0;
+    assert!(
+        (1.8..=2.5).contains(&audio_s),
+        "about 2 s of audio: {audio_s}"
+    );
+    // Start within 40 ms: audio begins at the origin, pictures within one frame of it.
+    assert!(prog[0].pts < 40_000 + 5_000);
+}

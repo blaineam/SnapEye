@@ -26,6 +26,12 @@ pub enum EngineError {
     Studio(String),
 }
 
+/// A recording whose files are open but whose clock has not started (see
+/// [`Engine::prepare_recording`]).
+pub struct PreparedRecording {
+    iso: IsoRecorder,
+}
+
 pub struct TickOutput {
     /// The program as it is right now (what the sanctuary screens and the local recording get).
     pub live: Frame,
@@ -325,18 +331,53 @@ impl Engine {
         factory: Box<dyn SinkFactory>,
         audio: Option<crate::record::AudioFormat>,
     ) -> Result<(), EngineError> {
-        self.studio
-            .start_recording(now)
-            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        let prepared = self.prepare_recording(dir, factory, audio)?;
+        self.begin_recording(prepared, now)
+    }
+
+    /// Step one of a recording: do all the slow setup (the folder, the program file at the size
+    /// the engine renders, each source's file at its picture's size) without starting the clock.
+    /// Then take the origin from the show clock once, and call [`Engine::begin_recording`] with it;
+    /// the same origin goes to the audio side, so pictures and sound share one zero.
+    pub fn prepare_recording(
+        &mut self,
+        dir: &Path,
+        factory: Box<dyn SinkFactory>,
+        audio: Option<crate::record::AudioFormat>,
+    ) -> Result<PreparedRecording, EngineError> {
         let c = &self.studio.project().canvas;
-        let mut iso = IsoRecorder::start(dir, now, self.fps, (c.width, c.height), factory, true)?;
+        let mut iso = IsoRecorder::start(dir, 0, self.fps, (c.width, c.height), factory, true)?;
         iso.set_audio_format(audio);
+        iso.open_program(self.program.size())?;
+        for (id, f) in &self.last {
+            iso.open_source(id, (f.width, f.height))?;
+        }
+        Ok(PreparedRecording { iso })
+    }
+
+    /// Step two: start the clock at `origin` (show-clock microseconds). Nothing before it is
+    /// recorded, and no picture is made up for time before it.
+    pub fn begin_recording(
+        &mut self,
+        prepared: PreparedRecording,
+        origin: Micros,
+    ) -> Result<(), EngineError> {
+        self.studio
+            .start_recording(origin)
+            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        let mut iso = prepared.iso;
+        iso.begin(origin);
         // Every file starts with the picture its source is showing at this moment.
         for (id, f) in &self.last {
             iso.source_frame(id, f)?;
         }
         self.iso = Some(iso);
         Ok(())
+    }
+
+    /// The show-clock time the recording in progress started at.
+    pub fn recording_origin(&self) -> Option<Micros> {
+        self.iso.as_ref().map(IsoRecorder::started_at)
     }
 
     /// Stop recording and write the edit list and manifest.

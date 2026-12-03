@@ -578,3 +578,79 @@ fn a_recording_with_a_tone_has_an_aac_track_of_the_right_length_pitch_and_sync()
         "tone at {onset} s, picture at {flip} s"
     );
 }
+
+#[test]
+fn a_real_recording_with_a_slow_start_is_the_length_it_was_pressed_for() {
+    let Some(inner) = sinks() else { return };
+    let Some(gpu) = gpu_for_tests() else { return };
+    struct Slow(GstSinks);
+    impl SinkFactory for Slow {
+        fn create(
+            &mut self,
+            p: &Path,
+            w: u32,
+            h: u32,
+            fps: Fps,
+        ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError>
+        {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            self.0.create(p, w, h, fps)
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut eng = Engine::new(
+        Studio::new(project()),
+        studio_video::program::Program::new(gpu, W, H),
+    );
+    eng.add_source(
+        "cam1",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [255, 0, 0, 255],
+        )),
+    );
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    let t0 = std::time::Instant::now();
+    let clock = || t0.elapsed().as_micros() as u64;
+    for _ in 0..3 {
+        eng.tick(clock()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
+    let prepared = eng
+        .prepare_recording(dir.path(), Box::new(Slow(inner)), None)
+        .unwrap();
+    let origin = clock();
+    eng.begin_recording(prepared, origin).unwrap();
+    while clock() - origin < 2_000_000 {
+        let now = clock();
+        eng.tick(now).unwrap();
+        let next = origin + ((now - origin) / 40_000 + 1) * 40_000;
+        std::thread::sleep(std::time::Duration::from_micros(
+            next.saturating_sub(clock()),
+        ));
+    }
+    let m = eng.stop_recording(clock()).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+    let mut iso = GstIso::open(&dir.path().join("program.mp4"), W, H, Fps::F25).unwrap();
+    let mut n = 0u64;
+    while iso
+        .frame_at(Fps::F25.time_of(n))
+        .is_some_and(|f| f.pts == Fps::F25.time_of(n))
+    {
+        n += 1;
+        if n > 200 {
+            break;
+        }
+    }
+    let secs_of_video = n as f32 / 25.0;
+    assert!(
+        (1.8..=2.6).contains(&secs_of_video),
+        "the file is about 2 s, not 3.5: {secs_of_video} s ({n} pictures)"
+    );
+    assert!(
+        m.length_us.abs_diff((secs_of_video * 1e6) as u64) < 250_000,
+        "length_us {} vs file {secs_of_video}",
+        m.length_us
+    );
+}

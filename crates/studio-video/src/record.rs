@@ -518,6 +518,52 @@ impl IsoRecorder {
         Ok(())
     }
 
+    /// Make the program file now, at `size`, so that the slow part of opening a writer happens
+    /// before the recording's clock starts rather than inside it.
+    pub fn open_program(&mut self, size: (u32, u32)) -> Result<(), RecordError> {
+        if self.want_program && self.program.is_none() {
+            let name = "program.mp4".to_string();
+            let sink = self.factory.create_av(
+                &self.dir.join(&name),
+                size.0,
+                size.1,
+                self.fps,
+                self.audio_format,
+            )?;
+            self.canvas = size;
+            self.program = Some((name, sink));
+        }
+        Ok(())
+    }
+
+    /// Make a source's file now, at its picture's size (see [`IsoRecorder::open_program`]).
+    pub fn open_source(&mut self, source: &str, size: (u32, u32)) -> Result<(), RecordError> {
+        if !self.tracks.iter().any(|t| t.source == source) {
+            let file = file_name(source);
+            let sink = self.factory.create_av(
+                &self.dir.join(&file),
+                size.0,
+                size.1,
+                self.fps,
+                self.audio_format,
+            )?;
+            self.tracks.push(Track {
+                source: source.into(),
+                file,
+                width: size.0,
+                height: size.1,
+                sink,
+            });
+        }
+        Ok(())
+    }
+
+    /// The recording's one origin: every picture's and sound's time is measured from here. Call
+    /// it once, after all the slow setup, and before the first picture is written.
+    pub fn begin(&mut self, origin: Micros) {
+        self.started_at = origin;
+    }
+
     /// Make every file from now on with an audio stream of this format. Call right after `start`.
     pub fn set_audio_format(&mut self, f: Option<AudioFormat>) {
         self.audio_format = f;
