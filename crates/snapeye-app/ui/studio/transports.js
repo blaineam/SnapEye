@@ -13,8 +13,8 @@ export function tauriEngine() {
 }
 /** A browser on the phone-remote server: POST /api/studio with the same bearer token. */
 export function httpEngine(token) {
-  const call = (req) => fetch("/api/studio" + (token ? `?t=${encodeURIComponent(token)}` : ""), {
-    method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(req),
+  const call = (req) => fetch("/api/studio", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-SnapEye": "1" }, body: JSON.stringify(req),
   }).then((r) => r.json()).then(unwrap);
   return remoteLike(call);
 }

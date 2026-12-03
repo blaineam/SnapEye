@@ -1,0 +1,36 @@
+# Studio UI
+
+The interface of Studio mode: `crates/snapeye-app/ui/studio/`. One page, used by the app window
+and (served at `/studio/`) by a paired phone or tablet.
+
+## Architecture
+
+- `studio.js`: tabs, hotkeys, banners; renders a view only when what it shows changes and patches
+  fast values (meters, countdowns) in place.
+- `views.js`: one module section per screen. Every action is `engine.press(id, arg)`.
+- `transports.js`: three engines with one shape (`state()`, `press`, `setOption`, `subscribe`): the
+  Tauri command `studio_dispatch`, HTTP `/api/studio` (phone), and the **fake engine**.
+- `protocol.js`: adapts the wire format of `STUDIO-PROTOCOL.md` (a `StateView`) to the page's
+  richer snapshot and maps the page's actions to control ids. What the engine does not have yet is
+  empty, and pressing it says "The Studio engine doesn't have this yet".
+- `fake-engine.js`: deterministic stand-in with a manual clock (a pretend service with who-speaks-when,
+  director rules, standby with confirm and undo, edit list, exports). It defines the snapshot the
+  page needs and is the spec for what the real engine must grow into (scene and layer editing,
+  plugin chains, edit-list editing, stream keys, speaking levels, hold countdown, backup status).
+
+## Principles in the UI
+
+Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",
+standby banner with countdown) and a manual override (a cut pauses the director with a countdown
+and Resume now; Cancel and Undo for standby). Keyboard first (Enter, C, 1-9, Space, B, Shift+S,
+Alt+1-9), 44 px touch targets on the remote, `prefers-reduced-motion`, light and dark, no yellow.
+
+## Tests
+
+`cd web-tests && npm run studio` (Chromium; set `CHROMIUM_PATH` locally). Screens land in
+`web-tests/studio/shots/`. On Windows `scripts/ci/windows-app.ps1` opens Studio with `--studio`.
+
+## Still to do
+
+Wire what the real engine lacks (see the list above); compositor frames in the monitors; Start Menu
+entry and start-at-login with a saved show; pixel-diff gate for the baselines; Firefox and WebKit legs.

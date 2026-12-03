@@ -12,6 +12,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Studio video engine (`studio-video`, not released): a GPU compositor on wgpu (Metal, Vulkan, Direct3D 12 from one shader) with layers, crops, rotation, opacity, luma and chroma key and cut, fade, dip, slide, wipe and stinger transitions; the program renderer shared by the live show and the re-render; sources (test pattern, colour, images, screens and windows, Windows cameras and capture cards); the 5 to 30 s program delay buffer with a memory bound; ISO and program recording with the edit list, and re-rendering a mix from it; output windows. Tested on software GPU adapters in CI.
 - Studio audio: a real-time engine (plugin chains per input and per bus, mixer, program delay up to 30 s, multitrack recorder with overdub alignment), a VST3 plugin host that runs each plugin in its own process so a crashing plugin is bypassed and the stream carries on, and spoken standby and resume through Vosk loaded at run time with a model you download. Not released.
 - Studio I/O (`studio-io`, not released): NDI in and out by run-time loading with a friendly missing state, an RTMP publisher with a crash-tolerant local backup, reconnect and keyframe resume, stream keys in the OS credential store, phone-connection signalling on the remote server, the Studio remote API, MIDI and Stream Deck control. Tested in CI against fakes and an in-repo ingest; see `design/RELEASE-GATE.md` for what is not yet exercised.
+- Studio mode interface (work in progress, not released): `SnapEye.exe --studio` or the tray's
+  "Open Studio" opens a Studio window with a setup wizard, a switcher (Preview and Program, cut,
+  fade and other transitions, hotkeys, cue advance), a scenes canvas with drag-and-resize and luma
+  key controls, titles and lower thirds, a rundown editor, a mixer with plugin chains, an
+  auto-director panel (pace, who is speaking, manual override with a countdown, test mode), standby
+  by voice with a confirm window and undo, an edit-list editor (move cuts, change shots, re-render,
+  export FCPXML and EDL), record and stream panels with an on-air indicator and local-backup status.
+  The same page is served to a paired phone at `/studio/`. The engine does not start until Studio
+  is opened and stops when its window closes. Tested in Chromium against a fake engine
+  (`web-tests/studio`) and against the real engine on Windows (`windows-app.ps1`).
 - Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
   window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a
   printed "bind this command" hint), video recording through GStreamer with system sound,

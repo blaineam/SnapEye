@@ -6,10 +6,10 @@
 mod app;
 #[cfg(any(windows, target_os = "linux"))]
 mod edit;
+#[cfg(any(windows, target_os = "linux"))]
+mod studio;
 #[cfg(windows)]
 mod install;
-#[cfg(windows)]
-mod studio;
 #[cfg(target_os = "linux")]
 #[path = "install_linux.rs"]
 mod install;

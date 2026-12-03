@@ -41,6 +41,51 @@ pub trait Controller: Send + Sync + 'static {
     }
 }
 
+/// The Studio page and its scripts, served at `/studio/` so a phone or tablet runs the same
+/// interface the app shows (see `crates/snapeye-app/ui/studio`).
+const STUDIO_FILES: &[(&str, &str, &str)] = &[
+    (
+        "index.html",
+        "text/html; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/index.html"),
+    ),
+    (
+        "studio.css",
+        "text/css; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/studio.css"),
+    ),
+    (
+        "studio.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/studio.js"),
+    ),
+    (
+        "views.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/views.js"),
+    ),
+    (
+        "ui-lib.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/ui-lib.js"),
+    ),
+    (
+        "transports.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/transports.js"),
+    ),
+    (
+        "protocol.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/protocol.js"),
+    ),
+    (
+        "fake-engine.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/fake-engine.js"),
+    ),
+];
+
 /// A running remote. Dropping it stops the server.
 pub struct Remote {
     signalling: Arc<Signalling>,
@@ -423,6 +468,21 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                     Ok(()) => json_response(200, &json!({"ok": true})),
                     Err(e) => json_response(422, &json!({"ok": false, "error": e})),
                 },
+            }
+        }
+        (Method::Get, p) if p == "/studio" || p.starts_with("/studio/") => {
+            let name = p.strip_prefix("/studio/").filter(|n| !n.is_empty()).unwrap_or("index.html");
+            match STUDIO_FILES.iter().find(|f| f.0 == name) {
+                Some((_, ctype, body)) => Response::from_string(*body)
+                    .with_header(header("Content-Type", ctype))
+                    .with_header(header("Cache-Control", "no-store"))
+                    .with_header(header("X-Content-Type-Options", "nosniff"))
+                    .with_header(header("Referrer-Policy", "no-referrer"))
+                    .with_header(header(
+                        "Content-Security-Policy",
+                        "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'self'",
+                    )),
+                None => text(404, "not found"),
             }
         }
         (Method::Post, "/api/studio") => {
@@ -825,5 +885,33 @@ mod tests {
         assert!(!constant_eq("abc", "abd"));
         assert!(!constant_eq("abc", "abcd"));
         assert!(!constant_eq("", "a"));
+    }
+
+    #[test]
+    fn the_studio_page_and_its_endpoint_are_behind_the_secret() {
+        let (r, _fake, token) = start();
+        for p in [
+            "/studio/",
+            "/studio/studio.js",
+            "/studio/transports.js",
+            "/studio/studio.css",
+        ] {
+            assert_eq!(
+                http(r.port(), &get(p, None)).0,
+                401,
+                "{p} must need the secret"
+            );
+            let (code, head, body) = http(r.port(), &get(p, Some(&token)));
+            assert_eq!(code, 200, "{p}");
+            assert!(!body.is_empty());
+            if p.ends_with("studio.js") {
+                assert!(head.to_lowercase().contains("text/javascript"));
+                assert!(head.contains("script-src 'self'"));
+            }
+        }
+        assert_eq!(
+            http(r.port(), &get("/studio/nothing.js", Some(&token))).0,
+            404
+        );
     }
 }

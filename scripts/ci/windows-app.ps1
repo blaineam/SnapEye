@@ -348,6 +348,40 @@ if ($up) {
         $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
         Check ($LASTEXITCODE -eq 0) 'the shortcut replay is about 6 seconds and decodes' 'the shortcut replay failed its checks'
     }
+    # ---- Studio mode: idle until opened, then the real engine behind the Studio window and the phone page
+    function Studio([string]$json) { $r = Req POST '/api/studio' $token $json; if ($r.StatusCode -eq 200) { $r.Content | ConvertFrom-Json } else { $null } }
+    Check ((Find 'SnapEye Studio') -eq [IntPtr]::Zero) 'quick mode has no Studio window' 'a Studio window is open before it was asked for'
+    $idle = Studio '{"op":"state"}'
+    Check ($null -ne $idle -and -not $idle.ok -and $idle.error -like '*isn''t open*') 'the Studio engine has not started: the remote is told to open Studio first' "the engine answered before Studio was opened: $($idle | ConvertTo-Json -Compress)"
+    Check ((Req GET '/studio/' $null).StatusCode -eq 401) 'the Studio page needs the secret too' 'the Studio page was served without the secret'
+    Start-Process $app -ArgumentList '--studio' | Out-Null
+    $studio = Wait-Window 'SnapEye Studio' 30
+    Check ($studio -ne [IntPtr]::Zero) '--studio opens the Studio window' 'SnapEye.exe --studio opened no Studio window'
+    if ($studio -ne [IntPtr]::Zero) {
+        Start-Sleep -Seconds 3
+        Snap $studio 'app-studio'
+        $bmp = [System.Drawing.Bitmap]::new("$OutDir/app-studio.png"); $seen = @{}; for ($x = 0; $x -lt $bmp.Width; $x += 17) { for ($y = 0; $y -lt $bmp.Height; $y += 17) { $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }; $bmp.Dispose()
+        Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" 'the Studio window is blank'
+        $sp = Req GET '/studio/' $token
+        Check ($sp.StatusCode -eq 200 -and $sp.Content -like '*SnapEye Studio*') 'the same Studio page is served to a paired phone' "the Studio page gave $($sp.StatusCode)"
+        Check ((Req GET '/studio/studio.js' $token).StatusCode -eq 200) 'with its scripts' 'a Studio script was not served'
+        Check ((Req POST '/api/studio' $token '{"op":"state"}' $false).StatusCode -eq 403) 'a Studio request without the safety header is refused' 'a Studio request without the header was accepted'
+        $s0 = Studio '{"op":"state"}'
+        Check ($null -ne $s0 -and $s0.ok -and $s0.state.preview.program -eq 'wide' -and $s0.state.preview.preview -eq 'pulpit') 'the engine started when Studio opened: Wide on program, Pulpit on preview' "unexpected Studio state: $($s0 | ConvertTo-Json -Compress -Depth 6)"
+        $s1 = Studio '{"op":"press","id":"take"}'
+        Check ($s1.ok -and $s1.state.preview.program -eq 'pulpit') 'Take from the phone switches the program' "take gave $($s1 | ConvertTo-Json -Compress -Depth 6)"
+        $s2 = Studio '{"op":"set_option","id":"transition","value":"cut"}'
+        Check ($s2.ok -and (($s2.state.options | Where-Object id -eq 'transition').value -eq 'cut') 'a transition option can be changed' 'set_option did not change the transition'
+        $s3 = Studio '{"op":"press","id":"auto"}'
+        Check ($s3.ok -and $s3.state.preview.auto.on) 'the auto-director can be switched on' 'auto did not turn on'
+        $s4 = Studio '{"op":"press","id":"nonsense"}'
+        Check ($s4.ok -eq $false -and $s4.error) 'an unknown control is refused in plain words' 'an unknown Studio control was accepted'
+        Close-Window $studio
+        Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
+        Start-Sleep -Seconds 1
+        $gone = Studio '{"op":"state"}'
+        Check ($null -ne $gone -and -not $gone.ok) 'and the engine is stopped again: the tray app is back to quick mode' 'the Studio engine kept running after the window closed'
+    }
     $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1
     if ($lan) {
         try { $x = Invoke-WebRequest "http://$($lan.IPAddress):7878/" -UseBasicParsing -SkipHttpErrorCheck -TimeoutSec 5; Write-Host "    (info) reachable on the network address $($lan.IPAddress): HTTP $($x.StatusCode)" }

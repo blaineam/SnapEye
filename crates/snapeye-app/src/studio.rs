@@ -79,6 +79,16 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
     dispatch(engine, now, request)
 }
 
+impl StudioState {
+    /// For the phone remote: answer only if Studio is already open.
+    pub fn handle_if_running(&self, request: &Value) -> Value {
+        if self.0.lock().unwrap().is_none() {
+            return serde_json::json!({"ok": false, "error": "Studio isn't open on the computer. Open it from the SnapEye tray menu."});
+        }
+        handle(self, request)
+    }
+}
+
 /// Dispatch from the Studio window.
 #[tauri::command]
 pub fn studio_dispatch(state: tauri::State<'_, StudioState>, request: Value) -> Value {
@@ -92,11 +102,12 @@ pub fn open_studio(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built = WebviewWindowBuilder::new(app, "studio", WebviewUrl::App("studio/index.html".into()))
-        .title("SnapEye Studio")
-        .inner_size(1360.0, 860.0)
-        .min_inner_size(900.0, 600.0)
-        .build();
+    let built =
+        WebviewWindowBuilder::new(app, "studio", WebviewUrl::App("studio/index.html".into()))
+            .title("SnapEye Studio")
+            .inner_size(1360.0, 860.0)
+            .min_inner_size(900.0, 600.0)
+            .build();
     match built {
         Ok(w) => {
             let app = app.clone();
@@ -128,6 +139,9 @@ mod tests {
         assert_eq!(r["state"]["preview"]["program"], "pulpit");
         let r = handle(&s, &json!({"op": "press", "id": "auto"}));
         assert_eq!(r["state"]["preview"]["auto"]["on"], true);
-        assert_eq!(handle(&s, &json!({"op": "press", "id": "nope"}))["ok"], false);
+        assert_eq!(
+            handle(&s, &json!({"op": "press", "id": "nope"}))["ok"],
+            false
+        );
     }
 }

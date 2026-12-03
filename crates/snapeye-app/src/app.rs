@@ -1180,6 +1180,13 @@ impl snapeye_remote::Controller for Bridge {
             other => Err(format!("there is no button called {other}")),
         }
     }
+
+    fn studio(&self, request: &serde_json::Value) -> serde_json::Value {
+        // Never starts the engine: Studio runs only once it has been opened on the computer.
+        self.0
+            .state::<crate::studio::StudioState>()
+            .handle_if_running(request)
+    }
 }
 
 /// Start, restart or stop the phone remote to match the settings.
