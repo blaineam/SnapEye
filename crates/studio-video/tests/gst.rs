@@ -307,3 +307,128 @@ fn a_missing_video_is_an_error_not_a_panic() {
     use studio_video::stinger::Stinger;
     assert!(Stinger::from_video(Path::new("/no/such/file.webm"), Fps::F25).is_err());
 }
+
+// ---- the delay buffer's H.264 segments ----
+
+use studio_video::delay::{DelayBuffer, SegmentCodec};
+use studio_video::gstmedia::{choose_delay_codec, delay_codec, DelayCodecChoice, H264SegmentCodec};
+
+#[test]
+fn the_delay_codec_choice_prefers_hardware_then_software_then_lossless() {
+    let hw = encoder_candidates(&|n: &str| n == "vtenc_h264_hw", true, true)[0].clone();
+    let sw = encoder_candidates(&|n: &str| n == "x264enc", false, false)[0].clone();
+    let hd30 = 1920 * 1080 * 30;
+    assert_eq!(
+        choose_delay_codec(&[hw.clone(), sw.clone()], false, hd30),
+        DelayCodecChoice::HardwareH264(hw)
+    );
+    assert_eq!(
+        choose_delay_codec(&[sw.clone()], true, hd30),
+        DelayCodecChoice::SoftwareH264(sw.clone())
+    );
+    assert_eq!(
+        choose_delay_codec(&[sw.clone()], false, hd30),
+        DelayCodecChoice::DeltaRle,
+        "software H.264 only when allowed"
+    );
+    assert_eq!(
+        choose_delay_codec(&[sw], true, hd30 * 4),
+        DelayCodecChoice::DeltaRle,
+        "4K60 is too much for software x264"
+    );
+    assert_eq!(choose_delay_codec(&[], true, 1), DelayCodecChoice::DeltaRle);
+}
+
+fn moving_frames(n: u64, w: u32, h: u32) -> Vec<Frame> {
+    let tp = TestPattern::new(w, h, Fps::F25);
+    (0..n).map(|i| tp.frame_number(i)).collect()
+}
+
+#[test]
+fn an_h264_segment_round_trips_with_stamps_and_a_big_saving() {
+    let Some(s) = sinks() else { return };
+    let mut codec = H264SegmentCodec::new(s.encoder().clone(), 25);
+    let frames = moving_frames(25, 640, 360);
+    let data = codec.encode(&frames).unwrap();
+    let raw = 25 * 640 * 360 * 4;
+    assert!(data.len() * 10 < raw, "{} bytes for {raw} raw", data.len());
+    let back = codec.decode(&data).unwrap();
+    assert_eq!(back.len(), 25);
+    for (a, b) in frames.iter().zip(&back) {
+        assert_eq!(a.pts, b.pts);
+        assert_eq!((b.width, b.height), (640, 360));
+    }
+    let counters = back
+        .iter()
+        .zip(0u64..)
+        .filter(|(f, n)| TestPattern::read_counter(f) == *n)
+        .count();
+    assert!(
+        counters >= 22,
+        "the frame counter survives in {counters} of 25"
+    );
+}
+
+#[test]
+fn the_delay_buffer_holds_h264_segments_and_plays_them_back_late() {
+    let Some(s) = sinks() else { return };
+    let codec = Box::new(H264SegmentCodec::new(s.encoder().clone(), 25));
+    let mut buf = DelayBuffer::new(1_000_000, 64 << 20, 25, codec);
+    for f in moving_frames(100, 320, 180) {
+        buf.push(f).unwrap();
+    }
+    assert_eq!(buf.codec_name(), s.encoder().label);
+    let out = buf.pop(Fps::F25.time_of(60)).unwrap().expect("a picture");
+    assert!(
+        out.pts <= Fps::F25.time_of(60) - 1_000_000 + 40_000,
+        "held back by the delay: {}",
+        out.pts
+    );
+    assert!(
+        buf.bytes_used() < 100 * 320 * 180 * 4 / 4,
+        "compressed: {}",
+        buf.bytes_used()
+    );
+}
+
+#[test]
+fn the_real_selection_picks_something_that_works() {
+    if !studio_video::gstmedia::available() {
+        return;
+    }
+    let (choice, mut codec) = delay_codec(true, 640, 360, 25);
+    let frames = moving_frames(10, 640, 360);
+    let data = codec.encode(&frames).unwrap();
+    let back = codec.decode(&data).unwrap();
+    assert_eq!(back.len(), 10, "{choice:?} works");
+}
+
+#[test]
+fn the_engine_picks_the_codec_and_delays_the_program() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    let choice = eng.enable_delay(1_000_000, 256 << 20, true);
+    if studio_video::gstmedia::available() {
+        assert_ne!(
+            choice,
+            DelayCodecChoice::DeltaRle,
+            "an encoder is installed"
+        );
+    }
+    let mut delayed = None;
+    for n in 0..75u64 {
+        let out = eng.tick(Fps::F25.time_of(n)).unwrap();
+        if n == 60 {
+            delayed = out.delayed;
+        }
+    }
+    let d = delayed.expect("a delayed picture once the delay has passed");
+    assert!(
+        d.pts <= Fps::F25.time_of(60) - 1_000_000 + 80_000,
+        "{}",
+        d.pts
+    );
+}

@@ -414,3 +414,205 @@ impl IsoReader for GstIso {
         self.current.clone()
     }
 }
+
+// ---- the delay buffer's H.264 segments --------------------------------------------------------
+
+use crate::delay::{DelayError, SegmentCodec};
+
+/// Compresses a run of program pictures as one H.264 stream (hardware where there is a device,
+/// software otherwise) and decodes it back. A header holds the size and each picture's stamp;
+/// the stream itself is Annex-B. Lossy, opaque pictures only (the program has no alpha).
+pub struct H264SegmentCodec {
+    encoder: Encoder,
+    fps: u32,
+}
+
+impl H264SegmentCodec {
+    pub fn new(encoder: Encoder, fps: u32) -> Self {
+        H264SegmentCodec { encoder, fps }
+    }
+}
+
+fn run_filter(args: &[String], input: Vec<u8>) -> Result<Vec<u8>, DelayError> {
+    let mut child = Command::new("gst-launch-1.0")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| DelayError::Codec(format!("could not start GStreamer: {e}")))?;
+    let mut stdin = child.stdin.take().expect("piped");
+    // Feed on another thread so a full output pipe cannot stall the input.
+    let feeder = std::thread::spawn(move || {
+        let _ = stdin.write_all(&input);
+    });
+    let mut out = Vec::new();
+    let mut err = String::new();
+    if let Some(mut o) = child.stdout.take() {
+        let _ = o.read_to_end(&mut out);
+    }
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut err);
+    }
+    let _ = feeder.join();
+    let status = child
+        .wait()
+        .map_err(|e| DelayError::Codec(format!("GStreamer did not finish: {e}")))?;
+    if status.success() {
+        Ok(out)
+    } else {
+        Err(DelayError::Codec(format!(
+            "GStreamer failed ({status}): {}",
+            err.trim()
+        )))
+    }
+}
+
+impl SegmentCodec for H264SegmentCodec {
+    fn name(&self) -> &str {
+        self.encoder.label
+    }
+
+    fn encode(&mut self, frames: &[Frame]) -> Result<Vec<u8>, DelayError> {
+        let first = frames
+            .first()
+            .ok_or_else(|| DelayError::Codec("an empty segment".into()))?;
+        let (w, h) = (first.width & !1, first.height & !1);
+        let mut raw = Vec::with_capacity(frames.len() * w as usize * h as usize * 4);
+        for f in frames {
+            if f.width < w || f.height < h {
+                return Err(DelayError::Codec(
+                    "pictures change size inside a segment".into(),
+                ));
+            }
+            for y in 0..h as usize {
+                let row =
+                    &f.rgba[y * f.width as usize * 4..y * f.width as usize * 4 + w as usize * 4];
+                for p in row.as_chunks::<4>().0 {
+                    raw.extend_from_slice(&[p[2], p[1], p[0], 255]);
+                }
+            }
+        }
+        let line = format!(
+            "fdsrc fd=0 ! rawvideoparse format=bgra width={w} height={h} framerate={}/1 ! videoconvert ! {} ! h264parse ! video/x-h264,stream-format=byte-stream ! fdsink fd=1",
+            self.fps,
+            encoder_fragment(&self.encoder, auto_kbps(w, h, self.fps), self.fps)
+        );
+        let mut args = vec!["-q".to_string()];
+        args.extend(line.split_whitespace().map(String::from));
+        let stream = run_filter(&args, raw)?;
+        let mut v = Vec::with_capacity(stream.len() + 16 + frames.len() * 8);
+        v.extend_from_slice(&w.to_le_bytes());
+        v.extend_from_slice(&h.to_le_bytes());
+        v.extend_from_slice(&(frames.len() as u32).to_le_bytes());
+        for f in frames {
+            v.extend_from_slice(&f.pts.to_le_bytes());
+        }
+        v.extend_from_slice(&stream);
+        Ok(v)
+    }
+
+    fn decode(&mut self, data: &[u8]) -> Result<Vec<Frame>, DelayError> {
+        let bad = || DelayError::Codec("a damaged segment".into());
+        let u32_at = |at: usize| -> Result<u32, DelayError> {
+            Ok(u32::from_le_bytes(
+                data.get(at..at + 4)
+                    .ok_or_else(bad)?
+                    .try_into()
+                    .map_err(|_| bad())?,
+            ))
+        };
+        let (w, h, n) = (u32_at(0)?, u32_at(4)?, u32_at(8)? as usize);
+        let mut at = 12;
+        let mut pts = Vec::with_capacity(n);
+        for _ in 0..n {
+            let b = data.get(at..at + 8).ok_or_else(bad)?;
+            pts.push(u64::from_le_bytes(b.try_into().map_err(|_| bad())?));
+            at += 8;
+        }
+        let args: Vec<String> = "-q fdsrc fd=0 ! h264parse ! decodebin ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1"
+            .split_whitespace()
+            .map(String::from)
+            .collect();
+        let raw = run_filter(&args, data[at..].to_vec())?;
+        let size = w as usize * h as usize * 4;
+        if raw.len() != size * n {
+            return Err(DelayError::Codec(format!(
+                "decoded {} pictures, expected {n}",
+                raw.len() / size.max(1)
+            )));
+        }
+        Ok(raw
+            .chunks_exact(size)
+            .zip(pts)
+            .map(|(px, t)| {
+                let mut rgba = px.to_vec();
+                for p in rgba.as_chunks_mut::<4>().0 {
+                    p[3] = 255;
+                }
+                Frame::new(w, h, rgba, t)
+            })
+            .collect())
+    }
+}
+
+/// What the machine can do for the delay buffer's segments.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DelayCodecChoice {
+    /// A hardware H.264 encoder: the program held for 30 s costs a few megabytes.
+    HardwareH264(Encoder),
+    /// A software H.264 encoder: smaller than the lossless codec, at a CPU cost.
+    SoftwareH264(Encoder),
+    /// The lossless delta + run-length codec: no dependencies, large (a 1080p frame is kept near
+    /// raw size when the picture moves), so the budget shortens the delay sooner.
+    DeltaRle,
+}
+
+/// Pick the codec from the encoders that really work here (`working`, best first). Software
+/// H.264 is used only when allowed (`allow_software`, because it takes CPU from the encode of
+/// the stream) and the pictures are small enough for it to keep up (`pixels_per_second`).
+pub fn choose_delay_codec(
+    working: &[Encoder],
+    allow_software: bool,
+    pixels_per_second: u64,
+) -> DelayCodecChoice {
+    if let Some(e) = working.iter().find(|e| e.hardware) {
+        return DelayCodecChoice::HardwareH264(e.clone());
+    }
+    // Software x264 at veryfast keeps up with about 1080p30 on one modern core.
+    if allow_software && pixels_per_second <= 1920 * 1080 * 30 {
+        if let Some(e) = working.iter().find(|e| !e.hardware) {
+            return DelayCodecChoice::SoftwareH264(e.clone());
+        }
+    }
+    DelayCodecChoice::DeltaRle
+}
+
+/// The codec to use now, probing this machine.
+pub fn delay_codec(
+    allow_software: bool,
+    width: u32,
+    height: u32,
+    fps: u32,
+) -> (DelayCodecChoice, Box<dyn SegmentCodec>) {
+    let working: Vec<Encoder> = if available() {
+        encoder_candidates(&has_element, true, cfg!(target_os = "macos"))
+            .into_iter()
+            .filter(encoder_works)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let choice = choose_delay_codec(
+        &working,
+        allow_software,
+        u64::from(width) * u64::from(height) * u64::from(fps),
+    );
+    let codec: Box<dyn SegmentCodec> = match &choice {
+        DelayCodecChoice::HardwareH264(e) | DelayCodecChoice::SoftwareH264(e) => {
+            Box::new(H264SegmentCodec::new(e.clone(), fps))
+        }
+        DelayCodecChoice::DeltaRle => Box::new(crate::delay::DeltaRleCodec),
+    };
+    (choice, codec)
+}

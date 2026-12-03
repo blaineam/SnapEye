@@ -231,6 +231,32 @@ impl Engine {
         self.delay = delay;
     }
 
+    /// Hold the program back by `delay_us` within `budget_bytes`, with the best codec this
+    /// machine has (a hardware H.264 encoder, else software H.264 if `allow_software`, else the
+    /// lossless codec). Returns what was chosen.
+    pub fn enable_delay(
+        &mut self,
+        delay_us: Micros,
+        budget_bytes: usize,
+        allow_software: bool,
+    ) -> crate::gstmedia::DelayCodecChoice {
+        let (w, h) = {
+            let c = &self.studio.project().canvas;
+            (c.width, c.height)
+        };
+        let fps = self.studio.project().fps.nominal();
+        let (choice, codec) = crate::gstmedia::delay_codec(allow_software, w, h, fps);
+        // One second of pictures per segment: a hardware encoder's start-up cost is paid once a
+        // second, and the buffer still drops whole seconds when it must shorten.
+        self.delay = Some(DelayBuffer::new(
+            delay_us,
+            budget_bytes,
+            fps.max(1) as usize,
+            codec,
+        ));
+        choice
+    }
+
     pub fn delay(&self) -> Option<&DelayBuffer> {
         self.delay.as_ref()
     }
