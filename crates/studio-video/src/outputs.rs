@@ -65,3 +65,58 @@ impl OutputSet {
         self.surfaces.retain(|(r, _)| *r != role);
     }
 }
+
+/// The virtual camera as an output: every presented picture goes into the camera's shared ring
+/// (letterboxed to the camera's size), and the no-signal card takes over when pictures stop.
+#[cfg(feature = "vcam")]
+pub struct VcamOutput {
+    session: studio_vcam::Session,
+    last_tick: std::time::Instant,
+    /// The last error from the ring, if any (for a status light).
+    pub last_error: Option<String>,
+}
+
+#[cfg(feature = "vcam")]
+impl VcamOutput {
+    pub fn new(session: studio_vcam::Session) -> Self {
+        VcamOutput {
+            session,
+            last_tick: std::time::Instant::now(),
+            last_error: None,
+        }
+    }
+
+    /// Housekeeping to call about ten times a second even when no pictures arrive, so the
+    /// no-signal card appears when frames stop.
+    pub fn tick(&mut self) {
+        let now = std::time::Instant::now();
+        if let Err(e) = self.session.tick(now) {
+            self.last_error = Some(e.to_string());
+        }
+        self.last_tick = now;
+    }
+
+    pub fn frames_sent(&self) -> u64 {
+        self.session.frames_sent
+    }
+}
+
+#[cfg(feature = "vcam")]
+impl OutputSurface for VcamOutput {
+    fn present(&mut self, frame: &Frame) {
+        let now = std::time::Instant::now();
+        match self
+            .session
+            .send_rgba(&frame.rgba, frame.width, frame.height, now)
+        {
+            Ok(()) => self.last_error = None,
+            Err(e) => self.last_error = Some(e.to_string()),
+        }
+        if now.duration_since(self.last_tick) >= std::time::Duration::from_millis(100) {
+            self.tick();
+        }
+    }
+    fn describe(&self) -> String {
+        "virtual camera".into()
+    }
+}
