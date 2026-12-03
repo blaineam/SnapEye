@@ -297,6 +297,11 @@ pub fn start(
                     None,
                 ),
                 CaptureTarget::Region { rect } => (*rect, None),
+                CaptureTarget::VrEye { .. } => {
+                    return Err(Error::Unsupported(
+                        "VR capture is only available on Windows for now",
+                    ))
+                }
                 CaptureTarget::Window { id } => (
                     env.windows
                         .iter()
