@@ -23,7 +23,7 @@ public static class Win {
 '@
 # Reads a saved picture: the red box markup draws, and how many neighbouring pixels are identical
 # (a checkerboard has none until something pixelates it).
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+Add-Type -ReferencedAssemblies ([System.Drawing.Bitmap].Assembly.Location) -TypeDefinition @'
 using System; using System.Drawing;
 public static class Px {
     public static string Analyze(string path) {
