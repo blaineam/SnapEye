@@ -45,12 +45,7 @@ impl DisplayOutput {
     }
 
     fn put(&mut self, f: &Frame) {
-        let vf = studio_video::frame::Frame::new(
-            f.width,
-            f.height,
-            f.rgba.clone(),
-            0,
-        );
+        let vf = studio_video::frame::Frame::new(f.width, f.height, f.rgba.clone(), 0);
         self.win.present(&vf);
     }
 }
