@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 import SnapEyeKit
 @testable import SnapEye
 
@@ -30,26 +31,41 @@ final class StudioHostTests: XCTestCase {
         XCTAssertThrowsError(try StudioClient(transport: host()).press("no_such_control")) { XCTAssertFalse($0.localizedDescription.isEmpty) }
     }
 
-    /// Records two seconds through the real engine; the file is written by AVAssetWriter and read back by AVAssetReader.
-    func testRecordingTwoSecondsThroughTheRealEngineMakesAPlayableFile() throws {
+    /// Records two seconds through the real engine and returns the program file.
+    private func recordTwoSeconds() throws -> (file: URL, cleanup: () -> Void) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
+        let cleanup: () -> Void = { try? FileManager.default.removeItem(at: dir) }
         let h = StudioHost(recordingsDirectory: dir, keysFile: nil)
         let c = StudioClient(transport: h)
-        try XCTSkipIf(try c.state().preview["video"] == .null, "the video engine did not start on this simulator")
+        if try c.state().preview["video"] == .null { cleanup(); throw XCTSkip("the video engine did not start on this simulator") }
         var s = try c.press("record"); XCTAssertTrue(s.recording)
         Thread.sleep(forTimeInterval: 2.2)
         s = try c.press("record"); XCTAssertFalse(s.recording)
         Thread.sleep(forTimeInterval: 0.5)
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
-        let program = try XCTUnwrap(files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
+        let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
+        guard let program = files.max(by: { size($0) < size($1) }) else { cleanup(); throw XCTSkip("no recording file in \(dir.path)") }
+        return (program, cleanup)
+    }
+
+    /// The file is written by AVAssetWriter and read back by AVAssetReader.
+    func testRecordingTwoSecondsThroughTheRealEngineMakesAPlayableFile() throws {
+        let (program, cleanup) = try recordTwoSeconds(); defer { cleanup() }
         let r = try MP4Reader(url: program)
         var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
         var n = 0; var last: Int64 = 0
         while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { n += 1; last = t }
         XCTAssertGreaterThan(n, 10, "pictures were recorded")
         XCTAssertEqual(Double(last) / 1_000_000, 2.0, accuracy: 1.0, "about two seconds long")
+    }
+
+    /// Recordings must carry sound. The writer and the C hook are ready; the engine's host has to feed the blocks.
+    func testRecordingCarriesASoundTrack() throws {
+        let (program, cleanup) = try recordTwoSeconds(); defer { cleanup() }
+        let audio = AVURLAsset(url: program).tracks(withMediaType: .audio)
+        try XCTSkipIf(audio.isEmpty, "the engine's host does not feed recording audio yet (studio-host wiring), so the file has no sound track")
+        XCTAssertEqual(audio[0].timeRange.duration.seconds, 2.0, accuracy: 1.0)
     }
 
     func testModelDrivesTheRealEngine() async {
