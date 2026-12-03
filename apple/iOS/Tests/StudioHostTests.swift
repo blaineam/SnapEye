@@ -40,7 +40,11 @@ final class StudioHostTests: XCTestCase {
         let h = StudioHost(recordingsDirectory: dir, keysFile: nil)
         let c = StudioClient(transport: h)
         if try c.state().preview["video"] == .null { cleanup(); throw XCTSkip("the video engine did not start on this simulator") }
-        var s = try c.press("record"); XCTAssertTrue(s.recording)
+        var s = try c.press("record")
+        // Starting is asynchronous: the phase goes preparing, then recording.
+        var waited = 0
+        while !s.recording && waited < 150 { Thread.sleep(forTimeInterval: 0.1); s = try c.state(); waited += 1 }
+        XCTAssertTrue(s.recording, "recording started (phase \(s.recordingPhase))")
         let start = Date(); var phase = 0.0
         while Date().timeIntervalSince(start) < 2.2 {
             if tone {
@@ -50,7 +54,10 @@ final class StudioHostTests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 0.01)
         }
-        s = try c.press("record"); XCTAssertFalse(s.recording)
+        s = try c.press("record")
+        waited = 0
+        while s.recordingPhase != "idle" && waited < 150 { Thread.sleep(forTimeInterval: 0.1); s = try c.state(); waited += 1 }
+        XCTAssertEqual(s.recordingPhase, "idle", "recording stopped")
         Thread.sleep(forTimeInterval: 0.5)
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
         let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }

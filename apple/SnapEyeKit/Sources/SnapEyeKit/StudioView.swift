@@ -66,8 +66,10 @@ public struct StudioView: View {
             }
             Spacer()
             if s.recording { Label("Recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(SE.rec) }
-            Button(s.recording ? "Stop recording" : "Record") { Task { await model.press("record") } }
+            // Pressing it again while it is starting cancels the start.
+            Button(s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record") { Task { await model.press("record") } }
                 .buttonStyle(SEPrimaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-record")
+                .accessibilityValue(s.recordingPhase)
         }
     }
 

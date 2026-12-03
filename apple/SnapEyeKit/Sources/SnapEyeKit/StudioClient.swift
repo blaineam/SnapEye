@@ -104,7 +104,13 @@ public struct StudioState: Equatable, Sendable, Decodable {
     public var buses: [StudioItem] { items("bus") }
     public var follow: StudioItem? { items("follow").first }
     public var titleControls: [StudioControl] { controls.filter { $0.id.hasPrefix("title:") } }
-    public var recording: Bool { control("record")?.active ?? false }
+    /// idle, preparing (the recording is starting; pressing record again cancels) or recording.
+    public var recordingPhase: String {
+        if let p = items("recording").first?.raw["phase"]?.string { return p }
+        return (control("record")?.active ?? false) ? "recording" : "idle"
+    }
+    public var recording: Bool { recordingPhase == "recording" }
+    public var preparingRecording: Bool { recordingPhase == "preparing" }
     public var programScene: String? { preview["program"]?.string }
     public var previewScene: String? { preview["preview"]?.string }
     /// The clean-up block for one mixer channel, if the engine offers it.

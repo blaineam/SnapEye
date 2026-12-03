@@ -160,10 +160,14 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(identifier: "studio-status").matching(now).firstMatch.waitForExistence(timeout: 5), "cut put Pulpit on air")
         let record = app.buttons["studio-record"]
         record.tap()
-        XCTAssertTrue(app.buttons["studio-record"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.buttons["studio-record"].label, "Stop recording")
+        // Starting takes a moment ("Starting…"); wait for the phase, not for an instant change.
+        func waitForLabel(_ label: String, _ seconds: TimeInterval = 20) -> Bool {
+            let e = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: app.buttons["studio-record"])
+            return XCTWaiter().wait(for: [e], timeout: seconds) == .completed
+        }
+        XCTAssertTrue(waitForLabel("Stop recording"), "recording started: \(app.buttons["studio-record"].label)")
         app.buttons["studio-record"].tap()
-        XCTAssertEqual(app.buttons["studio-record"].label, "Record")
+        XCTAssertTrue(waitForLabel("Record"), "stopping returns to Record: \(app.buttons["studio-record"].label)")
         XCTAssertTrue(app.buttons["studio-mute-mic1"].exists)
         app.buttons["studio-mute-mic1"].tap()
         XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")

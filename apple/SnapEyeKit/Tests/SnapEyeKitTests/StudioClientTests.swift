@@ -98,3 +98,22 @@ final class RefusalVisibilityTests: XCTestCase {
         await m.press("cut"); XCTAssertNil(m.message)
     }
 }
+
+@MainActor
+final class RecordingPhaseTests: XCTestCase {
+    private func state(_ phase: String?, active: Bool) throws -> StudioState {
+        let item = phase.map { #",{"kind":"recording","id":"recording","phase":"\#($0)"}"# } ?? ""
+        let json = #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[{"id":"record","label":"Record","active":\#(active),"disabled":false,"primary":false}],"options":[],"items":[{"kind":"scene","id":"a","name":"A"}\#(item)],"preview":null}}"#
+        return try StudioClient(transport: FakeStudio([json])).state()
+    }
+    func testPhaseComesFromTheRecordingItem() throws {
+        XCTAssertEqual(try state("idle", active: false).recordingPhase, "idle")
+        let p = try state("preparing", active: true)
+        XCTAssertEqual(p.recordingPhase, "preparing"); XCTAssertTrue(p.preparingRecording); XCTAssertFalse(p.recording)
+        XCTAssertTrue(try state("recording", active: true).recording)
+    }
+    func testOlderEnginesFallBackToTheRecordControl() throws {
+        XCTAssertTrue(try state(nil, active: true).recording)
+        XCTAssertEqual(try state(nil, active: false).recordingPhase, "idle")
+    }
+}
