@@ -36,6 +36,7 @@ export function toSnapshot(sv, ctx = {}) {
     keyers,
     cleanup,
     cameras,
+    vcam: items.find((i) => i.kind === "vcam") ?? { available: false, enabled: false, state: "off", source: "program", formats: [], format: "", mirror: false, flip: false, capabilityText: "This engine has no virtual camera yet.", mic: { mode: "cable", on: false, cable: { found: false }, guidance: "" } },
     layouts: items.filter((i) => i.kind === "layout").map((i) => ({ tiles: [], custom: false, ...i })),
     layout: { active: items.find((i) => i.kind === "layout" && i.active)?.id ?? null, scene: pv.layout?.scene ?? "", progress: pv.layout?.progress ?? null, ms: opts.layout_ms?.value ?? 500, easing: opts.layout_easing?.value ?? "ease_in_out" },
     sceneLayouts: Object.fromEntries(items.filter((i) => i.kind === "scene_layout").map((i) => [i.scene, i])),
@@ -87,6 +88,7 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "vcam_on": case "vcam_source": case "vcam_format": case "vcam_mirror": case "vcam_flip": case "vmic_on": return press(id, arg);
     case "layout_clear": case "layout_save": case "layout_delete": case "layout_assign": case "auto_layout": case "auto_layout_resume": case "cue_layout": return press(id, arg);
     case "layout_ms": case "opt:layout_ms": return { op: "set_option", id: "layout_ms", value: +arg };
     case "layout_easing": case "opt:layout_easing": return { op: "set_option", id: "layout_easing", value: arg };

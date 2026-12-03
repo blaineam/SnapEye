@@ -53,6 +53,10 @@ Also in the presentation item: `autopilot:{armed,status:"disarmed|waiting|listen
 
 Follows `STUDIO-PROTOCOL.md` "Layouts". The page additionally needs: `layout` items carrying `tiles:[{slot,rect:{x,y,w,h},z,style:{border:{width,color}|null,corner_radius,shadow,label,highlight_speaking,mirror,crop:[l,t,r,b],zoom}}]` and `custom`; items `{"kind":"scene_layout","scene","layout","slots":{slot:source}}`; presses `layout_save {id?,name,tiles}` (id = update a custom layout, none = new), `layout_delete id`, `layout_assign {scene,slot,source|null}`, `layout_clear`, `cue_layout {index,layout|null}`; options `layout_ms`, `layout_easing`; `auto_layout`, `auto_layout_resume`.
 
+## Virtual camera presses
+
+Item `{"kind":"vcam","available","enabled","state":"off|serving|...","source":"program|preview|layout|slides","layout","format":"1280x720@30","formats":[[id,label]],"mirror","flip","capabilityText","approval":bool,"mic":{"mode":"switch|cable","on"?,"cable":{"found","name"}?,"guidance"}}`. Presses `vcam_on`, `vcam_source {source,layout?}`, `vcam_format id`, `vcam_mirror`, `vcam_flip`, `vmic_on`.
+
 ## Principles in the UI
 
 Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",

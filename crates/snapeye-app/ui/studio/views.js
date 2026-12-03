@@ -493,10 +493,21 @@ views.edit = {
 };
 
 /* ----------------------------------------------------------------- stream */
+function vcamCard(s) {
+  const V = s.vcam, m = V.mic, on = V.enabled && V.state === "serving", wait = V.approval && V.enabled;
+  return `<div class="card" data-testid="vcam-card"><h2>Virtual camera <span class="pill ${on ? "onair" : ""}" data-testid="vcam-light"><i></i>${wait ? "Waiting for approval" : on ? "In use" : "Off"}</span></h2><div class="stack">
+    <p class="muted small" style="margin:0" data-testid="vcam-status">${esc(V.capabilityText)}</p>
+    <label class="row"><input type="checkbox" data-vcamon ${V.enabled ? "checked" : ""} ${V.available ? "" : "disabled"}> <b>Offer SnapEye as a camera</b> <span class="muted small">for Zoom, Teams, Meet, OBS and browsers</span></label>
+    ${V.available ? `<div class="row"><label class="row small muted">Sends ${sel("Source", [["program", "The program"], ["preview", "The preview"], ["layout", "A saved layout"], ["slides", "Slides only"]], V.source, "data-vcamsrc")}</label>${V.source === "layout" ? sel("Layout", s.layouts.map((l) => [l.id, l.name]), V.layout, "data-vcamlayout") : ""}<label class="row small muted">Size ${sel("Size", V.formats, V.format, "data-vcamfmt")}</label></div>
+    <div class="row"><label class="row small"><input type="checkbox" data-vcammirror ${V.mirror ? "checked" : ""}> Mirror</label><label class="row small"><input type="checkbox" data-vcamflip ${V.flip ? "checked" : ""}> Flip upside down</label></div>
+    ${wait ? `<div class="banner info" style="margin:0" role="status" data-testid="vcam-approval">macOS is waiting for you to approve the SnapEye camera extension in System Settings.</div>` : ""}
+    <h3 class="h3">Virtual microphone</h3>
+    ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b></label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
+}
 views.stream = {
   render(s) {
     const r = s.recording, st = s.stream, b = s.backup;
-    return `<div class="grid cols2"><div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}"><i></i>${r.on ? "Recording" : "Not recording"}</span></h2><div class="stack">
+    return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}"><i></i>${r.on ? "Recording" : "Not recording"}</span></h2><div class="stack">
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
       <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
@@ -508,6 +519,14 @@ views.stream = {
       <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div></div>`;
   },
   mount(main, s, ctx) {
+    const vc = (sel2, ev, fn) => main.querySelector(sel2)?.addEventListener(ev, fn);
+    vc("[data-vcamon]", "change", (e) => ctx.send("vcam_on", e.target.checked));
+    vc("[data-vcamsrc]", "change", (e) => ctx.send("vcam_source", { source: e.target.value, layout: s.vcam.layout }));
+    vc("[data-vcamlayout]", "change", (e) => ctx.send("vcam_source", { source: "layout", layout: e.target.value }));
+    vc("[data-vcamfmt]", "change", (e) => ctx.send("vcam_format", e.target.value));
+    vc("[data-vcammirror]", "change", (e) => ctx.send("vcam_mirror", e.target.checked));
+    vc("[data-vcamflip]", "change", (e) => ctx.send("vcam_flip", e.target.checked));
+    vc("[data-vmicon]", "change", (e) => ctx.send("vmic_on", e.target.checked));
     main.querySelector("[data-streamkey]").addEventListener("change", (e) => { ctx.send("stream_key", !!e.target.value); e.target.value = ""; });
     wire(main, ctx);
   },

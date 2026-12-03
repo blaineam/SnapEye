@@ -133,6 +133,7 @@ export function createFakeEngine(opts = {}) {
     layout: { active: null, scene: "wide", progress: null, ms: 500, easing: "ease_in_out", changedAt: 0 },
     sceneLayouts: { wide: { layout: null, slots: { content: "slides", cam1: "cam1", cam2: "cam2", cam3: "cam3", cam4: "cam2" } } },
     autoLayout: { armed: false, overridden: false, lastAt: 0 },
+    vcam: { available: true, os: "windows", enabled: false, state: "off", source: "program", layout: "pip-br", format: "1280x720@30", formats: [["1280x720@30", "720p, 30 fps (default)"], ["1920x1080@30", "1080p, 30 fps"], ["1920x1080@60", "1080p, 60 fps (largest)"], ["640x360@30", "360p, 30 fps"]], mirror: false, flip: false, capabilityText: "Windows 11 22H2 or newer can offer SnapEye as a camera in other programs.", approval: false, mic: { mode: "cable", on: false, cable: { found: false, name: null }, guidance: "Install a virtual audio cable, send SnapEye's program sound to it, and choose its output as the microphone in your meeting app." } },
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -480,6 +481,14 @@ export function createFakeEngine(opts = {}) {
         case "auto_layout": { const AL = s.autoLayout; AL.armed = arg ?? !AL.armed; AL.overridden = false; AL.lastAt = now - 3000; break; }
         case "auto_layout_resume": s.autoLayout.overridden = false; break;
         case "cue_layout": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.layout && !s.layouts.some((l) => l.id === arg.layout)) throw new Error("No such layout"); c.layout = arg.layout || null; break; }
+        case "vcam_on": { const V = s.vcam; if (!V.available) throw new Error("A virtual camera isn't possible on this system"); V.enabled = arg ?? !V.enabled; V.state = V.enabled ? "serving" : "off"; break; }
+        case "vcam_source": { const V = s.vcam; if (!["program", "preview", "layout", "slides"].includes(arg.source)) throw new Error("Pick program, preview, a layout or slides only"); if (arg.source === "layout") { if (!s.layouts.some((l) => l.id === arg.layout)) throw new Error("Pick a saved layout"); V.layout = arg.layout; } V.source = arg.source; break; }
+        case "vcam_format": { const V = s.vcam; if (!V.formats.some(([k]) => k === arg)) throw new Error("That size isn't offered"); V.format = arg; break; }
+        case "vcam_mirror": s.vcam.mirror = arg ?? !s.vcam.mirror; break;
+        case "vcam_flip": s.vcam.flip = arg ?? !s.vcam.flip; break;
+        case "vmic_on": { const m = s.vcam.mic; if (m.mode !== "switch") throw new Error("On this system the microphone goes through a virtual audio cable you install"); m.on = arg ?? !m.on; break; }
+        case "vcam_demo_cable": s.vcam.mic.cable = arg ? { found: true, name: "CABLE Input (VB-Audio Virtual Cable)" } : { found: false, name: null }; break;
+        case "vcam_demo_os": { const V = s.vcam; V.os = arg; V.mic = arg === "linux" ? { mode: "switch", on: false, guidance: "" } : { mode: "cable", on: false, cable: { found: false, name: null }, guidance: V.mic.guidance }; V.available = arg !== "phone"; V.capabilityText = arg === "phone" ? "A phone or browser can't offer a camera to other programs." : arg === "macos" ? "macOS needs a one-time approval of the SnapEye camera extension." : V.capabilityText; V.approval = arg === "macos"; break; }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;

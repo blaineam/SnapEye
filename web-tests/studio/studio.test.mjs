@@ -723,6 +723,36 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- virtual camera and microphone
+{
+  const page = await open();
+  await tab(page, "Record & stream");
+  const V = async () => (await state(page)).vcam;
+  check((await tid(page, "vcam-light").textContent()).includes("Off") && (await tid(page, "vcam-status").textContent()).includes("Windows 11"), "the virtual camera starts off, with the system's plain status", "vcam initial");
+  await page.locator("[data-vcamon]").check();
+  check((await V()).enabled && (await tid(page, "vcam-light").textContent()).includes("In use"), "turning it on lights an On-air style indicator", "vcam on");
+  await page.locator("[data-vcamsrc]").selectOption("layout");
+  check((await V()).source === "layout" && await page.locator("[data-vcamlayout]").count() === 1, "the source can be the program, preview, a saved layout or slides only", "vcam source");
+  await page.locator("[data-vcamlayout]").selectOption("gallery-4");
+  check((await V()).layout === "gallery-4", "a saved layout can be chosen", "vcam layout");
+  await page.locator("[data-vcamfmt]").selectOption("1920x1080@60");
+  check((await V()).format === "1920x1080@60", "the size can be picked (up to 1080p at 60)", "vcam format");
+  await page.locator("[data-vcammirror]").check(); await page.locator("[data-vcamflip]").check();
+  check((await V()).mirror && (await V()).flip, "mirror and flip", "vcam mirror");
+  check((await tid(page, "vmic-cable").textContent()).includes("No virtual audio cable found") && await page.locator("[data-vmicon]").count() === 0, "on Windows the microphone row explains the virtual cable instead of a switch", "vmic windows");
+  await page.evaluate(() => window.studioTest.engine.press("vcam_demo_cable", true));
+  check((await tid(page, "vmic-cable").textContent()).includes("CABLE Input"), "and names the cable it found", "vmic cable");
+  await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "linux"));
+  await page.locator("[data-vmicon]").check();
+  check((await V()).mic.on, "on Linux the microphone is a switch", "vmic linux");
+  await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "macos"));
+  check(await tid(page, "vcam-approval").count() === 1 && (await tid(page, "vcam-light").textContent()).includes("Waiting for approval"), "macOS shows it is waiting for approval of the extension", "macos approval");
+  await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "phone"));
+  check(await page.locator("[data-vcamon]").isDisabled() && (await tid(page, "vcam-status").textContent()).includes("can't offer a camera"), "a phone or browser says it isn't possible", "phone vcam");
+  await page.screenshot({ path: join(shots, "vcam-light.png") });
+  await page.context().close();
+}
+
 // ---- live captions
 {
   const page = await open();
