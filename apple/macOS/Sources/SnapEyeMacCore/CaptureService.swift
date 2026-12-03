@@ -35,6 +35,11 @@ public final class CaptureService: @unchecked Sendable {
         guard source.permissionGranted else { throw CaptureError.permissionDenied }
         await sleep(settings.captureWait)
         let image = try await source.screenshot(target, showCursor: settings.video.showCursor)
+        return try deliver(image, settings: settings)
+    }
+
+    /// Encode and place an already captured image (also used for system-picker window captures).
+    public func deliver(_ image: CGImage, settings: Settings) throws -> CaptureResult {
         if settings.destination == .clipboard {
             pasteboard?.put(png: try ImageWriter.encode(image, as: .png))
             return CaptureResult(url: nil, width: image.width, height: image.height)

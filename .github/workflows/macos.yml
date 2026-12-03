@@ -37,3 +37,38 @@ jobs:
         run: swift test
       - name: Rust side of the golden file
         run: cargo test -p snapeye-core --test golden
+
+  app:
+    name: App build, sandbox entitlements, UI tests (fake capture)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        working-directory: apple/macOS
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build (Release, sandboxed, ad hoc signed) and check the entitlements
+        working-directory: apple/macOS
+        run: |
+          xcodebuild -project SnapEye.xcodeproj -scheme SnapEye -configuration Release -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES build
+          ent=$(codesign -d --entitlements - build/Build/Products/Release/SnapEye.app 2>&1)
+          echo "$ent"
+          for k in app-sandbox device.camera device.audio-input network.server; do
+            echo "$ent" | grep -q "com.apple.security.$k" || { echo "missing entitlement $k"; exit 1; }
+          done
+          echo "$ent" | grep -q "get-task-allow" && { echo "debug entitlement leaked into Release"; exit 1; } || true
+      - name: UI tests against the real app with a fake capture source
+        working-directory: apple/macOS
+        run: |
+          xcodebuild -project SnapEye.xcodeproj -scheme SnapEye -configuration Debug -derivedDataPath build-ui \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES test -resultBundlePath ui.xcresult
+      - name: Upload UI test results
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-ui-results
+          path: apple/macOS/ui.xcresult

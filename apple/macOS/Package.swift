@@ -6,7 +6,7 @@ import PackageDescription
 // links this package. Pieces shared with iOS move to ../SnapEyeKit once it lands.
 let package = Package(
     name: "SnapEyeMacCore",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     products: [.library(name: "SnapEyeMacCore", targets: ["SnapEyeMacCore"])],
     targets: [
         .target(name: "SnapEyeMacCore"),

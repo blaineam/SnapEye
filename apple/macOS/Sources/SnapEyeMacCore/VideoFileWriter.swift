@@ -74,11 +74,14 @@ public final class VideoFileWriter {
         if let s = shifted { _ = audio[track].append(s) }
     }
 
-    public func finish(endingAt end: CMTime? = nil) async throws {
-        lock.lock()
+    private func closeInputs(_ end: CMTime?) {
+        lock.lock(); defer { lock.unlock() }
         video.markAsFinished(); audio.forEach { $0.markAsFinished() }
         if let e = end, let o = origin { writer.endSession(atSourceTime: CMTimeSubtract(e, o)) }
-        lock.unlock()
+    }
+
+    public func finish(endingAt end: CMTime? = nil) async throws {
+        closeInputs(end)
         await writer.finishWriting()
         if writer.status != .completed { throw writer.error ?? CaptureError.failed("finishWriting") }
     }
