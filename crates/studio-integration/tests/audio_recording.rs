@@ -21,12 +21,14 @@ fn engine() -> Engine {
     e
 }
 
-fn sinks() -> (
+type Sinks = (
     MemoryAudio,
     MemoryAudio,
     Box<dyn AudioSink>,
     BTreeMap<String, Box<dyn AudioSink>>,
-) {
+);
+
+fn sinks() -> Sinks {
     let (program, iso) = (MemoryAudio::default(), MemoryAudio::default());
     let mut isos: BTreeMap<String, Box<dyn AudioSink>> = BTreeMap::new();
     isos.insert("mic1".into(), Box::new(iso.clone()));
