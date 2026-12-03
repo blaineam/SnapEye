@@ -123,15 +123,12 @@ impl Chain {
             .iter()
             .enumerate()
             .map(|(i, s)| {
-                let inst = if s.bypass {
-                    None
-                } else {
-                    match host.load(&s.plugin, sample_rate) {
-                        Ok(p) => Some(p),
-                        Err(error) => {
-                            problems.push(Problem { slot: i, error });
-                            None
-                        }
+                // Bypassed slots are loaded too, so they can be switched on later without a rebuild.
+                let inst = match host.load(&s.plugin, sample_rate) {
+                    Ok(p) => Some(p),
+                    Err(error) => {
+                        problems.push(Problem { slot: i, error });
+                        None
                     }
                 };
                 Slot {
@@ -151,6 +148,7 @@ impl Chain {
     pub fn latency_samples(&self) -> u32 {
         self.slots
             .iter()
+            .filter(|s| !s.spec.bypass)
             .filter_map(|s| s.inst.as_ref())
             .map(|p| p.latency_samples())
             .sum()

@@ -3512,6 +3512,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-audio-rt"
+version = "0.1.0"
+dependencies = [
+ "studio-audio",
+ "studio-core",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "studio-auto"
 version = "0.1.0"
 dependencies = [
