@@ -3338,6 +3338,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "snapeye-fake-openvr"
+version = "0.1.0"
+dependencies = [
+ "snapeye-core",
+ "snapeye-platform",
+ "snapeye-testkit",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "snapeye-output"
 version = "0.1.0"
 dependencies = [
@@ -3377,6 +3387,7 @@ dependencies = [
 name = "snapeye-testkit"
 version = "0.1.0"
 dependencies = [
+ "image",
  "snapeye-core",
  "snapeye-platform",
  "windows 0.101.0",

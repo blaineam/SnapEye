@@ -148,12 +148,7 @@ mod tests {
         let r = crop_rect(WIDTH, HEIGHT, insets);
         assert_eq!(
             (r.x, r.y, r.width, r.height),
-            (
-                HIDDEN_X as i32,
-                HIDDEN_Y as i32,
-                VISIBLE_W,
-                VISIBLE_H
-            )
+            (HIDDEN_X as i32, HIDDEN_Y as i32, VISIBLE_W, VISIBLE_H)
         );
     }
 

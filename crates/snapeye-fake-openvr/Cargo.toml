@@ -1,0 +1,28 @@
+[package]
+name = "snapeye-fake-openvr"
+description = "A fake openvr_api.dll for CI: serves a known moving test picture per eye. Not shipped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The library is named openvr_api so the build produces openvr_api.dll, which is the file name
+# SnapEye loads. It exports the same C functions as Valve's DLL (see openvr_capi.h).
+[lib]
+name = "openvr_api"
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+snapeye-core = { path = "../snapeye-core" }
+snapeye-platform = { path = "../snapeye-platform" }
+snapeye-testkit = { path = "../snapeye-testkit" }
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+] }
+
+[lints]
+workspace = true

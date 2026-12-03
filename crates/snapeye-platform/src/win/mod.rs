@@ -10,6 +10,7 @@ mod monitors;
 mod overlay;
 mod record;
 pub mod trim;
+mod vr;
 mod windows_list;
 
 use snapeye_core::{
@@ -82,6 +83,8 @@ impl WindowsBackend {
             Some(CaptureTarget::Region { rect: r }) => r.intersect(&rect).is_some(),
             // Every display, or the picker (which freezes every display).
             Some(CaptureTarget::Screen { monitor: None }) | None => true,
+            // The headset's picture comes from the compositor, not from a display.
+            Some(CaptureTarget::VrEye { .. }) => false,
         };
         if !affected {
             return Ok(());
@@ -146,6 +149,7 @@ impl CaptureBackend for WindowsBackend {
             hdr: true,
             video: true,
             global_hotkeys: true,
+            vr: true,
             notes: vec!["video, audio and webcam are not implemented yet".into()],
             ..Default::default()
         }
@@ -186,6 +190,7 @@ impl CaptureBackend for WindowsBackend {
                 let pieces = self.grab_monitors(&session, &chosen)?;
                 compose(&pieces, region)
             }
+            CaptureTarget::VrEye { eye } => vr::capture_still(*eye),
             CaptureTarget::Region { rect } => {
                 let all = monitors::list();
                 let hit: Vec<_> = all
@@ -257,6 +262,10 @@ impl CaptureBackend for WindowsBackend {
 
     fn monitors(&self) -> Vec<MonitorInfo> {
         monitors::list()
+    }
+
+    fn vr_status(&self) -> snapeye_core::vr::VrStatus {
+        vr::status()
     }
 
     fn windows(&self) -> Vec<WindowInfo> {

@@ -13,6 +13,7 @@ path = "src/lib.rs"
 
 [dependencies]
 snapeye-core = { path = "../snapeye-core" }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 snapeye-platform = { path = "../snapeye-platform" }

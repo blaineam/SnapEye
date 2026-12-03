@@ -133,7 +133,13 @@ impl Insets {
 /// needs that); a degenerate inset falls back to the whole image.
 pub fn crop_rect(width: u32, height: u32, insets: Insets) -> Rect {
     let whole = Rect::new(0, 0, width, height);
-    let clamp = |v: f32| if v.is_finite() { v.clamp(0.0, 0.9) } else { 0.0 };
+    let clamp = |v: f32| {
+        if v.is_finite() {
+            v.clamp(0.0, 0.9)
+        } else {
+            0.0
+        }
+    };
     let x0 = (clamp(insets.left) * width as f32).round() as u32;
     let x1 = width - (clamp(insets.right) * width as f32).round() as u32;
     let y0 = (clamp(insets.top) * height as f32).round() as u32;
@@ -205,10 +211,7 @@ fn depth_from(tris: &[[P; 3]], axis: usize, from_far_end: bool) -> f32 {
 /// of each side, so a lens-shaped mesh whose corners reach further in still
 /// leaves the whole visible middle in the picture (the corners stay dark).
 pub fn insets_from_hidden_mesh(vertices: &[(f32, f32)]) -> Insets {
-    let tris: Vec<[P; 3]> = vertices
-        .chunks_exact(3)
-        .map(|c| [c[0], c[1], c[2]])
-        .collect();
+    let tris: Vec<[P; 3]> = vertices.as_chunks::<3>().0.to_vec();
     if tris.is_empty() {
         return Insets::NONE;
     }

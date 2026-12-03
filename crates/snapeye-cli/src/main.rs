@@ -2,6 +2,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use snapeye_core::{
     frame_ops::compose,
     settings::{Destination, ImageFormat},
+    vr::{eye_path, Eye, VrSelection},
     CaptureBackend, CaptureTarget, Frame, PickMode, Picked, Rect, Settings,
 };
 use snapeye_output::Delivered;
@@ -49,6 +50,10 @@ enum Command {
 
 #[derive(Args)]
 struct RecordArgs {
+    /// Record what one eye of a SteamVR headset sees, lens-corrected: `left`, `right` or `both`
+    /// (two files). SteamVR must be running.
+    #[arg(long, conflicts_with_all = ["display", "window", "region", "pick"])]
+    vr: Option<VrSelection>,
     /// Record one display by number (see `snapeye list`). Default: the main display.
     #[arg(long, conflicts_with_all = ["window", "region", "pick"])]
     display: Option<u32>,
@@ -136,6 +141,10 @@ struct SelftestArgs {
 
 #[derive(Args)]
 struct ShotArgs {
+    /// Capture what one eye of a SteamVR headset sees, lens-corrected: `left`, `right` or `both`
+    /// (two pictures). SteamVR must be running.
+    #[arg(long, conflicts_with_all = ["display", "window", "region", "pick"])]
+    vr: Option<VrSelection>,
     /// Capture one display by number (see `snapeye list`). Default: every display.
     #[arg(long, conflicts_with_all = ["window", "region"])]
     display: Option<u32>,
@@ -242,8 +251,17 @@ fn doctor() -> Res {
         ("microphone", c.microphone),
         ("webcam", c.webcam),
         ("global hotkeys", c.global_hotkeys),
+        ("VR headset", c.vr),
     ] {
         println!("  {label:<15}{}", if on { "yes" } else { "no" });
+    }
+    if c.vr {
+        match backend.vr_status() {
+            snapeye_core::vr::VrStatus::Ready { headset } => {
+                println!("  VR now:        ready ({headset})")
+            }
+            snapeye_core::vr::VrStatus::Unavailable(why) => println!("  VR now:        {why}"),
+        }
     }
     for n in c.notes {
         println!("  note: {n}");
@@ -321,7 +339,64 @@ fn window_target(backend: &dyn CaptureBackend, which: &str) -> Result<CaptureTar
     Ok(CaptureTarget::Window { id })
 }
 
+/// Where to put one eye's picture when a name was given: the name as is for one eye, with
+/// the eye added when both are taken so the two can't overwrite each other.
+fn vr_output(base: &std::path::Path, eye: Eye, both: bool) -> PathBuf {
+    if both {
+        eye_path(base, eye)
+    } else {
+        base.to_path_buf()
+    }
+}
+
+fn shot_vr(a: &ShotArgs, selection: VrSelection) -> Res {
+    let mut backend = snapeye_platform::default_backend();
+    let eyes = selection.eyes();
+    for eye in &eyes {
+        let frame = backend.capture_still(&CaptureTarget::VrEye { eye: *eye })?;
+        println!("captured {eye} eye {}x{}", frame.width, frame.height);
+        if let Some(path) = &a.output {
+            let path = vr_output(path, *eye, eyes.len() > 1);
+            let format = match path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_lowercase)
+                .as_deref()
+            {
+                Some("jpg" | "jpeg") => ImageFormat::Jpeg,
+                Some("webp") => ImageFormat::Webp,
+                _ => ImageFormat::Png,
+            };
+            std::fs::write(&path, snapeye_output::encode(&frame, format)?)?;
+            println!("saved {}", path.display());
+            continue;
+        }
+        let mut settings = Settings::default();
+        if let Some(f) = a.format {
+            settings.image_format = match f {
+                Format::Png => ImageFormat::Png,
+                Format::Jpg => ImageFormat::Jpeg,
+                Format::Webp => ImageFormat::Webp,
+            };
+        }
+        if let Some(folder) = &a.folder {
+            settings.destination = Destination::Folder;
+            settings.folder = Some(folder.clone());
+        } else if let Some(Dest::Clipboard) = a.to {
+            settings.destination = Destination::Clipboard;
+        }
+        match snapeye_output::deliver(&frame, &settings)? {
+            Delivered::File(p) => println!("saved {}", p.display()),
+            Delivered::Clipboard => println!("copied to the clipboard"),
+        }
+    }
+    Ok(())
+}
+
 fn shot(a: ShotArgs) -> Res {
+    if let Some(selection) = a.vr {
+        return shot_vr(&a, selection);
+    }
     let mut backend = snapeye_platform::default_backend();
     let frame = if let Some(kind) = a.pick {
         let mode = match kind {
@@ -478,7 +553,10 @@ fn print_summary(s: &snapeye_core::recording::RecordingSummary) {
 fn record(a: RecordArgs) -> Res {
     use snapeye_core::recording::RecordOptions;
     let mut backend = snapeye_platform::default_backend();
-    let target = if a.pick {
+    let eyes: Vec<Eye> = a.vr.map(|v| v.eyes()).unwrap_or_default();
+    let target = if let Some(eye) = eyes.first() {
+        CaptureTarget::VrEye { eye: *eye }
+    } else if a.pick {
         let outcome = backend.pick(PickMode::Region)?;
         match outcome.picked {
             Picked::Region(rect) => CaptureTarget::Region { rect },
@@ -534,13 +612,38 @@ fn record(a: RecordArgs) -> Res {
             }),
         ..Default::default()
     };
-    let recording = backend.start_recording(&target, &path, &options)?;
-    println!("recording to {} ...", path.display());
-    let shared: SharedRecording = Arc::new(Mutex::new(Some(recording)));
+    // Both eyes: one file each, started together; the first is stopped if the second won't start.
+    let mut recordings = Vec::new();
+    if eyes.len() > 1 {
+        for eye in &eyes {
+            let file = eye_path(&path, *eye);
+            match backend.start_recording(&CaptureTarget::VrEye { eye: *eye }, &file, &options) {
+                Ok(r) => {
+                    println!("recording the {eye} eye to {} ...", file.display());
+                    recordings.push(r);
+                }
+                Err(e) => {
+                    for r in recordings {
+                        let _ = r.stop();
+                    }
+                    return Err(e.into());
+                }
+            }
+        }
+    } else {
+        recordings.push(backend.start_recording(&target, &path, &options)?);
+        println!("recording to {} ...", path.display());
+    }
+    let shared: Vec<SharedRecording> = recordings
+        .into_iter()
+        .map(|r| Arc::new(Mutex::new(Some(r))))
+        .collect();
     // Ctrl+C finishes the file instead of leaving an unplayable one.
     let for_handler = shared.clone();
     snapeye_platform::on_interrupt(Box::new(move || {
-        finish_shared(&for_handler);
+        for s in &for_handler {
+            finish_shared(s);
+        }
         std::process::exit(0);
     }));
     match a.seconds {
@@ -551,7 +654,9 @@ fn record(a: RecordArgs) -> Res {
             let _ = std::io::stdin().read_line(&mut line);
         }
     }
-    finish_shared(&shared);
+    for s in &shared {
+        finish_shared(s);
+    }
     Ok(())
 }
 

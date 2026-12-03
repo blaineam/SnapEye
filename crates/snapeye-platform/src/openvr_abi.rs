@@ -43,8 +43,7 @@ pub type InitInternal = unsafe extern "C" fn(error: *mut i32, app_type: i32) -> 
 pub type ShutdownInternal = unsafe extern "C" fn();
 pub type IsHmdPresent = unsafe extern "C" fn() -> bool;
 pub type IsRuntimeInstalled = unsafe extern "C" fn() -> bool;
-pub type GetGenericInterface =
-    unsafe extern "C" fn(version: *const u8, error: *mut i32) -> isize;
+pub type GetGenericInterface = unsafe extern "C" fn(version: *const u8, error: *mut i32) -> isize;
 pub type GetInitErrorDescription = unsafe extern "C" fn(error: i32) -> *const u8;
 pub type GetMirrorTextureD3D11 =
     unsafe extern "C" fn(eye: i32, device: *mut c_void, view: *mut *mut c_void) -> i32;
@@ -104,7 +103,10 @@ mod tests {
     fn compositor_table_layout_matches_the_header() {
         let t = table("IVRCompositor");
         assert_eq!(t.len(), COMPOSITOR_FN_COUNT);
-        assert_eq!(t[COMPOSITOR_GET_MIRROR_TEXTURE_D3D11], "GetMirrorTextureD3D11");
+        assert_eq!(
+            t[COMPOSITOR_GET_MIRROR_TEXTURE_D3D11],
+            "GetMirrorTextureD3D11"
+        );
         assert_eq!(
             t[COMPOSITOR_RELEASE_MIRROR_TEXTURE_D3D11],
             "ReleaseMirrorTextureD3D11"
@@ -116,7 +118,10 @@ mod tests {
         let t = table("IVRSystem");
         assert_eq!(t.len(), SYSTEM_FN_COUNT);
         assert_eq!(t[SYSTEM_GET_HIDDEN_AREA_MESH], "GetHiddenAreaMesh");
-        assert_eq!(t[SYSTEM_GET_STRING_PROPERTY], "GetStringTrackedDeviceProperty");
+        assert_eq!(
+            t[SYSTEM_GET_STRING_PROPERTY],
+            "GetStringTrackedDeviceProperty"
+        );
     }
 
     #[test]

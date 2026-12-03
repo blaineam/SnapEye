@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,4 +21,10 @@ unsafe_op_in_unsafe_fn = "warn"
 # The pixel work (scaling, tone-mapping, the test pattern, audio mixing) is unusably slow in an
 # unoptimised build, which makes tests and CI recordings unrepresentative. Optimise it always.
 [profile.dev.package.snapeye-core]
+opt-level = 3
+
+# The fake OpenVR runtime redraws a full eye image 90 times a second; unoptimised that is far too slow.
+[profile.dev.package.snapeye-testkit]
+opt-level = 3
+[profile.dev.package.snapeye-fake-openvr]
 opt-level = 3

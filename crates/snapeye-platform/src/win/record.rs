@@ -87,7 +87,10 @@ unsafe impl<T> Send for Shared<T> {}
 unsafe impl<T> Sync for Shared<T> {}
 
 struct Setup {
-    item: GraphicsCaptureItem,
+    /// The Windows.Graphics.Capture item; `None` for a VR eye, which has its own feed.
+    item: Option<GraphicsCaptureItem>,
+    /// Record this eye of a VR headset instead.
+    vr_eye: Option<snapeye_core::vr::Eye>,
     /// Size of what the capture item delivers.
     source: (u32, u32),
     /// Part of it to record.
@@ -121,7 +124,8 @@ fn resolve(target: &CaptureTarget) -> Result<Setup> {
             };
             let (item, rect, hdr_display) = monitor_item(index)?;
             Ok(Setup {
-                item,
+                item: Some(item),
+                vr_eye: None,
                 source: (rect.width, rect.height),
                 crop: Rect::new(0, 0, rect.width, rect.height),
                 hdr_display,
@@ -138,10 +142,21 @@ fn resolve(target: &CaptureTarget) -> Result<Setup> {
             };
             let (item, mrect, hdr_display) = monitor_item(m.index)?;
             Ok(Setup {
-                item,
+                item: Some(item),
+                vr_eye: None,
                 source: (mrect.width, mrect.height),
                 crop: Rect::new(rect.x - mrect.x, rect.y - mrect.y, rect.width, rect.height),
                 hdr_display,
+            })
+        }
+        CaptureTarget::VrEye { eye } => {
+            let probe = super::vr::probe(*eye)?;
+            Ok(Setup {
+                item: None,
+                vr_eye: Some(*eye),
+                source: probe.source,
+                crop: probe.crop,
+                hdr_display: false,
             })
         }
         CaptureTarget::Window { id } => {
@@ -166,7 +181,8 @@ fn resolve(target: &CaptureTarget) -> Result<Setup> {
                 })
                 .is_some_and(|m| m.hdr);
             Ok(Setup {
-                item,
+                item: Some(item),
+                vr_eye: None,
                 source: (w, h),
                 crop: Rect::new(0, 0, w, h),
                 hdr_display: hdr,
@@ -649,78 +665,41 @@ fn record(
     // A display in HDR mode is asked for in SDR by the system (see HdrHandling): video
     // tone-mapping on the GPU comes later.
     let _ = setup.hdr_display;
-    let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
-        &winrt_device,
-        DirectXPixelFormat::B8G8R8A8UIntNormalized,
-        3,
-        windows::Graphics::SizeInt32 {
-            Width: sw as i32,
-            Height: sh as i32,
-        },
-    )
-    .map_err(be)?;
-
+    // A VR eye is drawn straight into `latest` on every tick; anything else comes from
+    // Windows.Graphics.Capture, which fills `latest` as frames arrive.
+    let vr_feed = match setup.vr_eye {
+        Some(eye) => Some(super::vr::Feed::open(&device, eye)?),
+        None => None,
+    };
+    let vr_target = match &vr_feed {
+        Some(f) => Some(f.target(&latest.0)?),
+        None => None,
+    };
     let copy_lock = Arc::new(Mutex::new(()));
-    let handler_ctx = Shared(context.clone());
-    let handler_latest = Shared(latest.0.clone());
-    let (flag, lock) = (have_frame.clone(), copy_lock.clone());
-    let token = pool
-        .FrameArrived(&TypedEventHandler::new(
-            move |p: windows::core::InRef<'_, Direct3D11CaptureFramePool>, _| {
-                let Some(p) = p.as_ref() else {
-                    return Ok(());
-                };
-                let Ok(frame) = p.TryGetNextFrame() else {
-                    return Ok(());
-                };
-                if let Ok(surface) = frame.Surface() {
-                    if let Ok(access) = surface.cast::<IDirect3DDxgiInterfaceAccess>() {
-                        // SAFETY: the surface is a D3D11 texture on our device.
-                        if let Ok(src) = unsafe { access.GetInterface::<ID3D11Texture2D>() } {
-                            let _g = lock.lock();
-                            let content = frame.ContentSize().unwrap_or_default();
-                            let cw = (content.Width.max(0) as u32).min(sw);
-                            let ch = (content.Height.max(0) as u32).min(sh);
-                            let boxed = D3D11_BOX {
-                                left: 0,
-                                top: 0,
-                                front: 0,
-                                right: cw,
-                                bottom: ch,
-                                back: 1,
-                            };
-                            // SAFETY: both textures belong to the multithread-protected device.
-                            unsafe {
-                                handler_ctx.0.CopySubresourceRegion(
-                                    &handler_latest.0,
-                                    0,
-                                    0,
-                                    0,
-                                    0,
-                                    &src,
-                                    0,
-                                    Some(&boxed),
-                                );
-                            }
-                            flag.store(true, Ordering::SeqCst);
-                        }
-                    }
-                }
-                let _ = frame.Close();
-                Ok(())
-            },
-        ))
-        .map_err(be)?;
-    let session = pool.CreateCaptureSession(&setup.item).map_err(be)?;
-    let _ = session.SetIsBorderRequired(false);
-    let _ = session.SetIsCursorCaptureEnabled(options.show_cursor);
-    session.StartCapture().map_err(be)?;
+    let wgc = match &setup.item {
+        Some(item) => Some(start_wgc(
+            item,
+            &winrt_device,
+            (sw, sh),
+            &context,
+            &latest,
+            &have_frame,
+            &copy_lock,
+            options.show_cursor,
+        )?),
+        None => None,
+    };
+    if let (Some(f), Some(t)) = (&vr_feed, &vr_target) {
+        f.render(&context, t);
+        have_frame.store(true, Ordering::SeqCst);
+    }
 
     let waited = Instant::now();
     while !have_frame.load(Ordering::SeqCst) {
         if waited.elapsed() > FIRST_FRAME_TIMEOUT {
-            let _ = session.Close();
-            let _ = pool.Close();
+            if let Some(w) = wgc {
+                w.close();
+            }
             return Err(Error::Backend(
                 "Windows delivered no frame to record (is the screen locked?)".into(),
             ));
@@ -825,6 +804,10 @@ fn record(
         let target = &ring[(n as usize) % RING];
         {
             let _g = copy_lock.lock();
+            if let (Some(f), Some(t)) = (&vr_feed, &vr_target) {
+                // The headset picture is drawn fresh for every video frame.
+                f.render(&context, t);
+            }
             // SAFETY: both textures belong to the multithread-protected device.
             unsafe { context.CopySubresourceRegion(target, 0, 0, 0, 0, &latest.0, 0, Some(&crop)) };
             if let Some((_, overlay, _, _)) = webcam.as_ref() {
@@ -893,9 +876,9 @@ fn record(
         e.finish();
         ms.load(Ordering::Relaxed)
     });
-    let _ = pool.RemoveFrameArrived(token);
-    let _ = session.Close();
-    let _ = pool.Close();
+    if let Some(w) = wgc {
+        w.close();
+    }
     // SAFETY: finishes the MP4 (writes the index) and releases the file.
     let finalized = match writer.lock() {
         Ok(g) => unsafe { g.0.writer.Finalize() },
@@ -928,6 +911,106 @@ fn record(
         webcam: webcam_label,
         webcam_file,
         webcam_frames_dropped: webcam_dropped,
+    })
+}
+
+/// A running Windows.Graphics.Capture session feeding the `latest` texture.
+struct Wgc {
+    pool: Direct3D11CaptureFramePool,
+    session: windows::Graphics::Capture::GraphicsCaptureSession,
+    token: i64,
+}
+
+impl Wgc {
+    fn close(self) {
+        let _ = self.pool.RemoveFrameArrived(self.token);
+        let _ = self.session.Close();
+        let _ = self.pool.Close();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn start_wgc(
+    item: &GraphicsCaptureItem,
+    winrt_device: &IDirect3DDevice,
+    (sw, sh): (u32, u32),
+    context: &ID3D11DeviceContext,
+    latest: &Shared<ID3D11Texture2D>,
+    have_frame: &Arc<AtomicBool>,
+    copy_lock: &Arc<Mutex<()>>,
+    show_cursor: bool,
+) -> Result<Wgc> {
+    // A display in HDR mode is asked for in SDR by the system (see HdrHandling): video
+    // tone-mapping on the GPU comes later.
+    let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+        winrt_device,
+        DirectXPixelFormat::B8G8R8A8UIntNormalized,
+        3,
+        windows::Graphics::SizeInt32 {
+            Width: sw as i32,
+            Height: sh as i32,
+        },
+    )
+    .map_err(be)?;
+
+    let handler_ctx = Shared(context.clone());
+    let handler_latest = Shared(latest.0.clone());
+    let (flag, lock) = (have_frame.clone(), copy_lock.clone());
+    let token = pool
+        .FrameArrived(&TypedEventHandler::new(
+            move |p: windows::core::InRef<'_, Direct3D11CaptureFramePool>, _| {
+                let Some(p) = p.as_ref() else {
+                    return Ok(());
+                };
+                let Ok(frame) = p.TryGetNextFrame() else {
+                    return Ok(());
+                };
+                if let Ok(surface) = frame.Surface() {
+                    if let Ok(access) = surface.cast::<IDirect3DDxgiInterfaceAccess>() {
+                        // SAFETY: the surface is a D3D11 texture on our device.
+                        if let Ok(src) = unsafe { access.GetInterface::<ID3D11Texture2D>() } {
+                            let _g = lock.lock();
+                            let content = frame.ContentSize().unwrap_or_default();
+                            let cw = (content.Width.max(0) as u32).min(sw);
+                            let ch = (content.Height.max(0) as u32).min(sh);
+                            let boxed = D3D11_BOX {
+                                left: 0,
+                                top: 0,
+                                front: 0,
+                                right: cw,
+                                bottom: ch,
+                                back: 1,
+                            };
+                            // SAFETY: both textures belong to the multithread-protected device.
+                            unsafe {
+                                handler_ctx.0.CopySubresourceRegion(
+                                    &handler_latest.0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    &src,
+                                    0,
+                                    Some(&boxed),
+                                );
+                            }
+                            flag.store(true, Ordering::SeqCst);
+                        }
+                    }
+                }
+                let _ = frame.Close();
+                Ok(())
+            },
+        ))
+        .map_err(be)?;
+    let session = pool.CreateCaptureSession(item).map_err(be)?;
+    let _ = session.SetIsBorderRequired(false);
+    let _ = session.SetIsCursorCaptureEnabled(show_cursor);
+    session.StartCapture().map_err(be)?;
+    Ok(Wgc {
+        pool,
+        session,
+        token,
     })
 }
 
