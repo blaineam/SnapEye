@@ -177,18 +177,28 @@ impl Profile {
     /// nothing to send.
     pub fn check(&self) -> std::result::Result<(), String> {
         for c in &self.controls {
-            Control::from_id(&c.control).ok_or_else(|| format!("{}: unknown control '{}'", self.id, c.control))?;
+            Control::from_id(&c.control)
+                .ok_or_else(|| format!("{}: unknown control '{}'", self.id, c.control))?;
             if c.min >= c.max || !(c.min..=c.max).contains(&c.default) {
                 return Err(format!("{}: {} has a bad range", self.id, c.control));
             }
-            if !c.set.path.contains("{value}") && !c.set.body.as_deref().unwrap_or("").contains("{value}") {
-                return Err(format!("{}: {} set request never uses {{value}}", self.id, c.control));
+            if !c.set.path.contains("{value}")
+                && !c.set.body.as_deref().unwrap_or("").contains("{value}")
+            {
+                return Err(format!(
+                    "{}: {} set request never uses {{value}}",
+                    self.id, c.control
+                ));
             }
         }
         if let Some(p) = &self.ptz {
             match p.mode {
-                VelocityMode::Vector if p.vector.is_empty() => return Err(format!("{}: vector PTZ with no requests", self.id)),
-                VelocityMode::Direction if p.directions.is_empty() => return Err(format!("{}: direction PTZ with no directions", self.id)),
+                VelocityMode::Vector if p.vector.is_empty() => {
+                    return Err(format!("{}: vector PTZ with no requests", self.id))
+                }
+                VelocityMode::Direction if p.directions.is_empty() => {
+                    return Err(format!("{}: direction PTZ with no directions", self.id))
+                }
                 _ => {}
             }
             if p.stop.is_empty() || p.speed_max <= 0.0 {
@@ -242,7 +252,11 @@ fn render(t: &str, vars: &BTreeMap<&str, String>) -> Result<String> {
         if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !name.is_empty() {
             match vars.get(name) {
                 Some(v) => out.push_str(v),
-                None => return Err(CamError::Protocol(format!("the profile uses {{{name}}} but nothing supplies it"))),
+                None => {
+                    return Err(CamError::Protocol(format!(
+                        "the profile uses {{{name}}} but nothing supplies it"
+                    )))
+                }
             }
             rest = &rest[i + j + 1..];
         } else {
@@ -275,10 +289,14 @@ fn extract(p: &Parse, body: &str) -> Option<String> {
                 other => other.to_string(),
             })
         }
-        Parse::Xml { element } => xml::parse(body).ok()?.find(element).map(|n| n.text.trim().to_string()).or_else(|| {
-            let r = xml::parse(body).ok()?;
-            (r.name == *element).then(|| r.text.trim().to_string())
-        }),
+        Parse::Xml { element } => xml::parse(body)
+            .ok()?
+            .find(element)
+            .map(|n| n.text.trim().to_string())
+            .or_else(|| {
+                let r = xml::parse(body).ok()?;
+                (r.name == *element).then(|| r.text.trim().to_string())
+            }),
     }
 }
 
@@ -294,7 +312,14 @@ pub struct HttpCamera<T: Http> {
 impl<T: Http> HttpCamera<T> {
     /// `base` is `http://host[:port]` (no trailing slash).
     pub fn new(client: Client<T>, base: &str, profile: Profile) -> Self {
-        HttpCamera { client, base: base.trim_end_matches('/').to_string(), profile, token: None, caps: None, last_dir: None }
+        HttpCamera {
+            client,
+            base: base.trim_end_matches('/').to_string(),
+            profile,
+            token: None,
+            caps: None,
+            last_dir: None,
+        }
     }
 
     pub fn dashboard_url(&self) -> String {
@@ -319,22 +344,34 @@ impl<T: Http> HttpCamera<T> {
             return Err(CamError::Unauthorized);
         }
         if !(200..300).contains(&r.status) {
-            return Err(CamError::Rejected(format!("the camera answered HTTP {}", r.status)));
+            return Err(CamError::Rejected(format!(
+                "the camera answered HTTP {}",
+                r.status
+            )));
         }
         if let Some(e) = &self.profile.error_contains {
             if r.body.contains(e.as_str()) {
-                return Err(CamError::Rejected(r.body.trim().chars().take(120).collect()));
+                return Err(CamError::Rejected(
+                    r.body.trim().chars().take(120).collect(),
+                ));
             }
         }
         if let Some(ok) = &self.profile.ok_contains {
             if !r.body.contains(ok.as_str()) {
-                return Err(CamError::Rejected(r.body.trim().chars().take(120).collect()));
+                return Err(CamError::Rejected(
+                    r.body.trim().chars().take(120).collect(),
+                ));
             }
         }
         Ok(())
     }
 
-    fn call(&mut self, req: &Req, extra: &[(&'static str, String)], checked: bool) -> Result<HttpResponse> {
+    fn call(
+        &mut self,
+        req: &Req,
+        extra: &[(&'static str, String)],
+        checked: bool,
+    ) -> Result<HttpResponse> {
         self.ensure_login()?;
         let mut vars = self.vars();
         for (k, v) in extra {
@@ -346,7 +383,12 @@ impl<T: Http> HttpCamera<T> {
             url: format!("{}{}", self.base, path),
             headers: vec![],
             body: match &req.body {
-                Some(b) => Some((req.content_type.clone().unwrap_or_else(|| "application/json".into()), render(b, &vars)?)),
+                Some(b) => Some((
+                    req.content_type
+                        .clone()
+                        .unwrap_or_else(|| "application/json".into()),
+                    render(b, &vars)?,
+                )),
                 None => None,
             },
         };
@@ -360,7 +402,9 @@ impl<T: Http> HttpCamera<T> {
     }
 
     fn ensure_login(&mut self) -> Result<()> {
-        let Some(login) = self.profile.login.clone() else { return Ok(()) };
+        let Some(login) = self.profile.login.clone() else {
+            return Ok(());
+        };
         if self.token.is_some() {
             return Ok(());
         }
@@ -371,13 +415,23 @@ impl<T: Http> HttpCamera<T> {
             url: format!("{}{}", self.base, render(&login.req.path, &vars)?),
             headers: vec![],
             body: match &login.req.body {
-                Some(b) => Some((login.req.content_type.clone().unwrap_or_else(|| "application/json".into()), render(b, &vars)?)),
+                Some(b) => Some((
+                    login
+                        .req
+                        .content_type
+                        .clone()
+                        .unwrap_or_else(|| "application/json".into()),
+                    render(b, &vars)?,
+                )),
                 None => None,
             },
         };
         let resp = self.client.request(&r)?;
         if !(200..300).contains(&resp.status) {
-            return Err(CamError::Rejected(format!("the camera answered HTTP {} to sign-in", resp.status)));
+            return Err(CamError::Rejected(format!(
+                "the camera answered HTTP {} to sign-in",
+                resp.status
+            )));
         }
         match extract(&login.token, &resp.body) {
             Some(t) if !t.is_empty() => {
@@ -399,7 +453,11 @@ impl<T: Http> HttpCamera<T> {
     }
 
     fn def(&self, c: Control) -> Option<ControlDef> {
-        self.profile.controls.iter().find(|d| d.control == c.id()).cloned()
+        self.profile
+            .controls
+            .iter()
+            .find(|d| d.control == c.id())
+            .cloned()
     }
 
     /// Drop the sign-in token (after the camera forgot it).
@@ -421,7 +479,10 @@ fn unlerp(v: f32, r: [f32; 2]) -> f32 {
 }
 
 fn dir_name(pan: f32, tilt: f32) -> Option<&'static str> {
-    let (dx, dy) = ((pan.abs() > 0.05) as i8 * pan.signum() as i8, (tilt.abs() > 0.05) as i8 * tilt.signum() as i8);
+    let (dx, dy) = (
+        (pan.abs() > 0.05) as i8 * pan.signum() as i8,
+        (tilt.abs() > 0.05) as i8 * tilt.signum() as i8,
+    );
     Some(match (dx, dy) {
         (0, 0) => return None,
         (0, 1) => "up",
@@ -446,10 +507,23 @@ impl<T: Http> CameraControl for HttpCamera<T> {
         }
         let mut caps = Caps::default();
         for d in self.profile.controls.clone() {
-            let Some(c) = Control::from_id(&d.control) else { continue };
+            let Some(c) = Control::from_id(&d.control) else {
+                continue;
+            };
             match self.read(&d.get) {
                 Ok(_) => {
-                    caps.controls.insert(c, Capability { range: Range { min: d.min, max: d.max, step: d.step, default: d.default }, auto: false });
+                    caps.controls.insert(
+                        c,
+                        Capability {
+                            range: Range {
+                                min: d.min,
+                                max: d.max,
+                                step: d.step,
+                                default: d.default,
+                            },
+                            auto: false,
+                        },
+                    );
                 }
                 // This model does not have it: hide the control.
                 Err(CamError::Rejected(_) | CamError::Protocol(_)) => {}
@@ -471,7 +545,11 @@ impl<T: Http> CameraControl for HttpCamera<T> {
                     zoom: true,
                     velocity: true,
                     absolute: p.absolute.is_some(),
-                    presets: if p.preset_recall.is_some() { p.presets } else { 0 },
+                    presets: if p.preset_recall.is_some() {
+                        p.presets
+                    } else {
+                        0
+                    },
                 };
             }
         }
@@ -481,27 +559,53 @@ impl<T: Http> CameraControl for HttpCamera<T> {
 
     fn get(&mut self, c: Control) -> Result<Reading> {
         let d = self.def(c).ok_or(CamError::Unsupported(c.label()))?;
-        Ok(Reading { value: self.read(&d.get)?, auto: false })
+        Ok(Reading {
+            value: self.read(&d.get)?,
+            auto: false,
+        })
     }
 
     fn set(&mut self, c: Control, value: f32) -> Result<()> {
         let d = self.def(c).ok_or(CamError::Unsupported(c.label()))?;
         if !(d.min..=d.max).contains(&value) {
-            return Err(CamError::OutOfRange { what: c.label(), min: d.min, max: d.max, got: value });
+            return Err(CamError::OutOfRange {
+                what: c.label(),
+                min: d.min,
+                max: d.max,
+                got: value,
+            });
         }
-        let r = Range { min: d.min, max: d.max, step: d.step, default: d.default };
-        self.call(&d.set, &[("value", num(r.snap(value)))], true).map(|_| ())
+        let r = Range {
+            min: d.min,
+            max: d.max,
+            step: d.step,
+            default: d.default,
+        };
+        self.call(&d.set, &[("value", num(r.snap(value)))], true)
+            .map(|_| ())
     }
 
     fn ptz_velocity(&mut self, pan: f32, tilt: f32, zoom: f32) -> Result<()> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("pan/tilt/zoom speed"))?;
-        let (pan, tilt, zoom) = (pan.clamp(-1.0, 1.0), tilt.clamp(-1.0, 1.0), zoom.clamp(-1.0, 1.0));
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom speed"))?;
+        let (pan, tilt, zoom) = (
+            pan.clamp(-1.0, 1.0),
+            tilt.clamp(-1.0, 1.0),
+            zoom.clamp(-1.0, 1.0),
+        );
         if pan == 0.0 && tilt == 0.0 && zoom == 0.0 {
             return self.ptz_stop_all(&p);
         }
         match p.mode {
             VelocityMode::Vector => {
-                let extra = [("pan", num((pan * p.speed_max).round())), ("tilt", num((tilt * p.speed_max).round())), ("zoom", num((zoom * p.speed_max).round()))];
+                let extra = [
+                    ("pan", num((pan * p.speed_max).round())),
+                    ("tilt", num((tilt * p.speed_max).round())),
+                    ("zoom", num((zoom * p.speed_max).round())),
+                ];
                 for r in &p.vector {
                     self.call(r, &extra, true)?;
                 }
@@ -510,14 +614,32 @@ impl<T: Http> CameraControl for HttpCamera<T> {
             VelocityMode::Direction => {
                 let sp = |v: f32| num((v.abs() * p.speed_max).round().max(1.0));
                 if let Some(d) = dir_name(pan, tilt) {
-                    let r = p.directions.get(d).ok_or(CamError::Unsupported("that direction"))?;
-                    let extra = [("pan_speed", sp(pan)), ("tilt_speed", sp(tilt)), ("speed", sp(pan.abs().max(tilt.abs())))];
+                    let r = p
+                        .directions
+                        .get(d)
+                        .ok_or(CamError::Unsupported("that direction"))?;
+                    let extra = [
+                        ("pan_speed", sp(pan)),
+                        ("tilt_speed", sp(tilt)),
+                        ("speed", sp(pan.abs().max(tilt.abs()))),
+                    ];
                     self.call(r, &extra, true)?;
                     self.last_dir = Some(d.to_string());
                 }
                 if zoom.abs() > 0.05 {
-                    let r = p.directions.get(if zoom > 0.0 { "zoom-in" } else { "zoom-out" }).ok_or(CamError::Unsupported("zoom speed"))?;
-                    self.call(r, &[("speed", sp(zoom)), ("pan_speed", sp(zoom)), ("tilt_speed", sp(zoom))], true)?;
+                    let r = p
+                        .directions
+                        .get(if zoom > 0.0 { "zoom-in" } else { "zoom-out" })
+                        .ok_or(CamError::Unsupported("zoom speed"))?;
+                    self.call(
+                        r,
+                        &[
+                            ("speed", sp(zoom)),
+                            ("pan_speed", sp(zoom)),
+                            ("tilt_speed", sp(zoom)),
+                        ],
+                        true,
+                    )?;
                 }
                 Ok(())
             }
@@ -525,31 +647,67 @@ impl<T: Http> CameraControl for HttpCamera<T> {
     }
 
     fn ptz_stop(&mut self) -> Result<()> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("pan/tilt/zoom speed"))?;
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom speed"))?;
         self.ptz_stop_all(&p)
     }
 
     fn ptz_goto(&mut self, pose: Pose) -> Result<()> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
-        let req = p.absolute.clone().ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
-        let (pr, tr, zr) = (p.pan_range.unwrap_or([-1.0, 1.0]), p.tilt_range.unwrap_or([-1.0, 1.0]), p.zoom_range.unwrap_or([0.0, 1.0]));
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
+        let req = p
+            .absolute
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
+        let (pr, tr, zr) = (
+            p.pan_range.unwrap_or([-1.0, 1.0]),
+            p.tilt_range.unwrap_or([-1.0, 1.0]),
+            p.zoom_range.unwrap_or([0.0, 1.0]),
+        );
         let extra = [
-            ("pan", num(lerp((pose.pan.clamp(-1.0, 1.0) + 1.0) / 2.0, pr).round())),
-            ("tilt", num(lerp((pose.tilt.clamp(-1.0, 1.0) + 1.0) / 2.0, tr).round())),
+            (
+                "pan",
+                num(lerp((pose.pan.clamp(-1.0, 1.0) + 1.0) / 2.0, pr).round()),
+            ),
+            (
+                "tilt",
+                num(lerp((pose.tilt.clamp(-1.0, 1.0) + 1.0) / 2.0, tr).round()),
+            ),
             ("zoom", num(lerp(pose.zoom.clamp(0.0, 1.0), zr).round())),
         ];
         self.call(&req, &extra, true).map(|_| ())
     }
 
     fn ptz_position(&mut self) -> Result<Pose> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
-        let pos = p.position.clone().ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
+        let pos = p
+            .position
+            .clone()
+            .ok_or(CamError::Unsupported("pan/tilt/zoom position"))?;
         let r = self.call(&pos.req, &[], false)?;
         if !(200..300).contains(&r.status) {
             return Err(CamError::Rejected(format!("HTTP {}", r.status)));
         }
-        let v = |pr: &Parse| extract(pr, &r.body).and_then(|s| s.trim().parse::<f32>().ok()).ok_or_else(|| CamError::Protocol("the position reply is missing a value".into()));
-        let (pr, tr, zr) = (p.pan_range.unwrap_or([-1.0, 1.0]), p.tilt_range.unwrap_or([-1.0, 1.0]), p.zoom_range.unwrap_or([0.0, 1.0]));
+        let v = |pr: &Parse| {
+            extract(pr, &r.body)
+                .and_then(|s| s.trim().parse::<f32>().ok())
+                .ok_or_else(|| CamError::Protocol("the position reply is missing a value".into()))
+        };
+        let (pr, tr, zr) = (
+            p.pan_range.unwrap_or([-1.0, 1.0]),
+            p.tilt_range.unwrap_or([-1.0, 1.0]),
+            p.zoom_range.unwrap_or([0.0, 1.0]),
+        );
         Ok(Pose {
             pan: unlerp(v(&pos.pan)?, pr) * 2.0 - 1.0,
             tilt: unlerp(v(&pos.tilt)?, tr) * 2.0 - 1.0,
@@ -558,21 +716,55 @@ impl<T: Http> CameraControl for HttpCamera<T> {
     }
 
     fn preset_store(&mut self, slot: u8) -> Result<()> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("presets"))?;
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("presets"))?;
         let r = p.preset_store.ok_or(CamError::Unsupported("presets"))?;
         if p.presets > 0 && slot >= p.presets {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: f32::from(p.presets - 1), got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: f32::from(p.presets - 1),
+                got: f32::from(slot),
+            });
         }
-        self.call(&r, &[("slot", slot.to_string()), ("slot1", (u16::from(slot) + 1).to_string())], true).map(|_| ())
+        self.call(
+            &r,
+            &[
+                ("slot", slot.to_string()),
+                ("slot1", (u16::from(slot) + 1).to_string()),
+            ],
+            true,
+        )
+        .map(|_| ())
     }
 
     fn preset_recall(&mut self, slot: u8) -> Result<()> {
-        let p = self.profile.ptz.clone().ok_or(CamError::Unsupported("presets"))?;
+        let p = self
+            .profile
+            .ptz
+            .clone()
+            .ok_or(CamError::Unsupported("presets"))?;
         let r = p.preset_recall.ok_or(CamError::Unsupported("presets"))?;
         if p.presets > 0 && slot >= p.presets {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: f32::from(p.presets - 1), got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: f32::from(p.presets - 1),
+                got: f32::from(slot),
+            });
         }
-        self.call(&r, &[("slot", slot.to_string()), ("slot1", (u16::from(slot) + 1).to_string())], true).map(|_| ())
+        self.call(
+            &r,
+            &[
+                ("slot", slot.to_string()),
+                ("slot1", (u16::from(slot) + 1).to_string()),
+            ],
+            true,
+        )
+        .map(|_| ())
     }
 }
 
@@ -583,11 +775,20 @@ impl<T: Http> HttpCamera<T> {
         if !(200..300).contains(&r.status) {
             return Err(CamError::Rejected(format!("HTTP {}", r.status)));
         }
-        extract(&a.parse, &r.body).map(|_| ()).ok_or_else(|| CamError::Protocol("the camera does not answer that".into()))
+        extract(&a.parse, &r.body)
+            .map(|_| ())
+            .ok_or_else(|| CamError::Protocol("the camera does not answer that".into()))
     }
 
     fn ptz_stop_all(&mut self, p: &PtzDef) -> Result<()> {
-        let extra = [("pan", "0".to_string()), ("tilt", "0".to_string()), ("zoom", "0".to_string()), ("speed", "0".to_string()), ("pan_speed", "0".to_string()), ("tilt_speed", "0".to_string())];
+        let extra = [
+            ("pan", "0".to_string()),
+            ("tilt", "0".to_string()),
+            ("zoom", "0".to_string()),
+            ("speed", "0".to_string()),
+            ("pan_speed", "0".to_string()),
+            ("tilt_speed", "0".to_string()),
+        ];
         for r in &p.stop {
             self.call(r, &extra, true)?;
         }
@@ -600,17 +801,31 @@ impl<T: Http> HttpCamera<T> {
 
 /// Which profile a camera at `base` answers to, by each profile's detect request. The first that
 /// matches wins; `None` if none does (use ONVIF, or just the dashboard).
-pub fn detect<T: Http>(client: &mut Client<T>, base: &str, profiles: &[Profile]) -> Result<Option<Profile>> {
+pub fn detect<T: Http>(
+    client: &mut Client<T>,
+    base: &str,
+    profiles: &[Profile],
+) -> Result<Option<Profile>> {
     let base = base.trim_end_matches('/');
     for p in profiles {
         let Some(d) = &p.detect else { continue };
         let mut vars = BTreeMap::new();
         vars.insert("channel", "0".to_string());
         let url = format!("{base}{}", render(&d.req.path, &vars)?);
-        let req = HttpRequest { method: d.req.method.clone(), url, headers: vec![], body: None };
+        let req = HttpRequest {
+            method: d.req.method.clone(),
+            url,
+            headers: vec![],
+            body: None,
+        };
         match client.request(&req) {
-            Ok(r) if (200..300).contains(&r.status) && r.body.contains(d.expect.as_str()) => return Ok(Some(p.clone())),
-            Ok(_) | Err(CamError::Rejected(_) | CamError::Protocol(_) | CamError::Timeout | CamError::Io(_)) => {}
+            Ok(r) if (200..300).contains(&r.status) && r.body.contains(d.expect.as_str()) => {
+                return Ok(Some(p.clone()))
+            }
+            Ok(_)
+            | Err(
+                CamError::Rejected(_) | CamError::Protocol(_) | CamError::Timeout | CamError::Io(_),
+            ) => {}
             Err(e) => return Err(e),
         }
     }
@@ -639,9 +854,23 @@ pub fn dashboard_panel<T: Http>(
 ) -> DashboardPanel {
     let url = format!("{}{}", base.trim_end_matches('/'), path);
     let embeddable = client.request(&HttpRequest::get(&url)).ok().map(|r| {
-        let xfo = r.header("x-frame-options").unwrap_or("").to_ascii_lowercase();
-        let csp = r.header("content-security-policy").unwrap_or("").to_ascii_lowercase();
-        !(xfo.contains("deny") || xfo.contains("sameorigin") || csp.contains("frame-ancestors 'none'") || csp.contains("frame-ancestors 'self'"))
+        let xfo = r
+            .header("x-frame-options")
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let csp = r
+            .header("content-security-policy")
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        !(xfo.contains("deny")
+            || xfo.contains("sameorigin")
+            || csp.contains("frame-ancestors 'none'")
+            || csp.contains("frame-ancestors 'self'"))
     });
-    DashboardPanel { url, title: title.into(), embeddable, credential_account: credential_account.map(str::to_string) }
+    DashboardPanel {
+        url,
+        title: title.into(),
+        embeddable,
+        credential_account: credential_account.map(str::to_string),
+    }
 }

@@ -28,7 +28,10 @@ fn credentials(arg: &Value, lookup: &CredentialLookup) -> Option<Credentials> {
     if let Some(acct) = s(arg, "credential_account") {
         return lookup(acct).and_then(|c| Credentials::parse(&c));
     }
-    Some(Credentials { user: s(arg, "user")?.to_string(), password: s(arg, "password").unwrap_or("").to_string() })
+    Some(Credentials {
+        user: s(arg, "user")?.to_string(),
+        password: s(arg, "password").unwrap_or("").to_string(),
+    })
 }
 
 fn base_url(address: &str) -> String {
@@ -41,7 +44,9 @@ fn base_url(address: &str) -> String {
 
 /// The standard factory: VISCA over IP, ONVIF, vendor HTTP profiles (auto-detected unless `profile`
 /// is given), Windows UVC, and plain digital zoom.
-pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
+pub fn standard(
+    lookup: CredentialLookup,
+) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
     move |arg: &Value| {
         let kind = s(arg, "type").ok_or("which kind of camera? (type)")?;
         let name = s(arg, "name");
@@ -57,13 +62,29 @@ pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCam
                 if let Some(a) = arg.get("visca_address").and_then(Value::as_u64) {
                     c = c.with_address(a.clamp(1, 7) as u8);
                 }
-                Ok(NewCamera { name: name.unwrap_or(addr).to_string(), kind: "ip", ctrl: Box::new(c) })
+                Ok(NewCamera {
+                    name: name.unwrap_or(addr).to_string(),
+                    kind: "ip",
+                    ctrl: Box::new(c),
+                })
             }
             "onvif" => {
-                let addr = s(arg, "xaddr").or_else(|| s(arg, "address")).ok_or("give the camera's address")?;
-                let url = if addr.contains("/onvif/") { addr.to_string() } else { format!("{}/onvif/device_service", base_url(addr)) };
-                let c = OnvifCamera::connect(HttpTransport::default(), &url, credentials(arg, &lookup)).map_err(|e| e.to_string())?;
-                Ok(NewCamera { name: name.unwrap_or(addr).to_string(), kind: "ip", ctrl: Box::new(c) })
+                let addr = s(arg, "xaddr")
+                    .or_else(|| s(arg, "address"))
+                    .ok_or("give the camera's address")?;
+                let url = if addr.contains("/onvif/") {
+                    addr.to_string()
+                } else {
+                    format!("{}/onvif/device_service", base_url(addr))
+                };
+                let c =
+                    OnvifCamera::connect(HttpTransport::default(), &url, credentials(arg, &lookup))
+                        .map_err(|e| e.to_string())?;
+                Ok(NewCamera {
+                    name: name.unwrap_or(addr).to_string(),
+                    kind: "ip",
+                    ctrl: Box::new(c),
+                })
             }
             "vendor" => {
                 let addr = s(arg, "address").ok_or("give the camera's address")?;
@@ -77,13 +98,22 @@ pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCam
                         .ok_or("this camera's brand is not recognised; try ONVIF, or open its own dashboard")?,
                 };
                 let label = profile.name.clone();
-                Ok(NewCamera { name: name.map_or(label, str::to_string), kind: "ip", ctrl: Box::new(HttpCamera::new(client, &base, profile)) })
+                Ok(NewCamera {
+                    name: name.map_or(label, str::to_string),
+                    kind: "ip",
+                    ctrl: Box::new(HttpCamera::new(client, &base, profile)),
+                })
             }
             "uvc" => {
                 #[cfg(windows)]
                 {
-                    let c = crate::uvc::win::WinUvc::open(s(arg, "device")).map_err(|e| e.to_string())?;
-                    Ok(NewCamera { name: name.or(s(arg, "device")).unwrap_or("Webcam").to_string(), kind: "uvc", ctrl: Box::new(c) })
+                    let c = crate::uvc::win::WinUvc::open(s(arg, "device"))
+                        .map_err(|e| e.to_string())?;
+                    Ok(NewCamera {
+                        name: name.or(s(arg, "device")).unwrap_or("Webcam").to_string(),
+                        kind: "uvc",
+                        ctrl: Box::new(c),
+                    })
                 }
                 #[cfg(not(windows))]
                 {
@@ -92,9 +122,15 @@ pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCam
             }
             "digital" => {
                 let z = arg.get("max_zoom").and_then(Value::as_f64).unwrap_or(3.0) as f32;
-                Ok(NewCamera { name: name.unwrap_or("Digital zoom").to_string(), kind: "uvc", ctrl: Box::new(crate::digital::DigitalCamera::new(z)) })
+                Ok(NewCamera {
+                    name: name.unwrap_or("Digital zoom").to_string(),
+                    kind: "uvc",
+                    ctrl: Box::new(crate::digital::DigitalCamera::new(z)),
+                })
             }
-            other => Err(format!("'{other}' is not a kind of camera Studio can control")),
+            other => Err(format!(
+                "'{other}' is not a kind of camera Studio can control"
+            )),
         }
     }
 }

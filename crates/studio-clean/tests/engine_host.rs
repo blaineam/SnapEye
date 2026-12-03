@@ -139,3 +139,43 @@ fn clean_up_sits_on_the_master_bus_and_holds_loudness() {
     assert!(out > -27.0, "{out}");
     assert!(true_peak_db(&l) < 0.0);
 }
+
+#[test]
+fn stereo_master_slot_keeps_the_image_and_holds_loudness() {
+    use studio_clean::plugin::StereoCleanPlugin;
+    let mut builtin = BuiltinHost::default();
+    builtin.register_stereo("builtin:clean:master", |rate| {
+        let (p, _c) = StereoCleanPlugin::new(rate, Role::Master, Settings::preset(Preset::Master));
+        Box::new(p)
+    });
+    let mut other = FakeHost;
+    let mut host = CompositeHost {
+        builtin: &mut builtin,
+        other: &mut other,
+    };
+    let mut e = engine();
+    let spec = ChainSpec {
+        slots: vec![SlotSpec {
+            plugin: "builtin:clean:master".into(),
+            bypass: false,
+            state: None,
+        }],
+    };
+    e.set_bus_chain("pgm", &spec, &mut host);
+    assert!(e.problems().is_empty(), "{:?}", e.problems());
+    let (mut x, _) = speech_like(RATE, 60.0, 9);
+    let cur = lufs_integrated(&[&x], RATE);
+    gain_db(&mut x, -33.0 - cur);
+    let (mut l, mut r) = (vec![], vec![]);
+    for chunk in x.chunks(480) {
+        let o = e.process(&[("mic", chunk)], chunk.len()).program;
+        l.extend(o.l);
+        r.extend(o.r);
+    }
+    let out = lufs_integrated(&[&l[10 * 48000..], &r[10 * 48000..]], RATE);
+    println!("stereo master through the engine: {out:.1} LUFS from -33");
+    assert!(out > -27.0, "{out}");
+    // linked: the two sides keep their level relationship
+    let d = rms_db(&l[10 * 48000..]) - rms_db(&r[10 * 48000..]);
+    assert!(d.abs() < 0.5, "image moved {d} dB");
+}

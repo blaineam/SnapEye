@@ -22,7 +22,12 @@ pub struct HttpRequest {
 
 impl HttpRequest {
     pub fn get(url: &str) -> HttpRequest {
-        HttpRequest { method: "GET".into(), url: url.into(), headers: vec![], body: None }
+        HttpRequest {
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            body: None,
+        }
     }
 }
 
@@ -36,7 +41,10 @@ pub struct HttpResponse {
 
 impl HttpResponse {
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -51,7 +59,9 @@ pub struct TcpHttp {
 
 impl Default for TcpHttp {
     fn default() -> Self {
-        TcpHttp { timeout: Duration::from_secs(5) }
+        TcpHttp {
+            timeout: Duration::from_secs(5),
+        }
     }
 }
 
@@ -63,16 +73,25 @@ impl Http for TcpHttp {
             .map_err(|e| CamError::Io(e.to_string()))?
             .next()
             .ok_or_else(|| CamError::Io(format!("no address for {host}")))?;
-        let mut s = TcpStream::connect_timeout(&addr, self.timeout).map_err(|e| CamError::Io(e.to_string()))?;
-        s.set_read_timeout(Some(self.timeout)).map_err(|e| CamError::Io(e.to_string()))?;
-        s.set_write_timeout(Some(self.timeout)).map_err(|e| CamError::Io(e.to_string()))?;
-        let mut head = format!("{} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: */*\r\n", req.method);
+        let mut s = TcpStream::connect_timeout(&addr, self.timeout)
+            .map_err(|e| CamError::Io(e.to_string()))?;
+        s.set_read_timeout(Some(self.timeout))
+            .map_err(|e| CamError::Io(e.to_string()))?;
+        s.set_write_timeout(Some(self.timeout))
+            .map_err(|e| CamError::Io(e.to_string()))?;
+        let mut head = format!(
+            "{} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nAccept: */*\r\n",
+            req.method
+        );
         for (k, v) in &req.headers {
             head.push_str(&format!("{k}: {v}\r\n"));
         }
         let body = match &req.body {
             Some((ct, b)) => {
-                head.push_str(&format!("Content-Type: {ct}\r\nContent-Length: {}\r\n", b.len()));
+                head.push_str(&format!(
+                    "Content-Type: {ct}\r\nContent-Length: {}\r\n",
+                    b.len()
+                ));
                 b.as_str()
             }
             None if req.method != "GET" => {
@@ -82,11 +101,18 @@ impl Http for TcpHttp {
             None => "",
         };
         head.push_str("\r\n");
-        s.write_all(head.as_bytes()).and_then(|()| s.write_all(body.as_bytes())).map_err(|e| CamError::Io(e.to_string()))?;
+        s.write_all(head.as_bytes())
+            .and_then(|()| s.write_all(body.as_bytes()))
+            .map_err(|e| CamError::Io(e.to_string()))?;
         let mut raw = Vec::new();
         match s.read_to_end(&mut raw) {
             Ok(_) => {}
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
                 if raw.is_empty() {
                     return Err(CamError::Timeout);
                 }
@@ -110,17 +136,30 @@ pub fn parse_response(raw: &[u8]) -> Result<HttpResponse> {
         .and_then(|c| c.parse().ok())
         .ok_or_else(|| CamError::Protocol("no HTTP status".into()))?;
     let headers: Vec<(String, String)> = lines
-        .filter_map(|l| l.split_once(':').map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())))
+        .filter_map(|l| {
+            l.split_once(':')
+                .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
+        })
         .collect();
     let mut body = raw[sep + 4..].to_vec();
-    if headers.iter().any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked")) {
+    if headers
+        .iter()
+        .any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked"))
+    {
         body = dechunk(&body)?;
     }
-    Ok(HttpResponse { status, headers, body: String::from_utf8_lossy(&body).into_owned() })
+    Ok(HttpResponse {
+        status,
+        headers,
+        body: String::from_utf8_lossy(&body).into_owned(),
+    })
 }
 
 fn md5_hex(s: &str) -> String {
-    Md5::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    Md5::digest(s.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// A parsed `WWW-Authenticate: Digest ...` challenge.
@@ -138,7 +177,11 @@ fn params(s: &str) -> Vec<(String, String)> {
     let mut rest = s.trim();
     while !rest.is_empty() {
         let Some(eq) = rest.find('=') else { break };
-        let key = rest[..eq].trim().trim_start_matches(',').trim().to_ascii_lowercase();
+        let key = rest[..eq]
+            .trim()
+            .trim_start_matches(',')
+            .trim()
+            .to_ascii_lowercase();
         let after = rest[eq + 1..].trim_start();
         let (val, tail) = if let Some(q) = after.strip_prefix('"') {
             match q.find('"') {
@@ -156,7 +199,10 @@ fn params(s: &str) -> Vec<(String, String)> {
 }
 
 pub fn parse_digest(h: &str) -> Option<DigestChallenge> {
-    let rest = h.trim().strip_prefix("Digest").or_else(|| h.trim().strip_prefix("digest"))?;
+    let rest = h
+        .trim()
+        .strip_prefix("Digest")
+        .or_else(|| h.trim().strip_prefix("digest"))?;
     let p = params(rest);
     let get = |k: &str| p.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
     Some(DigestChallenge {
@@ -169,7 +215,14 @@ pub fn parse_digest(h: &str) -> Option<DigestChallenge> {
 }
 
 /// The `Authorization` header value for a digest challenge.
-pub fn digest_header(c: &DigestChallenge, creds: &Credentials, method: &str, uri: &str, nc: u32, cnonce: &str) -> String {
+pub fn digest_header(
+    c: &DigestChallenge,
+    creds: &Credentials,
+    method: &str,
+    uri: &str,
+    nc: u32,
+    cnonce: &str,
+) -> String {
     let ha1 = md5_hex(&format!("{}:{}:{}", creds.user, c.realm, creds.password));
     let ha2 = md5_hex(&format!("{method}:{uri}"));
     let ncs = format!("{nc:08x}");
@@ -192,7 +245,10 @@ pub fn digest_header(c: &DigestChallenge, creds: &Credentials, method: &str, uri
 }
 
 pub fn basic_header(c: &Credentials) -> String {
-    format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", c.user, c.password)))
+    format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", c.user, c.password))
+    )
 }
 
 enum Scheme {
@@ -215,7 +271,12 @@ impl<T: Http> Client<T> {
             t,
             creds,
             scheme: None,
-            cnonce: Box::new(|| crate::onvif::random_nonce().iter().map(|b| format!("{b:02x}")).collect()),
+            cnonce: Box::new(|| {
+                crate::onvif::random_nonce()
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect()
+            }),
         }
     }
 
@@ -232,11 +293,16 @@ impl<T: Http> Client<T> {
         let mut r = req.clone();
         let (_, path) = split_url(&req.url).unwrap_or_default();
         match (&mut self.scheme, &self.creds) {
-            (Some(Scheme::Basic), Some(c)) => r.headers.push(("Authorization".into(), basic_header(c))),
+            (Some(Scheme::Basic), Some(c)) => {
+                r.headers.push(("Authorization".into(), basic_header(c)))
+            }
             (Some(Scheme::Digest(ch, nc)), Some(c)) => {
                 *nc += 1;
                 let cn = (self.cnonce)();
-                r.headers.push(("Authorization".into(), digest_header(ch, c, &req.method, &path, *nc, &cn)));
+                r.headers.push((
+                    "Authorization".into(),
+                    digest_header(ch, c, &req.method, &path, *nc, &cn),
+                ));
             }
             _ => {}
         }
@@ -251,11 +317,16 @@ impl<T: Http> Client<T> {
         if resp.status != 401 {
             return Ok(resp);
         }
-        let Some(c) = self.creds.clone() else { return Err(CamError::Unauthorized) };
+        let Some(c) = self.creds.clone() else {
+            return Err(CamError::Unauthorized);
+        };
         let challenge = resp.header("www-authenticate").unwrap_or("");
         let scheme = if let Some(d) = parse_digest(challenge) {
             if !d.algorithm.eq_ignore_ascii_case("MD5") {
-                return Err(CamError::Protocol(format!("the camera wants {} digest sign-in, which is not supported", d.algorithm)));
+                return Err(CamError::Protocol(format!(
+                    "the camera wants {} digest sign-in, which is not supported",
+                    d.algorithm
+                )));
             }
             Scheme::Digest(d, 0)
         } else if challenge.trim().to_ascii_lowercase().starts_with("basic") {

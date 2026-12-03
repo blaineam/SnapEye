@@ -68,10 +68,29 @@ pub struct State {
 
 fn img_defaults(v: Vendor) -> BTreeMap<String, f32> {
     let names: &[(&str, f32)] = match v {
-        Vendor::Axis => &[("Brightness", 50.0), ("Contrast", 50.0), ("ColorLevel", 50.0), ("Sharpness", 50.0)],
-        Vendor::Dahua => &[("Brightness", 50.0), ("Contrast", 50.0), ("Saturation", 50.0)],
-        Vendor::Hikvision => &[("brightnessLevel", 50.0), ("contrastLevel", 50.0), ("saturationLevel", 50.0), ("sharpnessLevel", 50.0)],
-        Vendor::Reolink => &[("bright", 128.0), ("contrast", 128.0), ("satur", 128.0), ("sharpen", 128.0)],
+        Vendor::Axis => &[
+            ("Brightness", 50.0),
+            ("Contrast", 50.0),
+            ("ColorLevel", 50.0),
+            ("Sharpness", 50.0),
+        ],
+        Vendor::Dahua => &[
+            ("Brightness", 50.0),
+            ("Contrast", 50.0),
+            ("Saturation", 50.0),
+        ],
+        Vendor::Hikvision => &[
+            ("brightnessLevel", 50.0),
+            ("contrastLevel", 50.0),
+            ("saturationLevel", 50.0),
+            ("sharpnessLevel", 50.0),
+        ],
+        Vendor::Reolink => &[
+            ("bright", 128.0),
+            ("contrast", 128.0),
+            ("satur", 128.0),
+            ("sharpen", 128.0),
+        ],
         Vendor::PtzOptics => &[],
     };
     names.iter().map(|(k, v)| (k.to_string(), *v)).collect()
@@ -127,7 +146,12 @@ impl SimHttpCamera {
                 }
             }
         });
-        SimHttpCamera { port, state, stop, handle: Some(handle) }
+        SimHttpCamera {
+            port,
+            state,
+            stop,
+            handle: Some(handle),
+        }
     }
 
     pub fn base(&self) -> String {
@@ -140,7 +164,11 @@ impl SimHttpCamera {
 
     /// Targets of the requests that passed sign-in, in order.
     pub fn targets(&self) -> Vec<String> {
-        self.log().into_iter().filter(|l| l.authed).map(|l| format!("{} {}", l.method, l.target)).collect()
+        self.log()
+            .into_iter()
+            .filter(|l| l.authed)
+            .map(|l| format!("{} {}", l.method, l.target))
+            .collect()
     }
 
     pub fn clear_log(&self) {
@@ -179,9 +207,17 @@ fn read_req(s: &mut TcpStream) -> Option<Parsed> {
             let first = lines.next()?;
             let mut it = first.split_whitespace();
             let (method, target) = (it.next()?.to_string(), it.next()?.to_string());
-            let headers: Vec<(String, String)> =
-                lines.filter_map(|l| l.split_once(':').map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))).collect();
-            let len = headers.iter().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse::<usize>().ok()).unwrap_or(0);
+            let headers: Vec<(String, String)> = lines
+                .filter_map(|l| {
+                    l.split_once(':')
+                        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
+                })
+                .collect();
+            let len = headers
+                .iter()
+                .find(|(k, _)| k == "content-length")
+                .and_then(|(_, v)| v.parse::<usize>().ok())
+                .unwrap_or(0);
             while buf.len() < p + 4 + len {
                 let n = s.read(&mut chunk).ok()?;
                 if n == 0 {
@@ -189,13 +225,21 @@ fn read_req(s: &mut TcpStream) -> Option<Parsed> {
                 }
                 buf.extend_from_slice(&chunk[..n]);
             }
-            return Some((method, target, headers, String::from_utf8_lossy(&buf[p + 4..]).into_owned()));
+            return Some((
+                method,
+                target,
+                headers,
+                String::from_utf8_lossy(&buf[p + 4..]).into_owned(),
+            ));
         }
     }
 }
 
 fn md5h(s: &str) -> String {
-    Md5::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    Md5::digest(s.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn dparams(h: &str) -> BTreeMap<String, String> {
@@ -215,7 +259,10 @@ fn dparams(h: &str) -> BTreeMap<String, String> {
     parts.push(cur);
     for part in parts {
         if let Some((k, v)) = part.split_once('=') {
-            m.insert(k.trim().to_ascii_lowercase(), v.trim().trim_matches('"').to_string());
+            m.insert(
+                k.trim().to_ascii_lowercase(),
+                v.trim().trim_matches('"').to_string(),
+            );
         }
     }
     m
@@ -226,12 +273,20 @@ fn check_auth(st: &mut State, method: &str, target: &str, authz: Option<&str>) -
         AuthMode::None => true,
         AuthMode::Basic => {
             use base64::Engine;
-            authz.and_then(|a| a.strip_prefix("Basic ")).is_some_and(|b| {
-                base64::engine::general_purpose::STANDARD.decode(b).ok().and_then(|d| String::from_utf8(d).ok()) == Some(format!("{}:{}", st.user, st.password))
-            })
+            authz
+                .and_then(|a| a.strip_prefix("Basic "))
+                .is_some_and(|b| {
+                    base64::engine::general_purpose::STANDARD
+                        .decode(b)
+                        .ok()
+                        .and_then(|d| String::from_utf8(d).ok())
+                        == Some(format!("{}:{}", st.user, st.password))
+                })
         }
         AuthMode::Digest => {
-            let Some(a) = authz.filter(|a| a.starts_with("Digest ")) else { return false };
+            let Some(a) = authz.filter(|a| a.starts_with("Digest ")) else {
+                return false;
+            };
             let p = dparams(a);
             let get = |k: &str| p.get(k).cloned().unwrap_or_default();
             // The uri in the header must be the request target, as RFC 7616 says.
@@ -246,7 +301,12 @@ fn check_auth(st: &mut State, method: &str, target: &str, authz: Option<&str>) -
                     return false;
                 }
                 st.last_nc = nc;
-                md5h(&format!("{ha1}:{}:{}:{}:auth:{ha2}", st.nonce, get("nc"), get("cnonce")))
+                md5h(&format!(
+                    "{ha1}:{}:{}:{}:auth:{ha2}",
+                    st.nonce,
+                    get("nc"),
+                    get("cnonce")
+                ))
             } else {
                 md5h(&format!("{ha1}:{}:{ha2}", st.nonce))
             };
@@ -263,7 +323,10 @@ fn write(s: &mut TcpStream, status: u16, headers: &[(String, String)], body: &st
         500 => "Internal Server Error",
         _ => "Status",
     };
-    let mut r = format!("HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
+    let mut r = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
     for (k, v) in headers {
         r.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -273,19 +336,35 @@ fn write(s: &mut TcpStream, status: u16, headers: &[(String, String)], body: &st
 }
 
 fn serve(mut s: TcpStream, state: Arc<Mutex<State>>) {
-    let Some((method, target, headers, body)) = read_req(&mut s) else { return };
+    let Some((method, target, headers, body)) = read_req(&mut s) else {
+        return;
+    };
     let delay = state.lock().map_or(Duration::ZERO, |g| g.delay);
     std::thread::sleep(delay);
     let Ok(mut st) = state.lock() else { return };
-    let authz = headers.iter().find(|(k, _)| k == "authorization").map(|(_, v)| v.clone());
+    let authz = headers
+        .iter()
+        .find(|(k, _)| k == "authorization")
+        .map(|(_, v)| v.clone());
     let ok = check_auth(&mut st, &method, &target, authz.as_deref());
-    st.log.push(Logged { method: method.clone(), target: target.clone(), body: body.clone(), authed: ok, authorization: authz });
+    st.log.push(Logged {
+        method: method.clone(),
+        target: target.clone(),
+        body: body.clone(),
+        authed: ok,
+        authorization: authz,
+    });
     if !ok {
         let ch = match st.auth {
             AuthMode::Basic => "Basic realm=\"SimCam\"".to_string(),
             _ => format!("Digest realm=\"SimCam\", qop=\"auth\", nonce=\"{}\", opaque=\"5ccc069c403ebaf9f0171e9517f40e41\", algorithm=MD5", st.nonce),
         };
-        write(&mut s, 401, &[("WWW-Authenticate".into(), ch)], "Unauthorized");
+        write(
+            &mut s,
+            401,
+            &[("WWW-Authenticate".into(), ch)],
+            "Unauthorized",
+        );
         return;
     }
     if let Some(code) = st.status_next.take() {
@@ -308,7 +387,12 @@ fn query(target: &str) -> (&str, Vec<(String, String)>) {
     let pairs = q
         .split('&')
         .filter(|p| !p.is_empty())
-        .map(|p| p.split_once('=').map_or((p.to_string(), String::new()), |(k, v)| (k.to_string(), v.to_string())))
+        .map(|p| {
+            p.split_once('=')
+                .map_or((p.to_string(), String::new()), |(k, v)| {
+                    (k.to_string(), v.to_string())
+                })
+        })
         .collect();
     (path, pairs)
 }
@@ -329,18 +413,26 @@ fn axis(st: &mut State, target: &str) -> (u16, String) {
                     return (200, "root.Brand.Brand=AXIS\n".into());
                 }
                 if let Some(p) = g.strip_prefix("ImageSource.I0.Sensor.") {
-                    if let (Some(v), false) = (st.values.get(p), st.missing.iter().any(|m| m == p)) {
+                    if let (Some(v), false) = (st.values.get(p), st.missing.iter().any(|m| m == p))
+                    {
                         return (200, format!("root.{g}={}\n", *v as i64));
                     }
                 }
-                (200, format!("# Error: Error -1 getting param in group '{g}'\n"))
+                (
+                    200,
+                    format!("# Error: Error -1 getting param in group '{g}'\n"),
+                )
             }
             Some("update") => {
                 let mut out = String::from("OK\n");
                 for (k, v) in &q {
                     if let Some(p) = k.strip_prefix("ImageSource.I0.Sensor.") {
                         match v.parse::<f32>() {
-                            Ok(n) if (0.0..=100.0).contains(&n) && st.values.contains_key(p) && !st.missing.iter().any(|m| m == p) => {
+                            Ok(n)
+                                if (0.0..=100.0).contains(&n)
+                                    && st.values.contains_key(p)
+                                    && !st.missing.iter().any(|m| m == p) =>
+                            {
                                 st.values.insert(p.to_string(), n);
                             }
                             _ => out = format!("# Error: Error setting '{k}' to '{v}'\n"),
@@ -356,7 +448,13 @@ fn axis(st: &mut State, target: &str) -> (u16, String) {
                 return (200, "Error: PTZ not supported\n".into());
             }
             if qget(&q, "query") == Some("position") {
-                return (200, format!("pan={:.2}\ntilt={:.2}\nzoom={}\n", st.pan, st.tilt, st.zoom as i64));
+                return (
+                    200,
+                    format!(
+                        "pan={:.2}\ntilt={:.2}\nzoom={}\n",
+                        st.pan, st.tilt, st.zoom as i64
+                    ),
+                );
             }
             if let Some(v) = qget(&q, "continuouspantiltmove") {
                 st.last_move = format!("pantilt {v}");
@@ -377,7 +475,10 @@ fn axis(st: &mut State, target: &str) -> (u16, String) {
             }
             let f = |k: &str| qget(&q, k).and_then(|v| v.parse::<f32>().ok());
             if let (Some(p), Some(t), Some(z)) = (f("pan"), f("tilt"), f("zoom")) {
-                if (-170.0..=170.0).contains(&p) && (-90.0..=90.0).contains(&t) && (1.0..=9999.0).contains(&z) {
+                if (-170.0..=170.0).contains(&p)
+                    && (-90.0..=90.0).contains(&t)
+                    && (1.0..=9999.0).contains(&z)
+                {
                     (st.pan, st.tilt, st.zoom) = (p, t, z);
                     st.last_move = "absolute".into();
                     return (200, String::new());
@@ -432,20 +533,28 @@ fn dahua(st: &mut State, target: &str) -> (u16, String) {
             if !st.has_ptz {
                 return (200, "Error\r\nNot supported\r\n".into());
             }
-            let (action, code) = (qget(&q, "action").unwrap_or(""), qget(&q, "code").unwrap_or(""));
+            let (action, code) = (
+                qget(&q, "action").unwrap_or(""),
+                qget(&q, "code").unwrap_or(""),
+            );
             match (action, code) {
                 ("getStatus", _) => (200, "status.Postion[0]=0\r\nstatus.Postion[1]=0\r\n".into()),
                 ("start", "SetPreset") => {
-                    st.presets.insert(qget(&q, "arg2").unwrap_or("").to_string(), (st.pan, st.tilt, st.zoom));
+                    st.presets.insert(
+                        qget(&q, "arg2").unwrap_or("").to_string(),
+                        (st.pan, st.tilt, st.zoom),
+                    );
                     (200, "OK\r\n".into())
                 }
-                ("start", "GotoPreset") => match st.presets.get(qget(&q, "arg2").unwrap_or("")).copied() {
-                    Some((p, t, z)) => {
-                        (st.pan, st.tilt, st.zoom) = (p, t, z);
-                        (200, "OK\r\n".into())
+                ("start", "GotoPreset") => {
+                    match st.presets.get(qget(&q, "arg2").unwrap_or("")).copied() {
+                        Some((p, t, z)) => {
+                            (st.pan, st.tilt, st.zoom) = (p, t, z);
+                            (200, "OK\r\n".into())
+                        }
+                        None => (200, "Error\r\nNo such preset\r\n".into()),
                     }
-                    None => (200, "Error\r\nNo such preset\r\n".into()),
-                },
+                }
                 ("start", c) => {
                     st.last_move = format!("{c} speed {}", qget(&q, "arg1").unwrap_or(""));
                     (200, "OK\r\n".into())
@@ -553,9 +662,21 @@ fn hikvision(st: &mut State, method: &str, target: &str, body: &str) -> (u16, St
 fn reolink(st: &mut State, target: &str, body: &str) -> (u16, String) {
     let (_, q) = query(target);
     let cmd = qget(&q, "cmd").unwrap_or("").to_string();
-    let reply = |code: i32, value: Value| (200, serde_json::to_string(&json!([{"cmd": cmd, "code": code, "value": value}])).unwrap_or_default());
+    let reply = |code: i32, value: Value| {
+        (
+            200,
+            serde_json::to_string(&json!([{"cmd": cmd, "code": code, "value": value}]))
+                .unwrap_or_default(),
+        )
+    };
     let fail = |detail: &str, rsp: i32| {
-        (200, serde_json::to_string(&json!([{"cmd": cmd, "code": 1, "error": {"detail": detail, "rspCode": rsp}}])).unwrap_or_default())
+        (
+            200,
+            serde_json::to_string(
+                &json!([{"cmd": cmd, "code": 1, "error": {"detail": detail, "rspCode": rsp}}]),
+            )
+            .unwrap_or_default(),
+        )
     };
     let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
     let param = &parsed[0]["param"];
@@ -642,7 +763,11 @@ fn ptzoptics(st: &mut State, target: &str) -> (u16, String) {
             if !st.has_ptz {
                 return (404, String::new());
             }
-            let cmd: Vec<&str> = target.split_once('?').map_or("", |(_, q)| q).split('&').collect();
+            let cmd: Vec<&str> = target
+                .split_once('?')
+                .map_or("", |(_, q)| q)
+                .split('&')
+                .collect();
             match cmd.as_slice() {
                 ["ptzcmd", "poscall", n] => match st.presets.get(*n).copied() {
                     Some((a, b, c)) => {
@@ -652,7 +777,8 @@ fn ptzoptics(st: &mut State, target: &str) -> (u16, String) {
                     None => (200, "Response: 'poscall' no preset".into()),
                 },
                 ["ptzcmd", "posset", n] => {
-                    st.presets.insert((*n).to_string(), (st.pan, st.tilt, st.zoom));
+                    st.presets
+                        .insert((*n).to_string(), (st.pan, st.tilt, st.zoom));
                     (200, "Response: 'posset' ok".into())
                 }
                 ["ptzcmd", rest @ ..] => {
