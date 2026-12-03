@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use studio_core::edit::EditList;
 use studio_core::studio::Studio;
@@ -32,6 +33,44 @@ pub struct PreparedRecording {
     iso: IsoRecorder,
 }
 
+/// Where a recording is, for the interface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordingPhase {
+    Idle,
+    /// Opening files and encoders ("Starting...").
+    Preparing,
+    /// Everything is open; waiting for the origin.
+    Ready,
+    Recording,
+}
+
+/// Everything the slow part of starting needs, copied out of the engine so it can run on a thread.
+struct PrepJob {
+    dir: std::path::PathBuf,
+    fps: studio_core::time::Fps,
+    canvas: (u32, u32),
+    program: (u32, u32),
+    sources: Vec<(String, (u32, u32))>,
+    audio: Option<crate::record::AudioFormat>,
+}
+
+impl PrepJob {
+    fn run(self, factory: Box<dyn SinkFactory>) -> Result<IsoRecorder, crate::record::RecordError> {
+        let mut iso = IsoRecorder::start(&self.dir, 0, self.fps, self.canvas, factory, true)?;
+        iso.set_audio_format(self.audio);
+        iso.open_program(self.program)?;
+        for (id, size) in &self.sources {
+            iso.open_source(id, *size)?;
+        }
+        Ok(iso)
+    }
+}
+
+struct PendingPrep {
+    handle: std::thread::JoinHandle<Result<IsoRecorder, crate::record::RecordError>>,
+    done: Arc<std::sync::atomic::AtomicBool>,
+}
+
 pub struct TickOutput {
     /// The program as it is right now (what the sanctuary screens and the local recording get).
     pub live: Frame,
@@ -46,6 +85,7 @@ pub struct Engine {
     sources: BTreeMap<String, Box<dyn VideoSource>>,
     pushers: BTreeMap<String, crate::sources::PushHandle>,
     iso: Option<IsoRecorder>,
+    pending: Option<PendingPrep>,
     delay: Option<DelayBuffer>,
     fps: Fps,
     fx: SceneFx,
@@ -67,6 +107,7 @@ impl Engine {
             sources: BTreeMap::new(),
             pushers: BTreeMap::new(),
             iso: None,
+            pending: None,
             delay: None,
             fps,
             fx: SceneFx::default(),
@@ -345,14 +386,97 @@ impl Engine {
         factory: Box<dyn SinkFactory>,
         audio: Option<crate::record::AudioFormat>,
     ) -> Result<PreparedRecording, EngineError> {
+        let job = self.prep_job(dir, audio);
+        Ok(PreparedRecording {
+            iso: job.run(factory)?,
+        })
+    }
+
+    fn prep_job(&self, dir: &Path, audio: Option<crate::record::AudioFormat>) -> PrepJob {
         let c = &self.studio.project().canvas;
-        let mut iso = IsoRecorder::start(dir, 0, self.fps, (c.width, c.height), factory, true)?;
-        iso.set_audio_format(audio);
-        iso.open_program(self.program.size())?;
-        for (id, f) in &self.last {
-            iso.open_source(id, (f.width, f.height))?;
+        PrepJob {
+            dir: dir.to_path_buf(),
+            fps: self.fps,
+            canvas: (c.width, c.height),
+            program: self.program.size(),
+            sources: self
+                .last
+                .iter()
+                .map(|(id, f)| (id.clone(), (f.width, f.height)))
+                .collect(),
+            audio,
         }
-        Ok(PreparedRecording { iso })
+    }
+
+    /// Start the slow setup on a thread and return at once, so the show keeps ticking and the
+    /// interface can say "Starting..." ([`Engine::recording_phase`]). When
+    /// [`Engine::prepare_ready`] is true, take the origin and call
+    /// [`Engine::commit_recording`].
+    pub fn begin_prepare(
+        &mut self,
+        dir: &Path,
+        factory: Box<dyn SinkFactory>,
+        audio: Option<crate::record::AudioFormat>,
+    ) -> Result<(), EngineError> {
+        if self.iso.is_some() || self.pending.is_some() {
+            return Err(EngineError::Studio("already recording or starting".into()));
+        }
+        let job = self.prep_job(dir, audio);
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d2 = done.clone();
+        let handle = std::thread::Builder::new()
+            .name("studio-record-prepare".into())
+            .spawn(move || {
+                let r = job.run(factory);
+                d2.store(true, std::sync::atomic::Ordering::SeqCst);
+                r
+            })
+            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        self.pending = Some(PendingPrep { handle, done });
+        Ok(())
+    }
+
+    /// True once the files from [`Engine::begin_prepare`] are open (or setup failed).
+    pub fn prepare_ready(&self) -> bool {
+        self.pending
+            .as_ref()
+            .is_some_and(|p| p.done.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    /// Where a recording is: not started, setting up, ready for its origin, or running.
+    pub fn recording_phase(&self) -> RecordingPhase {
+        if self.iso.is_some() {
+            RecordingPhase::Recording
+        } else if self.pending.is_some() {
+            if self.prepare_ready() {
+                RecordingPhase::Ready
+            } else {
+                RecordingPhase::Preparing
+            }
+        } else {
+            RecordingPhase::Idle
+        }
+    }
+
+    /// Start the clock at `origin` for the setup begun with [`Engine::begin_prepare`] (waiting
+    /// for it if it is still running).
+    pub fn commit_recording(&mut self, origin: Micros) -> Result<(), EngineError> {
+        let p = self
+            .pending
+            .take()
+            .ok_or_else(|| EngineError::Studio("no recording is being set up".into()))?;
+        let iso = p
+            .handle
+            .join()
+            .map_err(|_| EngineError::Studio("the setup thread stopped".into()))??;
+        self.begin_recording(PreparedRecording { iso }, origin)
+    }
+
+    /// Give up on a setup in progress; its files are left as they are.
+    pub fn cancel_prepare(&mut self) {
+        if let Some(p) = self.pending.take() {
+            let _ = p.handle.join();
+        }
     }
 
     /// Step two: start the clock at `origin` (show-clock microseconds). Nothing before it is

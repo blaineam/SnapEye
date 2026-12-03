@@ -93,3 +93,13 @@ pub fn open_iso(
             .map(|r| Box::new(r) as Box<dyn rerender::IsoReader>)
     }
 }
+
+/// Do the slow looking-around for recording now (which encoders work, whether AAC is available),
+/// on a background thread, so the first Record press is quick. Call when Studio opens or Record is
+/// armed. Harmless to call more than once.
+pub fn prewarm_recording() {
+    #[cfg(not(windows))]
+    {
+        let _ = gstmedia::prewarm();
+    }
+}

@@ -176,22 +176,39 @@ pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
 
 /// Is a GStreamer element installed?
 pub fn has_element(name: &str) -> bool {
-    Command::new("gst-inspect-1.0")
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(v) = cache.lock().expect("element cache").get(name) {
+        return *v;
+    }
+    // Asking GStreamer takes a few tens of milliseconds a time; the answer does not change while
+    // the program runs.
+    let found = Command::new("gst-inspect-1.0")
         .args(["--exists", name])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .is_ok_and(|s| s.success())
+        .is_ok_and(|s| s.success());
+    cache
+        .lock()
+        .expect("element cache")
+        .insert(name.into(), found);
+    found
 }
 
 /// True when `gst-launch-1.0` can be run at all.
 pub fn available() -> bool {
-    Command::new("gst-launch-1.0")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        Command::new("gst-launch-1.0")
+            .arg("--version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    })
 }
 
 fn encoder_works(e: &Encoder) -> bool {
@@ -208,11 +225,45 @@ fn encoder_works(e: &Encoder) -> bool {
         .is_ok_and(|s| s.success())
 }
 
-/// The first encoder that really runs here.
+/// The first encoder that really runs here. Each candidate is tried at the same time (a try is a
+/// quarter second of starting a pipeline), the best working one wins, and the answer is kept for
+/// the rest of the run.
 pub fn pick_encoder(hardware: bool) -> Option<Encoder> {
-    encoder_candidates(&has_element, hardware, cfg!(target_os = "macos"))
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<[Option<Option<Encoder>>; 2]>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let slot = usize::from(hardware);
+    if let Some(found) = &cache.lock().expect("encoder cache")[slot] {
+        return found.clone();
+    }
+    let candidates = encoder_candidates(&has_element, hardware, cfg!(target_os = "macos"));
+    let tries: Vec<_> = candidates
+        .iter()
+        .cloned()
+        .map(|e| std::thread::spawn(move || encoder_works(&e)))
+        .collect();
+    let works: Vec<bool> = tries
         .into_iter()
-        .find(encoder_works)
+        .map(|t| t.join().unwrap_or(false))
+        .collect();
+    let found = candidates
+        .into_iter()
+        .zip(works)
+        .find_map(|(e, ok)| ok.then_some(e));
+    cache.lock().expect("encoder cache")[slot] = Some(found.clone());
+    found
+}
+
+/// Do the slow looking-around now, on a thread, so a later Record press does not: which encoders
+/// work here and whether AAC is available. Call when Studio opens, or when Record is armed.
+pub fn prewarm() -> std::thread::JoinHandle<()> {
+    std::thread::spawn(|| {
+        if available() {
+            let _ = pick_encoder(true);
+            let _ = pick_encoder(false);
+            let _ = pick_aac(&has_element);
+        }
+    })
 }
 
 /// MP4 files through the platform's encoder.
