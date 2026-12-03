@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use snapeye_core::{backend::PixelFormat, camera::CameraChoice, settings::Corner, CaptureTarget};
-use studio_vcam::compose::{overlay_corner, Corner as VCorner};
+use studio_vcam::compose::{overlay_corner, Corner as VCorner, Overlay};
 use studio_vcam::config::{VcamConfig, VcamFormat};
 use studio_vcam::platform::windows::{register_source, unregister_source, Scope, VirtualCamera};
 use studio_vcam::platform::windows_layout::ring_path;
@@ -140,14 +140,14 @@ fn run(mut session: Session, stop: &AtomicBool, webcam: &snapeye_core::settings:
             if let Some(c) = cam.as_ref().and_then(|c| c.latest.get()) {
                 overlay_corner(
                     &mut px,
-                    w,
-                    h,
+                    (w, h),
                     &c.bgra,
-                    c.width as usize,
-                    c.height as usize,
-                    corner(webcam.corner),
-                    webcam.size_fraction,
-                    false,
+                    (c.width as usize, c.height as usize),
+                    Overlay {
+                        corner: corner(webcam.corner),
+                        fraction: webcam.size_fraction,
+                        mirror: false,
+                    },
                 );
             }
             let _ = session.send_bgra_fit(&px, frame.width, frame.height, Instant::now());
