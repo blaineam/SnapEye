@@ -55,7 +55,7 @@ Rec 'with-audio' @('--display', '0', '--audio', 'system', '--webcam', 'test', '-
 # overlay is checked as above.
 $clip = (Resolve-Path "$OutDir/bottom-right-webcam.mp4" -ErrorAction SilentlyContinue).Path
 Check ($null -ne $clip) 'the first recording left a camera clip to stand in for a camera' 'there is no camera clip to read'
-if (Test-Path $clip) {
+if ($clip) {
     $script:CamLabel = 'file bottom-right-webcam.mp4'
     Rec 'file-camera' @('--display', '0', '--audio', 'none', '--webcam', "file:$clip", '--webcam-file') ($full + @('--overlay', '1498,826,384,216')) $cam
     $script:CamLabel = 'test pattern'
