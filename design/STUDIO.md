@@ -281,6 +281,32 @@ set time before the audience advances (or as soon as the current one is reached)
 advance follows the tracker with the program delay taken into account. Stage layouts are editable per
 role (worship leader, preacher, band, tech) and can show different content per role.
 
+## Multi-view layouts: picture-in-picture and Zoom-style (owner idea, 2026-12-02)
+
+Show everything at once. When the presenter plays a video, a deck or any unkeyed content, it can fill
+the screen while one or a few camera feeds stay visible, and the show can switch between layouts live,
+like a Zoom or Teams call.
+
+- **Layout presets** that any scene can use and any cue can switch to: picture-in-picture (content with
+  one camera in a chosen corner, or a few cameras in a row or stack), side-by-side, speaker plus strip,
+  gallery grid (2 to 16 tiles, automatically arranged), content plus gallery sidebar, full-screen
+  content, full-screen camera. Each is a template over named slots (content, cam 1..n, guests), so the
+  same layout works with whichever feeds are assigned.
+- **Custom layouts**: drag and resize tiles on the canvas, snap to a grid and safe areas, save as a
+  layout; per-tile style (border, rounded corners, shadow, name label with the person's name, speaking
+  highlight, mirror, crop/zoom to the face region).
+- **Live switching with motion**: layout changes animate (tiles glide and resize with easing, or cut);
+  every layout change is logged in the edit list like any other switch, so the re-render reproduces it.
+- **Auto layout** (optional, with the same armed/override rules as the other autopilots): switch to a
+  PiP layout when a video or deck starts playing and back when it ends, highlight or enlarge whoever is
+  speaking (from the existing voice-activity detection), add a guest tile when a remote guest joins
+  (phone or browser camera link already supported), rotate through gallery pages when there are more
+  feeds than tiles.
+- **Guests as tiles**: remote people join from a browser link or the phone app, appear in the layout
+  like local cameras, with a mix-minus return option left for later if needed.
+- Works with keying: a keyed (luma/chroma) presenter can sit over content as one tile while other
+  cameras stay in the gallery.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:

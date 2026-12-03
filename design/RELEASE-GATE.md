@@ -109,6 +109,8 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
+| Multi-view layouts: PiP, side-by-side, speaker plus strip, gallery grid, content plus sidebar, custom drag-and-resize layouts with per-tile styling, animated live switching, logged in the edit list | - | - | owner idea 2026-12-02; golden renders and re-render equality |
+| Auto layout: PiP when a video or deck plays, speaker highlight, guest tiles joining and leaving, gallery paging, with the armed/override rules | - | - | |
 | Import fidelity: PowerPoint formatting preserved (positions, fonts, colours, effects, backgrounds, notes) with an import report and font substitution warnings | - | - | owner priority 2026-12-02; tested with fixture decks and per-feature golden renders; eyeball comparison with PowerPoint is manual |
 | ProPresenter library import: .pro (v7), .pro6, .probundle and playlists into the slide model with an import report | - | - | owner idea 2026-12-02; tested with fixture files; format knowledge from openly licensed sources only |
 | Autopilot for songs: follow the singers through the lyrics from the vocal microphones, tolerant of harmonies, ad-libs, repeats, skipped or reordered sections and wording differences, with confidence and safe fallback | - | - | owner idea 2026-12-02; tested on recorded and synthesised singing against known timelines; real-service accuracy is manual |
