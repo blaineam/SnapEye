@@ -685,9 +685,18 @@ impl Studio {
             .find(|t| t.id == template)
             .ok_or_else(|| StudioError::UnknownTitle(template.into()))?;
         t.render(&values)?;
-        let mut p = TitlePlayer::new(t, values);
+        let mut p = TitlePlayer::new(t, values.clone());
         p.show(now);
         self.titles.retain(|x| x.template != template);
+        if let Some(rec) = &mut self.recording {
+            let at = now.saturating_sub(rec.started_at);
+            rec.edit.record_title(crate::edit::TitleEvent {
+                at,
+                template: template.into(),
+                values,
+                shown: true,
+            });
+        }
         self.titles.push(p);
         Ok(())
     }
@@ -695,6 +704,17 @@ impl Studio {
     pub fn hide_titles(&mut self, now: Micros) {
         for t in &mut self.titles {
             t.hide(now);
+        }
+        if let Some(rec) = &mut self.recording {
+            if !self.titles.is_empty() {
+                let at = now.saturating_sub(rec.started_at);
+                rec.edit.record_title(crate::edit::TitleEvent {
+                    at,
+                    template: String::new(),
+                    values: Default::default(),
+                    shown: false,
+                });
+            }
         }
     }
 
@@ -1237,6 +1257,54 @@ mod tests {
         assert!(looks[0].0.contains("Ann"));
         s.hide_titles(secs(5));
         assert!(s.title_looks(secs(7)).is_empty());
+    }
+
+    #[test]
+    fn titles_shown_while_recording_are_in_the_edit_list_and_exports() {
+        let mut s = Studio::new(project());
+        s.switch(0, "wide", None, Origin::Manual).unwrap();
+        s.start_recording(secs(1)).unwrap();
+        let v = |n: &str| BTreeMap::from([("name".to_string(), n.to_string())]);
+        s.show_title(secs(3), "lower-third", v("Ann")).unwrap();
+        s.show_title(secs(4), "lower-third", v("Bob")).unwrap();
+        s.hide_titles(secs(6));
+        s.hide_titles(secs(7)); // nothing up any more: not logged again
+        let (edit, _) = s.stop_recording(secs(9)).unwrap();
+        assert_eq!(edit.title_events.len(), 4, "{:?}", edit.title_events);
+        // times are on the recording clock
+        assert_eq!(edit.title_events[0].at, secs(2));
+        assert!(edit.titles_at(secs(1)).is_empty());
+        let up = edit.titles_at(secs(2) + 1);
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].1["name"], "Ann");
+        let later = edit.titles_at(secs(3) + 1);
+        assert_eq!(later.len(), 1, "a second showing replaces the first");
+        assert_eq!(later[0].1["name"], "Bob");
+        assert!(edit.titles_at(secs(5) + 1).is_empty());
+        // JSON round trip keeps them; an older file without the field still loads
+        assert_eq!(EditList::from_json(&edit.to_json()).unwrap(), edit);
+        let mut v2: serde_json::Value = serde_json::from_str(&edit.to_json()).unwrap();
+        v2.as_object_mut().unwrap().remove("title_events");
+        assert!(EditList::from_json(&v2.to_string())
+            .unwrap()
+            .title_events
+            .is_empty());
+        // exports mention them, and stay structurally the same shots
+        let edl = crate::edl::to_cmx3600(&edit, secs(8), &Default::default());
+        assert!(edl.contains("* TITLE lower-third UP AT"), "{edl}");
+        assert!(edl.contains("* TITLE ALL DOWN AT"), "{edl}");
+        let xml = crate::fcpxml::to_fcpxml(
+            &edit,
+            secs(8),
+            &crate::fcpxml::FcpxmlOptions {
+                name: "T".into(),
+                width: 1920,
+                height: 1080,
+                media: BTreeMap::new(),
+            },
+        );
+        assert!(xml.contains("Title up: lower-third"), "{xml}");
+        assert!(xml.contains("Titles down"), "{xml}");
     }
 
     #[test]

@@ -54,6 +54,17 @@ pub struct SpeakingEvent {
     pub speaking: bool,
 }
 
+/// A title went on air (`shown`, with the values that filled it) or came off. A re-render draws
+/// the titles that were up at each moment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TitleEvent {
+    pub at: Micros,
+    pub template: Id,
+    #[serde(default)]
+    pub values: std::collections::BTreeMap<String, String>,
+    pub shown: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditList {
     pub version: u32,
@@ -65,6 +76,9 @@ pub struct EditList {
     /// Who was speaking when, by layout slot (version 2).
     #[serde(default)]
     pub speaking_events: Vec<SpeakingEvent>,
+    /// Titles shown and hidden (older version 2 files have none).
+    #[serde(default)]
+    pub title_events: Vec<TitleEvent>,
 }
 
 /// A stretch of program between two switches.
@@ -96,7 +110,30 @@ impl EditList {
             events: Vec::new(),
             layout_events: Vec::new(),
             speaking_events: Vec::new(),
+            title_events: Vec::new(),
         }
+    }
+
+    /// Note a title going up or coming down.
+    pub fn record_title(&mut self, ev: TitleEvent) {
+        self.title_events.push(ev);
+    }
+
+    /// The titles up at `t`, in the order they went up, with their values. A title shown again
+    /// replaces its earlier showing; hiding with an empty template name takes every title down.
+    pub fn titles_at(&self, t: Micros) -> Vec<(&Id, &std::collections::BTreeMap<String, String>)> {
+        let mut up: Vec<(&Id, &std::collections::BTreeMap<String, String>)> = Vec::new();
+        for ev in self.title_events.iter().filter(|e| e.at <= t) {
+            if ev.template.is_empty() {
+                up.clear();
+                continue;
+            }
+            up.retain(|(id, _)| **id != ev.template);
+            if ev.shown {
+                up.push((&ev.template, &ev.values));
+            }
+        }
+        up
     }
 
     /// Add a switch. Returns `Ok(false)` when it changes nothing (same scene as now); a switch at

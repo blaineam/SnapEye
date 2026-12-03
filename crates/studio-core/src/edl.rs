@@ -168,6 +168,19 @@ pub fn to_cmx3600(list: &EditList, end: Micros, opts: &EdlOptions) -> String {
                 tc(lc.at, true)
             ));
         }
+        // Titles are drawn by the re-render; an EDL can only say when they went up and down.
+        for te in list
+            .title_events
+            .iter()
+            .filter(|e| e.at >= s.start && e.at < s.end)
+        {
+            let what = match (te.shown, te.template.is_empty()) {
+                (true, _) => format!("TITLE {} UP", te.template),
+                (false, true) => "TITLE ALL DOWN".to_string(),
+                (false, false) => format!("TITLE {} DOWN", te.template),
+            };
+            out.push_str(&format!("* {what} AT {}\n", tc(te.at, true)));
+        }
         match &s.transition_in {
             Transition::Dip { color, .. } if n > 1 => out.push_str(&format!(
                 "* DIP THROUGH #{:02X}{:02X}{:02X}\n",

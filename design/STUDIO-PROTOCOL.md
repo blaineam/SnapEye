@@ -265,6 +265,20 @@ All JSON, versioned, readable by the browser build and the apps alike.
 - **Grammar** (`studio_auto::Grammar`): attention word, phrases with their actions, confidence
   and similarity thresholds, cancel window.
 
+## Keyboard cues
+
+`studio_core::keys::KeyMap` maps key chords to control ids (`Space` -> `take`, `Enter` -> `go`,
+`1`-`9` -> `preview:<scene>`). The host reports a chord and the map presses it on any surface;
+chords have one spelling (`Ctrl+Shift+F5`), a chord bound twice is refused, and the map is JSON
+(`{"bindings":[{"chord":"F1","press":"take","arg":null}]}`) so it can be rebound. MIDI notes use
+the router in `studio-io`.
+
+## Titles in the edit list
+
+While recording, `title_events` keep every title shown (template and field values) and hidden
+(an empty template means all titles came down). `EditList::titles_at(t)` returns what was up at `t`,
+for a re-render. The EDL notes them as `* TITLE <id> UP|DOWN AT <timecode>` and FCPXML as markers.
+
 ## Exports
 
 From an edit list and the length of the recording:

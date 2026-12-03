@@ -110,16 +110,33 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
             .and_then(|id| asset_ids.iter().position(|x| *x == id));
         // A layout cannot be written as clips an editor would arrange the same way, so each
         // change inside the shot is a marker on it (the program recording shows the real picture).
-        let markers: String = list
+        let mut notes: Vec<(Micros, String)> = list
             .layout_events
             .iter()
             .filter(|l| l.scene == s.scene && l.at >= s.start && l.at < s.end)
-            .map(|l| {
+            .map(|l| (l.at, format!("Layout: {}", esc(&l.layout))))
+            .collect();
+        notes.extend(
+            list.title_events
+                .iter()
+                .filter(|e| e.at >= s.start && e.at < s.end)
+                .map(|e| {
+                    let what = match (e.shown, e.template.is_empty()) {
+                        (true, _) => format!("Title up: {}", esc(&e.template)),
+                        (false, true) => "Titles down".to_string(),
+                        (false, false) => format!("Title down: {}", esc(&e.template)),
+                    };
+                    (e.at, what)
+                }),
+        );
+        notes.sort_by_key(|n| n.0);
+        let markers: String = notes
+            .iter()
+            .map(|(at, what)| {
                 format!(
-                    "              <marker start=\"{}\" duration=\"{}\" value=\"Layout: {}\"/>\n",
-                    t(fps, fps.frame_at(l.at)),
-                    t(fps, 1),
-                    esc(&l.layout)
+                    "              <marker start=\"{}\" duration=\"{}\" value=\"{what}\"/>\n",
+                    t(fps, fps.frame_at(*at)),
+                    t(fps, 1)
                 )
             })
             .collect();
