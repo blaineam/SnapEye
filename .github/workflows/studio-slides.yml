@@ -6,12 +6,15 @@ on:
     branches: [main]
     paths:
       - "crates/studio-slides/**"
+      - "crates/studio-slides-out/**"
+      - "design/STUDIO-AIRPLAY.md"
       - "scripts/slides/**"
       - "web-tests/slides/**"
       - ".github/workflows/studio-slides.yml"
   pull_request:
     paths:
       - "crates/studio-slides/**"
+      - "crates/studio-slides-out/**"
       - "scripts/slides/**"
       - ".github/workflows/studio-slides.yml"
   workflow_dispatch:
@@ -76,3 +79,54 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Tests (goldens must match on every platform within tolerance)
         run: cargo test --locked -p studio-slides
+
+  outputs:
+    name: Outputs (browser, Cast simulator, NDI fake, engine)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt -p studio-slides-out --check
+      - run: cargo clippy --locked -p studio-slides-out --all-targets -- -D warnings
+      - name: Tests, including the simulated Cast receiver and the fake NDI runtime
+        run: cargo test --locked -p studio-slides-out
+      - run: cargo build --locked -p studio-slides-out --example demo_server
+      - run: npm ci --ignore-scripts
+        working-directory: web-tests
+      - run: npx playwright-core install --with-deps chromium
+        working-directory: web-tests
+      - name: The browser output page in Chromium against the real server
+        working-directory: web-tests
+        env:
+          SNAPEYE_SLIDES_BIN: ${{ github.workspace }}/target/debug/examples/demo_server
+        run: npm run slides
+
+  monitors:
+    name: Two monitors (virtual display)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the test first, so the display setup does not race the compile
+        run: cargo test --locked -p studio-slides-out --test windows_displays --no-run
+      - name: Set resolution
+        run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Add a virtual display
+        run: ./scripts/ci/windows-virtual-display.ps1
+      - name: Each selected monitor shows its own slide; the other stays untouched
+        env:
+          SLIDES_REQUIRE_MONITORS: "2"
+        run: cargo test --locked -p studio-slides-out --test windows_displays -- --nocapture
+      - name: All the other tests on Windows
+        run: cargo test --locked -p studio-slides-out

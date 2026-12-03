@@ -5785,7 +5785,12 @@ dependencies = [
  "rustls",
  "serde_json",
  "sha1",
+ "snapeye-core",
+ "snapeye-platform",
+ "studio-core",
+ "studio-io",
  "studio-slides",
+ "studio-video",
  "thiserror 2.0.21",
  "tiny_http",
 ]

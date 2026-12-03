@@ -4,5 +4,9 @@
 pub mod airplay;
 pub mod browser;
 pub mod cast;
+#[cfg(windows)]
+pub mod display;
+pub mod engine;
 pub mod mdns;
+pub mod ndi;
 pub mod ws;

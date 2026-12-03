@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 studio-slides = { path = "../studio-slides" }
+studio-io = { path = "../studio-io" }
 tiny_http = "0.12"
 sha1 = "0.10"
 base64 = "0.22"
@@ -16,6 +17,12 @@ getrandom = "0.3"
 serde_json.workspace = true
 thiserror.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+
+[target.'cfg(windows)'.dependencies]
+studio-video = { path = "../studio-video" }
+studio-core = { path = "../studio-core" }
+snapeye-core = { path = "../snapeye-core" }
+snapeye-platform = { path = "../snapeye-platform" }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }

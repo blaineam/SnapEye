@@ -12,7 +12,13 @@ use studio_slides_out::browser::BrowserServer;
 fn slide(id: &str, text: &str, bg: Color) -> Slide {
     let mut s = Slide::new(id);
     s.background = Background::Solid { color: bg };
-    let mut tb = TextBox::new(Rect::new(0.1, 0.3, 0.8, 0.4), vec![Paragraph { runs: vec![Run::new(text).sized(0.2).bold()], ..Default::default() }]);
+    let mut tb = TextBox::new(
+        Rect::new(0.1, 0.3, 0.8, 0.4),
+        vec![Paragraph {
+            runs: vec![Run::new(text).sized(0.2).bold()],
+            ..Default::default()
+        }],
+    );
     tb.autofit = AutoFit::Fill;
     s.elements.push(Element::Text(tb));
     s.notes = format!("notes for {text}");
@@ -26,7 +32,11 @@ fn main() {
     let srv = BrowserServer::start_on(([127, 0, 0, 1], port).into(), &token).expect("listen");
     let mut hub = OutputHub::default();
     hub.add("main", Feed::Main, Box::new(srv.output("main", (640, 360))));
-    hub.add("stage", Feed::Stage(Default::default()), Box::new(srv.output("stage", (640, 360))));
+    hub.add(
+        "stage",
+        Feed::Stage(Default::default()),
+        Box::new(srv.output("stage", (640, 360))),
+    );
     let mut show = Show::from_slides(vec![
         slide("a", "ONE", Color::rgb(200, 0, 0)),
         slide("b", "TWO", Color::rgb(0, 160, 0)),
