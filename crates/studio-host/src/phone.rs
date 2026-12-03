@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde_json::{json, Value};
+use studio_audio::mixer::Channel;
+use studio_audio_rt::engine::Engine as AudioEngine;
 use studio_core::scene::{Source, SourceKind};
 use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
@@ -30,6 +32,7 @@ pub struct HostSink {
     rig: Arc<Mutex<Rig>>,
     start: Instant,
     audio: PhoneAudio,
+    mixer: Arc<Mutex<AudioEngine>>,
     last_picture: AtomicU64,
     state: Mutex<Option<SourceState>>,
 }
@@ -56,6 +59,11 @@ impl SourceSink for HostSink {
             .add_source_scene(source, name)
             .map_err(|e| e.to_string())?;
         let _ = v.add_push_source(id, name);
+        drop(g);
+        // Its sound gets a mixer input of its own (the same id), so the page shows a fader and a meter.
+        if let Ok(mut m) = self.mixer.lock() {
+            let _ = m.add_channel(Channel::new(id, name, "master"));
+        }
         Ok(())
     }
 
@@ -69,6 +77,9 @@ impl SourceSink for HostSink {
         }
         if let Ok(mut a) = self.audio.lock() {
             a.remove(id);
+        }
+        if let Ok(mut m) = self.mixer.lock() {
+            m.remove_channel(id);
         }
     }
 
@@ -120,12 +131,19 @@ pub struct PhoneSurface {
 }
 
 impl PhoneSurface {
-    pub fn new(rig: Arc<Mutex<Rig>>, start: Instant, bind: String, audio: PhoneAudio) -> Self {
+    pub fn new(
+        rig: Arc<Mutex<Rig>>,
+        start: Instant,
+        bind: String,
+        audio: PhoneAudio,
+        mixer: Arc<Mutex<AudioEngine>>,
+    ) -> Self {
         PhoneSurface {
             sink: Arc::new(HostSink {
                 rig,
                 start,
                 audio,
+                mixer,
                 last_picture: AtomicU64::new(0),
                 state: Mutex::new(None),
             }),

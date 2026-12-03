@@ -1648,6 +1648,7 @@ fn start(config: &HostConfig) -> Running {
             phone_start,
             config.phone_bind.clone(),
             phone_audio.clone(),
+            audio.clone(),
         ))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
@@ -2464,6 +2465,15 @@ mod tests {
                 }
             }
             assert!(got, "the phone's picture became the phone scene");
+            let r = handle(&s, &json!({"op": "state"}));
+            let has_channel = |r: &Value| {
+                r["state"]["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i["kind"] == "channel" && i["id"] == "phone")
+            };
+            assert!(has_channel(&r), "the phone has a mixer input");
         } else {
             eprintln!("not decoded here: needs ffmpeg and an H.264 encoder");
         }
@@ -2471,6 +2481,14 @@ mod tests {
         let r = handle(&s, &json!({"op": "press", "id": "phone_close"}));
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(phone_item(&r)["state"], "idle");
+        assert!(
+            !r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["kind"] == "channel" && i["id"] == "phone"),
+            "and the mixer input goes with it"
+        );
         assert!(!r["state"]["items"]
             .as_array()
             .unwrap()
