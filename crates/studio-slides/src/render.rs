@@ -875,12 +875,59 @@ pub fn render_overlay(slide: &Slide, width: u32, height: u32) -> (Frame, RenderR
     (frame, report)
 }
 
+fn draw_element(frame: &mut Frame, e: &Element, report: &mut RenderReport) {
+    match e {
+        Element::Text(t) => draw_text_box(frame, t, report),
+        Element::Shape(s) => draw_shape(frame, s, report),
+        Element::Picture(p) => draw_image(frame, &p.image, p.rect, p.fit, p.opacity, p.crop),
+    }
+}
+
 fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
-    for e in &slide.elements {
-        match e {
-            Element::Text(t) => draw_text_box(frame, t, report),
-            Element::Shape(s) => draw_shape(frame, s, report),
-            Element::Picture(p) => draw_image(frame, &p.image, p.rect, p.fit, p.opacity, p.crop),
+    for (i, e) in slide.elements.iter().enumerate() {
+        let view = slide.view.get(i).cloned().unwrap_or_default();
+        if !view.visible {
+            continue;
+        }
+        if view.is_plain() {
+            draw_element(frame, e, report);
+            continue;
+        }
+        // an element mid-animation is drawn alone on a clear layer, then moved, scaled, clipped and
+        // faded onto the slide
+        let mut layer = Frame::solid(frame.width, frame.height, Color::CLEAR);
+        draw_element(&mut layer, e, report);
+        composite_view(frame, &layer, e.rect(), &view);
+    }
+}
+
+fn composite_view(frame: &mut Frame, layer: &Frame, rect: Rect, v: &crate::anim::ElementView) {
+    let (w, h) = (frame.width as i32, frame.height as i32);
+    let (fw, fh) = (w as f32, h as f32);
+    let (cx, cy) = ((rect.x + rect.w / 2.0) * fw, (rect.y + rect.h / 2.0) * fh);
+    let (dx, dy) = (v.dx * fw, v.dy * fh);
+    let clip = v
+        .clip
+        .map(|c| (c.x * fw, c.y * fh, (c.x + c.w) * fw, (c.y + c.h) * fh));
+    let k = v.scale.max(0.001);
+    for y in 0..h {
+        for x in 0..w {
+            // where this destination pixel comes from in the layer (inverse of scale then offset)
+            let sx = (x as f32 + 0.5 - dx - cx) / k + cx;
+            let sy = (y as f32 + 0.5 - dy - cy) / k + cy;
+            if sx < 0.0 || sy < 0.0 || sx >= fw || sy >= fh {
+                continue;
+            }
+            if let Some((x0, y0, x1, y1)) = clip {
+                // a wipe clips in the element's own place (before any offset)
+                if sx < x0 || sx >= x1 || sy < y0 || sy >= y1 {
+                    continue;
+                }
+            }
+            let p = layer.px(sx as u32, sy as u32);
+            if p[3] > 0 {
+                frame.blend(x, y, Color(p[0], p[1], p[2], p[3]), v.opacity);
+            }
         }
     }
 }

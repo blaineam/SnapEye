@@ -128,10 +128,32 @@ pub fn effective_slide(s: &Snapshot) -> Slide {
             color: Color::BLACK,
         };
     }
-    slide.elements.retain(|e| match e {
-        Element::Text(_) => s.layers.text,
-        Element::Shape(_) | Element::Picture(_) => s.layers.props,
+    let views = if slide.builds.is_empty() {
+        Vec::new()
+    } else {
+        crate::anim::build_view(&slide, s.build_step, s.build_ms)
+    };
+    let keep: Vec<bool> = slide
+        .elements
+        .iter()
+        .map(|e| match e {
+            Element::Text(_) => s.layers.text,
+            Element::Shape(_) | Element::Picture(_) => s.layers.props,
+        })
+        .collect();
+    let mut i = 0;
+    slide.elements.retain(|_| {
+        let k = keep[i];
+        i += 1;
+        k
     });
+    slide.view = views
+        .into_iter()
+        .zip(keep.iter())
+        .filter(|(_, k)| **k)
+        .map(|(v, _)| v)
+        .collect();
+    slide.builds.clear();
     if let Some((label, ms)) = &s.countdown {
         let mut clock = TextBox::new(
             Rect::new(0.05, 0.3, 0.9, 0.4),

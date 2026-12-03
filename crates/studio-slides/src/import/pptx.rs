@@ -4,6 +4,7 @@
 //! transitions. What is not drawn faithfully (tables, charts, SmartArt, video, WordArt, vector
 //! pictures) is listed in [`Deck::warnings`] so the UI can offer the flattened-image fallback.
 
+use crate::anim::{Build, BuildEffect, Edge};
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 
@@ -400,6 +401,8 @@ fn master_style(doc: &Document, ty: &str, theme: &Theme) -> Placeholder {
 }
 
 struct Ctx<'a, R: Read + Seek> {
+    /// shape id (`p:cNvPr id`) to the range of slide elements it produced
+    shape_ids: HashMap<u32, (usize, usize)>,
     pkg: &'a mut Pkg<R>,
     theme: &'a Theme,
     rels: &'a Rels,
@@ -652,6 +655,10 @@ fn walk_tree<R: Read + Seek>(
     dark_bg: bool,
 ) {
     for n in tree.children().filter(|c| c.is_element()) {
+        let first = elements.len();
+        let shape_id = desc(n, "cNvPr")
+            .and_then(|c| c.attribute("id"))
+            .and_then(|v| v.parse::<u32>().ok());
         match n.tag_name().name() {
             "sp" => parse_sp(ctx, n, map, elements, dark_bg),
             "pic" => {
@@ -718,6 +725,164 @@ fn walk_tree<R: Read + Seek>(
             }
             _ => {}
         }
+        if let Some(id) = shape_id {
+            if elements.len() > first {
+                ctx.shape_ids.insert(id, (first, elements.len()));
+            }
+        }
+    }
+}
+
+/// What the importer made of a deck's animations.
+#[derive(Default)]
+struct AnimStats {
+    /// slides that have animation timing
+    slides: usize,
+    /// builds mapped to appear, fade, fly, wipe or zoom
+    mapped: usize,
+    /// entrance/exit effects shown as a fade because they have no direct counterpart
+    as_fade: Vec<String>,
+    /// emphasis, motion-path and other effects that are not played
+    dropped: usize,
+    /// a build on a paragraph or word: the whole box builds at once
+    whole_box: usize,
+}
+
+fn preset_name(id: u32) -> &'static str {
+    match id {
+        3 => "blinds",
+        4 => "box",
+        5 => "checkerboard",
+        6 => "circle",
+        7 => "crawl",
+        8 => "diamond",
+        9 => "dissolve",
+        12 => "peek",
+        13 => "plus",
+        14 => "random bars",
+        16 => "split",
+        17 => "stretch",
+        18 => "strips",
+        21 => "wheel",
+        _ => "other",
+    }
+}
+
+/// `p:timing`: each effect cTn carries `presetClass` (entr/exit/emph/path), `presetID` and the shape it
+/// targets (`p:spTgt spid`); `nodeType` says whether a click starts it or it follows the previous one.
+fn parse_builds(
+    doc: &Document,
+    ids: &HashMap<u32, (usize, usize)>,
+    stats: &mut AnimStats,
+) -> Vec<Build> {
+    let mut out = Vec::new();
+    let Some(timing) = desc(doc.root_element(), "timing") else {
+        return out;
+    };
+    stats.slides += 1;
+    let mut click = 0u32;
+    let delay_of = |n: Node| -> u32 {
+        child(n, "stCondLst")
+            .and_then(|l| child(l, "cond"))
+            .and_then(|c| c.attribute("delay"))
+            .and_then(|d| d.parse::<u32>().ok())
+            .unwrap_or(0)
+    };
+    for ctn in timing.descendants().filter(|n| {
+        n.is_element() && n.tag_name().name() == "cTn" && n.attribute("presetClass").is_some()
+    }) {
+        let class = ctn.attribute("presetClass").unwrap_or("");
+        let preset: u32 = ctn
+            .attribute("presetID")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        let subtype: u32 = ctn
+            .attribute("presetSubtype")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        if ctn.attribute("nodeType") == Some("clickEffect") {
+            click += 1;
+        }
+        if class != "entr" && class != "exit" {
+            if class == "emph" || class == "path" {
+                stats.dropped += 1;
+            }
+            continue;
+        }
+        let tgt = ctn
+            .descendants()
+            .find(|n| n.is_element() && n.tag_name().name() == "spTgt");
+        let Some(spid) = tgt
+            .and_then(|t| t.attribute("spid"))
+            .and_then(|v| v.parse::<u32>().ok())
+        else {
+            stats.dropped += 1;
+            continue;
+        };
+        let Some(&(a, b)) = ids.get(&spid) else {
+            stats.dropped += 1;
+            continue;
+        };
+        if tgt.is_some_and(|t| child(t, "txEl").is_some()) {
+            stats.whole_box += 1;
+        }
+        let dur = ctn
+            .descendants()
+            .filter(|n| n.is_element() && n.tag_name().name() == "cTn")
+            .filter_map(|n| n.attribute("dur").and_then(|d| d.parse::<u32>().ok()))
+            .max()
+            .unwrap_or(500)
+            .max(1);
+        let delay = delay_of(ctn)
+            + ctn
+                .parent() // the p:par holding this effect
+                .and_then(|par| par.parent()) // the childTnLst of the group
+                .and_then(|l| l.parent()) // the group's own cTn: it carries the "after previous" delay
+                .filter(|g| g.tag_name().name() == "cTn")
+                .map(delay_of)
+                .unwrap_or(0);
+        let (effect, edge) = match preset {
+            1 => (BuildEffect::Appear, Edge::default()),
+            10 => (BuildEffect::Fade, Edge::default()),
+            2 | 42 | 47 => (BuildEffect::Fly, edge_of(subtype, Edge::Bottom)),
+            22 => (BuildEffect::Wipe, edge_of(subtype, Edge::Left)),
+            23 | 53 => (BuildEffect::Zoom, Edge::default()),
+            other => {
+                let name = preset_name(other).to_owned();
+                if !stats.as_fade.contains(&name) {
+                    stats.as_fade.push(name);
+                }
+                (BuildEffect::Fade, Edge::default())
+            }
+        };
+        for element in a..b {
+            stats.mapped += 1;
+            out.push(Build {
+                element,
+                effect,
+                edge,
+                exit: class == "exit",
+                click,
+                delay_ms: delay,
+                ms: if effect == BuildEffect::Appear {
+                    1
+                } else {
+                    dur
+                },
+            });
+        }
+    }
+    out
+}
+
+/// PowerPoint's direction bits: 1 top, 2 right, 4 bottom, 8 left.
+fn edge_of(subtype: u32, default: Edge) -> Edge {
+    match subtype {
+        1 => Edge::Top,
+        2 => Edge::Right,
+        4 => Edge::Bottom,
+        8 => Edge::Left,
+        _ => default,
     }
 }
 
@@ -932,7 +1097,8 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
     }
 
     let mut slides = Vec::new();
-    let (mut animated, mut gradient_shapes) = (0usize, 0usize);
+    let mut gradient_shapes = 0usize;
+    let mut anim = AnimStats::default();
     for (i, rid) in order.iter().enumerate() {
         let Some((_, slide_path)) = pres_rels.get(rid) else {
             warnings.push(format!("slide {}: missing from the package", i + 1));
@@ -946,9 +1112,6 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
             warnings.push(format!("slide {}: damaged XML", i + 1));
             continue;
         };
-        if xml.contains("<p:timing") {
-            animated += 1;
-        }
         gradient_shapes += xml
             .matches("<a:gradFill")
             .count()
@@ -996,6 +1159,7 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
 
         let default_text = theme.colors.get("dk1").copied().unwrap_or(Color::BLACK);
         let mut ctx = Ctx {
+            shape_ids: HashMap::new(),
             pkg: &mut pkg,
             theme: &theme,
             rels: &rels,
@@ -1054,6 +1218,8 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
             walk_tree(&mut ctx, tree, GroupMap::identity(), &mut elements, dark_bg);
         }
 
+        let ids = std::mem::take(&mut ctx.shape_ids);
+        let builds = parse_builds(&doc, &ids, &mut anim);
         let slide_warnings = std::mem::take(&mut ctx.warnings);
         warnings.extend(slide_warnings);
         let notes_path = rels
@@ -1071,12 +1237,13 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         s.elements = elements;
         s.notes = notes;
         s.transition = transition_of(&doc);
+        s.builds = builds;
         slides.push(s);
     }
 
     let (embedded_fonts, summary) = read_embedded_fonts(&mut pkg, &pres, &pres_rels);
     crate::render::register_fonts(&embedded_fonts);
-    let report = build_report(&slides, &warnings, animated, gradient_shapes, &summary);
+    let report = build_report(&slides, &warnings, &anim, gradient_shapes, &summary);
     Ok(Deck {
         id: title.to_lowercase().replace(' ', "-"),
         title: title.to_owned(),
@@ -1154,6 +1321,7 @@ fn read_embedded_fonts<R: Read + Seek>(
 // A second Ctx over the same package with other rels, for layout and master parts.
 fn reborrow<'a, 'b, R: Read + Seek>(c: &'a mut Ctx<'b, R>) -> Ctx<'a, R> {
     Ctx {
+        shape_ids: HashMap::new(),
         pkg: &mut *c.pkg,
         theme: c.theme,
         rels: c.rels,
@@ -1283,7 +1451,7 @@ fn count_elements(slides: &[Slide]) -> (usize, usize, usize) {
 fn build_report(
     slides: &[Slide],
     warnings: &[String],
-    animated: usize,
+    anim: &AnimStats,
     gradient_shapes: usize,
     embedded: &EmbeddedSummary,
 ) -> Vec<ReportItem> {
@@ -1354,8 +1522,42 @@ fn build_report(
             "fade, push and wipe are kept; other transitions become the nearest of these".into(),
         ));
     }
-    if animated > 0 {
-        r.push(item(ReportStatus::Dropped, "Animations", format!("{animated} slides have build/animation timing, which is not played; each slide shows its final state")));
+    if anim.mapped > 0 {
+        r.push(item(
+            ReportStatus::Preserved,
+            "Animations",
+            format!(
+                "{} entrance/exit builds on {} slides (appear, fade, fly, wipe, zoom) play on each click, in order",
+                anim.mapped, anim.slides
+            ),
+        ));
+    }
+    if !anim.as_fade.is_empty() {
+        r.push(item(
+            ReportStatus::Approximated,
+            "Animations",
+            format!(
+                "these effects have no counterpart and play as a fade: {}",
+                anim.as_fade.join(", ")
+            ),
+        ));
+    }
+    if anim.whole_box > 0 {
+        r.push(item(
+            ReportStatus::Approximated,
+            "Animations",
+            format!(
+                "{} builds by paragraph or word play as the whole text box at once",
+                anim.whole_box
+            ),
+        ));
+    }
+    if anim.dropped > 0 {
+        r.push(item(
+            ReportStatus::Dropped,
+            "Animations",
+            format!("{} emphasis, motion-path or unresolvable effects are not played; the element simply shows", anim.dropped),
+        ));
     }
     for w in warnings {
         if w.contains("drawn as a rectangle") {

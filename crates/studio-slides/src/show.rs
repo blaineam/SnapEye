@@ -122,6 +122,9 @@ pub struct Snapshot {
     pub audience_in_ms: Option<i64>,
     /// Label of the stage slide's part ("Chorus") from its group or label, for the position marker.
     pub stage_label: String,
+    /// Animation clicks played on the current slide, and ms since the latest one started.
+    pub build_step: u32,
+    pub build_ms: i64,
 }
 
 #[derive(Debug, Default)]
@@ -141,6 +144,9 @@ pub struct Show {
     stage_idx: Option<usize>,
     /// How long the stage shows a slide before the audience advances to it (0 = together).
     lead_ms: i64,
+    /// Animation clicks played on the current slide, and ms since the latest one started.
+    build_step: u32,
+    build_ms: i64,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -298,6 +304,8 @@ impl Show {
         self.started = true;
         self.stage_idx = Some(i);
         self.pending = None;
+        self.build_step = 0;
+        self.build_ms = 0;
         self.black = false;
         self.layers = None;
         self.auto_ms = self.cues[i]
@@ -354,14 +362,29 @@ impl Show {
         let mut ev = Vec::new();
         match a {
             Action::Next => {
-                if !self.started {
+                let clicks = self
+                    .started
+                    .then(|| self.cues.get(self.index))
+                    .flatten()
+                    .map(|c| c.slide.clicks())
+                    .unwrap_or(0);
+                if self.started && self.build_step < clicks {
+                    // the next click plays the next animation on this slide
+                    self.build_step += 1;
+                    self.build_ms = 0;
+                    self.bump();
+                } else if !self.started {
                     self.goto(0, &mut ev);
                 } else if self.index + 1 < self.cues.len() {
                     self.goto(self.index + 1, &mut ev);
                 }
             }
             Action::Prev => {
-                if self.started && self.index > 0 {
+                if self.started && self.build_step > 0 {
+                    self.build_step -= 1;
+                    self.build_ms = i64::MAX / 4; // the earlier state, finished
+                    self.bump();
+                } else if self.started && self.index > 0 {
                     self.goto(self.index - 1, &mut ev);
                 }
             }
@@ -494,6 +517,16 @@ impl Show {
                 self.pending = Some((target, left));
             }
         }
+        if self.started {
+            if let Some(c) = self.cues.get(self.index) {
+                if !c.slide.builds.is_empty()
+                    && self.build_ms < c.slide.build_end_ms(self.build_step)
+                {
+                    self.build_ms += dt_ms;
+                    visible_change = true;
+                }
+            }
+        }
         if visible_change {
             self.bump();
         }
@@ -561,6 +594,8 @@ impl Show {
             stage_after: safter.map(|c| c.slide.clone()),
             stage_notes: scue.map(|c| c.slide.notes.clone()).unwrap_or_default(),
             audience_in_ms: self.pending.map(|p| p.1),
+            build_step: self.build_step,
+            build_ms: self.build_ms,
             stage_label: scue
                 .map(|c| {
                     if c.slide.group.is_empty() {

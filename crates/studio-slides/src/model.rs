@@ -401,6 +401,12 @@ pub struct Slide {
     /// Seconds before auto-advancing; None for manual.
     #[serde(default)]
     pub auto_advance_s: Option<f32>,
+    /// Entrance and exit animations (see [`crate::anim`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub builds: Vec<crate::anim::Build>,
+    /// Render-time only: how each element is drawn right now (set by the show for animated slides).
+    #[serde(skip)]
+    pub view: Vec<crate::anim::ElementView>,
 }
 
 impl Slide {

@@ -4,6 +4,7 @@
 //! no operating-system code in the model and engine, so it builds for every target including
 //! WebAssembly (the `net` and `cast` modules are native-only).
 
+pub mod anim;
 pub mod detect;
 pub mod frame;
 pub mod import;
