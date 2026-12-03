@@ -2,4 +2,13 @@
 //!
 //! - [`ndi`]: NDI input and output through the NDI runtime, loaded at run time (never linked or
 //!   bundled; see the licensing note in `design/STUDIO.md`).
+//! - [`rtmp`], [`amf`], [`avc`]: publishing to RTMP(S) endpoints.
+//! - [`rtmp_server`]: a test ingest that records what a publisher sent.
+pub mod amf;
+pub mod avc;
+pub mod flv;
 pub mod ndi;
+pub mod rtmp;
+#[doc(hidden)]
+pub mod rtmp_server;
+pub mod stream;
