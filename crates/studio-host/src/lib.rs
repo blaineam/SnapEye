@@ -2091,11 +2091,46 @@ mod tests {
             audio_blocks.load(Ordering::SeqCst) > 0,
             "the audio hook ran"
         );
+        eprintln!("hooks test: ticks and audio ran");
         // Pictures exist only where there is a graphics adapter; when there is one they are RGBA.
         if let Some(f) = s.program_frame() {
             assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
         }
-        let _ = s.preview_frame();
+        eprintln!("hooks test: program picture read");
+        s.stop();
+        eprintln!("hooks test: engine stopped");
+    }
+
+    #[test]
+    fn the_preview_picture_is_rendered_only_after_it_is_asked_for() {
+        let s = StudioState::default();
+        handle(&s, &json!({"op": "state"}));
+        eprintln!("preview test: engine started");
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            s.preview_frame().is_none(),
+            "nothing rendered before the first ask"
+        );
+        eprintln!("preview test: first ask made");
+        let mut got = None;
+        for _ in 0..100 {
+            std::thread::sleep(Duration::from_millis(100));
+            if let Some(f) = s.preview_frame() {
+                got = Some(f);
+                break;
+            }
+        }
+        eprintln!("preview test: waited, picture {}", got.is_some());
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            s.stop();
+            return;
+        }
+        let f = got.expect("a preview picture arrives once it is asked for");
+        assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
+        s.stop();
+        eprintln!("preview test: engine stopped");
     }
 
     #[test]
