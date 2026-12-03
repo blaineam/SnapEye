@@ -107,6 +107,7 @@ if (want("switcher")) {
   await page.getByRole("radio", { name: "Dip to black" }).click();
   check((await state(page)).transition.kind === "dip", "the transition picker chooses the transition", "transition not set");
   await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.studioTest.engine.state().program === "slides");
   s = await state(page);
   check(s.program === "slides" && s.transition.active?.to === "slides", "Enter takes with the chosen transition running", `program ${s.program}`);
   check(await page.locator(".mon.pgm .trans").count() === 1, "the program monitor shows the transition in progress", "no transition badge");
@@ -554,18 +555,7 @@ if (want("stage")) {
   check(await tid(page, "ident-o3").count() === 0, "only screens offer Identify (the browser output does not)", "identify on browser");
   // stage layout
   await page.getByRole("radio", { name: "Stage display" }).click();
-  // The stage is redrawn when the state changes; focus the element again if it was replaced before the key arrived.
-  const rectNow = async () => (await P()).roles.find((r) => r.id === "leader").elements[0].rect;
-  const x0 = (await rectNow())[0];
-  for (let tries = 0; tries < 8 && (await rectNow())[0] === x0; tries++) {
-    await page.locator('.stel.drag[data-sel="0"]').focus(); await page.keyboard.press("ArrowRight");
-    await page.waitForFunction((x) => window.studioTest.engine.state().presentation.roles.find((r) => r.id === "leader").elements[0].rect[0] !== x, x0, { timeout: 1000 }).catch(() => {});
-  }
-  const y0 = (await rectNow())[1];
-  for (let tries = 0; tries < 8 && (await rectNow())[1] === y0; tries++) {
-    await page.locator('.stel.drag[data-sel="0"]').focus(); await page.keyboard.press("Shift+ArrowDown");
-    await page.waitForFunction((y) => window.studioTest.engine.state().presentation.roles.find((r) => r.id === "leader").elements[0].rect[1] !== y, y0, { timeout: 1000 }).catch(() => {});
-  }
+  const el = page.locator('.stel.drag[data-sel="0"]'); await el.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowDown");
   const r0 = (await P()).roles.find((r) => r.id === "leader").elements[0].rect;
   check(Math.abs(r0[0] - 0.04) < 1e-6 && Math.abs(r0[1] - 0.10) < 1e-6, "stage elements move with the keyboard", JSON.stringify(r0));
   const sb = await page.getByTestId("stage-canvas").boundingBox(); const eb = await page.locator('.stel.drag[data-sel="1"]').boundingBox();
@@ -976,12 +966,16 @@ if (want("keyboard-cue-input")) {
   const keys = (await state(page)).keys;
   check(keys.bindings.some((b) => b.chord === "Space" && b.press === "take") && keys.bindings.some((b) => b.chord === "1" && b.press === "preview:wide"), "the usual keys are there: Space takes, 1-9 choose the preview", JSON.stringify(keys.bindings.slice(0, 3)));
   await page.keyboard.press("2");
+  await page.waitForFunction(() => window.studioTest.engine.state().preview === "pulpit");
   check((await state(page)).preview === "pulpit", "a number key puts that scene in preview", "preview not changed");
   await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.studioTest.engine.state().program === "pulpit");
   check((await state(page)).program === "pulpit", "Space takes", `program ${(await state(page)).program}`);
   await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 0);
   check((await state(page)).cueIndex === 0, "Enter goes to the next cue", `cue ${(await state(page)).cueIndex}`);
   await page.keyboard.press("Control+R");
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.on);
   check((await state(page)).recording.on, "Ctrl+R starts recording", "not recording");
   await page.keyboard.press("Control+R");
   await tab(page, "Setup");
@@ -1198,6 +1192,41 @@ if (want("the-editor")) {
   await p2.evaluate(() => window.studioTest.engine.press("record")); await advance(p2, 1000);
   await tab(p2, "Edit");
   await p2.context().close();
+}
+
+// ---- focus survives a redraw on every tab (keyboard and screen-reader users keep their place)
+if (want("focus")) {
+  const tabsToTry = ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Layouts", "Cameras", "Auto-director", "Captions", "Presentation", "Autopilot", "Edit", "Record & stream"];
+  const page = await open("&follow=1&keys=1");
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
+  // something on the Edit tab to focus
+  await page.evaluate(() => window.studioTest.engine.press("record")); await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir")); await page.evaluate(() => window.studioTest.engine.press("take")); await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("record"));
+  let n = 0;
+  for (const name of tabsToTry) {
+    await tab(page, name);
+    const picked = await page.evaluate(() => {
+      const main = document.querySelector("#main");
+      const els = [...main.querySelectorAll("button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, [tabindex='0']")].filter((e) => e.offsetParent !== null);
+      if (!els.length) return null;
+      const e = els[Math.min(2, els.length - 1)]; e.focus();
+      return { tag: e.tagName, label: e.getAttribute("aria-label") || e.textContent.trim().slice(0, 30) || e.getAttribute("data-testid") };
+    });
+    if (!picked) { check(false, `${name}: has a control to focus`, "nothing focusable"); continue; }
+    // a state change that redraws every tab
+    await page.evaluate((v) => window.studioTest.engine.press("set_duration", v), 400 + n * 50); n++;
+    await page.waitForTimeout(60);
+    const now = await page.evaluate(() => { const e = document.activeElement; return e && e !== document.body ? { tag: e.tagName, label: e.getAttribute("aria-label") || e.textContent.trim().slice(0, 30) || e.getAttribute("data-testid"), inMain: document.querySelector("#main").contains(e) } : null; });
+    check(now && now.inMain && now.tag === picked.tag && now.label === picked.label, `${name}: focus stays on the same control after a redraw (${picked.tag} ${picked.label})`, `was ${JSON.stringify(picked)} now ${JSON.stringify(now)}`);
+  }
+  // a text field keeps its caret too
+  await tab(page, "Titles");
+  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="name"]').evaluate((e) => { e.focus(); e.setSelectionRange(2, 4); });
+  await page.evaluate(() => window.studioTest.engine.press("set_duration", 777)); await page.waitForTimeout(60);
+  const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-field"), e.selectionStart, e.selectionEnd, e.value]; });
+  check(caret[0] === "name" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
+  await page.context().close();
 }
 
 // ---- dark mode and reduced motion

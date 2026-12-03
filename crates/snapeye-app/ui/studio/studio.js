@@ -35,6 +35,36 @@ const volatile = (s) => {
   return JSON.stringify([tab, c, ui.selection, ui.sig]);
 };
 
+
+// A redraw replaces the page's elements. Keyboard and screen-reader users must not lose their place
+// when it does: remember what had focus (and the caret in a field) by what it is, and put focus back
+// on its new twin.
+const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex], summary";
+function sigOf(el) {
+  const data = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "id" || a.name === "name" || a.name === "aria-label" || a.name === "role").map((a) => a.name + "=" + (a.name === "data-count" ? "" : a.value)).sort().join("|");
+  return el.tagName + "#" + data;
+}
+function focusKey(main) {
+  const a = document.activeElement;
+  if (!a || a === document.body || !main.contains(a) || !a.matches(FOCUSABLE)) return null;
+  const sig = sigOf(a), same = [...main.querySelectorAll(FOCUSABLE)].filter((e) => sigOf(e) === sig);
+  const key = { sig, index: same.indexOf(a), start: null, end: null, dir: null };
+  try { if (typeof a.selectionStart === "number") { key.start = a.selectionStart; key.end = a.selectionEnd; key.dir = a.selectionDirection; } } catch { /* some inputs have no caret */ }
+  return key;
+}
+function restoreFocus(main, key) {
+  if (!key) return;
+  const same = [...main.querySelectorAll(FOCUSABLE)].filter((e) => sigOf(e) === key.sig);
+  const el = same[key.index] ?? same[same.length - 1];
+  if (!el || el === document.activeElement) return;
+  el.focus({ preventScroll: true });
+  try { if (key.start !== null && typeof el.setSelectionRange === "function") el.setSelectionRange(key.start, key.end, key.dir ?? "none"); } catch { /* not a text field */ }
+}
+
+// Choosing a scene or a transition leaves focus on that control, and the operator's next key is
+// Enter to take it: those controls pick something, they don't act, so the shortcut still works there.
+const picks = (el) => !!el.closest(".scenes button, [role=radio]") && tab === "switcher";
+
 function send(id, arg) {
   return Promise.resolve(engine.press(id, arg)).catch((e) => { ui.error = e.message || String(e); showError(); });
 }
@@ -93,7 +123,7 @@ function render(force) {
     const scroll = main.scrollLeft;
     const a = document.activeElement, typing = !force && main.contains(a) && ((a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type)) || a.tagName === "TEXTAREA") && a.value !== a.defaultValue;
     if (typing) { lastSig = ""; }   // a field is being typed in: leave it alone, draw again when it loses focus
-    else if (!ui.dragging) { main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; }
+    else if (!ui.dragging) { const f = focusKey(main); main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; restoreFocus(main, f); }
     document.title = `${tabs.find(([k]) => k === tab)[1]} · SnapEye Studio`;
   }
   lastBanner = lastBanner; renderBanners(s);
@@ -117,7 +147,7 @@ document.addEventListener("keydown", (e) => {
   if (e.altKey && /^[1-9]$/.test(e.key) && tabs[+e.key - 1]) { e.preventDefault(); tabTo(tabs[+e.key - 1][0]); return; }
   if (last?.keys && !ui.capturing && !e.target.closest("input, select, textarea, dialog")) {
     const chord = chordOf(e), b = chord && bound(last.keys, chord);
-    if (b && !(e.target.closest("button, a, [role=button]") && (chord === "Enter" || chord === "Space"))) { e.preventDefault(); send("key", chord); return; }
+    if (b && !(e.target.closest("button, a, [role=button]") && !picks(e.target) && (chord === "Enter" || chord === "Space"))) { e.preventDefault(); send("key", chord); return; }
   }
   if (e.target.closest("input, select, textarea, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
   const s = last; if (!s) return;
@@ -125,7 +155,7 @@ document.addEventListener("keydown", (e) => {
   if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && s.layouts?.[+e.code.slice(5) - 1]) { send("layout:" + s.layouts[+e.code.slice(5) - 1].id); return; }
   if (k === "?") { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); return; }
   if (s.keys) return; // the engine's key map is in charge; keys it doesn't bind do nothing
-  if (k === "Enter" && !e.target.closest("button, a, [role=button]")) send("take");
+  if (k === "Enter" && (!e.target.closest("button, a, [role=button]") || picks(e.target))) send("take");
   else if (k === "c" || k === "C") send("cut");
   else if (/^[1-9]$/.test(k) && s.scenes[+k - 1]) send("set_preview", s.scenes[+k - 1].id);
   else if (k === " " && !e.target.closest("button")) { e.preventDefault(); send("cue_go"); }
