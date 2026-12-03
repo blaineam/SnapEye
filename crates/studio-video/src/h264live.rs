@@ -1,16 +1,21 @@
 //! Live H.264 in, pictures out: for a phone's camera arriving over WebRTC as H.264 access units
-//! (Annex-B), or any stream of H.264 bytes. Decoding runs in a separate `gst-launch-1.0` process
-//! (arm's length, like the file readers), so it is available wherever GStreamer is installed
-//! (macOS, Linux). Windows has no decoder here yet: [`H264Decoder::available`] says so, and
-//! `push` returns [`DecodeError::Unavailable`].
+//! (Annex-B), or any stream of H.264 bytes. On macOS and Linux decoding runs in a separate
+//! `gst-launch-1.0` process (arm's length, like the file readers); on Windows it is the Media
+//! Foundation H.264 decoder, fed one access unit at a time. [`H264Decoder::available`] says
+//! whether this machine can decode, and `push` returns [`DecodeError::Unavailable`] when not.
 //!
 //! The picture size comes from the stream's own sequence parameter set, and a new size restarts
 //! the decoder. Only the newest decoded picture is kept: a phone's feed should never queue.
 
+#[cfg(not(windows))]
 use std::io::{Read, Write};
+#[cfg(not(windows))]
 use std::process::{Child, ChildStdin, Command, Stdio};
+#[cfg(not(windows))]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(windows))]
 use std::sync::mpsc::{channel, Receiver};
+#[cfg(not(windows))]
 use std::sync::Arc;
 
 use studio_core::time::Micros;
@@ -25,6 +30,7 @@ pub enum DecodeError {
     Stopped(String),
 }
 
+#[cfg(not(windows))]
 struct Running {
     child: Child,
     stdin: ChildStdin,
@@ -35,9 +41,18 @@ struct Running {
 /// An H.264 decoder you push bytes into and poll for the newest picture.
 #[derive(Default)]
 pub struct H264Decoder {
+    #[cfg(not(windows))]
     run: Option<Running>,
+    #[cfg(windows)]
+    mf: Option<(snapeye_platform::studio_win::LiveH264Decoder, (u32, u32))>,
+    #[cfg(windows)]
+    newest: Option<Frame>,
+    #[cfg(windows)]
+    buf: Vec<u8>,
     /// Bytes seen before the first parameter set, kept so the first picture is not lost.
+    #[cfg(not(windows))]
     pending: Vec<u8>,
+    #[cfg(not(windows))]
     now_pts: Arc<AtomicU64>,
 }
 
@@ -204,9 +219,17 @@ impl H264Decoder {
 
     /// Can this machine decode H.264 here?
     pub fn available() -> bool {
-        crate::gstmedia::available()
+        #[cfg(windows)]
+        {
+            snapeye_platform::studio_win::LiveH264Decoder::available()
+        }
+        #[cfg(not(windows))]
+        {
+            crate::gstmedia::available()
+        }
     }
 
+    #[cfg(not(windows))]
     fn start(&mut self, size: (u32, u32)) -> Result<(), DecodeError> {
         self.stop();
         if !Self::available() {
@@ -243,6 +266,7 @@ impl H264Decoder {
         Ok(())
     }
 
+    #[cfg(not(windows))]
     fn stop(&mut self) {
         if let Some(mut r) = self.run.take() {
             drop(r.stdin);
@@ -253,6 +277,7 @@ impl H264Decoder {
 
     /// Feed H.264 bytes (Annex-B, any chunking; whole access units are best) that arrived at show
     /// time `pts`. Decoded pictures are stamped with the newest `pts` seen when they come out.
+    #[cfg(not(windows))]
     pub fn push(&mut self, bytes: &[u8], pts: Micros) -> Result<(), DecodeError> {
         self.now_pts.store(pts, Ordering::SeqCst);
         if let Some(size) = sps_size(bytes) {
@@ -284,6 +309,7 @@ impl H264Decoder {
     }
 
     /// The newest decoded picture since the last call (older ones are dropped).
+    #[cfg(not(windows))]
     pub fn latest(&mut self) -> Option<Frame> {
         let r = self.run.as_ref()?;
         let mut newest = None;
@@ -294,8 +320,97 @@ impl H264Decoder {
     }
 }
 
+#[cfg(not(windows))]
 impl Drop for H264Decoder {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// Split buffered Annex-B bytes into whole access units. The last unit stays in `buf`, because
+/// only the start of the next one shows that it is complete (so a picture is delivered one access
+/// unit late). A new unit starts at an access-unit delimiter, at parameter sets or SEI after a
+/// slice, or at a first slice (`first_mb_in_slice == 0`) after another slice.
+pub fn split_access_units(buf: &mut Vec<u8>) -> Vec<Vec<u8>> {
+    // NAL start offsets (of the first byte of the start code's `01`-preceded header byte).
+    let mut nals: Vec<(usize, usize, u8)> = Vec::new(); // (start-code start, header at, type)
+    let mut i = 0;
+    while i + 3 < buf.len() {
+        if buf[i] == 0 && buf[i + 1] == 0 && buf[i + 2] == 1 {
+            let sc = if i > 0 && buf[i - 1] == 0 { i - 1 } else { i };
+            nals.push((sc, i + 3, buf[i + 3] & 0x1f));
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    let mut starts: Vec<usize> = Vec::new();
+    let mut prev_slice = false;
+    for &(sc, hdr, ty) in &nals {
+        let slice = ty == 1 || ty == 5;
+        let first_slice = slice && buf.get(hdr + 1).is_some_and(|b| b & 0x80 != 0);
+        let begins = ty == 9 || (prev_slice && ((6..=8).contains(&ty) || first_slice));
+        if begins || starts.is_empty() {
+            starts.push(sc);
+        }
+        // An AUD or parameter set before the first slice keeps belonging to the unit it starts.
+        prev_slice = if slice {
+            true
+        } else if begins {
+            false
+        } else {
+            prev_slice
+        };
+    }
+    if starts.len() < 2 {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for w in starts.windows(2) {
+        out.push(buf[w[0]..w[1]].to_vec());
+    }
+    let keep = *starts.last().expect("two or more");
+    buf.drain(..keep);
+    out
+}
+
+#[cfg(windows)]
+impl H264Decoder {
+    /// Feed H.264 bytes (Annex-B, any chunking) that arrived at show time `pts`.
+    pub fn push(&mut self, bytes: &[u8], pts: Micros) -> Result<(), DecodeError> {
+        if let Some(size) = sps_size(bytes) {
+            if self.mf.as_ref().map(|m| m.1) != Some(size) {
+                let d = snapeye_platform::studio_win::LiveH264Decoder::create(size)
+                    .map_err(|_| DecodeError::Unavailable)?;
+                self.mf = Some((d, size));
+                self.buf.clear();
+            }
+        }
+        self.buf.extend_from_slice(bytes);
+        let Some((dec, _)) = &mut self.mf else {
+            // No parameter set yet: keep a little, so the first picture is not lost.
+            if self.buf.len() > 1 << 20 {
+                self.buf.clear();
+            }
+            return Ok(());
+        };
+        for au in split_access_units(&mut self.buf) {
+            let pics = dec
+                .push(&au, (pts * 10) as i64)
+                .map_err(|e| DecodeError::Stopped(e.to_string()))?;
+            for p in pics {
+                let mut rgba = Vec::with_capacity(p.bgra.len());
+                for px in p.bgra.as_chunks::<4>().0 {
+                    rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
+                }
+                self.newest = Some(Frame::new(p.width, p.height, rgba, pts));
+            }
+        }
+        Ok(())
+    }
+
+    /// The newest decoded picture since the last call.
+    pub fn latest(&mut self) -> Option<Frame> {
+        self.newest.take()
     }
 }

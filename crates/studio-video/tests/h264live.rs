@@ -145,3 +145,90 @@ fn without_a_decoder_push_says_so_and_nothing_hangs() {
     assert!(dec.push(&sps(20, 12, 0), 0).is_err());
     assert!(dec.latest().is_none());
 }
+
+// ---- the checked-in streams: the same tests on every OS ----
+
+use studio_video::h264live::split_access_units;
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name),
+    )
+    .unwrap()
+}
+
+/// Skips (saying why, loudly) where the machine has no H.264 decoder, such as a Windows Server
+/// image without the codec pack; the job still proves the code compiles.
+fn decoder_or_skip() -> bool {
+    if H264Decoder::available() {
+        return true;
+    }
+    assert!(
+        std::env::var("STUDIO_REQUIRE_GST").is_err(),
+        "an H.264 decoder is required here"
+    );
+    eprintln!("SKIPPED: no H.264 decoder on this machine (the Media Foundation decoder or GStreamer is missing)");
+    false
+}
+
+#[test]
+fn a_stream_splits_into_whole_access_units_without_losing_a_byte() {
+    let all = fixture("bars_320x180.h264");
+    let mut buf = all.clone();
+    let aus = split_access_units(&mut buf);
+    assert_eq!(
+        aus.len(),
+        19,
+        "20 pictures: the last waits for the next start"
+    );
+    for au in &aus {
+        assert!(au.starts_with(&[0, 0, 0, 1]) || au.starts_with(&[0, 0, 1]));
+    }
+    let mut again: Vec<u8> = aus.concat();
+    again.extend(&buf);
+    assert_eq!(again, all, "nothing lost, nothing added");
+    // The same bytes arriving in odd pieces split the same way.
+    let mut acc = Vec::new();
+    let mut got = Vec::new();
+    for chunk in all.chunks(333) {
+        acc.extend_from_slice(chunk);
+        got.extend(split_access_units(&mut acc));
+    }
+    assert_eq!(got, aus);
+}
+
+fn feed(dec: &mut H264Decoder, stream: &[u8], pts: u64) {
+    for chunk in stream.chunks(1100) {
+        dec.push(chunk, pts).unwrap();
+    }
+}
+
+#[test]
+fn the_checked_in_streams_decode_to_the_right_size_and_colours_and_a_size_change_restarts() {
+    if !decoder_or_skip() {
+        return;
+    }
+    let mut dec = H264Decoder::new();
+    feed(&mut dec, &fixture("bars_320x180.h264"), 5_000);
+    let f = newest_after(&mut dec, 4000).expect("a picture from the bars stream");
+    assert_eq!((f.width, f.height), (320, 180));
+    // SMPTE bars, upper part: grey on the left, red in the sixth bar.
+    let grey = f.pixel(20, 20);
+    assert!(
+        grey[0] > 140 && grey[1] > 140 && grey[2] > 140,
+        "grey bar: {grey:?}"
+    );
+    let red = f.pixel(320 * 11 / 14, 20);
+    assert!(
+        red[0] > 140 && red[1] < 70 && red[2] < 70,
+        "red bar: {red:?}"
+    );
+
+    feed(&mut dec, &fixture("red_160x90.h264"), 9_000);
+    let g = newest_after(&mut dec, 4000).expect("a picture at the new size");
+    assert_eq!((g.width, g.height), (160, 90));
+    let px = g.pixel(80, 45);
+    assert!(px[0] > 180 && px[1] < 70 && px[2] < 70, "solid red: {px:?}");
+}

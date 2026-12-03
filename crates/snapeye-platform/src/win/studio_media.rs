@@ -23,18 +23,21 @@ use windows::{
             BI_RGB, DIB_RGB_COLORS, PAINTSTRUCT, SRCCOPY,
         },
         Media::MediaFoundation::{
-            IMFMediaType, IMFSinkWriter, IMFSourceReader, MFCreateAttributes, MFCreateMediaType,
-            MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
-            MFCreateSourceReaderFromURL, MFMediaType_Video, MFShutdown, MFStartup,
-            MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoFormat_RGB32,
-            MFVideoInterlace_Progressive, MFSTARTUP_FULL, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE,
-            MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
-            MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
-            MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SOURCE_READERF_ENDOFSTREAM,
+            CMSH264DecoderMFT, IMFMediaType, IMFSinkWriter, IMFSourceReader, IMFTransform,
+            MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
+            MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFShutdown,
+            MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoFormat_NV12,
+            MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFSTARTUP_FULL,
+            MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM,
+            MFT_OUTPUT_DATA_BUFFER, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
+            MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_LOW_LATENCY,
+            MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+            MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
+            MF_MT_SUBTYPE, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SOURCE_READERF_ENDOFSTREAM,
             MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_VERSION,
         },
         System::{
-            Com::{CoInitializeEx, COINIT_MULTITHREADED},
+            Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED},
             LibraryLoader::GetModuleHandleW,
         },
         UI::WindowsAndMessaging::{
@@ -517,6 +520,220 @@ impl Drop for OutputWindow {
         }
         if let Some(t) = self.thread.take() {
             let _ = t.join();
+        }
+    }
+}
+
+// ---- live H.264 decoding ----------------------------------------------------------------------
+
+/// A decoded picture: top-down BGRA, tightly packed, alpha 255.
+pub struct LivePicture {
+    pub width: u32,
+    pub height: u32,
+    pub bgra: Vec<u8>,
+}
+
+/// The Media Foundation H.264 decoder for a live stream: whole access units in (Annex-B), pictures
+/// out. One decoder per picture size; make a new one when the stream's size changes. `display` is
+/// the picture's real size from the stream's parameter set (the decoder codes in whole 16-pixel
+/// macroblocks and may hand over the padded size).
+pub struct LiveH264Decoder {
+    mft: IMFTransform,
+    display: (u32, u32),
+    /// Size and stride of the decoder's output buffers.
+    coded: (u32, u32),
+    stride: u32,
+    out_size: u32,
+    provides: bool,
+    sent: u64,
+}
+
+// SAFETY: the transform is used from one thread at a time (the engine's receive loop).
+unsafe impl Send for LiveH264Decoder {}
+
+impl LiveH264Decoder {
+    /// Is the Microsoft H.264 decoder installed? (Server editions without the desktop experience
+    /// codec pack lack it.)
+    pub fn available() -> bool {
+        Self::create((64, 64)).is_ok()
+    }
+
+    pub fn create(display: (u32, u32)) -> Result<Self> {
+        // SAFETY: Media Foundation setup; every result is checked.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(be)?;
+            let mft: IMFTransform =
+                CoCreateInstance(&CMSH264DecoderMFT, None, CLSCTX_INPROC_SERVER)
+                    .map_err(|e| Error::Backend(format!("no H.264 decoder: {e}")))?;
+            if let Ok(attrs) = mft.GetAttributes() {
+                let _ = attrs.SetUINT32(&MF_LOW_LATENCY, 1);
+            }
+            let inp: IMFMediaType = MFCreateMediaType().map_err(be)?;
+            inp.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+                .map_err(be)?;
+            inp.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)
+                .map_err(be)?;
+            inp.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)
+                .map_err(be)?;
+            inp.SetUINT64(&MF_MT_FRAME_SIZE, pack(display.0, display.1))
+                .map_err(be)?;
+            mft.SetInputType(0, &inp, 0).map_err(be)?;
+            let mut d = LiveH264Decoder {
+                mft,
+                display,
+                coded: (0, 0),
+                stride: 0,
+                out_size: 0,
+                provides: false,
+                sent: 0,
+            };
+            d.choose_output()?;
+            d.mft
+                .ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)
+                .map_err(be)?;
+            d.mft
+                .ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0)
+                .map_err(be)?;
+            Ok(d)
+        }
+    }
+
+    /// Pick NV12 as the output and read back the size and stride it will use.
+    #[allow(unsafe_op_in_unsafe_fn)] // the whole body is Media Foundation calls with checked results
+    unsafe fn choose_output(&mut self) -> Result<()> {
+        let mut i = 0;
+        loop {
+            let t = self
+                .mft
+                .GetOutputAvailableType(0, i)
+                .map_err(|_| Error::Backend("the decoder offers no NV12 output".into()))?;
+            if t.GetGUID(&MF_MT_SUBTYPE).ok() == Some(MFVideoFormat_NV12) {
+                self.mft.SetOutputType(0, &t, 0).map_err(be)?;
+                break;
+            }
+            i += 1;
+        }
+        let cur = self.mft.GetOutputCurrentType(0).map_err(be)?;
+        let packed = cur.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(0);
+        let (w, h) = ((packed >> 32) as u32, packed as u32);
+        self.coded = if w == 0 { self.display } else { (w, h) };
+        self.stride = cur
+            .GetUINT32(&MF_MT_DEFAULT_STRIDE)
+            .ok()
+            .map(|s| (s as i32).unsigned_abs())
+            .filter(|s| *s >= self.coded.0)
+            .unwrap_or(self.coded.0);
+        let info = self.mft.GetOutputStreamInfo(0).map_err(be)?;
+        self.provides = info.dwFlags & MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 as u32 != 0;
+        self.out_size = info.cbSize.max(self.stride * self.coded.1 * 3 / 2);
+        Ok(())
+    }
+
+    /// Feed one access unit (Annex-B); returns every picture it completed (usually 0 or 1: the
+    /// decoder may hold the first picture until it has seen the next).
+    pub fn push(&mut self, au: &[u8], pts_100ns: i64) -> Result<Vec<LivePicture>> {
+        let mut out = Vec::new();
+        // SAFETY: buffers are locked only while copied; the transform is ours alone.
+        unsafe {
+            let buf = MFCreateMemoryBuffer(au.len() as u32).map_err(be)?;
+            let mut p = std::ptr::null_mut();
+            buf.Lock(&mut p, None, None).map_err(be)?;
+            std::ptr::copy_nonoverlapping(au.as_ptr(), p, au.len());
+            buf.Unlock().map_err(be)?;
+            buf.SetCurrentLength(au.len() as u32).map_err(be)?;
+            let sample = MFCreateSample().map_err(be)?;
+            sample.AddBuffer(&buf).map_err(be)?;
+            sample.SetSampleTime(pts_100ns).map_err(be)?;
+            match self.mft.ProcessInput(0, &sample, 0) {
+                Ok(()) => {}
+                Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => {}
+                Err(e) => return Err(be(e)),
+            }
+            self.sent += 1;
+            loop {
+                let own = if self.provides {
+                    None
+                } else {
+                    let b = MFCreateMemoryBuffer(self.out_size).map_err(be)?;
+                    let s = MFCreateSample().map_err(be)?;
+                    s.AddBuffer(&b).map_err(be)?;
+                    Some(s)
+                };
+                let mut data = [MFT_OUTPUT_DATA_BUFFER {
+                    dwStreamID: 0,
+                    pSample: std::mem::ManuallyDrop::new(own),
+                    dwStatus: 0,
+                    pEvents: std::mem::ManuallyDrop::new(None),
+                }];
+                let mut status = 0u32;
+                let r = self.mft.ProcessOutput(0, &mut data, &mut status);
+                let sample = std::mem::ManuallyDrop::take(&mut data[0].pSample);
+                let _ = std::mem::ManuallyDrop::take(&mut data[0].pEvents);
+                match r {
+                    Ok(()) => {
+                        if let Some(s) = sample {
+                            out.push(self.picture(&s)?);
+                        }
+                    }
+                    Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => break,
+                    Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
+                        self.choose_output()?;
+                    }
+                    Err(e) => return Err(be(e)),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    #[allow(unsafe_op_in_unsafe_fn)] // locks the buffer, copies and unlocks
+    unsafe fn picture(
+        &self,
+        sample: &windows::Win32::Media::MediaFoundation::IMFSample,
+    ) -> Result<LivePicture> {
+        let buf = sample.ConvertToContiguousBuffer().map_err(be)?;
+        let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+        buf.Lock(&mut ptr, None, Some(&mut len)).map_err(be)?;
+        let data = std::slice::from_raw_parts(ptr, len as usize);
+        let (w, h) = self.display;
+        let (stride, ch) = (self.stride as usize, self.coded.1 as usize);
+        let mut bgra = vec![255u8; w as usize * h as usize * 4];
+        let uv = &data[(stride * ch).min(data.len())..];
+        // BT.709 for HD, BT.601 below, limited range.
+        let hd = h >= 720;
+        for y in 0..h as usize {
+            for x in 0..w as usize {
+                let yy = f32::from(*data.get(y * stride + x).unwrap_or(&16)) - 16.0;
+                let ui = (y / 2) * stride + (x & !1);
+                let u = f32::from(*uv.get(ui).unwrap_or(&128)) - 128.0;
+                let v = f32::from(*uv.get(ui + 1).unwrap_or(&128)) - 128.0;
+                let yf = 1.164 * yy;
+                let (r, g, b) = if hd {
+                    (yf + 1.793 * v, yf - 0.213 * u - 0.533 * v, yf + 2.112 * u)
+                } else {
+                    (yf + 1.596 * v, yf - 0.392 * u - 0.813 * v, yf + 2.017 * u)
+                };
+                let o = (y * w as usize + x) * 4;
+                bgra[o] = b.clamp(0.0, 255.0) as u8;
+                bgra[o + 1] = g.clamp(0.0, 255.0) as u8;
+                bgra[o + 2] = r.clamp(0.0, 255.0) as u8;
+            }
+        }
+        let _ = buf.Unlock();
+        Ok(LivePicture {
+            width: w,
+            height: h,
+            bgra,
+        })
+    }
+}
+
+impl Drop for LiveH264Decoder {
+    fn drop(&mut self) {
+        // SAFETY: pairs with the MFStartup in `create`.
+        unsafe {
+            let _ = MFShutdown();
         }
     }
 }
