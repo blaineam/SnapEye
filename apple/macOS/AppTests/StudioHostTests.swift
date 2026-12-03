@@ -122,4 +122,70 @@ final class StudioHostTests: XCTestCase {
         }
         XCTAssertGreaterThan(power(440), 20 * power(1_000), "the 440 Hz tone is in the recording")
     }
+
+    /// A tone session, a ripple delete, then a re-render through the engine; the new file is read back: picture and
+    /// sound end together, the deleted stretch is gone, and the tone is still there.
+    func testARecordedToneSessionCanBeTrimmedAndRerenderedWithSound() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rerender-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let host = StudioHost(recordingsDirectory: dir, keysFile: nil)
+        try XCTSkipIf(host.frame() == nil && { Thread.sleep(forTimeInterval: 1); return host.frame() == nil }(), "the video engine did not start (no graphics adapter)")
+        func press(_ id: String, _ arg: [String: Any]? = nil) throws -> [String: Any] {
+            var req: [String: Any] = ["op": "press", "id": id]; if let arg { req["arg"] = arg }
+            return try XCTUnwrap(host.dispatch(req))
+        }
+        func editItem(_ r: [String: Any]) -> [String: Any]? {
+            (((r["state"] as? [String: Any])?["items"]) as? [[String: Any]])?.first { $0["kind"] as? String == "edit" }
+        }
+        XCTAssertEqual(try press("record")["ok"] as? Bool, true)
+        var phase = 0.0
+        for _ in 0..<30 {                                   // three seconds of 440 Hz
+            var chunk = [Float](repeating: 0, count: 4800)
+            for i in 0..<4800 { chunk[i] = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / 48_000 }
+            host.feedAudio(input: "mic1", mono48k: chunk)
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        let stopped = try press("record")
+        XCTAssertEqual(stopped["ok"] as? Bool, true, "\(stopped)")
+        XCTAssertEqual(editItem(stopped)?["editable"] as? Bool, true, "the recording is editable")
+        let cut = try press("edit:delete_range", ["from_us": 1_000_000, "to_us": 1_500_000])
+        XCTAssertEqual(cut["ok"] as? Bool, true, "\(cut)")
+        XCTAssertEqual(try press("rerender")["ok"] as? Bool, true)
+        var rr: [String: Any] = [:]
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            rr = (editItem(try XCTUnwrap(host.dispatch(["op": "state"])))?["rerender"] as? [String: Any]) ?? [:]
+            if let st = rr["state"] as? String, st != "running" { break }
+        }
+        XCTAssertEqual(rr["state"] as? String, "done", "\(rr)")
+        let file = URL(fileURLWithPath: try XCTUnwrap(rr["path"] as? String))
+        let r = try MP4Reader(url: file)
+        var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
+        var last: Int64 = 0
+        while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { last = t }
+        let pictureSeconds = Double(last) / 1_000_000
+        // Sound: pull one-second chunks the way the engine does until a chunk comes back short.
+        var soundFrames = 0, at: Int64 = 0
+        var toneChunk: [Float] = []
+        while true {
+            var chunk = [Float](repeating: 0, count: 48_000 * 2)
+            let n = chunk.withUnsafeMutableBufferPointer { r.readAudio(atMicros: at, frames: 48_000, into: $0.baseAddress!) }
+            soundFrames += n
+            if toneChunk.isEmpty, n == 48_000 { toneChunk = chunk }
+            if n < 48_000 || at > 20_000_000 { break }
+            at += 1_000_000
+        }
+        let soundSeconds = Double(soundFrames) / 48_000
+        XCTAssertEqual(pictureSeconds, 2.5, accuracy: 0.6, "three seconds recorded minus the half second deleted")
+        XCTAssertEqual(soundSeconds, pictureSeconds, accuracy: 0.4, "picture and sound end together")
+        let mono = (0..<8192).map { toneChunk[$0 * 2 + 4_000] }
+        func power(_ f: Double) -> Double {
+            let k = 2 * cos(2 * .pi * f / 48_000); var s1 = 0.0, s2 = 0.0
+            for v in mono { let s0 = Double(v) + k * s1 - s2; s2 = s1; s1 = s0 }
+            return (s1 * s1 + s2 * s2 - k * s1 * s2) / Double(mono.count * mono.count)
+        }
+        XCTAssertGreaterThan(power(440), 20 * power(1_000), "the tone survived the re-render")
+    }
 }
