@@ -10,14 +10,25 @@ final class SnapEyeUITests: XCTestCase {
         app.launch()
     }
 
-    /// iPhone has a bottom tab bar; iPad has a floating top bar or a sidebar. Match by label anywhere.
+    /// iPhone has a bottom tab bar; iPad has a floating top bar (which pages with a "Next Page" button when the
+    /// tabs do not fit, as on iPad mini) or a sidebar. Look everywhere, paging the bar if needed.
     func openTab(_ name: String) {
         let byLabel = NSPredicate(format: "label == %@", name)
-        let button = app.buttons.matching(byLabel).firstMatch
-        if button.waitForExistence(timeout: 5) { button.tap(); return }
-        let text = app.staticTexts.matching(byLabel).firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 5), "no \(name) tab")
-        text.tap()
+        for _ in 0..<6 {
+            let button = app.buttons.matching(byLabel).firstMatch
+            if button.waitForExistence(timeout: 2), button.isHittable { button.tap(); return }
+            let text = app.staticTexts.matching(byLabel).firstMatch
+            if text.exists, text.isHittable { text.tap(); return }
+            let next = app.buttons["Next Page"]
+            if next.exists, next.isHittable { next.tap() } else { break }
+        }
+        // Last resort: the sidebar lists every tab.
+        let toggle = app.buttons["ToggleSideBar"]
+        if toggle.exists { toggle.tap() }
+        let anywhere = app.descendants(matching: .any).matching(byLabel).firstMatch
+        if !anywhere.waitForExistence(timeout: 5) { print("UIDUMP", app.debugDescription) }
+        XCTAssertTrue(anywhere.exists, "no \(name) tab")
+        anywhere.tap()
     }
 
     /// A real code made by the browser client (shared fixture with the web and Android tests).
