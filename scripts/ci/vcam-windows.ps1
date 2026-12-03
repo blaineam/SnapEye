@@ -14,7 +14,8 @@ foreach ($s in 'FrameServer', 'FrameServerMonitor', 'Audiosrv') {
 Write-Host ("mfsensorgroup.dll: " + (Test-Path "$env:windir\System32\mfsensorgroup.dll"))
 Write-Host ("cameras before: " + ((Get-PnpDevice -Class Camera -ErrorAction SilentlyContinue | ForEach-Object FriendlyName) -join ', '))
 
-cargo build --locked -p studio-vcam-mf -p studio-vcam --bins
+cargo build --locked -p studio-vcam-mf
+cargo build --locked -p studio-vcam --bins
 cargo build --locked -p studio-vcam --examples
 $t = Join-Path $PWD 'target\debug'
 $dll = Join-Path $t 'studio_vcam_mf.dll'

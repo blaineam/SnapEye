@@ -49,9 +49,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install v4l2loopback and tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg v4l-utils linux-modules-extra-$(uname -r) v4l2loopback-dkms linux-headers-$(uname -r)
+        run: bash scripts/ci/install-v4l2loopback.sh ffmpeg
       - run: bash scripts/ci/vcam-linux.sh
 
   linux-microphone:

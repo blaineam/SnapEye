@@ -10,6 +10,9 @@ source scripts/ci/linux-sound.sh
 feed=$!
 for _ in $(seq 1 40); do pw-cli ls Node 2>/dev/null | grep -q "snapeye-camera" && break; sleep 0.3; done
 pw-cli ls Node | grep -B2 -A8 "snapeye-camera" || true
+echo "--- feeder output"; cat "$out/feed.txt" || true
+echo "--- gst pipewire plugin"; gst-inspect-1.0 pipewiresink 2>&1 | head -5 || true
+echo "--- nodes"; pw-cli ls Node | grep -E "node.name|media.class" || true
 pw-dump | python3 -I -c '
 import json, sys
 nodes = [o for o in json.load(sys.stdin) if o.get("type") == "PipeWire:Interface:Node"]
