@@ -14,6 +14,7 @@ use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
 use studio_audio_rt::engine::Engine as AudioEngine;
 use studio_auto::{Autopilot, DirectorConfig, Grammar, Hypothesis};
+use studio_camera::surface::CameraRig;
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
@@ -540,6 +541,7 @@ fn start() -> Running {
         vec![Bus::new("master", "Master")],
         "master",
     )));
+    let cameras = Arc::new(Mutex::new(CameraRig::new()));
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -547,12 +549,19 @@ fn start() -> Running {
             |e: &AudioEngine| e.mixer_ref(),
             |e: &mut AudioEngine| e.mixer(),
         ))
+        // Camera controls and colour matching (cameras are added as their back ends are set up).
+        .with(Projected::new(
+            cameras.clone(),
+            |c: &CameraRig| c,
+            |c: &mut CameraRig| c,
+        ))
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
         .with(CameraManager::new(Arc::from(default_store())));
 
     let start = Instant::now();
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
+    let cameras_tick = cameras.clone();
     let thread = std::thread::Builder::new()
         .name("studio-tick".into())
         .spawn(move || {
@@ -589,6 +598,9 @@ fn start() -> Running {
                             )
                         })
                         .collect();
+                }
+                if let Ok(mut c) = cameras_tick.lock() {
+                    c.poll(now);
                 }
                 if let Ok(mut g) = rig.lock() {
                     // The director looks ahead by the program delay: levels are stamped live.

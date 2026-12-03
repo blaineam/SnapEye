@@ -329,7 +329,7 @@ views.director = {
 /* ---------------------------------------------------------------- cameras */
 const HEALTH = { good: "ok", ok: "info", poor: "onair", offline: "onair" };
 const healthPill = (c) => `<span class="pill ${HEALTH[c.health.level] || ""}" data-testid="health-${c.id}"><i></i>${c.online ? `${c.health.level}${c.health.latencyMs != null ? ` · ${c.health.latencyMs} ms` : ""}` : "offline"}</span>`;
-const CTL_ORDER = ["zoom", "focus", "exposure", "gain", "shutter", "iris", "wb", "brightness", "contrast", "saturation", "sharpness", "wdr", "daynight", "flip"];
+const CTL_ORDER = ["zoom", "focus", "exposure", "gain", "shutter", "iris", "wb", "wb_red", "wb_blue", "brightness", "contrast", "saturation", "sharpness", "wdr", "daynight", "flip"];
 const DIRS = [["up-left", "↖", "left", "up"], ["up", "↑"], ["up-right", "↗"], ["left", "←"], ["home", "●"], ["right", "→"], ["down-left", "↙"], ["down", "↓"], ["down-right", "↘"]];
 function cameraPanel(s, c, ctx) {
   const ctls = CTL_ORDER.filter((k) => c.controls[k]);

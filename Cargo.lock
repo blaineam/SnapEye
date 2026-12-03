@@ -4854,6 +4854,7 @@ dependencies = [
  "studio-audio",
  "studio-audio-rt",
  "studio-auto",
+ "studio-camera",
  "studio-core",
  "studio-io",
  "studio-video",

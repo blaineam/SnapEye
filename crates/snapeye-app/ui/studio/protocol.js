@@ -18,7 +18,11 @@ export function toSnapshot(sv, ctx = {}) {
   const ci = items.find((i) => i.kind === "captions");
   const captions = ci ? { hearingFinal: true, fixes: {}, ...ci, model: { name: "", why: "", ...ci.model } } : { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 0, model: { present: false, name: "", why: "This engine has no captions yet" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} };
   const cleanup = Object.fromEntries(items.filter((i) => i.kind === "cleanup").map((i) => [i.channel, { learn: "idle", frozen: false, bypass: false, source: "unknown", features: {}, ...i }]));
-  const cameras = items.filter((i) => i.kind === "camera").map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.source ?? i.cameraKind ?? "uvc" }));
+  // Two surfaces describe cameras: the controls (uvc, ip, ndi: "type") and the network side ("source",
+  // health and the device's own details). Items with the same id are one camera.
+  const byId = new Map();
+  for (const i of items.filter((x) => x.kind === "camera")) byId.set(i.id, { ...(byId.get(i.id) ?? {}), ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== null)) });
+  const cameras = [...byId.values()].map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.type ?? i.source ?? "uvc" }));
   const mi = items.find((i) => i.kind === "match");
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
   const standby = controls.find((c) => c.id === "standby");
