@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" name="SnapEyeFormat" frameDuration="1/25s" width="1920" height="1080"/>
+    <asset id="a1" name="Camera 1" src="file:///shows/cam1.mp4" start="0s" duration="500/25s" hasVideo="1" format="r1"/>
+    <asset id="a2" name="Camera 2 &amp; Co" src="file:///shows/cam2.mp4" start="0s" duration="500/25s" hasVideo="1" format="r1"/>
+    <asset id="a3" name="Camera 3" src="file:///shows/cam3.mp4" start="0s" duration="500/25s" hasVideo="1" format="r1"/>
+    <asset id="a4" name="Slides" src="file:///shows/screen.mp4" start="0s" duration="500/25s" hasVideo="1" format="r1"/>
+  </resources>
+  <library>
+    <event name="Sunday">
+      <project name="Sunday">
+        <sequence format="r1" duration="500/25s" tcStart="0s" tcFormat="NDF">
+          <spine>
+            <asset-clip ref="a1" offset="0s" name="Camera 1" start="0s" duration="100/25s" format="r1" tcFormat="NDF"/>
+            <transition name="Cross Dissolve" offset="88/25s" duration="25/25s"/>
+            <asset-clip ref="a2" offset="100/25s" name="Camera 2 &amp; Co" start="100/25s" duration="125/25s" format="r1" tcFormat="NDF"/>
+            <asset-clip ref="a3" offset="225/25s" name="Camera 3" start="225/25s" duration="75/25s" format="r1" tcFormat="NDF"/>
+            <transition name="Cross Dissolve" offset="293/25s" duration="15/25s"/>
+            <asset-clip ref="a4" offset="300/25s" name="Slides" start="300/25s" duration="200/25s" format="r1" tcFormat="NDF"/>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>

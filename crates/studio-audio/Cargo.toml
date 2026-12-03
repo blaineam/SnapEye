@@ -1,0 +1,17 @@
+[package]
+name = "studio-audio"
+description = "SnapEye Studio: mixer maths, meters, delay and plugin-chain description (pure logic)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+studio-core = { path = "../studio-core" }
+
+[lints]
+workspace = true

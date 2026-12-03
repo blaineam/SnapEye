@@ -1,0 +1,23 @@
+//! SnapEye Studio's platform-neutral engine: sources, scenes, transitions, titles, the rundown,
+//! the edit list with EDL and FCPXML export, the project file, and the state/press interface the
+//! clients share. Pure logic with no operating-system code, so the same crate builds for Windows,
+//! macOS, Linux, iOS, Android and WebAssembly. The compositor, device input and the Studio window
+//! are separate work that uses this crate.
+
+pub mod edit;
+pub mod edl;
+pub mod fcpxml;
+pub mod luma;
+pub mod project;
+pub mod rundown;
+pub mod scene;
+pub mod studio;
+pub mod time;
+pub mod title;
+pub mod transition;
+pub mod ui;
+
+pub use edit::{EditEvent, EditList, Origin};
+pub use project::Project;
+pub use studio::Studio;
+pub use ui::{dispatch, Surface};
