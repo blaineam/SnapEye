@@ -119,7 +119,10 @@ fn test_then_add_saves_the_login_in_the_store_and_nowhere_else() {
             json!("none")
         )
     );
-    assert!(t["latencyMs"].as_u64().unwrap() > 0);
+    assert!(
+        t["latencyMs"].as_u64().is_some(),
+        "a whole number of milliseconds (loopback can be 0)"
+    );
     assert!(press(&mut m, "ip_add", arg("some-other-password"))
         .unwrap_err()
         .contains("same address and login"));
