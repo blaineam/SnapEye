@@ -393,6 +393,18 @@ export function createFakeEngine(opts = {}) {
           s.cameras.push(mkCam(id, String(arg.name || "").trim() || `IP camera ${a}`, "ip", { exposure: CTL("Exposure", 0, 100, 50, true), brightness: CTL("Brightness", 0, 100, 50) }, { ip: { address: a, model: s.ipTest.model, firmware: s.ipTest.firmware, tls: { state: s.ipTest.tls === "untrusted" ? "needs-trust" : "none" }, credentialsSaved: !!arg.password, dashboardUrl: "dashboard/" + id } }));
           s.discovered = s.discovered.filter((d) => d.address !== a); s.ipTest = null; break;
         }
+        case "cam_add": {
+          const type = arg?.type, id = arg.id || `${type}:${arg.address || arg.device || "local"}`;
+          if (!["visca", "onvif", "vendor", "uvc", "digital"].includes(type)) throw new Error("Which kind of camera?");
+          if (s.cameras.some((c) => c.id === id)) throw new Error("That camera is already added");
+          if ((type === "visca" || type === "onvif" || type === "vendor") && !String(arg.address || "").trim()) throw new Error("Give the camera's address");
+          if (type === "vendor" && arg.address === "192.168.1.250") throw new Error("Brand not recognised: pick it from the list");
+          if (type === "onvif" && arg.password === "wrong") throw new Error("The camera refused that user name or password");
+          const ptz = type === "visca" || type === "onvif" || type === "vendor";
+          s.cameras.push(mkCam(id, String(arg.name || "").trim() || `${type} ${arg.address || ""}`.trim(), type === "uvc" ? "uvc" : "ip", { zoom: CTL("Zoom", 1, type === "digital" ? +arg.max_zoom || 4 : 20, 1, null, 1, "x"), ...(ptz ? { focus: CTL("Focus", 0, 100, 50, true) } : {}) }, { ptz: ptz ? { pan: 0, tilt: 0, moving: null } : null }));
+          break;
+        }
+        case "cam_remove": { camOf(arg); s.cameras = s.cameras.filter((c) => c.id !== arg.id); break; }
         case "ip_remove": { camOf(arg); s.cameras = s.cameras.filter((c) => c.id !== arg.id); break; }
         case "ip_trust": { const c = camOf(arg); if (c.ip?.tls?.state !== "needs-trust") throw new Error("Nothing to trust"); c.ip.tls = { state: "pinned", fingerprint: "7C:11:…:0E" }; break; }
         case "cam_offline": camOf(arg).online = !!arg.online; camOf(arg).health = { latencyMs: arg.online ? 120 : null, fps: arg.online ? 30 : 0, level: arg.online ? "good" : "offline" }; break;

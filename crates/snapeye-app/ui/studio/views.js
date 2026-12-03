@@ -351,9 +351,17 @@ function cameraPanel(s, c, ctx) {
     ${c.online ? "" : `<div class="banner warn" style="margin:0" role="alert">This camera isn't answering. Studio keeps trying and shows the last picture meanwhile.</div>`}
     ${ptz || (c.kind !== "ip" ? "" : "")}${ctls.length ? `<h3 class="h3">Picture</h3><div class="ctls">${sliders}</div>` : `<p class="muted small">This camera reports no controls Studio can change.</p>`}${ip || ""}</div>`;
 }
+const ADD_TYPES = [["ip", "Network camera (test first)"], ["visca", "PTZ camera (VISCA over IP)"], ["onvif", "ONVIF camera"], ["vendor", "Camera brand (Axis, Reolink, Dahua, Hikvision, PTZOptics)"], ["uvc", "USB camera"], ["digital", "Digital zoom only"]];
+function addOther(s, ctx, type) {
+  const si = ctx.ui.selection, v = (k) => esc(si["add_" + k] || "");
+  const f = (k, label, ph = "", pw = false) => `<label class="f">${label}<input type="${pw ? "password" : "text"}" data-addf="${k}" value="${v(k)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
+  const fields = { visca: f("address", "Address", "192.168.1.70 or host:port") + f("visca_address", "VISCA address (usually 1)"), onvif: f("address", "Address", "192.168.1.71") + f("user", "User") + f("password", "Password", "", true), vendor: f("address", "Address", "192.168.1.72") + `<label class="f">Brand ${sel("Brand", [["", "Detect it"], ...["axis", "reolink", "dahua", "hikvision", "ptzoptics"].map((b) => [b, b])], si.add_profile || "", "data-addf=\"profile\"")}</label>` + f("user", "User") + f("password", "Password", "", true), uvc: f("device", "Camera (leave empty for the first one)"), digital: f("max_zoom", "Largest zoom", "4") }[type];
+  return `<div class="stack">${fields}${f("name", "Name", "Camera 5")}<div class="row"><button class="btn primary" data-camadd="${type}" data-testid="cam-add">Add camera</button></div></div>`;
+}
 function addCamera(s, ctx) {
-  const t = s.ipTest;
-  return `<div class="card" data-testid="add-camera"><h2>Add a network camera <button class="btn small" data-act="ip_discover" data-testid="discover" ${s.busy ? "disabled" : ""}>Look on the network</button></h2><div class="stack">
+  const t = s.ipTest, type = ctx.ui.selection.addtype || "ip";
+  if (type !== "ip") return `<div class="card" data-testid="add-camera"><h2>Add a camera</h2><div class="stack">${sel("Kind of camera", ADD_TYPES, type, "data-addtype")}${addOther(s, ctx, type)}</div></div>`;
+  return `<div class="card" data-testid="add-camera"><h2>Add a camera ${sel("Kind of camera", ADD_TYPES, type, "data-addtype")}</h2><div class="row between"><span class="muted small">Network cameras are found and tested first</span><button class="btn small" data-act="ip_discover" data-testid="discover" ${s.busy ? "disabled" : ""}>Look on the network</button></div><div class="stack">
     ${s.discovered.length ? `<div class="stack small">${s.discovered.map((d) => `<div class="row between"><span><b>${esc(d.name)}</b> <span class="muted">${esc(d.address)} · ${esc(d.protocol.toUpperCase())}</span></span><button class="btn small" data-usedisc="${d.id}">Use</button></div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Nothing found yet. Add one by its address.</p>`}
     <label class="f">Address<input type="text" data-ipaddr value="${esc(ctx.ui.selection.ipaddr || "")}" placeholder="192.168.1.60 or https://camera.local"></label>
     <div class="row"><label class="f" style="flex:1">User<input type="text" data-ipuser autocomplete="off" value="${esc(ctx.ui.selection.ipuser || "")}"></label><label class="f" style="flex:1">Password<input type="password" data-ippass autocomplete="off" value="${esc(ctx.ui.selection.ippass || "")}"></label></div>
@@ -404,6 +412,9 @@ views.cameras = {
     main.querySelectorAll("[data-usedisc]").forEach((e) => e.addEventListener("click", () => { const d = s.discovered.find((x) => x.id === e.dataset.usedisc); si.ipaddr = d.address; main.querySelector("[data-ipaddr]").value = d.address; main.querySelector("[data-ipname]").value = d.name; }));
     main.querySelector("[data-iptest]")?.addEventListener("click", () => send("ip_test", { address: field("ipaddr"), user: field("ipuser"), password: field("ippass") }));
     main.querySelector("[data-ipadd]")?.addEventListener("click", () => send("ip_add", { address: field("ipaddr"), user: field("ipuser"), password: field("ippass"), name: field("ipname") }).then(() => { if (!ctx.engine.state().ipTest) { si.ipaddr = si.ipuser = si.ippass = si.ipname = ""; ctx.rerender(); } }));
+    main.querySelector("[data-addtype]")?.addEventListener("change", (e) => { si.addtype = e.target.value; ctx.rerender(); });
+    main.querySelectorAll("[data-addf]").forEach((e) => e.addEventListener("input", () => (si["add_" + e.dataset.addf] = e.value)));
+    main.querySelector("[data-camadd]")?.addEventListener("click", (e) => { const a = { type: e.currentTarget.dataset.camadd }; main.querySelectorAll("[data-addf]").forEach((x) => { if (x.value !== "") a[x.dataset.addf] = x.value; }); ctx.ui.error = null; send("cam_add", a).then(() => { if (!ctx.ui.error) { for (const k of Object.keys(si)) if (k.startsWith("add_")) delete si[k]; ctx.rerender(); } }); });
     main.querySelector("[data-matchref]")?.addEventListener("change", (e) => send("match_reference", { id: e.target.value }));
   },
 };

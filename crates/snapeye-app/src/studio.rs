@@ -26,7 +26,7 @@ use studio_core::studio::Studio;
 use studio_core::time::Micros;
 use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
 use studio_io::cameras::CameraManager;
-use studio_io::secrets::default_store;
+use studio_io::secrets::{default_store, SecretStore};
 use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
 use studio_video::engine::Engine as VideoEngine;
 use studio_video::program::Program;
@@ -814,7 +814,14 @@ fn start() -> Running {
     // Self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
     let clean = clean_chains(&mut audio_engine, &["mic1", "mic2"]);
     let audio = Arc::new(Mutex::new(audio_engine));
-    let cameras = Arc::new(Mutex::new(CameraRig::new()));
+    // One credential store for the network cameras and the camera control back ends.
+    let store: Arc<dyn SecretStore> = Arc::from(default_store());
+    let lookup_store = store.clone();
+    let mut cam_rig = CameraRig::new();
+    cam_rig.set_factory(studio_camera::factory::standard(Box::new(move |account: &str| {
+        lookup_store.get(account).ok().flatten()
+    })));
+    let cameras = Arc::new(Mutex::new(cam_rig));
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -830,7 +837,7 @@ fn start() -> Running {
             |c: &mut CameraRig| c,
         ))
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
-        .with(CameraManager::new(Arc::from(default_store())));
+        .with(CameraManager::new(store));
 
     let start = Instant::now();
     let stop = Arc::new(AtomicBool::new(false));

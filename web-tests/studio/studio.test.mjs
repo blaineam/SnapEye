@@ -444,6 +444,22 @@ const tid = (page, id) => page.getByTestId(id);
   await tid(page, "ip-add").click();
   const added = (await state(page)).cameras.find((c) => c.name === "Lobby");
   check(added && added.ip.credentialsSaved && !JSON.stringify(await state(page)).includes("secret"), "the camera is added, its password kept out of the state", `add failed or password leaked: ${JSON.stringify(added)} ${JSON.stringify(await state(page)).includes("secret")}`);
+  // other kinds of camera
+  await page.locator("[data-addtype]").selectOption("visca");
+  await page.locator('[data-addf="address"]').fill("192.168.1.70"); await page.locator('[data-addf="name"]').fill("Stage PTZ"); await tid(page, "cam-add").click();
+  const ptz = (await state(page)).cameras.find((c) => c.name === "Stage PTZ");
+  check(ptz && ptz.ptz && ptz.id === "visca:192.168.1.70", "a VISCA PTZ camera can be added by address", "visca add");
+  await page.locator("[data-addtype]").selectOption("onvif");
+  await page.locator('[data-addf="address"]').fill("192.168.1.71"); await page.locator('[data-addf="password"]').fill("wrong"); await tid(page, "cam-add").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("refused that user name") && !JSON.stringify(await state(page)).includes("wrong"), "an ONVIF camera with a wrong login says so in plain words, and the password isn't kept", "onvif error");
+  await page.locator("[data-addtype]").selectOption("vendor");
+  await page.locator('[data-addf="address"]').fill("192.168.1.250"); await tid(page, "cam-add").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Brand not recognised"), "an unrecognised brand asks you to pick one", "vendor error");
+  await page.locator("[data-addtype]").selectOption("digital"); await page.locator('[data-addf="max_zoom"]').fill("3"); await tid(page, "cam-add").click();
+  check((await state(page)).cameras.some((c) => c.id.startsWith("digital:")), "a digital-zoom camera can be added", "digital add");
+  await page.evaluate(() => window.studioTest.engine.press("cam_remove", { id: "digital:local" }));
+  check(!(await state(page)).cameras.some((c) => c.id === "digital:local"), "a camera can be removed", "remove");
+  await page.locator("[data-addtype]").selectOption("ip");
   // colour matching
   await page.getByRole("button", { name: "Matched" }).count();
   check(await page.locator('[data-testid^="match-cam"]').count() >= 4 && (await tid(page, "match-cam1").textContent()).includes("reference"), "every camera is listed with scopes, cam 1 as the reference", "match list");

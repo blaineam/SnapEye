@@ -5309,7 +5309,6 @@ dependencies = [
  "studio-camera",
  "studio-clean",
  "studio-core",
- "studio-io",
  "studio-video",
  "tauri",
  "tauri-build",

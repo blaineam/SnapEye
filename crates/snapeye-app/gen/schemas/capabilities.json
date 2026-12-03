@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"What the app's own windows may do","local":true,"windows":["toolbar","settings","thumb","markup","trim"],"permissions":["core:default","core:window:allow-close","core:window:allow-hide","core:window:allow-set-focus"]}}
+{"default":{"identifier":"default","description":"What the app's own windows may do","local":true,"windows":["toolbar","settings","thumb","markup","trim","captions"],"permissions":["core:default","core:window:allow-close","core:window:allow-hide","core:window:allow-set-focus"]}}
