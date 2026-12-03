@@ -235,8 +235,6 @@ fn what_is_not_supported_is_said_not_hidden() {
         "selector",
         "display: flex",
         "transform",
-        "gradient",
-        "img",
         "font-family",
     ] {
         assert!(all.contains(want), "{want} missing from: {all}");
@@ -269,5 +267,147 @@ fn it_plugs_into_the_program_as_the_title_rasteriser() {
         empty.frame.pixel(0, 0)[3],
         0,
         "nothing drawn is a clear pixel"
+    );
+}
+
+// ---- gradients and pictures ----
+
+use studio_video::htmltitle::{render_with, RenderOptions};
+
+/// A 4x2 PNG: the left half red, the right half blue (opaque), as bytes.
+fn two_colour_png() -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, 4, 2);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().unwrap();
+        let mut data = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                data.extend_from_slice(if x < 2 {
+                    &[255, 0, 0, 255]
+                } else {
+                    &[0, 0, 255, 255]
+                });
+            }
+        }
+        w.write_image_data(&data).unwrap();
+    }
+    out
+}
+
+fn b64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::new();
+    for c in bytes.chunks(3) {
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
+        s.push(T[(n >> 18) as usize & 63] as char);
+        s.push(T[(n >> 12) as usize & 63] as char);
+        s.push(if c.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        s.push(if c.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    s
+}
+
+#[test]
+fn a_linear_gradient_runs_from_one_colour_to_the_other_in_its_direction() {
+    let t =
+        solid_box("width:100px;height:40px;background:linear-gradient(to right, #ff0000, #0000ff)");
+    let (l, m, r) = (
+        t.frame.pixel(2, 20),
+        t.frame.pixel(50, 20),
+        t.frame.pixel(97, 20),
+    );
+    assert!(l[0] > 240 && l[2] < 15, "red on the left: {l:?}");
+    assert!(r[2] > 240 && r[0] < 15, "blue on the right: {r:?}");
+    assert!(
+        m[0].abs_diff(128) < 12 && m[2].abs_diff(128) < 12,
+        "purple between: {m:?}"
+    );
+    // An angle, with a stop position: black to white at the 50% mark, top to bottom.
+    let v = solid_box("width:20px;height:100px;background:linear-gradient(180deg, #000000 0%, #ffffff 50%, #ffffff 100%)");
+    assert!(v.frame.pixel(10, 2)[0] < 20);
+    assert!(v.frame.pixel(10, 50)[0] > 240);
+    assert!(v.frame.pixel(10, 97)[0] > 240);
+}
+
+#[test]
+fn a_radial_gradient_is_one_colour_in_the_middle_and_another_at_the_corners() {
+    let t =
+        solid_box("width:100px;height:100px;background:radial-gradient(circle, #ffffff, #000000)");
+    assert!(t.frame.pixel(50, 50)[0] > 240, "white in the middle");
+    assert!(
+        t.frame.pixel(2, 2)[0] < 30,
+        "black in the corner: {:?}",
+        t.frame.pixel(2, 2)
+    );
+}
+
+#[test]
+fn an_image_from_a_data_url_is_drawn_scaled_to_the_size_the_css_gives() {
+    let url = format!("data:image/png;base64,{}", b64(&two_colour_png()));
+    let t = render(
+        &format!(r#"<img src="{url}" style="width:80px;height:40px">"#),
+        W,
+        H,
+        None,
+    )
+    .expect("a picture");
+    assert_eq!((t.frame.width, t.frame.height), (80, 40));
+    let (l, r) = (t.frame.pixel(10, 20), t.frame.pixel(70, 20));
+    assert!(l[0] > 240 && l[2] < 15, "left half red: {l:?}");
+    assert!(r[2] > 240 && r[0] < 15, "right half blue: {r:?}");
+    // One side set keeps the picture's proportions (4:2).
+    let t = render(
+        &format!(r#"<img src="{url}" style="width:60px">"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert_eq!((t.frame.width, t.frame.height), (60, 30));
+}
+
+#[test]
+fn an_image_file_and_a_background_image_are_found_in_the_base_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("logo.png"), two_colour_png()).unwrap();
+    let opts = RenderOptions {
+        base_dir: Some(dir.path().to_path_buf()),
+    };
+    let t = render_with(
+        r#"<img src="logo.png" style="width:40px;height:20px">"#,
+        W,
+        H,
+        None,
+        &opts,
+    )
+    .unwrap();
+    assert!(t.frame.pixel(5, 10)[0] > 240);
+    // As a background, stretched over a box (cover would crop, fill squeezes).
+    let t = render_with(
+        r#"<div style="width:80px;height:20px;background-image:url(logo.png);background-size:100% 100%"></div>"#,
+        W,
+        H,
+        None,
+        &opts,
+    )
+    .unwrap();
+    assert!(t.frame.pixel(5, 10)[0] > 240 && t.frame.pixel(75, 10)[2] > 240);
+    // Without the folder the file cannot be found: nothing is drawn and it is reported.
+    assert!(render(r#"<img src="logo.png">"#, W, H, None).is_none());
+    assert!(
+        unsupported(r#"<div style="background:linear-gradient(red, blue)">x</div>"#).is_empty()
     );
 }

@@ -57,6 +57,7 @@ struct El {
     id: String,
     classes: Vec<String>,
     style: String,
+    src: String,
     children: Vec<Node>,
 }
 
@@ -154,11 +155,9 @@ fn parse_html(html: &str) -> Parsed {
                 "id" => el.id = v,
                 "class" => el.classes = v.split_whitespace().map(String::from).collect(),
                 "style" => el.style = v,
+                "src" => el.src = v,
                 _ => {}
             }
-        }
-        if name == "img" {
-            seen.push("img".into());
         }
         if self_closing || VOID.contains(&name.as_str()) {
             stack.last_mut().expect("root").children.push(Node::El(el));
@@ -477,6 +476,19 @@ struct Style {
     hidden: bool,
     anim: Option<Anim>,
     anim_us: Micros,
+    gradient: Option<Gradient>,
+    bg_image: Option<String>,
+    bg_size: BgSize,
+}
+
+/// How a background picture fills its box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum BgSize {
+    /// Natural size, top left, not repeated.
+    Auto,
+    Cover,
+    Contain,
+    Fill,
 }
 
 impl Style {
@@ -506,6 +518,9 @@ impl Style {
             hidden: false,
             anim: None,
             anim_us: 500_000,
+            gradient: None,
+            bg_image: None,
+            bg_size: BgSize::Auto,
         }
     }
 
@@ -528,6 +543,233 @@ impl Style {
 struct Ctx {
     cw: f32,
     ch: f32,
+    /// Where relative file names (images, fonts) are looked up.
+    base: Option<std::path::PathBuf>,
+    images: std::cell::RefCell<std::collections::HashMap<String, Option<std::sync::Arc<Img>>>>,
+}
+
+impl Ctx {
+    fn new(cw: f32, ch: f32, base: Option<std::path::PathBuf>) -> Ctx {
+        Ctx {
+            cw,
+            ch,
+            base,
+            images: Default::default(),
+        }
+    }
+
+    /// The picture a `src` or `url(...)` names (a PNG as a `data:` URL or a file), loaded once.
+    fn image(&self, src: &str) -> Option<std::sync::Arc<Img>> {
+        let key = src.trim().trim_matches(['"', '\'']).to_string();
+        if let Some(hit) = self.images.borrow().get(&key) {
+            return hit.clone();
+        }
+        let img = load_image(&key, self.base.as_deref()).map(std::sync::Arc::new);
+        self.images.borrow_mut().insert(key, img.clone());
+        img
+    }
+}
+
+/// A decoded picture: straight RGBA.
+#[derive(Debug)]
+struct Img {
+    w: u32,
+    h: u32,
+    rgba: Vec<u8>,
+}
+
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b'\n' | b'\r' | b' ' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+fn load_image(src: &str, base: Option<&std::path::Path>) -> Option<Img> {
+    let bytes = if let Some(rest) = src.strip_prefix("data:") {
+        let (head, data) = rest.split_once(',')?;
+        if head.contains(";base64") {
+            base64_decode(data)?
+        } else {
+            data.as_bytes().to_vec()
+        }
+    } else {
+        let p = std::path::Path::new(src);
+        let path = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            base?.join(p)
+        };
+        std::fs::read(path).ok()?
+    };
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = dec.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let (w, h) = (info.width, info.height);
+    let n = (w * h) as usize;
+    let mut rgba = Vec::with_capacity(n * 4);
+    match info.color_type {
+        png::ColorType::Rgba => rgba.extend_from_slice(&buf[..n * 4]),
+        png::ColorType::Rgb => {
+            for p in buf[..n * 3].chunks(3) {
+                rgba.extend_from_slice(&[p[0], p[1], p[2], 255]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            for p in buf[..n * 2].chunks(2) {
+                rgba.extend_from_slice(&[p[0], p[0], p[0], p[1]]);
+            }
+        }
+        png::ColorType::Grayscale => {
+            for p in &buf[..n] {
+                rgba.extend_from_slice(&[*p, *p, *p, 255]);
+            }
+        }
+        png::ColorType::Indexed => return None,
+    }
+    Some(Img { w, h, rgba })
+}
+
+/// A gradient background: a line at `angle` degrees (CSS: 0 is up, 90 is right) or a circle.
+#[derive(Clone, Debug)]
+struct Gradient {
+    radial: bool,
+    angle: f32,
+    stops: Vec<(f32, [u8; 4])>,
+}
+
+impl Gradient {
+    fn colour_at(&self, t: f32) -> [f32; 4] {
+        let t = t.clamp(0.0, 1.0);
+        let st = &self.stops;
+        let f = |c: [u8; 4]| {
+            [
+                f32::from(c[0]),
+                f32::from(c[1]),
+                f32::from(c[2]),
+                f32::from(c[3]),
+            ]
+        };
+        if t <= st[0].0 {
+            return f(st[0].1);
+        }
+        for w in st.windows(2) {
+            if t <= w[1].0 {
+                let span = (w[1].0 - w[0].0).max(1e-6);
+                let k = (t - w[0].0) / span;
+                let (a, b) = (f(w[0].1), f(w[1].1));
+                return [
+                    a[0] + (b[0] - a[0]) * k,
+                    a[1] + (b[1] - a[1]) * k,
+                    a[2] + (b[2] - a[2]) * k,
+                    a[3] + (b[3] - a[3]) * k,
+                ];
+            }
+        }
+        f(st[st.len() - 1].1)
+    }
+}
+
+/// Split at top-level commas (not inside parentheses).
+fn split_commas(s: &str) -> Vec<&str> {
+    let (mut depth, mut start) = (0i32, 0usize);
+    let mut out = Vec::new();
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                out.push(s[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(s[start..].trim());
+    out
+}
+
+fn parse_gradient(v: &str) -> Option<Gradient> {
+    let (radial, inner) = match v.find("linear-gradient(") {
+        Some(i) => (false, &v[i + 16..]),
+        None => (true, &v[v.find("radial-gradient(")? + 16..]),
+    };
+    let end = inner.rfind(')')?;
+    let parts = split_commas(&inner[..end]);
+    let mut angle = 180.0f32;
+    let mut first = 0;
+    if let Some(head) = parts.first() {
+        let h = head.to_ascii_lowercase();
+        if let Some(d) = h.strip_suffix("deg") {
+            angle = d.trim().parse().ok()?;
+            first = 1;
+        } else if let Some(dir) = h.strip_prefix("to ") {
+            angle = match dir.trim() {
+                "top" => 0.0,
+                "right" => 90.0,
+                "bottom" => 180.0,
+                "left" => 270.0,
+                "top right" | "right top" => 45.0,
+                "bottom right" | "right bottom" => 135.0,
+                "bottom left" | "left bottom" => 225.0,
+                "top left" | "left top" => 315.0,
+                _ => return None,
+            };
+            first = 1;
+        } else if h.starts_with("circle")
+            || h.starts_with("ellipse")
+            || h.starts_with("closest")
+            || h.starts_with("farthest")
+        {
+            first = 1;
+        }
+    }
+    let mut stops: Vec<(Option<f32>, [u8; 4])> = Vec::new();
+    for part in &parts[first..] {
+        let mut toks = part.rsplitn(2, char::is_whitespace);
+        let last = toks.next()?;
+        let (col, pos) = match (last.strip_suffix('%'), toks.next()) {
+            (Some(p), Some(c)) if p.parse::<f32>().is_ok() => {
+                (parse_color(c.trim())?, Some(p.parse::<f32>().ok()? / 100.0))
+            }
+            _ => (parse_color(part)?, None),
+        };
+        stops.push((pos, col));
+    }
+    if stops.len() < 2 {
+        return None;
+    }
+    let n = stops.len();
+    let mut resolved: Vec<(f32, [u8; 4])> = Vec::with_capacity(n);
+    for (i, (p, c)) in stops.iter().enumerate() {
+        let pos = p.unwrap_or(i as f32 / (n - 1) as f32);
+        let pos = resolved.last().map_or(pos, |(prev, _)| pos.max(*prev));
+        resolved.push((pos, *c));
+    }
+    Some(Gradient {
+        radial,
+        angle,
+        stops: resolved,
+    })
 }
 
 fn box4(v: &str, font: f32, c: &Ctx) -> Option<[f32; 4]> {
@@ -556,12 +798,38 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
             }
         }
         "background" | "background-color" => {
-            if v.contains("gradient") || v.contains("url(") {
-                notes.push("gradient or image backgrounds".into());
+            if v.contains("gradient(") {
+                match parse_gradient(v) {
+                    Some(g) => s.gradient = Some(g),
+                    None => notes.push("a gradient this renderer cannot read".into()),
+                }
+            } else if let Some(i) = v.find("url(") {
+                let rest = &v[i + 4..];
+                if let Some(e) = rest.find(')') {
+                    s.bg_image = Some(rest[..e].trim().trim_matches(['"', '\'']).to_string());
+                }
             } else if let Some(col) =
                 parse_color(v).or_else(|| parse_color(v.split_whitespace().next().unwrap_or("")))
             {
                 s.background = col;
+            }
+        }
+        "background-image" => {
+            if v.contains("gradient(") {
+                s.gradient = parse_gradient(v);
+            } else if let Some(i) = v.find("url(") {
+                let rest = &v[i + 4..];
+                if let Some(e) = rest.find(')') {
+                    s.bg_image = Some(rest[..e].trim().trim_matches(['"', '\'']).to_string());
+                }
+            }
+        }
+        "background-size" => {
+            s.bg_size = match v {
+                "cover" => BgSize::Cover,
+                "contain" => BgSize::Contain,
+                "100% 100%" | "100%" => BgSize::Fill,
+                _ => BgSize::Auto,
             }
         }
         "opacity" => {
@@ -773,6 +1041,7 @@ struct Line {
 enum Content {
     Blocks(Vec<LBox>),
     Lines(Vec<Line>),
+    Image(std::sync::Arc<Img>),
 }
 
 #[derive(Debug)]
@@ -1139,6 +1408,7 @@ impl Layouter<'_> {
                 | "footer"
                 | "ul"
                 | "li"
+                | "img"
         ) && !e.style.contains("display:inline")
             && !e.style.contains("display: inline")
     }
@@ -1155,6 +1425,9 @@ impl Layouter<'_> {
         let p = anim_progress(&es, self.t);
         es.opacity *= anim_opacity(&es, p);
         let (mt, mb, ml) = (es.margin[0], es.margin[2], es.margin[3]);
+        if e.tag == "img" {
+            return (self.image_box(e, es, x + ml, y + mt, avail - ml), mt, mb);
+        }
         let (dx, dy) = anim_offset(&es, p, &self.ctx);
         let shrink_here = shrink || es.inline_block;
         let b = self.block(
@@ -1173,6 +1446,43 @@ impl Layouter<'_> {
         (b, mt, mb)
     }
 
+    /// An `<img>`: its picture at its own size or the one the CSS gives (one side set keeps the
+    /// picture's proportions); a picture that cannot be loaded takes no room.
+    fn image_box(&mut self, e: &El, st: Style, x: f32, y: f32, avail: f32) -> LBox {
+        let img = self.ctx.image(&e.src);
+        let Some(img) = img else {
+            self.notes.push(format!(
+                "an image that could not be loaded ({})",
+                e.src.chars().take(40).collect::<String>()
+            ));
+            return LBox {
+                x,
+                y,
+                w: 0.0,
+                h: 0.0,
+                style: st,
+                content: Content::Blocks(Vec::new()),
+            };
+        };
+        let (nw, nh) = (img.w as f32, img.h as f32);
+        let cw = resolve(st.width, avail);
+        let ch = resolve(st.height, self.ctx.ch);
+        let (w, h) = match (cw, ch) {
+            (Some(w), Some(h)) => (w, h),
+            (Some(w), None) => (w, w * nh / nw),
+            (None, Some(h)) => (h * nw / nh, h),
+            (None, None) => (nw.min(avail.max(1.0)), nh * nw.min(avail.max(1.0)) / nw),
+        };
+        LBox {
+            x,
+            y,
+            w,
+            h,
+            style: st,
+            content: Content::Image(img),
+        }
+    }
+
     fn absolute(&mut self, e: &El, mut es: Style, flow_x: f32, flow_y: f32) -> LBox {
         let p = anim_progress(&es, self.t);
         es.opacity *= anim_opacity(&es, p);
@@ -1182,6 +1492,11 @@ impl Layouter<'_> {
         let top = resolve(es.offs[0], ch);
         let bottom = resolve(es.offs[2], ch);
         let probe_x = left.unwrap_or(flow_x);
+        if e.tag == "img" {
+            let left = resolve(es.offs[3], cw).unwrap_or(flow_x);
+            let top = resolve(es.offs[0], ch).unwrap_or(flow_y);
+            return self.image_box(e, es, left, top, cw);
+        }
         let sized = resolve(es.width, cw);
         // Percentages are of the canvas; auto width fits what is left of it.
         let avail = if sized.is_some() {
@@ -1279,7 +1594,28 @@ fn fill_rrect(
     col: [u8; 4],
     op: f32,
 ) {
-    if col[3] == 0 || w <= 0.0 || h <= 0.0 {
+    if col[3] == 0 {
+        return;
+    }
+    let flat = [
+        f32::from(col[0]),
+        f32::from(col[1]),
+        f32::from(col[2]),
+        f32::from(col[3]),
+    ];
+    fill_rrect_shaded(c, (x, y, w, h), r, inner, op, &|_, _| flat);
+}
+
+/// The same rounded rectangle, coloured per pixel by `shader(x, y)` (straight RGBA, 0..255).
+fn fill_rrect_shaded(
+    c: &mut Canvas,
+    (x, y, w, h): (f32, f32, f32, f32),
+    r: f32,
+    inner: Option<(f32, f32)>,
+    op: f32,
+    shader: &dyn Fn(f32, f32) -> [f32; 4],
+) {
+    if w <= 0.0 || h <= 0.0 {
         return;
     }
     let (x0, x1) = (
@@ -1294,6 +1630,9 @@ fn fill_rrect(
         for px in x0..x1 {
             let (fx, fy) = (px as f32 + 0.5, py as f32 + 0.5);
             let mut cov = (0.5 - rrect_sd(fx, fy, x, y, w, h, r)).clamp(0.0, 1.0);
+            if cov <= 0.0 {
+                continue;
+            }
             if let Some((bw, _)) = inner {
                 let ic = (0.5
                     - rrect_sd(
@@ -1308,17 +1647,57 @@ fn fill_rrect(
                 .clamp(0.0, 1.0);
                 cov = (cov - ic).max(0.0);
             }
+            let col = shader(fx, fy);
             c.blend(
                 px,
                 py,
-                [col[0], col[1], col[2]],
-                cov * f32::from(col[3]) / 255.0 * op,
+                [col[0] as u8, col[1] as u8, col[2] as u8],
+                cov * col[3] / 255.0 * op,
             );
         }
     }
 }
 
-fn paint(c: &mut Canvas, b: &LBox) {
+/// A bilinear sample of a picture at (u, v) in 0..1, as straight RGBA 0..255.
+fn sample_img(img: &Img, u: f32, v: f32) -> [f32; 4] {
+    let (fx, fy) = (
+        (u * img.w as f32 - 0.5).clamp(0.0, img.w as f32 - 1.0),
+        (v * img.h as f32 - 0.5).clamp(0.0, img.h as f32 - 1.0),
+    );
+    let (x0, y0) = (fx.floor() as usize, fy.floor() as usize);
+    let (x1, y1) = (
+        (x0 + 1).min(img.w as usize - 1),
+        (y0 + 1).min(img.h as usize - 1),
+    );
+    let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
+    let px = |x: usize, y: usize| {
+        let i = (y * img.w as usize + x) * 4;
+        let a = f32::from(img.rgba[i + 3]);
+        [
+            f32::from(img.rgba[i]) * a,
+            f32::from(img.rgba[i + 1]) * a,
+            f32::from(img.rgba[i + 2]) * a,
+            a,
+        ]
+    };
+    let (a, b, c, d) = (px(x0, y0), px(x1, y0), px(x0, y1), px(x1, y1));
+    let mut out = [0f32; 4];
+    for k in 0..4 {
+        let top = a[k] + (b[k] - a[k]) * tx;
+        let bot = c[k] + (d[k] - c[k]) * tx;
+        out[k] = top + (bot - top) * ty;
+    }
+    // Back to straight alpha.
+    if out[3] > 0.0 {
+        let a = out[3];
+        out[0] /= a;
+        out[1] /= a;
+        out[2] /= a;
+    }
+    out
+}
+
+fn paint(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
     let s = &b.style;
     fill_rrect(
         c,
@@ -1331,6 +1710,66 @@ fn paint(c: &mut Canvas, b: &LBox) {
         s.background,
         s.opacity,
     );
+    if let Some(g) = &s.gradient {
+        let (cx, cy) = (b.x + b.w / 2.0, b.y + b.h / 2.0);
+        let theta = g.angle.to_radians();
+        let (dx, dy) = (theta.sin(), -theta.cos());
+        let len = (b.w * dx.abs() + b.h * dy.abs()).max(1e-3);
+        let reach = ((b.w * b.w + b.h * b.h).sqrt() / 2.0).max(1e-3);
+        fill_rrect_shaded(
+            c,
+            (b.x, b.y, b.w, b.h),
+            s.radius,
+            None,
+            s.opacity,
+            &|px, py| {
+                let t = if g.radial {
+                    ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() / reach
+                } else {
+                    ((px - cx) * dx + (py - cy) * dy) / len + 0.5
+                };
+                g.colour_at(t)
+            },
+        );
+    }
+    if let Some(src) = &s.bg_image {
+        if let Some(img) = ctx.image(src) {
+            let (iw, ih) = (img.w as f32, img.h as f32);
+            let (sx, sy) = match s.bg_size {
+                BgSize::Auto => (1.0, 1.0),
+                BgSize::Cover => {
+                    let k = (b.w / iw).max(b.h / ih);
+                    (k, k)
+                }
+                BgSize::Contain => {
+                    let k = (b.w / iw).min(b.h / ih);
+                    (k, k)
+                }
+                BgSize::Fill => (b.w / iw, b.h / ih),
+            };
+            let (dw, dh) = (iw * sx, ih * sy);
+            // Natural size starts at the top left; the scaled forms are centred.
+            let (ox, oy) = if s.bg_size == BgSize::Auto {
+                (b.x, b.y)
+            } else {
+                (b.x + (b.w - dw) / 2.0, b.y + (b.h - dh) / 2.0)
+            };
+            fill_rrect_shaded(
+                c,
+                (b.x, b.y, b.w, b.h),
+                s.radius,
+                None,
+                s.opacity,
+                &|px, py| {
+                    let (u, v) = ((px - ox) / dw, (py - oy) / dh);
+                    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+                        return [0.0; 4];
+                    }
+                    sample_img(&img, u, v)
+                },
+            );
+        }
+    }
     if s.border_w > 0.0 {
         fill_rrect(
             c,
@@ -1347,9 +1786,15 @@ fn paint(c: &mut Canvas, b: &LBox) {
     let cx = b.x + s.padding[3] + s.border_w;
     let cw = (b.w - s.padding[1] - s.padding[3] - 2.0 * s.border_w).max(0.0);
     match &b.content {
+        Content::Image(img) => {
+            let (x, y, w, h) = (b.x, b.y, b.w, b.h);
+            fill_rrect_shaded(c, (x, y, w, h), s.radius, None, s.opacity, &|px, py| {
+                sample_img(img, (px - x) / w, (py - y) / h)
+            });
+        }
         Content::Blocks(v) => {
             for child in v {
-                paint(c, child);
+                paint(c, child, ctx);
             }
         }
         Content::Lines(lines) => {
@@ -1422,10 +1867,7 @@ pub fn unsupported(html: &str) -> Vec<String> {
     let parsed = parse_html(html);
     let mut notes = parsed.seen.clone();
     let rules = parse_css(&parsed.css, &mut notes);
-    let ctx = Ctx {
-        cw: 1920.0,
-        ch: 1080.0,
-    };
+    let ctx = Ctx::new(1920.0, 1080.0, None);
     fn walk(e: &El, parent: &Style, rules: &[Rule], ctx: &Ctx, notes: &mut Vec<String>) {
         let s = compute(e, parent, rules, ctx, notes);
         for n in &e.children {
@@ -1453,13 +1895,28 @@ pub fn unsupported(html: &str) -> Vec<String> {
 /// Draws the HTML on a canvas of `w` x `h` pixels, `t` after it went on air (`None`: finished),
 /// cropped to what was drawn. `None` when nothing is drawn.
 pub fn render(html: &str, w: u32, h: u32, t: Option<Micros>) -> Option<RenderedTitle> {
+    render_with(html, w, h, t, &RenderOptions::default())
+}
+
+/// What a render may reach outside the HTML itself.
+#[derive(Clone, Debug, Default)]
+pub struct RenderOptions {
+    /// Where relative file names (images, fonts) are looked up.
+    pub base_dir: Option<std::path::PathBuf>,
+}
+
+/// As [`render`], with a folder for the image and font files the HTML names.
+pub fn render_with(
+    html: &str,
+    w: u32,
+    h: u32,
+    t: Option<Micros>,
+    opts: &RenderOptions,
+) -> Option<RenderedTitle> {
     let parsed = parse_html(html);
     let mut notes = Vec::new();
     let rules = parse_css(&parsed.css, &mut notes);
-    let ctx = Ctx {
-        cw: w as f32,
-        ch: h as f32,
-    };
+    let ctx = Ctx::new(w as f32, h as f32, opts.base_dir.clone());
     // Plain text is 1/45 of the canvas height (24 px on 1080 lines); CSS pixels are canvas pixels.
     let mut root = Style::root();
     root.size = (h as f32 / 45.0).max(8.0);
@@ -1483,7 +1940,7 @@ pub fn render(html: &str, w: u32, h: u32, t: Option<Micros>) -> Option<RenderedT
         h: h as usize,
         px: vec![0.0; w as usize * h as usize * 4],
     };
-    paint(&mut canvas, &top);
+    paint(&mut canvas, &top, &lay.ctx);
     // Crop to what was drawn.
     let (mut x0, mut y0, mut x1, mut y1) = (w as usize, h as usize, 0usize, 0usize);
     for y in 0..canvas.h {
