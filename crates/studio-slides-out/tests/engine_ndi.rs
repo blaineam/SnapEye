@@ -70,7 +70,7 @@ fn ndi_output_sends_slides_as_bgra_and_the_runtime_records_them() {
     let sum: u32 = 8 * (30 + 20 + 10 + 255);
     assert!(text.contains("sender SnapEye Slides"), "{text}");
     assert_eq!(
-        text.matches(&format!("video 4 2 BGRA 30/1 tc=")).count(),
+        text.matches("video 4 2 BGRA 30/1 tc=").count(),
         2,
         "slide and keepalive: {text}"
     );
