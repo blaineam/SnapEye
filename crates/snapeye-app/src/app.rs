@@ -259,7 +259,10 @@ pub fn run() {
             start_hotkeys(app.handle().clone());
             watch_vr(app.handle().clone());
             apply_remote(app.handle());
-            apply_replay(app.handle());
+            // Off the event-loop thread: starting the buffer sets up COM as multithreaded, and a
+            // thread that did that cannot later create windows (tao needs it single-threaded).
+            let replay_app = app.handle().clone();
+            std::thread::spawn(move || apply_replay(&replay_app));
             let studio = args.iter().any(|a| a == "--studio");
             if studio {
                 crate::studio::open_studio(app.handle());
@@ -1258,8 +1261,9 @@ fn reveal(path: String) {
 }
 
 /// Programs whose sound can be recorded alone: the names, those playing now first.
+// Async so they run on a worker thread, never on the event-loop thread (see `setup`).
 #[tauri::command]
-fn list_audio_apps() -> Vec<serde_json::Value> {
+async fn list_audio_apps() -> Vec<serde_json::Value> {
     snapeye_platform::default_backend()
         .audio_apps()
         .into_iter()
@@ -1268,7 +1272,7 @@ fn list_audio_apps() -> Vec<serde_json::Value> {
 }
 
 #[tauri::command]
-fn list_cameras() -> Vec<String> {
+async fn list_cameras() -> Vec<String> {
     snapeye_platform::default_backend()
         .cameras()
         .into_iter()
