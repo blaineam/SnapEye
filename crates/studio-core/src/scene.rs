@@ -39,6 +39,8 @@ pub enum SourceKind {
     Color {
         rgba: [u8; 4],
     },
+    /// The transparent lyrics and caption layer of a presentation (drawn by the slides engine).
+    PresentationOverlay,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

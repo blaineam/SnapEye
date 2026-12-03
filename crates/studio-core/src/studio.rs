@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use crate::edit::{EditEvent, EditList, LayoutEvent, Origin};
+use crate::edit::{EditEvent, EditList, LayoutEvent, Origin, SpeakingEvent};
 use crate::layout::{self, LayoutMove, LayoutUse, TileLayer};
 use crate::project::Project;
 use crate::rundown::{CueAction, Fired, Runner};
@@ -78,8 +78,20 @@ struct LiveLayout {
     mv: LayoutMove,
 }
 
+/// A command for something outside the engine (the slides engine), with when it fired.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostCue {
+    pub at: Micros,
+    /// Who should act on it: `slides`.
+    pub target: String,
+    pub payload: Value,
+    pub origin: Origin,
+}
+
 pub struct Studio {
     changes: Vec<SceneChange>,
+    host_cues: Vec<HostCue>,
+    speaking: Vec<Id>,
     live_layouts: BTreeMap<Id, LiveLayout>,
     layout_move: LayoutMove,
     /// The last time the host told us, for reading progress in `state()`.
@@ -104,6 +116,8 @@ impl Studio {
         let runner = Runner::new(project.rundown.clone());
         Studio {
             changes: vec![],
+            host_cues: vec![],
+            speaking: vec![],
             live_layouts: BTreeMap::new(),
             layout_move: LayoutMove::default(),
             last_now: 0,
@@ -176,6 +190,14 @@ impl Studio {
     /// or its plain layers when it has no layout. The compositor calls this in place of reading
     /// `scene.layers`.
     pub fn scene_tiles(&self, scene: &str, now: Micros) -> Vec<TileLayer> {
+        let mut tiles = self.scene_tiles_unmarked(scene, now);
+        for t in &mut tiles {
+            t.speaking = self.speaking.contains(&t.slot);
+        }
+        tiles
+    }
+
+    fn scene_tiles_unmarked(&self, scene: &str, now: Micros) -> Vec<TileLayer> {
         let Some(s) = self.project.scene(scene) else {
             return vec![];
         };
@@ -276,6 +298,33 @@ impl Studio {
         self.project.scene_layouts.insert(scene.into(), use_);
         self.live_layouts.remove(scene);
         Ok(())
+    }
+
+    /// Tell the studio a slot's person started or stopped speaking (from the voice-activity
+    /// detectors), for the highlight on tiles that ask for it. Recorded in the edit list.
+    pub fn set_speaking(&mut self, now: Micros, slot: &str, on: bool) {
+        let was = self.speaking.iter().any(|s| s == slot);
+        if was == on {
+            return;
+        }
+        if on {
+            self.speaking.push(slot.into());
+        } else {
+            self.speaking.retain(|s| s != slot);
+        }
+        if let Some(rec) = &mut self.recording {
+            let at = now.saturating_sub(rec.started_at);
+            rec.edit.record_speaking(SpeakingEvent {
+                at,
+                slot: slot.into(),
+                speaking: on,
+            });
+        }
+    }
+
+    /// Commands for the slides engine and other outside parts that cues fired since the last call.
+    pub fn take_host_cues(&mut self) -> Vec<HostCue> {
+        std::mem::take(&mut self.host_cues)
     }
 
     /// Keeps the queue bounded when nobody drains it (the oldest are dropped).
@@ -488,6 +537,18 @@ impl Studio {
             CueAction::Title { template, values } => self.show_title(now, template, values.clone()),
             CueAction::HideTitle => {
                 self.hide_titles(now);
+                Ok(())
+            }
+            CueAction::Slides { action } => {
+                if self.host_cues.len() >= 1024 {
+                    self.host_cues.remove(0);
+                }
+                self.host_cues.push(HostCue {
+                    at: now,
+                    target: "slides".into(),
+                    payload: action.clone(),
+                    origin,
+                });
                 Ok(())
             }
             CueAction::Layout {
@@ -1292,6 +1353,83 @@ mod tests {
             .insert("nonslot".into(), "ghost".into());
         let probs = bad.problems().join("|");
         assert!(probs.contains("unknown source 'ghost'"), "{probs}");
+    }
+
+    #[test]
+    fn speaking_slots_are_marked_on_tiles_and_recorded_for_the_re_render() {
+        use crate::layout::tiles_at;
+        let mut s = with_layouts();
+        s.start_recording(secs(10)).unwrap();
+        s.set_layout(
+            secs(10),
+            None,
+            "side-by-side",
+            Some(crate::layout::LayoutMove {
+                duration_us: 0,
+                easing: crate::layout::Easing::Linear,
+            }),
+            Origin::Manual,
+        )
+        .unwrap();
+        s.set_speaking(secs(12), "cam1", true);
+        s.set_speaking(secs(12), "cam1", true); // repeat: ignored
+        let flag = |s: &Studio, t| {
+            s.scene_tiles("talk", t)
+                .into_iter()
+                .find(|x| x.slot == "cam1")
+                .map(|x| x.speaking)
+        };
+        assert_eq!(flag(&s, secs(13)), Some(true));
+        s.set_speaking(secs(15), "cam1", false);
+        assert_eq!(flag(&s, secs(16)), Some(false));
+        let (list, _) = s.stop_recording(secs(20)).unwrap();
+        assert_eq!(list.speaking_events.len(), 2);
+        let at = |t| {
+            tiles_at(s.project(), &list, t)
+                .into_iter()
+                .find(|x| x.slot == "cam1")
+                .map(|x| x.speaking)
+        };
+        assert_eq!(
+            (at(secs(1)), at(secs(3)), at(secs(6))),
+            (Some(false), Some(true), Some(false))
+        );
+        assert_eq!(list.speaking_at(secs(3)), vec![&"cam1".to_string()]);
+    }
+
+    #[test]
+    fn a_slides_cue_is_handed_to_the_host_not_interpreted() {
+        let mut p = project();
+        p.rundown.cues.push(Cue {
+            id: "next".into(),
+            name: "Next slide".into(),
+            actions: vec![CueAction::Slides {
+                action: json!({"type": "goto", "index": 3}),
+            }],
+            timer_us: None,
+        });
+        let mut s = Studio::new(p);
+        s.press(secs(2), "cue:next", None).unwrap();
+        let cues = s.take_host_cues();
+        assert_eq!(
+            (cues.len(), cues[0].target.as_str(), cues[0].at),
+            (1, "slides", secs(2))
+        );
+        assert_eq!(cues[0].payload, json!({"type": "goto", "index": 3}));
+        assert!(s.take_host_cues().is_empty());
+        let j = serde_json::to_string(&CueAction::Slides {
+            action: json!({"type": "next"}),
+        })
+        .unwrap();
+        assert_eq!(j, r#"{"type":"slides","action":{"type":"next"}}"#);
+    }
+
+    #[test]
+    fn a_presentation_overlay_source_round_trips() {
+        let k = SourceKind::PresentationOverlay;
+        let j = serde_json::to_string(&k).unwrap();
+        assert_eq!(j, r#"{"type":"presentation_overlay"}"#);
+        assert_eq!(serde_json::from_str::<SourceKind>(&j).unwrap(), k);
     }
 
     #[test]

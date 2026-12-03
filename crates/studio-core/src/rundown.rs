@@ -30,6 +30,11 @@ pub enum CueAction {
         #[serde(default)]
         motion: Option<crate::layout::LayoutMove>,
     },
+    /// A command for the slides and songs engine, opaque here (its own `Action` JSON, for example
+    /// `{"type": "next"}`); the host takes it with `Studio::take_host_cues`.
+    Slides {
+        action: serde_json::Value,
+    },
     Standby,
     Resume,
     Record {

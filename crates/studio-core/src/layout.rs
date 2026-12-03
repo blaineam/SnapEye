@@ -145,6 +145,8 @@ pub struct TileLayer {
     pub layer: Layer,
     pub style: TileStyle,
     pub z: i32,
+    /// The person in this slot is speaking now (drawn as a highlight when the style asks for it).
+    pub speaking: bool,
 }
 
 impl TileLayer {
@@ -155,6 +157,7 @@ impl TileLayer {
             layer: layer.clone(),
             style: TileStyle::default(),
             z,
+            speaking: false,
         }
     }
 }
@@ -214,6 +217,7 @@ impl Layout {
                     },
                     style: t.style,
                     z: t.z,
+                    speaking: false,
                 })
             })
             .collect();
@@ -550,6 +554,17 @@ pub fn tiles_at(project: &Project, list: &EditList, t: Micros) -> Vec<TileLayer>
     let Some(m) = layout_at(project, list, t) else {
         return vec![];
     };
+    let speaking: Vec<Id> = list.speaking_at(t).into_iter().cloned().collect();
+    let mark = |mut v: Vec<TileLayer>| {
+        for x in &mut v {
+            x.speaking = speaking.contains(&x.slot);
+        }
+        v
+    };
+    mark(tiles_unmarked(project, &m))
+}
+
+fn tiles_unmarked(project: &Project, m: &LayoutMotion) -> Vec<TileLayer> {
     let slots = match project.scene_layouts.get(&m.scene) {
         Some(u) => u.slots.clone(),
         None => return plain_tiles(project, &m.scene),

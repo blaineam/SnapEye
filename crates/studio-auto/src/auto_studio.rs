@@ -36,6 +36,7 @@ pub struct Autopilot {
     note: String,
     layout: AutoLayout,
     layout_inputs: LayoutInputs,
+    slot_for_mic: BTreeMap<Id, Id>,
     last_now: Micros,
 }
 
@@ -52,6 +53,7 @@ impl Autopilot {
             note: String::new(),
             layout: AutoLayout::default(),
             layout_inputs: LayoutInputs::default(),
+            slot_for_mic: BTreeMap::new(),
             last_now: 0,
         }
     }
@@ -64,6 +66,12 @@ impl Autopilot {
     /// What the host knows now: is content playing, how many feeds there are.
     pub fn set_layout_inputs(&mut self, inputs: LayoutInputs) {
         self.layout_inputs = inputs;
+    }
+
+    /// Which layout slot each microphone's person appears in, so the speaking highlight follows
+    /// the voice-activity detectors (at program time, matching what viewers see).
+    pub fn set_speaker_slots(&mut self, map: BTreeMap<Id, Id>) {
+        self.slot_for_mic = map;
     }
 
     pub fn auto_layout(&self) -> &AutoLayout {
@@ -162,6 +170,9 @@ impl Autopilot {
                     self.director.manual(now, p);
                 }
             }
+        }
+        for (mic, slot) in &self.slot_for_mic {
+            studio.set_speaking(now, slot, self.activity.speaking_at(mic, now));
         }
         if !studio.on_standby() {
             if let Some(p) = studio.program().cloned() {
@@ -628,6 +639,26 @@ mod tests {
         assert_eq!(
             a.studio().current_layout("cam1").map(String::as_str),
             Some("full-content")
+        );
+    }
+
+    #[test]
+    fn microphones_drive_the_speaking_highlight_at_program_time() {
+        let mut a = rig();
+        a.pilot
+            .set_speaker_slots([("m1".to_string(), "cam1".to_string())].into());
+        a.studio_mut().start_recording(0).unwrap();
+        speak(&mut a, "m1", 2, 5);
+        a.tick(secs(1)).unwrap();
+        a.tick(secs(3)).unwrap();
+        a.tick(secs(8)).unwrap();
+        let (l, _) = a.studio_mut().stop_recording(secs(9)).unwrap();
+        assert_eq!(
+            l.speaking_events
+                .iter()
+                .map(|e| (e.slot.as_str(), e.speaking))
+                .collect::<Vec<_>>(),
+            [("cam1", true), ("cam1", false)]
         );
     }
 

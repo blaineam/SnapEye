@@ -46,6 +46,14 @@ pub struct LayoutEvent {
     pub origin: Origin,
 }
 
+/// A tile's person started or stopped speaking (for the speaking highlight in a re-render).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpeakingEvent {
+    pub at: Micros,
+    pub slot: Id,
+    pub speaking: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditList {
     pub version: u32,
@@ -54,6 +62,9 @@ pub struct EditList {
     /// Layout changes (version 2). Version 1 files have none.
     #[serde(default)]
     pub layout_events: Vec<LayoutEvent>,
+    /// Who was speaking when, by layout slot (version 2).
+    #[serde(default)]
+    pub speaking_events: Vec<SpeakingEvent>,
 }
 
 /// A stretch of program between two switches.
@@ -84,6 +95,7 @@ impl EditList {
             fps,
             events: Vec::new(),
             layout_events: Vec::new(),
+            speaking_events: Vec::new(),
         }
     }
 
@@ -120,6 +132,34 @@ impl EditList {
         }
         self.layout_events.push(ev);
         Ok(())
+    }
+
+    /// Note that a slot's speaker started or stopped. Repeats and out-of-order reports are ignored.
+    pub fn record_speaking(&mut self, ev: SpeakingEvent) {
+        if self.speaking_events.last().is_some_and(|l| ev.at < l.at) {
+            return;
+        }
+        let now_on = self
+            .speaking_events
+            .iter()
+            .rev()
+            .find(|x| x.slot == ev.slot)
+            .is_some_and(|x| x.speaking);
+        if now_on != ev.speaking {
+            self.speaking_events.push(ev);
+        }
+    }
+
+    /// The slots speaking at `t`.
+    pub fn speaking_at(&self, t: Micros) -> Vec<&Id> {
+        let mut out: Vec<&Id> = vec![];
+        for e in self.speaking_events.iter().filter(|e| e.at <= t) {
+            out.retain(|s| **s != e.slot);
+            if e.speaking {
+                out.push(&e.slot);
+            }
+        }
+        out
     }
 
     /// The shots, each running until the next switch; the last one until `end`.

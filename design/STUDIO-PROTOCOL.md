@@ -158,6 +158,15 @@ the project as `layouts`.
 - **State:** items of kind `layout` (`id`, `name`, `active`) for every built-in and project layout;
   `preview.layout {scene, current, progress}` (progress 0 to 1 while moving, otherwise null).
 
+- **Speaking highlight:** `Studio::set_speaking(now, slot, on)` (the autopilot does it from the
+  voice-activity detectors when `Autopilot::set_speaker_slots` maps microphones to slots, at program
+  time) marks `TileLayer.speaking`; the edit list keeps `speaking_events` so a re-render shows the
+  same highlights (`layout::tiles_at` sets the flag).
+- **Slides and other outside parts:** the cue action `{"type": "slides", "action": {...}}` carries the
+  slides engine's own JSON untouched; `Studio::take_host_cues()` hands the host each fired command
+  once (`HostCue {at, target: "slides", payload, origin}`). A scene source of kind
+  `{"type": "presentation_overlay"}` is the transparent lyrics layer the slides engine draws.
+
 What exports as what: an editor cannot rebuild tiles from an EDL or FCPXML, so the shot is credited
 to the scene's primary source as before and each layout change inside it is noted. The EDL gets
 `* LAYOUT <id> <frames>F AT <timecode>` (a comment line); the FCPXML gets a `marker` on the clip with
