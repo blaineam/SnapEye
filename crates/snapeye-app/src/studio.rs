@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
 use studio_audio_rt::engine::Engine as AudioEngine;
-use studio_auto::{Autopilot, DirectorConfig, Grammar};
+use studio_auto::{Autopilot, DirectorConfig, Grammar, Hypothesis};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
@@ -192,6 +192,21 @@ impl Captions {
     }
 }
 
+#[cfg(windows)]
+fn start_media(v: &mut VideoEngine, now: Micros, dir: &std::path::Path) -> Result<(), PressError> {
+    let factory = Box::new(studio_video::win::Mp4Sinks { hardware: true });
+    v.start_recording(now, dir, factory)
+        .map_err(|e| PressError::Refused(e.to_string()))
+}
+
+#[cfg(not(windows))]
+fn start_media(_: &mut VideoEngine, _: Micros, dir: &std::path::Path) -> Result<(), PressError> {
+    let _ = std::fs::remove_dir(dir);
+    Err(PressError::Refused(
+        "Recording from Studio needs Windows for now".into(),
+    ))
+}
+
 /// The video engine (when the machine has a graphics adapter) with the autopilot beside it, in
 /// one lock so the tick thread and the page's requests take turns.
 pub struct Rig {
@@ -200,6 +215,9 @@ pub struct Rig {
     bare: Option<Studio>,
     pilot: Autopilot,
     captions: Captions,
+    /// What the page should say about the last thing that finished (a saved recording).
+    note: String,
+    recording_dir: Option<std::path::PathBuf>,
     /// The adapter in use, `None` without video; software rendering is said so.
     adapter: Option<(String, bool)>,
 }
@@ -211,6 +229,37 @@ impl Rig {
             None => self.bare.as_ref().expect("a studio"),
         }
     }
+    /// Record from the page: every camera to its own file plus the program, in a new folder next
+    /// to the screenshots, and the edit list and manifest when it stops.
+    fn press_record(&mut self, now: Micros) -> Result<(), PressError> {
+        let refuse = |m: String| PressError::Refused(m);
+        let Some(v) = &mut self.video else {
+            return Err(refuse("There is no video engine to record".into()));
+        };
+        if v.studio.recording() {
+            let m = v.stop_recording(now).map_err(|e| refuse(e.to_string()))?;
+            let place = self
+                .recording_dir
+                .take()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default();
+            self.note = format!(
+                "Saved {} camera files and the program to {place}",
+                m.sources.len()
+            );
+            return Ok(());
+        }
+        let settings = snapeye_output::load_settings();
+        let base = snapeye_output::new_file_path(&settings, "studio")
+            .map_err(|e| refuse(e.to_string()))?;
+        let dir = base.with_extension("");
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
+        start_media(v, now, &dir)?;
+        self.recording_dir = Some(dir);
+        Ok(())
+    }
+
     fn refresh_captions(&mut self) {
         let layer = self.captions.layer();
         if let Some(v) = &mut self.video {
@@ -333,6 +382,9 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
+        if !g.note.is_empty() {
+            s.status = g.note.clone();
+        }
         if let Some(obj) = s.preview.as_mut().and_then(Value::as_object_mut) {
             obj.insert(
                 "video".into(),
@@ -357,8 +409,34 @@ impl Surface for RigSurface {
                 return r;
             }
         }
+        g.note.clear();
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
+        }
+        if id == "record" && g.video.is_some() {
+            return g.press_record(now);
+        }
+        if id == "standby_heard" {
+            // What a speech recogniser reports (or the page's rehearsal buttons): the phrase and
+            // how sure it is, through the same path as a heard command.
+            let a = arg.ok_or_else(|| PressError::Refused("Say what was heard".into()))?;
+            let text = a
+                .get("phrase")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let confidence = a.get("confidence").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            let (pilot, studio) = g.parts();
+            pilot.hear(
+                studio,
+                now,
+                &Hypothesis {
+                    text,
+                    confidence,
+                    at: now,
+                },
+            );
+            return Ok(());
         }
         let (pilot, studio) = g.parts();
         pilot.press(studio, now, id, arg)
@@ -402,6 +480,7 @@ impl StudioState {
     }
 }
 
+const DIRECTOR_DELAY_US: Micros = 6_000_000;
 const FRAME: Duration = Duration::from_millis(33);
 const SIZE: (u32, u32) = (640, 360);
 
@@ -414,12 +493,12 @@ fn start() -> Running {
     let _ = studio.set_preview("pulpit");
     let cameras = vec![studio_auto::Camera {
         scene: "pulpit".into(),
-        mic: "cam1".into(),
+        mic: "mic1".into(),
     }];
     let pilot = Autopilot::new(
         DirectorConfig::new(cameras, "wide"),
         Grammar::default(),
-        studio_core::time::secs(6),
+        DIRECTOR_DELAY_US,
     );
     let (video, bare, adapter) =
         match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
@@ -445,6 +524,8 @@ fn start() -> Running {
         bare,
         pilot,
         captions: Captions::default(),
+        note: String::new(),
+        recording_dir: None,
         adapter,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
@@ -488,9 +569,28 @@ fn start() -> Running {
                     let (pilot, studio) = g.parts();
                     let _ = pilot.tick(studio, now);
                 }
+                let mut levels: Vec<(String, f32)> = vec![];
                 if let Ok(mut a) = audio.lock() {
                     // No microphones are attached yet: silence keeps the meters and ramps moving.
+                    // The levels still go to the director the way live ones will.
                     a.process(&[], 1600);
+                    levels = ["mic1", "mic2"]
+                        .iter()
+                        .map(|m| {
+                            (
+                                (*m).to_string(),
+                                a.mixer_ref()
+                                    .channel_levels(m)
+                                    .map_or(-100.0, |l| l.peak_db),
+                            )
+                        })
+                        .collect();
+                }
+                if let Ok(mut g) = rig.lock() {
+                    // The director looks ahead by the program delay: levels are stamped live.
+                    for (m, db) in &levels {
+                        g.pilot.mic_level(now + DIRECTOR_DELAY_US, m, *db);
+                    }
                 }
                 next += FRAME;
                 let wait = next.saturating_duration_since(Instant::now());
@@ -654,6 +754,34 @@ mod tests {
             &json!({"op": "press", "id": "captions_hide", "arg": true}),
         );
         assert_eq!(caps(&r)["hidden"], true);
+    }
+
+    #[test]
+    fn a_heard_phrase_goes_through_the_autopilots_confirm_window() {
+        let s = StudioState::default();
+        let heard = |text: &str, conf: f64| {
+            handle(
+                &s,
+                &json!({"op": "press", "id": "standby_heard", "arg": {"phrase": text, "confidence": conf}}),
+            )
+        };
+        let r = heard("studio cut the feed", 0.4);
+        assert_eq!(
+            r["state"]["preview"]["voice"]["pending"], false,
+            "too unsure: nothing pending"
+        );
+        let r = heard("studio cut the feed", 0.95);
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(
+            r["state"]["preview"]["voice"]["pending"], true,
+            "sure enough: a cancel window opens"
+        );
+        let r = handle(&s, &json!({"op": "press", "id": "voice_cancel"}));
+        assert_eq!(r["state"]["preview"]["voice"]["pending"], false);
+        assert_eq!(
+            handle(&s, &json!({"op": "press", "id": "standby_heard"}))["ok"],
+            false
+        );
     }
 
     #[test]

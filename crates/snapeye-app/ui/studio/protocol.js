@@ -70,6 +70,10 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "standby_heard": { // the real grammar wants the attention word first
+      const att = (snap.standby.attention || "studio").toLowerCase(), said = String(arg.phrase);
+      return press(id, { ...arg, phrase: said.toLowerCase().startsWith(att) ? said : `${att} ${said}` });
+    }
     case "cleanup_feature": case "cleanup_strength": case "cleanup_bypass": case "cleanup_learn": case "cleanup_freeze": case "cleanup_loudness": return press(id, arg);
     case "captions_on": case "captions_burn": case "captions_hide": case "captions_sidecar": case "captions_stream": case "caption_position": case "caption_size": case "captions_delay": case "captions_model": case "caption_say": case "caption_correct": return press(id, arg);
     case "chroma_on": case "chroma_set": case "chroma_preset": case "chroma_pick": case "chroma_keyer": return press(id, arg);

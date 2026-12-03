@@ -394,6 +394,20 @@ if ($up) {
         Check ($k1.ok -and $k2.ok -and $cap.enabled -and $cap.cues.Count -eq 1 -and $cap.cues[0].text -eq 'Welcome everyone') 'captions turn on and a rehearsal line is captioned' "captions gave $($k2 | ConvertTo-Json -Compress -Depth 8)"
         $k3 = Studio '{"op":"press","id":"caption_position","arg":"top"}'
         Check ($k3.ok -and (($k3.state.items | Where-Object kind -eq 'captions').position -eq 'top')) 'caption position changes' 'caption position did not change'
+        $v1 = Studio '{"op":"press","id":"standby_heard","arg":{"phrase":"studio cut the feed","confidence":0.95}}'
+        Check ($v1.ok -and $v1.state.preview.voice.pending) 'a heard standby phrase opens the confirm window in the real autopilot' "standby_heard gave $($v1 | ConvertTo-Json -Compress -Depth 8)"
+        [void](Studio '{"op":"press","id":"voice_cancel"}')
+        # Record from Studio writes real files: every camera, the program, the edit list and manifest
+        Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+        $r1 = Studio '{"op":"press","id":"record"}'
+        Check ($r1.ok -and $r1.state.live) 'Record from Studio starts' "record gave $($r1 | ConvertTo-Json -Compress -Depth 6)"
+        Start-Sleep -Seconds 3
+        $r2 = Studio '{"op":"press","id":"record"}'
+        Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave $($r2 | ConvertTo-Json -Compress -Depth 6)"
+        $rdir = Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $mp4s = @(Get-ChildItem $rdir.FullName -Filter *.mp4 -ErrorAction SilentlyContinue | Where-Object Length -gt 1000)
+        Check ($rdir -and (Test-Path (Join-Path $rdir.FullName 'iso.json')) -and (Test-Path (Join-Path $rdir.FullName 'edit-list.json')) -and $mp4s.Count -ge 3) "the recording folder holds the manifest, the edit list and $($mp4s.Count) video files" "the recording folder is missing files: $($rdir.FullName) $(@(Get-ChildItem $rdir.FullName -ErrorAction SilentlyContinue).Name -join ', ')"
+        if ($rdir) { Copy-Item $rdir.FullName "$OutDir/app-studio-recording" -Recurse -ErrorAction SilentlyContinue }
         Close-Window $studio
         Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
         Start-Sleep -Seconds 1
