@@ -37,3 +37,11 @@ supported type; the camera needs fake devices.
 
 Where an engine lacks a piece, the page must hide that feature and say why (the footer lists what is not available
 here, and the unsupported screen explains); the tests assert that instead of skipping silently.
+
+## Running locally
+
+Chromium and WebKit run on a Mac (`npx playwright-core install webkit`, then `BROWSER=webkit npm run e2e`). Firefox's
+Playwright build does not launch on macOS 27 ("Could not find profile folder"), so Firefox is proven on CI only.
+Local WebKit on macOS has `MediaRecorder`; Playwright WebKit on Linux does not, so the two behave differently on
+purpose: the tests branch on the page's own capability detection. Test logs include `[state]` lines (the page's
+phase and message) to explain a timeout.

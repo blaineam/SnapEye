@@ -96,11 +96,23 @@ Rows that need hardware the runner lacks say what stays manual.
 
 ## Browser client
 
+All Browser rows are built and have tests in `web-tests/` (CI job `web`: Chromium, Firefox, WebKit; `web-remote`).
+Tested stays "pending wave" until a wave on a named commit proves it (design/CI-WAVES.md). Locally, Chromium and
+WebKit-on-macOS pass every suite; Firefox cannot launch on this Mac (macOS 27: "Could not find profile folder"), so
+Firefox and Linux WebKit are only proven by a wave. Details per engine: `web-tests/README.md`.
+
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
-| Screenshots, crop, recording, webcam overlay, separate file | yes | yes | Chromium only today; add Firefox and WebKit |
-| Phone as a camera (link and code) | yes | yes | |
-| Installable, offline | yes | - | add a test |
+| Screenshots, crop, recording, webcam overlay, separate file | yes | pending wave | `e2e.mjs` on all three engines. Fake camera and microphone on Chromium and Firefox; WebKit has none, so there the test asserts recording and webcam are hidden (or absent) and the footer says why. The browser's own screen picker and system audio cannot be driven headlessly: the screen is a canvas stream |
+| Phone as a camera (link and code) | yes | pending wave | offer, answer and code over real WebRTC between two pages (Chromium, Firefox); the shared golden vectors `tests/fixtures/phone-codes.json` (offer and answer, compressed and plain, bad inputs) are checked in `unit.test.mjs` |
+| Installable, offline, updates | yes | pending wave | `pwa.mjs`: manifest fields and icon sizes, Chromium's own installability audit (Chromium only; the install prompt itself cannot be driven), service worker scope and cache, offline after the first visit (`setOffline` plus a hung-up server), clean update that removes the old cache |
+| Accessibility | yes | pending wave | `a11y.mjs`: axe-core 4.10.3 (pinned, MPL-2.0, tests only) in light and dark on idle, review, recording, phone flow, unsupported, About, phone Settings, phone camera page; keyboard-only flow, focus order and rings, focus kept in the stage, dialog focus, `prefers-reduced-motion` |
+| Phone-sized screens | yes | pending wave | `mobile.mjs`: tab bar, both panels, no sideways scroll at 320, 390 and 768 px, tap-target sizes, the phone camera page including a refused camera |
+| Visual regression | yes | pending wave | `visual.mjs`: tolerant pixel diff against `web-tests/baselines/<browser>/`. Baselines are made on the CI runner, never on a Mac: the first wave writes them into the `web-<browser>` artifact and they are committed after that; until then it skips |
+| The "remote" engine against the real server | yes | pending wave | `remote.test.mjs` drives `engine.js` against the real `snapeye-remote` server binary (`examples/fake_controller`): state, press, refusal, unpaired, server gone, missing safety header. CI job `web-remote` on Linux |
+| Unavailable features are hidden and explained | yes | pending wave | the footer lists what this browser cannot do and why; the unsupported screen explains; asserted per engine in `e2e.mjs` |
+| Microphone clean-up in quick mode | yes | pending wave | the browser's own noise suppression, echo cancelling and level control, on by default, switchable (`mic_cleanup`); unit-tested constraints and asserted in the recording flow. Our own self-tuning engine is not run in the browser (no honest worklet port of it yet) |
+| Live captions in quick mode | not applicable | n/a | the Web Speech API is not a local recogniser: Chromium sends the audio to a server, other engines mostly lack it, which would break "nothing leaves your device". Captions live in the native apps |
 
 ## Studio mode
 

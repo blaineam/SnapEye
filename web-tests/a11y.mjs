@@ -79,7 +79,7 @@ for (const scheme of ["light", "dark"]) {
   const tabKey = engineName === "webkit" ? "Alt+Tab" : "Tab";    // Safari/WebKit tabs to links and buttons only with Option held
   for (let i = 0; i < 12; i++) { await page.keyboard.press(tabKey); order.push(await describe()); }
   r.info(`focus order: ${order.map((o) => o.name).join(" > ")}`);
-  check(order.slice(0, 3).map((o) => o.name).join("|").startsWith("SnapEye|About"), "focus starts at the top bar, in reading order (brand, About)", `focus began ${order.slice(0, 3).map((o) => o.name)}`);
+  check(order.slice(0, 3).map((o) => o.name).join("|").startsWith("SnapEye website|About"), "focus starts at the top bar, in reading order (brand, About)", `focus began ${order.slice(0, 3).map((o) => o.name)}`);
   if (c.screen) check(order.some((o) => /Take a screenshot/.test(o.name)), "the capture choices are reachable by Tab", "Take a screenshot was never focused");
   check(order.every((o) => o.visible), "focus never lands on something invisible", `invisible focus: ${order.filter((o) => !o.visible).map((o) => o.name)}`);
   check(order.filter((o) => o.tag === "BUTTON" || o.tag === "A").every((o) => o.ring), "every focused button and link shows a ring", `no ring on: ${order.filter((o) => !o.ring).map((o) => o.name)}`);

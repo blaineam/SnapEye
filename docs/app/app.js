@@ -115,6 +115,7 @@ function wireCrop(shot, img, box, label, p) {
     label.textContent = `${Math.round(((x1 - x0) / q.w) * p.width)} × ${Math.round(((y1 - y0) / q.h) * p.height)}`;
     box.hidden = false;
   };
+  shot.onpointercancel = () => { start = null; box.hidden = true; };
   shot.onpointerup = (e) => {
     if (!start) return;
     const q = pos(e), a = start; start = null; box.hidden = true;
