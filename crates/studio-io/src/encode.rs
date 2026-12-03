@@ -206,7 +206,7 @@ fn read_video(
     let mut buf: Vec<u8> = vec![];
     let mut chunk = vec![0u8; 65536];
     let mut sent_config = false;
-    let mut emit = |au: &[u8], tx: &Sender<Packet>, sent: &mut bool| {
+    let emit = |au: &[u8], tx: &Sender<Packet>, sent: &mut bool| {
         if au.is_empty() {
             return;
         }

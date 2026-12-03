@@ -154,8 +154,10 @@ fn the_test_pattern_and_a_tone_reach_the_server_and_decode_back() {
         .unwrap()
         .stdout;
     let samples: Vec<f32> = pcm
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
         .collect();
     assert!(samples.len() > 48000, "{} samples", samples.len());
     let mid = &samples[24000..24000 + 48000];
