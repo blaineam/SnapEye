@@ -516,3 +516,32 @@ fn a_cut_shows_the_incoming_scene_at_once() {
     };
     expect_px(&at(&r, &a, &b, &Transition::Cut, 0, None), 80, 45, BLUE, 1);
 }
+
+#[test]
+fn parallel_callers_share_one_device() {
+    use studio_video::{Gpu, Prefer};
+    if gpu_for_tests().is_none() {
+        return;
+    }
+    let handles: Vec<_> = (0..6)
+        .map(|_| std::thread::spawn(|| Gpu::shared(Prefer::Software).unwrap()))
+        .collect();
+    let gpus: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    for g in &gpus[1..] {
+        assert!(std::sync::Arc::ptr_eq(&gpus[0], g), "one device, not six");
+    }
+    // The shared device renders and reads back from several threads at once.
+    let threads: Vec<_> = (0..4)
+        .map(|i| {
+            let g = gpus[0].clone();
+            std::thread::spawn(move || {
+                let comp = studio_video::Compositor::new(g, 32, 18);
+                let img = comp.upload(&studio_video::Frame::solid(32, 18, [i * 40, 9, 9, 255], 0));
+                comp.read(&img, 0).pixel(3, 3)[0]
+            })
+        })
+        .collect();
+    for (i, t) in threads.into_iter().enumerate() {
+        assert_eq!(t.join().unwrap(), i as u8 * 40);
+    }
+}

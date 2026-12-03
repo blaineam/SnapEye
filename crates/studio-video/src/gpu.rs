@@ -33,6 +33,28 @@ impl Gpu {
         pollster::block_on(Self::new_async(prefer))
     }
 
+    /// The process's one device for this kind of adapter, made on first use and kept until the
+    /// process ends. Several devices on a software adapter (WARP, lavapipe) in one process, made
+    /// or dropped at the same time, have crashed the process; engines and tests that can share
+    /// should call this instead of [`Gpu::new`].
+    pub fn shared(prefer: Prefer) -> Result<Arc<Gpu>, GpuError> {
+        use std::sync::Mutex;
+        static FASTEST: Mutex<Option<Arc<Gpu>>> = Mutex::new(None);
+        static SOFTWARE: Mutex<Option<Arc<Gpu>>> = Mutex::new(None);
+        let slot = match prefer {
+            Prefer::Fastest => &FASTEST,
+            Prefer::Software => &SOFTWARE,
+        };
+        // The lock is held while the device is made, so parallel callers wait for one device.
+        let mut g = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(gpu) = g.as_ref() {
+            return Ok(gpu.clone());
+        }
+        let gpu = Gpu::new(prefer)?;
+        *g = Some(gpu.clone());
+        Ok(gpu)
+    }
+
     async fn new_async(prefer: Prefer) -> Result<Arc<Gpu>, GpuError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let mut adapter = None;
@@ -82,7 +104,7 @@ impl Gpu {
 /// CI jobs that install a software driver), in which case this panics so a broken runner cannot
 /// make the suite quietly pass.
 pub fn gpu_for_tests() -> Option<Arc<Gpu>> {
-    match Gpu::new(Prefer::Software) {
+    match Gpu::shared(Prefer::Software) {
         Ok(g) => Some(g),
         Err(e) => {
             if std::env::var("STUDIO_REQUIRE_GPU").is_ok_and(|v| v == "1") {
