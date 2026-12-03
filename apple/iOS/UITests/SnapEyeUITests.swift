@@ -161,14 +161,9 @@ final class SnapEyeUITests: XCTestCase {
         let record = app.buttons["studio-record"]
         record.tap()
         XCTAssertTrue(app.buttons["studio-record"].waitForExistence(timeout: 3))
-        // The engine has no video encoder on iOS yet, so it says why in words; with one, recording must start.
-        let refusal = app.staticTexts["studio-message"]
-        if refusal.waitForExistence(timeout: 3) {
-            XCTAssertTrue(refusal.label.contains("H.264"), "the refusal names the missing encoder: \(refusal.label)")
-        } else {
-            XCTAssertEqual(app.buttons["studio-record"].label, "Stop recording")
-            app.buttons["studio-record"].tap()
-        }
+        XCTAssertEqual(app.buttons["studio-record"].label, "Stop recording")
+        app.buttons["studio-record"].tap()
+        XCTAssertEqual(app.buttons["studio-record"].label, "Record")
         XCTAssertTrue(app.buttons["studio-mute-mic1"].exists)
         app.buttons["studio-mute-mic1"].tap()
         XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")

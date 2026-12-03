@@ -30,17 +30,26 @@ final class StudioHostTests: XCTestCase {
         XCTAssertThrowsError(try StudioClient(transport: host()).press("no_such_control")) { XCTAssertFalse($0.localizedDescription.isEmpty) }
     }
 
-    func testRecordingStartsAndStops() throws {
-        let c = StudioClient(transport: host())
-        var s: StudioState
-        do { s = try c.press("record") }
-        catch let e as StudioError where e.message.contains("H.264") {
-            // The engine has no video encoder on iOS yet (it looks for GStreamer or VideoToolbox sinks). Say so in the
-            // report instead of passing quietly.
-            throw XCTSkip("recording needs a video encoder the engine does not have on iOS: \(e.message)")
-        }
-        XCTAssertTrue(s.recording)
+    /// Records two seconds through the real engine; the file is written by AVAssetWriter and read back by AVAssetReader.
+    func testRecordingTwoSecondsThroughTheRealEngineMakesAPlayableFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let h = StudioHost(recordingsDirectory: dir, keysFile: nil)
+        let c = StudioClient(transport: h)
+        try XCTSkipIf(try c.state().preview["video"] == .null, "the video engine did not start on this simulator")
+        var s = try c.press("record"); XCTAssertTrue(s.recording)
+        Thread.sleep(forTimeInterval: 2.2)
         s = try c.press("record"); XCTAssertFalse(s.recording)
+        Thread.sleep(forTimeInterval: 0.5)
+        let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
+        let program = try XCTUnwrap(files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
+        let r = try MP4Reader(url: program)
+        var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
+        var n = 0; var last: Int64 = 0
+        while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { n += 1; last = t }
+        XCTAssertGreaterThan(n, 10, "pictures were recorded")
+        XCTAssertEqual(Double(last) / 1_000_000, 2.0, accuracy: 1.0, "about two seconds long")
     }
 
     func testModelDrivesTheRealEngine() async {
