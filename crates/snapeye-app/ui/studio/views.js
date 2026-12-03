@@ -259,13 +259,13 @@ const strip = (c, master) => `<div class="strip ${master ? "master" : ""} ${c.mu
   <button class="btn small" data-mute="${c.id}" aria-pressed="${c.mute}">${c.mute ? "Muted" : "Mute"}</button>
   <div class="stack" aria-label="Plugin chain">${c.chain.map((p) => `<div class="plug ${p.bypass ? "byp" : ""}"><span>${esc(p.name)}</span><span class="row"><button class="btn small quiet" data-byp="${c.id}:${p.id}" aria-pressed="${p.bypass}" aria-label="Bypass ${esc(p.name)} on ${esc(c.name)}">${p.bypass ? "Off" : "On"}</button><button class="btn small quiet" data-rmp="${c.id}:${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span></div>`).join("") || `<span class="muted small">No plugins</span>`}
   ${sel("Add plugin to " + c.name, [["", "+ Add plugin"], ...PLUGINS.map((p) => [p, p])], "", `data-addp="${c.id}" class="small"`)}</div></div>`;
-const LOUD = [["broadcast", "Broadcast (-23 LUFS)"], ["web", "Web and streaming (-16 LUFS)"], ["podcast", "Podcast (-16 LUFS)"]];
+const LOUD = [["broadcast", "Broadcast (-23 LUFS)"], ["web", "Web and streaming (-16 LUFS)"], ["webloud", "Streaming, loud (-14 LUFS)"], ["podcast", "Podcast (-16 LUFS)"]];
 function cleanupCard(s, ctx) {
   const ids = [...s.mixer.channels.map((c) => c.id), "master"].filter((id) => s.cleanup[id]);
   if (!ids.length) return `<div class="card"><h2>Self-tuning clean-up</h2><div class="empty" data-testid="cleanup-none">This engine has no clean-up yet.</div></div>`;
   const id = ids.includes(ctx.ui.selection.cleanup) ? ctx.ui.selection.cleanup : ids[0]; ctx.ui.selection.cleanup = id;
   const c = s.cleanup[id], name = id === "master" ? "Master" : s.mixer.channels.find((x) => x.id === id)?.name ?? id;
-  const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"];
+  const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"]; names.loudness = ["Loudness target", "Brings the whole mix to the chosen loudness"];
   return `<div class="card" data-testid="cleanup"><h2>Self-tuning clean-up <span class="row">${sel("Feed", ids.map((i) => [i, i === "master" ? "Master" : s.mixer.channels.find((x) => x.id === i)?.name ?? i]), id, "data-cleanuppick")}</span></h2><div class="stack">
     <p class="muted small" style="margin:0">Tick what you want for <b>${esc(name)}</b>. It tunes itself to the sound it hears; the bar shows how hard each one is working. Heard as: <b data-testid="cleanup-source">${esc(c.source)}</b>.</p>
     <div class="row"><button class="btn small ${c.learn === "learned" ? "" : "primary"}" data-cu="cleanup_learn" data-testid="cleanup-learn">${c.learn === "learned" ? "Learn again" : "Learn"}</button>

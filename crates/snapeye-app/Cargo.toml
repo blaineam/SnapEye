@@ -27,6 +27,7 @@ studio-audio-rt = { path = "../studio-audio-rt" }
 studio-video = { path = "../studio-video" }
 studio-io = { path = "../studio-io", default-features = false }
 studio-camera = { path = "../studio-camera" }
+studio-clean = { path = "../studio-clean", features = ["plugin"] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"
 serde.workspace = true
