@@ -39,23 +39,12 @@ pub struct LayoutInputs {
     pub feeds: usize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct AutoLayout {
     rules: Option<LayoutRules>,
     armed: bool,
     override_until: Option<Micros>,
     last_change: Option<Micros>,
-}
-
-impl Default for AutoLayout {
-    fn default() -> Self {
-        AutoLayout {
-            rules: None,
-            armed: false,
-            override_until: None,
-            last_change: None,
-        }
-    }
 }
 
 impl AutoLayout {
