@@ -1,0 +1,47 @@
+import Foundation
+import StudioHostC
+
+/// The Studio engine (Rust, `crates/studio-host-ffi`) behind a small Swift face. Requests and replies are the JSON
+/// wire format of `design/STUDIO-PROTOCOL.md`, the same the Windows and Linux app speaks.
+final class StudioHost: @unchecked Sendable {
+    private var handle: OpaquePointer?
+    private let lock = NSLock()
+
+    init(recordingsDirectory: URL?, keysFile: URL?) {
+        handle = snapeye_studio_new(recordingsDirectory?.path, keysFile?.path)
+    }
+    deinit { snapeye_studio_free(handle) }
+
+    /// One request. Returns the reply object, or nil when the request was not valid JSON.
+    func dispatch(_ request: [String: Any]) -> [String: Any]? {
+        guard let data = try? JSONSerialization.data(withJSONObject: request), let text = String(data: data, encoding: .utf8) else { return nil }
+        return dispatch(json: text).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    func dispatch(json: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        guard let p = snapeye_studio_dispatch(handle, json) else { return nil }
+        defer { snapeye_studio_string_free(p) }
+        return String(cString: p)
+    }
+
+    /// The newest program (or preview) picture as RGBA, nil until the engine has made one. The preview is only
+    /// produced once it has been asked for, so the first call for it returns nil.
+    func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
+        lock.lock(); defer { lock.unlock() }
+        var w: UInt32 = 0, h: UInt32 = 0
+        var buf = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
+        let r = buf.withUnsafeMutableBufferPointer { snapeye_studio_frame(handle, preview ? 1 : 0, &w, &h, $0.baseAddress, UInt($0.count)) }
+        guard r == 1 else { return nil }
+        return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
+    }
+
+    /// Whether the autopilot is armed and wants the microphone.
+    var pilotListening: Bool { lock.lock(); defer { lock.unlock() }; return snapeye_studio_pilot_listening(handle) != 0 }
+
+    /// Microphone samples for the autopilot.
+    func pilotFeed(_ samples: [Float], rate: Int) {
+        lock.lock(); defer { lock.unlock() }
+        samples.withUnsafeBufferPointer { snapeye_studio_pilot_feed(handle, $0.baseAddress, UInt($0.count), UInt32(rate)) }
+    }
+}

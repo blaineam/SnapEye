@@ -126,4 +126,26 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["deck-error"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["deck-name"].label, "Sample slides")
     }
+
+    func testStudioShowsScenesAndTheControlsWork() {
+        openTab("Studio")
+        let status = app.staticTexts["studio-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.label.contains("Wide"), "program is Wide: \(status.label)")
+        let pulpit = app.buttons["studio-scene-pulpit"]
+        XCTAssertTrue(pulpit.waitForExistence(timeout: 5))
+        pulpit.tap()
+        let cut = app.buttons["studio-cut"]
+        cut.tap()
+        let now = NSPredicate(format: "label CONTAINS 'Pulpit'")
+        XCTAssertTrue(app.staticTexts.matching(identifier: "studio-status").matching(now).firstMatch.waitForExistence(timeout: 5), "cut put Pulpit on air")
+        let record = app.buttons["studio-record"]
+        record.tap()
+        XCTAssertTrue(app.buttons["studio-record"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["studio-record"].label, "Stop recording")
+        app.buttons["studio-record"].tap()
+        XCTAssertTrue(app.buttons["studio-mute-mic1"].exists)
+        app.buttons["studio-mute-mic1"].tap()
+        XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")
+    }
 }

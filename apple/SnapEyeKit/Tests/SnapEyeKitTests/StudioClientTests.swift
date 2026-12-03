@@ -1,0 +1,66 @@
+import XCTest
+@testable import SnapEyeKit
+
+/// A scripted engine: replies in the shape the real one uses (captured from `studio-host-ffi`).
+final class FakeStudio: StudioTransport, @unchecked Sendable {
+    var requests: [String] = []
+    var replies: [String]
+    init(_ replies: [String]) { self.replies = replies }
+    func send(_ request: String) -> String? { requests.append(request); return replies.isEmpty ? nil : replies.removeFirst() }
+}
+
+let sampleState = """
+{"ok":true,"state":{"title":"My show","status":"Program: Wide","live":false,
+"controls":[{"id":"take","label":"Take","active":false,"disabled":false,"primary":true},
+{"id":"record","label":"Record","active":true,"disabled":false,"primary":false},
+{"id":"title:lower-third","label":"Lower third","active":false,"disabled":false,"primary":false}],
+"options":[{"id":"transition","label":"Transition","type":"select","value":"fade","choices":[["cut","Cut"],["fade","Fade"]]},
+{"id":"gain:mic1","label":"Pulpit mic level (dB)","type":"range","value":-3.5,"min":-60,"max":12}],
+"items":[{"id":"wide","kind":"scene","name":"Wide","preview":false,"program":true},
+{"id":"pulpit","kind":"scene","name":"Pulpit","preview":true,"program":false},
+{"id":"mic1","kind":"channel","name":"Pulpit mic","mute":true,"peak_db":-12.5,"hold_db":-6},
+{"kind":"cleanup","channel":"mic1","bypass":false,"features":{"noise":{"on":true,"strength":0.5,"working":0.2}}},
+{"kind":"follow","canInstall":true,"hasModel":false,"error":"","install":{"phase":"idle","done":0,"total":0}}],
+"preview":{"program":"wide","preview":"pulpit"}}}
+"""
+
+@MainActor
+final class StudioClientTests: XCTestCase {
+    func testStateIsReadIntoTypedParts() throws {
+        let c = StudioClient(transport: FakeStudio([sampleState]))
+        let s = try c.state()
+        XCTAssertEqual(s.title, "My show"); XCTAssertEqual(s.status, "Program: Wide")
+        XCTAssertEqual(s.scenes.map(\.name), ["Wide", "Pulpit"])
+        XCTAssertTrue(s.scenes[0].program); XCTAssertTrue(s.scenes[1].preview)
+        XCTAssertEqual(s.programScene, "wide"); XCTAssertEqual(s.previewScene, "pulpit")
+        XCTAssertTrue(s.recording); XCTAssertEqual(s.titleControls.map(\.id), ["title:lower-third"])
+        XCTAssertEqual(s.option("gain:mic1")?.number, -3.5)
+        XCTAssertEqual(s.option("transition")?.choices?.last, ["fade", "Fade"])
+        let ch = try XCTUnwrap(s.channels.first)
+        XCTAssertTrue(ch.mute); XCTAssertEqual(ch.peakDB, -12.5)
+        XCTAssertEqual(s.cleanup(for: "mic1")?.raw["features"]?["noise"]?["on"]?.bool, true)
+        XCTAssertEqual(s.follow?.raw["install"]?["phase"]?.string, "idle")
+    }
+    func testRequestsAreTheDocumentedShapes() throws {
+        let t = FakeStudio([sampleState, sampleState, sampleState])
+        let c = StudioClient(transport: t)
+        _ = try c.press("take"); _ = try c.press("cleanup_feature", arg: ["id": "mic1", "feature": "noise"]); _ = try c.set(option: "duration_ms", value: 800)
+        func obj(_ s: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(s.utf8)) as! [String: Any] }
+        XCTAssertEqual(obj(t.requests[0])["op"] as? String, "press"); XCTAssertEqual(obj(t.requests[0])["id"] as? String, "take")
+        XCTAssertEqual((obj(t.requests[1])["arg"] as? [String: String])?["feature"], "noise")
+        XCTAssertEqual(obj(t.requests[2])["op"] as? String, "set_option"); XCTAssertEqual(obj(t.requests[2])["value"] as? Int, 800)
+    }
+    func testRefusalsAndSilenceBecomeReadableErrors() {
+        XCTAssertThrowsError(try StudioClient(transport: FakeStudio([#"{"ok":false,"error":"Pick a scene first."}"#])).state()) {
+            XCTAssertEqual($0.localizedDescription, "Pick a scene first.") }
+        XCTAssertThrowsError(try StudioClient(transport: FakeStudio([])).state())
+        XCTAssertThrowsError(try StudioClient(transport: FakeStudio(["nonsense"])).state())
+    }
+    func testModelKeepsTheLastGoodStateOnRefusal() async {
+        let m = StudioModel(transport: FakeStudio([sampleState, #"{"ok":false,"error":"Cannot do that."}"#]))
+        await m.refresh()
+        XCTAssertEqual(m.state.title, "My show"); XCTAssertNil(m.message); XCTAssertTrue(m.connected)
+        await m.press("take")
+        XCTAssertEqual(m.state.title, "My show"); XCTAssertEqual(m.message, "Cannot do that.")
+    }
+}

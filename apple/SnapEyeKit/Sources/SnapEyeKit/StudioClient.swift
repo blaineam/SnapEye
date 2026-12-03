@@ -1,0 +1,145 @@
+import Foundation
+
+/// A JSON value, for the parts of Studio's state whose shape belongs to the engine (items carry different
+/// fields per kind). Typed accessors below read what the views need.
+public enum JSONValue: Equatable, Sendable, Codable {
+    case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+    public subscript(key: String) -> JSONValue? { if case .object(let o) = self { return o[key] }; return nil }
+    public var string: String? { if case .string(let s) = self { return s }; return nil }
+    public var double: Double? { if case .number(let n) = self { return n }; return nil }
+    public var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
+    public var array: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
+    public var object: [String: JSONValue]? { if case .object(let o) = self { return o }; return nil }
+}
+
+/// What a request goes through: the engine's C function on a device, a fake in tests. One request, one reply,
+/// both JSON text (design/STUDIO-PROTOCOL.md). It may block, so callers use it off the main thread.
+public protocol StudioTransport: AnyObject, Sendable {
+    func send(_ request: String) -> String?
+}
+
+public struct StudioControl: Equatable, Sendable, Decodable, Identifiable {
+    public var id: String
+    public var label: String
+    public var active: Bool
+    public var primary: Bool
+    public var disabled: Bool
+}
+
+public struct StudioOption: Equatable, Sendable, Decodable, Identifiable {
+    public var id: String
+    public var label: String
+    public var type: String           // toggle, select, range, note
+    public var value: JSONValue?
+    public var min: Double?
+    public var max: Double?
+    public var choices: [[String]]?
+    public var hint: String?
+    public var number: Double { value?.double ?? 0 }
+    public var text: String { value?.string ?? "" }
+}
+
+/// One list entry. The kind decides which fields are meaningful; the rest stay in `raw`.
+public struct StudioItem: Equatable, Sendable, Decodable, Identifiable {
+    public var kind: String
+    public var itemID: String
+    public var name: String
+    public var raw: JSONValue
+    public var id: String { kind + ":" + itemID }
+    public init(from decoder: Decoder) throws {
+        let v = try JSONValue(from: decoder)
+        raw = v
+        kind = v["kind"]?.string ?? ""
+        itemID = v["id"]?.string ?? v["channel"]?.string ?? v["kind"]?.string ?? ""
+        name = v["name"]?.string ?? itemID
+    }
+    public var program: Bool { raw["program"]?.bool ?? false }
+    public var preview: Bool { raw["preview"]?.bool ?? false }
+    public var mute: Bool { raw["mute"]?.bool ?? false }
+    public var peakDB: Double { raw["peak_db"]?.double ?? -100 }
+    public var current: Bool { raw["current"]?.bool ?? false }
+}
+
+public struct StudioState: Equatable, Sendable, Decodable {
+    public var title: String
+    public var status: String
+    public var live: Bool
+    public var controls: [StudioControl]
+    public var options: [StudioOption]
+    public var items: [StudioItem]
+    public var preview: JSONValue
+
+    public static let empty = StudioState(title: "", status: "", live: false, controls: [], options: [], items: [], preview: .null)
+    public init(title: String, status: String, live: Bool, controls: [StudioControl], options: [StudioOption], items: [StudioItem], preview: JSONValue) {
+        self.title = title; self.status = status; self.live = live; self.controls = controls; self.options = options; self.items = items; self.preview = preview
+    }
+
+    public func control(_ id: String) -> StudioControl? { controls.first { $0.id == id } }
+    public func option(_ id: String) -> StudioOption? { options.first { $0.id == id } }
+    public func items(_ kind: String) -> [StudioItem] { items.filter { $0.kind == kind } }
+    public var scenes: [StudioItem] { items("scene") }
+    public var cues: [StudioItem] { items("cue") }
+    public var channels: [StudioItem] { items("channel") }
+    public var buses: [StudioItem] { items("bus") }
+    public var follow: StudioItem? { items("follow").first }
+    public var titleControls: [StudioControl] { controls.filter { $0.id.hasPrefix("title:") } }
+    public var recording: Bool { control("record")?.active ?? false }
+    public var programScene: String? { preview["program"]?.string }
+    public var previewScene: String? { preview["preview"]?.string }
+    /// The clean-up block for one mixer channel, if the engine offers it.
+    public func cleanup(for channel: String) -> StudioItem? { items("cleanup").first { $0.raw["channel"]?.string == channel } }
+}
+
+public struct StudioError: Error, LocalizedError, Equatable {
+    public var message: String
+    public var errorDescription: String? { message }
+}
+
+/// Typed face on the JSON protocol: `state`, `press` and `set_option`, each returning the new state.
+public struct StudioClient: Sendable {
+    public let transport: StudioTransport
+    public init(transport: StudioTransport) { self.transport = transport }
+
+    public func state() throws -> StudioState { try call(["op": "state"]) }
+    @discardableResult
+    public func press(_ id: String, arg: Any? = nil) throws -> StudioState {
+        var r: [String: Any] = ["op": "press", "id": id]
+        if let arg { r["arg"] = arg }
+        return try call(r)
+    }
+    @discardableResult
+    public func set(option id: String, value: Any) throws -> StudioState { try call(["op": "set_option", "id": id, "value": value]) }
+
+    func call(_ request: [String: Any]) throws -> StudioState {
+        let data = try JSONSerialization.data(withJSONObject: request)
+        guard let reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: "Studio did not answer.") }
+        struct Reply: Decodable { var ok: Bool; var error: String?; var state: StudioState? }
+        let r: Reply
+        do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
+        catch { throw StudioError(message: "Studio sent something this app does not understand.") }
+        guard r.ok else { throw StudioError(message: r.error ?? "Studio refused that.") }
+        guard let s = r.state else { throw StudioError(message: "Studio sent no state.") }
+        return s
+    }
+}

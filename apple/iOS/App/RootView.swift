@@ -9,6 +9,7 @@ struct RootView: View {
             SwiftUI.Tab("Remote", systemImage: "dot.radiowaves.left.and.right", value: AppTab.remote) { RemoteScreen() }
             SwiftUI.Tab("Capture", systemImage: "record.circle", value: AppTab.capture) { CaptureScreen() }
             SwiftUI.Tab("Present", systemImage: "airplayvideo", value: AppTab.present) { PresentScreen(model: env.presentation) }
+            SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioScreen(controller: env.studio) }
         }
         .tabViewStyle(.sidebarAdaptable)
         .background(SE.bg)

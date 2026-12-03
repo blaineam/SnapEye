@@ -19,6 +19,7 @@ struct SnapEyeApp: App {
                 Button("Remote") { env.tab = .remote }.keyboardShortcut("2", modifiers: .command)
                 Button("Capture") { env.tab = .capture }.keyboardShortcut("3", modifiers: .command)
                 Button("Present") { env.tab = .present }.keyboardShortcut("4", modifiers: .command)
+                Button("Studio") { env.tab = .studio }.keyboardShortcut("5", modifiers: .command)
                 Divider()
                 Button("Screenshot of SnapEye") { env.requestScreenshot() }.keyboardShortcut("s", modifiers: [.command, .shift])
             }
@@ -26,7 +27,7 @@ struct SnapEyeApp: App {
     }
 }
 
-enum AppTab: String, Hashable { case camera, remote, capture, present }
+enum AppTab: String, Hashable { case camera, remote, capture, present, studio }
 
 /// App-wide state. In UI-test mode (`-SNAPEYE_UITEST`) the network and the WebRTC stack are fakes.
 @MainActor
@@ -34,6 +35,7 @@ final class AppEnvironment: ObservableObject {
     @Published var tab: AppTab = .camera
     @Published var screenshotTick = 0
     /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
+    private(set) lazy var studio = StudioController()
     let presentation = PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
     @Published var deckName = "Sample slides"
     @Published var deckError: String?
