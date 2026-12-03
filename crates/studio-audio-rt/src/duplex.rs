@@ -54,11 +54,17 @@ impl Control {
     }
 }
 
+/// One input device: the ids of its channels in order (`""` skips one), how many interleaved
+/// channels it delivers, and the ring its callback writes into.
+pub struct InputPort {
+    pub ids: Vec<String>,
+    pub channels: usize,
+    pub ring: Consumer,
+}
+
 pub struct DuplexCore {
     engine: Engine,
-    ids: Vec<String>,
-    in_channels: usize,
-    input: Option<Consumer>,
+    ports: Vec<InputPort>,
     commands: Receiver<Command>,
     stats: Arc<Stats>,
     chans: Vec<Vec<f32>>,
@@ -66,22 +72,34 @@ pub struct DuplexCore {
 }
 
 impl DuplexCore {
-    /// `ids` name the input device's channels in order (`""` skips one); `in_channels` is how
-    /// many interleaved channels the device delivers into `input`.
+    /// One input device (or none). `ids` name its channels in order (`""` skips one);
+    /// `in_channels` is how many interleaved channels it delivers into `input`.
     pub fn new(
         engine: Engine,
         ids: Vec<String>,
         in_channels: usize,
         input: Option<Consumer>,
     ) -> (DuplexCore, Control, Arc<Stats>) {
+        let ports = input
+            .filter(|_| in_channels > 0)
+            .map(|ring| InputPort {
+                ids,
+                channels: in_channels,
+                ring,
+            })
+            .into_iter()
+            .collect();
+        DuplexCore::with_ports(engine, ports)
+    }
+
+    /// Any number of input devices (a microphone, a camera's own microphone, a mixer's USB feed).
+    pub fn with_ports(engine: Engine, ports: Vec<InputPort>) -> (DuplexCore, Control, Arc<Stats>) {
         let (tx, commands) = mpsc::channel();
         let stats = Arc::new(Stats::default());
         (
             DuplexCore {
                 engine,
-                ids,
-                in_channels,
-                input,
+                ports,
                 commands,
                 stats: stats.clone(),
                 chans: vec![],
@@ -102,37 +120,38 @@ impl DuplexCore {
             }
         }
         let frames = out.len() / out_channels.max(1);
-        self.chans.resize_with(self.ids.len(), Vec::new);
+        let total: usize = self.ports.iter().map(|p| p.ids.len()).sum();
+        self.chans.resize_with(total, Vec::new);
         for c in &mut self.chans {
             c.clear();
             c.resize(frames, 0.0);
         }
-        if let (Some(input), true) = (&self.input, self.in_channels > 0) {
-            let want = frames * self.in_channels;
+        let mut first = 0usize;
+        for port in &self.ports {
+            let want = frames * port.channels;
             // keep the backlog short: if input ran ahead of output, drop the oldest audio
-            let ahead = input.len().saturating_sub(want * 4);
+            let ahead = port.ring.len().saturating_sub(want * 4);
             if ahead > 0 {
-                input.skip(ahead);
+                port.ring.skip(ahead);
                 self.stats
                     .skipped
                     .fetch_add(ahead as u64, Ordering::Relaxed);
             }
             self.scratch.clear();
             self.scratch.resize(want, 0.0);
-            let got = input.pop(&mut self.scratch);
+            let got = port.ring.pop(&mut self.scratch);
             if got < want {
                 self.stats.underruns.fetch_add(1, Ordering::Relaxed);
             }
             for f in 0..frames {
-                for (c, ch) in self.chans.iter_mut().enumerate() {
-                    if c < self.in_channels {
-                        ch[f] = self.scratch[f * self.in_channels + c];
-                    }
+                for c in 0..port.ids.len().min(port.channels) {
+                    self.chans[first + c][f] = self.scratch[f * port.channels + c];
                 }
             }
+            first += port.ids.len();
         }
-        let inputs: Vec<(&str, &[f32])> = self
-            .ids
+        let ids: Vec<&String> = self.ports.iter().flat_map(|p| p.ids.iter()).collect();
+        let inputs: Vec<(&str, &[f32])> = ids
             .iter()
             .zip(&self.chans)
             .filter(|(id, _)| !id.is_empty())
@@ -276,5 +295,51 @@ mod tests {
             }
         }
         assert_eq!(t.join().unwrap(), Some(false));
+    }
+
+    #[test]
+    fn several_input_devices_feed_their_own_channels() {
+        let mut e = Engine::new(
+            48_000,
+            vec![
+                Channel::new("mic", "Mic", "pgm"),
+                Channel::new("cam", "Camera", "pgm"),
+            ],
+            vec![Bus::new("pgm", "Program")],
+            "pgm",
+        );
+        e.mixer().bus_mut("pgm").unwrap().soft_clip_knee = None;
+        let (p1, c1) = ring(1 << 14);
+        let (p2, c2) = ring(1 << 14);
+        let (mut core, _ctl, stats) = DuplexCore::with_ports(
+            e,
+            vec![
+                InputPort {
+                    ids: vec!["mic".into()],
+                    channels: 1,
+                    ring: c1,
+                },
+                // a camera's own microphone: stereo device, only the left channel is used
+                InputPort {
+                    ids: vec!["cam".into(), String::new()],
+                    channels: 2,
+                    ring: c2,
+                },
+            ],
+        );
+        let mut out = vec![0.0f32; 256];
+        let mut last = 0.0;
+        for _ in 0..400 {
+            p1.push(&[0.5; 128]);
+            let mut cam = vec![0.25f32; 256];
+            cam.iter_mut().skip(1).step_by(2).for_each(|v| *v = 0.9); // the unused right side
+            p2.push(&cam);
+            core.fill(&mut out, 2);
+            last = out[200];
+        }
+        // both inputs are in the program: (0.5 + 0.25) at the centre pan law, the 0.9 never heard
+        let want = 0.75 * std::f32::consts::FRAC_1_SQRT_2;
+        assert!((last - want).abs() < 0.01, "{last} vs {want}");
+        assert_eq!(stats.underruns.load(Ordering::Relaxed), 0);
     }
 }

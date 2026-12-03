@@ -39,6 +39,7 @@ fn main() {
         },
         Options {
             input_channels: vec!["mic".into()],
+            extra_inputs: vec![],
         },
     );
     let run = match run {

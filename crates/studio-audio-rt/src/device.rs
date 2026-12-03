@@ -10,7 +10,7 @@ use std::sync::Arc;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, Stream, StreamConfig};
 
-use crate::duplex::{Control, DuplexCore, Stats};
+use crate::duplex::{Control, DuplexCore, InputPort, Stats};
 use crate::engine::Engine;
 use crate::ring::{ring, Producer};
 
@@ -28,7 +28,7 @@ fn audio<E: std::fmt::Display>(e: E) -> DeviceError {
 
 /// A running duplex stream. Dropping it stops audio.
 pub struct Running {
-    _input: Option<Stream>,
+    _inputs: Vec<Stream>,
     _output: Stream,
     /// Change the engine while it runs.
     pub control: Control,
@@ -36,9 +36,27 @@ pub struct Running {
     pub sample_rate: u32,
 }
 
+#[derive(Default)]
 pub struct Options {
-    /// Channel ids for the input device's channels, in order (`""` skips a channel).
+    /// Channel ids for the default input device's channels, in order (`""` skips a channel).
     pub input_channels: Vec<String>,
+    /// More input devices by name (a camera's own microphone, a USB audio interface), each with
+    /// the ids its channels go to. Use [`list_input_devices`] for the names, and
+    /// `camera_mic::match_camera_microphone` to find the one that belongs to a camera.
+    pub extra_inputs: Vec<ExtraInput>,
+}
+
+pub struct ExtraInput {
+    pub device: String,
+    pub channel_ids: Vec<String>,
+}
+
+/// Names of the input devices on this machine.
+pub fn list_input_devices() -> Vec<String> {
+    cpal::default_host()
+        .input_devices()
+        .map(|d| d.filter_map(|d| d.name().ok()).collect())
+        .unwrap_or_default()
 }
 
 /// The default input and output devices' common sample rate: the output device's.
@@ -64,32 +82,44 @@ pub fn start(
     let rate = out_cfg.sample_rate().0;
     let engine = make_engine(rate);
 
-    // Input, if there is a device and channels to take from it.
-    let (producer, consumer) = ring(rate as usize * 2);
-    let mut in_channels = 0usize;
-    let input = match host.default_input_device() {
-        Some(dev) if !opts.input_channels.is_empty() => {
-            let cfg = dev.default_input_config().map_err(audio)?;
-            in_channels = cfg.channels() as usize;
-            Some(build_input(
-                &dev,
-                cfg.sample_format(),
-                cfg.into(),
-                producer,
-            )?)
-        }
-        _ => None,
+    // Inputs: the default device for `input_channels`, and any named extra devices.
+    let mut ports: Vec<InputPort> = vec![];
+    let mut streams: Vec<Stream> = vec![];
+    let mut open = |dev: &Device, ids: Vec<String>| -> Result<(), DeviceError> {
+        let cfg = dev.default_input_config().map_err(audio)?;
+        let channels = cfg.channels() as usize;
+        let (producer, consumer) = ring(rate as usize * 2);
+        streams.push(build_input(dev, cfg.sample_format(), cfg.into(), producer)?);
+        ports.push(InputPort {
+            ids,
+            channels,
+            ring: consumer,
+        });
+        Ok(())
     };
+    if !opts.input_channels.is_empty() {
+        if let Some(dev) = host.default_input_device() {
+            open(&dev, opts.input_channels)?;
+        }
+    }
+    for extra in opts.extra_inputs {
+        let dev = host
+            .input_devices()
+            .map_err(audio)?
+            .find(|d| d.name().is_ok_and(|n| n == extra.device))
+            .ok_or_else(|| {
+                audio(format!(
+                    "the input device \"{}\" is not there",
+                    extra.device
+                ))
+            })?;
+        open(&dev, extra.channel_ids)?;
+    }
 
     let out_channels = out_cfg.channels() as usize;
     let format = out_cfg.sample_format();
     let config: StreamConfig = out_cfg.into();
-    let (mut core, control, stats) = DuplexCore::new(
-        engine,
-        opts.input_channels,
-        in_channels,
-        (in_channels > 0).then_some(consumer),
-    );
+    let (mut core, control, stats) = DuplexCore::with_ports(engine, ports);
     let mut mix = move |out: &mut [f32]| core.fill(out, out_channels);
     let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
     let output = match format {
@@ -121,12 +151,12 @@ pub fn start(
         }
     }
     .map_err(audio)?;
-    if let Some(i) = &input {
+    for i in &streams {
         i.play().map_err(audio)?;
     }
     output.play().map_err(audio)?;
     Ok(Running {
-        _input: input,
+        _inputs: streams,
         _output: output,
         control,
         stats,

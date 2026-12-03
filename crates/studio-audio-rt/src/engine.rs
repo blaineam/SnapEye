@@ -49,6 +49,7 @@ pub struct Engine {
     ducking: Option<Ducking>,
     masking: Option<Masking>,
     taps: Vec<Tap>,
+    audio_clock: Box<dyn Fn() -> std::time::Instant + Send>,
     sink: Option<Box<dyn ProgramSink>>,
     audio: Option<AudioRecording>,
     /// Samples processed since the engine started: the engine's own clock.
@@ -59,9 +60,19 @@ pub struct Engine {
 struct AudioRecording {
     program: Option<TrackFeeder>,
     isos: BTreeMap<Id, TrackFeeder>,
-    /// Engine clock frame at which the recording started.
-    origin: u64,
+    /// The instant that is time zero of the recording (shared with the video recorder).
+    origin: std::time::Instant,
+    /// Time of the first sample of the stream so far, on the recording clock; set by the first
+    /// block, moved forward when the device stalls.
+    base_us: u64,
+    /// Frames since `base_us`.
+    frames: u64,
+    started: bool,
 }
+
+/// How far the wall clock may run ahead of the sample count before the gap counts as a stall
+/// (device callbacks come in bursts, so a little jitter is normal).
+const STALL_TOLERANCE_US: u64 = 40_000;
 
 /// Where the program (after the delay) goes besides the output device: a virtual audio cable
 /// another app records as a microphone, a stream encoder, a file.
@@ -114,6 +125,7 @@ impl Engine {
             taps: vec![],
             sink: None,
             audio: None,
+            audio_clock: Box::new(std::time::Instant::now),
             clock_frames: 0,
             problems: vec![],
             standby: None,
@@ -385,12 +397,19 @@ impl Engine {
     }
 
     /// Start sending audio to recording files: the program mix (taken before the program delay,
-    /// so it matches the live picture that is recorded) and each input dry, to its own sink. Time
-    /// zero is now. Blocks reach the sinks gap-free and in order (see `studio_audio::track`).
+    /// so it matches the live picture that is recorded) and each input dry, to its own sink.
+    ///
+    /// `origin` is time zero of the recording: the one instant the video recorder also counts
+    /// from. The first block is placed at its distance from `origin` (the files start with
+    /// silence up to it), and after that blocks follow by sample count, so the audio does not
+    /// drift against the picture; if the device stalls and the wall clock runs ahead of the
+    /// samples, the gap is filled with silence. Blocks reach the sinks gap-free and in order (see
+    /// `studio_audio::track`).
     pub fn start_audio_recording(
         &mut self,
         program: Option<Box<dyn AudioSink>>,
         isos: BTreeMap<Id, Box<dyn AudioSink>>,
+        origin: std::time::Instant,
     ) {
         let rate = self.rate;
         self.audio = Some(AudioRecording {
@@ -399,8 +418,17 @@ impl Engine {
                 .into_iter()
                 .map(|(id, s)| (id, TrackFeeder::new(s, rate, 1)))
                 .collect(),
-            origin: self.clock_frames,
+            origin,
+            base_us: 0,
+            frames: 0,
+            started: false,
         });
+    }
+
+    /// Where "now" comes from for placing audio against the recording origin (the wall clock by
+    /// default; tests and hosts with their own clock can replace it).
+    pub fn set_audio_clock(&mut self, clock: impl Fn() -> std::time::Instant + Send + 'static) {
+        self.audio_clock = Box::new(clock);
     }
 
     /// Stop audio recording and finish every file, padded to the same length. Returns the frames
@@ -409,7 +437,7 @@ impl Engine {
         let Some(a) = self.audio.take() else {
             return Ok(BTreeMap::new());
         };
-        let end_us = (self.clock_frames - a.origin) * 1_000_000 / self.rate.max(1) as u64;
+        let end_us = a.base_us + a.frames * 1_000_000 / self.rate.max(1) as u64;
         let mut out = BTreeMap::new();
         if let Some(p) = a.program {
             out.insert("program".to_string(), p.finish(end_us)?);
@@ -462,10 +490,38 @@ impl Engine {
         inputs: &[(&str, &[f32])],
         frames: usize,
     ) -> Output {
-        let block_us = match (&self.audio, recording_us) {
-            (Some(_), Some(us)) => us,
-            (Some(a), None) => (self.clock_frames - a.origin) * 1_000_000 / self.rate.max(1) as u64,
-            _ => 0,
+        let rate = self.rate.max(1) as u64;
+        let now = (self.audio_clock)();
+        let block_us = match &mut self.audio {
+            None => 0,
+            Some(a) => {
+                let wall = now.saturating_duration_since(a.origin).as_micros() as u64;
+                if let Some(us) = recording_us {
+                    // the caller knows the time: take it, and keep the sample count in step
+                    if !a.started {
+                        a.started = true;
+                        a.base_us = us;
+                        a.frames = 0;
+                    } else if us > a.base_us + a.frames * 1_000_000 / rate {
+                        a.base_us = us;
+                        a.frames = 0;
+                    }
+                } else if !a.started {
+                    a.started = true;
+                    a.base_us = wall;
+                    a.frames = 0;
+                } else {
+                    let by_samples = a.base_us + a.frames * 1_000_000 / rate;
+                    if wall > by_samples + STALL_TOLERANCE_US {
+                        // the device stalled: the samples resume at the wall clock
+                        a.base_us = wall;
+                        a.frames = 0;
+                    }
+                }
+                let t = a.base_us + a.frames * 1_000_000 / rate;
+                a.frames += frames as u64;
+                t
+            }
         };
         self.clock_frames += frames as u64;
         if let Some(a) = &mut self.audio {
