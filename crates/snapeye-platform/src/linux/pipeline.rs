@@ -209,8 +209,12 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            let mut s =
-                format!("pipewiresrc fd={fd} path={node} do-timestamp=true ! queue ! videoconvert");
+            // A compositor only sends a frame when something changed, so a still desktop would
+            // record a single frame: repeat the last one at the frame rate.
+            let keepalive = (1000 / plan.fps.max(1)).max(1);
+            let mut s = format!(
+                "pipewiresrc fd={fd} path={node} do-timestamp=true keepalive-time={keepalive} ! queue ! videoconvert"
+            );
             if let Some(c) = crop {
                 s += &format!(
                     " ! videocrop left={} top={} right={} bottom={}",
@@ -421,7 +425,7 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true"));
+        assert!(s.starts_with("pipewiresrc fd=7 path=42 do-timestamp=true keepalive-time="));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
     }
 
