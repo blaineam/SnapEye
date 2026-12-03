@@ -20,7 +20,6 @@ finish-args:
   - --filesystem=xdg-pictures
   - --filesystem=xdg-videos
   - --talk-name=org.kde.StatusNotifierWatcher   # the tray icon
-  - --own-name=org.kde.StatusNotifierItem-*-*
   # Screenshots, screen casts and global shortcuts go through the desktop portal, which needs no
   # permission here.
 

@@ -32,10 +32,24 @@ source scripts/ci/linux-sound.sh
 first_existing() { for p in "$@"; do [ -x "$p" ] && { echo "$p"; return; }; done; return 1; }
 portal_bin=$(first_existing /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal)
 wlr_bin=$(first_existing /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr)
+# Services the session bus starts on demand inherit the bus daemon's environment, which has no
+# Wayland socket yet: hand it ours before anything is activated.
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_SESSION_TYPE HOME XDG_CONFIG_HOME \
+  || echo "::warning::dbus-update-activation-environment failed"
+# sway must be serving its output before the wlr backend looks for it.
+for _ in $(seq 1 25); do swaymsg -t get_outputs 2> /dev/null | grep -q HEADLESS-1 && break; sleep 0.2; done
+swaymsg -t get_outputs | grep -E "name|current_mode" | head -4 || { cat "$out/sway.log"; exit 1; }
+# The wlr backend runs in the foreground of this script's background, logging to a file; wait until it
+# owns its bus name, and only then start the frontend (which would otherwise activate its own copy).
 "$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
-sleep 1
+wlr_pid=$!
+for _ in $(seq 1 50); do
+  busctl --user list 2> /dev/null | grep -q "org.freedesktop.impl.portal.desktop.wlr" && break
+  kill -0 "$wlr_pid" 2> /dev/null || { echo "xdg-desktop-portal-wlr exited"; cat "$out/portal-wlr.log"; exit 1; }
+  sleep 0.2
+done
 "$portal_bin" -r > "$out/portal.log" 2>&1 &
-sleep 3
+sleep 2
 
 # The portal needs a while to start its backends: ask until it answers (at most 40 s).
 for _ in $(seq 1 20); do
