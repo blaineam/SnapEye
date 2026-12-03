@@ -1,0 +1,25 @@
+[package]
+name = "studio-vst3"
+description = "SnapEye Studio: a VST3 plugin host that runs plugins in a separate process, so a crashing plugin cannot take down the stream"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+vst3 = "0.3.0"
+libloading = "0.9"
+memmap2 = "0.9"
+thiserror.workspace = true
+studio-audio = { path = "../studio-audio" }
+
+[dev-dependencies]
+studio-audio-rt = { path = "../studio-audio-rt" }
+
+[[bin]]
+name = "studio-vst3-worker"
+path = "src/bin/worker.rs"
+
+[lints]
+workspace = true

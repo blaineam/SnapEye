@@ -1,0 +1,17 @@
+[package]
+name = "studio-vst3-testplugin"
+description = "A minimal VST3 plugin for testing SnapEye Studio's plugin host: a known gain, a tone, and one that crashes on demand. Never shipped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vst3 = "0.3.0"
+
+[lints]
+workspace = true
