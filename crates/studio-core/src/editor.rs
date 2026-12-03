@@ -627,7 +627,7 @@ impl Surface for EditSession {
                 let v: AddCut = arg(a)?;
                 self.add_cut(v.at, &v.scene, v.transition).map_err(refuse)
             }
-            "edit:set_shot" => {
+            "edit:set_shot" | "edit:swap_scene" => {
                 let v: SetShot = arg(a)?;
                 self.set_shot(v.index, &v.scene).map_err(refuse)
             }

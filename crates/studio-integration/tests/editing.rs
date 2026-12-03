@@ -127,6 +127,16 @@ fn the_editor_surface_edits_a_real_recording_and_the_exports_follow() {
     assert_eq!(s.list().events.len(), n);
     exports_are_sound(&s);
 
+    assert_eq!(
+        press(&mut s, "edit:swap_scene", json!({"index":1,"scene":"cam2"}))["ok"],
+        true
+    );
+    assert_eq!(s.list().events[1].scene, "cam2");
+    assert_eq!(press(&mut s, "edit:undo", json!(null))["ok"], true);
+    assert_eq!(s.list().events[1].scene, "standby");
+    assert_eq!(press(&mut s, "edit:redo", json!(null))["ok"], true);
+    exports_are_sound(&s);
+
     // add a cut, then a title, move it, delete it
     assert_eq!(
         press(&mut s, "edit:add_cut", json!({"at":secs(5),"scene":"cam2"}))["ok"],
@@ -311,7 +321,7 @@ fn the_documented_edit_ids_are_the_editors() {
             "{id} is documented but not understood"
         );
     }
-    assert!(ids.len() >= 12);
+    assert!(ids.len() >= 13);
     for c in s.state().controls {
         assert!(
             ids.contains(&c.id.as_str()),

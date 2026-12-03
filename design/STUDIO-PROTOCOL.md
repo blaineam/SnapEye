@@ -298,6 +298,7 @@ edit:trim_out
 edit:delete_cut
 edit:add_cut
 edit:set_shot
+edit:swap_scene
 edit:set_transition
 edit:add_title
 edit:move_title
@@ -312,6 +313,7 @@ edit:delete_title
 | `edit:delete_cut` | `{"index": n}` the shot before runs on; deleting cut 0 starts the next shot at the program start; the last cut cannot go |
 | `edit:add_cut` | `{"at": us, "scene": id, "transition": {...}?}` cut to a scene inside an existing shot |
 | `edit:set_shot` | `{"index": n, "scene": id}` shows another scene in shot n (same scene as a neighbour merges the shots) |
+| `edit:swap_scene` | the same press as `edit:set_shot`, under the name the editor UI uses |
 | `edit:set_transition` | `{"index": n, "transition": {...}}` |
 | `edit:add_title` | `{"template": id, "values": {...}, "start": us, "end": us}` a span of one title; the same title may not overlap itself |
 | `edit:move_title` | `{"index": n, "start": us, "end": us?}` keeps the length when `end` is left out |
