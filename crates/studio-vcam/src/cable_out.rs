@@ -39,11 +39,11 @@ mod windows_names {
     use windows::Win32::Media::Audio::{
         eRender, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED,
         STGM_READ,
     };
-    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 
     pub fn list() -> Vec<String> {
         // COM objects here must live and die on one thread with COM initialised, whatever thread
