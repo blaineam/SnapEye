@@ -9,7 +9,10 @@ public struct VideoFileOptions {
     /// 0, 1 (mixed) or 2 (system + microphone on separate tracks).
     public var audioTracks: Int
     public var bitrate: Int?
-    public init(width: Int, height: Int, fps: Int = 60, hevc: Bool = true, audioTracks: Int = 1, bitrate: Int? = nil) {
+    /// Live capture drops a frame when the encoder is behind; offline use (tests, transcodes) waits instead.
+    public var realTime = true
+    public init(width: Int, height: Int, fps: Int = 60, hevc: Bool = true, audioTracks: Int = 1, bitrate: Int? = nil, realTime: Bool = true) {
+        self.realTime = realTime
         self.width = width; self.height = height; self.fps = fps; self.hevc = hevc; self.audioTracks = audioTracks; self.bitrate = bitrate
     }
 }
@@ -24,9 +27,12 @@ public final class VideoFileWriter {
     private let audio: [AVAssetWriterInput]
     private var origin: CMTime?
     private let lock = NSLock()
+    private let realTime: Bool
+    public private(set) var droppedVideoFrames = 0
 
     public init(url: URL, options o: VideoFileOptions) throws {
         try? FileManager.default.removeItem(at: url)
+        realTime = o.realTime
         writer = try AVAssetWriter(outputURL: url, fileType: url.pathExtension.lowercased() == "mov" ? .mov : .mp4)
         var vs: [String: Any] = [
             AVVideoCodecKey: o.hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
@@ -56,14 +62,17 @@ public final class VideoFileWriter {
     public func appendVideo(_ pixels: CVPixelBuffer, at pts: CMTime) {
         lock.lock(); defer { lock.unlock() }
         if origin == nil { origin = pts; writer.startSession(atSourceTime: .zero) }
-        guard video.isReadyForMoreMediaData, let o = origin else { return }
+        if !realTime { waitReady(video, seconds: 5) }
+        guard video.isReadyForMoreMediaData, let o = origin else { droppedVideoFrames += 1; return }
         _ = adaptor.append(pixels, withPresentationTime: CMTimeSubtract(pts, o))
     }
 
     /// Audio before the first video frame is dropped (it would sit before t = 0).
     public func appendAudio(track: Int, _ sample: CMSampleBuffer) {
         lock.lock(); defer { lock.unlock() }
-        guard let o = origin, track < audio.count, audio[track].isReadyForMoreMediaData else { return }
+        guard let o = origin, track < audio.count else { return }
+        if !realTime { waitReady(audio[track], seconds: 0.2) }
+        guard audio[track].isReadyForMoreMediaData else { return }
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
         guard pts >= o else { return }
         var timing = CMSampleTimingInfo(duration: CMSampleBufferGetDuration(sample),
@@ -72,6 +81,12 @@ public final class VideoFileWriter {
         CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: sample, sampleTimingEntryCount: 1,
                                               sampleTimingArray: &timing, sampleBufferOut: &shifted)
         if let s = shifted { _ = audio[track].append(s) }
+    }
+
+    /// Bounded wait, so offline use can never deadlock on interleaving.
+    private func waitReady(_ i: AVAssetWriterInput, seconds: Double) {
+        let end = Date().addingTimeInterval(seconds)
+        while !i.isReadyForMoreMediaData && Date() < end { Thread.sleep(forTimeInterval: 0.001) }
     }
 
     private func closeInputs(_ end: CMTime?) {

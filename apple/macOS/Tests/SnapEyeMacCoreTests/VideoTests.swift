@@ -8,7 +8,7 @@ final class VideoTests: XCTestCase {
 
     func record(hevc: Bool, audioTracks: Int, audioDelay: Double, seconds: Double = 2, fps: Int = 30) async throws -> MediaProbe {
         let url = tmp("t.mp4"); defer { try? FileManager.default.removeItem(at: url) }
-        let w = try VideoFileWriter(url: url, options: .init(width: 320, height: 180, fps: fps, hevc: hevc, audioTracks: audioTracks))
+        let w = try VideoFileWriter(url: url, options: .init(width: 320, height: 180, fps: fps, hevc: hevc, audioTracks: audioTracks, realTime: false))
         let frames = Int(seconds * Double(fps))
         let t0 = CMTime(seconds: 100, preferredTimescale: 600)
         let pb = MediaSynth.pixelBuffer(width: 320, height: 180, shade: 40)
@@ -27,6 +27,7 @@ final class VideoTests: XCTestCase {
             try await Task.sleep(nanoseconds: 2_000_000)
         }
         try await w.finish()
+        XCTAssertEqual(w.droppedVideoFrames, 0)
         return try await MediaProbe.read(url)
     }
 
