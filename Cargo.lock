@@ -5813,9 +5813,20 @@ dependencies = [
  "font8x8",
  "libc",
  "memmap2",
+ "snapeye-core",
+ "snapeye-platform",
  "tempfile",
  "thiserror 2.0.21",
  "windows 0.101.0",
+]
+
+[[package]]
+name = "studio-vcam-mf"
+version = "0.1.0"
+dependencies = [
+ "studio-vcam",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]

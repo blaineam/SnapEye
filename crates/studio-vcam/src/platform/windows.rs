@@ -236,3 +236,38 @@ impl Drop for VirtualCamera {
 pub fn source_guid() -> GUID {
     GUID::from_u128(super::windows_layout::SOURCE_CLSID_U128)
 }
+
+/// Create the ring's folder and let the Frame Server (LOCAL SERVICE) and ordinary users read it.
+/// The ring only carries pictures SnapEye is already sending to a camera.
+pub fn prepare_ring_dir(ring_file: &Path) -> std::io::Result<()> {
+    let dir = ring_file
+        .parent()
+        .ok_or_else(|| std::io::Error::other("ring path has no folder"))?;
+    std::fs::create_dir_all(dir)?;
+    let st = std::process::Command::new("icacls")
+        .arg(dir)
+        .args([
+            "/grant",
+            "*S-1-5-19:(OI)(CI)R",
+            "*S-1-5-32-545:(OI)(CI)R",
+            "/T",
+            "/Q",
+        ])
+        .status()?;
+    if st.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!("icacls failed: {st}")))
+    }
+}
+
+/// Remove the ring and its folders, leaving nothing behind.
+pub fn remove_ring_dir(ring_file: &Path) {
+    let _ = std::fs::remove_file(ring_file);
+    if let Some(vcam) = ring_file.parent() {
+        let _ = std::fs::remove_dir(vcam);
+        if let Some(snapeye) = vcam.parent() {
+            let _ = std::fs::remove_dir(snapeye); // only if empty: other SnapEye data stays
+        }
+    }
+}

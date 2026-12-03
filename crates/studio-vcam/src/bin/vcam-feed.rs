@@ -5,6 +5,8 @@
 //!   vcam-feed --ring FILE   create the shared ring file (Windows/macOS camera sources read it)
 //!   vcam-feed --v4l2 DEV    feed a v4l2loopback device (Linux)
 //!   vcam-feed --pipewire    feed a PipeWire video node (Linux)
+//!   vcam-feed --windows-dll DLL   register the camera DLL, create the Media Foundation virtual
+//!                                 camera and feed it (Windows 11 22H2+)
 //! Options: --seconds N (default 10), --width W --height H --fps F, --silent (no pictures: no-signal
 //! card), --silent-after S (pictures for S seconds, then none).
 
@@ -36,9 +38,23 @@ fn main() {
     let silent = args.iter().any(|a| a == "--silent");
     let silent_after = arg(&args, "--silent-after").and_then(|v| v.parse::<f64>().ok());
 
-    let ring = if let Some(p) = arg(&args, "--ring") {
-        Ring::create_file(&PathBuf::from(p), DEFAULT_SLOTS, VcamFormat::MAX, fmt)
-            .expect("create ring file")
+    #[cfg(windows)]
+    let win_dll = arg(&args, "--windows-dll");
+    #[cfg(windows)]
+    let ring_override = win_dll.as_ref().map(|_| {
+        let pd = std::env::var_os("ProgramData")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        studio_vcam::platform::windows_layout::ring_path(&pd, "camera")
+    });
+    #[cfg(not(windows))]
+    let ring_override: Option<PathBuf> = None;
+    let ring = if let Some(p) = ring_override.or_else(|| arg(&args, "--ring").map(PathBuf::from)) {
+        #[cfg(windows)]
+        if win_dll.is_some() {
+            studio_vcam::platform::windows::prepare_ring_dir(&p).expect("prepare the ring folder");
+        }
+        Ring::create_file(&p, DEFAULT_SLOTS, VcamFormat::MAX, fmt).expect("create ring file")
     } else {
         Ring::in_memory(DEFAULT_SLOTS, VcamFormat::MAX, fmt)
     };
@@ -72,6 +88,29 @@ fn main() {
         }
     };
 
+    #[cfg(windows)]
+    let _win = win_dll.as_ref().map(|dll| {
+        use studio_vcam::platform::windows::{register_source, Scope, VirtualCamera};
+        let scope = if args.iter().any(|a| a == "--machine") {
+            Scope::Machine
+        } else {
+            Scope::CurrentUser
+        };
+        register_source(std::path::Path::new(dll), scope).expect("register the camera DLL");
+        println!("registered {dll} ({scope:?})");
+        match VirtualCamera::start("SnapEye Camera") {
+            Ok(c) => {
+                println!("virtual camera started");
+                c
+            }
+            Err(e) => {
+                eprintln!("virtual camera could not start: {e}");
+                let _ = studio_vcam::platform::windows::unregister_source(scope);
+                std::process::exit(3);
+            }
+        }
+    });
+
     println!(
         "feeding {}x{}@{} for {seconds}s",
         fmt.width, fmt.height, fmt.fps
@@ -91,5 +130,26 @@ fn main() {
         std::thread::sleep(Duration::from_micros(fmt.interval_us()));
     }
     session.stop();
+    #[cfg(windows)]
+    if let Some(cam) = _win {
+        drop(cam);
+        let scope = if args.iter().any(|a| a == "--machine") {
+            studio_vcam::platform::windows::Scope::Machine
+        } else {
+            studio_vcam::platform::windows::Scope::CurrentUser
+        };
+        studio_vcam::platform::windows::unregister_source(scope).expect("unregister");
+        if let Some(p) = ring_path_for_cleanup() {
+            studio_vcam::platform::windows::remove_ring_dir(&p);
+        }
+    }
     println!("done, {n} pictures");
+}
+
+#[cfg(windows)]
+fn ring_path_for_cleanup() -> Option<PathBuf> {
+    let pd = std::env::var_os("ProgramData").map(PathBuf::from)?;
+    Some(studio_vcam::platform::windows_layout::ring_path(
+        &pd, "camera",
+    ))
 }
