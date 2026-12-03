@@ -87,7 +87,7 @@ jobs:
     name: gate (the full wave on the release commit)
     needs: plan
     if: needs.plan.outputs.live == 'true'
-    uses: ./.github/workflows/wave.yml
+    uses: ./.github/workflows/wave-jobs.yml
 
   # ---- build and sign (every one is a reusable workflow, usable alone from the Actions tab) -------------------
   windows:
