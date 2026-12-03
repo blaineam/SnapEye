@@ -633,17 +633,13 @@ fn bgra_target_texture(device: &ID3D11Device, w: u32, h: u32) -> Result<ID3D11Te
 
 /// What a recording needs to know before it starts.
 pub struct Probe {
-    pub source: (u32, u32),
     pub crop: Rect,
 }
 
 pub fn probe(eye: Eye) -> Result<Probe> {
     let (device, _ctx) = create_device()?;
     let feed = Feed::open(&device, eye)?;
-    Ok(Probe {
-        source: feed.source,
-        crop: feed.crop,
-    })
+    Ok(Probe { crop: feed.crop })
 }
 
 fn is_black(data: &[u8]) -> bool {
