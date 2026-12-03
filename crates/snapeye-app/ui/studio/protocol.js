@@ -29,6 +29,7 @@ export function toSnapshot(sv, ctx = {}) {
     backup: { on: false, bytes: 0, path: "" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
     edit: { duration: 1000, events: [], rendered: false, version: 1, exported: null },
+    captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 0, model: { present: false, name: "" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: ctx.log ?? [], wizard: { done: true, picked: [], layout: "single" },
     notices: sv.status && /standby|cancel|resuming/i.test(sv.status) ? [{ id: ctx.noticeId ?? 1, text: sv.status, at: now }] : [],
     status: sv.status,

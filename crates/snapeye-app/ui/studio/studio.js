@@ -13,7 +13,7 @@ document.body.classList.toggle("remote", remote);
 
 const TABS = [
   ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["director", "Auto-director", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
 ];
 const tabs = TABS.filter(([, , r]) => !remote || r);
 let tab = params.get("tab") || (remote ? "switcher" : "switcher");
@@ -24,7 +24,7 @@ const $ = (s) => document.querySelector(s);
 
 const volatile = (s) => {
   const c = JSON.parse(JSON.stringify(s));
-  delete c.clock; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
+  delete c.clock; delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
   delete c.director.speaking; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
@@ -52,6 +52,7 @@ function renderChrome(s) {
     rec ? `<span class="pill onair" data-testid="recording"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
     s.standby.active ? `<span class="pill info" data-testid="standby-pill"><i></i>Standby</span>` : "",
     s.director.on ? `<span class="pill info" data-testid="auto-pill"><i></i>Auto</span>` : "",
+    s.captions.enabled ? `<span class="pill info" data-testid="cc-pill"><i></i>CC${s.captions.hidden ? " hidden" : ""}</span>` : "",
     s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
   ].join("");
   $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" data-act="record" aria-pressed="${rec}">${rec ? "Stop recording" : "Record"}</button>` +
@@ -95,7 +96,7 @@ document.addEventListener("click", (e) => {
   const act = a.dataset.act;
   if (act === "tab") return tabTo(arg);
   if (ctx.local?.[act]) return ctx.local[act](a, e);
-  send(act, arg === undefined ? undefined : (/^-?\d+(\.\d+)?$/.test(arg) ? +arg : arg));
+  send(act, arg === undefined ? undefined : arg === "true" ? true : arg === "false" ? false : (/^-?\d+(\.\d+)?$/.test(arg) ? +arg : arg));
 });
 document.addEventListener("keydown", (e) => {
   if (e.target.closest?.("[role=tablist]") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {

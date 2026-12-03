@@ -68,12 +68,12 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open();
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Auto-director,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
+  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
   check(await page.locator("#tabs[role=tablist]").count() === 1 && (await page.getByRole("tab", { selected: true }).textContent()) === "Switcher", "the switcher opens first and tabs are announced as a tab list", "no tablist or wrong first tab");
   await page.keyboard.press("Alt+3");
   check((await page.getByRole("tab", { selected: true }).textContent()) === "Scenes", "Alt+number switches sections", "Alt+3 did nothing");
   await tab(page, "Switcher");
-  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Auto-director", "Edit", "Record & stream"]) {
+  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Auto-director", "Captions", "Edit", "Record & stream"]) {
     await tab(page, t);
     const unnamed = await page.evaluate(() => [...document.querySelectorAll("button, input, select")].filter((e) => !(e.getAttribute("aria-label") || e.labels?.[0]?.textContent?.trim() || e.textContent.trim() || e.placeholder)).length);
     check(unnamed === 0, `${t}: every control has an accessible name`, `${t}: ${unnamed} controls have no name`);
@@ -281,6 +281,40 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- live captions
+{
+  const page = await open();
+  await tab(page, "Captions");
+  await tid(page, "captions-toggle").click();
+  check((await state(page)).captions.enabled && await page.getByTestId("cc-pill").count() === 1, "captions can be turned on and the top bar shows CC", "captions did not turn on");
+  await advance(page, 3000);
+  const hear = await tid(page, "hearing").textContent();
+  check(hear.length > 0 && hear.split(" ").length < 6 && await tid(page, "hearing").evaluate((e) => e.classList.contains("prov")), `a provisional line is shown in italics while it is being heard ("${hear}")`, `hearing: ${hear}`);
+  check((await tid(page, "onair-text").textContent()).includes("nothing on screen"), "the program shows nothing yet: captions follow the program delay", "caption aired before the delay");
+  await advance(page, 4000);
+  const air = await tid(page, "caption-on-air").textContent();
+  check(air.startsWith("Good"), `after the delay the caption is burned into the program ("${air}")`, `on air: ${air}`);
+  await advance(page, 4600);
+  check((await tid(page, "caption-on-air").textContent()) === "Good morning everyone and welcome", "the provisional words are replaced by the final line", await tid(page, "caption-on-air").textContent());
+  check((await state(page)).captions.cues.length >= 1 && await page.locator("[data-fix]").count() >= 1, "finished captions are listed", "no caption list");
+  await page.locator('[data-fix="l1"]').fill("Good morning everyone, and welcome"); await page.locator('[data-fix="l1"]').press("Tab");
+  check((await state(page)).captions.fixes.l1 === "Good morning everyone, and welcome" && await page.getByText("corrected").count() >= 1, "a wrong caption can be corrected", "no correction");
+  await tid(page, "captions-hide").click();
+  check(await page.getByTestId("caption-on-air").count() === 0 && (await tid(page, "cc-pill").textContent()).includes("hidden"), "Hide captions now takes them off the picture at once", "captions stayed");
+  await tid(page, "captions-hide").click();
+  await page.getByRole("radio", { name: "top" }).click(); await page.getByRole("radio", { name: "large" }).click();
+  check(await page.locator(".caption.top.large").count() === 1, "position and size change the look", "style not applied");
+  await tab(page, "Switcher"); await advance(page, 2000);
+  check(await page.locator(".mon.pgm .caption").count() === 1, "the switcher's program monitor shows the caption too", "no caption on the switcher");
+  await tab(page, "Captions");
+  await page.getByRole("button", { name: "Remove" }).click();
+  check(!(await state(page)).captions.enabled && (await tid(page, "model-state").textContent()).includes("No speech model"), "without a speech model captions are off and the page says why", "model state");
+  await tid(page, "captions-toggle").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("speech model"), "turning them on without a model explains what to do", "no explanation");
+  await page.screenshot({ path: join(shots, "captions-light.png") });
+  await page.context().close();
+}
+
 // ---- recording, edit list, editor, export
 {
   const page = await open();
@@ -365,7 +399,7 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Switcher,Rundown,Mixer,Auto-director,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
+  check(names.join() === "Switcher,Rundown,Mixer,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}`);
   const big = await tid(page, "take").boundingBox();

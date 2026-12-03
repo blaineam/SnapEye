@@ -228,6 +228,30 @@ views.director = {
   },
 };
 
+/* --------------------------------------------------------------- captions */
+views.captions = {
+  render(s) {
+    const c = s.captions, off = !c.model.present;
+    return `<div class="grid cols2"><div class="card" data-testid="captions-card"><h2>Live captions <button class="btn small ${c.enabled ? "primary" : ""}" data-act="captions_on" data-arg="${!c.enabled}" aria-pressed="${c.enabled}" data-testid="captions-toggle">${c.enabled ? "On" : "Off"}</button></h2><div class="stack">
+      <p class="muted small" style="margin:0">Spoken words become captions on this computer. Nothing is sent anywhere to be recognised.</p>
+      <div class="banner ${off ? "warn" : ""}" style="margin:0" data-testid="model-state"><span class="grow">${off ? "<b>No speech model yet.</b> Download one (about 50 MB) and captions can be turned on." : `Speech model: <b>${esc(c.model.name)}</b>`}</span><button class="btn small" data-act="captions_model" data-arg="${off}">${off ? "Download a model" : "Remove"}</button></div>
+      <label class="row"><input type="checkbox" data-change="captions_burn" ${c.burn ? "checked" : ""}> Show captions on the program (burned in)</label>
+      <div class="row"><span class="muted small">Position</span><div class="seg" role="radiogroup" aria-label="Caption position">${["bottom", "top"].map((k) => `<button role="radio" aria-checked="${c.position === k}" data-act="caption_position" data-arg="${k}">${k}</button>`).join("")}</div>
+        <span class="muted small">Size</span><div class="seg" role="radiogroup" aria-label="Caption size">${["small", "medium", "large"].map((k) => `<button role="radio" aria-checked="${c.size === k}" data-act="caption_size" data-arg="${k}">${k}</button>`).join("")}</div></div>
+      <label class="f">Delay with the program (ms) <input type="number" min="0" max="30000" step="500" value="${c.delayMs}" data-change="captions_delay" aria-label="Caption delay in milliseconds"></label>
+      <label class="row"><input type="checkbox" data-change="captions_sidecar" ${c.sidecar ? "checked" : ""}> Save a caption file (.vtt and .srt) beside each recording</label>
+      <label class="row"><input type="checkbox" data-change="captions_stream" ${c.stream ? "checked" : ""}> Send caption data with the stream (CEA-608)</label>
+      <div class="row"><button class="btn" data-act="captions_hide" data-arg="${!c.hidden}" aria-pressed="${c.hidden}" data-testid="captions-hide">${c.hidden ? "Show captions again" : "Hide captions now"}</button><span class="muted small">Takes them off the picture at once; the sidecar file still keeps them.</span></div></div></div>
+    <div class="grid"><div class="mon-wrap"><div class="mon-head pgm"><span>Program with captions</span></div>${monitor(s, s.program, "pgm")}</div>
+      <div class="card"><h2>Hearing now</h2><div class="heard" data-cc="hearing" data-testid="hearing">${esc(c.hearing || "(listening…)")}</div><div class="muted small" style="margin-top:8px">On the program (after the ${c.delayMs / 1000} s delay)</div><div class="heard" data-cc="onair" data-testid="onair-text">${esc(c.onAir || "(nothing on screen)")}</div></div>
+      <div class="card" data-testid="cue-list"><h2>Captions so far <span class="muted small">${c.cues.length}</span></h2><div class="cuelist">${c.cues.map((q) => `<div class="cuerow"><span class="pill small"><i></i>${fmtTime(q.start)}</span><input type="text" value="${esc(q.text)}" data-fix="${q.id}" aria-label="Correct the caption at ${fmtTime(q.start)}">${q.fixed ? '<span class="pill ok small"><i></i>corrected</span>' : ""}</div>`).join("") || `<div class="empty">Captions appear here as people speak. Fix a mistake by editing the line; it is corrected in the file and in the re-render.</div>`}</div></div></div></div>`;
+  },
+  mount(main, s, ctx) {
+    wire(main, ctx);
+    main.querySelectorAll("[data-fix]").forEach((e) => e.addEventListener("change", () => ctx.send("caption_correct", { id: e.dataset.fix, text: e.value })));
+  },
+};
+
 /* ------------------------------------------------------------------- edit */
 views.edit = {
   render(s, ctx) {
@@ -307,5 +331,9 @@ export function patchLive(root, s) {
   q("[data-count=hold]").forEach((e) => (e.textContent = fmtSec(s.director.holdMs)));
   q("[data-rectime]").forEach((e) => (e.textContent = s.recording.on ? fmtTime(now - s.recording.startedAt) : e.textContent));
   q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
+  const cc = s.captions;
+  q("[data-testid=caption-on-air]").forEach((e) => (e.textContent = cc.onAir));
+  q("[data-cc=hearing]").forEach((e) => { e.textContent = cc.hearing || "(listening…)"; e.classList.toggle("prov", !cc.hearingFinal); });
+  q("[data-cc=onair]").forEach((e) => (e.textContent = cc.onAir || "(nothing on screen)"));
   root.querySelector('[data-testid="hold"]')?.toggleAttribute("hidden", !(s.director.holdMs > 0));
 }

@@ -31,7 +31,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   export FCPXML and EDL), record and stream panels with an on-air indicator and local-backup status.
   The same page is served to a paired phone at `/studio/`. The engine does not start until Studio
   is opened and stops when its window closes. Tested in Chromium against a fake engine
-  (`web-tests/studio`) and against the real engine on Windows (`windows-app.ps1`).
+  (`web-tests/studio`) and against the real engine on Windows (`windows-app.ps1`). A Captions
+  panel controls live captions (burn-in, position, size, delay, caption file, stream data, hide now,
+  correct a line).
 - Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
   window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a
   printed "bind this command" hint), video recording through GStreamer with system sound,

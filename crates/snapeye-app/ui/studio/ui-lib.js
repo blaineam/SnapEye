@@ -14,8 +14,10 @@ export function monitor(s, sceneId, kind, titles = true) {
   const sc = s.scenes.find((x) => x.id === sceneId);
   const layers = (sc?.layers ?? []).filter((l) => l.visible).map((l) => lyr(s, l)).join("");
   const t = titles && kind === "pgm" ? s.titlesOn.map((o) => lowerThird(s, o)).join("") : "";
+  const c = s.captions;
+  const cap = kind === "pgm" && c.enabled && c.burn && !c.hidden ? `<div class="caption ${c.position} ${c.size}" data-testid="caption-on-air">${esc(c.onAir)}</div>` : "";
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
-  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${layers}${t}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
+  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${layers}${t}${cap}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
 }
 export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {

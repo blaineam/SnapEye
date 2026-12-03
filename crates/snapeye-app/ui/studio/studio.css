@@ -156,3 +156,9 @@ dialog table { border-collapse: collapse; width: 100%; } dialog td { padding: 4p
 @media (max-width: 900px) { .tabs { order: 9; flex: 1 1 100%; } .rec-controls { margin-left: auto; } .top { position: static; } .notices { top: 0; } }
 body { grid-template-columns: minmax(0, 1fr); } .tabs { max-width: 100%; }
 .grid.cols2 { align-items: start; }
+
+/* captions */
+.caption { position: absolute; left: 50%; transform: translateX(-50%); max-width: 86%; text-align: center; background: rgba(0, 0, 0, .78); color: #fff; font-weight: 650; line-height: 1.25; padding: .6cqw 1.6cqw; border-radius: .8cqw; font-size: 3.2cqw; }
+.caption.bottom { bottom: 5%; } .caption.top { top: 5%; } .caption.small { font-size: 2.4cqw; } .caption.large { font-size: 4.2cqw; }
+.heard { min-height: 3.2em; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px dashed var(--line); font-size: 17px; } .heard.prov { font-style: italic; color: var(--muted); }
+.cuelist { max-height: 260px; overflow: auto; display: grid; gap: 6px; } .cuerow { display: flex; gap: 8px; align-items: center; } .cuerow input { flex: 1; min-height: 34px; }

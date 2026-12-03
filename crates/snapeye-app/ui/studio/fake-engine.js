@@ -13,6 +13,8 @@ const SRC = [
 const MICS = ["cam1", "cam2", "cam3"];
 // Who speaks when in the pretend service (ms): [source, from, to]
 const TALK = [["cam1", 0, 6000], ["cam2", 6000, 9000], ["cam1", 9000, 12000], ["cam2", 12000, 14000], ["cam1", 14000, 24000], ["cam3", 24000, 27000], ["cam1", 27000, 29000], ["cam3", 29000, 31000], ["cam1", 31000, 40000]];
+// What the pretend speaker says, and when (ms): [id, from, to, text]
+const SPEECH = [["l1", 0, 5500, "Good morning everyone and welcome"], ["l2", 6000, 8500, "Thanks for joining us today"], ["l3", 9500, 11500, "Please open your Bibles"], ["l4", 14500, 22000, "Let us read together from the book of Psalms"], ["l5", 24500, 26500, "The choir will now lead us"], ["l6", 31500, 38000, "Thank you all for coming this morning"]];
 const rect = (x, y, w, h) => ({ x, y, w, h });
 const layer = (source, r, extra = {}) => ({ source, rect: r, opacity: 1, visible: true, luma: null, ...extra });
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
@@ -60,6 +62,7 @@ export function createFakeEngine(opts = {}) {
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
     edit: { duration: 40000, events: [], rendered: false, version: 1, exported: null },
+    captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
     notices: [],
@@ -105,6 +108,16 @@ export function createFakeEngine(opts = {}) {
     }
     return out;
   }
+  const textAt = (t) => {
+    for (const [id, a, b, text] of SPEECH) {
+      if (t < a || t >= b + 1500) continue;
+      const w = (s.captions.fixes[id] ?? text).split(" ");
+      if (t >= b) return { id, text: s.captions.fixes[id] ?? text, final: true };
+      return { id, text: w.slice(0, Math.max(1, Math.ceil((w.length * (t - a)) / (b - a)))).join(" "), final: false };
+    }
+    return null;
+  };
+  const cueList = () => SPEECH.filter(([, , b]) => b <= now).map(([id, a, b, text]) => ({ id, start: a, end: b, text: s.captions.fixes[id] ?? text, fixed: id in s.captions.fixes }));
   const lvl = (t, i) => -48 + 40 * Math.abs(Math.sin(t / 700 + i * 1.7)) * (speakingAt(t)[MICS[i]] ? 1 : 0.15);
 
   const api = {
@@ -123,6 +136,12 @@ export function createFakeEngine(opts = {}) {
         const k = sb.pending.kind; sb.pending = null; doStandby(k);
       }
       if (sb.undoUntil && now >= sb.undoUntil) sb.undoUntil = 0;
+      const c = s.captions;
+      if (c.enabled) {
+        const h = textAt(now), o = textAt(now - c.delayMs);
+        c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
+        c.cues = cueList();
+      } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
       if (s.recording.on) s.backup.bytes += ms * 400;
       if (s.recording.on && s.edit.duration < now - s.recording.startedAt) s.edit.duration = now - s.recording.startedAt;
       emit();
@@ -208,6 +227,19 @@ export function createFakeEngine(opts = {}) {
         case "edit_remove_cut": { if (arg <= 0) throw new Error("The first shot can't be removed"); s.edit.events.splice(arg, 1); s.edit.rendered = false; break; }
         case "edit_render": s.edit.rendered = true; note("Re-rendered from the original camera files"); break;
         case "edit_export": s.edit.exported = { format: arg, text: exportText(arg) }; break;
+        case "captions_on": {
+          if (arg && !s.captions.model.present) throw new Error("Download a speech model first: captions are made on this computer and need one");
+          s.captions.enabled = arg ?? !s.captions.enabled; if (s.captions.enabled) s.captions.hidden = false; break;
+        }
+        case "captions_burn": s.captions.burn = arg ?? !s.captions.burn; break;
+        case "captions_hide": s.captions.hidden = arg ?? !s.captions.hidden; break;
+        case "caption_position": if (!["bottom", "top"].includes(arg)) throw new Error("Captions go at the top or the bottom"); s.captions.position = arg; break;
+        case "caption_size": if (!["small", "medium", "large"].includes(arg)) throw new Error("Pick small, medium or large"); s.captions.size = arg; break;
+        case "captions_sidecar": s.captions.sidecar = arg ?? !s.captions.sidecar; break;
+        case "captions_stream": s.captions.stream = arg ?? !s.captions.stream; break;
+        case "captions_delay": s.captions.delayMs = clamp(arg, 0, 30000); break;
+        case "captions_model": s.captions.model.present = !!arg; if (!arg) s.captions.enabled = false; break;
+        case "caption_correct": { const l = SPEECH.find(([i]) => i === arg.id); if (!l) throw new Error("No such caption"); const x = String(arg.text).trim().slice(0, 120); if (!x) delete s.captions.fixes[arg.id]; else s.captions.fixes[arg.id] = x; if (s.captions.enabled) s.captions.cues = cueList(); break; }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;
