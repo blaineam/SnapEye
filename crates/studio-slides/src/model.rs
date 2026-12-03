@@ -392,6 +392,25 @@ pub struct Deck {
     /// Things the importer could not reproduce, shown to the user instead of hidden.
     #[serde(default)]
     pub warnings: Vec<String>,
+    /// What the import kept, approximated and dropped, by area (formatting fidelity report).
+    #[serde(default)]
+    pub report: Vec<ReportItem>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportStatus {
+    Preserved,
+    Approximated,
+    Dropped,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportItem {
+    pub status: ReportStatus,
+    /// "Fonts", "Shapes", "Animations"...
+    pub area: String,
+    pub detail: String,
 }
 fn aspect() -> f32 {
     16.0 / 9.0

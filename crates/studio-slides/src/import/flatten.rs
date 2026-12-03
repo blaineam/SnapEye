@@ -80,6 +80,11 @@ pub fn pdf_to_deck(bytes: &[u8], title: &str, width: u32) -> Result<Deck, Flatte
         slides,
         origin: "Imported as pictures (not editable)".into(),
         warnings: Vec::new(),
+        report: vec![ReportItem {
+            status: ReportStatus::Approximated,
+            area: "Layout".into(),
+            detail: "every page is a picture: exact look, but text cannot be edited, restyled or followed by the autopilot".into(),
+        }],
     })
 }
 

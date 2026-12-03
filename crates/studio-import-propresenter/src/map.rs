@@ -222,6 +222,7 @@ pub fn deck(p: &Presentation, rep: &mut ImportReport) -> ss::Deck {
         slides,
         origin: describe(p),
         warnings: Vec::new(),
+        report: Vec::new(),
     }
 }
 
@@ -261,6 +262,7 @@ pub fn arranged_deck(p: &Presentation, index: Option<usize>, rep: &mut ImportRep
         slides,
         origin: describe(p),
         warnings: Vec::new(),
+        report: Vec::new(),
     }
 }
 

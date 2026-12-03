@@ -460,3 +460,113 @@ fn trigger_to_screen_latency_is_measured_and_small() {
     assert!(median < 400.0, "median {median} ms");
     assert_eq!(mem.count(), 6);
 }
+
+#[test]
+fn the_stage_runs_ahead_of_the_audience_by_the_lead_time() {
+    let mut s = show3();
+    s.apply(&Action::Next); // audience and stage on "a"
+    s.apply(&Action::SetLead { ms: 3000 });
+    s.apply(&Action::AdvanceTo { index: 1 });
+    let snap = s.snapshot();
+    assert_eq!(
+        snap.current.as_ref().unwrap().id,
+        "a",
+        "the audience has not moved yet"
+    );
+    assert_eq!(
+        snap.stage_current.as_ref().unwrap().id,
+        "b",
+        "the stage is already on the next slide"
+    );
+    assert_eq!(snap.stage_next.as_ref().unwrap().id, "c");
+    assert_eq!(snap.audience_in_ms, Some(3000));
+    let seq = snap.seq;
+    s.tick(1000);
+    assert_eq!(s.snapshot().audience_in_ms, Some(2000));
+    assert_ne!(
+        s.snapshot().seq,
+        seq,
+        "the stage redraws as the seconds count down"
+    );
+    s.tick(1999);
+    assert_eq!(s.snapshot().current.unwrap().id, "a", "not yet");
+    let ev = s.tick(1);
+    assert!(!ev.is_empty());
+    let snap = s.snapshot();
+    assert_eq!(
+        snap.current.unwrap().id,
+        "b",
+        "the audience caught up after the lead"
+    );
+    assert_eq!(snap.audience_in_ms, None);
+    // a second advance while one is waiting replaces it
+    s.apply(&Action::AdvanceTo { index: 2 });
+    s.tick(1000);
+    s.apply(&Action::AdvanceTo { index: 0 });
+    assert_eq!(s.snapshot().stage_current.unwrap().id, "a");
+    s.tick(3000);
+    assert_eq!(s.snapshot().current.unwrap().id, "a");
+    // a manual Next goes to the audience at once and takes the stage with it
+    s.apply(&Action::Next);
+    let snap = s.snapshot();
+    assert_eq!(
+        (
+            snap.current.unwrap().id.as_str(),
+            snap.stage_current.unwrap().id.as_str()
+        ),
+        ("b", "b")
+    );
+    // lead 0: together
+    s.apply(&Action::SetLead { ms: 0 });
+    s.apply(&Action::AdvanceTo { index: 2 });
+    assert_eq!(s.snapshot().current.unwrap().id, "c");
+    // json for the autopilot
+    let a: Action = serde_json::from_str(r#"{"type":"advance_to","index":1}"#).unwrap();
+    assert_eq!(a, Action::AdvanceTo { index: 1 });
+}
+
+#[test]
+fn stage_layouts_per_role_render_distinctly() {
+    let mut show = Show::from_slides(vec![
+        word_slide("a", "ALPHA", "play softly"),
+        word_slide("b", "BRAVO", ""),
+        word_slide("c", "CHARLIE", ""),
+        word_slide("d", "DELTA", ""),
+    ]);
+    show.apply(&Action::Next);
+    show.apply(&Action::SetLead { ms: 5000 });
+    show.apply(&Action::AdvanceTo { index: 1 });
+    let snap = show.snapshot();
+    let mut seen = Vec::new();
+    for (name, role) in [
+        ("worship", StageRole::WorshipLeader),
+        ("preacher", StageRole::Preacher),
+        ("band", StageRole::Band),
+        ("tech", StageRole::Tech),
+    ] {
+        let f = render_feed(
+            &Feed::Stage(StageLayout::for_role(role)),
+            &snap,
+            960,
+            540,
+            3_600_000,
+        );
+        assert_golden(&format!("stage_{name}"), &f);
+        seen.push(f);
+    }
+    for i in 0..4 {
+        for j in i + 1..4 {
+            assert_ne!(seen[i], seen[j], "roles {i} and {j} look different");
+        }
+    }
+    // the stage shows the slide the audience gets next, in the green "screens in" state
+    let layout = StageLayout::for_role(StageRole::Tech);
+    let r = layout.current.unwrap();
+    let f = &seen[3];
+    let (x, y) = ((r.x * 960.0) as u32, (r.y * 540.0) as u32);
+    assert_eq!(
+        f.px(x, y),
+        [120, 220, 140, 255],
+        "border marks a slide the audience has not seen yet"
+    );
+}

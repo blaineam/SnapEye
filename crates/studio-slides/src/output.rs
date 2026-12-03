@@ -18,6 +18,9 @@ use crate::show::{format_clock, Snapshot};
 pub struct StageLayout {
     pub current: Option<Rect>,
     pub next: Option<Rect>,
+    /// The slide after the next (optional).
+    #[serde(default)]
+    pub after: Option<Rect>,
     pub notes: Option<Rect>,
     pub timer: Option<Rect>,
     pub clock: Option<Rect>,
@@ -30,11 +33,65 @@ impl Default for StageLayout {
         StageLayout {
             current: Some(Rect::new(0.02, 0.1, 0.56, 0.5)),
             next: Some(Rect::new(0.62, 0.1, 0.36, 0.3)),
+            after: None,
             notes: Some(Rect::new(0.02, 0.66, 0.96, 0.22)),
             timer: Some(Rect::new(0.62, 0.44, 0.36, 0.16)),
             clock: Some(Rect::new(0.62, 0.01, 0.36, 0.08)),
             message: Some(Rect::new(0.02, 0.9, 0.96, 0.09)),
             background: Color::rgb(8, 8, 12),
+        }
+    }
+}
+
+/// Who a stage layout is for: each role wants different things in front of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StageRole {
+    WorshipLeader,
+    Preacher,
+    Band,
+    Tech,
+}
+
+impl StageLayout {
+    /// Starting points the user can then edit rect by rect.
+    pub fn for_role(role: StageRole) -> StageLayout {
+        let base = StageLayout::default();
+        match role {
+            // lyrics: big now and next, then the one after; no notes
+            StageRole::WorshipLeader => StageLayout {
+                current: Some(Rect::new(0.02, 0.1, 0.5, 0.4)),
+                next: Some(Rect::new(0.55, 0.1, 0.43, 0.36)),
+                after: Some(Rect::new(0.55, 0.52, 0.43, 0.3)),
+                notes: None,
+                timer: Some(Rect::new(0.02, 0.56, 0.5, 0.14)),
+                ..base
+            },
+            // speaker: notes large, clock and countdown prominent
+            StageRole::Preacher => StageLayout {
+                current: Some(Rect::new(0.02, 0.1, 0.34, 0.28)),
+                next: Some(Rect::new(0.02, 0.43, 0.34, 0.2)),
+                notes: Some(Rect::new(0.4, 0.1, 0.58, 0.55)),
+                timer: Some(Rect::new(0.4, 0.68, 0.58, 0.18)),
+                ..base
+            },
+            // band: just the part names and what is next
+            StageRole::Band => StageLayout {
+                current: Some(Rect::new(0.02, 0.1, 0.4, 0.36)),
+                next: Some(Rect::new(0.46, 0.1, 0.24, 0.2)),
+                after: Some(Rect::new(0.73, 0.1, 0.24, 0.2)),
+                notes: Some(Rect::new(0.02, 0.5, 0.96, 0.3)),
+                timer: None,
+                message: Some(Rect::new(0.02, 0.88, 0.96, 0.1)),
+                ..base
+            },
+            // tech: everything, small
+            StageRole::Tech => StageLayout {
+                current: Some(Rect::new(0.02, 0.1, 0.3, 0.3)),
+                next: Some(Rect::new(0.35, 0.1, 0.3, 0.3)),
+                after: Some(Rect::new(0.68, 0.1, 0.3, 0.3)),
+                ..base
+            },
         }
     }
 }
@@ -137,7 +194,9 @@ fn text_slide(bg: Color, boxes: Vec<TextBox>) -> Slide {
     s
 }
 
-/// The stage/confidence display. `clock_ms_of_day` is supplied by the caller.
+/// The stage/confidence display: the slide the stage is on with its position marked, the next
+/// slide (and the one after, if the layout has room) before the audience sees them, notes, clock,
+/// countdown and messages. `clock_ms_of_day` is supplied by the caller.
 pub fn render_stage(
     s: &Snapshot,
     layout: &StageLayout,
@@ -162,18 +221,28 @@ pub fn render_stage(
         tb
     };
     let dim = Color::rgb(150, 160, 175);
+    let on_stage = s.stage_current.is_some();
+    let pos = s.stage_index.map(|i| i + 1).unwrap_or(0);
     if let Some(r) = layout.current {
+        let part = if s.stage_label.is_empty() {
+            String::new()
+        } else {
+            format!("  {}", s.stage_label)
+        };
+        let ahead = match s.audience_in_ms {
+            Some(ms) => format!("   screens in {}", format_clock(ms)),
+            None => String::new(),
+        };
         boxes.push(label(
             Rect::new(r.x, r.y - 0.045, r.w, 0.04),
-            format!(
-                "NOW  {}  ({}/{})",
-                s.item,
-                if s.current.is_some() { s.index + 1 } else { 0 },
-                s.total
-            ),
+            format!("NOW {pos}/{}{part}{ahead}", s.total),
             0.03,
             false,
-            dim,
+            if s.audience_in_ms.is_some() {
+                Color::rgb(120, 220, 140)
+            } else {
+                dim
+            },
             HAlign::Left,
         ));
     }
@@ -187,15 +256,19 @@ pub fn render_stage(
             HAlign::Left,
         ));
     }
+    if let Some(r) = layout.after {
+        boxes.push(label(
+            Rect::new(r.x, r.y - 0.045, r.w, 0.04),
+            "AFTER".into(),
+            0.03,
+            false,
+            dim,
+            HAlign::Left,
+        ));
+    }
     if let Some(r) = layout.notes {
-        let text = if s.notes.is_empty() {
-            String::new()
-        } else {
-            s.notes.clone()
-        };
-        let mut tb = label(r, text, 0.06, false, Color::WHITE, HAlign::Left);
-        tb.autofit = AutoFit::Shrink;
-        boxes.push(tb);
+        let text = s.stage_notes.clone();
+        boxes.push(label(r, text, 0.06, false, Color::WHITE, HAlign::Left));
     }
     if let Some(r) = layout.timer {
         if let Some((l, ms)) = &s.countdown {
@@ -240,12 +313,26 @@ pub fn render_stage(
         boxes.push(tb);
     }
     let (mut frame, _) = render_slide(&text_slide(layout.background, boxes), w, h);
-    let mut thumb = |slide: &Slide, r: Rect, snap: &Snapshot| {
+    let line = |frame: &mut Frame, ox: i32, oy: i32, fw: u32, fh: u32, c: Color| {
+        for x in 0..fw {
+            frame.blend(ox + x as i32, oy, c, 1.0);
+            frame.blend(ox + x as i32, oy + fh as i32 - 1, c, 1.0);
+        }
+        for y in 0..fh {
+            frame.blend(ox, oy + y as i32, c, 1.0);
+            frame.blend(ox + fw as i32 - 1, oy + y as i32, c, 1.0);
+        }
+    };
+    let thumb = |frame: &mut Frame,
+                 slide: &Slide,
+                 r: Rect,
+                 snap: &Snapshot,
+                 border: Color|
+     -> Option<(i32, i32, u32, u32)> {
         let (tw, th) = ((r.w * w as f32) as u32, (r.h * h as f32) as u32);
         if tw < 2 || th < 2 {
-            return;
+            return None;
         }
-        // keep the slide's aspect inside the region
         let aspect = w as f32 / h as f32;
         let (fw, fh) = if tw as f32 / th as f32 > aspect {
             ((th as f32 * aspect) as u32, th)
@@ -258,33 +345,40 @@ pub fn render_stage(
         sn.message = None;
         let (f, _) = render_slide(&effective_slide(&sn), fw.max(2), fh.max(2));
         let (ox, oy) = ((r.x * w as f32) as i32, (r.y * h as f32) as i32);
-        blit(&mut frame, &f, ox, oy);
-        // thin frame so a black slide is still visible as a slide
-        for x in 0..fw {
-            frame.blend(ox + x as i32, oy, Color(90, 100, 120, 255), 1.0);
-            frame.blend(
-                ox + x as i32,
-                oy + fh as i32 - 1,
-                Color(90, 100, 120, 255),
-                1.0,
-            );
-        }
-        for y in 0..fh {
-            frame.blend(ox, oy + y as i32, Color(90, 100, 120, 255), 1.0);
-            frame.blend(
-                ox + fw as i32 - 1,
-                oy + y as i32,
-                Color(90, 100, 120, 255),
-                1.0,
-            );
-        }
+        blit(frame, &f, ox, oy);
+        line(frame, ox, oy, fw, fh, border);
+        Some((ox, oy, fw, fh))
     };
-    if let (Some(r), Some(c)) = (layout.current, &s.current) {
-        thumb(c, r, s);
+    let edge = Color(90, 100, 120, 255);
+    if let (Some(r), Some(c)) = (layout.current, &s.stage_current) {
+        let border = if s.audience_in_ms.is_some() {
+            Color(120, 220, 140, 255)
+        } else {
+            edge
+        };
+        if let Some((ox, oy, fw, fh)) = thumb(&mut frame, c, r, s, border) {
+            // position marker: progress along the bottom of the live slide
+            let total = s.total.max(1) as u32;
+            let bar_h = (fh / 40).max(3);
+            for x in 0..fw {
+                for y in 0..bar_h {
+                    let c = if x < fw * pos as u32 / total {
+                        Color(120, 190, 255, 255)
+                    } else {
+                        Color(40, 46, 60, 255)
+                    };
+                    frame.blend(ox + x as i32, oy + fh as i32 + 2 + y as i32, c, 1.0);
+                }
+            }
+        }
     }
-    if let (Some(r), Some(n)) = (layout.next, &s.next) {
-        thumb(n, r, s);
+    if let (Some(r), Some(n)) = (layout.next, &s.stage_next) {
+        thumb(&mut frame, n, r, s, edge);
     }
+    if let (Some(r), Some(n)) = (layout.after, &s.stage_after) {
+        thumb(&mut frame, n, r, s, edge);
+    }
+    let _ = on_stage;
     frame
 }
 

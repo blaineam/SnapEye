@@ -78,6 +78,15 @@ pub enum Action {
     Insert {
         slide_json: String,
     },
+    /// Move to a position, the stage first: the audience follows after the lead time. The autopilot
+    /// calls this.
+    AdvanceTo {
+        index: usize,
+    },
+    /// Set the lead: the stage shows a slide this many milliseconds before the audience.
+    SetLead {
+        ms: u32,
+    },
 }
 
 /// Something worth recording that happened while applying an action.
@@ -102,6 +111,17 @@ pub struct Snapshot {
     pub black: bool,
     pub message: Option<String>,
     pub countdown: Option<(String, i64)>,
+    /// What the stage display shows: it can be ahead of the audience (see [`Show::advance_to`]).
+    pub stage_index: Option<usize>,
+    pub stage_current: Option<Slide>,
+    pub stage_next: Option<Slide>,
+    pub stage_after: Option<Slide>,
+    /// Notes of the slide the stage is on.
+    pub stage_notes: String,
+    /// Milliseconds until the audience screens catch up with the stage, when the stage is ahead.
+    pub audience_in_ms: Option<i64>,
+    /// Label of the stage slide's part ("Chorus") from its group or label, for the position marker.
+    pub stage_label: String,
 }
 
 #[derive(Debug, Default)]
@@ -116,6 +136,11 @@ pub struct Show {
     seq: u64,
     /// When the current slide asked to auto-advance: remaining ms.
     auto_ms: Option<i64>,
+    /// The stage is ahead of the audience: (target index, ms until the audience gets there).
+    pending: Option<(usize, i64)>,
+    stage_idx: Option<usize>,
+    /// How long the stage shows a slide before the audience advances to it (0 = together).
+    lead_ms: i64,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -271,6 +296,8 @@ impl Show {
         let i = i.min(self.cues.len() - 1);
         self.index = i;
         self.started = true;
+        self.stage_idx = Some(i);
+        self.pending = None;
         self.black = false;
         self.layers = None;
         self.auto_ms = self.cues[i]
@@ -299,6 +326,30 @@ impl Show {
         self.bump();
     }
 
+    /// Show `index` on the stage now and on the audience screens after the lead time (at once when
+    /// the lead is 0). A later `advance_to` replaces one still waiting; the audience never skips
+    /// back and forth.
+    fn advance_to(&mut self, index: usize, ev: &mut Vec<Event>) {
+        if self.cues.is_empty() {
+            return;
+        }
+        let i = index.min(self.cues.len() - 1);
+        if self.lead_ms == 0 || !self.started {
+            self.goto(i, ev);
+            return;
+        }
+        if self.started && i == self.index && self.pending.is_none() {
+            return;
+        }
+        self.stage_idx = Some(i);
+        self.pending = Some((i, self.lead_ms));
+        self.bump();
+    }
+
+    pub fn lead_ms(&self) -> i64 {
+        self.lead_ms
+    }
+
     pub fn apply(&mut self, a: &Action) -> Vec<Event> {
         let mut ev = Vec::new();
         match a {
@@ -315,6 +366,11 @@ impl Show {
                 }
             }
             Action::Goto { index } => self.goto(*index, &mut ev),
+            Action::AdvanceTo { index } => self.advance_to(*index, &mut ev),
+            Action::SetLead { ms } => {
+                self.lead_ms = *ms as i64;
+                self.bump();
+            }
             Action::NextItem => {
                 let cur = self
                     .cues
@@ -426,6 +482,18 @@ impl Show {
                 }
             }
         }
+        if let Some((target, ms)) = self.pending {
+            let left = ms - dt_ms;
+            if left <= 0 {
+                self.goto(target, &mut ev);
+                ev.push(Event::Changed);
+            } else {
+                if (left + 999) / 1000 != (ms + 999) / 1000 {
+                    visible_change = true;
+                }
+                self.pending = Some((target, left));
+            }
+        }
         if visible_change {
             self.bump();
         }
@@ -465,6 +533,13 @@ impl Show {
             } else {
                 self.cues.first()
             });
+        let sidx = self.stage_idx.filter(|_| self.started);
+        let scue = sidx.and_then(|i| self.cues.get(i));
+        let snext = match sidx {
+            Some(i) => self.cues.get(i + 1),
+            None => self.cues.first(),
+        };
+        let safter = sidx.and_then(|i| self.cues.get(i + 2));
         Snapshot {
             seq: self.seq,
             current: cur.map(|c| c.slide.clone()),
@@ -480,6 +555,21 @@ impl Show {
                 .countdown
                 .as_ref()
                 .map(|c| (c.label.clone(), c.remaining_ms)),
+            stage_index: sidx,
+            stage_current: scue.map(|c| c.slide.clone()),
+            stage_next: snext.map(|c| c.slide.clone()),
+            stage_after: safter.map(|c| c.slide.clone()),
+            stage_notes: scue.map(|c| c.slide.notes.clone()).unwrap_or_default(),
+            audience_in_ms: self.pending.map(|p| p.1),
+            stage_label: scue
+                .map(|c| {
+                    if c.slide.group.is_empty() {
+                        c.slide.label.clone()
+                    } else {
+                        c.slide.group.clone()
+                    }
+                })
+                .unwrap_or_default(),
         }
     }
 }

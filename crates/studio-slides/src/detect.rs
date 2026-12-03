@@ -148,9 +148,7 @@ pub fn find_references(text: &str) -> Vec<String> {
                 None => continue,
             };
             let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-            let vs_ok = vs
-                .split(|c| c == ',' || c == '-' || c == '\u{2013}')
-                .all(digits);
+            let vs_ok = vs.split([',', '-', '\u{2013}']).all(digits);
             if digits(ch) && vs_ok && book_code(book).is_some() {
                 out.push(format!("{book} {cv}"));
                 i += len + 1;

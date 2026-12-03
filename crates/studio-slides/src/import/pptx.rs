@@ -854,6 +854,7 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
     }
 
     let mut slides = Vec::new();
+    let (mut animated, mut gradient_shapes) = (0usize, 0usize);
     for (i, rid) in order.iter().enumerate() {
         let Some((_, slide_path)) = pres_rels.get(rid) else {
             warnings.push(format!("slide {}: missing from the package", i + 1));
@@ -867,6 +868,13 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
             warnings.push(format!("slide {}: damaged XML", i + 1));
             continue;
         };
+        if xml.contains("<p:timing") {
+            animated += 1;
+        }
+        gradient_shapes += xml
+            .matches("<a:gradFill")
+            .count()
+            .saturating_sub(xml.matches("<p:bgPr><a:gradFill").count());
         let rels = rels_for(&mut pkg, slide_path);
         let layout_path = rels
             .values()
@@ -988,6 +996,14 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         slides.push(s);
     }
 
+    let embedded_fonts = pkg.zip.file_names().any(|n| n.starts_with("ppt/fonts/"));
+    let report = build_report(
+        &slides,
+        &warnings,
+        animated,
+        gradient_shapes,
+        embedded_fonts,
+    );
     Ok(Deck {
         id: title.to_lowercase().replace(' ', "-"),
         title: title.to_owned(),
@@ -995,6 +1011,7 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         slides,
         origin: "Imported from PowerPoint (editable)".into(),
         warnings,
+        report,
     })
 }
 
@@ -1096,4 +1113,96 @@ fn notes_text(xml: &str) -> String {
         }
     }
     out.join("\n").trim().to_owned()
+}
+
+fn count_elements(slides: &[Slide]) -> (usize, usize, usize) {
+    let (mut t, mut sh, mut p) = (0, 0, 0);
+    for s in slides {
+        for e in &s.elements {
+            match e {
+                Element::Text(_) => t += 1,
+                Element::Shape(_) => sh += 1,
+                Element::Picture(_) => p += 1,
+            }
+        }
+    }
+    (t, sh, p)
+}
+
+/// The fidelity report: what was kept as authored, approximated, or dropped.
+fn build_report(
+    slides: &[Slide],
+    warnings: &[String],
+    animated: usize,
+    gradient_shapes: usize,
+    embedded_fonts: bool,
+) -> Vec<ReportItem> {
+    let item = |status, area: &str, detail: String| ReportItem {
+        status,
+        area: area.into(),
+        detail,
+    };
+    let (t, sh, p) = count_elements(slides);
+    let mut r = vec![
+        item(ReportStatus::Preserved, "Layout", format!("{t} text boxes, {sh} shapes and {p} pictures keep their authored positions and sizes ({} slides, in order)", slides.len())),
+        item(ReportStatus::Preserved, "Text", "run styles (size, bold, italic, underline, colour from the deck or its theme), alignment, bullets and levels, notes".into()),
+        item(ReportStatus::Preserved, "Backgrounds", "solid, two-stop gradient and picture backgrounds, inherited from layout and master".into()),
+    ];
+    let mut fonts: Vec<String> = Vec::new();
+    for s in slides {
+        for e in &s.elements {
+            let boxes: Vec<&TextBox> = match e {
+                Element::Text(t) => vec![t],
+                Element::Shape(sh) => sh.text.iter().collect(),
+                _ => vec![],
+            };
+            for tb in boxes {
+                for pa in &tb.paragraphs {
+                    for run in &pa.runs {
+                        if let Some(f) = &run.font {
+                            if !f.eq_ignore_ascii_case(crate::render::BUILTIN_FAMILY)
+                                && !fonts.contains(f)
+                            {
+                                fonts.push(f.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for f in fonts {
+        r.push(item(ReportStatus::Approximated, "Fonts", format!("\"{f}\" is not available here and is drawn in {} (the original metrics may differ, so line breaks can move)", crate::render::BUILTIN_FAMILY)));
+    }
+    if embedded_fonts {
+        r.push(item(ReportStatus::Dropped, "Fonts", "the deck embeds fonts (ppt/fonts); embedded fonts are not loaded yet, so the substitutes above are used".into()));
+    }
+    if gradient_shapes > 0 {
+        r.push(item(
+            ReportStatus::Approximated,
+            "Shapes",
+            format!("{gradient_shapes} gradient fills are drawn as their first colour"),
+        ));
+    }
+    if slides
+        .iter()
+        .any(|s| s.transition.kind != TransitionKind::Cut)
+    {
+        r.push(item(
+            ReportStatus::Approximated,
+            "Transitions",
+            "fade, push and wipe are kept; other transitions become the nearest of these".into(),
+        ));
+    }
+    if animated > 0 {
+        r.push(item(ReportStatus::Dropped, "Animations", format!("{animated} slides have build/animation timing, which is not played; each slide shows its final state")));
+    }
+    for w in warnings {
+        if w.contains("drawn as a rectangle") {
+            r.push(item(ReportStatus::Approximated, "Shapes", w.clone()));
+        } else {
+            r.push(item(ReportStatus::Dropped, "Content", w.clone()));
+        }
+    }
+    r
 }

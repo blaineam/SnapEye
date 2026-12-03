@@ -212,3 +212,31 @@ fn checked_in_decks_are_current() {
         assert!(dir().join(name).exists());
     }
 }
+
+#[test]
+fn the_import_report_says_what_was_kept_approximated_and_dropped() {
+    use studio_slides::ReportStatus::*;
+    let d = load("styled.pptx");
+    let has = |d: &Deck, st, area: &str| d.report.iter().any(|r| r.status == st && r.area == area);
+    assert!(
+        has(&d, Preserved, "Layout")
+            && has(&d, Preserved, "Text")
+            && has(&d, Preserved, "Backgrounds")
+    );
+    assert!(
+        has(&d, Approximated, "Fonts"),
+        "missing fonts are named, never silent: {:?}",
+        d.report
+    );
+    let font = d.report.iter().find(|r| r.area == "Fonts").unwrap();
+    assert!(
+        font.detail.contains("Noto Sans") && font.detail.contains('"'),
+        "{}",
+        font.detail
+    );
+    let t = load("table.pptx");
+    assert!(has(&t, Dropped, "Content") && t.report.iter().any(|r| r.detail.contains("table")));
+    // JSON round trip keeps it for the UI
+    let j = serde_json::to_string(&t).unwrap();
+    assert_eq!(serde_json::from_str::<Deck>(&j).unwrap().report, t.report);
+}
