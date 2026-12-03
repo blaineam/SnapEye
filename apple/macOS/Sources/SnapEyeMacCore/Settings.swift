@@ -80,9 +80,12 @@ public struct Settings: Codable, Equatable {
     public var video = VideoSettings()
     public var hotkeys = Hotkeys.defaults
     public var remote = RemoteSettings()
+    /// Live captions while recording (quick mode): on-device speech recognition of the microphone, a floating
+    /// caption and .srt/.vtt files beside the recording. Not part of the Rust settings file yet.
+    public var captions = false
 
     enum CodingKeys: String, CodingKey {
-        case startAtLogin = "start_at_login", showThumbnail = "show_thumbnail"
+        case captions, startAtLogin = "start_at_login", showThumbnail = "show_thumbnail"
         case captureDelaySeconds = "capture_delay_seconds", destination, folder
         case imageFormat = "image_format", video, hotkeys, remote
     }
@@ -99,6 +102,7 @@ public struct Settings: Codable, Equatable {
         video = try c.decodeIfPresent(VideoSettings.self, forKey: .video) ?? VideoSettings()
         hotkeys = try c.decodeIfPresent(Hotkeys.self, forKey: .hotkeys) ?? .defaults
         remote = try c.decodeIfPresent(RemoteSettings.self, forKey: .remote) ?? RemoteSettings()
+        captions = try c.decodeIfPresent(Bool.self, forKey: .captions) ?? false
     }
 
     /// Moment for the toolbar to leave plus the countdown, capped at 30 s (matches Rust).

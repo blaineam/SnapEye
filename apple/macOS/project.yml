@@ -35,6 +35,7 @@ targets:
         NSCameraUsageDescription: SnapEye shows your webcam in recordings, and saves it on its own when you ask.
         NSMicrophoneUsageDescription: SnapEye records your microphone with a screen recording when you turn it on.
         NSScreenCaptureUsageDescription: SnapEye captures your screen only when you choose a capture or recording.
+        NSSpeechRecognitionUsageDescription: SnapEye turns your microphone into live captions during a recording when you turn captions on. It runs on your Mac.
         NSLocalNetworkUsageDescription: The phone remote and phone camera talk to devices on your local network.
         ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Copyright © Blaine Miller. AGPL-3.0-or-later."

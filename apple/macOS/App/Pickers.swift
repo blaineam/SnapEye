@@ -89,3 +89,26 @@ enum Thumbnail {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if panel === p { p.orderOut(nil); panel = nil } }
     }
 }
+
+/// The floating live caption while recording (click-through, bottom centre).
+@MainActor
+enum CaptionPanel {
+    private static var panel: NSPanel?
+    private static var label: NSTextField?
+    static func show(_ text: String) {
+        guard let screen = NSScreen.main else { return }
+        if panel == nil {
+            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 760, height: 76), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            p.level = .floating; p.isOpaque = false; p.backgroundColor = .clear; p.ignoresMouseEvents = true; p.hasShadow = false
+            let box = NSVisualEffectView(frame: p.contentRect(forFrameRect: p.frame)); box.material = .hudWindow; box.state = .active
+            box.wantsLayer = true; box.layer?.cornerRadius = 14
+            let l = NSTextField(wrappingLabelWithString: ""); l.font = .systemFont(ofSize: 24, weight: .semibold); l.alignment = .center
+            l.frame = box.bounds.insetBy(dx: 16, dy: 8); l.autoresizingMask = [.width, .height]; box.addSubview(l)
+            p.contentView = box; panel = p; label = l
+        }
+        label?.stringValue = text
+        panel?.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - 380, y: screen.visibleFrame.minY + 60))
+        panel?.orderFrontRegardless()
+    }
+    static func hide() { panel?.orderOut(nil) }
+}

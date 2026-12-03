@@ -85,6 +85,7 @@ struct SettingsView: View {
                 Toggle("System audio", isOn: $m.settings.video.audio.systemAudio)
                 Toggle("Microphone", isOn: $m.settings.video.audio.microphone)
                 Toggle("Keep system audio and microphone on separate tracks", isOn: $m.settings.video.audio.separateTracks)
+                Toggle("Live captions (uses the microphone; saves .srt and .vtt)", isOn: $m.settings.captions)
                 Toggle("Webcam overlay", isOn: $m.settings.video.webcam.overlay)
                 Toggle("Also save the webcam on its own, full resolution", isOn: $m.settings.video.webcam.saveSeparateFullRes)
             }

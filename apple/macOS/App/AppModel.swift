@@ -129,6 +129,7 @@ final class AppModel: ObservableObject {
     func toggleRecording() {
         Task { @MainActor in
             if isRecording {
+                CaptionPanel.hide()
                 do { let r = try await recorder.stop(); lastFile = r.screenFile; status = "Saved \(r.screenFile.lastPathComponent)" }
                 catch { status = "Recording failed: \(error)" }
                 isRecording = false
@@ -140,6 +141,7 @@ final class AppModel: ObservableObject {
                     ? Naming.uniqueURL(dir: dir, name: url.deletingPathExtension().lastPathComponent + " camera.mp4", exists: { FileManager.default.fileExists(atPath: $0.path) }) : nil
                 do {
                     if fake { isRecording = true; status = "Recording (test)"; return }
+                    recorder.onCaption = { t in Task { @MainActor in CaptionPanel.show(t) } }
                     try await recorder.start(display: CGMainDisplayID(), settings: settings, to: url, cameraURL: cam)
                     isRecording = true; status = "Recording"
                 } catch CaptureError.permissionDenied { status = "SnapEye needs Screen Recording permission"; refreshPermission() }

@@ -69,13 +69,15 @@ Rows that need hardware the runner lacks say what stays manual.
 | Save to Desktop / folder / clipboard; PNG, JPEG; Apple-style unique names; countdown; preview thumbnail | yes | yes | fake source for pixels and names, UI test for the app flow. WebP: built only where ImageIO can encode it (reported, never faked). The thumbnail window itself is not asserted |
 | Video up to 60 fps, hardware HEVC/H.264, MP4 | yes | yes | production writer on synthetic frames read back (size, frames, codec, duration) plus a real 2.5 s recording in CI |
 | System audio, microphone, mixed into one track or separate tracks, A/V sync | yes | yes | timeline/mixer maths and file-level A/V offset tested on synthetic audio; the runner has no microphone, so the microphone path is manual |
-| Webcam overlay and separate full-resolution camera file | yes | yes | compositor geometry and pixels tested with a synthetic camera frame; the camera file writer is the tested video writer. The runner has no camera, so AVCapture device capture is manual |
+| Webcam overlay and separate full-resolution camera file | yes | pending CI | compositor pixels, plus a live recording where synthetic 1280x720 camera frames stand in for the device: the camera file keeps 1280x720 and the screen file stays screen-sized. The runner has no camera, so AVCapture device capture is manual |
 | Phone camera receiver (WebRTC, same code format as `phone.js`) | yes | - | app code builds; shared code format is covered by SnapEyeKit golden tests. No CI test drives a connection |
 | Phone remote server (Network.framework, cookie auth, `X-SnapEye`, off by default) | yes | yes | rules and a real loopback socket round trip |
 | Menu bar app, settings, launch at login (SMAppService), global shortcuts (Carbon) | yes | yes | UI test drives the real app on a fake source. Hotkey delivery and launch at login are not exercised in CI |
 | Shared logic equals the Rust core (naming, hotkeys, settings JSON, audio maths) | yes | yes | one golden file asserted by Rust and Swift |
-| Mac App Store build: sandbox, entitlements, privacy manifest | yes | yes | CI builds Release sandboxed and fails if an entitlement is missing. Not uploaded or reviewed; icon artwork is a placeholder (`RELEASING-MACOS.md`) |
-| Notarised DMG for GitHub | - | - | steps written in `RELEASING-MACOS.md`; needs the owner's Developer ID and notary profile, not run |
+| Mac App Store build: sandbox, entitlements, privacy manifest | yes | pending CI | CI builds Release sandboxed and runs `check-mas.sh`: entitlements, usage strings, privacy manifest, arm64, minimum macOS, signature, no temporary exceptions. Not uploaded or reviewed by Apple; icon artwork is a placeholder (`RELEASING-MACOS.md`) |
+| Notarised DMG for GitHub | yes | pending CI | `release-macos.yml` (manual): ad hoc dry run without secrets, or sign + notarise + staple with the Developer ID secrets. CI runs the dry run on every change and mounts the DMG (layout, signature, hardened runtime, unsandboxed, bundle id). The real notarisation has never run: it needs the owner's secrets |
+| Live captions in quick mode (floating caption, .srt and .vtt beside the video) | yes | pending CI | Apple's on-device recogniser (`LiveCaptioner`). Cue rules and the SRT/VTT files are tested byte for byte against the Rust golden files; the recogniser itself needs a microphone and Speech permission, so it is manual |
+| Clean-up in quick mode (microphone clean-up) | - | - | not built on macOS: the Studio clean-up engine has no Swift binding yet |
 
 ## Phones and tablets (native)
 

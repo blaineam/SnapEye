@@ -36,5 +36,7 @@
 	<string>SnapEye records your microphone with a screen recording when you turn it on.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>SnapEye captures your screen only when you choose a capture or recording.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>SnapEye turns your microphone into live captions during a recording when you turn captions on. It runs on your Mac.</string>
 </dict>
 </plist>

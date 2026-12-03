@@ -19,6 +19,9 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
     private var settings = Settings()
     private var micTrack = 0
     private var mixer: AudioMixer?
+    public private(set) var captioner: LiveCaptioner?
+    /// The floating caption text, when captions are on.
+    public var onCaption: ((String) -> Void)?
     private var cameraURL: URL?
     private var deviceCamera = true
     private let queue = DispatchQueue(label: "snapeye.record", qos: .userInitiated)
@@ -53,6 +56,10 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
         writer = try VideoFileWriter(url: url, options: .init(width: w, height: h, fps: v.fps, hevc: v.hardwareEncode, audioTracks: tracks))
         if (deviceCamera && (v.webcam.overlay || v.webcam.saveSeparateFullRes)) || v.audio.microphone { try await startCapture() }
 
+        if settings.captions, v.audio.microphone, await LiveCaptioner.requestAuthorization() {
+            let c = LiveCaptioner(); c.onCaption = { [weak self] in self?.onCaption?($0) }
+            c.start(origin: .zero); captioner = c
+        }
         let s = SCStream(filter: filter, configuration: cfg, delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         if v.audio.systemAudio { try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
@@ -91,6 +98,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
         let w = writer, cw = camWriter; writer = nil; camWriter = nil
         let end = CMClockGetTime(CMClockGetHostTimeClock())
         try await w?.finish(endingAt: end); try await cw?.finish()
+        if let c = captioner, let u = url { await c.finish(beside: u); captioner = nil }
         return RecordingResult(screenFile: url!, webcamFile: cw == nil ? nil : cameraURL)
     }
 
@@ -127,7 +135,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
 
     // MARK: AVCapture (camera frames, microphone)
     public func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
-        if output is AVCaptureAudioDataOutput { if let m = mixer { m.add(source: 1, sb) } else { writer?.appendAudio(track: micTrack, sb) }; return }
+        if output is AVCaptureAudioDataOutput { captioner?.append(sb); if let m = mixer { m.add(source: 1, sb) } else { writer?.appendAudio(track: micTrack, sb) }; return }
         guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
         lock.lock(); latestCamera = pb; lock.unlock()
         if settings.video.webcam.saveSeparateFullRes, let u = cameraURL {
