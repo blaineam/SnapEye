@@ -5998,6 +5998,7 @@ dependencies = [
  "serde_json",
  "studio-audio",
  "studio-audio-rt",
+ "studio-plugin-window",
  "thiserror 2.0.21",
  "vst3",
 ]
