@@ -72,3 +72,14 @@ jobs:
         with:
           name: macos-ui-results
           path: apple/macOS/ui.xcresult
+
+  tcc-probe:
+    name: Can a hosted runner be granted Screen Recording? (probe)
+    runs-on: macos-26
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Probe ScreenCaptureKit and the TCC database
+        run: swift apple/macOS/scripts/tcc-probe.swift
