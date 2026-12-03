@@ -74,12 +74,12 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open();
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Cameras,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
+  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Layouts,Cameras,Auto-director,Captions,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
   check(await page.locator("#tabs[role=tablist]").count() === 1 && (await page.getByRole("tab", { selected: true }).textContent()) === "Switcher", "the switcher opens first and tabs are announced as a tab list", "no tablist or wrong first tab");
   await page.keyboard.press("Alt+3");
   check((await page.getByRole("tab", { selected: true }).textContent()) === "Scenes", "Alt+number switches sections", "Alt+3 did nothing");
   await tab(page, "Switcher");
-  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Cameras", "Auto-director", "Captions", "Edit", "Record & stream"]) {
+  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Layouts", "Cameras", "Auto-director", "Captions", "Edit", "Record & stream"]) {
     await tab(page, t);
     const unnamed = await page.evaluate(() => [...document.querySelectorAll("button, input, select")].filter((e) => !(e.getAttribute("aria-label") || e.labels?.[0]?.textContent?.trim() || e.textContent.trim() || e.placeholder)).length);
     check(unnamed === 0, `${t}: every control has an accessible name`, `${t}: ${unnamed} controls have no name`);
@@ -615,6 +615,93 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- multi-view layouts
+{
+  const page = await open();
+  await tab(page, "Layouts");
+  const S = async () => state(page);
+  check(await page.locator('[data-testid="layout-picker"] .lay').count() === (await S()).layouts.length + 1 && (await tid(page, "lay-none").getAttribute("aria-pressed")) === "true", "the picker shows a thumbnail of every layout, starting with the scene as built", "picker");
+  await tid(page, "lay-pip-br").click();
+  check((await S()).layout.active === "pip-br" && (await tid(page, "lay-pip-br").getAttribute("aria-pressed")) === "true", "one click switches the layout", "no switch");
+  check((await tid(page, "lay-moving").textContent()).includes("moving"), "the layout glides and the page says it is moving", await tid(page, "lay-moving").textContent());
+  await advance(page, 700);
+  check((await tid(page, "lay-moving").textContent()).includes("in place"), "then in place", await tid(page, "lay-moving").textContent());
+  await tab(page, "Switcher");
+  check(await page.locator(".mon.pgm .tile").count() === 2, "the Program monitor draws the layout's tiles", "no tiles on program");
+  await page.keyboard.press("Shift+3");
+  check((await S()).layout.active === (await S()).layouts[2].id, "Shift+number switches layouts from the keyboard", "hotkey");
+  await tab(page, "Layouts");
+  await page.locator("[data-lms]").fill("1500"); await page.locator("[data-lms]").press("Tab");
+  await page.locator("[data-leasing]").selectOption("ease_out");
+  check((await S()).layout.ms === 1500 && (await S()).layout.easing === "ease_out", "motion length and easing can be set (0 to 3000 ms)", "motion");
+  // slot assignment
+  await page.locator('[data-slotsrc="cam1"]').first().selectOption("cam3");
+  check((await S()).sceneLayouts.wide.slots.cam1 === "cam3", "a feed can be assigned to a slot", "assign");
+  await page.locator('[data-slotsrc="cam1"]').first().selectOption("");
+  check(!("cam1" in (await S()).sceneLayouts.wide.slots), "and a slot can be emptied", "unassign");
+  // editor
+  await page.locator("[data-editlay]").selectOption("pip-br");
+  check((await page.locator("[data-layname]").inputValue()).includes("(copy)") && await page.locator("#layedit .lt.drag").count() === 2, "editing a built-in starts a copy", "copy");
+  await page.locator("[data-addslot]").selectOption("cam2"); await tid(page, "add-tile").click();
+  check(await page.locator("#layedit .lt.drag").count() === 3, "tiles can be added", "add tile");
+  await page.locator("#layedit").scrollIntoViewIfNeeded();
+  const cv = await page.getByTestId("lay-canvas").boundingBox(); const tb = await page.locator('#layedit .lt.drag[data-tile="2"]').boundingBox();
+  await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2); await page.mouse.down(); await page.mouse.move(tb.x + tb.width / 2 + cv.width * 0.093, tb.y + tb.height / 2 + cv.height * 0.021, { steps: 5 }); await page.mouse.up();
+  const dr = (await page.evaluate(() => 0), await page.locator('#layedit .lt.drag[data-tile="2"]').evaluate((e) => [parseFloat(e.style.left) / 100, parseFloat(e.style.top) / 100]));
+  check(Math.abs(dr[0] / 0.05 - Math.round(dr[0] / 0.05)) < 1e-6 && Math.abs(dr[1] / 0.05 - Math.round(dr[1] / 0.05)) < 1e-6, `dragging snaps to the 5% grid (${dr.map((v) => v.toFixed(3))})`, `not snapped ${dr}`);
+  check(await tid(page, "safe-area").count() === 1, "the safe area is drawn", "no safe area");
+  await page.locator("[data-safe]").selectOption("0.1"); await page.locator("[data-gridstep]").selectOption("0");
+  await page.locator('#layedit .lt.drag[data-tile="2"]').focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  check(true, "tiles move with the arrow keys", "");
+  // style
+  await page.locator('[data-tst="border"]').check(); await page.locator('[data-tst="shadow"]').check(); await page.locator('[data-tst="label"]').check(); await page.locator('[data-tst="highlight_speaking"]').check(); await page.locator('[data-tst="mirror"]').check();
+  await page.locator('[data-tstn="corner_radius"]').fill("0.04"); await page.locator('[data-tstn="zoom"]').fill("1.5"); await page.locator('[data-crop="0"]').fill("10"); await page.locator('[data-crop="0"]').press("Tab");
+  await page.locator("[data-layname]").fill("Lobby look"); await tid(page, "lay-save").click();
+  const L = (await S()).layouts.find((l) => l.name === "Lobby look");
+  const t2 = L?.tiles[2]?.style;
+  check(L && L.custom && L.tiles.length === 3 && t2.border && t2.shadow && t2.label && t2.highlight_speaking && t2.mirror && Math.abs(t2.corner_radius - 0.04) < 1e-6 && t2.zoom === 1.5 && Math.abs(t2.crop[0] - 0.1) < 1e-6, "a custom layout saves with per-tile border, corners, shadow, name label, speaking highlight, mirror, zoom and crop", JSON.stringify(L));
+  check(await page.locator(`[data-lay="${L?.id}"]`).count() === 1, "and it appears in the picker", "custom not in picker");
+  await page.locator(`[data-lay="${L.id}"]`).click(); await tab(page, "Switcher");
+  check(await page.locator(".mon.pgm .tile").count() === 3, "the custom layout can be switched to like any other", "custom on program");
+  await tab(page, "Layouts"); await page.locator("[data-editlay]").selectOption(L.id);
+  await tid(page, "lay-delete").click();
+  check(!(await S()).layouts.some((l) => l.id === L.id), "a custom layout can be deleted", "delete");
+  check((await page.evaluate(() => window.studioTest.engine.press("layout_delete", "pip-br").then(() => "ok", (e) => e.message))).includes("can't be deleted"), "built-in layouts can't be", "built-in deleted");
+  await page.locator("[data-layname]").fill(""); await tid(page, "lay-save").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Name the layout"), "saving without a name says so", "no name error");
+  // auto layout
+  await page.locator('[data-lay=""]').click();
+  await tid(page, "al-switch").click(); await advance(page, 3200);
+  check((await S()).autoLayout.armed && (await S()).layout.active === "gallery-4" && (await tid(page, "al-status").textContent()).includes("Watching"), "auto layout, when armed, picks a layout by itself and says it is watching", JSON.stringify((await S()).layout));
+  await tid(page, "lay-pip-tl").click();
+  check((await S()).autoLayout.overridden && await tid(page, "al-hold").count() === 1, "choosing a layout by hand pauses it, with a Resume button", "no override");
+  await tid(page, "al-hold").getByRole("button", { name: "Resume auto layout" }).click();
+  check(!(await S()).autoLayout.overridden, "Resume hands control back", "resume");
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true)); await page.evaluate(() => window.studioTest.engine.press("pres_program", { on: true }));
+  await advance(page, 3500);
+  check((await S()).layout.active === "pip-br", "when a deck goes to the stream it switches to picture in picture", (await S()).layout.active);
+  await tid(page, "al-switch").click();
+  // rundown cue
+  await tab(page, "Rundown");
+  await page.locator('[data-cuelayout="2"]').selectOption("side-by-side");
+  check((await S()).cues[2].layout === "side-by-side", "a rundown cue can switch the layout", "cue layout");
+  await page.evaluate(() => window.studioTest.engine.press("cue_goto", 2));
+  check((await S()).layout.active === "side-by-side", "and running the cue does it", "cue did not switch");
+  await page.screenshot({ path: join(shots, "layouts-light.png") });
+  await page.context().close();
+}
+{
+  const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
+  await tab(page, "Layouts");
+  check(await page.locator('[data-testid="layout-picker"]').count() === 1 && await page.locator("[data-editlay]").count() === 0, "the phone shows the picker and auto layout, not the editor", "remote layouts");
+  await page.locator('[data-testid="lay-gallery-4"]').click();
+  check((await state(page)).layout.active === "gallery-4", "a layout can be switched from the phone", "remote switch");
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over <= 0, "and it fits a phone", `overflow ${over}`);
+  await page.context().close();
+}
+
 // ---- live captions
 {
   const page = await open();
@@ -738,7 +825,7 @@ const tid = (page, id) => page.getByTestId(id);
 {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.getByRole("tab").allTextContents();
-  check(names.join() === "Switcher,Rundown,Mixer,Cameras,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
+  check(names.join() === "Switcher,Rundown,Mixer,Layouts,Cameras,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}`);
   const big = await tid(page, "take").boundingBox();

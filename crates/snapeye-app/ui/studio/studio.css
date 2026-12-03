@@ -201,3 +201,13 @@ code { font: 600 13px ui-monospace, monospace; }
 .stel.current { background: rgba(18, 128, 90, .3); } .stel.next { background: rgba(29, 111, 184, .3); } .stel.notes { background: rgba(138, 79, 214, .3); } .stel.clock, .stel.timer { background: rgba(255,255,255,.12); }
 .clicker .slide { font-size: 16px; } .clicker .btn.big { min-height: 80px; flex: 1; }
 textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%; }
+
+/* layouts */
+.layouts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.lay { appearance: none; font: inherit; color: var(--text); text-align: left; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); padding: 6px; display: grid; gap: 6px; cursor: pointer; transition: border-color .15s, transform .15s var(--ease); touch-action: manipulation; } .lay:hover { transform: translateY(-1px); } .lay.on { border-color: var(--rec); background: var(--rec-soft); } .lay b { font-size: 13px; } .lay kbd { justify-self: start; }
+.laythumb, .layedit { position: relative; aspect-ratio: 16 / 9; background: #0c0f1a; border-radius: 8px; overflow: hidden; container-type: inline-size; }
+.lt { position: absolute; border: 1px solid rgba(255,255,255,.45); background: rgba(79, 70, 229, .35); color: #fff; font-size: clamp(8px, 2.4cqw, 15px); display: grid; place-items: center; overflow: hidden; } .lt.content { background: rgba(214, 90, 138, .4); } .lt span { padding: 2px 4px; }
+.layedit { cursor: default; touch-action: none; user-select: none; } .layedit .lt.drag { cursor: move; } .layedit .lt.sel { outline: 2px solid var(--accent-2); outline-offset: -2px; } .layedit .lt.drag:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 5px var(--accent); }
+.layedit .hnd { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: var(--accent-2); cursor: nwse-resize; }
+.safe { position: absolute; border: 1px dashed rgba(255,255,255,.55); pointer-events: none; z-index: 50; }
+.lyr.tile { border-radius: 0; } .lyr.tile .mirrored { transform: scaleX(-1); display: inline-block; }

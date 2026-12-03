@@ -49,6 +49,10 @@ One item `{"kind":"presentation","available","enabled","playlist":[{id,kind:"ann
 Also in the presentation item: `autopilot:{armed,status:"disarmed|waiting|listening|paused",position:{item,slide,confidence,why,source:"singers|speaker|you"}|null,undo:{from:{item,slide},until,why}|null,holdMs,holdTotal,sensitivity:{lyrics,scripture,points},test:{recording,advances,results:[{at,confidence,why,event,advanced,to}]}|null,notice}`, `roles:[{id,name,lead:{slides,lines},elements:[{id,kind,rect}]}]` (outputs of content "stage" carry `role`), `resources:[{id,kind:"bible|songbook",name}]`, `translations` from the Bible files added. Presses: `auto_arm {on}`, `auto_undo`, `auto_resume`, `auto_sensitivity {event,value}`, `auto_test {recording}`, `pres_role_lead {role,slides?,lines?}`, `pres_stage_set {role,elements}`, `pres_resource_add {name}`, `pres_resource_remove id`, and
 `pres_enable`, `pres_goto {item,slide}`, `pres_step ±1`, `pres_clear text|media|props|all|black`, `pres_slide_edit {item,slide,text}`, `pres_item_remove id`, `pres_item_move {index,by}`, `pres_announce_add text`, `pres_import {name}`, `pres_song_save song`, `pres_song_add id`, `pres_scripture_add {ref,translation}`, `pres_look_apply id`, `pres_look_save {name,font,bg,color}`, `pres_output {id,on?,content?}`, `pres_identify id` / `pres_identify_stop`, `pres_stage_set elements`, `pres_program {on?,mode?}`, `pres_trigger id`, `pres_countdown seconds`.
 
+## Layouts presses
+
+Follows `STUDIO-PROTOCOL.md` "Layouts". The page additionally needs: `layout` items carrying `tiles:[{slot,rect:{x,y,w,h},z,style:{border:{width,color}|null,corner_radius,shadow,label,highlight_speaking,mirror,crop:[l,t,r,b],zoom}}]` and `custom`; items `{"kind":"scene_layout","scene","layout","slots":{slot:source}}`; presses `layout_save {id?,name,tiles}` (id = update a custom layout, none = new), `layout_delete id`, `layout_assign {scene,slot,source|null}`, `layout_clear`, `cue_layout {index,layout|null}`; options `layout_ms`, `layout_easing`; `auto_layout`, `auto_layout_resume`.
+
 ## Principles in the UI
 
 Every automatic action has a visible indicator (Auto pill, "Last change: Auto-director: why",

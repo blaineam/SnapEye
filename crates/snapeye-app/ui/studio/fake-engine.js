@@ -31,6 +31,19 @@ const dist = (a, b) => Math.round((Math.abs(a.luma - b.luma) + Math.abs(a.warm -
 // What the tracker "hears" and when (ms), for the pretend service: [at, confidence, why, how]
 const AUTO_SCRIPT = [[3000, 0.86, "Heard “how sweet the sound” at the end of the verse", "lyrics"], [7000, 0.52, "Heard something close to “I once was lost” but the band is loud", "lyrics"], [11000, 0.9, "Heard “I once was lost, but now am found”", "lyrics"], [16000, 0.93, "Heard “turn to Psalm 23”", "scripture"], [21000, 0.8, "Spoken words match the key point “Hope is not wishing”", "points"]];
 const VERSES = { "john 3:16": ["For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."], "psalm 23:1": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures."], "psalm 23": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures; he leads me beside still waters.", "He restores my soul."] };
+const R = (x, y, w, h) => ({ x, y, w, h });
+const ST = () => ({ border: null, corner_radius: 0, shadow: false, label: false, highlight_speaking: false, mirror: false, crop: [0, 0, 0, 0], zoom: 1 });
+const tile = (slot, rect, z = 0) => ({ slot, rect, z, style: ST() });
+const grid = (n) => { const c = Math.ceil(Math.sqrt(n)), r = Math.ceil(n / c); return Array.from({ length: n }, (_, i) => tile(`cam${i + 1}`, R((i % c) / c + 0.01, Math.floor(i / c) / r + 0.01, 1 / c - 0.02, 1 / r - 0.02))); };
+export const presetLayouts = () => [
+  { id: "full-content", name: "Full screen content", tiles: [tile("content", R(0, 0, 1, 1))] },
+  { id: "full-cam1", name: "Full screen camera", tiles: [tile("cam1", R(0, 0, 1, 1))] },
+  { id: "side-by-side", name: "Side by side", tiles: [tile("content", R(0.01, 0.15, 0.48, 0.7)), tile("cam1", R(0.51, 0.15, 0.48, 0.7))] },
+  ...[["br", 0.72, 0.72], ["bl", 0.03, 0.72], ["tr", 0.72, 0.03], ["tl", 0.03, 0.03]].map(([k, x, y]) => ({ id: "pip-" + k, name: `Picture in picture (${{ br: "bottom right", bl: "bottom left", tr: "top right", tl: "top left" }[k]})`, tiles: [tile("content", R(0, 0, 1, 1)), tile("cam1", R(x, y, 0.25, 0.25), 1)] })),
+  { id: "speaker-strip-3", name: "Speaker and strip (3)", tiles: [tile("cam1", R(0.01, 0.01, 0.98, 0.72)), tile("cam2", R(0.01, 0.76, 0.32, 0.22)), tile("cam3", R(0.34, 0.76, 0.32, 0.22)), tile("cam4", R(0.67, 0.76, 0.32, 0.22))] },
+  { id: "gallery-4", name: "Gallery (4)", tiles: grid(4) }, { id: "gallery-9", name: "Gallery (9)", tiles: grid(9) },
+  { id: "content-sidebar-2", name: "Content and sidebar (2)", tiles: [tile("content", R(0.01, 0.01, 0.74, 0.98)), tile("cam1", R(0.76, 0.01, 0.23, 0.48)), tile("cam2", R(0.76, 0.51, 0.23, 0.48))] },
+];
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
 
 export function createFakeEngine(opts = {}) {
@@ -116,6 +129,10 @@ export function createFakeEngine(opts = {}) {
         usage: [], countdown: null,
       };
     })(),
+    layouts: presetLayouts().map((l) => ({ ...l, custom: false })),
+    layout: { active: null, scene: "wide", progress: null, ms: 500, easing: "ease_in_out", changedAt: 0 },
+    sceneLayouts: { wide: { layout: null, slots: { content: "slides", cam1: "cam1", cam2: "cam2", cam3: "cam3", cam4: "cam2" } } },
+    autoLayout: { armed: false, overridden: false, lastAt: 0 },
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -216,6 +233,8 @@ export function createFakeEngine(opts = {}) {
           const need = 1 - A.sensitivity[how]; A.position = { item: P.live.item, slide: P.live.slide, confidence: conf, why, source: how === "lyrics" ? "singers" : "speaker" };
           if (conf >= need) { const before = { item: P.live.item, slide: P.live.slide }; const flat = P.playlist.flatMap((it) => it.slides.map((_, i) => [it.id, i])); const k = flat.findIndex(([x, y]) => x === P.live.item && y === P.live.slide) + 1; if (k < flat.length) { P.live = { item: flat[k][0], slide: flat[k][1], cleared: { text: false, media: false, props: false }, black: false }; A.undo = { from: before, until: now + 5000, why }; A.position = { ...A.position, item: P.live.item, slide: P.live.slide }; A.notice = ""; } } else A.notice = `Not sure enough (${Math.round(conf * 100)}%): staying on this slide`;
         } }
+      { const Ly = s.layout; Ly.progress = Ly.active && now - Ly.changedAt < Ly.ms && Ly.ms > 0 ? Math.round(((now - Ly.changedAt) / Ly.ms) * 100) / 100 : null;
+        const AL = s.autoLayout; if (AL.armed && !AL.overridden && now - AL.lastAt >= 3000) { const want = s.presentation.program.on ? "pip-br" : "gallery-4"; if (Ly.active !== want) { Ly.active = want; Ly.changedAt = now; AL.lastAt = now; } } }
       if (s.presentation.countdown) { s.presentation.countdownLeft = Math.max(0, s.presentation.countdown.endsAt - now); if (!s.presentation.countdownLeft) s.presentation.countdown = null; }
       for (const [cid, cl] of Object.entries(s.cleanup)) {
         const lv = cid === "master" ? s.mixer.master.level : (s.mixer.channels.find((c) => c.id === cid)?.level ?? -90);
@@ -239,7 +258,7 @@ export function createFakeEngine(opts = {}) {
           const i = id === "cue_go" ? s.cueIndex + 1 : id === "cue_back" ? s.cueIndex - 1 : +arg;
           if (i < 0 || i >= s.cues.length) throw new Error(i < 0 ? "Already at the first cue" : "That was the last cue");
           s.cueIndex = i; const c = s.cues[i]; airScene(c.scene, "cue");
-          if (c.title) s.titlesOn = [{ ...c.title }];
+          if (c.title) s.titlesOn = [{ ...c.title }]; if (c.layout) { s.layout.active = c.layout; s.layout.changedAt = now; }
           s.preview = s.cues[i + 1]?.scene ?? s.preview; s.director.holdMs = 0; break;
         }
         case "cue_add": s.cues.push({ id: "c" + (++seq + 10), name: arg?.name || "New cue", scene: arg?.scene || s.program }); break;
@@ -425,12 +444,30 @@ export function createFakeEngine(opts = {}) {
         case "pres_program": { const P = s.presentation; if (arg.on !== undefined) P.program.on = !!arg.on; if (arg.mode) { if (!["full", "lower", "luma"].includes(arg.mode)) throw new Error("Pick full screen, lower third or luma key"); P.program.mode = arg.mode; } break; }
         case "pres_trigger": { const tr = s.presentation.triggers.find((x) => x.id === arg); if (!tr) throw new Error("No such trigger"); return api.press("pres_goto", { item: tr.item, slide: tr.slide }); }
         case "pres_countdown": { const sec = +arg; if (!(sec > 0)) { s.presentation.countdown = null; break; } s.presentation.countdown = { endsAt: now + sec * 1000 }; break; }
+        case "layout_ms": s.layout.ms = clamp(arg, 0, 3000); break;
+        case "layout_easing": if (!["linear", "ease_in_out", "ease_out"].includes(arg)) throw new Error("Pick linear, ease in-out or ease out"); s.layout.easing = arg; break;
+        case "layout_clear": s.layout.active = null; s.layout.changedAt = now; break;
+        case "layout_save": {
+          const n = String(arg.name || "").trim(); if (!n) throw new Error("Name the layout");
+          if (!Array.isArray(arg.tiles) || !arg.tiles.length) throw new Error("A layout needs at least one tile");
+          const slots = arg.tiles.map((x) => x.slot); if (new Set(slots).size !== slots.length) throw new Error("Each slot can be used once");
+          const tiles = arg.tiles.map((x, i) => ({ slot: x.slot, z: x.z ?? i, rect: { x: clamp(x.rect.x, 0, 1), y: clamp(x.rect.y, 0, 1), w: clamp(x.rect.w, 0.02, 1), h: clamp(x.rect.h, 0.02, 1) }, style: { ...ST(), ...x.style } }));
+          const ex = arg.id && s.layouts.find((l) => l.id === arg.id && l.custom);
+          if (ex) { ex.name = n; ex.tiles = tiles; } else s.layouts.push({ id: "custom" + ++seq, name: n, custom: true, tiles });
+          break;
+        }
+        case "layout_delete": { const l = s.layouts.find((x) => x.id === arg); if (!l) throw new Error("No such layout"); if (!l.custom) throw new Error("Built-in layouts can't be deleted"); s.layouts = s.layouts.filter((x) => x.id !== arg); if (s.layout.active === arg) s.layout.active = null; break; }
+        case "layout_assign": { const sl = s.sceneLayouts[arg.scene] ??= { layout: null, slots: {} }; if (arg.source) { if (!s.sources.some((x) => x.id === arg.source)) throw new Error("No such source"); sl.slots[arg.slot] = arg.source; } else delete sl.slots[arg.slot]; break; }
+        case "auto_layout": { const AL = s.autoLayout; AL.armed = arg ?? !AL.armed; AL.overridden = false; AL.lastAt = now - 3000; break; }
+        case "auto_layout_resume": s.autoLayout.overridden = false; break;
+        case "cue_layout": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.layout && !s.layouts.some((l) => l.id === arg.layout)) throw new Error("No such layout"); c.layout = arg.layout || null; break; }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;
         case "dismiss_notice": s.notices = s.notices.filter((n) => n.id !== arg); break;
         default:
-          if (id.startsWith("opt:")) { const k = id.slice(4); if (k === "transition_ms") s.transition.ms = clamp(arg, 0, 5000); else throw new Error(`no option '${k}'`); break; }
+          if (id.startsWith("layout:")) { const lid = id.slice(7); if (!s.layouts.some((l) => l.id === lid)) throw new Error(`no layout '${lid}'`); s.layout.active = lid; s.layout.changedAt = now; s.layout.progress = s.layout.ms > 0 ? 0 : null; if (s.autoLayout.armed) s.autoLayout.overridden = true; break; }
+          if (id.startsWith("opt:")) { const k = id.slice(4); if (k === "transition_ms") s.transition.ms = clamp(arg, 0, 5000); else if (k === "layout_ms") s.layout.ms = clamp(arg, 0, 3000); else if (k === "layout_easing") return api.press("layout_easing", arg); else throw new Error(`no option '${k}'`); break; }
           throw new Error(`no control called '${id}'`);
       }
       emit();

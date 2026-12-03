@@ -10,14 +10,21 @@ export const sel = (name, options, value, attrs = "") => `<select ${attrs} aria-
 
 /** A monitor: the scene's layers drawn as placeholder pictures. The real engine replaces this with
  *  compositor frames; the layout (and the luma-key look) is what the page needs to show. */
+export function layoutTiles(s, layoutId, sceneId) {
+  const L = s.layouts?.find((l) => l.id === layoutId); if (!L) return "";
+  const slots = s.sceneLayouts?.[sceneId]?.slots ?? {};
+  return L.tiles.map((tl) => { const st = tl.style || {}, src = slots[tl.slot];
+    return `<div class="lyr tile" data-slot="${esc(tl.slot)}" style="left:${tl.rect.x * 100}%;top:${tl.rect.y * 100}%;width:${tl.rect.w * 100}%;height:${tl.rect.h * 100}%;z-index:${tl.z};background-color:${src ? colorOf(src) : "#2a2f42"};border-radius:${(st.corner_radius || 0) * 100}cqw;${st.border ? `border:${Math.max(1, st.border.width * 300)}px solid ${st.border.color || "#fff"};` : ""}${st.shadow ? "box-shadow:0 .6cqw 1.6cqw rgba(0,0,0,.6);" : ""}${st.mirror ? "transform:scaleX(-1);" : ""}"><span class="${st.mirror ? "mirrored" : ""}">${st.label ? esc(src ? srcName(s, src) : tl.slot) : ""}</span></div>`; }).join("");
+}
 export function monitor(s, sceneId, kind, titles = true) {
   const sc = s.scenes.find((x) => x.id === sceneId);
-  const layers = (sc?.layers ?? []).filter((l) => l.visible).map((l) => lyr(s, l)).join("");
+  const tiled = kind === "pgm" && s.layout?.active ? layoutTiles(s, s.layout.active, sceneId) : "";
+  const layers = tiled ? "" : (sc?.layers ?? []).filter((l) => l.visible).map((l) => lyr(s, l)).join("");
   const t = titles && kind === "pgm" ? s.titlesOn.map((o) => lowerThird(s, o)).join("") : "";
   const c = s.captions;
   const cap = kind === "pgm" && c.enabled && c.burn && !c.hidden ? `<div class="caption ${c.position} ${c.size}" data-testid="caption-on-air">${esc(c.onAir)}</div>` : "";
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
-  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${layers}${t}${cap}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
+  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${tiled}${layers}${t}${cap}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
 }
 export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {

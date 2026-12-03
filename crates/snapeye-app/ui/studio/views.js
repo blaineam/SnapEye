@@ -18,8 +18,10 @@ function wire(main, ctx, handlers = {}) {
 }
 
 import { presentationView } from "./presentation.js";
+import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
+views.layouts = layoutsView;
 
 /* ------------------------------------------------------------------ setup */
 const LAYOUTS = [["single", "One camera", "A single full-screen shot per scene"], ["pip", "Camera plus slides", "Slides keyed over the wide camera, black made clear"], ["multi", "Every camera + standby", "One scene per camera, a wide shot and a standby card"]];
@@ -239,6 +241,7 @@ views.rundown = {
       <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
       ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name]), c.scene, `data-cuescene="${i}"`)}
       ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
+      ${s.layouts?.length ? sel(`Cue ${i + 1} layout`, [["", "layout: no change"], ...s.layouts.map((l) => [l.id, l.name])], c.layout ?? "", `data-cuelayout="${i}"`) : ""}
       <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Go to cue ${i + 1}">Go</button>
       <button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="-1" aria-label="Move up">↑</button><button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="1" aria-label="Move down">↓</button>
       <button class="btn small quiet hide-remote" data-act="cue_remove" data-arg="${i}" aria-label="Remove cue ${i + 1}">✕</button></div>`).join("")}</div>
@@ -247,6 +250,7 @@ views.rundown = {
   mount(main, s, ctx) {
     main.querySelectorAll("[data-cuename]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_rename", { index: +e.dataset.cuename, name: e.value })));
     main.querySelectorAll("[data-cuescene]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_scene", { index: +e.dataset.cuescene, scene: e.value })));
+    main.querySelectorAll("[data-cuelayout]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_layout", { index: +e.dataset.cuelayout, layout: e.value || null })));
     main.querySelectorAll("[data-cuemove]").forEach((e) => e.addEventListener("click", () => ctx.send("cue_move", { from: +e.dataset.cuemove, to: +e.dataset.cuemove + +e.dataset.by })));
   },
 };

@@ -13,7 +13,7 @@ document.body.classList.toggle("remote", remote);
 
 const TABS = [
   ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["layouts", "Layouts", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
 ];
 const BASE = TABS.filter(([, , r]) => !remote || r);
 let tabs = BASE;
@@ -25,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 
 const volatile = (s) => {
   const c = JSON.parse(JSON.stringify(s));
-  delete c.clock; if (c.presentation) { const A = c.presentation.autopilot; if (A) { A.hold = A.holdMs > 0; delete A.holdMs; delete A.lastAt; if (A.undo) A.undo = { why: A.undo.why }; } c.presentation.live = { ...c.presentation.live, until: 0 }; c.presentation.cd = c.presentation.countdownLeft != null; delete c.presentation.countdownLeft; delete c.presentation.countdown; } delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
+  delete c.clock; if (c.layout) c.layout.progress = c.layout.progress != null; if (c.autoLayout) delete c.autoLayout.lastAt; if (c.presentation) { const A = c.presentation.autopilot; if (A) { A.hold = A.holdMs > 0; delete A.holdMs; delete A.lastAt; if (A.undo) A.undo = { why: A.undo.why }; } c.presentation.live = { ...c.presentation.live, until: 0 }; c.presentation.cd = c.presentation.countdownLeft != null; delete c.presentation.countdownLeft; delete c.presentation.countdown; } delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
   delete c.director.speaking; for (const x of Object.values(c.cleanup || {})) for (const f of Object.values(x.features)) delete f.working; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
@@ -116,6 +116,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, select, textarea, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
   const s = last; if (!s) return;
   const k = e.key;
+  if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && s.layouts?.[+e.code.slice(5) - 1]) { send("layout:" + s.layouts[+e.code.slice(5) - 1].id); return; }
   if (k === "?") { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); return; }
   if (k === "Enter" && !e.target.closest("button, a, [role=button]")) send("take");
   else if (k === "c" || k === "C") send("cut");
@@ -125,7 +126,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "S") send("standby_now");
   else if (k === "R" && e.shiftKey) send("record");
 });
-const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#main").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
