@@ -323,11 +323,11 @@ fn the_delay_codec_choice_prefers_hardware_then_software_then_lossless() {
         DelayCodecChoice::HardwareH264(hw)
     );
     assert_eq!(
-        choose_delay_codec(&[sw.clone()], true, hd30),
+        choose_delay_codec(std::slice::from_ref(&sw), true, hd30),
         DelayCodecChoice::SoftwareH264(sw.clone())
     );
     assert_eq!(
-        choose_delay_codec(&[sw.clone()], false, hd30),
+        choose_delay_codec(std::slice::from_ref(&sw), false, hd30),
         DelayCodecChoice::DeltaRle,
         "software H.264 only when allowed"
     );
