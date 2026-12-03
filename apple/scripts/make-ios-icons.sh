@@ -14,11 +14,11 @@ flat() { # svg png : render 1024, drop alpha
 }
 
 # any: the master with square corners
-sed 's/rx="229"/rx="0"/' "$root/docs/assets/icon.svg" > "$tmp/any.svg"
+sed 's/rx="229"/rx="0"/g' "$root/docs/assets/icon.svg" > "$tmp/any.svg"
 flat "$tmp/any.svg" "$out/icon-1024.png"
 
 # dark: the same mark on a deeper gradient
-sed -e 's/#4f46e5/#2b2780/' -e 's/#0d9488/#0a5c55/' "$tmp/any.svg" > "$tmp/dark.svg"
+sed -e 's/#6258f2/#34308a/' -e 's/#3f6fd0/#254a96/' -e 's/#0f9d8f/#0a5c55/' "$tmp/any.svg" > "$tmp/dark.svg"
 flat "$tmp/dark.svg" "$out/icon-1024-dark.png"
 
 # tinted: white mono mark on black; iOS applies the user's tint
