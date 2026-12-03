@@ -52,6 +52,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build the Studio engine host for iOS (slides through the C interface)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
       - name: Generate the Xcode project
         working-directory: apple/iOS
         run: brew install xcodegen && xcodegen generate

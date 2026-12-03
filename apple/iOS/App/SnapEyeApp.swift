@@ -33,7 +33,8 @@ enum AppTab: String, Hashable { case camera, remote, capture, present }
 final class AppEnvironment: ObservableObject {
     @Published var tab: AppTab = .camera
     @Published var screenshotTick = 0
-    let presentation = PresentationModel(source: SampleDeck())
+    /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
+    let presentation = PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
     func makeCameraLink() -> CameraLink {

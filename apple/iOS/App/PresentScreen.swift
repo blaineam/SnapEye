@@ -25,7 +25,7 @@ struct AudienceView: View {
             Color.black
             if let f = model.audienceFrame {
                 if let ui = UIImage(data: f.image), !f.image.isEmpty {
-                    Image(uiImage: ui).resizable().scaledToFit()
+                    Image(uiImage: ui).resizable().scaledToFit().accessibilityLabel(f.title)
                 } else {
                     Text(f.title).font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center).padding(48).minimumScaleFactor(0.3)

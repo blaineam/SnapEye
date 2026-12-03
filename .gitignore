@@ -3,3 +3,4 @@ target/
 node_modules/
 web-tests/studio/shots/
 __pycache__/
+apple/build/

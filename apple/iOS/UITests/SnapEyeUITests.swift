@@ -84,9 +84,9 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["stage-progress"].label, "2 of 3")
         // No second screen in the simulator, so the slide fills this screen.
         app.buttons["present-start"].tap()
-        XCTAssertTrue(app.staticTexts["audience-fullscreen"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["audience-fullscreen"].label, "How SnapEye presents")
-        app.staticTexts["audience-fullscreen"].doubleTap()
+        XCTAssertTrue(app.descendants(matching: .any)["audience-fullscreen"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any)["audience-fullscreen"].label, "How SnapEye presents")
+        app.descendants(matching: .any)["audience-fullscreen"].doubleTap()
         XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5))
     }
 }

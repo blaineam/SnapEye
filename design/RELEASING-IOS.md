@@ -80,3 +80,11 @@ needs no special entitlement beyond its App ID and the shared group.
 `AppStoreBasicsTests` (in SnapEyeKit, run by `swift test` and the `kit` CI job) fails if a usage string, the
 privacy manifest in the app or extension, the app group on either target, the bundle ids, the shared version
 keys, this document or the icon go missing or drift.
+
+## Studio engine in the app
+
+The Present tab draws slides with the shared Rust engine. `apple/scripts/build-studio-xcframework.sh`
+builds `crates/studio-host-ffi` for macOS, iOS device and iOS simulator into `apple/build/StudioHost.xcframework`
+(ignored by git); the app target links it and a pre-build step builds it once if it is missing. It needs the Rust
+targets `aarch64-apple-ios` and `aarch64-apple-ios-sim` (`rustup target add`). The broadcast extension does not
+link it, so its memory stays small.

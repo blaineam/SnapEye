@@ -9,6 +9,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
 out="${1:-apple/build}"; mkdir -p "$out"; xc="$out/StudioHost.xcframework"; rm -rf "$xc"
 args=()
 for t in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim; do
+  # Match the apps' deployment targets so the linker does not warn about objects built for the SDK's newest OS.
+  case "$t" in *ios*) export IPHONEOS_DEPLOYMENT_TARGET=18.0;; *) export MACOSX_DEPLOYMENT_TARGET=14.0;; esac
   nice cargo build --release --locked -p studio-host-ffi --target "$t"
   args+=(-library "target/$t/release/libstudio_host_ffi.a" -headers crates/studio-host-ffi/include)
 done
