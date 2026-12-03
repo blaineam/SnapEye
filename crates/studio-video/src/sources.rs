@@ -330,3 +330,80 @@ impl VideoSource for ScriptedSource {
         "Scripted".into()
     }
 }
+
+// ---- pictures pushed in from outside ----------------------------------------------------------
+
+struct PushSlot {
+    frame: Option<Frame>,
+    /// Counts pictures set, so a picture is delivered once.
+    seq: u64,
+}
+
+/// A source fed from outside (a phone's camera, a capture API the engine does not own): the
+/// owner keeps a [`PushHandle`] and sets pictures from any thread; the engine polls the newest.
+pub struct PushSource {
+    slot: std::sync::Arc<std::sync::Mutex<PushSlot>>,
+    seen: u64,
+    name: String,
+}
+
+/// The sending end of a [`PushSource`]; cloneable, usable from any thread.
+#[derive(Clone)]
+pub struct PushHandle {
+    slot: std::sync::Arc<std::sync::Mutex<PushSlot>>,
+}
+
+impl PushSource {
+    pub fn new(name: &str) -> (PushSource, PushHandle) {
+        let slot = std::sync::Arc::new(std::sync::Mutex::new(PushSlot {
+            frame: None,
+            seq: 0,
+        }));
+        (
+            PushSource {
+                slot: slot.clone(),
+                seen: 0,
+                name: name.into(),
+            },
+            PushHandle { slot },
+        )
+    }
+}
+
+impl PushHandle {
+    /// Set the newest picture (any size; an older unread one is replaced). Its `pts` should be on
+    /// the show clock; recordings stamp the file with it.
+    pub fn set_frame(&self, f: Frame) {
+        if let Ok(mut s) = self.slot.lock() {
+            s.frame = Some(f);
+            s.seq += 1;
+        }
+    }
+
+    /// How many pictures have been set.
+    pub fn count(&self) -> u64 {
+        self.slot.lock().map_or(0, |s| s.seq)
+    }
+}
+
+impl VideoSource for PushSource {
+    fn poll(&mut self, _now: Micros) -> Option<Frame> {
+        let s = self.slot.lock().ok()?;
+        if s.seq == self.seen {
+            return None;
+        }
+        self.seen = s.seq;
+        s.frame.clone()
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        self.slot
+            .lock()
+            .ok()?
+            .frame
+            .as_ref()
+            .map(|f| (f.width, f.height))
+    }
+    fn describe(&self) -> String {
+        self.name.clone()
+    }
+}

@@ -38,6 +38,7 @@ pub struct Engine {
     pub studio: Studio,
     pub program: Program,
     sources: BTreeMap<String, Box<dyn VideoSource>>,
+    pushers: BTreeMap<String, crate::sources::PushHandle>,
     iso: Option<IsoRecorder>,
     delay: Option<DelayBuffer>,
     fps: Fps,
@@ -58,6 +59,7 @@ impl Engine {
             studio,
             program,
             sources: BTreeMap::new(),
+            pushers: BTreeMap::new(),
             iso: None,
             delay: None,
             fps,
@@ -87,7 +89,28 @@ impl Engine {
         self.sources.insert(id.into(), source);
     }
 
+    /// Add a source that is fed from outside; the handle can be cloned and used from any thread.
+    /// The engine also keeps one, so [`Engine::set_source_frame`] reaches it by id.
+    pub fn add_push_source(&mut self, id: &str, name: &str) -> crate::sources::PushHandle {
+        let (src, handle) = crate::sources::PushSource::new(name);
+        self.sources.insert(id.into(), Box::new(src));
+        self.pushers.insert(id.into(), handle.clone());
+        handle
+    }
+
+    /// Give a pushed source its newest picture. False when `id` is not a push source.
+    pub fn set_source_frame(&mut self, id: &str, f: Frame) -> bool {
+        match self.pushers.get(id) {
+            Some(h) => {
+                h.set_frame(f);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn remove_source(&mut self, id: &str) {
+        self.pushers.remove(id);
         self.sources.remove(id);
         self.program.forget_source(id);
     }

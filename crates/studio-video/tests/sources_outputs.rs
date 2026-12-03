@@ -111,3 +111,75 @@ fn outputs_receive_pictures_by_role() {
         "closed outputs get nothing more"
     );
 }
+
+#[test]
+fn a_pushed_source_delivers_the_newest_picture_once_and_feeds_the_engine_and_the_iso() {
+    use studio_core::edit::Origin;
+    use studio_core::project::Project;
+    use studio_core::scene::{Layer, Scene, Source, SourceKind};
+    use studio_core::studio::Studio;
+    use studio_core::time::Fps;
+    use studio_video::engine::Engine;
+    use studio_video::program::Program;
+    use studio_video::record::{MemoryFactory, MemoryStore};
+    use studio_video::sources::{PushSource, VideoSource};
+    use studio_video::{gpu_for_tests, Frame};
+
+    // The bare source: newest wins, each picture once, any size.
+    let (mut src, h) = PushSource::new("Phone");
+    assert!(src.poll(0).is_none() && src.size().is_none());
+    h.set_frame(Frame::solid(8, 8, [1, 1, 1, 255], 1));
+    h.set_frame(Frame::solid(16, 9, [2, 2, 2, 255], 2));
+    let f = src.poll(10).expect("the newest");
+    assert_eq!((f.width, f.pts), (16, 2));
+    assert!(src.poll(11).is_none(), "delivered once");
+    assert_eq!(src.size(), Some((16, 9)));
+    assert_eq!(src.describe(), "Phone");
+    assert_eq!(h.clone().count(), 2);
+
+    // Through the engine and into the recording.
+    let Some(gpu) = gpu_for_tests() else { return };
+    let mut p = Project::new("t");
+    p.canvas.width = 64;
+    p.canvas.height = 36;
+    p.fps = Fps::F25;
+    p.sources.push(Source {
+        id: "phone".into(),
+        name: "phone".into(),
+        kind: SourceKind::Camera {
+            device: "phone".into(),
+        },
+    });
+    p.scenes.push(Scene {
+        id: "s".into(),
+        name: "s".into(),
+        layers: vec![Layer::full("phone")],
+    });
+    let mut eng = Engine::new(Studio::new(p), Program::new(gpu, 64, 36));
+    let handle = eng.add_push_source("phone", "Phone");
+    eng.studio.switch(0, "s", None, Origin::Manual).unwrap();
+    assert!(!eng.set_source_frame("nobody", Frame::solid(2, 2, [0; 4], 0)));
+    let store = MemoryStore::default();
+    let dir = tempfile::tempdir().unwrap();
+    assert!(eng.set_source_frame("phone", Frame::solid(32, 18, [255, 0, 0, 255], 0)));
+    eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    let mut live = Vec::new();
+    for n in 0..10u64 {
+        let now = Fps::F25.time_of(n);
+        if n == 5 {
+            // A different size, from a clone of the handle on another thread.
+            let h2 = handle.clone();
+            std::thread::spawn(move || h2.set_frame(Frame::solid(80, 45, [0, 0, 255, 255], now)))
+                .join()
+                .unwrap();
+        }
+        live.push(eng.tick(now).unwrap().live);
+    }
+    eng.stop_recording(1_000_000).unwrap();
+    assert!(live[2].pixel(32, 18)[0] > 240, "red at first");
+    assert!(live[8].pixel(32, 18)[2] > 240, "blue after the push");
+    let iso = store.frames(&dir.path().join("iso-phone.mp4"));
+    assert!(iso.len() >= 2, "the ISO got both pictures: {}", iso.len());
+    assert_eq!((iso[0].width, iso[0].height), (32, 18));
+}
