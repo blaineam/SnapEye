@@ -261,3 +261,11 @@ fn standby_silences_the_mics_brings_up_the_music_and_restores_exactly() {
     assert_eq!(e.mixer().channel_mut("mic").unwrap().gain_db, -6.0);
     e.leave_standby(); // no-op
 }
+
+#[test]
+fn the_live_mixer_can_be_read_through_a_shared_reference() {
+    let mut e = engine(&["mic"]);
+    e.mixer().channel_mut("mic").unwrap().mute = true;
+    let shared: &Engine = &e;
+    assert!(shared.mixer_ref().channels().next().unwrap().mute);
+}

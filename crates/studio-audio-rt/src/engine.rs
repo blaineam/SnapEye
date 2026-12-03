@@ -66,6 +66,11 @@ impl Engine {
         &mut self.mixer
     }
 
+    /// Shared access to the live mixer (for the control surface's read side).
+    pub fn mixer_ref(&self) -> &Mixer {
+        &self.mixer
+    }
+
     pub fn delay(&mut self) -> &mut ProgramDelay {
         &mut self.delay
     }
