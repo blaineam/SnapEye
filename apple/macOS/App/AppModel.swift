@@ -9,6 +9,7 @@ typealias AppSettings = SnapEyeMacCore.Settings
 
 @MainActor
 final class AppModel: ObservableObject {
+    static let shared = AppModel()
     @Published var settings: AppSettings { didSet { save(); applySettings() } }
     @Published var isRecording = false
     @Published var status = "Ready"
