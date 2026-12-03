@@ -6,7 +6,7 @@ cargo build --locked -p studio-vcam --bins
 bin=$PWD/target/debug
 out=$(mktemp -d)
 source scripts/ci/linux-sound.sh
-GST_DEBUG=pipewire*:5 "$bin/vcam-feed" --pipewire --seconds 12 --width 640 --height 360 --fps 30 > "$out/feed.txt" 2>&1 &
+GST_DEBUG=pipewire*:5 "$bin/vcam-feed" --pipewire --seconds 40 --width 640 --height 360 --fps 30 > "$out/feed.txt" 2>&1 &
 feed=$!
 for _ in $(seq 1 40); do pw-cli ls Node 2>/dev/null | grep -q "snapeye-camera" && break; sleep 0.3; done
 pw-cli ls Node | grep -B2 -A8 "snapeye-camera" || true
