@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use studio_audio::mixer::{Bus, Channel, Mixer, Stereo};
 use studio_audio::plugin::{Automation, Chain, ChainSpec, PluginHost, Problem};
+use studio_audio::track::{AudioSink, TrackFeeder};
 use studio_clean::{Ducker, Masker};
 use studio_core::scene::Id;
 
@@ -49,6 +50,17 @@ pub struct Engine {
     masking: Option<Masking>,
     taps: Vec<Tap>,
     sink: Option<Box<dyn ProgramSink>>,
+    audio: Option<AudioRecording>,
+    /// Samples processed since the engine started: the engine's own clock.
+    clock_frames: u64,
+}
+
+/// Audio going to recording files: the program mix and the dry inputs, each to its own sink.
+struct AudioRecording {
+    program: Option<TrackFeeder>,
+    isos: BTreeMap<Id, TrackFeeder>,
+    /// Engine clock frame at which the recording started.
+    origin: u64,
 }
 
 /// Where the program (after the delay) goes besides the output device: a virtual audio cable
@@ -101,6 +113,8 @@ impl Engine {
             recorder: None,
             taps: vec![],
             sink: None,
+            audio: None,
+            clock_frames: 0,
             problems: vec![],
             standby: None,
             ducking: None,
@@ -370,6 +384,46 @@ impl Engine {
         self.sink = None;
     }
 
+    /// Start sending audio to recording files: the program mix (taken before the program delay,
+    /// so it matches the live picture that is recorded) and each input dry, to its own sink. Time
+    /// zero is now. Blocks reach the sinks gap-free and in order (see `studio_audio::track`).
+    pub fn start_audio_recording(
+        &mut self,
+        program: Option<Box<dyn AudioSink>>,
+        isos: BTreeMap<Id, Box<dyn AudioSink>>,
+    ) {
+        let rate = self.rate;
+        self.audio = Some(AudioRecording {
+            program: program.map(|s| TrackFeeder::new(s, rate, 2)),
+            isos: isos
+                .into_iter()
+                .map(|(id, s)| (id, TrackFeeder::new(s, rate, 1)))
+                .collect(),
+            origin: self.clock_frames,
+        });
+    }
+
+    /// Stop audio recording and finish every file, padded to the same length. Returns the frames
+    /// written to each file, the program under the id `"program"`.
+    pub fn stop_audio_recording(&mut self) -> Result<BTreeMap<String, u64>, String> {
+        let Some(a) = self.audio.take() else {
+            return Ok(BTreeMap::new());
+        };
+        let end_us = (self.clock_frames - a.origin) * 1_000_000 / self.rate.max(1) as u64;
+        let mut out = BTreeMap::new();
+        if let Some(p) = a.program {
+            out.insert("program".to_string(), p.finish(end_us)?);
+        }
+        for (id, f) in a.isos {
+            out.insert(id, f.finish(end_us)?);
+        }
+        Ok(out)
+    }
+
+    pub fn audio_recording(&self) -> bool {
+        self.audio.is_some()
+    }
+
     pub fn start_recording(&mut self, r: Recorder) {
         self.recorder = Some(r);
     }
@@ -386,6 +440,44 @@ impl Engine {
     }
 
     pub fn process(&mut self, inputs: &[(&str, &[f32])], frames: usize) -> Output {
+        self.process_inner(None, inputs, frames)
+    }
+
+    /// As [`process`](Self::process), with the time of this block's first sample on the recording
+    /// clock (microseconds since audio recording started). A device that stalled leaves a gap the
+    /// recorded files fill with silence; a block that arrives late is trimmed. Without it the
+    /// engine counts its own samples.
+    pub fn process_at(
+        &mut self,
+        recording_us: u64,
+        inputs: &[(&str, &[f32])],
+        frames: usize,
+    ) -> Output {
+        self.process_inner(Some(recording_us), inputs, frames)
+    }
+
+    fn process_inner(
+        &mut self,
+        recording_us: Option<u64>,
+        inputs: &[(&str, &[f32])],
+        frames: usize,
+    ) -> Output {
+        let block_us = match (&self.audio, recording_us) {
+            (Some(_), Some(us)) => us,
+            (Some(a), None) => (self.clock_frames - a.origin) * 1_000_000 / self.rate.max(1) as u64,
+            _ => 0,
+        };
+        self.clock_frames += frames as u64;
+        if let Some(a) = &mut self.audio {
+            for (id, x) in inputs {
+                if let Some(f) = a.isos.get_mut(*id) {
+                    let mut b = vec![0.0f32; frames];
+                    let n = x.len().min(frames);
+                    b[..n].copy_from_slice(&x[..n]);
+                    f.push(block_us, &b);
+                }
+            }
+        }
         if let Some(r) = &mut self.recorder {
             r.push(inputs, frames); // dry
         }
@@ -455,6 +547,15 @@ impl Engine {
             }
         }
         let mut program = buses.remove(&self.program_bus).unwrap_or_default();
+        if let Some(f) = self.audio.as_mut().and_then(|a| a.program.as_mut()) {
+            // before the delay: this is the sound that goes with the live picture
+            let mut lr = Vec::with_capacity(frames * 2);
+            for (l, r) in program.l.iter().zip(&program.r) {
+                lr.push(*l);
+                lr.push(*r);
+            }
+            f.push(block_us, &lr);
+        }
         self.delay.process(&mut program.l, &mut program.r);
         if let Some(s) = &mut self.sink {
             s.push(&program.l, &program.r);

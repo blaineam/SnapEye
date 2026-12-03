@@ -8,6 +8,7 @@ pub mod delay;
 pub mod meter;
 pub mod mixer;
 pub mod plugin;
+pub mod track;
 
 pub use mixer::{Bus, BusSend, Channel, Mixer, Stereo};
 pub use plugin::{Chain, ChainSpec, PluginFormat, PluginHost, PluginInstance, SlotSpec};
