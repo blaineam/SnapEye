@@ -20,6 +20,8 @@ pub mod loudness;
 #[cfg(feature = "plugin")]
 pub mod plugin;
 pub mod spectral;
+#[cfg(feature = "surface")]
+pub mod surface;
 
 pub use chain::{
     Cleanup, Feature, LearnState, LoudnessPreset, MasterSettings, Preset, Role, Settings, Status,

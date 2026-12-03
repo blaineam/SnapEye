@@ -11,10 +11,13 @@ publish.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 studio-audio = { path = "../studio-audio", optional = true }
+studio-core = { path = "../studio-core", optional = true }
 
 [features]
 # Host the clean-up as a built-in plug-in in a Studio audio chain (`builtin:` ids).
 plugin = ["dep:studio-audio", "dep:serde_json"]
+# The state/press surface (`CleanRig`) over the per-channel control handles.
+surface = ["plugin", "dep:studio-core"]
 
 [dev-dependencies]
 serde_json.workspace = true

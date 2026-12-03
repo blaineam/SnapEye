@@ -94,6 +94,8 @@ Automatic parts (`studio_auto::AutoStudio`, adds to the above): `auto` (director
 standby or resume). Option `pace` (0 calm to 100 lively). A manual cut holds the director off
 for the override time; pressing `auto_resume` ends that early.
 
+Clean-up (`studio_clean::surface::CleanRig`, merged like the mixer; `arg` is an object whose `id` is a mixer channel id or `master`): `cleanup_feature` (`{id, feature, on?}`, toggles when `on` is missing; features are `tone`, `level`, `noise`, `hum`, `gate`, `deess`, `room`, `feedback`, `ducking`, `masking`, and on the master `limiter` and `loudness`), `cleanup_strength` (`{id, feature, value}`, 0 to 1), `cleanup_bypass` (`{id, on?}`, the A/B switch), `cleanup_learn` (`{id}`, a Learn pass), `cleanup_freeze` (`{id, on?}`, hold what was learned), `cleanup_loudness` (`{id: "master", preset, lufs?, truePeak?}` with `preset` one of `broadcast`, `web`, `web_loud`, `podcast`, `custom`). State: one `cleanup` item per feed with `source`, `bypass`, `frozen`, `learn` (`idle`, `learning`, `learned`), `features` (`on`, `strength`, and `working`, a 0 to 1 meter that is read live) and, on the master, `loudness` (`preset`, `lufs`, `truePeak`). It offers no options.
+
 Mixer (`studio_audio::Mixer`): `mute:<channel>`, `solo:<channel>`, `mutebus:<bus>`; options
 `gain:<channel>` (dB), `pan:<channel>` (-100 to 100), `busgain:<bus>` (dB).
 
