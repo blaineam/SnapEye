@@ -3826,6 +3826,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-speech"
+version = "0.1.0"
+dependencies = [
+ "libloading 0.9.1",
+ "serde_json",
+ "studio-auto",
+ "studio-core",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "studio-video"
 version = "0.1.0"
 dependencies = [

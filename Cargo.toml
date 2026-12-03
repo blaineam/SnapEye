@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io", "crates/studio-video", "crates/studio-vst3-testplugin", "crates/studio-vst3"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io", "crates/studio-video", "crates/studio-vst3-testplugin", "crates/studio-vst3", "crates/studio-speech"]
 
 [workspace.package]
 version = "0.1.0"

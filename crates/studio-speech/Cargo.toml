@@ -1,0 +1,18 @@
+[package]
+name = "studio-speech"
+description = "SnapEye Studio: local speech recognition for standby and resume by voice (Vosk, loaded at run time, with a model the user downloads)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+libloading = "0.9"
+serde_json.workspace = true
+thiserror.workspace = true
+studio-core = { path = "../studio-core" }
+studio-auto = { path = "../studio-auto" }
+
+[lints]
+workspace = true
