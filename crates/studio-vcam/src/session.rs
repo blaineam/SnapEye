@@ -83,6 +83,25 @@ impl Session {
         self.send_prepared(px, now)
     }
 
+    /// Send one picture (BGRA, any size; letterboxed to the camera format).
+    pub fn send_bgra_fit(
+        &mut self,
+        bgra: &[u8],
+        w: u32,
+        h: u32,
+        now: Instant,
+    ) -> Result<(), RingError> {
+        let f = self.cfg.format;
+        let px = transform::fit_letterbox(
+            bgra,
+            w as usize,
+            h as usize,
+            f.width as usize,
+            f.height as usize,
+        );
+        self.send_prepared(px, now)
+    }
+
     /// Send one picture already in the camera size, BGRA.
     pub fn send_bgra(&mut self, bgra: &[u8], now: Instant) -> Result<(), RingError> {
         self.send_prepared(bgra.to_vec(), now)
