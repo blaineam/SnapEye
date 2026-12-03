@@ -44,6 +44,8 @@ pub struct Engine {
     fx: SceneFx,
     last: BTreeMap<String, Frame>,
     stream_captions: Option<crate::caption::CaptionLayer>,
+    stinger: Option<crate::stinger::Stinger>,
+    sanctuary_scene: Option<String>,
 }
 
 impl Engine {
@@ -59,6 +61,8 @@ impl Engine {
             fx: SceneFx::default(),
             last: BTreeMap::new(),
             stream_captions: None,
+            stinger: None,
+            sanctuary_scene: None,
         }
     }
 
@@ -91,6 +95,50 @@ impl Engine {
     pub fn push_caption(&mut self, cue: crate::caption::CaptionCue) {
         if let Some(l) = self.program.captions_mut() {
             l.push(cue);
+        }
+    }
+
+    /// The animation played over stinger transitions.
+    pub fn set_stinger(&mut self, s: Option<crate::stinger::Stinger>) {
+        self.stinger = s;
+    }
+
+    /// The scene the sanctuary screens show, independent of the program (slides to the room while
+    /// the stream shows cameras). `None` mirrors the program.
+    pub fn set_sanctuary_scene(&mut self, scene: Option<&str>) {
+        self.sanctuary_scene = scene.map(String::from);
+    }
+
+    /// The preview (what the next take will put on air) as a picture.
+    pub fn render_preview(&mut self) -> Option<Frame> {
+        let id = self.studio.preview()?.clone();
+        Some(
+            self.program
+                .render_scene(self.studio.project(), &id, &self.fx)
+                .0,
+        )
+    }
+
+    /// Show this tick on the open outputs: program, preview and the sanctuary screens.
+    pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
+        use crate::outputs::OutputRole;
+        outputs.present(OutputRole::Program, &out.live);
+        if outputs.count(OutputRole::Preview) > 0 {
+            if let Some(p) = self.render_preview() {
+                outputs.present(OutputRole::Preview, &p);
+            }
+        }
+        if outputs.count(OutputRole::Sanctuary) > 0 {
+            match self.sanctuary_scene.clone() {
+                Some(id) => {
+                    let f = self
+                        .program
+                        .render_scene(self.studio.project(), &id, &self.fx)
+                        .0;
+                    outputs.present(OutputRole::Sanctuary, &f);
+                }
+                None => outputs.present(OutputRole::Sanctuary, &out.live),
+            }
         }
     }
 
@@ -163,9 +211,14 @@ impl Engine {
             }
         }
         let plan = Plan::from_studio(&mut self.studio, now);
+        let stinger_frame = plan
+            .transition
+            .as_ref()
+            .and_then(|t| t.stinger)
+            .and_then(|st| self.stinger.as_ref()?.frame_at(st.position_us));
         let live = self
             .program
-            .render(self.studio.project(), &plan, &self.fx, None, now);
+            .render(self.studio.project(), &plan, &self.fx, stinger_frame, now);
         if let Some(iso) = &mut self.iso {
             iso.program_frame(&live)?;
         }

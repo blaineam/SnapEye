@@ -59,6 +59,21 @@ pub fn render(
     length_us: Micros,
     sink: &mut dyn FrameSink,
 ) -> Result<RenderSummary, RecordError> {
+    render_with_stinger(project, edit, readers, program, None, fps, length_us, sink)
+}
+
+/// As [`render`], with the stinger animation for stinger transitions.
+#[allow(clippy::too_many_arguments)]
+pub fn render_with_stinger(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    program: &mut Program,
+    stinger: Option<&crate::stinger::Stinger>,
+    fps: Fps,
+    length_us: Micros,
+    sink: &mut dyn FrameSink,
+) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
     for n in 0..total {
         let t = fps.time_of(n);
@@ -71,7 +86,12 @@ pub fn render(
             }
         }
         let plan = Plan::from_edit_list(edit, t);
-        let frame = program.render(project, &plan, &SceneFx::default(), None, t);
+        let st = plan
+            .transition
+            .as_ref()
+            .and_then(|tf| tf.stinger)
+            .and_then(|s| stinger?.frame_at(s.position_us));
+        let frame = program.render(project, &plan, &SceneFx::default(), st, t);
         sink.write(&frame)?;
     }
     Ok(RenderSummary {

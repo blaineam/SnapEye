@@ -16,6 +16,7 @@ pub mod program;
 pub mod record;
 pub mod rerender;
 pub mod sources;
+pub mod stinger;
 pub mod titleraster;
 
 pub use compositor::{ChromaKey, Compositor, GpuImage, SceneFx};
