@@ -5836,6 +5836,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-plugin-window"
+version = "0.1.0"
+dependencies = [
+ "studio-audio",
+ "studio-vst3",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "studio-slides"
 version = "0.1.0"
 dependencies = [
@@ -5961,6 +5970,7 @@ name = "studio-vst3-testplugin"
 version = "0.1.0"
 dependencies = [
  "vst3",
+ "windows 0.101.0",
 ]
 
 [[package]]

@@ -100,10 +100,95 @@ impl Class for TestProcessor {
 
 const PARAM_GAIN: u32 = 0;
 const PARAM_EDITOR: u32 = 1;
+/// Read-only: how many times the editor's window has painted (Windows; always 0 elsewhere).
+const PARAM_PAINTS: u32 = 2;
+
+#[cfg(windows)]
+mod gui {
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{
+        BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, FillRect, PAINTSTRUCT,
+    };
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassExW, WM_PAINT, WNDCLASSEXW,
+        WS_CHILD, WS_VISIBLE,
+    };
+
+    pub static PAINTS: AtomicU32 = AtomicU32::new(0);
+
+    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if m == WM_PAINT {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(h, &mut ps);
+            let brush = CreateSolidBrush(COLORREF(0x0000_00FF));
+            FillRect(dc, &ps.rcPaint, brush);
+            let _ = DeleteObject(brush.into());
+            let _ = EndPaint(h, &ps);
+            PAINTS.fetch_add(1, Ordering::SeqCst);
+            return LRESULT(0);
+        }
+        DefWindowProcW(h, m, w, l)
+    }
+
+    /// A red child window of `parent`, repainting on request.
+    pub unsafe fn create_child(parent: *mut c_void, w: i32, h: i32) -> isize {
+        let class: Vec<u16> = "StudioTestEditorView\0".encode_utf16().collect();
+        let Ok(module) = GetModuleHandleW(None) else {
+            return 0;
+        };
+        RegisterClassExW(&WNDCLASSEXW {
+            cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+            lpfnWndProc: Some(proc),
+            hInstance: module.into(),
+            lpszClassName: PCWSTR(class.as_ptr()),
+            ..Default::default()
+        });
+        match CreateWindowExW(
+            Default::default(),
+            PCWSTR(class.as_ptr()),
+            PCWSTR::null(),
+            WS_CHILD | WS_VISIBLE,
+            0,
+            0,
+            w,
+            h,
+            Some(HWND(parent)),
+            None,
+            Some(module.into()),
+            None,
+        ) {
+            Ok(hwnd) => hwnd.0 as isize,
+            Err(_) => 0,
+        }
+    }
+
+    pub unsafe fn destroy(h: isize) {
+        if h != 0 {
+            let _ = DestroyWindow(HWND(h as *mut c_void));
+        }
+    }
+}
+
+#[cfg(windows)]
+fn paints() -> f64 {
+    gui::PAINTS.load(std::sync::atomic::Ordering::SeqCst) as f64
+}
+#[cfg(not(windows))]
+fn paints() -> f64 {
+    0.0
+}
 
 /// The editor: attaches to a window and says so through the read-only "Editor open" parameter.
 struct TestView {
     inner: Arc<Mutex<Inner>>,
+    /// The editor's child window, where there is one.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    child: Mutex<isize>,
 }
 
 impl Class for TestView {
@@ -130,10 +215,16 @@ impl IPlugViewTrait for TestView {
         if parent.is_null() || !platform_ok(t) {
             return kInvalidArgument;
         }
+        #[cfg(windows)]
+        {
+            *self.child.lock().unwrap() = gui::create_child(parent, 320, 200);
+        }
         self.inner.lock().unwrap().editor_open = true;
         kResultOk
     }
     unsafe fn removed(&self) -> tresult {
+        #[cfg(windows)]
+        gui::destroy(std::mem::take(&mut *self.child.lock().unwrap()));
         self.inner.lock().unwrap().editor_open = false;
         kResultOk
     }
@@ -184,7 +275,7 @@ impl IEditControllerTrait for TestProcessor {
     }
     unsafe fn getParameterCount(&self) -> i32 {
         if self.inner.lock().unwrap().kind == Kind::Gain {
-            2
+            3
         } else {
             0
         }
@@ -214,6 +305,17 @@ impl IEditControllerTrait for TestProcessor {
                 info.flags = ParameterInfo_::ParameterFlags_::kIsReadOnly as i32;
                 kResultOk
             }
+            2 => {
+                info.id = PARAM_PAINTS;
+                copy_wstring("Paints", &mut info.title);
+                copy_wstring("Paints", &mut info.shortTitle);
+                copy_wstring("", &mut info.units);
+                info.stepCount = 0;
+                info.defaultNormalizedValue = 0.0;
+                info.unitId = 0;
+                info.flags = ParameterInfo_::ParameterFlags_::kIsReadOnly as i32;
+                kResultOk
+            }
             _ => kInvalidArgument,
         }
     }
@@ -235,6 +337,7 @@ impl IEditControllerTrait for TestProcessor {
         match id {
             PARAM_GAIN => i.a as f64 / 2.0,
             PARAM_EDITOR => i.editor_open as u8 as f64,
+            PARAM_PAINTS => paints(),
             _ => 0.0,
         }
     }
@@ -258,6 +361,7 @@ impl IEditControllerTrait for TestProcessor {
         }
         ComWrapper::new(TestView {
             inner: self.inner.clone(),
+            child: Mutex::new(0),
         })
         .to_com_ptr::<IPlugView>()
         .map_or(std::ptr::null_mut(), |p| p.into_raw())
