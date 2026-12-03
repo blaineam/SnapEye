@@ -64,3 +64,200 @@ impl Keyer for FakeNeuralKeyer {
         Ok(out)
     }
 }
+
+// ---- the real matter: pre- and post-processing (pure, tested everywhere) -----------------------
+
+/// The input size a matting network is run at for a frame: the shorter side `short` (512 for
+/// MODNet's reference size), the longer side in proportion, both rounded up to a multiple of 32,
+/// which the network needs.
+pub fn model_input_size(w: u32, h: u32, short: u32) -> (u32, u32) {
+    let up32 = |n: f32| ((n / 32.0).ceil().max(1.0) as u32) * 32;
+    if w >= h {
+        (
+            up32(short as f32 * w as f32 / h.max(1) as f32),
+            up32(short as f32),
+        )
+    } else {
+        (
+            up32(short as f32),
+            up32(short as f32 * h as f32 / w.max(1) as f32),
+        )
+    }
+}
+
+/// Bilinear resize of a single-channel f32 plane.
+pub fn resize_plane(src: &[f32], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<f32> {
+    let mut out = Vec::with_capacity(dw as usize * dh as usize);
+    let (sx, sy) = (sw as f32 / dw as f32, sh as f32 / dh as f32);
+    for y in 0..dh {
+        let fy = ((y as f32 + 0.5) * sy - 0.5).clamp(0.0, sh as f32 - 1.0);
+        let (y0, ty) = (fy.floor() as usize, fy.fract());
+        let y1 = (y0 + 1).min(sh as usize - 1);
+        for x in 0..dw {
+            let fx = ((x as f32 + 0.5) * sx - 0.5).clamp(0.0, sw as f32 - 1.0);
+            let (x0, tx) = (fx.floor() as usize, fx.fract());
+            let x1 = (x0 + 1).min(sw as usize - 1);
+            let at = |xx: usize, yy: usize| src[yy * sw as usize + xx];
+            let top = at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx;
+            let bot = at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx;
+            out.push(top * (1.0 - ty) + bot * ty);
+        }
+    }
+    out
+}
+
+/// The network input: NCHW floats, the picture resized to `(dw, dh)` and normalised to -1..1
+/// (`(v / 255 - 0.5) / 0.5`, MODNet's convention).
+pub fn prepare_input(f: &Frame, dw: u32, dh: u32) -> Vec<f32> {
+    let mut planes = vec![Vec::with_capacity(f.width as usize * f.height as usize); 3];
+    for p in f.rgba.as_chunks::<4>().0 {
+        for (c, plane) in planes.iter_mut().enumerate() {
+            plane.push(f32::from(p[c]) / 255.0);
+        }
+    }
+    let mut out = Vec::with_capacity(3 * dw as usize * dh as usize);
+    for plane in &planes {
+        out.extend(
+            resize_plane(plane, f.width, f.height, dw, dh)
+                .into_iter()
+                .map(|v| (v - 0.5) / 0.5),
+        );
+    }
+    out
+}
+
+/// Turn the network's matte (`mw` x `mh`, 0..1) into the keyed picture: the input colours with
+/// the matte (resized to the picture) as alpha, multiplied into any alpha already there.
+pub fn apply_matte(f: &Frame, matte: &[f32], mw: u32, mh: u32) -> Frame {
+    let plane = resize_plane(matte, mw, mh, f.width, f.height);
+    let mut out = f.clone();
+    for (p, m) in out.rgba.as_chunks_mut::<4>().0.iter_mut().zip(plane) {
+        p[3] = (f32::from(p[3]) * m.clamp(0.0, 1.0)).round() as u8;
+    }
+    out
+}
+
+/// Where to get a model and what its terms are, shown to the user before they download it. The
+/// app never downloads or bundles weights itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelSpec {
+    pub name: &'static str,
+    pub licence: &'static str,
+    pub source: &'static str,
+    /// What to check before use: the licence of the pinned commit and of the weights.
+    pub note: &'static str,
+    pub expected_sha256: Option<&'static str>,
+}
+
+/// The candidates, none bundled. See the notes at the top of this file.
+pub const MODELS: &[ModelSpec] = &[
+    ModelSpec {
+        name: "MODNet (portrait matting, ONNX)",
+        licence: "Apache-2.0 per the project's current README",
+        source: "https://github.com/ZHKKKe/MODNet",
+        note: "Older snapshots said CC BY-NC-SA 4.0: read the LICENSE of the commit your weights come from, and the weights' own terms.",
+        expected_sha256: None,
+    },
+];
+
+/// Does the file at `path` have this SHA-256 (hex)? Used when a spec carries a hash.
+pub fn file_sha256_matches(path: &std::path::Path, expected_hex: &str) -> std::io::Result<bool> {
+    use sha2::{Digest, Sha256};
+    let bytes = std::fs::read(path)?;
+    let got = Sha256::digest(&bytes);
+    let hex: String = got.iter().map(|b| format!("{b:02x}")).collect();
+    Ok(hex.eq_ignore_ascii_case(expected_hex))
+}
+
+#[cfg(feature = "onnx")]
+pub use onnx::OnnxMatter;
+
+#[cfg(feature = "onnx")]
+mod onnx {
+    use std::path::Path;
+
+    use ort::session::Session;
+    use ort::value::Tensor;
+
+    use super::{apply_matte, model_input_size, prepare_input};
+    use crate::frame::Frame;
+    use crate::keyer::{Keyer, KeyerError};
+
+    /// A matting network run through ONNX Runtime. The runtime library is loaded at run time from
+    /// `runtime` (or `ORT_DYLIB_PATH`); the model file is the user's own download.
+    pub struct OnnxMatter {
+        _env: ort::environment::Environment,
+        session: Session,
+        input: String,
+        output: String,
+        short_side: u32,
+    }
+
+    fn err(e: impl std::fmt::Display) -> KeyerError {
+        KeyerError::Start(e.to_string())
+    }
+
+    impl OnnxMatter {
+        /// Load the runtime (once per process) and the model. The model must take one `float32`
+        /// input `[1, 3, H, W]` normalised to -1..1 and give one `[1, 1, H, W]` matte in 0..1.
+        pub fn load(
+            model: &Path,
+            runtime: Option<&Path>,
+            short_side: u32,
+        ) -> Result<Self, KeyerError> {
+            let lib = runtime
+                .map(Path::to_path_buf)
+                .or_else(|| std::env::var_os("ORT_DYLIB_PATH").map(Into::into))
+                .ok_or_else(|| err("no ONNX Runtime library given (set ORT_DYLIB_PATH)"))?;
+            let env = ort::init_from(&lib)
+                .map_err(err)?
+                .with_name("snapeye-studio")
+                .build()
+                .map_err(err)?;
+            let session = Session::builder(&env)
+                .map_err(err)?
+                .commit_from_file(model)
+                .map_err(err)?;
+            let input = session
+                .inputs()
+                .first()
+                .map(|i| i.name().to_string())
+                .ok_or_else(|| err("the model has no input"))?;
+            let output = session
+                .outputs()
+                .first()
+                .map(|o| o.name().to_string())
+                .ok_or_else(|| err("the model has no output"))?;
+            Ok(OnnxMatter {
+                _env: env,
+                session,
+                input,
+                output,
+                short_side,
+            })
+        }
+    }
+
+    impl Keyer for OnnxMatter {
+        fn key(&mut self, f: &Frame) -> Result<Frame, KeyerError> {
+            let (dw, dh) = model_input_size(f.width, f.height, self.short_side);
+            let data = prepare_input(f, dw, dh);
+            let shape = vec![1i64, 3, i64::from(dh), i64::from(dw)];
+            let tensor =
+                Tensor::from_array((shape, data)).map_err(|e| KeyerError::Io(e.to_string()))?;
+            let outputs = self
+                .session
+                .run(ort::inputs![self.input.as_str() => tensor])
+                .map_err(|e| KeyerError::Io(e.to_string()))?;
+            let (shape, matte) = outputs[self.output.as_str()]
+                .try_extract_tensor::<f32>()
+                .map_err(|e| KeyerError::Io(e.to_string()))?;
+            let dims: Vec<i64> = shape.iter().copied().collect();
+            let (mh, mw) = match dims.as_slice() {
+                [_, _, h, w] => (*h as u32, *w as u32),
+                other => return Err(KeyerError::Io(format!("unexpected matte shape {other:?}"))),
+            };
+            Ok(apply_matte(f, matte, mw, mh))
+        }
+    }
+}

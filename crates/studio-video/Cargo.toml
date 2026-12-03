@@ -17,7 +17,15 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 font8x8 = "0.3"
+sha2 = "0.10"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"], optional = true }
 png = "0.18"
+
+[features]
+# Neural matting through ONNX Runtime, loaded at run time from a library the user installs
+# (ORT_DYLIB_PATH or an explicit path). Off by default: nothing of ONNX Runtime is built in or
+# shipped, and no model is bundled.
+onnx = ["dep:ort"]
 
 [lints]
 workspace = true

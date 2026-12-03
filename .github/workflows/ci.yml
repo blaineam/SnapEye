@@ -121,6 +121,33 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --locked -p studio-video
 
+  studio-onnx:
+    # The neural matter's real route through ONNX Runtime with a tiny hand-built model (no real
+    # network, no weights): the runtime library comes from the onnxruntime wheel and is loaded at
+    # run time, exactly as it would be from a user's install.
+    runs-on: ubuntu-latest
+    env:
+      STUDIO_REQUIRE_ORT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: ONNX Runtime
+        run: |
+          python3 -m pip install "onnxruntime>=1.32"
+          lib=$(python3 - <<'PY'
+          import glob, os, onnxruntime
+          d = os.path.join(os.path.dirname(onnxruntime.__file__), "capi")
+          print(sorted(glob.glob(os.path.join(d, "libonnxruntime.so*")))[0])
+          PY
+          )
+          echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
+      - run: cargo test --locked -p studio-video --features onnx --test onnx --test neural
+
   site:
     # The marketing site in docs/ is mirrored by another site, so it must keep
     # working from any sub-path: relative links only, every page complete.
