@@ -4152,6 +4152,7 @@ dependencies = [
  "libloading 0.9.1",
  "serde_json",
  "studio-auto",
+ "studio-captions",
  "studio-core",
  "thiserror 2.0.21",
 ]

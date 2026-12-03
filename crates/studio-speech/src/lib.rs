@@ -6,6 +6,7 @@
 //! attention word is just the first word of each phrase in the grammar.
 
 pub mod audio;
+pub mod captions;
 pub mod vosk;
 
-pub use vosk::{Vosk, VoskError, VoskRecogniser};
+pub use vosk::{CaptionRecogniser, Heard, Vosk, VoskError, VoskRecogniser};

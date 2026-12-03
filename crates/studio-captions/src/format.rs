@@ -123,3 +123,43 @@ mod tests {
         assert_eq!(srt_time(59_999_000), "00:00:59,999");
     }
 }
+
+/// Write `<recording>.vtt` and `<recording>.srt` beside a recording (`clip.mp4` gets `clip.vtt`
+/// and `clip.srt`). Returns the two paths.
+pub fn write_sidecars(
+    recording: &std::path::Path,
+    cues: &[Cue],
+) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+    let (vtt, srt) = (
+        recording.with_extension("vtt"),
+        recording.with_extension("srt"),
+    );
+    std::fs::write(&vtt, to_vtt(cues))?;
+    std::fs::write(&srt, to_srt(cues))?;
+    Ok((vtt, srt))
+}
+
+#[cfg(test)]
+mod sidecar_tests {
+    use super::*;
+
+    #[test]
+    fn sidecars_land_beside_the_recording() {
+        let d = std::env::temp_dir().join(format!("sidecar-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let rec = d.join("Screen Recording.mp4");
+        let cue = Cue {
+            id: 1,
+            start_us: 0,
+            end_us: 1_000_000,
+            text: "Hi".into(),
+            provisional: false,
+        };
+        let (v, s) = write_sidecars(&rec, &[cue]).unwrap();
+        assert_eq!(v.file_name().unwrap(), "Screen Recording.vtt");
+        assert!(std::fs::read_to_string(s)
+            .unwrap()
+            .contains("00:00:00,000 --> 00:00:01,000"));
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
