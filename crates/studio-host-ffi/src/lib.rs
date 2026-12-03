@@ -377,6 +377,34 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
     });
 }
 
+/// Sound for a mixer input (for example `mic1`): `count` mono float samples at 48 kHz. It reaches the mixer on the
+/// engine's next ticks and the recording when one is running. Returns 1 when accepted, 0 when the engine is not
+/// running, -1 for bad arguments.
+///
+/// # Safety
+/// `h` is a live host; `input` is NUL-terminated; `mono48k` has `count` readable floats.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_feed_audio(
+    h: *mut StudioHost,
+    input: *const c_char,
+    mono48k: *const f32,
+    count: usize,
+) -> i32 {
+    if h.is_null() || input.is_null() || mono48k.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, name, samples) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(input),
+            std::slice::from_raw_parts(mono48k, count),
+        )
+    };
+    let Ok(name) = name.to_str() else { return -1 };
+    i32::from(host.0.feed_audio(name, samples))
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -632,6 +660,29 @@ mod tests {
         assert!(reader_callbacks().is_some());
         snapeye_studio_set_reader_callbacks(std::ptr::null_mut(), None, None, None, None);
         assert!(reader_callbacks().is_none());
+    }
+
+    #[test]
+    fn audio_for_a_mixer_input_is_accepted() {
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let name = CString::new("mic1").unwrap();
+        let tone: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.058).sin() * 0.5).collect();
+        // SAFETY: h is live; name is NUL-terminated; tone has 4800 floats.
+        unsafe {
+            assert_eq!(
+                snapeye_studio_feed_audio(h, name.as_ptr(), tone.as_ptr(), tone.len()),
+                1
+            );
+            assert_eq!(
+                snapeye_studio_feed_audio(std::ptr::null_mut(), name.as_ptr(), tone.as_ptr(), 1),
+                -1
+            );
+            assert_eq!(
+                snapeye_studio_feed_audio(h, std::ptr::null(), tone.as_ptr(), 1),
+                -1
+            );
+            snapeye_studio_free(h);
+        }
     }
 
     #[test]

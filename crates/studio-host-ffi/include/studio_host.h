@@ -46,6 +46,8 @@ void snapeye_studio_set_reader_callbacks(void *user,
     int (*next)(void *user, void *handle, unsigned char *rgba, unsigned long capacity, unsigned long long *pts_us),
     int (*rewind)(void *user, void *handle),
     void (*close)(void *user, void *handle));
+// Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
+int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

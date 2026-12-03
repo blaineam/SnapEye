@@ -101,4 +101,10 @@ final class StudioHost: @unchecked Sendable {
         return snapeye_studio_source_frame_bgra(handle, id, UInt32(width), UInt32(height), UInt(bytesPerRow),
                                                 bgra.assumingMemoryBound(to: UInt8.self), opaque ? 1 : 0) == 1
     }
+
+    /// Sound for a mixer input such as "mic1": mono Float at 48 kHz. True when the engine took it.
+    @discardableResult func feedAudio(input: String, mono48k: [Float]) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return mono48k.withUnsafeBufferPointer { snapeye_studio_feed_audio(handle, input, $0.baseAddress, UInt($0.count)) } == 1
+    }
 }
