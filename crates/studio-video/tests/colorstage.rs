@@ -49,15 +49,28 @@ fn grades() -> Vec<(&'static str, Grade)> {
         ..Grade::identity()
     };
     let lut = Grade {
-        lut: Some(Lut3d::from_fn(17, |p| [p[0].powf(0.8), p[1], (p[2] * 0.9 + 0.05).min(1.0)])),
+        lut: Some(Lut3d::from_fn(17, |p| {
+            [p[0].powf(0.8), p[1], (p[2] * 0.9 + 0.05).min(1.0)]
+        })),
         ..Grade::identity()
     };
     let all = Grade {
         matrix: Mat3([[0.9, 0.1, 0.0], [0.05, 0.9, 0.05], [0.0, 0.1, 0.9]]),
         cdl: cdl.cdl,
-        lut: Some(Grade { cdl: cdl.cdl, ..Grade::identity() }.bake_lut(33)),
+        lut: Some(
+            Grade {
+                cdl: cdl.cdl,
+                ..Grade::identity()
+            }
+            .bake_lut(33),
+        ),
     };
-    vec![("white balance", wb), ("cdl", cdl), ("lut", lut), ("everything", all)]
+    vec![
+        ("white balance", wb),
+        ("cdl", cdl),
+        ("lut", lut),
+        ("everything", all),
+    ]
 }
 
 #[test]
@@ -77,7 +90,10 @@ fn the_gpu_stage_matches_the_cpu_reference() {
         eprintln!("{name}: max diff {max}, fraction over 2: {bad:.5}");
         // Software rasterisers differ from the CPU in pow()/exp2 rounding by a level or two.
         assert!(max <= 4, "{name}: max channel difference {max}");
-        assert!(bad < 0.01, "{name}: {bad} of channels differ by more than 2");
+        assert!(
+            bad < 0.01,
+            "{name}: {bad} of channels differ by more than 2"
+        );
         // Alpha passes through untouched.
         for (a, b) in got.rgba.chunks(4).zip(f.rgba.chunks(4)) {
             assert_eq!(a[3], b[3], "{name}: alpha");
@@ -133,7 +149,10 @@ fn no_grade_means_the_picture_is_untouched_and_identity_clears_a_grade() {
     let back = prog.render(&p, &plan("s"), &SceneFx::default(), None, 0);
     assert_eq!(back, base, "an identity grade clears the stage");
     prog.set_source_grade("cam", None);
-    assert_eq!(prog.render(&p, &plan("s"), &SceneFx::default(), None, 0), base);
+    assert_eq!(
+        prog.render(&p, &plan("s"), &SceneFx::default(), None, 0),
+        base
+    );
 }
 
 #[test]
@@ -141,7 +160,16 @@ fn program_output_equals_the_reference_grade_of_the_source() {
     let Some(gpu) = gpu_for_tests() else { return };
     let mut prog = Program::new(gpu, W, H);
     let p = project();
-    let f = Frame::new(W, H, test_frame().rgba.chunks(4).flat_map(|c| [c[0], c[1], c[2], 255]).collect(), 0);
+    let f = Frame::new(
+        W,
+        H,
+        test_frame()
+            .rgba
+            .chunks(4)
+            .flat_map(|c| [c[0], c[1], c[2], 255])
+            .collect(),
+        0,
+    );
     for (name, g) in grades() {
         prog.set_source_grade("cam", Some(&g));
         prog.set_source_frame("cam", &f);
@@ -172,7 +200,10 @@ fn the_grade_is_applied_before_keying() {
     prog.set_source_grade("cam", Some(&to_green));
     let keyed = prog.render(&p, &plan("keyed"), &fx, None, 0);
     let px = keyed.pixel(5, 5);
-    assert!(px[2] > 180 && px[0] < 40, "background shows through: {px:?}");
+    assert!(
+        px[2] > 180 && px[0] < 40,
+        "background shows through: {px:?}"
+    );
 }
 
 #[test]

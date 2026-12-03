@@ -123,7 +123,12 @@ impl ColorStage {
             m: [row(0), row(1), row(2)],
             slope: [g.cdl.slope[0], g.cdl.slope[1], g.cdl.slope[2], 0.0],
             offset: [g.cdl.offset[0], g.cdl.offset[1], g.cdl.offset[2], 0.0],
-            power_sat: [g.cdl.power[0], g.cdl.power[1], g.cdl.power[2], g.cdl.saturation],
+            power_sat: [
+                g.cdl.power[0],
+                g.cdl.power[1],
+                g.cdl.power[2],
+                g.cdl.saturation,
+            ],
             lut: [g.lut.as_ref().map_or(0.0, |l| l.size as f32), 0.0, 0.0, 0.0],
         };
         let uniforms = self

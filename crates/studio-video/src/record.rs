@@ -129,6 +129,9 @@ pub struct Manifest {
     /// The titles that were on air, frame by frame (`titles.json`), so a re-render can show them.
     #[serde(default)]
     pub titles: Option<String>,
+    /// The colour grade of each source at the end of the recording (`grades.json`).
+    #[serde(default)]
+    pub grades: Option<String>,
     /// Length of the recording on the show clock.
     pub length_us: Micros,
 }
@@ -137,6 +140,7 @@ pub const MANIFEST_NAME: &str = "iso.json";
 pub const EDIT_LIST_NAME: &str = "edit-list.json";
 pub const CAPTIONS_NAME: &str = "captions.json";
 pub const TITLES_NAME: &str = "titles.json";
+pub const GRADES_NAME: &str = "grades.json";
 
 /// One title on air at one frame: its rendered HTML and animation state.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -197,6 +201,19 @@ impl TitleTrack {
 }
 
 impl Manifest {
+    /// The colour grades the sources had, to set on the program before a re-render.
+    pub fn read_grades(
+        &self,
+        dir: &Path,
+    ) -> Result<BTreeMap<String, studio_color::Grade>, RecordError> {
+        let Some(name) = &self.grades else {
+            return Ok(BTreeMap::new());
+        };
+        let text = std::fs::read_to_string(dir.join(name))
+            .map_err(|e| RecordError::Manifest(format!("{name}: {e}")))?;
+        serde_json::from_str(&text).map_err(|e| RecordError::Manifest(e.to_string()))
+    }
+
     /// The titles recorded with the program, if any.
     pub fn read_titles(&self, dir: &Path) -> Result<Option<TitleTrack>, RecordError> {
         let Some(name) = &self.titles else {
@@ -359,6 +376,7 @@ impl IsoRecorder {
         edit: &EditList,
         length_us: Micros,
         captions: Option<&CaptionLayer>,
+        grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
         let mut sources = Vec::new();
         for t in self.tracks {
@@ -387,6 +405,7 @@ impl IsoRecorder {
             edit_list: EDIT_LIST_NAME.into(),
             captions: captions.map(|_| CAPTIONS_NAME.into()),
             titles: (!self.titles.frames.is_empty()).then(|| TITLES_NAME.into()),
+            grades: (!grades.is_empty()).then(|| GRADES_NAME.into()),
             length_us,
         };
         let w = |name: &str, text: String| {
@@ -394,6 +413,12 @@ impl IsoRecorder {
                 .map_err(|e| RecordError::Io(name.into(), e.to_string()))
         };
         w(EDIT_LIST_NAME, edit.to_json())?;
+        if !grades.is_empty() {
+            w(
+                GRADES_NAME,
+                serde_json::to_string_pretty(grades).expect("grades serialise"),
+            )?;
+        }
         if !self.titles.frames.is_empty() {
             w(
                 TITLES_NAME,

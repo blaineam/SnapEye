@@ -284,3 +284,77 @@ fn titles_that_were_on_air_come_back_in_the_re_render() {
     );
     assert_eq!(without[10].rgba, live[10].rgba);
 }
+
+#[test]
+fn colour_grades_are_stored_with_the_recording_and_reused_by_the_re_render() {
+    use studio_color::{Cdl, Grade};
+    use studio_video::record::Manifest;
+    let Some(mut eng) = engine() else { return };
+    let gpu = gpu_for_tests().unwrap();
+    let grade = Grade {
+        cdl: Cdl {
+            slope: [1.0, 0.6, 0.6],
+            ..Cdl::IDENTITY
+        },
+        ..Grade::identity()
+    };
+    eng.set_source_grade("cam1", Some(grade.clone()));
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    eng.tick(0).unwrap();
+    eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    let mut live = Vec::new();
+    for n in 0..10u64 {
+        live.push(eng.tick(Fps::F25.time_of(n)).unwrap().live);
+    }
+    let m = eng.stop_recording(ms(400)).unwrap();
+    let grades = Manifest::read(dir.path())
+        .unwrap()
+        .read_grades(dir.path())
+        .unwrap();
+    assert_eq!(grades.get("cam1"), Some(&grade));
+    assert!(!grades.contains_key("cam2"));
+    let edit =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    let go = |use_grades: bool| {
+        let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+        for s in &m.sources {
+            readers.insert(
+                s.source.clone(),
+                Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+            );
+        }
+        let mut program = Program::new(gpu.clone(), W, H);
+        if use_grades {
+            for (id, g) in &grades {
+                program.set_source_grade(id, Some(g));
+            }
+        }
+        let out = MemoryStore::default();
+        let mut f = MemoryFactory(out.clone());
+        let path = dir.path().join("final.mp4");
+        let mut sink = f.create(&path, W, H, m.fps).unwrap();
+        rerender::render(
+            &project(),
+            &edit,
+            &mut readers,
+            &mut program,
+            m.fps,
+            m.length_us,
+            sink.as_mut(),
+        )
+        .unwrap();
+        out.frames(&path)
+    };
+    let with = go(true);
+    for (i, (a, b)) in with.iter().zip(&live).enumerate() {
+        assert_eq!(a.rgba, b.rgba, "frame {i}");
+    }
+    assert_ne!(
+        go(false)[3].rgba,
+        live[3].rgba,
+        "an ungraded re-render would look different"
+    );
+}

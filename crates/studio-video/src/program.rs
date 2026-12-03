@@ -14,11 +14,11 @@ use studio_core::transition::TransitionFrame;
 
 use crate::caption::CaptionLayer;
 use crate::colorstage::{ColorStage, PreparedGrade};
-use studio_color::Grade;
 use crate::compositor::{Compositor, GpuImage, SceneFx};
 use crate::frame::Frame;
 use crate::gpu::Gpu;
 use crate::titleraster::{RenderedTitle, SimpleTitleRaster, TitleRasterizer};
+use studio_color::Grade;
 
 /// Everything needed to draw one program frame.
 #[derive(Clone, Debug)]
@@ -206,7 +206,10 @@ impl Program {
             return;
         };
         let (w, h) = (s.image.width, s.image.height);
-        if s.graded.as_ref().is_none_or(|i| (i.width, i.height) != (w, h)) {
+        if s.graded
+            .as_ref()
+            .is_none_or(|i| (i.width, i.height) != (w, h))
+        {
             s.graded = Some(self.comp.new_image(w, h));
         }
         if let Some(out) = &s.graded {

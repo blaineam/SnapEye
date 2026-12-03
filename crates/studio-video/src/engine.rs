@@ -46,6 +46,7 @@ pub struct Engine {
     external: Option<crate::keyer::ExternalKeyer>,
     last: BTreeMap<String, Frame>,
     stream_captions: Option<crate::caption::CaptionLayer>,
+    grades: BTreeMap<String, studio_color::Grade>,
     stinger: Option<crate::stinger::Stinger>,
     sanctuary_scene: Option<String>,
 }
@@ -65,6 +66,7 @@ impl Engine {
             external: None,
             last: BTreeMap::new(),
             stream_captions: None,
+            grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
         }
@@ -99,6 +101,20 @@ impl Engine {
     pub fn push_caption(&mut self, cue: crate::caption::CaptionCue) {
         if let Some(l) = self.program.captions_mut() {
             l.push(cue);
+        }
+    }
+
+    /// Set (or clear) the colour grade of a source. It is applied before keying and compositing
+    /// and stored with the recording, so a re-render can use the same grade.
+    pub fn set_source_grade(&mut self, id: &str, grade: Option<studio_color::Grade>) {
+        self.program.set_source_grade(id, grade.as_ref());
+        match grade {
+            Some(g) if !g.is_identity() => {
+                self.grades.insert(id.to_string(), g);
+            }
+            _ => {
+                self.grades.remove(id);
+            }
         }
     }
 
@@ -228,7 +244,7 @@ impl Engine {
             .take()
             .ok_or_else(|| EngineError::Studio("not recording".into()))?;
         let captions = self.program.captions_mut().map(|c| c.clone());
-        Ok(iso.finish(&edit, len, captions.as_ref())?)
+        Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades)?)
     }
 
     pub fn edit_list(&self) -> Option<&EditList> {
