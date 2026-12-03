@@ -33,13 +33,13 @@ echo "== both, mixed into one track"
 "$cli" record --seconds 4 --fps 30 --audio both -o "$out/mix.mp4"
 check "$out/mix.mp4" --audio 1 --loud 0
 
-echo "== microphone with hiss under a tone: the clean-up leaves it quieter above 4 kHz, in step"
+echo "== microphone with hiss under a tone: after its learning time (the first 6 s) the clean-up leaves it quieter above 4 kHz, in step"
 gst-launch-1.0 -q audiomixer name=m ! audioconvert ! pulsesink device=snapeye_mic audiotestsrc wave=white-noise volume=0.03 is-live=true ! m. audiotestsrc freq=300 volume=0.1 is-live=true ! m. > /dev/null 2>&1 &
 noisy=$!
 sleep 2
-"$cli" record --seconds 10 --fps 30 --audio mic -o "$out/mic-plain.mp4"
-"$cli" record --seconds 10 --fps 30 --audio mic --clean-mic -o "$out/mic-clean.mp4"
-check "$out/mic-clean.mp4" --audio 1 --loud 0 --sync 0.2 --hiss-below-file "$out/mic-plain.mp4" --hiss-by 6
+"$cli" record --seconds 14 --fps 30 --audio mic -o "$out/mic-plain.mp4"
+"$cli" record --seconds 14 --fps 30 --audio mic --clean-mic -o "$out/mic-clean.mp4"
+check "$out/mic-clean.mp4" --audio 1 --loud 0 --sync 0.2 --hiss-below-file "$out/mic-plain.mp4" --hiss-skip 6 --hiss-by 6
 kill "$noisy" 2>/dev/null || true
 
 echo "== both, separate tracks: system loud, microphone silent"

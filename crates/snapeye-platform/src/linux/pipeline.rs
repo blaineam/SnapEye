@@ -337,8 +337,16 @@ pub fn build(plan: &Plan) -> String {
         }
     }
 
+    // A compositor only sends a frame when the desktop changes, and a PipeWire source can sit on
+    // the end-of-stream request until it does. So the portal recording keeps its index (`moov`)
+    // written and refreshed every second: a file that was cut short is still playable.
+    let robust = if matches!(plan.source, VideoSource::PipeWire { .. }) {
+        " reserved-max-duration=14400000000000 reserved-moov-update-period=1000000000"
+    } else {
+        ""
+    };
     parts.push(format!(
-        "mp4mux name=mux ! filesink location={}",
+        "mp4mux name=mux{robust} ! filesink location={}",
         path_str(&plan.output)
     ));
     parts.join(" ")
@@ -458,6 +466,12 @@ mod tests {
         assert!(s.starts_with("videotestsrc is-live=true pattern=black ! video/x-raw,width=640,height=480,framerate=30/1 ! wlsrc."));
         assert!(s.contains("compositor name=wlsrc sink_1::width=640 sink_1::height=480"));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
+        assert!(
+            s.contains("mp4mux name=mux reserved-max-duration=")
+                && s.contains("reserved-moov-update-period=1000000000"),
+            "a cut-short portal recording must still have its index"
+        );
+        assert!(!build(&plan()).contains("reserved-max-duration"));
     }
 
     #[test]
