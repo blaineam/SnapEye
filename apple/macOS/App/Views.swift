@@ -47,6 +47,7 @@ struct ControlsView: View {
                 action("Capture Window", "macwindow", "\(m.settings.hotkeys.window)", id: "capture-window") { m.captureWindow() }
                 action(m.isRecording ? "Stop Recording" : "Record Screen", m.isRecording ? "stop.circle.fill" : "record.circle", "\(m.settings.hotkeys.record)", id: "record") { m.toggleRecording() }
             }
+            PhoneCameraSection().environmentObject(m.phone)
             Spacer()
             Text(m.status).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("status")
         }
@@ -74,6 +75,7 @@ struct SettingsView: View {
                     Text("PNG").tag(ImageFormat.png); Text("JPEG").tag(ImageFormat.jpeg)
                     if ImageWriter.supports(.webp) { Text("WebP").tag(ImageFormat.webp) }
                 }
+                HStack { Text(m.settings.folder.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "No folder chosen").foregroundStyle(.secondary); Spacer(); Button("Choose Folder…") { m.chooseFolder() } }
                 Stepper("Countdown: \(m.settings.captureDelaySeconds) s", value: $m.settings.captureDelaySeconds, in: 0...30)
                 Toggle("Show a preview after each capture", isOn: $m.settings.showThumbnail)
             }
@@ -82,6 +84,7 @@ struct SettingsView: View {
                 Toggle("Show cursor", isOn: $m.settings.video.showCursor)
                 Toggle("System audio", isOn: $m.settings.video.audio.systemAudio)
                 Toggle("Microphone", isOn: $m.settings.video.audio.microphone)
+                Toggle("Keep system audio and microphone on separate tracks", isOn: $m.settings.video.audio.separateTracks)
                 Toggle("Webcam overlay", isOn: $m.settings.video.webcam.overlay)
                 Toggle("Also save the webcam on its own, full resolution", isOn: $m.settings.video.webcam.saveSeparateFullRes)
             }
@@ -92,5 +95,37 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped).frame(width: 460, height: 520)
+    }
+}
+
+/// Use a phone as the webcam: show a code, paste the phone's answer.
+struct PhoneCameraSection: View {
+    @EnvironmentObject var phone: PhoneCameraReceiver
+    @State private var answer = ""
+    var body: some View {
+        GroupBox("Phone camera") {
+            VStack(alignment: .leading, spacing: 8) {
+                switch phone.state {
+                case .idle:
+                    Text("Use your phone as the camera. Open SnapEye on the phone, then paste this Mac's code there.").foregroundStyle(.secondary).font(.callout)
+                    Button("Make a code") { Task { await phone.start() } }.accessibilityIdentifier("phone-start")
+                case .waitingForPhone, .connecting:
+                    Text("1. Paste this code into SnapEye on your phone.").font(.callout)
+                    HStack {
+                        Text(phone.offerCode.prefix(28) + "…").font(.caption.monospaced()).lineLimit(1)
+                        Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(phone.offerCode, forType: .string) }
+                    }
+                    Text("2. Paste the phone's answer here.").font(.callout)
+                    HStack { TextField("Answer code", text: $answer); Button("Connect") { Task { await phone.accept(answerCode: answer) } } }
+                    Button("Cancel") { phone.close() }
+                case .connected:
+                    Label("Phone connected", systemImage: "iphone.gen3.radiowaves.left.and.right").foregroundStyle(.green)
+                    Button("Disconnect") { phone.close() }
+                case .failed(let why):
+                    Text(why).foregroundStyle(.red).font(.callout)
+                    Button("Try again") { Task { await phone.start() } }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

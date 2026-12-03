@@ -27,6 +27,12 @@ public enum MediaSynth {
             let v = Float(0.4 * sin(2 * .pi * frequency * Double(i + offsetFrames) / rate))
             samples[i * 2] = v; samples[i * 2 + 1] = v
         }
+        return audioBuffer(interleaved: samples, rate: rate, start: start)
+    }
+
+    /// Interleaved float32 stereo samples as a ready sample buffer.
+    public static func audioBuffer(interleaved samples: [Float], rate: Double = 48_000, start: CMTime) -> CMSampleBuffer {
+        let frames = samples.count / 2
         var asbd = AudioStreamBasicDescription(mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
             mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 8, mFramesPerPacket: 1,
             mBytesPerFrame: 8, mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)

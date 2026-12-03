@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     private let source: CaptureSource
     private let service: CaptureService
     private let recorder = ScreenRecorder()
+    let phone = PhoneCameraReceiver()
     private let hotkeys = HotKeyCenter()
     private var remote: RemoteServer?
     private let settingsURL: URL
@@ -45,7 +46,40 @@ final class AppModel: ObservableObject {
         source = fake ? FakeCaptureSource(width: 800, height: 450) : SCKCaptureSource()
         service = CaptureService(source: source, pasteboard: PasteboardWriter(), desktop: outputDir)
         refreshPermission()
+        if !fake { restoreFolderAccess() }
+        phone.onFrame = { [weak self] pb, pts in self?.recorder.submitExternalCamera(pb, at: pts) }
         if !fake { applySettings() }
+    }
+
+    // MARK: save folder (a security-scoped bookmark, so the sandboxed build keeps access across launches)
+    private static let bookmarkKey = "saveFolderBookmark"
+    private var scopedFolder: URL?
+
+    func restoreFolderAccess() {
+        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale),
+              url.startAccessingSecurityScopedResource() else { return }
+        scopedFolder = url
+        if stale { storeBookmark(url) }
+        if settings.folder != url.path { settings.folder = url.path }
+    }
+
+    private func storeBookmark(_ url: URL) {
+        if let d = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(d, forKey: Self.bookmarkKey)
+        }
+    }
+
+    func chooseFolder() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+        p.prompt = "Save Here"; p.message = "Choose where SnapEye saves screenshots and recordings."
+        guard p.runModal() == .OK, let url = p.url else { return }
+        scopedFolder?.stopAccessingSecurityScopedResource()
+        storeBookmark(url)
+        _ = url.startAccessingSecurityScopedResource(); scopedFolder = url
+        settings.folder = url.path; settings.destination = .folder
     }
 
     // MARK: permissions

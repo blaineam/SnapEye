@@ -9,6 +9,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Native macOS app (Swift, SwiftUI and AppKit, `apple/macOS`, not released): menu bar app that mimics and extends
+  Apple's Screenshot app. Screen, area and window stills with ScreenCaptureKit, Apple-style names, Desktop, folder
+  or clipboard, preview thumbnail, countdown; screen recording up to 60 fps with hardware HEVC/H.264, system audio
+  and microphone (one mixed track or two), webcam overlay and a separate full-resolution camera file, the phone as
+  a camera (WebRTC receive side) and the phone remote (off by default). Global shortcuts Ctrl+Shift+3/4/5/6/7 work
+  sandboxed. Builds as a sandboxed Mac App Store app and a Developer ID app; see `design/RELEASING-MACOS.md`.
+  CI (`macos.yml`) tests the capture pipeline, written video files, the remote and parity with the Rust core, and
+  runs real ScreenCaptureKit on GitHub's macOS runners.
 - Studio captions in the stream (not released): CEA-608 captions embedded in the H.264 video of the stream and its backup, re-sent after a reconnect, and a sequenced retry-safe HTTP caption poster. Tested against a local ingest; not yet against YouTube.
 - Studio video engine (`studio-video`, not released): a GPU compositor on wgpu (Metal, Vulkan, Direct3D 12 from one shader) with layers, crops, rotation, opacity, luma and chroma key and cut, fade, dip, slide, wipe and stinger transitions; the program renderer shared by the live show and the re-render; sources (test pattern, colour, images, screens and windows, Windows cameras and capture cards); the 5 to 30 s program delay buffer with a memory bound; ISO and program recording with the edit list, and re-rendering a mix from it; output windows. Tested on software GPU adapters in CI.
 - Studio audio: a real-time engine (plugin chains per input and per bus, mixer, program delay up to 30 s, multitrack recorder with overdub alignment), a VST3 plugin host that runs each plugin in its own process so a crashing plugin is bypassed and the stream carries on, and spoken standby and resume through Vosk loaded at run time with a model you download. Not released.

@@ -5,6 +5,10 @@ options:
   createIntermediateGroups: true
 packages:
   SnapEyeMacCore: { path: . }
+  SnapEyeKit: { path: ../SnapEyeKit }
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    exactVersion: 158.0.0
 configs: { Debug: debug, Release: release, ReleaseDirect: release }
 settings:
   base:
@@ -18,7 +22,10 @@ targets:
     type: application
     platform: macOS
     sources: [App]
-    dependencies: [{ package: SnapEyeMacCore }]
+    dependencies:
+      - package: SnapEyeMacCore
+      - package: SnapEyeKit
+      - package: WebRTC
     info:
       path: App/Resources/Info.plist
       properties:

@@ -7,7 +7,7 @@ public struct RecordingResult { public var screenFile: URL; public var webcamFil
 
 /// Screen video at up to 60 fps with system audio and microphone, optional webcam overlay and a
 /// separate full-resolution webcam file. Frames go straight to `VideoFileWriter`.
-/// With both audio sources on, they are written as two tracks (system, microphone).
+/// With both audio sources on they are mixed into one track, or written as two (system, microphone) when `separate_tracks` is on.
 public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudioDataOutputSampleBufferDelegate, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private var stream: SCStream?
     private var writer: VideoFileWriter?
@@ -18,6 +18,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
     private var latestCamera: CVPixelBuffer?
     private var settings = Settings()
     private var micTrack = 0
+    private var mixer: AudioMixer?
     private var cameraURL: URL?
     private let queue = DispatchQueue(label: "snapeye.record", qos: .userInitiated)
     public private(set) var url: URL?
@@ -43,7 +44,9 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
         cfg.excludesCurrentProcessAudio = true
         cfg.sampleRate = 48_000; cfg.channelCount = 2
 
-        let tracks = (v.audio.systemAudio ? 1 : 0) + (v.audio.microphone ? 1 : 0)
+        let both = v.audio.systemAudio && v.audio.microphone
+        mixer = both && !v.audio.separateTracks ? AudioMixer(sources: 2) : nil
+        let tracks = mixer != nil ? 1 : (v.audio.systemAudio ? 1 : 0) + (v.audio.microphone ? 1 : 0)
         micTrack = v.audio.systemAudio ? 1 : 0
         writer = try VideoFileWriter(url: url, options: .init(width: w, height: h, fps: v.fps, hevc: v.hardwareEncode, audioTracks: tracks))
         if v.webcam.overlay || v.webcam.saveSeparateFullRes || v.audio.microphone { try await startCapture() }
@@ -101,17 +104,28 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
             if settings.video.webcam.overlay, let cam {
                 compositor.composite(screen: pb, camera: cam, corner: settings.video.webcam.corner, fraction: settings.video.webcam.sizeFraction)
             }
-            writer?.appendVideo(pb, at: CMSampleBufferGetPresentationTimeStamp(sb))
-        case .audio: writer?.appendAudio(track: 0, sb)
+            let pts = CMSampleBufferGetPresentationTimeStamp(sb)
+            writer?.appendVideo(pb, at: pts)
+            if let m = mixer, let mixed = m.pump(videoTime: pts) { writer?.appendAudio(track: 0, mixed) }
+        case .audio: if let m = mixer { m.add(source: 0, sb) } else { writer?.appendAudio(track: 0, sb) }
         default: break
         }
     }
 
     public func stream(_ stream: SCStream, didStopWithError error: Error) { onError?(error) }
 
+    /// A camera that is not on this Mac (the phone, over WebRTC) feeds the same overlay and camera file.
+    public func submitExternalCamera(_ pb: CVPixelBuffer, at pts: CMTime) {
+        lock.lock(); latestCamera = pb; lock.unlock()
+        if settings.video.webcam.saveSeparateFullRes, let u = cameraURL {
+            if camWriter == nil { camWriter = try? VideoFileWriter(url: u, options: .init(width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb), fps: 30, hevc: settings.video.hardwareEncode, audioTracks: 0)) }
+            camWriter?.appendVideo(pb, at: pts)
+        }
+    }
+
     // MARK: AVCapture (camera frames, microphone)
     public func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
-        if output is AVCaptureAudioDataOutput { writer?.appendAudio(track: micTrack, sb); return }
+        if output is AVCaptureAudioDataOutput { if let m = mixer { m.add(source: 1, sb) } else { writer?.appendAudio(track: micTrack, sb) }; return }
         guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
         lock.lock(); latestCamera = pb; lock.unlock()
         if settings.video.webcam.saveSeparateFullRes, let u = cameraURL {
