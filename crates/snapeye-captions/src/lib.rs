@@ -127,7 +127,9 @@ impl LiveCaptions {
             return;
         }
         let mono: Vec<f32> = pcm
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|f| {
                 let l = f32::from(i16::from_le_bytes([f[0], f[1]]));
                 let r = f32::from(i16::from_le_bytes([f[2], f[3]]));

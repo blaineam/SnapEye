@@ -9,7 +9,10 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 /// in 100 ns ticks since recording began, and 48 kHz stereo 16-bit PCM. It runs on the audio
 /// thread, so it must be quick and must not block.
 #[derive(Clone)]
-pub struct AudioTap(pub Arc<dyn Fn(usize, i64, &[u8]) + Send + Sync>);
+pub struct AudioTap(pub Arc<AudioTapFn>);
+
+/// The callback an [`AudioTap`] holds.
+pub type AudioTapFn = dyn Fn(usize, i64, &[u8]) + Send + Sync;
 
 impl std::fmt::Debug for AudioTap {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
