@@ -378,3 +378,21 @@ same panel: `Engine::parameters(channel, slot)`, `set_param`, `start_automation_
 Tested: the test plug-in's editor opens in a real window on Windows (HWND), Linux (X11 under
 Xvfb) and macOS (NSView), with the size, a painted child view and a plug-in-requested resize;
 Apple's AUDelay view opens on macOS with a size. Not tested: real third-party editors.
+
+## Autopilot and slides (`studio-pilot`)
+
+One surface (`PilotSurface`, mounted by `studio-host`), one state item `{"kind":"follow", ...}`. Details and
+the reasoning are in `design/STUDIO-FOLLOW.md`.
+
+| Press id | Argument | Effect |
+|---|---|---|
+| `follow_load` | `{mode:"songs"\|"speech", slides:[{id, group, lines[], notes}], bible?, lead_ms?, script?}` | load the slides to follow |
+| `follow_arm` | `true`, `false`, none (toggle) | start/stop following; refused with a reason without slides or a speech engine |
+| `follow_undo` | none | take back the last automatic move |
+| `follow_sensitivity` | 0..1 (also `set_option`) | sooner or surer |
+| `follow_install` | none | download the speech engine (Windows, Linux); progress is `install{phase,item,done,total,error}` |
+| `follow_external_speech` | `{on: bool}` | the host recognises speech and sends words (iOS, Mac App Store): arming needs no engine, `speech:"external"`, `canInstall:false`, `listening:false` |
+| `follow_words` | `{words:[{text,start_ms,end_ms,confidence?,final?}], at_ms?}` | words from the host, show-clock ms (relative to `at_ms` when given); `final:false` is a partial hypothesis |
+| `slides_next`, `slides_prev`, `slides_action` | a slides `Action` | operator triggers; autopilot pauses 4 s and resumes from the slide on air |
+
+State item fields: `loaded, hasModel, speech ("external"|"vosk"|"none"), canInstall, install, mode, state ("off"|"armed"|"paused"), listening, shown, total, stage, audienceInMs, believed, line, confidence, sensitivity, undoUntilMs, lastMove, refusal, heardWords, error`.

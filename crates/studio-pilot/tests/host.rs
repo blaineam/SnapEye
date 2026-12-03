@@ -228,3 +228,83 @@ fn words_from_the_host_drive_the_slides_without_a_model_or_a_microphone() {
     let r = press(&mut s, "follow_external_speech", json!({"on": false}));
     assert_eq!(follow(&r)["speech"], "none");
 }
+
+fn external_host() -> (Arc<Mutex<PilotHost>>, PilotSurface) {
+    let h = Arc::new(Mutex::new(PilotHost::default()));
+    let mut s = PilotSurface(h.clone());
+    press(&mut s, "follow_external_speech", json!({"on": true}));
+    (h, s)
+}
+
+fn words_at(s: &mut PilotSurface, text: &str, t0_ms: f64, fin: bool) -> Value {
+    let words: Vec<Value> = text
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, w)| {
+            json!({"text": w, "start_ms": i as f64 * 400.0, "end_ms": i as f64 * 400.0 + 300.0,
+                   "confidence": 0.9, "final": fin})
+        })
+        .collect();
+    press(s, "follow_words", json!({"words": words, "at_ms": t0_ms}))
+}
+
+#[test]
+fn a_spoken_scripture_reference_arriving_as_host_words_shows_the_verse_slide() {
+    let (h, mut s) = external_host();
+    let r = press(
+        &mut s,
+        "follow_load",
+        json!({"mode":"speech","lead_ms":0,"slides":[
+            {"id":"i","lines":["Hospitality","Opening our homes"]},
+            {"id":"j","lines":["John 3:16","For God so loved the world"]},
+            {"id":"k","lines":["Make room this week"]}]}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    press(&mut s, "slides_action", json!({"type":"goto","index":0}));
+    h.lock().unwrap().tick(10_000_000);
+    press(&mut s, "follow_arm", json!(true));
+    words_at(
+        &mut s,
+        "turn with me to john chapter three verse sixteen",
+        11_000.0,
+        true,
+    );
+    // Time passes so the reference settles.
+    h.lock().unwrap().tick(14_000_000);
+    let r = dispatch(&mut s, 0, &json!({"op":"state"}));
+    assert_eq!(follow(&r)["shown"], 1, "{}", follow(&r));
+}
+
+#[test]
+fn undo_and_operator_overrides_still_win_over_host_words() {
+    let (h, mut s) = external_host();
+    press(&mut s, "follow_load", slides());
+    press(&mut s, "slides_action", json!({"type":"goto","index":0}));
+    h.lock().unwrap().tick(10_000_000);
+    press(&mut s, "follow_arm", json!(true));
+    for (i, l) in [
+        "that saved a wretch like me",
+        "i once was lost but now am found",
+        "was blind but now i see",
+        "my chains are gone i have been set free",
+        "my god my saviour has ransomed me",
+    ]
+    .iter()
+    .enumerate()
+    {
+        words_at(&mut s, l, 11_000.0 + i as f64 * 4_000.0, true);
+    }
+    let r = dispatch(&mut s, 0, &json!({"op":"state"}));
+    assert_eq!(follow(&r)["shown"], 1, "the chorus came up: {}", follow(&r));
+    // Undo takes it back at once.
+    let r = press(&mut s, "follow_undo", Value::Null);
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(follow(&r)["shown"], 0);
+    // An operator move pauses autopilot: more singing does not pull the show away.
+    let r = press(&mut s, "slides_action", json!({"type":"goto","index":2}));
+    assert_eq!(follow(&r)["state"], "paused");
+    words_at(&mut s, "amazing grace how sweet the sound", 29_500.0, true);
+    words_at(&mut s, "that saved a wretch like me", 31_000.0, true);
+    let r = dispatch(&mut s, 0, &json!({"op":"state"}));
+    assert_eq!(follow(&r)["shown"], 2, "the operator's choice stands");
+}
