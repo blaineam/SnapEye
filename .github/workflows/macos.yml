@@ -1,0 +1,39 @@
+# macOS app (apple/macOS): logic tests on real files, the Rust golden check, and an app build.
+# Screen Recording cannot be granted on hosted runners (see design/TESTING.md), so capture is
+# tested through a fake source and synthetic media; nothing here publishes anything.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apple/macOS/**'
+      - 'crates/snapeye-core/**'
+      - '.github/workflows/macos.yml'
+  pull_request:
+    paths:
+      - 'apple/macOS/**'
+      - 'crates/snapeye-core/**'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Swift core tests (capture pipeline, video files, remote server, Rust golden)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Swift package tests
+        working-directory: apple/macOS
+        run: swift test
+      - name: Rust side of the golden file
+        run: cargo test -p snapeye-core --test golden

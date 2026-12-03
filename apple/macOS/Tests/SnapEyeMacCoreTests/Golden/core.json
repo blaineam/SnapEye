@@ -1,0 +1,94 @@
+{
+  "capture_wait_ms_0": 250,
+  "file_name": "SnapEye 2026-12-02 at 14.03.09.png",
+  "hotkeys": [
+    "Ctrl+Shift+4",
+    "Alt+F9",
+    "Alt+Super+K",
+    "Ctrl+Shift+7"
+  ],
+  "mix": [
+    0.976159,
+    1.0,
+    0.1
+  ],
+  "pcm16": [
+    0,
+    0,
+    255,
+    127,
+    1,
+    128,
+    0,
+    64,
+    255,
+    127,
+    0,
+    224
+  ],
+  "settings": {
+    "capture_delay_seconds": 0,
+    "destination": "desktop",
+    "folder": null,
+    "hotkeys": {
+      "record": "Ctrl+Shift+6",
+      "region": "Ctrl+Shift+4",
+      "replay": "Ctrl+Shift+7",
+      "screen": "Ctrl+Shift+3",
+      "window": "Ctrl+Shift+5"
+    },
+    "image_format": "png",
+    "remote": {
+      "enabled": false,
+      "port": 7878,
+      "token": ""
+    },
+    "replay": {
+      "enabled": false,
+      "seconds": 30
+    },
+    "show_thumbnail": true,
+    "start_at_login": true,
+    "video": {
+      "audio": {
+        "app": null,
+        "microphone": false,
+        "separate_tracks": false,
+        "system_audio": true
+      },
+      "fps": 60,
+      "game_mode": {
+        "enabled": false,
+        "fps": 60
+      },
+      "hardware_encode": true,
+      "show_cursor": true,
+      "webcam": {
+        "corner": "bottom_right",
+        "overlay": false,
+        "save_separate_full_res": false,
+        "size_fraction": 0.20000000298023224
+      }
+    }
+  },
+  "soft_clip": [
+    0.0,
+    0.5,
+    0.9,
+    0.976159,
+    -0.976159,
+    1.0,
+    -1.0,
+    0.946212
+  ],
+  "soft_clip_in": [
+    0.0,
+    0.5,
+    0.9,
+    1.0,
+    -1.0,
+    2.0,
+    -2.0,
+    0.95
+  ]
+}
