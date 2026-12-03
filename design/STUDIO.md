@@ -148,6 +148,31 @@ same afterwards. Candidate building blocks to licence-check before use: RNNoise 
 (BSD-3), DeepFilterNet (MIT/Apache-2.0), WebRTC audio processing (BSD-3: noise suppression, gain
 control, echo cancellation), the `ebur128` crate (MIT) for BS.1770 loudness and true peak.
 
+## Camera control and colour matching (owner idea, 2026-12-02)
+
+Studio drives the cameras themselves and makes several different cameras look like one set.
+
+**Camera control** (per camera, live, with presets that recall instantly): optical zoom, pan and tilt,
+focus (auto and manual), exposure, gain/ISO, shutter, iris, white balance, brightness, contrast,
+saturation. Routes, each hidden when a camera does not offer it (the opportunistic-features rule):
+UVC controls through the operating system (Media Foundation `IAMCameraControl` and `IAMVideoProcAmp` on
+Windows, AVFoundation on Apple, V4L2 on Linux), **VISCA** over IP and serial for broadcast PTZ cameras,
+**ONVIF** and **NDI PTZ** control for network cameras, and digital zoom/crop in the compositor as the
+fallback when no optical control exists. Smooth moves (speed-limited zoom and PTZ with ease in/out),
+position presets per scene, and a cue can recall a camera preset together with the scene.
+
+**Colour matching**: pick a reference camera and every other feed is corrected toward it, so skin
+tones, whites and exposure look cohesive in the program. Methods, in order of preference: (1) automatic
+statistical match (white balance from neutral-area detection, exposure and contrast from the luma
+histogram, saturation and a per-channel curve from the colour distribution of the same scene);
+(2) a one-shot chart match using a colour chart (ColorChecker-style) held in view of each camera, solving
+a 3x3 colour matrix plus curves; (3) manual lift/gamma/gain with scopes (waveform, vectorscope,
+histogram, RGB parade) and a split or side-by-side comparison. Output as a CDL or 3D LUT applied in the
+compositor (live) and in the edit-list re-render (so the final mix matches). Where the camera accepts
+hardware control, the match first tries white balance and exposure on the camera itself (cleaner than
+fixing it afterwards) and only corrects the remainder in software, with a lock so the match does not drift
+while it is on air.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
