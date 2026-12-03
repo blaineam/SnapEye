@@ -8,8 +8,10 @@ struct SnapEyeApp: App {
     @ObservedObject private var model = AppModel.shared
 
     var body: some Scene {
-        MenuBarExtra("SnapEye", systemImage: model.isRecording ? "record.circle.fill" : "camera.viewfinder") {
+        MenuBarExtra {
             MenuContent().environmentObject(model)
+        } label: {
+            Image(nsImage: MenuBarIcon.image(recording: model.isRecording))
         }
         Window("SnapEye", id: "main") {
             ControlsView().environmentObject(model)

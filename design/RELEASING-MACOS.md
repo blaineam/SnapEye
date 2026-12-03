@@ -71,4 +71,4 @@ Follow Blip's and Glint's scripts for the keychain profile names and the cask up
 - RELEASE-GATE macOS rows green with the CI evidence linked.
 - Real-hardware pass on a Mac with a camera and an external display (HDR is captured as its SDR
   rendition: ScreenCaptureKit tone-maps for an SDR configuration).
-- Icon: `Assets.xcassets/AppIcon` is a placeholder until the owner supplies the artwork.
+- Icon: generated from the brand masters (`design/BRAND.md`) by `apple/macOS/scripts/make-icons.sh` (Mac shape, shadow margin, 16 to 1024; menu bar template images at 1x and 2x). `AssetCatalogTests` checks every slot.
