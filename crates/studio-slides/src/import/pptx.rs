@@ -1348,8 +1348,6 @@ struct AnimStats {
     emphasis: usize,
     /// builds on a paragraph or run of characters (played as their own parts)
     text_parts: usize,
-    /// of those, ones whose effect (fly, wipe, zoom) plays as a fade on the text
-    text_as_fade: usize,
 }
 
 fn preset_name(id: u32) -> &'static str {
@@ -1496,9 +1494,6 @@ fn parse_builds(
         };
         if part.is_some() {
             stats.text_parts += 1;
-            if effect != BuildEffect::Appear && effect != BuildEffect::Fade {
-                stats.text_as_fade += 1;
-            }
         }
         for element in range {
             stats.mapped += 1;
@@ -2256,16 +2251,6 @@ fn build_report(
             format!(
                 "{} builds by paragraph or word play on their part of the text",
                 anim.text_parts
-            ),
-        ));
-    }
-    if anim.text_as_fade > 0 {
-        r.push(item(
-            ReportStatus::Approximated,
-            "Animations",
-            format!(
-                "{} paragraph or word builds with a fly, wipe or zoom play as a fade",
-                anim.text_as_fade
             ),
         ));
     }

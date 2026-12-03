@@ -99,6 +99,8 @@ pub struct ElementView {
     pub scale: f32,
     /// Character ranges (`from..to`) of the element's text drawn at this opacity (text builds).
     pub text_alpha: Vec<(usize, usize, f32)>,
+    /// Character ranges flying, wiping or zooming in or out right now, with how each is drawn.
+    pub text_moves: Vec<(usize, usize, ElementView)>,
     /// Clockwise degrees about the element's centre.
     pub rotation: f32,
     /// Extra horizontal and vertical stretch about the centre.
@@ -117,6 +119,7 @@ impl Default for ElementView {
             clip: None,
             scale: 1.0,
             text_alpha: Vec::new(),
+            text_moves: Vec::new(),
             rotation: 0.0,
             stretch: (1.0, 1.0),
             tint: None,
@@ -133,6 +136,7 @@ impl ElementView {
     pub fn only_text(&self) -> bool {
         let mut p = self.clone();
         p.text_alpha.clear();
+        p.text_moves.clear();
         p.is_plain()
     }
 
@@ -140,6 +144,7 @@ impl ElementView {
     pub fn geometry_plain(&self) -> bool {
         let mut p = self.clone();
         p.text_alpha.clear();
+        p.text_moves.clear();
         p.tint = None;
         p.is_plain()
     }
@@ -236,29 +241,44 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
             continue;
         };
         let before = if b.exit { 1.0 } else { 0.0 };
-        let alpha = if b.click > step || (b.click == step && t_ms < b.delay_ms as i64) {
-            before
+        let started = !(b.click > step || (b.click == step && t_ms < b.delay_ms as i64));
+        let p = if !started {
+            0.0
+        } else if b.click < step || (b.click == 0 && step > 0) {
+            1.0
         } else {
-            let p = if b.click < step || (b.click == 0 && step > 0) {
-                1.0
-            } else {
-                ((t_ms - b.delay_ms as i64) as f32 / b.ms.max(1) as f32).clamp(0.0, 1.0)
-            };
-            if b.effect == BuildEffect::Appear {
-                if b.exit {
-                    0.0
-                } else {
-                    1.0
-                }
-            } else if b.exit {
-                1.0 - p
-            } else {
-                p
-            }
+            ((t_ms - b.delay_ms as i64) as f32 / b.ms.max(1) as f32).clamp(0.0, 1.0)
         };
+        // a fly, wipe or zoom moves the words while it plays: they are drawn on their own layer
+        let moving = matches!(
+            b.effect,
+            BuildEffect::Fly | BuildEffect::Wipe | BuildEffect::Zoom
+        ) && started
+            && p > 0.0
+            && p < 1.0;
+        let alpha = if !started {
+            before
+        } else if b.effect == BuildEffect::Appear {
+            if b.exit {
+                0.0
+            } else {
+                1.0
+            }
+        } else if moving {
+            0.0
+        } else if b.exit {
+            1.0 - p
+        } else {
+            p
+        };
+        let rect = slide.elements[b.element].rect();
         let v = &mut views[b.element];
         v.text_alpha.retain(|r| !(r.0 == from && r.1 == to));
         v.text_alpha.push((from, to, alpha));
+        v.text_moves.retain(|r| !(r.0 == from && r.1 == to));
+        if moving {
+            v.text_moves.push((from, to, state_at(b, rect, p)));
+        }
     }
     for b in slide.builds.iter().filter(|b| b.part.is_none()) {
         if b.element >= n || b.click > step {

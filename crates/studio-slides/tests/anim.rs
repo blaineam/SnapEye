@@ -618,3 +618,63 @@ fn motion_paths_parse_curves_and_walk_by_length() {
     assert!(curve.len() > 5 && (curve.last().unwrap().0 - 0.3).abs() < 1e-5);
     assert!(parse_motion_path("garbage").is_empty());
 }
+
+#[test]
+fn words_that_fly_wipe_or_zoom_move_on_their_own_while_the_rest_stays_put() {
+    // "One" 0..3, "Two" 4..7, "Three" 8..13; only "Two" builds
+    let mk = |effect, edge| {
+        let mut s = lines_slide();
+        let mut b = part_build(TextPart::Chars { from: 4, to: 7 }, 1, effect);
+        b.edge = edge;
+        s.builds = vec![b];
+        s
+    };
+    let draw = |s: &Slide, t: i64| {
+        let mut s2 = s.clone();
+        s2.view = build_view(s, 1, t);
+        render_slide(&s2, 320, 180).0
+    };
+    let cols = |f: &Frame, y0: u32, y1: u32| -> Option<(u32, u32)> {
+        let xs: Vec<u32> = (0..320u32)
+            .filter(|&x| (y0..y1).any(|y| f.px(x, y)[0] > 128))
+            .collect();
+        xs.first().zip(xs.last()).map(|(a, b)| (*a, *b))
+    };
+    // fly in from the left: half way it sits left of where it ends up, and it is there at the end
+    let fly = mk(BuildEffect::Fly, Edge::Left);
+    let end = draw(&fly, 400);
+    let mid = draw(&fly, 350);
+    let (end_x, mid_x) = (cols(&end, 55, 100).unwrap(), cols(&mid, 55, 100).unwrap());
+    assert!(
+        mid_x.0 + 20 < end_x.0,
+        "still on its way in: {mid_x:?} vs {end_x:?}"
+    );
+    // the first line did not move at all
+    assert_eq!(cols(&mid, 0, 50), cols(&end, 0, 50));
+    // wipe from the left: half way only the left part of the box shows
+    let wipe = mk(BuildEffect::Wipe, Edge::Left);
+    let (wm, we) = (draw(&wipe, 200), draw(&wipe, 400));
+    assert!(
+        cols(&wm, 55, 100).unwrap().1 + 10 < cols(&we, 55, 100).unwrap().1,
+        "revealed from the left"
+    );
+    // zoom: smaller and fainter half way, full size at the end
+    let zoom = mk(BuildEffect::Zoom, Edge::Left);
+    let (zm, ze) = (draw(&zoom, 200), draw(&zoom, 400));
+    let ink = |f: &Frame| -> u64 {
+        (0..180u32)
+            .flat_map(|y| (0..320u32).map(move |x| (x, y)))
+            .map(|(x, y)| f.px(x, y)[0] as u64)
+            .sum()
+    };
+    assert!(
+        ink(&zm) * 10 < ink(&ze) * 9,
+        "smaller and fainter half way: {} vs {}",
+        ink(&zm),
+        ink(&ze)
+    );
+    // before the click nothing of it shows, and the finished state equals an ordinary render
+    assert!(cols(&draw(&fly, 0), 55, 100).is_none());
+    let plain = render_slide(&lines_slide(), 320, 180).0;
+    assert_eq!(end, plain, "the finished flight is the plain slide");
+}

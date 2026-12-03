@@ -1015,6 +1015,7 @@ fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
         };
         if view.geometry_plain() {
             draw_element_with(frame, e, &view.text_alpha, report);
+            draw_text_moves(frame, e, &view, report);
             continue;
         }
         // an element mid-animation is drawn alone on a clear layer, then moved, scaled, turned, clipped
@@ -1022,6 +1023,22 @@ fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
         let mut layer = Frame::solid(frame.width, frame.height, Color::CLEAR);
         draw_element_with(&mut layer, e, &view.text_alpha, report);
         composite_view(frame, &layer, e.rect(), &view);
+        draw_text_moves(frame, e, &view, report);
+    }
+}
+
+/// Words that are flying, wiping or zooming in: each range alone on its own layer, then moved.
+fn draw_text_moves(
+    frame: &mut Frame,
+    e: &Element,
+    view: &crate::anim::ElementView,
+    report: &mut RenderReport,
+) {
+    for (from, to, mv) in &view.text_moves {
+        let only = [(0usize, *from, 0.0f32), (*to, usize::MAX, 0.0)];
+        let mut layer = Frame::solid(frame.width, frame.height, Color::CLEAR);
+        draw_element_with(&mut layer, e, &only, report);
+        composite_view(frame, &layer, e.rect(), mv);
     }
 }
 
