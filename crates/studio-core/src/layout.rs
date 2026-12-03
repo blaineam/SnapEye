@@ -138,6 +138,105 @@ pub struct LayoutUse {
     pub slots: BTreeMap<Id, Id>,
 }
 
+impl Tile {
+    /// The shape the editor and the protocol use: the crop as `[left, top, right, bottom]`.
+    pub fn to_wire(&self) -> serde_json::Value {
+        let s = &self.style;
+        serde_json::json!({
+            "slot": self.slot,
+            "rect": {"x": self.rect.x, "y": self.rect.y, "w": self.rect.w, "h": self.rect.h},
+            "z": self.z,
+            "style": {
+                "border": s.border.map(|b| serde_json::json!({"width": b.width, "color": b.color})),
+                "corner_radius": s.corner_radius,
+                "shadow": s.shadow,
+                "label": s.label,
+                "highlight_speaking": s.highlight_speaking,
+                "mirror": s.mirror,
+                "crop": [s.crop.left, s.crop.top, s.crop.right, s.crop.bottom],
+                "zoom": s.zoom,
+            },
+        })
+    }
+
+    /// Read a tile from the wire shape (missing style fields take their defaults).
+    pub fn from_wire(v: &serde_json::Value) -> Result<Tile, String> {
+        let num = |x: &serde_json::Value, k: &str| {
+            x.get(k)
+                .and_then(|n| n.as_f64())
+                .map(|n| n as f32)
+                .ok_or_else(|| format!("tile needs a number '{k}'"))
+        };
+        let slot = v
+            .get("slot")
+            .and_then(|s| s.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or("tile needs a slot")?;
+        let r = v.get("rect").ok_or("tile needs a rect")?;
+        let st = v.get("style").cloned().unwrap_or(serde_json::json!({}));
+        let b = |k: &str| st.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
+        let border = match st.get("border") {
+            Some(serde_json::Value::Object(o)) => {
+                let c = o
+                    .get("color")
+                    .and_then(|c| c.as_array())
+                    .filter(|c| c.len() == 3)
+                    .ok_or("border needs a color [r,g,b]")?;
+                let ch = |i: usize| {
+                    c[i].as_u64()
+                        .filter(|n| *n <= 255)
+                        .map(|n| n as u8)
+                        .ok_or("border color values are 0 to 255")
+                };
+                Some(Border {
+                    width: o
+                        .get("width")
+                        .and_then(|w| w.as_f64())
+                        .ok_or("border needs a width")? as f32,
+                    color: [ch(0)?, ch(1)?, ch(2)?],
+                })
+            }
+            _ => None,
+        };
+        let crop = match st.get("crop").and_then(|c| c.as_array()) {
+            Some(c) if c.len() == 4 => {
+                let f = |i: usize| c[i].as_f64().unwrap_or(0.0) as f32;
+                Crop {
+                    left: f(0),
+                    top: f(1),
+                    right: f(2),
+                    bottom: f(3),
+                }
+            }
+            Some(_) => return Err("crop is [left, top, right, bottom]".into()),
+            None => Crop::default(),
+        };
+        Ok(Tile {
+            slot: slot.into(),
+            rect: Rect {
+                x: num(r, "x")?,
+                y: num(r, "y")?,
+                w: num(r, "w")?,
+                h: num(r, "h")?,
+            },
+            z: v.get("z").and_then(|z| z.as_i64()).unwrap_or(0) as i32,
+            style: TileStyle {
+                border,
+                corner_radius: st
+                    .get("corner_radius")
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0) as f32,
+                shadow: b("shadow"),
+                label: b("label"),
+                highlight_speaking: b("highlight_speaking"),
+                mirror: b("mirror"),
+                crop,
+                zoom: st.get("zoom").and_then(|x| x.as_f64()).unwrap_or(1.0) as f32,
+            },
+        })
+    }
+}
+
 /// A tile ready to draw: the layer (source, rectangle, opacity, crop, mirror) and its style.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileLayer {
@@ -834,6 +933,37 @@ mod tests {
             scene_tiles_at(&p, &l, "b", ms(600)),
             tiles_at(&p, &l, ms(600))
         );
+    }
+
+    #[test]
+    fn tiles_round_trip_through_the_wire_shape() {
+        for lay in presets::all() {
+            for t in &lay.tiles {
+                assert_eq!(&Tile::from_wire(&t.to_wire()).unwrap(), t, "{}", lay.id);
+            }
+        }
+        let mut t = presets::pip(Corner::BottomRight, 0.25).tiles[1].clone();
+        t.style.crop = Crop {
+            left: 0.1,
+            top: 0.0,
+            right: 0.2,
+            bottom: 0.0,
+        };
+        t.style.zoom = 1.5;
+        assert_eq!(Tile::from_wire(&t.to_wire()).unwrap(), t);
+        assert_eq!(
+            t.to_wire()["style"]["crop"],
+            serde_json::json!([0.1f32 as f64, 0.0, 0.2f32 as f64, 0.0])
+        );
+        for bad in [
+            serde_json::json!({}),
+            serde_json::json!({"slot": "a"}),
+            serde_json::json!({"slot": "a", "rect": {"x": 0}}),
+            serde_json::json!({"slot": "a", "rect": {"x":0,"y":0,"w":1,"h":1}, "style": {"crop": [1, 2]}}),
+            serde_json::json!({"slot": "a", "rect": {"x":0,"y":0,"w":1,"h":1}, "style": {"border": {"width": 1, "color": [999, 0, 0]}}}),
+        ] {
+            assert!(Tile::from_wire(&bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

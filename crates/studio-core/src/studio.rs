@@ -327,6 +327,139 @@ impl Studio {
         std::mem::take(&mut self.host_cues)
     }
 
+    /// The layout editor's changes to the project (see the protocol doc, "Layouts").
+    fn edit_layouts(&mut self, id: &str, arg: &Value) -> Result<(), String> {
+        let text = |k: &str| arg.get(k).and_then(Value::as_str);
+        match id {
+            "layout_save" => {
+                let name = text("name")
+                    .filter(|n| !n.trim().is_empty())
+                    .ok_or("a layout needs a name")?;
+                let tiles = arg
+                    .get("tiles")
+                    .and_then(Value::as_array)
+                    .ok_or("a layout needs tiles")?
+                    .iter()
+                    .map(layout::Tile::from_wire)
+                    .collect::<Result<Vec<_>, _>>()?;
+                let existing = text("id");
+                let new_id = match existing {
+                    Some(i) => {
+                        if !self.project.layouts.iter().any(|l| l.id == i) {
+                            return Err(format!("'{i}' is not a custom layout of this project"));
+                        }
+                        i.to_string()
+                    }
+                    None => (1..)
+                        .map(|n| format!("custom-{n}"))
+                        .find(|c| self.project.layout(c).is_none())
+                        .expect("an unused id exists"),
+                };
+                let l = layout::Layout {
+                    id: new_id.clone(),
+                    name: name.into(),
+                    tiles,
+                };
+                if let Some(p) = l.problems().into_iter().next() {
+                    return Err(p);
+                }
+                match self.project.layouts.iter_mut().find(|x| x.id == new_id) {
+                    Some(slot) => *slot = l,
+                    None => self.project.layouts.push(l),
+                }
+                Ok(())
+            }
+            "layout_delete" => {
+                let i = text("id").ok_or("say which layout")?;
+                if !self.project.layouts.iter().any(|l| l.id == i) {
+                    return Err("only the project's own layouts can be deleted".into());
+                }
+                if let Some((scene, _)) = self
+                    .project
+                    .scene_layouts
+                    .iter()
+                    .find(|(_, u)| u.layout == i)
+                {
+                    return Err(format!("scene '{scene}' still uses it"));
+                }
+                if self.live_layouts.values().any(|l| l.layout == i) {
+                    return Err("it is on screen".into());
+                }
+                self.project.layouts.retain(|l| l.id != i);
+                Ok(())
+            }
+            "layout_assign" => {
+                let scene = text("scene").ok_or("say which scene")?;
+                let slot = text("slot").ok_or("say which slot")?;
+                self.has_scene(scene).map_err(|e| e.to_string())?;
+                match arg.get("source") {
+                    Some(Value::String(src)) => {
+                        if !self.project.sources.iter().any(|s| &s.id == src) {
+                            return Err(format!("no source called '{src}'"));
+                        }
+                        self.project
+                            .scene_layouts
+                            .entry(scene.into())
+                            .or_insert_with(|| LayoutUse {
+                                layout: "full-content".into(),
+                                slots: BTreeMap::new(),
+                            })
+                            .slots
+                            .insert(slot.into(), src.clone());
+                    }
+                    Some(Value::Null) | None => {
+                        if let Some(u) = self.project.scene_layouts.get_mut(scene) {
+                            u.slots.remove(slot);
+                        }
+                    }
+                    Some(_) => return Err("source is a source id or null".into()),
+                }
+                Ok(())
+            }
+            "layout_clear" => {
+                let scene = text("scene").ok_or("say which scene")?;
+                self.has_scene(scene).map_err(|e| e.to_string())?;
+                self.project.scene_layouts.remove(scene);
+                self.live_layouts.remove(scene);
+                Ok(())
+            }
+            _ => {
+                // cue_layout
+                let index = arg
+                    .get("index")
+                    .and_then(Value::as_u64)
+                    .ok_or("say which cue (index)")? as usize;
+                let want = match arg.get("layout") {
+                    Some(Value::String(l)) => {
+                        if self.project.layout(l).is_none() {
+                            return Err(format!("no layout called '{l}'"));
+                        }
+                        Some(l.clone())
+                    }
+                    Some(Value::Null) | None => None,
+                    Some(_) => return Err("layout is a layout id or null".into()),
+                };
+                let cue = self
+                    .project
+                    .rundown
+                    .cues
+                    .get_mut(index)
+                    .ok_or("no such cue")?;
+                cue.actions
+                    .retain(|a| !matches!(a, CueAction::Layout { .. }));
+                if let Some(layout) = want {
+                    cue.actions.push(CueAction::Layout {
+                        scene: None,
+                        layout,
+                        motion: None,
+                    });
+                }
+                self.runner.set_rundown(self.project.rundown.clone());
+                Ok(())
+            }
+        }
+    }
+
     /// Keeps the queue bounded when nobody drains it (the oldest are dropped).
     fn note_change(&mut self, c: SceneChange) {
         if self.changes.len() >= 1024 {
@@ -706,16 +839,27 @@ impl Surface for Studio {
             .and_then(|p| self.current_layout(p))
             .cloned();
         let mut seen: Vec<String> = vec![];
-        for l in p
-            .layouts
+        // Built-in presets first, then the project's own, so a newly saved layout is the last item.
+        let builtin = layout::presets::all();
+        let all = builtin
             .iter()
-            .map(|l| (l.id.clone(), l.name.clone()))
-            .chain(layout::presets::all().into_iter().map(|l| (l.id, l.name)))
-        {
-            if !seen.contains(&l.0) {
-                items.push(json!({"kind": "layout", "id": l.0, "name": l.1, "active": cur.as_deref() == Some(l.0.as_str())}));
-                seen.push(l.0);
+            .map(|l| (l, false))
+            .chain(p.layouts.iter().map(|l| (l, true)));
+        for (l, custom) in all {
+            if custom && builtin.iter().any(|b| b.id == l.id) {
+                continue;
             }
+            if !seen.contains(&l.id) {
+                items.push(json!({
+                    "kind": "layout", "id": l.id, "name": l.name, "custom": custom,
+                    "active": cur.as_deref() == Some(l.id.as_str()),
+                    "tiles": l.tiles.iter().map(layout::Tile::to_wire).collect::<Vec<_>>(),
+                }));
+                seen.push(l.id.clone());
+            }
+        }
+        for (scene, u) in &p.scene_layouts {
+            items.push(json!({"kind": "scene_layout", "scene": scene, "layout": u.layout, "slots": u.slots}));
         }
         for (i, c) in self.runner.rundown().cues.iter().enumerate() {
             items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i)}));
@@ -787,6 +931,12 @@ impl Surface for Studio {
             "title_off" => {
                 self.hide_titles(now);
                 Ok(())
+            }
+            "layout_save" | "layout_delete" | "layout_assign" | "layout_clear" | "cue_layout" => {
+                let arg =
+                    arg.ok_or_else(|| PressError::Refused(format!("'{id}' needs its arguments")))?;
+                self.edit_layouts(id, arg).map_err(PressError::Refused)?;
+                return Ok(());
             }
             _ => {
                 if let Some(s) = id.strip_prefix("preview:") {
@@ -1395,6 +1545,215 @@ mod tests {
             (Some(false), Some(true), Some(false))
         );
         assert_eq!(list.speaking_at(secs(3)), vec![&"cam1".to_string()]);
+    }
+
+    #[test]
+    fn the_layout_editor_can_save_assign_clear_delete_and_attach_to_a_cue() {
+        let mut s = with_layouts();
+        let go = |s: &mut Studio, id: &str, arg: Value| {
+            crate::ui::dispatch(s, secs(1), &json!({"op": "press", "id": id, "arg": arg}))
+        };
+        let tiles = json!([
+            {"slot": "content", "rect": {"x": 0, "y": 0, "w": 1, "h": 1}},
+            {"slot": "cam1", "rect": {"x": 0.7, "y": 0.7, "w": 0.28, "h": 0.28}, "z": 1, "style": {"border": {"width": 0.004, "color": [255, 255, 255]}, "corner_radius": 0.1, "crop": [0.1, 0, 0.1, 0], "zoom": 1.5}}
+        ]);
+        // save: a new one gets an id and is the last layout item
+        let r = go(
+            &mut s,
+            "layout_save",
+            json!({"name": "My PiP", "tiles": tiles}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let layouts: Vec<&Value> = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["kind"] == "layout")
+            .collect();
+        let last = layouts.last().unwrap();
+        assert_eq!(
+            (
+                last["id"].as_str(),
+                last["custom"].as_bool(),
+                last["name"].as_str()
+            ),
+            (Some("custom-1"), Some(true), Some("My PiP"))
+        );
+        assert_eq!(
+            last["tiles"][1]["style"]["crop"],
+            json!([0.1f32 as f64, 0.0, 0.1f32 as f64, 0.0])
+        );
+        assert_eq!(
+            layouts[0]["custom"], false,
+            "presets come first and are not custom"
+        );
+        // update in place; presets and unknown ids cannot be "updated"
+        let mut t2 = tiles.clone();
+        t2[1]["rect"]["x"] = json!(0.5);
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_save",
+                json!({"id": "custom-1", "name": "Wider", "tiles": t2})
+            )["ok"],
+            true
+        );
+        assert_eq!(s.project().layouts.len(), 1);
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_save",
+                json!({"id": "pip-br", "name": "x", "tiles": tiles})
+            )["ok"],
+            false
+        );
+        // bad input is refused with a reason and changes nothing
+        let bad = go(
+            &mut s,
+            "layout_save",
+            json!({"name": "Off canvas", "tiles": [{"slot": "a", "rect": {"x": 0.9, "y": 0, "w": 0.5, "h": 1}}]}),
+        );
+        assert_eq!(
+            (bad["ok"].as_bool(), s.project().layouts.len()),
+            (Some(false), 1),
+            "{bad}"
+        );
+        assert_eq!(
+            go(&mut s, "layout_save", json!({"name": "  ", "tiles": tiles}))["ok"],
+            false
+        );
+        // the saved layout can be used, and is then protected from deletion
+        s.assign_layout(
+            "talk",
+            LayoutUse {
+                layout: "custom-1".into(),
+                slots: s.project().scene_layouts["talk"].slots.clone(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            go(&mut s, "layout_delete", json!({"id": "custom-1"}))["ok"],
+            false,
+            "a scene uses it"
+        );
+        // assign and clear slots
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_assign",
+                json!({"scene": "talk", "slot": "cam2", "source": "cam2"})
+            )["ok"],
+            true
+        );
+        assert_eq!(s.project().scene_layouts["talk"].slots["cam2"], "cam2");
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_assign",
+                json!({"scene": "talk", "slot": "cam2", "source": null})
+            )["ok"],
+            true
+        );
+        assert!(!s.project().scene_layouts["talk"].slots.contains_key("cam2"));
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_assign",
+                json!({"scene": "talk", "slot": "x", "source": "nope"})
+            )["ok"],
+            false
+        );
+        assert_eq!(
+            go(
+                &mut s,
+                "layout_assign",
+                json!({"scene": "ghost", "slot": "x", "source": "cam1"})
+            )["ok"],
+            false
+        );
+        let r = go(
+            &mut s,
+            "layout_assign",
+            json!({"scene": "wide", "slot": "content", "source": "cam1"}),
+        );
+        assert!(r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["kind"] == "scene_layout"
+                && i["scene"] == "wide"
+                && i["slots"]["content"] == "cam1"));
+        assert_eq!(
+            go(&mut s, "layout_clear", json!({"scene": "wide"}))["ok"],
+            true
+        );
+        assert!(!s.project().scene_layouts.contains_key("wide"));
+        // cue_layout sets and removes the cue's layout action, and the runner follows
+        assert_eq!(
+            go(
+                &mut s,
+                "cue_layout",
+                json!({"index": 0, "layout": "pip-br"})
+            )["ok"],
+            true
+        );
+        assert!(
+            matches!(s.project().rundown.cues[0].actions.last(), Some(CueAction::Layout { layout, .. }) if layout == "pip-br")
+        );
+        assert_eq!(
+            go(&mut s, "cue_layout", json!({"index": 0, "layout": "nope"}))["ok"],
+            false
+        );
+        assert_eq!(
+            go(
+                &mut s,
+                "cue_layout",
+                json!({"index": 99, "layout": "pip-br"})
+            )["ok"],
+            false
+        );
+        assert_eq!(
+            go(&mut s, "cue_layout", json!({"index": 0, "layout": null}))["ok"],
+            true
+        );
+        assert!(!s.project().rundown.cues[0]
+            .actions
+            .iter()
+            .any(|a| matches!(a, CueAction::Layout { .. })));
+        // delete once nothing uses it
+        s.assign_layout(
+            "talk",
+            LayoutUse {
+                layout: "full-content".into(),
+                slots: s.project().scene_layouts["talk"].slots.clone(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            go(&mut s, "layout_delete", json!({"id": "pip-br"}))["ok"],
+            false,
+            "presets cannot be deleted"
+        );
+        assert_eq!(
+            go(&mut s, "layout_delete", json!({"id": "custom-1"}))["ok"],
+            true
+        );
+        assert!(s.project().layouts.is_empty());
+        // missing arguments are refused, not unknown
+        for id in [
+            "layout_save",
+            "layout_delete",
+            "layout_assign",
+            "layout_clear",
+            "cue_layout",
+        ] {
+            let r = crate::ui::dispatch(&mut s, 0, &json!({"op": "press", "id": id}));
+            assert_eq!(r["ok"], false);
+            assert!(
+                !r["error"].as_str().unwrap().starts_with("no control"),
+                "{id}: {r}"
+            );
+        }
     }
 
     #[test]

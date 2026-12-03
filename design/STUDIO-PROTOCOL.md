@@ -129,6 +129,11 @@ title_off
 layout:<layout>
 layout_ms
 layout_easing
+layout_save
+layout_delete
+layout_assign
+layout_clear
+cue_layout
 transition
 duration_ms
 auto
@@ -203,8 +208,18 @@ the project as `layouts`.
   gallery sized to the feeds when there are two or more, else the idle layout; at least 3 s between
   automatic changes; a manual `layout:` press holds it off for 15 s. The host reports `LayoutInputs
   {content_playing, feeds}`. State: `preview.auto_layout {armed, overridden}`.
+- **Editor presses** (arguments in the `arg` object): `layout_save {id?, name, tiles}` (with an `id` of
+  a custom layout, update it; without, add one under a new id `custom-N`; a saved layout is always
+  the last `layout` item), `layout_delete {id}` (custom only, and only if no scene or screen uses
+  it), `layout_assign {scene, slot, source | null}` (fill or empty a slot; a scene with no layout yet
+  starts as `full-content`), `layout_clear {scene}` (the scene as built), `cue_layout {index,
+  layout | null}` (set or remove the layout action of a rundown cue). Tiles on the wire:
+  `{slot, rect {x, y, w, h}, z, style {border {width, color [r,g,b]} | null, corner_radius, shadow,
+  label, highlight_speaking, mirror, crop [left, top, right, bottom], zoom}}`; every style field
+  is optional. A layout that does not fit the canvas, or has two tiles for one slot, is refused
+  with the reason.
 - **State:** items of kind `layout` (`id`, `name`, `active`) for every built-in and project layout;
-  `preview.layout {scene, current, progress}` (progress 0 to 1 while moving, otherwise null).
+  `preview.layout {scene, current, progress}`; each `layout` item also has `custom` (a project layout, not a preset) and `tiles` in the wire shape above (presets first, then the project's own); items of kind `scene_layout` `{scene, layout, slots}` list the scene assignments (progress 0 to 1 while moving, otherwise null).
 
 - **Speaking highlight:** `Studio::set_speaking(now, slot, on)` (the autopilot does it from the
   voice-activity detectors when `Autopilot::set_speaker_slots` maps microphones to slots, at program

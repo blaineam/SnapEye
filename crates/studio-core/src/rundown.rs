@@ -100,6 +100,12 @@ impl Runner {
         }
     }
 
+    /// Replace the cues (the editor changed them), keeping the place in the show.
+    pub fn set_rundown(&mut self, rundown: Rundown) {
+        self.cursor = self.cursor.filter(|c| *c < rundown.cues.len());
+        self.rundown = rundown;
+    }
+
     pub fn rundown(&self) -> &Rundown {
         &self.rundown
     }
