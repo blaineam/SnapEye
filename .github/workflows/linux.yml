@@ -174,12 +174,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install v4l2loopback and GStreamer
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth ffmpeg \
+          bash scripts/ci/install-v4l2loopback.sh xvfb xauth ffmpeg \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
-          # The kernel packages come one by one: the Azure kernel has no linux-modules-extra
-          # package, and the module may build from source (dkms) or fail, which the job reports.
-          for p in linux-headers-$(uname -r) v4l2loopback-dkms linux-modules-extra-$(uname -r); do
-            sudo apt-get install -y --no-install-recommends "$p" || echo "::warning::could not install $p"
-          done
       - run: bash scripts/ci/linux-v4l2.sh
