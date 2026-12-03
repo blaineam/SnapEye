@@ -126,3 +126,16 @@ fn the_merged_state_has_the_documented_shape() {
         "control ids must be unique across the merged parts"
     );
 }
+
+#[test]
+fn every_control_and_option_the_parts_offer_is_documented() {
+    let doc: BTreeSet<String> = documented_ids().into_iter().map(|d| d.split(':').next().unwrap().to_string()).collect();
+    let mixer = Mixer::new(48_000, vec![Channel::new("mic1", "Host", "program")], vec![Bus::new("program", "Program")]);
+    let s = CompositeSurface::new()
+        .with(AutoStudio::new(Studio::new(common::project()), common::director(), Grammar::default(), secs(8)))
+        .with(mixer);
+    let st = s.state();
+    let offered = st.controls.iter().map(|c| c.id.clone()).chain(st.options.iter().map(|o| o.id.clone()));
+    let missing: Vec<String> = offered.filter(|id| !doc.contains(id.split(':').next().unwrap())).collect();
+    assert!(missing.is_empty(), "offered but not in design/STUDIO-PROTOCOL.md: {missing:?}");
+}

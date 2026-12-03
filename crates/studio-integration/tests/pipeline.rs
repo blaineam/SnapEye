@@ -182,3 +182,79 @@ fn a_microphone_through_the_audio_engine_cuts_the_picture() {
         "and it stays there while they speak"
     );
 }
+
+/// Record a directed show and take the recording folder's own files to the exports: every source
+/// the edit list credits must be a file in the manifest, so the EDL and FCPXML can name them.
+#[test]
+fn a_directed_recording_exports_with_the_files_it_wrote() {
+    use std::collections::BTreeMap;
+    use studio_core::edit::EditList;
+    use studio_core::fcpxml::{to_fcpxml, FcpxmlOptions, MediaFile};
+    use studio_video::record::{MemoryFactory, MemoryStore};
+    let Some(mut r) = rig() else { return };
+    let dir = std::env::temp_dir().join(format!("studio-int-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for k in 0..300 {
+        r.pilot.mic_level(ms(k * 100), "m1", -20.0);
+    }
+    r.pilot.set_auto(true);
+    r.engine.tick(0).unwrap();
+    r.engine
+        .start_recording(0, &dir, Box::new(MemoryFactory(MemoryStore::default())))
+        .unwrap();
+    let mut t = 0;
+    while t <= secs(12) {
+        r.pilot.tick(&mut r.engine.studio, t).unwrap();
+        r.engine.tick(t).unwrap();
+        t += ms(40);
+    }
+    let manifest = r.engine.stop_recording(t).unwrap();
+    let list =
+        EditList::from_json(&std::fs::read_to_string(dir.join(&manifest.edit_list)).unwrap())
+            .unwrap();
+    assert!(
+        list.events
+            .iter()
+            .any(|e| e.origin == studio_core::Origin::Auto),
+        "the director's cuts are in the saved edit list"
+    );
+    let files: BTreeMap<String, MediaFile> = manifest
+        .sources
+        .iter()
+        .map(|f| {
+            (
+                f.source.clone(),
+                MediaFile {
+                    name: f.source.clone(),
+                    uri: format!("file://{}/{}", dir.display(), f.file),
+                },
+            )
+        })
+        .collect();
+    for e in &list.events {
+        let s = e.source.as_ref().expect("every scene here has a source");
+        assert!(
+            files.contains_key(s),
+            "the edit list credits '{s}' but the recording wrote no such file: {:?}",
+            files.keys()
+        );
+    }
+    let xml = to_fcpxml(
+        &list,
+        manifest.length_us,
+        &FcpxmlOptions {
+            name: "Directed".into(),
+            width: W,
+            height: H,
+            media: files,
+        },
+    );
+    assert!(
+        xml.contains("<asset-clip") && !xml.contains("<gap"),
+        "{xml}"
+    );
+    let edl = to_cmx3600(&list, manifest.length_us, &EdlOptions::default());
+    assert!(edl.contains(" D ") || edl.contains(" C "), "{edl}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
