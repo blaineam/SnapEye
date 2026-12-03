@@ -578,6 +578,21 @@ pub fn starter_project() -> Project {
         scene("pulpit", "Pulpit", "cam1"),
         scene("standby", "Please stand by", "standby"),
     ];
+    // A rundown to start from, so the Rundown page has something to go through.
+    let cue = |id: &str, name: &str, scene: &str| studio_core::rundown::Cue {
+        id: id.into(),
+        name: name.into(),
+        actions: vec![studio_core::rundown::CueAction::Scene {
+            scene: scene.into(),
+            transition: None,
+        }],
+        timer_us: None,
+    };
+    p.rundown.cues = vec![
+        cue("welcome", "Welcome", "wide"),
+        cue("message", "Message", "pulpit"),
+        cue("close", "Closing", "wide"),
+    ];
     p
 }
 
@@ -3267,11 +3282,7 @@ mod tests {
             &s,
             &json!({"op": "press", "id": "cue_bug", "arg": {"index": 0, "on": true}}),
         );
-        assert_eq!(
-            r["ok"], false,
-            "the starter project has no cue to put a mark on: {r}"
-        );
-        assert!(r["error"].as_str().unwrap().contains("no cue"), "{r}");
+        assert_eq!(r["ok"], true, "a cue can put the mark up: {r}");
         let r = handle(
             &s,
             &json!({"op": "press", "id": "cue_bug", "arg": {"index": 99, "on": true}}),
