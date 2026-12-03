@@ -113,6 +113,19 @@ impl Engine {
     }
 
     /// Shared access to the live mixer (for the control surface's read side).
+    /// Add a mixer input while running (a paired phone). Refused if the id exists.
+    pub fn add_channel(&mut self, channel: Channel) -> Result<(), Channel> {
+        self.mixer.add_channel(channel)
+    }
+
+    /// Remove an input and everything that hangs off it (its plugin chain, its taps). Returns
+    /// whether it was there.
+    pub fn remove_channel(&mut self, id: &str) -> bool {
+        self.input_chains.remove(id);
+        self.taps.retain(|t| t.channel != id);
+        self.mixer.remove_channel(id)
+    }
+
     pub fn mixer_ref(&self) -> &Mixer {
         &self.mixer
     }

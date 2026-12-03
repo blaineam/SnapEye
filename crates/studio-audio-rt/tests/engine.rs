@@ -501,3 +501,34 @@ fn the_engine_records_and_replays_a_parameter_move_on_an_input_chain() {
     let again = run_with(&mut e2);
     assert_eq!(again, rec, "the replay is the recording, sample for sample");
 }
+
+#[test]
+fn an_input_can_be_added_and_removed_while_the_engine_runs() {
+    let mut e = engine(&["a"]);
+    assert!(e.add_channel(Channel::new("phone", "Phone", "pgm")).is_ok());
+    assert!(e
+        .add_channel(Channel::new("phone", "Again", "pgm"))
+        .is_err());
+    e.set_input_chain("phone", &spec(&[("gain:0.5:0", false)]), &mut FakeHost);
+    let tap = e.tap_input("phone", 4);
+    let x = vec![0.5f32; 4096];
+    let mut heard = 0.0f32;
+    for c in x.chunks(512) {
+        let o = e.process(&[("a", &vec![0.0; c.len()][..]), ("phone", c)], c.len());
+        heard = heard.max(o.program.l.iter().fold(0.0, |m, v| m.max(v.abs())));
+    }
+    assert!(heard > 0.1, "the new input is in the program: {heard}");
+    assert!(tap.blocks.try_recv().is_ok());
+    assert!(e.remove_channel("phone"));
+    assert!(!e.remove_channel("phone"));
+    // its sound is now ignored and its chain and tap are gone (the tap's channel closes)
+    let o = e.process(&[("a", &vec![0.0; 512][..]), ("phone", &x[..512])], 512);
+    assert!(o.program.l.iter().all(|v| v.abs() < 1e-6));
+    while tap.blocks.try_recv().is_ok() {} // what was queued before the removal
+    assert!(matches!(
+        tap.blocks.try_recv(),
+        Err(std::sync::mpsc::TryRecvError::Disconnected)
+    ));
+    // the same id can come back (a phone that re-pairs)
+    assert!(e.add_channel(Channel::new("phone", "Phone", "pgm")).is_ok());
+}

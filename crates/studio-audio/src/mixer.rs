@@ -148,12 +148,35 @@ impl Mixer {
         self.buses.iter().map(|b| &b.cfg)
     }
 
-    /// Tell the mixer how much delay a channel's plugins add. Every other channel is delayed to
-    /// match. Returns the mixer's total latency.
-    pub fn set_latency(&mut self, channel: &str, samples: u32) -> u32 {
-        if let Some(c) = self.channels.iter_mut().find(|c| c.cfg.id == channel) {
-            c.latency = samples;
+    /// Add an input while the mixer runs (a phone that has just paired). Refused, with the channel
+    /// handed back, if the id is already taken.
+    pub fn add_channel(&mut self, channel: Channel) -> Result<(), Channel> {
+        if self.channels.iter().any(|c| c.cfg.id == channel.id) {
+            return Err(channel);
         }
+        self.channels.push(ChannelState {
+            applied: 0.0,
+            latency: 0,
+            delay: DelayLine::new(self.rate as usize),
+            meter: Meter::default(),
+            cfg: channel,
+        });
+        self.recompute_compensation();
+        Ok(())
+    }
+
+    /// Remove an input (a phone that closed). Returns whether it was there.
+    pub fn remove_channel(&mut self, id: &str) -> bool {
+        let before = self.channels.len();
+        self.channels.retain(|c| c.cfg.id != id);
+        let removed = self.channels.len() != before;
+        if removed {
+            self.recompute_compensation();
+        }
+        removed
+    }
+
+    fn recompute_compensation(&mut self) {
         let lat: Vec<(Id, u32)> = self
             .channels
             .iter()
@@ -164,7 +187,16 @@ impl Mixer {
             c.delay.set_delay(comp[&c.cfg.id] as usize);
         }
         self.total_latency = total;
-        total
+    }
+
+    /// Tell the mixer how much delay a channel's plugins add. Every other channel is delayed to
+    /// match. Returns the mixer's total latency.
+    pub fn set_latency(&mut self, channel: &str, samples: u32) -> u32 {
+        if let Some(c) = self.channels.iter_mut().find(|c| c.cfg.id == channel) {
+            c.latency = samples;
+        }
+        self.recompute_compensation();
+        self.total_latency
     }
 
     /// Latency of the whole mix, for delaying the video to match.
@@ -415,6 +447,31 @@ mod tests {
             run(m, a, b, 64);
         }
         run(m, a, b, 64)
+    }
+
+    #[test]
+    fn channels_can_come_and_go_while_the_mixer_runs() {
+        let mut m = Mixer::new(
+            8000,
+            vec![Channel::new("a", "A", "pgm")],
+            vec![Bus::new("pgm", "Program")],
+        );
+        assert!(m.add_channel(Channel::new("phone", "Phone", "pgm")).is_ok());
+        let again = m.add_channel(Channel::new("phone", "Other", "pgm"));
+        assert_eq!(again.unwrap_err().name, "Other", "a taken id is refused");
+        assert_eq!(m.channels().count(), 2);
+        // the new input is mixed, and takes part in latency compensation
+        m.set_latency("a", 50);
+        let a = vec![0.0f32; 64];
+        let p = vec![0.5f32; 64];
+        let out = m.process(&[("a", &a[..]), ("phone", &p[..])], 64);
+        assert!(out.contains_key("pgm"));
+        assert!(m.remove_channel("phone"));
+        assert!(!m.remove_channel("phone"), "gone already");
+        assert_eq!(m.channels().count(), 1);
+        // sound for a channel that no longer exists is ignored, not an error
+        let out = m.process(&[("a", &a[..]), ("phone", &p[..])], 64);
+        assert!(out["pgm"].l.iter().all(|v| v.abs() < 1e-6));
     }
 
     #[test]
