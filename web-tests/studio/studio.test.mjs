@@ -1115,7 +1115,7 @@ const tid = (page, id) => page.getByTestId(id);
   await rec();
   await tab(page, "Edit");
   check(await tid(page, "render").count() === 0, "an engine that can't re-render shows no Re-render button", "render button");
-  check(await tid(page, "shot-scene").count() === 1 && await page.locator("[data-shotpick]").count() === 0, "an engine that can't swap a shot's scene shows it as text", "shot picker");
+  check(await tid(page, "shot-scene").count() === 0 && await page.locator("[data-shotpick]").count() === 1, "the shot's scene can be swapped from the editor", "shot picker");
   check(await tid(page, "edit-undo").isDisabled() && await tid(page, "edit-redo").isDisabled(), "Undo and Redo start disabled", "undo state");
   // move the second cut by typing a new start time, then undo and redo
   await page.locator('[data-seg="1"]').click();
@@ -1128,6 +1128,15 @@ const tid = (page, id) => page.getByTestId(id);
   await tid(page, "edit-redo").click();
   await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].at === b + 500, before);
   check(true, "Redo moves it again", "");
+  // swap the scene of the second shot, then undo it
+  const sceneBefore = (await state(page)).edit.events[1].scene;
+  await page.locator('[data-seg="1"]').click();
+  await page.locator("[data-shotpick]").selectOption("wide");
+  await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].scene !== b, sceneBefore);
+  check((await state(page)).edit.events[1].scene === "wide", "a shot's scene can be swapped", "swap");
+  await tid(page, "edit-undo").click();
+  await page.waitForFunction((b) => window.studioTest.engine.state().edit.events[1].scene === b, sceneBefore);
+  check(true, "and the swap can be undone", "");
   // trim the end of the program
   await page.locator('[data-seg="' + ((await state(page)).edit.events.length - 1) + '"]').click();
   const dur = (await state(page)).edit.duration;

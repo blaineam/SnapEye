@@ -140,7 +140,7 @@ export function createFakeEngine(opts = {}) {
     recording: { on: false, startedAt: 0, isos: [] },
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: !opts.editReal, canRender: !opts.editReal, rendered: false, version: 1, exported: null },
+    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: true, canRender: !opts.editReal, rendered: false, version: 1, exported: null },
     captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },

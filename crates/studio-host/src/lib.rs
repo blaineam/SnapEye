@@ -320,7 +320,7 @@ impl EditorPart {
         Some(serde_json::json!({
             "kind": "edit", "id": "edit", "editable": true,
             "canUndo": ed.can_undo(), "canRedo": ed.can_redo(),
-            "canSetShot": false, "canRender": false,
+            "canSetShot": true, "canRender": false,
             "duration": ms(end).max(1000), "events": shots, "titles": titles,
             "exported": self.exported.as_ref().map(|(f, t)| serde_json::json!({"format": f, "text": t})),
         }))
@@ -355,21 +355,13 @@ impl Surface for EditorSurface {
             };
             let fmt = arg.and_then(Value::as_str).unwrap_or("fcpxml").to_string();
             let text = match fmt.as_str() {
-                "edl" => studio_core::edl::to_cmx3600(
-                    ed.list(),
-                    ed.end(),
-                    &studio_core::edl::EdlOptions::default(),
-                ),
-                "fcpxml" => studio_core::fcpxml::to_fcpxml(
-                    ed.list(),
-                    ed.end(),
-                    &studio_core::fcpxml::FcpxmlOptions {
-                        name: "SnapEye Studio".into(),
-                        width: 1920,
-                        height: 1080,
-                        media: Default::default(),
-                    },
-                ),
+                "edl" => ed.to_edl(&studio_core::edl::EdlOptions::default()),
+                "fcpxml" => ed.to_fcpxml(&studio_core::fcpxml::FcpxmlOptions {
+                    name: "SnapEye Studio".into(),
+                    width: 1920,
+                    height: 1080,
+                    media: Default::default(),
+                }),
                 _ => return Err(PressError::Refused("Export FCPXML or EDL".into())),
             };
             g.exported = Some((fmt, text));
