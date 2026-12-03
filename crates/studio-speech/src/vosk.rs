@@ -67,6 +67,15 @@ impl Vosk {
     pub fn load(path: &Path) -> Result<Vosk, VoskError> {
         let err = |e: String| VoskError::Library(path.display().to_string(), e);
         unsafe {
+            #[cfg(windows)]
+            // libvosk.dll needs the runtime DLLs beside it; search its own folder first.
+            let lib: Library = libloading::os::windows::Library::load_with_flags(
+                path,
+                libloading::os::windows::LOAD_WITH_ALTERED_SEARCH_PATH,
+            )
+            .map(Into::into)
+            .map_err(|e| err(e.to_string()))?;
+            #[cfg(not(windows))]
             let lib = Library::new(path).map_err(|e| err(e.to_string()))?;
             macro_rules! sym {
                 ($n:literal, $t:ty) => {
