@@ -1,7 +1,7 @@
 //! Conversion of an imported [`Presentation`] into `studio-slides` decks and songs.
 
 use crate::ir::{self, Background as IrBg, Element as IrEl, MediaKind, Presentation};
-use crate::report::ImportReport;
+use crate::report::{ImportReport, Severity};
 use studio_slides as ss;
 
 fn col(c: ir::Rgba) -> ss::Color {
@@ -194,6 +194,31 @@ fn unique_id(taken: &mut Vec<String>, base: &str, fallback: usize) -> String {
     id
 }
 
+/// The slide model's own report entries for one presentation, from the importer's report.
+fn deck_report(p: &Presentation, rep: &ImportReport) -> Vec<ss::ReportItem> {
+    let name = p
+        .source
+        .split_once(':')
+        .map_or(p.source.as_str(), |(_, n)| n);
+    rep.items
+        .iter()
+        .filter(|i| i.source == name)
+        .map(|i| ss::ReportItem {
+            status: match i.severity {
+                Severity::Preserved => ss::ReportStatus::Preserved,
+                Severity::Approximated => ss::ReportStatus::Approximated,
+                _ => ss::ReportStatus::Dropped,
+            },
+            area: i.area.clone(),
+            detail: if i.count > 1 {
+                format!("{} (x{})", i.detail, i.count)
+            } else {
+                i.detail.clone()
+            },
+        })
+        .collect()
+}
+
 fn describe(p: &Presentation) -> String {
     match p.source.split(':').next().unwrap_or("") {
         "pro6" => "Imported from ProPresenter 6".into(),
@@ -222,7 +247,7 @@ pub fn deck(p: &Presentation, rep: &mut ImportReport) -> ss::Deck {
         slides,
         origin: describe(p),
         warnings: Vec::new(),
-        report: Vec::new(),
+        report: deck_report(p, rep),
     }
 }
 
@@ -262,7 +287,7 @@ pub fn arranged_deck(p: &Presentation, index: Option<usize>, rep: &mut ImportRep
         slides,
         origin: describe(p),
         warnings: Vec::new(),
-        report: Vec::new(),
+        report: deck_report(p, rep),
     }
 }
 

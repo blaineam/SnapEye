@@ -239,3 +239,20 @@ fn a_deck_without_text_is_not_a_song() {
     let out = import(&p);
     assert!(map::song(&out.presentations[0]).is_none());
 }
+
+#[test]
+fn deck_carries_the_import_report() {
+    let mut p = song("Rp", &[("V", &[&["x"]])], &[]);
+    p.cues[0].actions.push(macro_action());
+    let out = import(&p);
+    let mut rep = out.report.clone();
+    let deck = map::deck(&out.presentations[0], &mut rep);
+    assert!(deck
+        .report
+        .iter()
+        .any(|i| i.status == studio_slides::ReportStatus::Dropped && i.area == "cues and actions"));
+    assert!(deck
+        .report
+        .iter()
+        .any(|i| i.status == studio_slides::ReportStatus::Preserved));
+}
