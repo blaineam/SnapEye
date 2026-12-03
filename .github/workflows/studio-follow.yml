@@ -45,7 +45,7 @@ jobs:
       - run: cargo fmt -p studio-follow --check
       - run: cargo clippy --locked -p studio-follow --all-targets -- -D warnings
       - run: cargo test --locked -p studio-follow -- --nocapture
-      - name: Other targets (pure Rust: must build for the browser, iPhone and Android)
+      - name: Other targets (browser, iPhone and Android builds)
         if: matrix.os == 'ubuntu-latest'
         run: |
           for t in wasm32-unknown-unknown aarch64-apple-ios aarch64-linux-android; do
