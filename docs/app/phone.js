@@ -109,6 +109,7 @@ export async function answerOffer(offerCode, localStream, win = window) {
   if (offer.type !== "offer") throw new Error("That is not a connection link from SnapEye.");
   const pc = new win.RTCPeerConnection({ iceServers: offer.sdp.includes("srflx") ? [{ urls: "stun:stun.l.google.com:19302" }] : [] });
   await pc.setRemoteDescription(offer);
+  preferH264(pc);
   const senders = {};
   for (const t of localStream.getTracks()) {
     const tr = pc.getTransceivers().find((x) => x.receiver.track.kind === t.kind && !x.sender.track);
@@ -117,4 +118,17 @@ export async function answerOffer(offerCode, localStream, win = window) {
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc);
   return { pc, code: await encodeCode(pc.localDescription), senders };
+}
+
+/** H.264 first for the picture, so a computer that decodes only H.264 (Studio) can take it; the
+ *  rest stay in the list as fallbacks. A browser without codec preferences keeps its own order. */
+export function preferH264(pc) {
+  for (const tr of pc.getTransceivers()) {
+    try {
+      if (tr.receiver.track.kind !== "video" || !tr.setCodecPreferences || !RTCRtpReceiver.getCapabilities) continue;
+      const codecs = RTCRtpReceiver.getCapabilities("video")?.codecs || [];
+      const rank = (c) => (/h264/i.test(c.mimeType) ? 0 : 1);
+      tr.setCodecPreferences([...codecs].sort((a, b) => rank(a) - rank(b)));
+    } catch { /* keep the browser's own order */ }
+  }
 }

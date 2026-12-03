@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Changed
 - Licence is now AGPL-3.0-or-later (was GPL-3.0-or-later), matching the owner's other open-source
   projects. Contributions come with a grant so the owner can also distribute on app stores.
+- Browser camera page is now the phone side of Studio pairing: paste or scan the code (vendored jsQR, Apache-2.0), H.264 preferred, answer as text and QR (vendored qrcode-generator, MIT), Disconnect and reconnect with a new code.
 
 ### Added
 - Studio: `source_add` and `source_remove` presses (and `Studio::add_source_scene`, `add_source`, `remove_source`) bring a pushed source such as a phone camera into a running show and take it out cleanly.
