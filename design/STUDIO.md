@@ -148,7 +148,7 @@ New crates beside the existing ones, so the capture app and Studio share what th
   the "NDI is a registered trademark of Vizrt Group" notice if NDI is mentioned in the app.
   This is our reading of NDI's published terms, not legal advice; ask NDI before shipping (open question above).
   CI uses a fake runtime built from the same function table, so no NDI binary is needed.
-- **Streaming out.** RTMP(S) first, then SRT and WHIP. The program is written to a local backup
+- **Streaming out.** RTMP(S), SRT (MPEG-TS, caller mode) and WHIP (H.264; WebRTC audio needs Opus, which Studio does not encode yet). The program is written to a local backup
   first, then streamed; the stream drops frames rather than stalling the show, reconnects with
   backoff, and resumes on a keyframe. Keys are kept in the OS credential store and are redacted from messages.
 - **Captions in the stream.** Embedded CEA-608 (CC1) in H.264 SEI is the documented route

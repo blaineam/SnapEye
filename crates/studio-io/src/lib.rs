@@ -12,6 +12,8 @@ pub mod flv;
 pub mod midi;
 pub mod ndi;
 pub mod phone_code;
+#[cfg(feature = "webrtc-stack")]
+pub mod rtcio;
 pub mod rtmp;
 #[doc(hidden)]
 pub mod rtmp_server;
