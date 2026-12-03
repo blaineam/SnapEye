@@ -240,3 +240,121 @@ fn the_import_report_says_what_was_kept_approximated_and_dropped() {
     let j = serde_json::to_string(&t).unwrap();
     assert_eq!(serde_json::from_str::<Deck>(&j).unwrap().report, t.report);
 }
+
+// ---- untrusted decks: zip-slip, bombs, hostile relationships -----------------------------------
+
+fn zip_of(parts: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    use std::io::Write;
+    let mut buf = std::io::Cursor::new(Vec::new());
+    let mut w = zip::ZipWriter::new(&mut buf);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, data) in parts {
+        w.start_file(*name, opts).unwrap();
+        w.write_all(data).unwrap();
+    }
+    w.finish().unwrap();
+    buf.into_inner()
+}
+
+const PRES: &str = r#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>"#;
+
+fn rels(target: &str) -> String {
+    format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="{target}"/></Relationships>"#
+    )
+}
+
+#[test]
+fn hostile_entry_names_and_relationship_targets_never_touch_the_filesystem() {
+    let marker = std::env::temp_dir().join("snapeye-zipslip-marker");
+    let _ = std::fs::remove_file(&marker);
+    let evil = zip_of(&[
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels("../../../../../../tmp/snapeye-zipslip-marker").into_bytes(),
+        ),
+        (
+            "../../../../../../tmp/snapeye-zipslip-marker",
+            b"pwned".to_vec(),
+        ),
+        ("/abs/path/evil", b"x".to_vec()),
+        ("ppt/slides/..\\..\\evil.xml", b"x".to_vec()),
+    ]);
+    let d = pptx::import(std::io::Cursor::new(evil), "evil").unwrap();
+    assert!(!marker.exists(), "nothing is ever written to disk");
+    assert!(
+        d.slides.is_empty(),
+        "a relationship that climbs out of the package refers to nothing"
+    );
+    assert!(
+        d.warnings.iter().any(|w| w.contains("slide 1")),
+        "{:?}",
+        d.warnings
+    );
+}
+
+#[test]
+fn oversize_and_lying_parts_are_refused_not_inflated() {
+    // 70 MiB of zeros compresses to ~70 KiB: a bomb well over the 64 MiB part cap.
+    let bomb = vec![0u8; 70 * 1024 * 1024];
+    let z = zip_of(&[
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels("slides/slide1.xml").into_bytes(),
+        ),
+        ("ppt/slides/slide1.xml", bomb),
+    ]);
+    assert!(
+        z.len() < 1_000_000,
+        "the archive itself is small ({} bytes)",
+        z.len()
+    );
+    let d = pptx::import(std::io::Cursor::new(z), "bomb").unwrap();
+    assert!(d.slides.is_empty(), "the oversize slide part was refused");
+    assert!(!d.warnings.is_empty());
+}
+
+#[test]
+fn symlink_entries_and_garbage_xml_are_harmless() {
+    use std::io::Write;
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut w = zip::ZipWriter::new(&mut buf);
+        w.add_symlink(
+            "ppt/slides/slide1.xml",
+            "/etc/passwd",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        w.start_file(
+            "ppt/presentation.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        w.write_all(PRES.as_bytes()).unwrap();
+        w.start_file(
+            "ppt/_rels/presentation.xml.rels",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        w.write_all(rels("slides/slide1.xml").as_bytes()).unwrap();
+        w.finish().unwrap();
+    }
+    // the symlink is just bytes ("/etc/passwd") to us: not XML, so the slide is reported damaged
+    let d = pptx::import(std::io::Cursor::new(buf.into_inner()), "link").unwrap();
+    assert!(d.slides.is_empty());
+    assert!(
+        d.warnings.iter().any(|w| w.contains("damaged")),
+        "{:?}",
+        d.warnings
+    );
+    // XML that is not well formed anywhere is an error, never a panic
+    let z = zip_of(&[(
+        "ppt/presentation.xml",
+        b"<p:presentation><unclosed".to_vec(),
+    )]);
+    assert!(pptx::import(std::io::Cursor::new(z), "x").is_err());
+}

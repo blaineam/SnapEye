@@ -23,15 +23,31 @@ const EMU_PER_PT: f32 = 12700.0;
 
 type Rels = HashMap<String, (String, String)>; // id -> (type suffix, resolved target path)
 
+/// One part larger than this is refused (a PPTX part is XML or a picture; 64 MiB is generous).
+const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
+/// All parts read from one file together.
+const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+
 struct Pkg<R: Read + Seek> {
     zip: zip::ZipArchive<R>,
+    read_total: u64,
 }
 
 impl<R: Read + Seek> Pkg<R> {
     fn bytes(&mut self, name: &str) -> Option<Vec<u8>> {
-        let mut f = self.zip.by_name(name.trim_start_matches('/')).ok()?;
+        // A deck is untrusted. Nothing is ever extracted to disk (parts are looked up by name and read
+        // into memory), a part that declares more than the cap is refused, and the read itself is
+        // capped too, because a lying header must not make us inflate a bomb.
+        let f = self.zip.by_name(name.trim_start_matches('/')).ok()?;
+        if f.size() > MAX_PART_BYTES || self.read_total.saturating_add(f.size()) > MAX_TOTAL_BYTES {
+            return None;
+        }
         let mut v = Vec::new();
-        f.read_to_end(&mut v).ok()?;
+        f.take(MAX_PART_BYTES + 1).read_to_end(&mut v).ok()?;
+        if v.len() as u64 > MAX_PART_BYTES {
+            return None;
+        }
+        self.read_total += v.len() as u64;
         Some(v)
     }
     fn text(&mut self, name: &str) -> Option<String> {
@@ -55,7 +71,10 @@ fn resolve(base_dir: &str, target: &str) -> String {
     for seg in target.split('/') {
         match seg {
             ".." => {
-                parts.pop();
+                // a target that climbs out of the package refers to nothing
+                if parts.pop().is_none() {
+                    return "?outside-package".to_owned();
+                }
             }
             "." | "" => {}
             s => parts.push(s),
@@ -819,7 +838,7 @@ fn transition_of(doc: &Document) -> SlideTransition {
 /// Parse a .pptx. Never panics on bad input; returns an error or a deck with warnings.
 pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError> {
     let zip = zip::ZipArchive::new(reader).map_err(|e| PptxError::NotPptx(e.to_string()))?;
-    let mut pkg = Pkg { zip };
+    let mut pkg = Pkg { zip, read_total: 0 };
     let pres_xml = pkg
         .text("ppt/presentation.xml")
         .ok_or_else(|| PptxError::NotPptx("no ppt/presentation.xml".into()))?;
@@ -996,7 +1015,10 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
         slides.push(s);
     }
 
-    let embedded_fonts = pkg.zip.file_names().any(|n| n.starts_with("ppt/fonts/"));
+    let embedded_fonts = pkg
+        .zip
+        .file_names()
+        .any(|n| n.is_ok_and(|n| n.starts_with("ppt/fonts/")));
     let report = build_report(
         &slides,
         &warnings,
