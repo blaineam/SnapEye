@@ -5752,17 +5752,8 @@ name = "studio-host-ffi"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "studio-audio",
- "studio-audio-rt",
- "studio-auto",
- "studio-camera",
- "studio-clean",
- "studio-color",
- "studio-core",
- "studio-io",
- "studio-pilot",
+ "studio-host",
  "studio-slides",
- "studio-video",
 ]
 
 [[package]]
