@@ -5766,6 +5766,8 @@ dependencies = [
 name = "studio-integration"
 version = "0.1.0"
 dependencies = [
+ "proptest",
+ "roxmltree",
  "serde_json",
  "studio-audio",
  "studio-audio-rt",

@@ -242,7 +242,7 @@ impl EditSession {
             let seg = segs
                 .iter()
                 .find(|g| at >= g.start && at < g.end)
-                .ok_or_else(|| EditorError::OutOfRange(at, 0, s.end))?;
+                .ok_or(EditorError::OutOfRange(at, 0, s.end))?;
             if at < seg.start + s.frame() || at + s.frame() > seg.end {
                 return Err(EditorError::OutOfRange(
                     at,
