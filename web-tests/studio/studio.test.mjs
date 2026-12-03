@@ -556,6 +556,7 @@ const tid = (page, id) => page.getByTestId(id);
   check(Math.abs(r0[0] - 0.04) < 1e-6 && Math.abs(r0[1] - 0.10) < 1e-6, "stage elements move with the keyboard", JSON.stringify(r0));
   const sb = await page.getByTestId("stage-canvas").boundingBox(); const eb = await page.locator('.stel.drag[data-sel="1"]').boundingBox();
   await page.mouse.move(eb.x + eb.width / 2, eb.y + eb.height / 2); await page.mouse.down(); await page.mouse.move(eb.x + eb.width / 2 - sb.width * 0.1, eb.y + eb.height / 2 + sb.height * 0.1, { steps: 4 }); await page.mouse.up();
+  await page.waitForFunction(() => window.studioTest.engine.state().presentation.roles.find((r) => r.id === "leader").elements[1].rect[0] < 0.6, null, { timeout: 5000 }).catch(() => {});
   const r1 = (await P()).roles.find((r) => r.id === "leader").elements[1].rect;
   check(r1[0] < 0.6 && r1[1] > 0.1, "and by dragging", JSON.stringify(r1));
   await page.locator('[data-stel="clock"]').uncheck();
