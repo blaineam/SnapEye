@@ -153,7 +153,7 @@ $t2 = Find 'SnapEye'; if ($t2 -ne [IntPtr]::Zero) { Close-Window $t2 }
 # ---- recording from the shortcut
 Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Remove-Item -Force
 & $synth key ctrl+shift+6
-Start-Sleep -Seconds 5
+Start-Sleep -Seconds 10   # the trim check below keeps 1 s to 3 s, so the clip must be well over 3 s even when capture starts late
 & $synth key ctrl+shift+6
 $vid = $null
 for ($i = 0; $i -lt 80 -and -not $vid; $i++) { Start-Sleep -Milliseconds 250; $vid = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
