@@ -44,4 +44,14 @@ final class StudioHost: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         samples.withUnsafeBufferPointer { snapeye_studio_pilot_feed(handle, $0.baseAddress, UInt($0.count), UInt32(rate)) }
     }
+
+    /// A picture for a pushed source (a camera): RGBA, top row first. 1 accepted, 0 unknown source, -1 bad arguments.
+    @discardableResult
+    func pushFrame(source: String, width: Int, height: Int, rgba: Data) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        return rgba.withUnsafeBytes { raw -> Int in
+            guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
+            return Int(snapeye_studio_source_frame(handle, source, UInt32(width), UInt32(height), p, UInt(raw.count)))
+        }
+    }
 }

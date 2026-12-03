@@ -58,6 +58,11 @@ final class StudioController: ObservableObject {
     let host: StudioHost
     let model: StudioModel
     @Published var pictures = StudioPictures()
+    @Published var cameras: [StudioCamera] = []
+    private var cameraChoices: [String: CameraChoice] = [:]
+    private var running: [String: PictureSource] = [:]
+    /// Makes the picture source for a camera; tests and the simulator (no camera) use a generated picture.
+    var makeSource: (CameraChoice) -> PictureSource = { CaptureCameraSource($0) }
     private var pump: Task<Void, Never>?
     private let mic = AutopilotMicrophone()
     private let speech = OnDeviceSpeech()
@@ -80,6 +85,35 @@ final class StudioController: ObservableObject {
         let model = model
         speech.onWords = { words in Task { await model.hear(words) } }
         mic.onBuffer = { [weak self] b in Task { @MainActor in self?.speech.append(b) } }
+    }
+
+    /// The cameras this device has, as switchable Studio sources (a test pattern where there is none).
+    func loadCameras(testPattern: Bool) {
+        var list = CameraCatalog.available()
+        if testPattern || list.isEmpty {
+            list.append(CameraChoice(id: "cam-test", name: "Test pattern camera", position: .unspecified, deviceType: nil))
+            makeSource = { c -> PictureSource in c.id == "cam-test" ? TestPatternSource() : CaptureCameraSource(c) }
+        }
+        cameraChoices = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+        cameras = list.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }
+    }
+
+    func toggleCamera(_ cam: StudioCamera) {
+        guard let choice = cameraChoices[cam.id] else { return }
+        Task { @MainActor in
+            if let src = running[cam.id] {
+                await model.press("source_remove", arg: ["id": cam.id])
+                if model.message == nil { src.stop(); running[cam.id] = nil }   // refused while it is on air: keep feeding
+            } else {
+                if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { return }
+                await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
+                guard model.message == nil else { return }
+                let src = makeSource(choice), host = host, id = cam.id
+                do { try src.start { w, h, rgba in host.pushFrame(source: id, width: w, height: h, rgba: rgba) }; running[cam.id] = src }
+                catch { await model.press("source_remove", arg: ["id": cam.id]) }
+            }
+            cameras = cameras.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }
+        }
     }
 
     func start() {
@@ -119,10 +153,10 @@ struct StudioScreen: View {
     @ObservedObject var controller: StudioController
     var body: some View {
         NavigationStack {
-            StudioView(model: controller.model, pictures: controller.pictures)
+            StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) })
                 .navigationTitle("Studio")
         }
-        .onAppear { controller.start() }
+        .onAppear { controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
         .onDisappear { controller.stop() }
     }
 }

@@ -7,12 +7,22 @@ public struct StudioPictures {
     public init(program: CGImage? = nil, preview: CGImage? = nil) { self.program = program; self.preview = preview }
 }
 
+/// A local camera the host can offer as a Studio source.
+public struct StudioCamera: Identifiable, Equatable {
+    public var id: String
+    public var name: String
+    public var on: Bool
+    public init(id: String, name: String, on: Bool = false) { self.id = id; self.name = name; self.on = on }
+}
+
 /// "Light setup" Studio: scenes and transitions, program and preview pictures, mixer with clean-up, record,
 /// cues, autopilot, titles. Shared by the iPad/iPhone app and the Mac app; it only speaks the JSON protocol
 /// through `StudioModel`.
 public struct StudioView: View {
     @ObservedObject var model: StudioModel
     var pictures: StudioPictures
+    var cameras: [StudioCamera]
+    var onToggleCamera: ((StudioCamera) -> Void)?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var wide: Bool { sizeClass == .regular }
@@ -22,7 +32,9 @@ public struct StudioView: View {
     @State private var pasted = ""
     @State private var songs = true
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures()) { self.model = model; self.pictures = pictures }
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil) {
+        self.model = model; self.pictures = pictures; self.cameras = cameras; self.onToggleCamera = onToggleCamera
+    }
 
     private var s: StudioState { model.state }
     public var body: some View {
@@ -33,10 +45,10 @@ public struct StudioView: View {
                 pictureRow
                 if wide {
                     HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { scenes; titles; cues }.frame(maxWidth: .infinity)
+                        VStack(spacing: 16) { scenes; cameraCard; titles; cues }.frame(maxWidth: .infinity)
                         VStack(spacing: 16) { mixer; autopilot }.frame(maxWidth: .infinity)
                     }
-                } else { scenes; titles; cues; mixer; autopilot }
+                } else { scenes; cameraCard; titles; cues; mixer; autopilot }
             }
             .padding(16)
             .frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -117,6 +129,20 @@ public struct StudioView: View {
         let label = Text(sc.name + (sc.preview ? " · preview" : "")).lineLimit(1).frame(maxWidth: .infinity)
         if sc.program { Button(action: { _ = tap() }) { label }.buttonStyle(SEPrimaryButtonStyle()) }
         else { Button(action: { _ = tap() }) { label }.buttonStyle(SESecondaryButtonStyle()) }
+    }
+
+    // MARK: cameras
+    @ViewBuilder private var cameraCard: some View {
+        if !cameras.isEmpty {
+            SECard {
+                Text("Cameras on this device").font(.headline)
+                ForEach(cameras) { cam in
+                    Toggle(cam.name, isOn: Binding(get: { cam.on }, set: { _ in onToggleCamera?(cam) }))
+                        .accessibilityIdentifier("studio-camera-" + cam.id)
+                }
+                Text("A camera you switch on becomes a scene you can cut to.").font(.caption).foregroundStyle(SE.muted)
+            }
+        }
     }
 
     // MARK: titles and cues

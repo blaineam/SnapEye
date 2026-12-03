@@ -148,4 +148,13 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["studio-mute-mic1"].tap()
         XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")
     }
+
+    func testStudioOffersACameraAsAScene() {
+        openTab("Studio")
+        let cam = app.switches["studio-camera-cam-test"]
+        XCTAssertTrue(cam.waitForExistence(timeout: 10), "the test pattern camera is offered")
+        cam.tap()
+        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-' AND label CONTAINS 'camera'")).firstMatch
+        XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene")
+    }
 }
