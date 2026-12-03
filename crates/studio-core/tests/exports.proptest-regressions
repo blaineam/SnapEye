@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b9ea5b78dd10232ac60f39c364077b8288e399eff0ebf1f6b5177495b5cbd293 # shrinks to (l, end) = (EditList { version: 1, fps: Fps { num: 24, den: 1 }, events: [EditEvent { at: 0, scene: "scene0", source: Some("cam1"), transition: Cut, origin: Manual }] }, 100000)
