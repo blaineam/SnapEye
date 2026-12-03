@@ -13,13 +13,17 @@ public final class MP4Writer: @unchecked Sendable {
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
+    private let audioInput: AVAssetWriterInput?
+    private static let audioRate = 48_000
+    private let lock = NSLock()
     private let width: Int, height: Int
     private var started = false
     public private(set) var count = 0
     private var failed: String?
 
     /// `width` and `height` are rounded down to even numbers, which H.264 needs.
-    public init(url: URL, width: Int, height: Int, fps: Double) throws {
+    /// With `audio`, the file also gets an AAC track (48 kHz stereo) fed by `appendAudio`.
+    public init(url: URL, width: Int, height: Int, fps: Double, audio: Bool = false) throws {
         self.width = max(2, width & ~1); self.height = max(2, height & ~1)
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -35,14 +39,24 @@ public final class MP4Writer: @unchecked Sendable {
         ])
         guard writer.canAdd(input) else { throw MP4Error(message: "The video file could not be set up.") }
         writer.add(input)
+        if audio {
+            let a = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Self.audioRate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000,
+            ])
+            a.expectsMediaDataInRealTime = true
+            guard writer.canAdd(a) else { throw MP4Error(message: "The sound track could not be set up.") }
+            writer.add(a)
+            audioInput = a
+        } else { audioInput = nil }
         guard writer.startWriting() else { throw MP4Error(message: writer.error?.localizedDescription ?? "The video file could not be started.") }
     }
 
     /// One picture. `bgra` points at `height` rows of `stride` bytes. Returns false when the file failed.
     @discardableResult
     public func append(bgra: UnsafePointer<UInt8>, width w: Int, height h: Int, stride: Int, ptsMicros: Int64) -> Bool {
+        lock.lock(); defer { lock.unlock() }
         guard failed == nil else { return false }
-        if !started { writer.startSession(atSourceTime: .zero); started = true }
+        startIfNeeded()
         var waited = 0
         while !input.isReadyForMoreMediaData && waited < 200 { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
         guard input.isReadyForMoreMediaData, let pool = adaptor.pixelBufferPool else { failed = "The video file is not keeping up."; return false }
@@ -62,11 +76,50 @@ public final class MP4Writer: @unchecked Sendable {
         return true
     }
 
+    private func startIfNeeded() { if !started { writer.startSession(atSourceTime: .zero); started = true } }
+
+    /// A run of sound: interleaved 32-bit float samples, 1 or 2 channels, in order and without gaps. `atMicros` is the
+    /// position of the first sample on the same clock as the pictures. Other rates are resampled to 48 kHz.
+    /// Returns false when the file failed or the file has no sound track.
+    @discardableResult
+    public func appendAudio(samples: UnsafePointer<Float>, frames: Int, channels: Int, rate: Int, atMicros: Int64) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard failed == nil, let audioInput, frames > 0, (1...2).contains(channels), rate > 0 else { return false }
+        startIfNeeded()
+        // Stereo, 48 kHz, as the track expects.
+        let outRate = Self.audioRate
+        let outFrames = rate == outRate ? frames : Int((Double(frames) * Double(outRate) / Double(rate)).rounded())
+        var data = [Float](repeating: 0, count: outFrames * 2)
+        for i in 0..<outFrames {
+            let src = rate == outRate ? Double(i) : Double(i) * Double(rate) / Double(outRate)
+            let i0 = min(Int(src), frames - 1), i1 = min(i0 + 1, frames - 1), f = Float(src - Double(i0))
+            func sample(_ idx: Int, _ ch: Int) -> Float { samples[idx * channels + min(ch, channels - 1)] }
+            data[i * 2] = sample(i0, 0) * (1 - f) + sample(i1, 0) * f
+            data[i * 2 + 1] = sample(i0, 1) * (1 - f) + sample(i1, 1) * f
+        }
+        var asbd = AudioStreamBasicDescription(mSampleRate: Float64(outRate), mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 8, mFramesPerPacket: 1,
+            mBytesPerFrame: 8, mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
+        var format: CMAudioFormatDescription?
+        guard CMAudioFormatDescriptionCreate(allocator: nil, asbd: &asbd, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format) == noErr, let fmt = format else { failed = "The sound could not be described."; return false }
+        let bytes = outFrames * 8
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr, let blk = block,
+              data.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: blk, offsetIntoDestination: 0, dataLength: bytes) }) == noErr else { failed = "Out of memory for sound."; return false }
+        let pts = CMTime(value: Int64((Double(atMicros) * Double(outRate) / 1_000_000).rounded()), timescale: CMTimeScale(outRate))
+        var sb: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blk, formatDescription: fmt, sampleCount: outFrames, presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &sb) == noErr, let buf = sb else { failed = "A sound block could not be made."; return false }
+        var waited = 0
+        while !audioInput.isReadyForMoreMediaData && waited < 200 { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
+        guard audioInput.isReadyForMoreMediaData, audioInput.append(buf) else { failed = writer.error?.localizedDescription ?? "The sound could not be written."; return false }
+        return true
+    }
+
     /// Ends the file. Returns the number of pictures written, or throws if the file is broken.
     @discardableResult
     public func finish() throws -> Int {
-        if !started { writer.startSession(atSourceTime: .zero) }
-        input.markAsFinished()
+        lock.lock(); startIfNeeded(); lock.unlock()
+        input.markAsFinished(); audioInput?.markAsFinished()
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
         done.wait()

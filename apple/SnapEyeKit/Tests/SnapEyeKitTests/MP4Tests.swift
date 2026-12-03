@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 @testable import SnapEyeKit
 
 final class MP4Tests: XCTestCase {
@@ -48,5 +49,64 @@ final class MP4Tests: XCTestCase {
 
     func testReaderRefusesAFileWithoutVideo() {
         XCTAssertThrowsError(try MP4Reader(url: URL(fileURLWithPath: "/nonexistent.mp4")))
+    }
+}
+
+final class MP4AudioTests: XCTestCase {
+    /// Power of one frequency in mono samples (Goertzel).
+    private func goertzel(_ x: [Float], freq: Double, rate: Double) -> Double {
+        let k = 2 * cos(2 * .pi * freq / rate); var s1 = 0.0, s2 = 0.0
+        for v in x { let s0 = Double(v) + k * s1 - s2; s2 = s1; s1 = s0 }
+        return (s1 * s1 + s2 * s2 - k * s1 * s2) / Double(x.count * x.count)
+    }
+
+    func testSoundAndPicturesShareAFileAndStayInStep() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4a-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let w = 128, h = 72, rate = 48_000
+        let wr = try MP4Writer(url: url, width: w, height: h, fps: 30, audio: true)
+        let pix = [UInt8](repeating: 90, count: w * h * 4)
+        // Two seconds: a 440 Hz tone, stereo, in 20 ms blocks, with 30 pictures per second.
+        var n = 0, phase = 0.0
+        for block in 0..<100 {
+            var s = [Float](repeating: 0, count: 960 * 2)
+            for i in 0..<960 { let v = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / Double(rate); s[i * 2] = v; s[i * 2 + 1] = v }
+            XCTAssertTrue(s.withUnsafeBufferPointer { wr.appendAudio(samples: $0.baseAddress!, frames: 960, channels: 2, rate: rate, atMicros: Int64(block) * 20_000) })
+            while Double(n) / 30 <= Double(block + 1) * 0.02 && n < 60 {
+                pix.withUnsafeBufferPointer { _ = wr.append(bgra: $0.baseAddress!, width: w, height: h, stride: w * 4, ptsMicros: Int64(Double(n) / 30 * 1_000_000)) }; n += 1
+            }
+        }
+        XCTAssertEqual(try wr.finish(), 60)
+
+        let asset = AVURLAsset(url: url)
+        let tracks = asset.tracks(withMediaType: .audio)
+        XCTAssertEqual(tracks.count, 1, "a sound track")
+        XCTAssertEqual(asset.tracks(withMediaType: .video).count, 1)
+        XCTAssertEqual(try XCTUnwrap(tracks.first).timeRange.duration.seconds, 2.0, accuracy: 0.1)
+        // Decode it and look for the tone.
+        let reader = try AVAssetReader(asset: asset)
+        let out = AVAssetReaderTrackOutput(track: tracks[0], outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: rate])
+        reader.add(out); XCTAssertTrue(reader.startReading())
+        var mono: [Float] = []
+        while let sb = out.copyNextSampleBuffer(), let bb = CMSampleBufferGetDataBuffer(sb) {
+            var len = 0; var ptr: UnsafeMutablePointer<CChar>?
+            CMBlockBufferGetDataPointer(bb, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &ptr)
+            if let ptr { ptr.withMemoryRebound(to: Float.self, capacity: len / 4) { mono += Array(UnsafeBufferPointer(start: $0, count: len / 4)) } }
+        }
+        XCTAssertGreaterThan(mono.count, rate * 3 / 2)
+        let slice = Array(mono[(rate / 2)..<(rate / 2 + 8192)])
+        XCTAssertGreaterThan(goertzel(slice, freq: 440, rate: Double(rate)), 20 * goertzel(slice, freq: 1_000, rate: Double(rate)), "the 440 Hz tone is there")
+    }
+
+    func testAMonoBlockAtAnotherRateIsAccepted() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4b-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let wr = try MP4Writer(url: url, width: 128, height: 72, fps: 30, audio: true)
+        let mono = [Float](repeating: 0.1, count: 4410)
+        XCTAssertTrue(mono.withUnsafeBufferPointer { wr.appendAudio(samples: $0.baseAddress!, frames: 4410, channels: 1, rate: 44_100, atMicros: 0) })
+        let pix = [UInt8](repeating: 0, count: 128 * 72 * 4)
+        pix.withUnsafeBufferPointer { _ = wr.append(bgra: $0.baseAddress!, width: 128, height: 72, stride: 512, ptsMicros: 0) }
+        XCTAssertEqual(try wr.finish(), 1)
     }
 }
