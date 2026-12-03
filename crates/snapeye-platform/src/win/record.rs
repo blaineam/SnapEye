@@ -171,8 +171,9 @@ pub(super) fn resolve(target: &CaptureTarget) -> Result<Setup> {
             Ok(Setup {
                 item: None,
                 vr_eye: Some(*eye),
-                source: probe.source,
-                crop: probe.crop,
+                // The feed already draws just the visible part, from the texture's top-left.
+                source: (probe.crop.width, probe.crop.height),
+                crop: Rect::new(0, 0, probe.crop.width, probe.crop.height),
                 hdr_display: false,
             })
         }
