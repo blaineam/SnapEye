@@ -200,19 +200,15 @@ impl Captions {
     }
 }
 
-#[cfg(windows)]
 fn start_media(v: &mut VideoEngine, now: Micros, dir: &std::path::Path) -> Result<(), PressError> {
-    let factory = Box::new(studio_video::win::Mp4Sinks { hardware: true });
+    let Some(factory) = studio_video::default_sinks(true) else {
+        let _ = std::fs::remove_dir(dir);
+        return Err(PressError::Refused(
+            "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
+        ));
+    };
     v.start_recording(now, dir, factory)
         .map_err(|e| PressError::Refused(e.to_string()))
-}
-
-#[cfg(not(windows))]
-fn start_media(_: &mut VideoEngine, _: Micros, dir: &std::path::Path) -> Result<(), PressError> {
-    let _ = std::fs::remove_dir(dir);
-    Err(PressError::Refused(
-        "Recording from Studio needs Windows for now".into(),
-    ))
 }
 
 /// One clean-up instance per feed (two on the master bus, one per side), controlled together.
