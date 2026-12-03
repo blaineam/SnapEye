@@ -86,3 +86,16 @@ the live render frame for frame with lossless in-memory sinks; on Windows the sa
 real H.264 MP4 files and is compared by PSNR. The delay buffer is checked for exact timing and for
 staying inside its byte budget. Not covered by CI: real cameras, capture cards and multi-monitor
 output windows.
+
+### What only a real GPU or device can show (studio-video)
+
+CI uses software adapters, so these are reasoned about, not measured: frame time of the compositor
+at 1080p60 with several layers and a key (the shader is one full-screen triangle per layer, the
+keyer's erode/feather loops are the expensive part, capped at 6 px); hardware H.264 encoding in the
+ISO and program recordings (Media Foundation is asked for a hardware encoder, and falls back to the
+software one; CI only exercises the software one); the delay buffer's hardware segment codec (not
+built, so a real 1080p camera will shorten the delay to fit the memory budget); camera pictures are
+uploaded from the CPU, not imported as GPU textures; golden images were made on Metal and compared
+with a small tolerance, so a driver whose rounding differs shows up as the first thing to adjust;
+and ONNX Runtime on a GPU execution provider (only the CPU provider is run, and only with a tiny
+test model).
