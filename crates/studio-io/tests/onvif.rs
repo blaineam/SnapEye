@@ -1,0 +1,156 @@
+use std::sync::Arc;
+use studio_io::onvif::*;
+use studio_io::onvif_server::*;
+
+fn cfg(open: bool) -> OnvifConfig {
+    OnvifConfig {
+        user: "admin".into(),
+        pass: "hunter2-secret".into(),
+        open,
+        manufacturer: "Acme".into(),
+        model: "IPC-9000".into(),
+        firmware: "V5.7.1 build 2024".into(),
+        serial: "SN12345".into(),
+        rtsp_uri: "rtsp://127.0.0.1:554/live".into(),
+    }
+}
+
+#[test]
+fn a_camera_describes_itself_and_gives_its_best_stream() {
+    let s = OnvifTestServer::start(cfg(false), None).unwrap();
+    let c = OnvifClient::new(&s.url("http"), Some(("admin", "hunter2-secret")), None);
+    let (info, stream) = c.describe().unwrap();
+    assert_eq!(
+        (
+            info.manufacturer.as_str(),
+            info.model.as_str(),
+            info.firmware.as_str(),
+            info.serial.as_str()
+        ),
+        ("Acme", "IPC-9000", "V5.7.1 build 2024", "SN12345")
+    );
+    let (uri, p) = stream.unwrap();
+    assert_eq!(
+        (p.token.as_str(), p.width, p.height, p.encoding.as_str()),
+        ("main", 1920, 1080, "H264"),
+        "the largest profile wins"
+    );
+    assert_eq!(
+        uri, "rtsp://127.0.0.1:554/live?profile=main&x=1",
+        "entities in the address are decoded"
+    );
+}
+
+#[test]
+fn wrong_or_missing_credentials_are_reported_as_such_and_the_password_stays_private() {
+    let s = OnvifTestServer::start(cfg(false), None).unwrap();
+    for creds in [Some(("admin", "wrong-pw-777")), None] {
+        let e = OnvifClient::new(&s.url("http"), creds, None)
+            .device_info()
+            .unwrap_err();
+        assert!(matches!(e, OnvifError::Unauthorized), "{e:?}");
+        let msg = format!("{e} {e:?}");
+        assert!(
+            !msg.contains("wrong-pw-777") && !msg.contains("hunter2"),
+            "{msg}"
+        );
+    }
+    // A camera that allows anonymous reads needs no credentials.
+    let open = OnvifTestServer::start(cfg(true), None).unwrap();
+    assert_eq!(
+        OnvifClient::new(&open.url("http"), None, None)
+            .device_info()
+            .unwrap()
+            .model,
+        "IPC-9000"
+    );
+}
+
+#[test]
+fn something_that_is_not_a_camera_is_said_so_and_a_closed_port_is_unreachable() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        for s in l.incoming().flatten().take(2) {
+            let mut s = s;
+            let mut b = [0u8; 4096];
+            let _ = s.read(&mut b);
+            let _ = s.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 13\r\nConnection: close\r\n\r\nHello, world!",
+            );
+        }
+    });
+    let e = OnvifClient::new(&format!("http://127.0.0.1:{port}/x"), None, None)
+        .device_info()
+        .unwrap_err();
+    assert!(matches!(e, OnvifError::NotOnvif), "{e:?}");
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let p = gone.local_addr().unwrap().port();
+    drop(gone);
+    let e = OnvifClient::new(&format!("http://127.0.0.1:{p}/x"), None, None)
+        .device_info()
+        .unwrap_err();
+    assert!(e.to_string().contains("Nothing answered"), "{e}");
+}
+
+fn self_signed() -> (
+    rustls::pki_types::CertificateDer<'static>,
+    Arc<rustls::ServerConfig>,
+) {
+    let ck =
+        rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string(), "localhost".to_string()])
+            .unwrap();
+    let der = ck.cert.der().clone();
+    let key = rustls::pki_types::PrivateKeyDer::try_from(ck.key_pair.serialize_der()).unwrap();
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let cfg = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![der.clone()], key)
+        .unwrap();
+    (der, Arc::new(cfg))
+}
+
+#[test]
+fn a_self_signed_camera_is_refused_until_its_certificate_is_pinned_and_then_only_that_one() {
+    let (der, tls) = self_signed();
+    let s = OnvifTestServer::start(cfg(false), Some(tls)).unwrap();
+    let url = s.url("https");
+    let creds = Some(("admin", "hunter2-secret"));
+    // Unknown self-signed certificate: refused, in words.
+    let e = OnvifClient::new(&url, creds, None)
+        .device_info()
+        .unwrap_err();
+    assert!(e.to_string().contains("secure connection"), "{e}");
+    // The user is shown the fingerprint and trusts it (trust on first use) ...
+    let fp = studio_io::tls::fetch_fingerprint(
+        "127.0.0.1",
+        url.split(':')
+            .nth(2)
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap(),
+        std::time::Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(fp, studio_io::tls::fingerprint(&der));
+    assert_eq!(fp.len(), 64);
+    // ... and from then on that certificate works,
+    assert_eq!(
+        OnvifClient::new(&url, creds, Some(&fp))
+            .device_info()
+            .unwrap()
+            .model,
+        "IPC-9000"
+    );
+    // while a different pin (a camera swapped for an impostor) does not.
+    let e = OnvifClient::new(&url, creds, Some(&"ab".repeat(32)))
+        .device_info()
+        .unwrap_err();
+    assert!(e.to_string().contains("secure connection"), "{e}");
+}

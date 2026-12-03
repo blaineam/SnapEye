@@ -13,9 +13,13 @@ pub mod caption_post;
 pub mod discovery;
 pub mod encode;
 pub mod flv;
+pub mod http;
 pub mod jpeg_tables;
 pub mod midi;
 pub mod ndi;
+pub mod onvif;
+#[doc(hidden)]
+pub mod onvif_server;
 pub mod phone_code;
 #[cfg(feature = "webrtc-stack")]
 pub mod rtcio;
