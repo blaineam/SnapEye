@@ -8,12 +8,14 @@ on:
     paths:
       - "crates/studio-speech/**"
       - "crates/studio-auto/**"
+      - "crates/studio-captions/**"
       - "scripts/ci/speech-clips.*"
       - ".github/workflows/studio-speech.yml"
   pull_request:
     paths:
       - "crates/studio-speech/**"
       - "crates/studio-auto/**"
+      - "crates/studio-captions/**"
       - "scripts/ci/speech-clips.*"
       - ".github/workflows/studio-speech.yml"
   workflow_dispatch:
