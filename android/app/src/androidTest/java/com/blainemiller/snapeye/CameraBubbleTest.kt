@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.test.platform.app.InstrumentationRegistry
 import com.blainemiller.snapeye.capture.CameraBubble
 import android.graphics.Color
+import androidx.test.core.app.ActivityScenario
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +53,8 @@ class CameraBubbleTest {
     @Test fun theBubbleIsRoundAndReallyOnScreen() {
         shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
         shell("input keyevent KEYCODE_WAKEUP"); shell("wm dismiss-keyguard")
+        // Newer Android hides overlay windows of an app that has nothing visible, so, like in real use, the app is on screen.
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
         val b = CameraBubble(context, owner, withCamera = false)
         inst.runOnMainSync { b.show() }
         try {
@@ -68,6 +71,7 @@ class CameraBubbleTest {
             assertFalse("corner of the square is outside the circle: ${Integer.toHexString(corner)}", near(corner, CameraBubble.BACKGROUND))
         } finally {
             inst.runOnMainSync { b.hide() }
+            scenario.close()
             shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW default")
         }
     }
