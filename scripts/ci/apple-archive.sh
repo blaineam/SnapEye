@@ -17,6 +17,10 @@ case "$platform" in
   macos) dir=apple/macOS; dest='generic/platform=macOS'; export_method=app-store-connect; ext=pkg ;;
   *) echo "unknown platform $platform" >&2; exit 2 ;;
 esac
+# The apps link the Studio engine host (a Rust xcframework): build it first, with its three Apple targets
+export PATH="$HOME/.cargo/bin:$PATH"
+rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+apple/scripts/build-studio-xcframework.sh
 (cd "$dir" && xcodegen generate --quiet)
 common=(MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build")
 archive="$out/SnapEye-$platform.xcarchive"

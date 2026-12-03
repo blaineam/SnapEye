@@ -55,6 +55,10 @@ jobs:
           version: ${{ inputs.version }}
       - name: Tools
         run: brew install xcodegen
+      - name: Build the Studio engine host (Rust xcframework)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
       - name: Build the microphone clean-up library (Rust)
         run: apple/macOS/scripts/build-clean-lib.sh
       - name: Dry run (ad hoc signed)
