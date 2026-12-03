@@ -5298,6 +5298,7 @@ dependencies = [
  "base64 0.22.1",
  "serde",
  "serde_json",
+ "snapeye-captions",
  "snapeye-core",
  "snapeye-output",
  "snapeye-platform",
@@ -5330,6 +5331,7 @@ name = "snapeye-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "snapeye-captions",
  "snapeye-core",
  "snapeye-output",
  "snapeye-platform",
@@ -5715,6 +5717,7 @@ dependencies = [
  "studio-audio-rt",
  "studio-auto",
  "studio-camera",
+ "studio-clean",
  "studio-core",
  "studio-io",
  "studio-video",

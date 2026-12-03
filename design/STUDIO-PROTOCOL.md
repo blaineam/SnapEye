@@ -111,6 +111,54 @@ program or the preview since the last call (`SceneChange {at, scene, target, ori
 swap a take does to the preview is not reported). The host calls it after each tick or press and
 tells whatever follows scenes, for example `CameraRig::recall_scene(scene)` for a program change.
 
+Machine-checked list of every press and option id (verb before the first colon; `<x>` stands for a
+name). CI refuses a part that offers an id missing here or one listed here that no part understands,
+so add new ids to this block when you add them to a surface:
+
+```ids
+preview:<scene>
+take
+cut
+go
+back
+cue:<id>
+record
+standby
+title:<template>
+title_off
+layout:<layout>
+layout_ms
+layout_easing
+transition
+duration_ms
+auto
+auto_resume
+auto_layout
+auto_layout_resume
+voice_cancel
+pace
+mute:<channel>
+solo:<channel>
+mutebus:<bus>
+gain:<channel>
+pan:<channel>
+busgain:<bus>
+cam_set
+cam_ptz
+cam_ptz_stop
+cam_preset
+match_reference
+match_run
+match_lock
+match_clear
+cleanup_feature
+cleanup_strength
+cleanup_bypass
+cleanup_learn
+cleanup_freeze
+cleanup_loudness
+```
+
 ## Sharing an engine between parts
 
 A surface is not always the owner of what it drives. The video engine owns the `Studio` it

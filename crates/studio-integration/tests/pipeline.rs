@@ -258,3 +258,98 @@ fn a_directed_recording_exports_with_the_files_it_wrote() {
     assert!(edl.contains(" D ") || edl.contains(" C "), "{edl}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A layout switched through the protocol shows up on the real compositor's picture: the content
+/// fills the frame, the camera sits in the corner, and the move in between is visible.
+#[test]
+fn a_layout_switched_over_the_wire_is_drawn_by_the_compositor() {
+    use studio_core::layout::LayoutUse;
+    let Some(gpu) = gpu_for_tests() else {
+        eprintln!("SKIPPED: no GPU adapter on this machine, so the compositor half of this test did not run");
+        return;
+    };
+    let mut p = common::project();
+    p.sources.push(studio_core::scene::Source {
+        id: "deck".into(),
+        name: "deck".into(),
+        kind: studio_core::scene::SourceKind::Camera {
+            device: "deck".into(),
+        },
+    });
+    p.scenes.push(studio_core::scene::Scene {
+        id: "talk".into(),
+        name: "Talk".into(),
+        layers: vec![studio_core::scene::Layer::full("deck")],
+    });
+    let slots = [("content", "deck"), ("cam1", "c1")]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    p.scene_layouts.insert(
+        "talk".into(),
+        LayoutUse {
+            layout: "full-content".into(),
+            slots,
+        },
+    );
+    let mut engine = Engine::new(Studio::new(p), Program::new(gpu, W, H));
+    for (id, rgba) in [
+        ("c1", [200, 30, 30, 255]),
+        ("deck", [30, 200, 30, 255]),
+        ("c2", [30, 30, 200, 255]),
+        ("cw", [90, 90, 90, 255]),
+        ("cs", [0, 0, 0, 255]),
+    ] {
+        engine.add_source(id, Box::new(ColorSource::new(W, H, rgba)));
+    }
+    engine
+        .studio
+        .switch(0, "talk", None, studio_core::Origin::Manual)
+        .unwrap();
+    let at = |e: &mut Engine, t: Micros, fx: f32, fy: f32| {
+        e.tick(t)
+            .unwrap()
+            .live
+            .pixel((W as f32 * fx) as u32, (H as f32 * fy) as u32)
+    };
+    assert!(
+        near(at(&mut engine, 0, 0.85, 0.91), [30, 200, 30, 255]),
+        "content only, the corner is content too"
+    );
+    let shared = Arc::new(Mutex::new(engine));
+    let mut surface = studio_core::Projected::new(
+        shared.clone(),
+        |e: &Engine| &e.studio,
+        |e: &mut Engine| &mut e.studio,
+    );
+    assert_eq!(
+        dispatch(
+            &mut surface,
+            ms(100),
+            &json!({"op": "set_option", "id": "layout_ms", "value": 1000})
+        )["ok"],
+        true
+    );
+    assert_eq!(
+        dispatch(
+            &mut surface,
+            ms(100),
+            &json!({"op": "press", "id": "layout:pip-br"})
+        )["ok"],
+        true
+    );
+    let mut e = shared.lock().unwrap();
+    let mid = at(&mut e, ms(600), 0.85, 0.91);
+    assert!(
+        !near(mid, [30, 200, 30, 255]) && !near(mid, [200, 30, 30, 255]),
+        "half way the camera is fading in over the content: {mid:?}"
+    );
+    assert!(
+        near(at(&mut e, secs(2), 0.85, 0.91), [200, 30, 30, 255]),
+        "the camera sits in the corner"
+    );
+    assert!(
+        near(at(&mut e, secs(2), 0.4, 0.4), [30, 200, 30, 255]),
+        "the content still fills the rest"
+    );
+}

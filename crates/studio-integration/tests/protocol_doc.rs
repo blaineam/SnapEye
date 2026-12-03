@@ -14,54 +14,20 @@ use studio_core::time::secs;
 use studio_core::ui::{PressError, Surface};
 use studio_io::surface::CompositeSurface;
 
-/// Words in the document's control-id section that are values or argument names, not ids.
-const NOT_IDS: &[&str] = &[
-    "fade",
-    "dip",
-    "slide",
-    "wipe",
-    "cut",
-    "arg",
-    "linear",
-    "ease_in_out",
-    "ease_out",
-    "camera",
-    "dir",
-    "extensions",
-    "id",
-    "match",
-    "content",
-    "layouts",
-    "scene_layouts",
-    "layout_events",
-    "marker",
-    "active",
-    "name",
-    "progress",
-    "motion",
-    "scene",
-    "layout",
-];
-
+/// The ids the document lists in its machine-checked `ids` block.
 fn documented_ids() -> BTreeSet<String> {
     let doc = include_str!("../../../design/STUDIO-PROTOCOL.md");
-    let section = doc
-        .split("## Control ids")
+    let block = doc
+        .split("```ids\n")
         .nth(1)
-        .and_then(|s| s.split("\n## ").next())
-        .expect("the document has a Control ids section");
-    let mut out = BTreeSet::new();
-    for tok in section.split('`').skip(1).step_by(2) {
-        if tok.contains("::") {
-            continue; // a Rust path, not an id
-        }
-        let base = tok.split(':').next().unwrap_or(tok);
-        let ok = !base.is_empty() && base.chars().all(|c| c.is_ascii_lowercase() || c == '_');
-        if ok && (!NOT_IDS.contains(&tok) || tok == "cut") {
-            out.insert(tok.to_string());
-        }
-    }
-    out
+        .and_then(|b| b.split("```").next())
+        .expect("the document has an ids block");
+    block
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn real_ids(doc_id: &str) -> String {
@@ -92,7 +58,8 @@ fn every_documented_id_is_understood_by_the_merged_surface() {
             secs(8),
         ))
         .with(mixer)
-        .with(CameraRig::new());
+        .with(CameraRig::new())
+        .with(studio_clean::surface::CleanRig::new());
     let mut unknown = vec![];
     for doc_id in &ids {
         let id = real_ids(doc_id);
@@ -174,7 +141,8 @@ fn every_control_and_option_the_parts_offer_is_documented() {
             secs(8),
         ))
         .with(mixer)
-        .with(CameraRig::new());
+        .with(CameraRig::new())
+        .with(studio_clean::surface::CleanRig::new());
     let st = s.state();
     let offered = st
         .controls

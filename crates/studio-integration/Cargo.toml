@@ -16,6 +16,7 @@ studio-audio-rt = { path = "../studio-audio-rt" }
 studio-video = { path = "../studio-video" }
 studio-io = { path = "../studio-io" }
 studio-camera = { path = "../studio-camera" }
+studio-clean = { path = "../studio-clean", features = ["surface"] }
 
 [lints]
 workspace = true
