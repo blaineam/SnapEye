@@ -1,0 +1,29 @@
+[package]
+name = "studio-import-propresenter"
+description = "SnapEye Studio: import ProPresenter 6/7 libraries (.pro, .pro6, .probundle, .proplaylist, folders) with an honest import report (pure Rust, reads only the user's own files)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+# Protobuf runtime (MIT OR Apache-2.0), hand-written message definitions in src/pb.rs, no protoc.
+prost = { version = "0.13", default-features = false, features = ["derive", "std"] }
+roxmltree = "0.20"
+base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[features]
+# Convert into `studio-slides` decks (enabled once that crate is on main).
+slides = []
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
