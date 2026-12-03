@@ -1,0 +1,311 @@
+import { TRANSITIONS } from "./fake-engine.js";
+import { esc, colorOf, srcName, sceneName, fmtTime, fmtSec, fmtBytes, sel, monitor, lyr, lowerThird, originLine } from "./ui-lib.js";
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const pct = (n) => Math.round(n * 100);
+const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+
+/** Wire inputs that carry data-change="<press id>" (value) or data-change + data-id (object arg). */
+function wire(main, ctx, handlers = {}) {
+  main.querySelectorAll("[data-change]").forEach((el) => el.addEventListener("change", () => {
+    const v = el.type === "checkbox" ? el.checked : el.type === "range" || el.type === "number" ? +el.value : el.value;
+    const f = handlers[el.dataset.change];
+    ctx.send(el.dataset.change, f ? f(v, el) : v);
+  }));
+  main.querySelectorAll("input[type=range][data-live-label]").forEach((el) => el.addEventListener("input", () => {
+    const o = main.querySelector(el.dataset.liveLabel); if (o) o.textContent = el.dataset.fmt === "db" ? `${(+el.value).toFixed(1)} dB` : el.value;
+  }));
+}
+
+export const views = {};
+
+/* ------------------------------------------------------------------ setup */
+const LAYOUTS = [["single", "One camera", "A single full-screen shot per scene"], ["pip", "Camera plus slides", "Slides keyed over the wide camera, black made clear"], ["multi", "Every camera + standby", "One scene per camera, a wide shot and a standby card"]];
+views.setup = {
+  render(s) {
+    const w = s.wizard; const picked = new Set(w.picked.length ? w.picked : []);
+    return `<div class="grid" style="max-width:900px;margin:auto"><div class="card" data-testid="wizard">
+      <h2>Set up in minutes ${w.done ? `<span class="pill ok"><i></i>Ready</span>` : ""}</h2>
+      <div class="steps"><span class="pill ${picked.size ? "ok" : "info"}"><i></i>1 · Pick sources</span><span class="pill ${w.layout && picked.size ? "ok" : ""}"><i></i>2 · Pick a layout</span><span class="pill ${w.done ? "ok" : ""}"><i></i>3 · Press record</span></div>
+      <h3>1. What is plugged in?</h3><p class="muted small">Cameras, capture cards and screens found on this computer. Tick the ones to use.</p>
+      <div class="picks" role="group" aria-label="Sources">${s.sources.map((x) => `<label class="pick"><input type="checkbox" data-pick="${x.id}" ${picked.has(x.id) ? "checked" : ""}><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.kind)}</span></span></label>`).join("")}</div>
+      <h3>2. Pick a layout</h3>
+      <div class="layouts">${LAYOUTS.map(([k, t, d]) => `<button class="layout" data-act="wizard_layout" data-arg="${k}" aria-pressed="${w.layout === k}"><b>${t}</b><span class="muted small">${d}</span></button>`).join("")}</div>
+      <h3>3. Go</h3>
+      <div class="row"><button class="btn primary big" data-act="wizard_done" ${picked.size ? "" : "disabled"} data-testid="wizard-finish">Finish setup</button>
+      ${w.done ? `<button class="btn big" data-act="tab" data-arg="switcher">Open the switcher</button>` : ""}</div>
+      <p class="muted small">Nothing else to configure first: scenes, a standby card and the local backup are made for you. Change anything later in Scenes.</p>
+    </div></div>`;
+  },
+  mount(main, s, ctx) {
+    main.querySelectorAll("[data-pick]").forEach((el) => el.addEventListener("change", () => ctx.send("wizard_pick", [...main.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick))));
+  },
+};
+
+/* --------------------------------------------------------------- switcher */
+views.switcher = {
+  render(s) {
+    const cue = s.cues[s.cueIndex], next = s.cues[s.cueIndex + 1];
+    return `<div class="grid">
+      <div class="grid cols2">
+        <div class="mon-wrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
+        <div class="mon-wrap"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${originLine(s)}</div>
+      </div>
+      <div class="takebar"><button class="btn primary big" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn big" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
+        <div class="seg" role="radiogroup" aria-label="Transition">${TRANSITIONS.map(([k, l]) => `<button role="radio" aria-checked="${s.transition.kind === k}" data-act="set_transition" data-arg="${k}">${l}</button>`).join("")}</div>
+        <label class="row small muted">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:90px" aria-label="Transition length in milliseconds"> ms</label></div>
+      <div class="card"><h2>Scenes <span class="muted small">click to preview, then Take</span></h2><div class="scenes" role="group" aria-label="Scenes">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}">${monitor(s, sc.id, "", false)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>
+      <div class="grid cols2">
+        <div class="card" data-testid="cue-card"><h2>Cues <span class="muted small">${s.cueIndex + 1} of ${s.cues.length}</span></h2>
+          <div class="stack"><div><span class="muted small">Now</span><div><b>${esc(cue?.name ?? "Not started")}</b></div></div><div><span class="muted small">Next</span><div>${esc(next?.name ?? "End of the rundown")}</div></div>
+          <div class="row"><button class="btn primary" data-act="cue_go" data-testid="cue-go">Next cue <kbd>Space</kbd></button><button class="btn" data-act="cue_back">Back <kbd>B</kbd></button></div></div></div>
+        <div class="card"><h2>Automatic things</h2>${autoStrip(s)}</div>
+      </div></div>`;
+  },
+  mount(main, s, ctx) { wire(main, ctx); },
+};
+function autoStrip(s) {
+  const d = s.director, sb = s.standby;
+  return `<div class="stack small">
+    <div class="row between"><span>Auto-director: <b data-testid="auto-state">${d.on ? "on" : "off"}</b>${d.on ? ` · ${esc(d.lastReason)}` : ""}</span><button class="btn small" data-act="director_on" aria-pressed="${d.on}">${d.on ? "Turn off" : "Turn on"}</button></div>
+    <div class="row between"><span>Standby phrases: <b>${sb.enabled ? "listening" : "off"}</b></span><button class="btn small" data-act="standby_now" data-testid="standby-now">${sb.active ? "Standby is on" : "Go to standby"}</button>${sb.active ? `<button class="btn small primary" data-act="standby_resume">Resume</button>` : ""}</div>
+    <div class="row between"><span>Titles on air: <b>${s.titlesOn.length ? esc(s.titlesOn[0].values.name ?? s.titlesOn[0].values.text) : "none"}</b></span>${s.titlesOn.length ? `<button class="btn small" data-act="title_hide">Hide</button>` : ""}</div></div>`;
+}
+
+/* ----------------------------------------------------------------- scenes */
+views.scenes = {
+  render(s, ctx) {
+    const sc = s.scenes.find((x) => x.id === ctx.ui.selection.scene) ?? s.scenes[0]; ctx.ui.selection.scene = sc.id;
+    const li = clamp(ctx.ui.selection.layer ?? 0, 0, Math.max(0, sc.layers.length - 1)); ctx.ui.selection.layer = li;
+    const L = sc.layers[li];
+    return `<div class="grid split">
+      <div class="card"><h2>${sel("Scene", s.scenes.map((x) => [x.id, x.name]), sc.id, 'data-scenepick style="width:auto"')}<span class="row"><button class="btn small" data-act="scene_add">New scene</button></span></h2>
+        <div class="canvas" id="canvas" data-testid="canvas">${sc.layers.map((l, i) => lyr(s, l, `data-i="${i}" tabindex="0" role="button" aria-label="${esc(srcName(s, l.source))}, layer ${i + 1}. Arrow keys move, Alt plus arrows resize" ${i === li ? 'data-sel="1"' : ""}`).replace('class="lyr', `class="lyr ${i === li ? "sel" : ""}`)).join("")}${L && L.visible ? "" : ""}</div>
+        <p class="muted small">Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move, <kbd>Alt</kbd>+arrows resize, <kbd>Shift</kbd> for bigger steps.</p></div>
+      <div class="card"><h2>Layers</h2><div class="stack">
+        ${sc.layers.map((l, i) => `<div class="layerrow" role="option" aria-selected="${i === li}" data-layer="${i}"><span class="swatch" style="background:${colorOf(l.source)}"></span><span class="grow">${esc(srcName(s, l.source))}${l.luma ? " · keyed" : ""}</span>
+          <button class="btn small quiet" data-up="${i}" aria-label="Move layer down in the stack">↑</button><button class="btn small quiet" data-down="${i}" aria-label="Move layer up in the stack">↓</button>
+          <label class="small"><input type="checkbox" data-vis="${i}" ${l.visible ? "checked" : ""} aria-label="Show ${esc(srcName(s, l.source))}"></label></div>`).join("") || `<div class="empty">No layers yet. Add a source below.</div>`}
+        <div class="row">${sel("Source to add", s.sources.map((x) => [x.id, x.name]), s.sources[0].id, 'id="addsrc"')}<button class="btn small" data-addlayer>Add</button></div></div>
+        ${L ? `<h2 style="margin-top:14px">Selected layer</h2><div class="stack">
+          <div class="nums">${["x", "y", "w", "h"].map((k) => `<label class="f">${k.toUpperCase()} %<input type="number" step="1" data-rect="${k}" value="${pct(L.rect[k])}"></label>`).join("")}</div>
+          <label class="f">Opacity <input type="range" min="0" max="100" value="${pct(L.opacity)}" data-opacity aria-label="Opacity"></label>
+          <label class="row"><input type="checkbox" data-luma ${L.luma ? "checked" : ""}> <b>Luma key</b> <span class="muted small">black becomes see-through (church slides)</span></label>
+          ${L.luma ? `<label class="f">Threshold <span data-testid="luma-th">${pct(L.luma.threshold)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.threshold)}" data-lk="threshold" aria-label="Luma key threshold"></label>
+          <label class="f">Softness <span>${pct(L.luma.softness)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.softness)}" data-lk="softness" aria-label="Luma key softness"></label>
+          <label class="row"><input type="checkbox" data-lk="invert" ${L.luma.invert ? "checked" : ""}> Invert (keep the dark parts)</label>` : ""}
+          <button class="btn small danger" data-removelayer>Remove layer</button></div>` : ""}</div></div>`;
+  },
+  mount(main, s, ctx) {
+    const sc = s.scenes.find((x) => x.id === ctx.ui.selection.scene); const si = ctx.ui.selection;
+    const rectEl = (el) => { const st = el.style; return { x: parseFloat(st.left) / 100, y: parseFloat(st.top) / 100, w: parseFloat(st.width) / 100, h: parseFloat(st.height) / 100 }; };
+    main.querySelector("[data-scenepick]").addEventListener("change", (e) => { si.scene = e.target.value; si.layer = 0; ctx.rerender(); });
+    main.querySelectorAll("[data-layer]").forEach((el) => el.addEventListener("click", (e) => { if (e.target.closest("button, input")) return; si.layer = +el.dataset.layer; ctx.rerender(); }));
+    main.querySelectorAll("[data-vis]").forEach((el) => el.addEventListener("change", () => ctx.send("layer_set", { scene: sc.id, index: +el.dataset.vis, visible: el.checked })));
+    main.querySelectorAll("[data-up]").forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); si.layer = Math.max(0, +el.dataset.up - 1); ctx.send("layer_order", { scene: sc.id, index: +el.dataset.up, by: -1 }); }));
+    main.querySelectorAll("[data-down]").forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); si.layer = +el.dataset.down + 1; ctx.send("layer_order", { scene: sc.id, index: +el.dataset.down, by: 1 }); }));
+    main.querySelector("[data-addlayer]")?.addEventListener("click", () => { si.layer = sc.layers.length; ctx.send("layer_add", { scene: sc.id, source: main.querySelector("#addsrc").value }); });
+    main.querySelector("[data-removelayer]")?.addEventListener("click", () => { ctx.send("layer_remove", { scene: sc.id, index: si.layer }); si.layer = 0; });
+    main.querySelectorAll("[data-rect]").forEach((el) => el.addEventListener("change", () => { const r = { ...sc.layers[si.layer].rect }; r[el.dataset.rect] = +el.value / 100; ctx.send("layer_set", { scene: sc.id, index: si.layer, rect: r }); }));
+    main.querySelector("[data-opacity]")?.addEventListener("change", (e) => ctx.send("layer_set", { scene: sc.id, index: si.layer, opacity: +e.target.value / 100 }));
+    const lk = () => { const l = { ...sc.layers[si.layer].luma }; main.querySelectorAll("[data-lk]").forEach((e) => (l[e.dataset.lk] = e.type === "checkbox" ? e.checked : +e.value / 100)); return l; };
+    main.querySelector("[data-luma]")?.addEventListener("change", (e) => ctx.send("layer_set", { scene: sc.id, index: si.layer, luma: e.target.checked ? { threshold: 0.12, softness: 0.05, invert: false } : null }));
+    main.querySelectorAll("[data-lk]").forEach((e) => e.addEventListener("change", () => ctx.send("layer_set", { scene: sc.id, index: si.layer, luma: lk() })));
+    // drag and resize on the canvas
+    const cv = main.querySelector("#canvas");
+    cv.querySelectorAll(".lyr").forEach((el) => {
+      const i = +el.dataset.i;
+      if (i === si.layer) { const h = document.createElement("span"); h.className = "hnd"; h.dataset.handle = "1"; el.append(h); }
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); si.layer = i; const handle = e.target.dataset.handle;
+        const box = cv.getBoundingClientRect(); const start = rectEl(el); let cur = start; ctx.ui.dragging = true; el.setPointerCapture(e.pointerId);
+        main.querySelectorAll(".lyr").forEach((x) => x.classList.toggle("sel", x === el));
+        const move = (m) => {
+          const dx = (m.clientX - e.clientX) / box.width, dy = (m.clientY - e.clientY) / box.height;
+          cur = handle ? { ...start, w: clamp(start.w + dx, 0.05, 2), h: clamp(start.h + dy, 0.05, 2) } : { ...start, x: clamp(start.x + dx, -0.5, 1.5), y: clamp(start.y + dy, -0.5, 1.5) };
+          Object.assign(el.style, { left: cur.x * 100 + "%", top: cur.y * 100 + "%", width: cur.w * 100 + "%", height: cur.h * 100 + "%" });
+        };
+        const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); ctx.ui.dragging = false; ctx.send("layer_set", { scene: sc.id, index: i, rect: cur }).then(() => ctx.rerender()); };
+        el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      });
+      el.addEventListener("keydown", (e) => {
+        const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+        e.preventDefault(); const st = (e.shiftKey ? 0.05 : 0.01); const r = { ...sc.layers[i].rect };
+        if (e.altKey) { r.w += d[0] * st; r.h += d[1] * st; } else { r.x += d[0] * st; r.y += d[1] * st; }
+        si.layer = i; ctx.send("layer_set", { scene: sc.id, index: i, rect: r }).then(() => main.querySelector(`.lyr[data-i="${i}"]`)?.focus());
+      });
+    });
+  },
+};
+
+/* ----------------------------------------------------------------- titles */
+views.titles = {
+  render(s, ctx) {
+    const tpl = s.titleTemplates.find((t) => t.id === ctx.ui.selection.tpl) ?? s.titleTemplates[0]; ctx.ui.selection.tpl = tpl.id;
+    const on = s.titlesOn[0];
+    return `<div class="grid cols2"><div class="card"><h2>Titles and lower thirds</h2><div class="stack">
+      <label class="f">Template ${sel("Template", s.titleTemplates.map((t) => [t.id, t.name]), tpl.id, "data-tplpick")}</label>
+      ${tpl.fields.map((f) => `<label class="f">${esc(f.label)}<input type="text" data-field="${f.id}" value="${esc(on?.template === tpl.id ? on.values[f.id] ?? f.default : f.default)}"></label>`).join("")}
+      <div class="row"><button class="btn primary" data-showtitle data-testid="title-show">Show on air</button><button class="btn" data-act="title_hide" data-testid="title-hide" ${on ? "" : "disabled"}>Hide</button>
+      <span class="pill ${on ? "onair" : ""}"><i></i>${on ? "On air" : "Hidden"}</span></div></div></div>
+      <div class="mon-wrap"><div class="mon-head pgm"><span>Program</span></div>${monitor(s, s.program, "pgm")}<p class="muted small">Titles animate in and out over the program. Fill in the fields and show; hide when done. A cue can show a title for you.</p></div></div>`;
+  },
+  mount(main, s, ctx) {
+    main.querySelector("[data-tplpick]").addEventListener("change", (e) => { ctx.ui.selection.tpl = e.target.value; ctx.rerender(); });
+    main.querySelector("[data-showtitle]").addEventListener("click", () => ctx.send("title_show", { template: ctx.ui.selection.tpl, values: Object.fromEntries([...main.querySelectorAll("[data-field]")].map((e) => [e.dataset.field, e.value])) }));
+  },
+};
+
+/* ---------------------------------------------------------------- rundown */
+views.rundown = {
+  render(s) {
+    return `<div class="card" style="max-width:900px;margin:auto"><h2>Rundown <span class="row"><button class="btn small" data-act="cue_back">Back</button><button class="btn small primary" data-act="cue_go" data-testid="rd-go">Go: next cue</button></span></h2>
+    <div class="stack" role="list">${s.cues.map((c, i) => `<div class="cue ${i === s.cueIndex ? "cur" : i === s.cueIndex + 1 ? "next" : ""}" role="listitem" data-cue="${i}" ${i === s.cueIndex ? 'aria-current="true"' : ""}>
+      <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
+      ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name]), c.scene, `data-cuescene="${i}"`)}
+      ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
+      <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Go to cue ${i + 1}">Go</button>
+      <button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="-1" aria-label="Move up">↑</button><button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="1" aria-label="Move down">↓</button>
+      <button class="btn small quiet hide-remote" data-act="cue_remove" data-arg="${i}" aria-label="Remove cue ${i + 1}">✕</button></div>`).join("")}</div>
+    <div class="row hide-remote" style="margin-top:12px"><button class="btn" data-act="cue_add" data-testid="cue-add">Add a cue</button></div></div>`;
+  },
+  mount(main, s, ctx) {
+    main.querySelectorAll("[data-cuename]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_rename", { index: +e.dataset.cuename, name: e.value })));
+    main.querySelectorAll("[data-cuescene]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_scene", { index: +e.dataset.cuescene, scene: e.value })));
+    main.querySelectorAll("[data-cuemove]").forEach((e) => e.addEventListener("click", () => ctx.send("cue_move", { from: +e.dataset.cuemove, to: +e.dataset.cuemove + +e.dataset.by })));
+  },
+};
+
+/* ------------------------------------------------------------------ mixer */
+const PLUGINS = ["smart:EQ", "smart:comp", "smart:limit", "De-esser", "Gate"];
+const strip = (c, master) => `<div class="strip ${master ? "master" : ""} ${c.mute ? "muted-ch" : ""}" data-ch="${c.id}" role="group" aria-label="${esc(c.name)}"><h3>${esc(c.name)}</h3>
+  <div class="faderbox"><input class="fader" type="range" min="-60" max="12" step="0.5" value="${c.gain}" orient="vertical" data-gain="${c.id}" data-live-label="[data-db='${c.id}']" data-fmt="db" aria-label="${esc(c.name)} level in dB"><div class="meter" aria-hidden="true"><i data-meter="${c.id}"></i></div></div>
+  <div class="db" data-db="${c.id}">${c.gain.toFixed(1)} dB</div>
+  <button class="btn small" data-mute="${c.id}" aria-pressed="${c.mute}">${c.mute ? "Muted" : "Mute"}</button>
+  <div class="stack" aria-label="Plugin chain">${c.chain.map((p) => `<div class="plug ${p.bypass ? "byp" : ""}"><span>${esc(p.name)}</span><span class="row"><button class="btn small quiet" data-byp="${c.id}:${p.id}" aria-pressed="${p.bypass}" aria-label="Bypass ${esc(p.name)} on ${esc(c.name)}">${p.bypass ? "Off" : "On"}</button><button class="btn small quiet" data-rmp="${c.id}:${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span></div>`).join("") || `<span class="muted small">No plugins</span>`}
+  ${sel("Add plugin to " + c.name, [["", "+ Add plugin"], ...PLUGINS.map((p) => [p, p])], "", `data-addp="${c.id}" class="small"`)}</div></div>`;
+views.mixer = {
+  render(s) { return `<div class="card"><h2>Mixer <span class="muted small">Plugins run in their own process: one that crashes is bypassed, never the stream</span></h2><div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c)).join("")}${strip(s.mixer.master, true)}</div></div>`; },
+  mount(main, s, ctx) {
+    main.querySelectorAll("[data-gain]").forEach((e) => e.addEventListener("change", () => ctx.send("mixer_gain", { id: e.dataset.gain, db: +e.value })));
+    main.querySelectorAll("[data-mute]").forEach((e) => (e.onclick = (ev) => { ev.stopPropagation(); ctx.send("mixer_mute", { id: e.dataset.mute }); }));
+    main.querySelectorAll("[data-byp]").forEach((e) => e.addEventListener("click", () => { const [id, plugin] = e.dataset.byp.split(":"); ctx.send("plugin_bypass", { id, plugin }); }));
+    main.querySelectorAll("[data-rmp]").forEach((e) => e.addEventListener("click", () => { const [id, plugin] = e.dataset.rmp.split(":"); ctx.send("plugin_remove", { id, plugin }); }));
+    main.querySelectorAll("[data-addp]").forEach((e) => e.addEventListener("change", () => e.value && ctx.send("plugin_add", { id: e.dataset.addp, name: e.value })));
+  },
+};
+
+/* --------------------------------------------------------------- director */
+views.director = {
+  render(s) {
+    const d = s.director, sb = s.standby, mics = [["cam1", "Pulpit"], ["cam2", "Room"], ["cam3", "Choir"]];
+    return `<div class="grid cols2"><div class="card" data-testid="director"><h2>Auto-director <button class="btn small ${d.on ? "primary" : ""}" data-act="director_on" aria-pressed="${d.on}" data-testid="director-toggle">${d.on ? "On" : "Off"}</button></h2><div class="stack">
+      <p class="muted small" style="margin:0">Picks the camera of whoever is speaking. It never cuts faster than the pace allows, goes wide when several people talk or nobody does, and steps aside the moment you cut by hand.</p>
+      <label class="f">Pace <span class="row between"><span>Calm</span><span data-testid="pace-val">${d.pace}</span><span>Lively</span></span><input type="range" min="0" max="100" value="${d.pace}" data-change="director_pace" aria-label="Pace, calm to lively"></label>
+      <div><div class="muted small">Who is speaking now</div><div class="who" data-testid="who">${mics.map(([id, n]) => `<span class="pill" data-talk="${id}"><i></i>${n}</span>`).join("")}</div></div>
+      <div data-testid="why">Why: ${esc(d.lastReason)}</div>
+      ${d.on ? `<div class="banner" ${d.holdMs > 0 ? "" : "hidden"} data-testid="hold"><span class="grow">Manual hold. Resumes in <b data-count="hold"></b></span><button class="btn small" data-act="director_resume">Resume now</button></div>` : ""}
+      <div><div class="muted small">Take over (the director waits ${d.holdTotal / 1000} s, then resumes)</div><div class="row">${s.scenes.filter((x) => x.id !== "standby").map((x) => `<button class="btn small" data-act="director_override" data-arg="${x.id}" aria-pressed="${s.program === x.id}">${esc(x.name)}</button>`).join("")}</div></div>
+      <hr style="border:0;border-top:1px solid var(--line);width:100%"><div class="row between"><b>Test mode</b><button class="btn small" data-act="director_test" data-testid="director-test">Replay a past service</button></div>
+      ${d.test ? `<div class="tl" data-testid="test-result"><div class="muted small">At pace ${d.test.pace}: ${d.test.cuts.length} cuts in 40 seconds. Nothing went to air.</div>${d.test.cuts.map((c) => `<div class="tlrow"><span class="pill"><i></i>${fmtTime(c.at)}</span> ${esc(sceneName(s, c.scene))}</div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Replays a recorded service against your pace setting so you can tune it without going live.</p>`}</div></div>
+    <div class="card" data-testid="standby-card"><h2>Standby by voice <label class="row small"><input type="checkbox" data-sbenable ${sb.enabled ? "checked" : ""}> Listening</label></h2><div class="stack">
+      <p class="muted small" style="margin:0">Say the attention word, then a phrase. Studio shows what it heard and waits ${sb.confirmMs / 1000} s so you can cancel; after it airs you can undo for ${sb.undoMs / 1000} s. Going to standby mutes the microphones and shows the standby card; resuming returns to the show.</p>
+      <label class="f">Attention word<input type="text" data-sbatt value="${esc(sb.attention)}"></label>
+      <label class="f">Phrase to go to standby<input type="text" data-sbph="standby" value="${esc(sb.phrases.standby)}"></label>
+      <label class="f">Phrase to resume<input type="text" data-sbph="resume" value="${esc(sb.phrases.resume)}"></label>
+      <div class="pill ${sb.active ? "info" : ""}" data-testid="standby-state"><i></i>${sb.active ? "On standby" : "Live show"}</div>
+      <div><div class="muted small">Rehearse (no microphone needed)</div><div class="row">
+        <button class="btn small" data-heard="${esc(sb.phrases.standby)}:0.95" data-testid="hear-standby">Hear “${esc(sb.phrases.standby)}”</button>
+        <button class="btn small" data-heard="${esc(sb.phrases.resume)}:0.95" data-testid="hear-resume">Hear “${esc(sb.phrases.resume)}”</button>
+        <button class="btn small" data-heard="${esc(sb.phrases.standby)}:0.5" data-testid="hear-unsure">Hear it unclearly</button></div></div></div></div></div>`;
+  },
+  mount(main, s, ctx) {
+    wire(main, ctx);
+    main.querySelectorAll("[data-heard]").forEach((e) => e.addEventListener("click", () => { const [p, c] = e.dataset.heard.split(/:(?=[\d.]+$)/); ctx.send("standby_heard", { phrase: p, confidence: +c }); }));
+    main.querySelector("[data-sbenable]").addEventListener("change", (e) => ctx.send("standby_phrases", { enabled: e.target.checked }));
+    main.querySelector("[data-sbatt]").addEventListener("change", (e) => ctx.send("standby_phrases", { attention: e.target.value }));
+    main.querySelectorAll("[data-sbph]").forEach((e) => e.addEventListener("change", () => ctx.send("standby_phrases", { phrases: { [e.dataset.sbph]: e.value } })));
+  },
+};
+
+/* ------------------------------------------------------------------- edit */
+views.edit = {
+  render(s, ctx) {
+    const ed = s.edit, ev = ed.events, D = ed.duration, si = ctx.ui.selection;
+    if (si.cut == null || si.cut >= ev.length) si.cut = 0;
+    const segs = ev.map((e, i) => ({ ...e, i, end: ev[i + 1]?.at ?? D }));
+    const left = (ms) => (ms / D) * 100 + "%";
+    const ticks = Array.from({ length: Math.floor(D / 5000) + 1 }, (_, i) => i * 5000);
+    const cur = segs[si.cut];
+    if (!ev.length) return `<div class="card"><div class="empty" data-testid="edit-empty"><b>Nothing to edit yet.</b><p>Record a show and every camera is kept as its own file, with a log of each switch. Then you can move cuts and change shots here.</p><button class="btn primary" data-act="record">Start recording</button></div></div>`;
+    return `<div class="grid"><div class="card"><h2>Edit list <span class="row"><span class="pill ${ed.rendered ? "ok" : "info"}" data-testid="render-state"><i></i>${ed.rendered ? "Render is up to date" : "Changes not rendered yet"}</span>
+      <button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button><button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
+      <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}</div>
+        ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}"><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
+        <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}">${esc(sceneName(s, g.scene))}</div>`).join("")}
+          ${segs.slice(1).map((g) => `<button class="cut" data-cut="${g.i}" style="left:${left(g.at)}" role="slider" aria-label="Cut ${g.i} at ${fmtTime(g.at)}" aria-valuemin="0" aria-valuemax="${D}" aria-valuenow="${g.at}" aria-valuetext="${(g.at / 1000).toFixed(1)} seconds"></button>`).join("")}</div></div></div>
+      <p class="muted small">Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched shots were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.</p></div>
+      <div class="grid cols2"><div class="card" data-testid="shot-panel"><h2>Shot ${si.cut + 1}</h2><div class="stack">
+        <label class="f">Camera or scene ${sel("Shot", s.scenes.filter((x) => x.id !== "standby").map((x) => [x.id, x.name]), cur.scene, "data-shotpick")}</label>
+        <label class="f">Starts at (seconds)<input type="number" step="0.1" min="0" value="${(cur.at / 1000).toFixed(1)}" data-cuttime ${cur.i === 0 ? "disabled" : ""}></label>
+        <div class="muted small">Made by: ${esc(cur.origin)}${cur.origin === "auto" ? " (the auto-director)" : ""}</div>
+        <div class="row"><button class="btn small" data-act="edit_remove_cut" data-arg="${cur.i}" ${cur.i === 0 ? "disabled" : ""}>Delete this cut</button><button class="btn small" data-splitshot>Split in the middle</button></div></div></div>
+      <div class="card"><h2>Export</h2>${ed.exported ? `<pre data-testid="export-text" style="max-height:200px;overflow:auto;font-size:12px;margin:0;white-space:pre-wrap">${esc(ed.exported.text)}</pre><div class="row" style="margin-top:8px"><button class="btn small" data-savexp>Save ${ed.exported.format.toUpperCase()}</button></div>` : `<p class="muted small">Export the cuts to open the same edit in DaVinci Resolve, Premiere, or Final Cut. The camera files are referenced, not copied.</p>`}</div></div></div>`;
+  },
+  mount(main, s, ctx) {
+    const si = ctx.ui.selection, ed = s.edit, D = ed.duration, lane = main.querySelector("[data-lane]");
+    main.querySelectorAll("[data-seg]").forEach((e) => { const pick = () => { si.cut = +e.dataset.seg; ctx.rerender(); }; e.addEventListener("click", pick); e.addEventListener("keydown", (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), pick())); });
+    main.querySelector("[data-shotpick]")?.addEventListener("change", (e) => ctx.send("edit_set_shot", { index: si.cut, scene: e.target.value }));
+    main.querySelector("[data-cuttime]")?.addEventListener("change", (e) => ctx.send("edit_move_cut", { index: si.cut, at: Math.round(+e.target.value * 1000) }));
+    main.querySelector("[data-splitshot]")?.addEventListener("click", () => { const a = ed.events[si.cut].at, b = ed.events[si.cut + 1]?.at ?? D; ctx.send("edit_add_cut", { at: Math.round((a + b) / 2), scene: ed.events[si.cut].scene }); });
+    main.querySelector("[data-savexp]")?.addEventListener("click", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ed.exported.text])); a.download = `service.${ed.exported.format === "edl" ? "edl" : "fcpxml"}`; a.click(); });
+    main.querySelectorAll("[data-cut]").forEach((h) => {
+      const i = +h.dataset.cut;
+      const commit = (at, refocus) => ctx.send("edit_move_cut", { index: i, at: Math.round(at) }).then(() => { ctx.rerender(); if (refocus) document.querySelector(`[data-cut="${i}"]`)?.focus(); });
+      h.addEventListener("keydown", (k) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[k.key]; if (!d) return; k.preventDefault(); commit(ed.events[i].at + d * (k.shiftKey ? 1000 : 100), true); });
+      h.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); h.setPointerCapture(e.pointerId); ctx.ui.dragging = true; const box = lane.getBoundingClientRect(); let at = ed.events[i].at;
+        const move = (m) => { at = clamp(((m.clientX - box.left) / box.width) * D, (ed.events[i - 1].at) + 500, (ed.events[i + 1]?.at ?? D) - 500); h.style.left = (at / D) * 100 + "%"; };
+        const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); ctx.ui.dragging = false; commit(at); };
+        h.addEventListener("pointermove", move); h.addEventListener("pointerup", up);
+      });
+    });
+  },
+};
+
+/* ----------------------------------------------------------------- stream */
+views.stream = {
+  render(s) {
+    const r = s.recording, st = s.stream, b = s.backup;
+    return `<div class="grid cols2"><div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}"><i></i>${r.on ? "Recording" : "Not recording"}</span></h2><div class="stack">
+      <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
+      <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : "Record"}</button>
+      <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
+      ${r.on ? `<div class="small">Also saving: ${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</div>` : ""}</div></div>
+    <div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">
+      <label class="f">Service ${sel("Streaming service", [["youtube", "YouTube Live"], ["custom", "Custom RTMP(S) server"]], st.service, 'data-change="stream_service"')}</label>
+      <label class="f">Stream key <input type="password" autocomplete="off" data-streamkey placeholder="${st.keySet ? "Saved in the Windows credential store" : "Paste the key from YouTube Studio"}"></label>
+      <button class="btn big ${st.live ? "danger" : "primary"}" data-act="stream" data-testid="go-live">${st.live ? "End stream" : "Go live"}</button>
+      <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div></div>`;
+  },
+  mount(main, s, ctx) {
+    main.querySelector("[data-streamkey]").addEventListener("change", (e) => { ctx.send("stream_key", !!e.target.value); e.target.value = ""; });
+    wire(main, ctx);
+  },
+};
+
+/* --------------------------------------------------------------- live bits */
+export function patchLive(root, s) {
+  const q = (sel) => root.querySelectorAll(sel);
+  const levels = Object.fromEntries([...s.mixer.channels, s.mixer.master].map((c) => [c.id, c.level]));
+  q("[data-meter]").forEach((e) => (e.style.height = clamp(((levels[e.dataset.meter] + 60) / 60) * 100, 0, 100) + "%"));
+  q("[data-talk]").forEach((e) => e.classList.toggle("talk", !!s.director.speaking[e.dataset.talk]));
+  const sb = s.standby, now = s.clock;
+  q("[data-count=pending]").forEach((e) => (e.textContent = sb.pending ? fmtSec(sb.pending.until - now) : ""));
+  q("[data-bar=pending]").forEach((e) => (e.style.width = sb.pending ? clamp(100 - ((sb.pending.until - now) / sb.pending.total) * 100, 0, 100) + "%" : "0"));
+  q("[data-count=undo]").forEach((e) => (e.textContent = fmtSec(sb.undoUntil - now)));
+  q("[data-count=hold]").forEach((e) => (e.textContent = fmtSec(s.director.holdMs)));
+  q("[data-rectime]").forEach((e) => (e.textContent = s.recording.on ? fmtTime(now - s.recording.startedAt) : e.textContent));
+  q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
+  root.querySelector('[data-testid="hold"]')?.toggleAttribute("hidden", !(s.director.holdMs > 0));
+}

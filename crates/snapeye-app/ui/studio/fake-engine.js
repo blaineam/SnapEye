@@ -1,0 +1,249 @@
+// A deterministic stand-in for the Studio engine, speaking the state/press/setOption shape of
+// design/STUDIO-PROTOCOL.md. The UI is built and tested against this; the real engine replaces it
+// behind the same four calls (state, press, setOption, subscribe). Time only moves when tick() is
+// called, so every test is repeatable.
+
+const SRC = [
+  { id: "cam1", name: "Camera 1 (pulpit)", kind: "camera", color: "#3b6fd6" },
+  { id: "cam2", name: "Camera 2 (wide)", kind: "camera", color: "#2b9a8a" },
+  { id: "cam3", name: "Camera 3 (choir)", kind: "camera", color: "#8a4fd6" },
+  { id: "slides", name: "Slides (capture card)", kind: "screen", color: "#d65a8a" },
+  { id: "bed", name: "Standby card", kind: "image", color: "#4a5568" },
+];
+const MICS = ["cam1", "cam2", "cam3"];
+// Who speaks when in the pretend service (ms): [source, from, to]
+const TALK = [["cam1", 0, 6000], ["cam2", 6000, 9000], ["cam1", 9000, 12000], ["cam2", 12000, 14000], ["cam1", 14000, 24000], ["cam3", 24000, 27000], ["cam1", 27000, 29000], ["cam3", 29000, 31000], ["cam1", 31000, 40000]];
+const rect = (x, y, w, h) => ({ x, y, w, h });
+const layer = (source, r, extra = {}) => ({ source, rect: r, opacity: 1, visible: true, luma: null, ...extra });
+export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
+
+export function createFakeEngine(opts = {}) {
+  let now = 0, seq = 0;
+  const subs = new Set();
+  const s = {
+    clock: 0,
+    sources: SRC.map(({ id, name, kind }) => ({ id, name, kind })),
+    scenes: [
+      { id: "wide", name: "Wide", layers: [layer("cam2", rect(0, 0, 1, 1))] },
+      { id: "pulpit", name: "Pulpit", layers: [layer("cam1", rect(0, 0, 1, 1))] },
+      { id: "choir", name: "Choir", layers: [layer("cam3", rect(0, 0, 1, 1))] },
+      { id: "slides", name: "Slides over camera", layers: [layer("cam2", rect(0, 0, 1, 1)), layer("slides", rect(0, 0, 1, 1), { luma: { threshold: 0.12, softness: 0.05, invert: false } })] },
+      { id: "standby", name: "Please stand by", layers: [layer("bed", rect(0, 0, 1, 1))] },
+    ],
+    program: "wide", preview: "pulpit", beforeStandby: null,
+    transition: { kind: "fade", ms: 500, active: null },
+    cues: [
+      { id: "c1", name: "Welcome", scene: "wide", note: "Fade up on the wide shot" },
+      { id: "c2", name: "Reading", scene: "pulpit", title: { template: "lower", values: { name: "Pastor Sam", role: "Reading" } } },
+      { id: "c3", name: "Song one", scene: "slides" },
+      { id: "c4", name: "Choir", scene: "choir" },
+      { id: "c5", name: "Message", scene: "pulpit" },
+    ],
+    cueIndex: -1,
+    titleTemplates: [
+      { id: "lower", name: "Lower third", fields: [{ id: "name", label: "Name", default: "Name" }, { id: "role", label: "Role", default: "Role" }] },
+      { id: "banner", name: "Banner", fields: [{ id: "text", label: "Text", default: "Welcome" }] },
+    ],
+    titlesOn: [],
+    mixer: {
+      channels: [
+        { id: "mic1", name: "Pulpit mic", gain: -6, mute: false, level: -60, chain: [{ id: "eq", name: "smart:EQ", bypass: false }, { id: "comp", name: "smart:comp", bypass: false }] },
+        { id: "mic2", name: "Room mic", gain: -9, mute: false, level: -60, chain: [{ id: "eq", name: "smart:EQ", bypass: true }] },
+        { id: "mic3", name: "Choir mic", gain: -8, mute: false, level: -60, chain: [] },
+        { id: "slides", name: "Slides sound", gain: -12, mute: false, level: -60, chain: [] },
+      ],
+      master: { id: "master", name: "Master", gain: 0, mute: false, level: -60, chain: [{ id: "lim", name: "Limiter", bypass: false }] },
+    },
+    director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
+    standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
+    recording: { on: false, startedAt: 0, isos: [] },
+    backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
+    stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
+    edit: { duration: 40000, events: [], rendered: false, version: 1, exported: null },
+    log: [],
+    wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
+    notices: [],
+  };
+  const sceneOf = (id) => s.scenes.find((x) => x.id === id);
+  const note = (m) => { s.notices.push({ id: ++seq, text: m, at: now }); s.notices = s.notices.slice(-5); };
+  const cutLog = (scene, origin, transition) => {
+    if (s.recording.on) s.edit.events.push({ at: now - s.recording.startedAt, scene, origin, transition: transition || s.transition.kind });
+  };
+  const emit = () => { s.clock = now; for (const f of subs) f(); };
+  const speakingAt = (t) => { const m = {}; for (const [src, a, b] of TALK) if (t >= a && t < b) m[src] = true; return m; };
+
+  function airScene(id, origin, kind) {
+    if (!sceneOf(id)) throw new Error(`no scene '${id}'`);
+    if (id === s.program) return;
+    const k = kind || s.transition.kind;
+    s.transition.active = k === "cut" ? null : { from: s.program, to: id, started: now, ms: s.transition.ms };
+    s.program = id; s.director.lastShot = now;
+    cutLog(id, origin, k);
+    s.log.push({ at: now, scene: id, origin });
+  }
+  function directorPick() {
+    const d = s.director;
+    const min = 8000 - (d.pace / 100) * 6000;                // calm 8 s ... lively 2 s
+    if (now - d.lastShot < min) return;
+    const who = MICS.filter((m) => d.speaking[m]);
+    let want, why;
+    if (who.length !== 1) { want = "wide"; why = who.length ? "several talking: wide shot" : "nobody talking: wide shot"; }
+    else { want = { cam1: "pulpit", cam2: "wide", cam3: "choir" }[who[0]]; why = `${who[0]} is speaking`; }
+    if (want !== s.program && !(s.program === "slides" || s.program === "standby")) {
+      airScene(want, "auto", "cut"); d.lastReason = why;
+    }
+  }
+  function replay() {
+    // Run the director rules over the pretend past service at a fast clock; no real switching.
+    const out = []; let cur = "wide", last = -1e9;
+    const min = 8000 - (s.director.pace / 100) * 6000;
+    for (let t = 0; t < 40000; t += 250) {
+      if (t - last < min) continue;
+      const who = MICS.filter((m) => speakingAt(t)[m]);
+      const want = who.length === 1 ? { cam1: "pulpit", cam2: "wide", cam3: "choir" }[who[0]] : "wide";
+      if (want !== cur) { cur = want; last = t; out.push({ at: t, scene: want }); }
+    }
+    return out;
+  }
+  const lvl = (t, i) => -48 + 40 * Math.abs(Math.sin(t / 700 + i * 1.7)) * (speakingAt(t)[MICS[i]] ? 1 : 0.15);
+
+  const api = {
+    state: () => JSON.parse(JSON.stringify(s)),
+    subscribe(f) { subs.add(f); return () => subs.delete(f); },
+    tick(ms) {
+      now += ms; const d = s.director;
+      d.speaking = speakingAt(now);
+      s.mixer.channels.forEach((c, i) => { c.level = c.mute ? -90 : Math.round((i < 3 ? lvl(now, i) : -40) + c.gain / 4); });
+      s.mixer.master.level = s.mixer.master.mute ? -90 : Math.round(Math.max(...s.mixer.channels.map((c) => c.level)) + s.mixer.master.gain);
+      if (s.transition.active && now - s.transition.active.started >= s.transition.active.ms) s.transition.active = null;
+      if (d.holdMs > 0) d.holdMs = Math.max(0, d.holdMs - ms);
+      else if (d.on && !s.standby.active) directorPick();
+      const sb = s.standby;
+      if (sb.pending && now >= sb.pending.until) {                       // the confirm window passed unanswered: it airs, with an undo
+        const k = sb.pending.kind; sb.pending = null; doStandby(k);
+      }
+      if (sb.undoUntil && now >= sb.undoUntil) sb.undoUntil = 0;
+      if (s.recording.on) s.backup.bytes += ms * 400;
+      if (s.recording.on && s.edit.duration < now - s.recording.startedAt) s.edit.duration = now - s.recording.startedAt;
+      emit();
+    },
+    async setOption(id, v) { return api.press("opt:" + id, v); },
+    async press(id, arg) {
+      switch (id) {
+        case "set_preview": if (!sceneOf(arg)) throw new Error(`no scene '${arg}'`); s.preview = arg; break;
+        case "take": {
+          const was = s.program; airScene(s.preview, "manual"); s.preview = was; s.director.holdMs = s.director.on ? s.director.holdTotal : 0; break;
+        }
+        case "cut": { const was = s.program; airScene(s.preview, "manual", "cut"); s.preview = was; s.director.holdMs = s.director.on ? s.director.holdTotal : 0; break; }
+        case "set_transition": if (!TRANSITIONS.some(([k]) => k === arg)) throw new Error(`unknown transition '${arg}'`); s.transition.kind = arg; break;
+        case "set_duration": s.transition.ms = Math.max(0, Math.min(5000, +arg || 0)); break;
+        case "cue_go": case "cue_back": case "cue_goto": {
+          const i = id === "cue_go" ? s.cueIndex + 1 : id === "cue_back" ? s.cueIndex - 1 : +arg;
+          if (i < 0 || i >= s.cues.length) throw new Error(i < 0 ? "Already at the first cue" : "That was the last cue");
+          s.cueIndex = i; const c = s.cues[i]; airScene(c.scene, "cue");
+          if (c.title) s.titlesOn = [{ ...c.title }];
+          s.preview = s.cues[i + 1]?.scene ?? s.preview; s.director.holdMs = 0; break;
+        }
+        case "cue_add": s.cues.push({ id: "c" + (++seq + 10), name: arg?.name || "New cue", scene: arg?.scene || s.program }); break;
+        case "cue_remove": s.cues.splice(+arg, 1); if (s.cueIndex >= s.cues.length) s.cueIndex = s.cues.length - 1; break;
+        case "cue_move": { const { from, to } = arg; if (to < 0 || to >= s.cues.length) break; const [c] = s.cues.splice(from, 1); s.cues.splice(to, 0, c); break; }
+        case "cue_rename": s.cues[arg.index].name = String(arg.name).slice(0, 60); break;
+        case "cue_scene": s.cues[arg.index].scene = arg.scene; break;
+        case "layer_set": {
+          const L = sceneOf(arg.scene)?.layers[arg.index]; if (!L) throw new Error("no such layer");
+          if (arg.rect) { const r = arg.rect; L.rect = { x: clamp(r.x, -1, 2), y: clamp(r.y, -1, 2), w: clamp(r.w, 0.02, 3), h: clamp(r.h, 0.02, 3) }; }
+          if (arg.opacity != null) L.opacity = clamp(arg.opacity, 0, 1);
+          if (arg.visible != null) L.visible = !!arg.visible;
+          if (arg.luma !== undefined) L.luma = arg.luma && { threshold: clamp(arg.luma.threshold, 0, 1), softness: clamp(arg.luma.softness, 0, 1), invert: !!arg.luma.invert };
+          break;
+        }
+        case "layer_add": sceneOf(arg.scene).layers.push(layer(arg.source, rect(0.6, 0.6, 0.35, 0.35))); break;
+        case "layer_remove": sceneOf(arg.scene).layers.splice(arg.index, 1); break;
+        case "layer_order": { const L = sceneOf(arg.scene).layers; const j = arg.index + arg.by; if (j >= 0 && j < L.length) [L[arg.index], L[j]] = [L[j], L[arg.index]]; break; }
+        case "scene_add": s.scenes.push({ id: "s" + (++seq), name: arg?.name || "New scene", layers: [] }); break;
+        case "title_show": s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; break;
+        case "title_hide": s.titlesOn = []; break;
+        case "mixer_gain": ch(arg.id).gain = clamp(arg.db, -60, 12); break;
+        case "mixer_mute": ch(arg.id).mute = arg.mute ?? !ch(arg.id).mute; break;
+        case "plugin_bypass": { const p = ch(arg.id).chain.find((x) => x.id === arg.plugin); if (!p) throw new Error("no such plugin"); p.bypass = arg.bypass ?? !p.bypass; break; }
+        case "plugin_add": ch(arg.id).chain.push({ id: "p" + (++seq), name: arg.name, bypass: false }); break;
+        case "plugin_remove": ch(arg.id).chain = ch(arg.id).chain.filter((x) => x.id !== arg.plugin); break;
+        case "director_on": s.director.on = arg ?? !s.director.on; s.director.lastReason = s.director.on ? "Waiting for someone to speak" : "Off"; s.director.holdMs = 0; break;
+        case "director_pace": s.director.pace = clamp(arg, 0, 100); break;
+        case "director_override": airScene(arg, "manual", "cut"); s.director.holdMs = s.director.on ? s.director.holdTotal : 0; break;
+        case "director_resume": s.director.holdMs = 0; break;
+        case "director_test": { const cuts = replay(); s.director.test = { cuts, pace: s.director.pace, at: now }; break; }
+        case "standby_heard": {                 // the recogniser reports a phrase and how sure it is
+          const { phrase, confidence } = arg; const sb = s.standby; if (!sb.enabled) break;
+          const kind = phrase === sb.phrases.standby ? "standby" : phrase === sb.phrases.resume ? "resume" : null;
+          if (!kind || confidence < 0.8) { note(`Heard "${phrase}" but not sure enough (${Math.round(confidence * 100)}%): ignored`); break; }
+          if ((kind === "standby") === sb.active) break;
+          sb.pending = { kind, phrase, confidence, until: now + sb.confirmMs, total: sb.confirmMs }; break;
+        }
+        case "standby_confirm": if (s.standby.pending) { const k = s.standby.pending.kind; s.standby.pending = null; doStandby(k); } break;
+        case "standby_cancel": s.standby.pending = null; break;
+        case "standby_now": doStandby("standby"); break;
+        case "standby_resume": doStandby("resume"); break;
+        case "standby_undo": undoStandby(); break;
+        case "standby_phrases": Object.assign(s.standby.phrases, arg.phrases || {}); if (arg.attention != null) s.standby.attention = arg.attention; if (arg.enabled != null) s.standby.enabled = arg.enabled; break;
+        case "record": {
+          if (s.recording.on) { s.recording.on = false; s.backup.on = false; s.edit.rendered = false; s.edit.version++; note("Recording saved: program, every camera, and the edit list"); }
+          else { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; s.edit.duration = 1000; }
+          break;
+        }
+        case "stream_key": s.stream.keySet = !!arg; break;
+        case "stream_service": s.stream.service = arg; break;
+        case "stream": {
+          if (s.stream.live) { s.stream.live = false; note("Stream ended. The local recording keeps going."); break; }
+          if (!s.stream.keySet) throw new Error("Add your stream key first");
+          if (!s.recording.on) { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; note("Recording started as the local backup"); }
+          s.stream.live = true; s.stream.startedAt = now; break;
+        }
+        case "edit_move_cut": {
+          const ev = s.edit.events; const i = arg.index; if (i <= 0 || i >= ev.length) throw new Error("The first shot can't move");
+          ev[i].at = clamp(arg.at, ev[i - 1].at + 500, (ev[i + 1]?.at ?? s.edit.duration) - 500); s.edit.rendered = false; break;
+        }
+        case "edit_set_shot": { s.edit.events[arg.index].scene = arg.scene; s.edit.events[arg.index].origin = "edited"; s.edit.rendered = false; break; }
+        case "edit_add_cut": { const ev = s.edit.events; let i = ev.findIndex((e) => e.at > arg.at); if (i < 0) i = ev.length; ev.splice(i, 0, { at: arg.at, scene: arg.scene, origin: "edited", transition: "cut" }); s.edit.rendered = false; break; }
+        case "edit_remove_cut": { if (arg <= 0) throw new Error("The first shot can't be removed"); s.edit.events.splice(arg, 1); s.edit.rendered = false; break; }
+        case "edit_render": s.edit.rendered = true; note("Re-rendered from the original camera files"); break;
+        case "edit_export": s.edit.exported = { format: arg, text: exportText(arg) }; break;
+        case "wizard_pick": s.wizard.picked = arg; break;
+        case "wizard_layout": s.wizard.layout = arg; break;
+        case "wizard_done": s.wizard.done = true; break;
+        case "dismiss_notice": s.notices = s.notices.filter((n) => n.id !== arg); break;
+        default:
+          if (id.startsWith("opt:")) { const k = id.slice(4); if (k === "transition_ms") s.transition.ms = clamp(arg, 0, 5000); else throw new Error(`no option '${k}'`); break; }
+          throw new Error(`no control called '${id}'`);
+      }
+      emit();
+    },
+  };
+  function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }
+  function doStandby(kind) {
+    const sb = s.standby;
+    if (kind === "standby") {
+      if (sb.active) return; sb.beforeScene = s.program; sb.active = true; sb.undoUntil = now + sb.undoMs; sb.undoKind = "standby";
+      s.beforeStandby = s.program; airScene("standby", "standby", "cut"); s.mixer.channels.forEach((c) => { if (c.id !== "slides") c.mute = true; });
+      sb.muted = true;
+    } else {
+      if (!sb.active) return; sb.active = false; sb.undoUntil = now + sb.undoMs; sb.undoKind = "resume";
+      airScene(s.beforeStandby || "wide", "standby", "cut"); s.mixer.channels.forEach((c) => (c.mute = false));
+    }
+  }
+  function undoStandby() {
+    const sb = s.standby; if (!sb.undoUntil) return; const k = sb.undoKind; sb.undoUntil = 0;
+    if (k === "standby") { sb.active = false; airScene(s.beforeStandby, "manual", "cut"); s.mixer.channels.forEach((c) => (c.mute = false)); }
+    else { sb.active = true; airScene("standby", "manual", "cut"); s.mixer.channels.forEach((c) => { if (c.id !== "slides") c.mute = true; }); }
+  }
+  function exportText(fmt) {
+    const ev = s.edit.events;
+    if (fmt === "edl") return ["TITLE: SnapEye Studio", "FCM: NON-DROP FRAME", ...ev.map((e, i) => `${String(i + 1).padStart(3, "0")}  ${e.scene.toUpperCase().slice(0, 8).padEnd(8)} V     C        ${tc(e.at)} ${tc(ev[i + 1]?.at ?? s.edit.duration)} ${tc(e.at)} ${tc(ev[i + 1]?.at ?? s.edit.duration)}`)].join("\n");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<fcpxml version="1.10"><library><event name="SnapEye Studio"><project name="Service"><sequence><spine>\n${ev.map((e, i) => `  <clip name="${e.scene}" offset="${e.at}ms" duration="${(ev[i + 1]?.at ?? s.edit.duration) - e.at}ms"/>`).join("\n")}\n</spine></sequence></project></event></library></fcpxml>`;
+  }
+  const tc = (ms) => { const f = Math.floor((ms % 1000) / 33.3333), t = Math.floor(ms / 1000); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60, f].map((n) => String(n).padStart(2, "0")).join(":"); };
+  api.tick(0);
+  api.colors = Object.fromEntries(SRC.map((x) => [x.id, x.color]));
+  return api;
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, +v));

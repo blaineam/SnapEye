@@ -1,0 +1,124 @@
+// SnapEye Studio page. Everything the page shows comes from engine.state(); every action is
+// engine.press(id, arg). Rendering follows the state/press architecture of docs/app: render a view
+// only when what it shows changes, patch fast-moving values (meters, countdowns) in place.
+import { pickEngine } from "./transports.js";
+import { TRANSITIONS } from "./fake-engine.js";
+import { views, patchLive } from "./views.js";
+import { esc } from "./ui-lib.js";
+
+const params = new URLSearchParams(location.search);
+const remote = params.has("remote");
+const engine = pickEngine(params);
+document.body.classList.toggle("remote", remote);
+
+const TABS = [
+  ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["director", "Auto-director", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+];
+const tabs = TABS.filter(([, , r]) => !remote || r);
+let tab = params.get("tab") || (remote ? "switcher" : "switcher");
+if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
+const ui = { dragging: false, selection: {}, notice: null };
+let last = null, lastSig = "", lastBanner = "";
+const $ = (s) => document.querySelector(s);
+
+const volatile = (s) => {
+  const c = JSON.parse(JSON.stringify(s));
+  delete c.clock; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
+  delete c.director.speaking; delete c.director.holdMs;
+  if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
+  delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
+  if (c.transition.active) c.transition.active = { to: c.transition.active.to };
+  return JSON.stringify([tab, c, ui.selection, ui.sig]);
+};
+
+function send(id, arg) {
+  return Promise.resolve(engine.press(id, arg)).catch((e) => { ui.error = e.message || String(e); showError(); });
+}
+function showError() {
+  const el = $("#notices"); const d = document.createElement("div");
+  d.className = "banner warn"; d.setAttribute("role", "alert"); d.innerHTML = `<span class="grow">${esc(ui.error)}</span><button class="btn small" type="button">OK</button>`;
+  d.querySelector("button").onclick = () => d.remove(); el.prepend(d); setTimeout(() => d.remove(), 6000);
+}
+const ctx = { local: {}, send, ui, engine, rerender: () => render(true), tabTo };
+
+function tabTo(k) { tab = k; render(true); const t = $(`#tabs [data-tab="${k}"]`); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+
+function renderChrome(s) {
+  $("#tabs").innerHTML = tabs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join("");
+  const rec = s.recording.on, live = s.stream.live;
+  $("#status").innerHTML = [
+    live ? `<span class="pill onair" data-testid="onair"><i></i>On air</span>` : "",
+    rec ? `<span class="pill onair" data-testid="recording"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
+    s.standby.active ? `<span class="pill info" data-testid="standby-pill"><i></i>Standby</span>` : "",
+    s.director.on ? `<span class="pill info" data-testid="auto-pill"><i></i>Auto</span>` : "",
+    s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
+  ].join("");
+  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" data-act="record" aria-pressed="${rec}">${rec ? "Stop recording" : "Record"}</button>` +
+    `<button class="btn ${live ? "danger" : "primary"}" data-act="stream">${live ? "End stream" : "Go live"}</button>`;
+  $("#foot").innerHTML = `Keys: <kbd>Enter</kbd> take · <kbd>C</kbd> cut · <kbd>1</kbd>–<kbd>9</kbd> preview · <kbd>Space</kbd> next cue · <kbd>B</kbd> back · <kbd>Shift+S</kbd> standby · <kbd>?</kbd> all shortcuts`;
+}
+
+function renderBanners(s) {
+  const sb = s.standby;
+  const parts = [];
+  if (sb.pending) parts.push(`<div class="banner warn" data-testid="standby-pending" role="alert"><div class="grow"><b>Heard “${esc(sb.pending.phrase)}” (${Math.round(sb.pending.confidence * 100)}% sure).</b> ${sb.pending.kind === "standby" ? "Going to the standby card" : "Returning to the show"} in <span data-count="pending"></span>.<div class="bar" aria-hidden="true"><i data-bar="pending"></i></div></div><button class="btn small" data-act="standby_confirm">Do it now</button><button class="btn small primary" data-act="standby_cancel">Cancel</button></div>`);
+  if (sb.undoUntil) parts.push(`<div class="banner info" data-testid="standby-undo"><span class="grow">${sb.undoKind === "standby" ? "Standby is on air." : "Back on the show."} You can still undo this for <span data-count="undo"></span>.</span><button class="btn small primary" data-act="standby_undo">Undo</button></div>`);
+  if (s.director.on && s.director.holdMs > 0) parts.push(`<div class="banner info" data-testid="hold-banner"><span class="grow">You took over. The auto-director waits <b data-count="hold"></b> and then resumes.</span><button class="btn small" data-act="director_resume">Resume now</button></div>`);
+  const key = JSON.stringify(parts);
+  if (key !== lastBanner) { lastBanner = key; $("#notices").innerHTML = parts.join("") + s.notices.slice(-1).map((n) => `<div class="banner" data-testid="notice"><span class="grow">${esc(n.text)}</span><button class="btn small quiet" data-act="dismiss_notice" data-arg="${n.id}">OK</button></div>`).join(""); lastNoticeId = s.notices.at(-1)?.id; }
+  else if (s.notices.at(-1)?.id !== lastNoticeId) { lastBanner = ""; renderBanners(s); }
+}
+let lastNoticeId;
+
+function render(force) {
+  const s = engine.state(); if (!s) return;
+  last = s;
+  const sig = volatile(s);
+  if (force || sig !== lastSig) {
+    lastSig = sig;
+    renderChrome(s);
+    const v = views[tab];
+    const main = $("#main");
+    const scroll = main.scrollLeft;
+    if (!ui.dragging) { main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; }
+    document.title = `${tabs.find(([k]) => k === tab)[1]} · SnapEye Studio`;
+  }
+  lastBanner = lastBanner; renderBanners(s);
+  patchLive(document, s);
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab]"); if (t) { tabTo(t.dataset.tab); return; }
+  const a = e.target.closest("[data-act]"); if (!a || a.disabled) return;
+  const arg = a.dataset.arg;
+  const act = a.dataset.act;
+  if (act === "tab") return tabTo(arg);
+  if (ctx.local?.[act]) return ctx.local[act](a, e);
+  send(act, arg === undefined ? undefined : (/^-?\d+(\.\d+)?$/.test(arg) ? +arg : arg));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("[role=tablist]") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    const i = tabs.findIndex(([k]) => k === tab) + (e.key === "ArrowRight" ? 1 : -1);
+    tabTo(tabs[(i + tabs.length) % tabs.length][0]); $("#tabs [aria-selected=true]").focus(); return;
+  }
+  if (e.altKey && /^[1-9]$/.test(e.key) && tabs[+e.key - 1]) { e.preventDefault(); tabTo(tabs[+e.key - 1][0]); return; }
+  if (e.target.closest("input, select, textarea, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const s = last; if (!s) return;
+  const k = e.key;
+  if (k === "?") { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); return; }
+  if (k === "Enter" && !e.target.closest("button, a, [role=button]")) send("take");
+  else if (k === "c" || k === "C") send("cut");
+  else if (/^[1-9]$/.test(k) && s.scenes[+k - 1]) send("set_preview", s.scenes[+k - 1].id);
+  else if (k === " " && !e.target.closest("button")) { e.preventDefault(); send("cue_go"); }
+  else if (k === "b" || k === "B") send("cue_back");
+  else if (k === "S") send("standby_now");
+  else if (k === "R" && e.shiftKey) send("record");
+});
+const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+
+engine.subscribe(() => render());
+engine.start?.();
+// Tests drive time and read state through this (manual clock only).
+window.studioTest = { engine, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
+if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }

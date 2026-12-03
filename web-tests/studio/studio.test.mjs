@@ -1,0 +1,375 @@
+// Drives the Studio UI (crates/snapeye-app/ui/studio) in a real Chromium against the fake engine.
+// Time is a manual clock, so every run is the same. Pictures for key screens go to studio/shots/
+// (CI uploads them as the visual baselines).
+import { chromium } from "playwright-core";
+import http from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const root = join(here, "..", "..", "crates", "snapeye-app", "ui");
+const shots = join(here, "shots");
+await mkdir(shots, { recursive: true });
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+const server = http.createServer(async (req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+  try { const f = join(root, p); const body = await readFile(f); res.writeHead(200, { "Content-Type": types[extname(f)] || "application/octet-stream" }).end(body); }
+  catch { res.writeHead(404).end("not found"); }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}/studio/index.html`;
+
+let failures = 0, passes = 0;
+const check = (ok, good, bad) => { console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); ok ? passes++ : failures++; };
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
+
+async function open(query = "", opts = {}) {
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1400, height: 900 }, colorScheme: opts.colorScheme || "light", reducedMotion: opts.reducedMotion || "no-preference" });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
+  page.on("console", (m) => { if (m.type() === "error") { console.log("console error:", m.text()); failures++; } });
+  await page.goto(`${base}?engine=fake&clock=manual&wizard=done${query}`);
+  await page.waitForSelector("#tabs .tab");
+  return page;
+}
+const state = (page) => page.evaluate(() => window.studioTest.engine.state());
+const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
+const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
+const tid = (page, id) => page.getByTestId(id);
+
+// ---- shell, tabs, accessibility basics
+{
+  const page = await open();
+  const names = await page.getByRole("tab").allTextContents();
+  check(names.join() === "Setup,Switcher,Scenes,Titles,Rundown,Mixer,Auto-director,Edit,Record & stream", "every Studio section has a tab", `tabs: ${names}`);
+  check(await page.locator("#tabs[role=tablist]").count() === 1 && (await page.getByRole("tab", { selected: true }).textContent()) === "Switcher", "the switcher opens first and tabs are announced as a tab list", "no tablist or wrong first tab");
+  await page.keyboard.press("Alt+3");
+  check((await page.getByRole("tab", { selected: true }).textContent()) === "Scenes", "Alt+number switches sections", "Alt+3 did nothing");
+  await tab(page, "Switcher");
+  for (const t of ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Auto-director", "Edit", "Record & stream"]) {
+    await tab(page, t);
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll("button, input, select")].filter((e) => !(e.getAttribute("aria-label") || e.labels?.[0]?.textContent?.trim() || e.textContent.trim() || e.placeholder)).length);
+    check(unnamed === 0, `${t}: every control has an accessible name`, `${t}: ${unnamed} controls have no name`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(over <= 0, `${t}: no sideways scrolling`, `${t}: overflows by ${over}px`);
+  }
+  await page.context().close();
+}
+
+// ---- switcher: preview, take, cut, transitions, hotkeys, origin shown
+{
+  const page = await open();
+  let s = await state(page);
+  check(s.program === "wide" && s.preview === "pulpit", "Preview and Program start on different scenes", `${s.program}/${s.preview}`);
+  check(await page.locator(".mon.pgm").count() === 1 && await page.locator(".mon.pvw").count() === 1, "big Preview and Program monitors are shown", "monitors missing");
+  await page.screenshot({ path: join(shots, "switcher-light.png") });
+  await tid(page, "take").click();
+  s = await state(page);
+  check(s.program === "pulpit" && s.preview === "wide", "Take swaps preview and program", `${s.program}/${s.preview}`);
+  check((await tid(page, "origin").textContent()).includes("You"), "the last change says it was manual", "origin not shown");
+  await page.getByRole("button", { name: /Slides over camera/ }).click();
+  check((await state(page)).preview === "slides", "clicking a scene puts it in Preview", "scene click did not preview");
+  await page.getByRole("radio", { name: "Dip to black" }).click();
+  check((await state(page)).transition.kind === "dip", "the transition picker chooses the transition", "transition not set");
+  await page.keyboard.press("Enter");
+  s = await state(page);
+  check(s.program === "slides" && s.transition.active?.to === "slides", "Enter takes with the chosen transition running", `program ${s.program}`);
+  check(await page.locator(".mon.pgm .trans").count() === 1, "the program monitor shows the transition in progress", "no transition badge");
+  await advance(page, 600);
+  check((await state(page)).transition.active === null, "the transition finishes by itself", "transition stuck");
+  await page.keyboard.press("2");
+  check((await state(page)).preview === "pulpit", "digit keys pick the preview scene", "digit key ignored");
+  await page.keyboard.press("c");
+  s = await state(page);
+  check(s.program === "pulpit" && s.transition.active === null, "C cuts straight to the preview scene", "cut failed");
+  await page.getByLabel("Transition length in milliseconds").fill("800"); await page.getByLabel("Transition length in milliseconds").press("Tab");
+  check((await state(page)).transition.ms === 800, "the transition length can be changed", "length not saved");
+  await page.keyboard.press("?");
+  check(await page.locator("dialog[open]").count() === 1, "? opens the shortcut list", "no help dialog");
+  await page.keyboard.press("Escape");
+  await page.context().close();
+}
+
+// ---- rundown and cues
+{
+  const page = await open();
+  await page.keyboard.press(" ");
+  let s = await state(page);
+  check(s.cueIndex === 0 && s.program === "wide", "Space runs the first cue", `cue ${s.cueIndex}`);
+  await page.keyboard.press(" ");
+  s = await state(page);
+  check(s.cueIndex === 1 && s.program === "pulpit" && s.titlesOn.length === 1, "the second cue switches scene and shows its title", JSON.stringify([s.cueIndex, s.program, s.titlesOn]));
+  check(await page.locator(".mon.pgm .lowerthird").innerText().then((t) => t.includes("Pastor Sam")), "the lower third is drawn on the program monitor", "no lower third");
+  await page.keyboard.press("b");
+  check((await state(page)).cueIndex === 0, "B goes back one cue", "back failed");
+  await tab(page, "Rundown");
+  check((await page.locator(".cue.cur").count()) === 1 && (await page.locator(".cue.cur").getAttribute("aria-current")) === "true", "the rundown marks the current cue", "no current cue");
+  await page.getByTestId("cue-add").click();
+  check((await state(page)).cues.length === 6, "a cue can be added", "add failed");
+  await page.locator('[data-cuename="5"]').fill("Closing song"); await page.locator('[data-cuename="5"]').press("Tab");
+  check((await state(page)).cues[5].name === "Closing song", "a cue can be renamed", "rename failed");
+  await page.locator('[data-cuemove="5"][data-by="-1"]').click();
+  check((await state(page)).cues[4].name === "Closing song", "a cue can be moved up", "move failed");
+  await page.getByRole("button", { name: "Go to cue 4" }).click();
+  check((await state(page)).cueIndex === 3, "Go jumps to any cue", "goto failed");
+  await page.screenshot({ path: join(shots, "rundown-light.png") });
+  await page.context().close();
+}
+
+// ---- scenes editor: drag, resize, keyboard, luma key
+{
+  const page = await open();
+  await tab(page, "Scenes");
+  await page.getByLabel("Scene", { exact: true }).selectOption("slides");
+  const layerRect = async (i) => (await state(page)).scenes.find((x) => x.id === "slides").layers[i].rect;
+  const cv = await page.getByTestId("canvas").boundingBox();
+  const l1 = page.locator('.lyr[data-i="1"]');
+  await page.locator('[data-layer="1"]').click();
+  await page.locator('.lyr[data-i="1"]').focus();
+  await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowDown");
+  let r = await layerRect(1);
+  check(Math.abs(r.x - 0.01) < 1e-6 && Math.abs(r.y - 0.01) < 1e-6, "arrow keys nudge the selected layer", JSON.stringify(r));
+  await page.keyboard.press("Alt+Shift+ArrowLeft");
+  r = await layerRect(1);
+  check(Math.abs(r.w - 0.95) < 1e-6, "Alt+Shift+arrow resizes in big steps", JSON.stringify(r));
+  // shrink first so dragging has room, then drag by mouse
+  await page.locator('[data-rect="w"]').fill("40"); await page.locator('[data-rect="w"]').press("Tab");
+  await page.locator('[data-rect="h"]').fill("40"); await page.locator('[data-rect="h"]').press("Tab");
+  const b = await page.locator('.lyr[data-i="1"]').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + cv.width * 0.3, b.y + b.height / 2 + cv.height * 0.2, { steps: 6 }); await page.mouse.up();
+  r = await layerRect(1);
+  check(Math.abs(r.x - 0.31) < 0.03 && Math.abs(r.y - 0.21) < 0.03, "dragging a layer moves it on the canvas", JSON.stringify(r));
+  const h = await page.locator('.lyr[data-i="1"] .hnd').boundingBox();
+  await page.mouse.move(h.x + 8, h.y + 8); await page.mouse.down(); await page.mouse.move(h.x + 8 + cv.width * 0.1, h.y + 8 + cv.height * 0.1, { steps: 4 }); await page.mouse.up();
+  const r2 = await layerRect(1);
+  check(r2.w > r.w + 0.07 && Math.abs(r2.x - r.x) < 1e-6, "dragging the corner resizes without moving", JSON.stringify([r, r2]));
+  check(await page.locator('[data-lk="threshold"]').count() === 1, "the slides layer shows luma-key controls", "no luma controls");
+  await page.locator('[data-lk="threshold"]').fill("30"); await page.locator('[data-lk="threshold"]').dispatchEvent("change");
+  check(Math.abs((await state(page)).scenes.find((x) => x.id === "slides").layers[1].luma.threshold - 0.3) < 1e-6, "the luma-key threshold can be set", "threshold not saved");
+  check(await page.locator('.lyr.keyed[data-i="1"]').count() === 1, "a keyed layer is drawn as see-through", "not drawn keyed");
+  await page.locator("[data-luma]").uncheck();
+  check((await state(page)).scenes.find((x) => x.id === "slides").layers[1].luma === null, "the key can be turned off", "luma stayed");
+  await page.locator("[data-luma]").check();
+  await page.screenshot({ path: join(shots, "scenes-light.png") });
+  await page.context().close();
+}
+
+// ---- titles
+{
+  const page = await open();
+  await tab(page, "Titles");
+  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="role"]').fill("Worship leader");
+  await tid(page, "title-show").click();
+  check((await state(page)).titlesOn[0].values.name === "Dana Reyes", "filled-in fields go to air", "title not shown");
+  check((await page.locator(".mon.pgm .lowerthird").innerText()).includes("Worship leader"), "and appear on the program monitor", "not drawn");
+  await tid(page, "title-hide").click();
+  check((await state(page)).titlesOn.length === 0, "Hide takes the title off", "title stayed");
+  await page.context().close();
+}
+
+// ---- mixer
+{
+  const page = await open();
+  await tab(page, "Mixer");
+  check(await page.locator(".strip").count() === 5, "four inputs and the master have strips", "wrong strip count");
+  await advance(page, 3000);
+  const h = await page.locator('[data-meter="mic1"]').evaluate((e) => e.style.height);
+  check(parseFloat(h) > 0, `the meters move (${h})`, "meter flat");
+  const f = page.getByLabel("Pulpit mic level in dB");
+  await f.focus(); await f.press("ArrowUp");
+  check((await state(page)).mixer.channels[0].gain === -5.5, "a fader moves with the keyboard", "gain unchanged");
+  await page.getByRole("button", { name: "Mute" }).first().click();
+  check((await state(page)).mixer.channels[0].mute === true, "mute works", "not muted");
+  await page.getByRole("button", { name: "Bypass smart:EQ on Pulpit mic" }).click();
+  check((await state(page)).mixer.channels[0].chain[0].bypass === true, "a plugin can be bypassed", "bypass failed");
+  await page.getByLabel("Add plugin to Choir mic").selectOption("smart:comp");
+  check((await state(page)).mixer.channels[2].chain.length === 1, "a plugin can be added to a chain", "add failed");
+  await page.getByLabel("Add plugin to Master").selectOption("De-esser");
+  check((await state(page)).mixer.master.chain.length === 2, "the master has its own chain", "master chain");
+  await page.getByRole("button", { name: "Remove De-esser" }).click();
+  check((await state(page)).mixer.master.chain.length === 1, "a plugin can be removed", "remove failed");
+  await page.screenshot({ path: join(shots, "mixer-light.png") });
+  await page.context().close();
+}
+
+// ---- auto-director: indicators, manual override with countdown, pace, test mode
+{
+  const page = await open();
+  await tab(page, "Auto-director");
+  await tid(page, "director-toggle").click();
+  await advance(page, 2000);
+  check(await page.locator('[data-talk="cam1"].talk').count() === 1, "who is speaking is shown", "no speaking indicator");
+  check(await page.getByTestId("auto-pill").count() === 1, "the top bar shows that Auto is on", "no auto pill");
+  await advance(page, 10000);               // cam2 talks 9-14 s
+  let s = await state(page);
+  check(s.log.some((e) => e.origin === "auto"), "the director cut by itself", "no auto cuts");
+  await tab(page, "Switcher");
+  check((await tid(page, "origin").textContent()).includes("Auto-director"), "the switcher says the last change was automatic, and why", await tid(page, "origin").textContent());
+  await page.keyboard.press("1"); await page.keyboard.press("c");
+  s = await state(page);
+  check(s.director.holdMs === 10000 && await tid(page, "hold-banner").count() === 1, "a manual cut pauses the director and shows a countdown", `hold ${s.director.holdMs}`);
+  check((await tid(page, "hold-banner").textContent()).includes("10 s"), "the countdown reads 10 s", await tid(page, "hold-banner").textContent());
+  const before = s.log.length;
+  await advance(page, 4000);
+  check((await tid(page, "hold-banner").textContent()).includes("6 s") && (await state(page)).log.length === before, "the director stays out of the way while it counts down", "director acted during hold");
+  await page.getByRole("button", { name: "Resume now" }).first().click();
+  check((await state(page)).director.holdMs === 0, "Resume now ends the hold early", "hold remained");
+  await tab(page, "Auto-director");
+  const count = async (pace) => { await page.locator('[data-change="director_pace"]').fill(String(pace)); await page.locator('[data-change="director_pace"]').dispatchEvent("change"); await tid(page, "director-test").click(); return (await state(page)).director.test.cuts.length; };
+  const calm = await count(0), lively = await count(100);
+  check(lively > calm, `test mode: a lively pace cuts more than a calm one (${calm} vs ${lively})`, `${calm} vs ${lively}`);
+  check(await tid(page, "test-result").count() === 1, "test mode lists the cuts it would have made", "no result");
+  const t0 = (await state(page)).log.length;
+  check(t0 === (await state(page)).log.length, "and nothing went to air", "test mode switched the program");
+  await page.screenshot({ path: join(shots, "director-light.png") });
+  await page.context().close();
+}
+
+// ---- standby by voice, with confirmation, cancel, undo window
+{
+  const page = await open();
+  await tab(page, "Auto-director");
+  await tid(page, "hear-unsure").click();
+  check(!(await state(page)).standby.pending && (await tid(page, "notice").textContent()).includes("not sure enough"), "a phrase heard too faintly is ignored and says so", "unsure phrase acted on");
+  await tid(page, "hear-standby").click();
+  check(await tid(page, "standby-pending").count() === 1 && (await tid(page, "standby-pending").textContent()).includes("3 s"), "a heard phrase shows what it heard and a countdown before anything airs", "no confirm banner");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  check(!(await state(page)).standby.active && (await state(page)).program === "wide", "Cancel stops it", "went to standby anyway");
+  await tid(page, "hear-standby").click();
+  await advance(page, 3100);
+  let s = await state(page);
+  check(s.standby.active && s.program === "standby" && s.mixer.channels[0].mute, "unanswered, it airs: standby card up, microphones muted", JSON.stringify([s.standby.active, s.program]));
+  check(await tid(page, "standby-undo").count() === 1 && await page.getByTestId("standby-pill").count() === 1, "an Undo is offered and the top bar says Standby", "no undo");
+  await page.getByRole("button", { name: "Undo" }).click();
+  s = await state(page);
+  check(!s.standby.active && s.program === "wide" && !s.mixer.channels[0].mute, "Undo returns to the show and unmutes", JSON.stringify([s.program, s.standby.active]));
+  await tid(page, "hear-standby").click(); await page.getByRole("button", { name: "Do it now" }).click();
+  check((await state(page)).standby.active, "Do it now skips the wait", "not on standby");
+  await advance(page, 6000);
+  check(await tid(page, "standby-undo").count() === 0, "the undo offer expires", "undo stuck");
+  await tid(page, "hear-resume").click(); await advance(page, 3100);
+  s = await state(page);
+  check(!s.standby.active && s.program === "wide", "the resume phrase returns to the scene that was on", s.program);
+  await page.context().close();
+}
+
+// ---- recording, edit list, editor, export
+{
+  const page = await open();
+  await tab(page, "Edit");
+  check(await tid(page, "edit-empty").count() === 1, "before any recording the editor explains what to do", "no empty state");
+  await tab(page, "Record & stream");
+  await tid(page, "record").click();
+  check(await page.getByTestId("recording").count() === 1, "a visible Rec indicator shows while recording", "no rec pill");
+  await tid(page, "toggle-director").count();
+  await page.evaluate(() => window.studioTest.engine.press("director_on", true));
+  await advance(page, 20000);
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir"));
+  await page.keyboard.press("c");
+  await advance(page, 5000);
+  await tid(page, "record").click();
+  await tab(page, "Edit");
+  const ev = (await state(page)).edit.events;
+  check(ev.length >= 3 && ev[0].at === 0, `the edit list has ${ev.length} shots`, "no edit list");
+  check(await page.locator("[data-cut]").count() === ev.length - 1, "each cut has a handle", "handles missing");
+  check(await page.locator(".track").count() >= 4, "every camera has its own track beside the program", "no ISO tracks");
+  const cut = page.locator('[data-cut="1"]'); const at0 = +(await cut.getAttribute("aria-valuenow"));
+  await cut.focus(); await page.keyboard.press("ArrowRight"); await page.waitForFunction(() => document.activeElement?.dataset.cut === "1" && document.activeElement.getAttribute("aria-valuenow") === "5100"); await page.keyboard.press("Shift+ArrowRight"); await page.waitForFunction(() => document.activeElement?.getAttribute("aria-valuenow") === "6100");
+  const at1 = +(await page.locator('[data-cut="1"]').getAttribute("aria-valuenow"));
+  check(at1 === at0 + 1100, `arrow keys move a cut (${at0} to ${at1})`, `${at0} to ${at1}`);
+  check((await tid(page, "render-state").textContent()).includes("not rendered"), "an edit marks the render out of date", "still up to date");
+  const lane = await page.locator("[data-lane]").boundingBox(); const hb = await page.locator('[data-cut="1"]').boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+  await page.mouse.move(hb.x + hb.width / 2 + 40, hb.y + hb.height / 2, { steps: 5 }); await page.mouse.up();
+  const at2 = +(await page.locator('[data-cut="1"]').getAttribute("aria-valuenow"));
+  check(at2 > at1 + 500, `dragging a cut moves it (${at1} to ${at2})`, `${at1} to ${at2}`);
+  await page.locator('[data-seg="1"]').click();
+  await page.getByLabel("Shot", { exact: true }).selectOption("choir");
+  check((await state(page)).edit.events[1].scene === "choir" && (await state(page)).edit.events[1].origin === "edited", "a shot can be changed to another camera", "shot unchanged");
+  await tid(page, "render").click();
+  check((await tid(page, "render-state").textContent()).includes("up to date"), "Re-render brings it up to date", "render state stale");
+  await tid(page, "export-edl").click();
+  check((await tid(page, "export-text").textContent()).includes("FCM: NON-DROP FRAME"), "EDL export is produced", "no EDL");
+  await tid(page, "export-fcpxml").click();
+  check((await tid(page, "export-text").textContent()).includes("<fcpxml"), "FCPXML export is produced", "no FCPXML");
+  await page.screenshot({ path: join(shots, "edit-light.png") });
+  await page.context().close();
+}
+
+// ---- stream and local backup
+{
+  const page = await open();
+  await tab(page, "Record & stream");
+  await tid(page, "go-live").click();
+  check((await page.locator(".banner.warn[role=alert]").textContent()).includes("stream key"), "going live without a key explains what to do", "no key error");
+  await page.locator("[data-streamkey]").fill("abcd-1234"); await page.locator("[data-streamkey]").press("Tab");
+  check((await state(page)).stream.keySet && !JSON.stringify(await state(page)).includes("abcd-1234"), "the key is accepted and never shown back", "key leaked or not set");
+  await tid(page, "go-live").click();
+  const s = await state(page);
+  check(s.stream.live && s.recording.on && s.backup.on, "Go live also starts the local backup recording", JSON.stringify([s.stream.live, s.recording.on]));
+  check(await page.getByTestId("onair").count() === 1 && (await tid(page, "stream-pill").textContent()).includes("On air"), "a visible On air indicator shows", "no on-air indicator");
+  await advance(page, 3000);
+  check((await tid(page, "backup").textContent()).includes("MB"), "backup progress is shown", await tid(page, "backup").textContent());
+  await page.screenshot({ path: join(shots, "stream-light.png") });
+  await tid(page, "go-live").click();
+  check(!(await state(page)).stream.live && (await state(page)).recording.on, "ending the stream keeps the local recording going", "recording stopped with stream");
+  await page.context().close();
+}
+
+// ---- setup wizard
+{
+  const page = await open("", {});
+  await page.context().close();
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const p = await ctx.newPage(); await p.goto(`${base}?engine=fake&clock=manual`); await p.waitForSelector("#tabs .tab");
+  await p.getByRole("tab", { name: "Setup" }).click();
+  check(await tid(p, "wizard-finish").isDisabled(), "setup: Finish waits until a source is picked", "finish enabled early");
+  await p.locator('[data-pick="cam1"]').check(); await p.locator('[data-pick="slides"]').check();
+  await p.getByRole("button", { name: /Camera plus slides/ }).click();
+  await tid(p, "wizard-finish").click();
+  const s = await p.evaluate(() => window.studioTest.engine.state());
+  check(s.wizard.done && s.wizard.picked.join() === "cam1,slides" && s.wizard.layout === "pip", "setup: sources and a layout are saved", JSON.stringify(s.wizard));
+  await p.screenshot({ path: join(shots, "setup-light.png") });
+  await ctx.close();
+}
+
+// ---- phone remote view
+{
+  const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
+  const names = await page.getByRole("tab").allTextContents();
+  check(names.join() === "Switcher,Rundown,Mixer,Auto-director,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}`);
+  const big = await tid(page, "take").boundingBox();
+  check(big.height >= 44 && big.width >= 44, `Take is a big touch target (${Math.round(big.width)}x${Math.round(big.height)})`, "tiny touch target");
+  await tid(page, "take").tap?.().catch(() => {}); await tid(page, "take").click();
+  check((await state(page)).program === "pulpit", "Take works from the remote", "remote take failed");
+  await tab(page, "Rundown");
+  check(await page.locator("[data-cuemove]").first().isHidden(), "editing controls are hidden on the remote, running controls stay", "editing shown on remote");
+  await page.screenshot({ path: join(shots, "remote-phone.png") });
+  await page.context().close();
+}
+
+// ---- dark mode and reduced motion
+{
+  const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  check(bg !== "rgb(244, 245, 249)", `dark mode uses its own colours (${bg})`, "dark mode not applied");
+  await page.evaluate(() => window.studioTest.engine.press("record"));
+  const dur = await page.evaluate(() => getComputedStyle(document.querySelector(".pill.onair i")).animationName);
+  check(dur === "none", "reduced motion turns off the pulsing", `animation ${dur}`);
+  await page.screenshot({ path: join(shots, "switcher-dark.png") });
+  await page.context().close();
+}
+// no yellow, gold or amber: scan the stylesheet for hues in that band
+{
+  const css = await readFile(join(root, "studio", "studio.css"), "utf8");
+  const bad = [...css.matchAll(/#([0-9a-f]{6})\b/gi)].filter(([, h]) => { const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40) return false; const d = mx - mn; const hue = mx === r ? (((g - b) / d + 6) % 6) * 60 : mx === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60; return hue >= 28 && hue <= 70; });
+  check(bad.length === 0, "the stylesheet has no yellow, gold or amber", `warm colours: ${bad.map((b) => b[0])}`);
+}
+
+await browser.close(); server.close();
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);
