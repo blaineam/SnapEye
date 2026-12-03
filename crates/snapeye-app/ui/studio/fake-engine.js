@@ -258,6 +258,10 @@ export function createFakeEngine(opts = {}) {
           if (arg && !s.captions.model.present) throw new Error("Download a speech model first: captions are made on this computer and need one");
           s.captions.enabled = arg ?? !s.captions.enabled; if (s.captions.enabled) s.captions.hidden = false; break;
         }
+        case "caption_say": {
+          const x = String(arg ?? "").trim(); if (!x) throw new Error("Type a line to caption"); if (!s.captions.enabled) throw new Error("Turn captions on first");
+          SPEECH.push(["t" + ++seq, now, now + 2500, x]); break;
+        }
         case "captions_burn": s.captions.burn = arg ?? !s.captions.burn; break;
         case "captions_hide": s.captions.hidden = arg ?? !s.captions.hidden; break;
         case "caption_position": if (!["bottom", "top"].includes(arg)) throw new Error("Captions go at the top or the bottom"); s.captions.position = arg; break;

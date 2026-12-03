@@ -19,6 +19,7 @@ use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::Micros;
 use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
+use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
 use studio_video::engine::Engine as VideoEngine;
 use studio_video::program::Program;
 use studio_video::sources::ColorSource;
@@ -107,6 +108,90 @@ pub fn starter_project() -> Project {
     p
 }
 
+/// Live captions as the page controls them. Cues arrive from a recogniser once a speech model and
+/// a microphone are attached (not yet); until then they are typed in to rehearse the look.
+#[derive(Clone)]
+pub struct Captions {
+    enabled: bool,
+    burn: bool,
+    hidden: bool,
+    position: CaptionPosition,
+    size: &'static str,
+    sidecar: bool,
+    stream: bool,
+    delay_us: Micros,
+    cues: Vec<CaptionCue>,
+    next_id: u64,
+    now: Micros,
+}
+
+impl Default for Captions {
+    fn default() -> Self {
+        Captions {
+            enabled: false,
+            burn: true,
+            hidden: false,
+            position: CaptionPosition::Bottom,
+            size: "medium",
+            sidecar: true,
+            stream: false,
+            delay_us: 6_000_000,
+            cues: vec![],
+            next_id: 1,
+            now: 0,
+        }
+    }
+}
+
+impl Captions {
+    fn layer(&self) -> Option<CaptionLayer> {
+        if !(self.enabled && self.burn && !self.hidden) {
+            return None;
+        }
+        let style = CaptionStyle {
+            position: self.position,
+            text_height_pct: match self.size {
+                "small" => 3.5,
+                "large" => 7.0,
+                _ => 5.0,
+            },
+            ..CaptionStyle::default()
+        };
+        let mut l = CaptionLayer::new(style, self.delay_us);
+        for c in &self.cues {
+            l.push(c.clone());
+        }
+        Some(l)
+    }
+
+    fn item(&self) -> Value {
+        let shift = self.delay_us;
+        let on_air = self
+            .cues
+            .iter()
+            .rev()
+            .find(|c| c.start + shift <= self.now && self.now < c.end + shift)
+            .map(|c| c.text.clone())
+            .unwrap_or_default();
+        let hearing = self
+            .cues
+            .iter()
+            .rev()
+            .find(|c| c.start <= self.now && self.now < c.end)
+            .map(|c| c.text.clone())
+            .unwrap_or_default();
+        serde_json::json!({
+            "kind": "captions", "enabled": self.enabled, "burn": self.burn, "hidden": self.hidden,
+            "position": match self.position { CaptionPosition::Top => "top", _ => "bottom" },
+            "size": self.size, "sidecar": self.sidecar, "stream": self.stream,
+            "delayMs": self.delay_us / 1000,
+            "model": {"present": false, "name": "", "why": "No speech model is installed yet: type lines to rehearse the look"},
+            "hearing": hearing, "onAir": on_air,
+            "cues": self.cues.iter().map(|c| serde_json::json!({"id": c.id, "start": c.start / 1000, "end": c.end / 1000, "text": c.text, "fixed": false})).collect::<Vec<_>>(),
+        })
+    }
+}
+
 /// The video engine (when the machine has a graphics adapter) with the autopilot beside it, in
 /// one lock so the tick thread and the page's requests take turns.
 pub struct Rig {
@@ -114,6 +199,7 @@ pub struct Rig {
     /// The studio when there is no video engine to own it.
     bare: Option<Studio>,
     pilot: Autopilot,
+    captions: Captions,
     /// The adapter in use, `None` without video; software rendering is said so.
     adapter: Option<(String, bool)>,
 }
@@ -125,6 +211,101 @@ impl Rig {
             None => self.bare.as_ref().expect("a studio"),
         }
     }
+    fn refresh_captions(&mut self) {
+        let layer = self.captions.layer();
+        if let Some(v) = &mut self.video {
+            v.set_captions(layer);
+        }
+    }
+
+    fn press_captions(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Result<(), PressError> {
+        let bad = |m: &str| PressError::Refused(m.into());
+        let flag = |c: bool| arg.and_then(Value::as_bool).unwrap_or(!c);
+        let c = &mut self.captions;
+        match id {
+            "captions_on" => {
+                c.enabled = flag(c.enabled);
+                if c.enabled {
+                    c.hidden = false;
+                }
+            }
+            "captions_burn" => c.burn = flag(c.burn),
+            "captions_hide" => c.hidden = flag(c.hidden),
+            "captions_sidecar" => c.sidecar = flag(c.sidecar),
+            "captions_stream" => c.stream = flag(c.stream),
+            "caption_position" => {
+                c.position = match arg.and_then(Value::as_str) {
+                    Some("top") => CaptionPosition::Top,
+                    Some("bottom") => CaptionPosition::Bottom,
+                    _ => return Err(bad("Captions go at the top or the bottom")),
+                }
+            }
+            "caption_size" => {
+                c.size = match arg.and_then(Value::as_str) {
+                    Some("small") => "small",
+                    Some("medium") => "medium",
+                    Some("large") => "large",
+                    _ => return Err(bad("Pick small, medium or large")),
+                }
+            }
+            "captions_delay" => {
+                let ms = arg
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| bad("Give the delay in milliseconds"))?;
+                c.delay_us = (ms.clamp(0.0, 30_000.0) as u64) * 1000;
+            }
+            "captions_model" => {
+                return Err(bad("Installing a speech model from here isn't built yet"))
+            }
+            "caption_say" => {
+                let text = arg.and_then(Value::as_str).unwrap_or("").trim().to_string();
+                if text.is_empty() {
+                    return Err(bad("Type a line to caption"));
+                }
+                if !c.enabled {
+                    return Err(bad("Turn captions on first"));
+                }
+                let id = c.next_id;
+                c.next_id += 1;
+                c.cues.push(CaptionCue {
+                    id,
+                    start: now,
+                    end: now + 3_000_000 + text.len() as u64 * 40_000,
+                    text,
+                });
+            }
+            "caption_correct" => {
+                let cid = arg
+                    .and_then(|a| a.get("id"))
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| bad("No such caption"))?;
+                let text = arg
+                    .and_then(|a| a.get("text"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let cue = c
+                    .cues
+                    .iter_mut()
+                    .find(|q| q.id == cid)
+                    .ok_or_else(|| bad("No such caption"))?;
+                if !text.is_empty() {
+                    cue.text = text;
+                }
+            }
+            _ => return Err(PressError::Unknown(id.into())),
+        }
+        self.captions.now = now;
+        self.refresh_captions();
+        Ok(())
+    }
+
     fn parts(&mut self) -> (&mut Autopilot, &mut Studio) {
         let studio = match &mut self.video {
             Some(v) => &mut v.studio,
@@ -151,6 +332,7 @@ impl Surface for RigSurface {
         if let Some(v) = &g.video {
             s.items.extend(v.chroma_items());
         }
+        s.items.push(g.captions.item());
         if let Some(obj) = s.preview.as_mut().and_then(Value::as_object_mut) {
             obj.insert(
                 "video".into(),
@@ -174,6 +356,9 @@ impl Surface for RigSurface {
             if let Some(r) = v.chroma_surface_press(id, arg) {
                 return r;
             }
+        }
+        if id.starts_with("caption") {
+            return g.press_captions(now, id, arg);
         }
         let (pilot, studio) = g.parts();
         pilot.press(studio, now, id, arg)
@@ -259,6 +444,7 @@ fn start() -> Running {
         video,
         bare,
         pilot,
+        captions: Captions::default(),
         adapter,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
@@ -298,6 +484,7 @@ fn start() -> Running {
                     if let Err(e) = ticked {
                         crate::app::log_line(&format!("studio tick: {e}"));
                     }
+                    g.captions.now = now;
                     let (pilot, studio) = g.parts();
                     let _ = pilot.tick(studio, now);
                 }
@@ -415,6 +602,58 @@ mod tests {
             handle(&s, &json!({"op": "press", "id": "nope"}))["ok"],
             false
         );
+    }
+
+    #[test]
+    fn captions_are_controlled_and_rehearsed_through_the_engine() {
+        let s = StudioState::default();
+        let caps = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "captions")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_say", "arg": "too early"}),
+        );
+        assert_eq!(r["ok"], false, "a line needs captions on first");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "captions_on", "arg": true}),
+        );
+        assert_eq!(caps(&r)["enabled"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_say", "arg": "Welcome everyone"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let c = caps(&r);
+        assert_eq!(c["cues"][0]["text"], "Welcome everyone");
+        let id = c["cues"][0]["id"].clone();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_correct", "arg": {"id": id, "text": "Welcome, everyone"}}),
+        );
+        assert_eq!(caps(&r)["cues"][0]["text"], "Welcome, everyone");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_position", "arg": "top"}),
+        );
+        assert_eq!(caps(&r)["position"], "top");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "caption_size", "arg": "huge"}),
+        );
+        assert_eq!(r["ok"], false);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "captions_hide", "arg": true}),
+        );
+        assert_eq!(caps(&r)["hidden"], true);
     }
 
     #[test]

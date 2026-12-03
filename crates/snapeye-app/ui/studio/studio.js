@@ -82,7 +82,9 @@ function render(force) {
     const v = views[tab];
     const main = $("#main");
     const scroll = main.scrollLeft;
-    if (!ui.dragging) { main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; }
+    const a = document.activeElement, typing = !force && main.contains(a) && a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type) && a.value !== a.defaultValue;
+    if (typing) { lastSig = ""; }   // a field is being typed in: leave it alone, draw again when it loses focus
+    else if (!ui.dragging) { main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; }
     document.title = `${tabs.find(([k]) => k === tab)[1]} · SnapEye Studio`;
   }
   lastBanner = lastBanner; renderBanners(s);
@@ -119,6 +121,7 @@ document.addEventListener("keydown", (e) => {
 const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
+document.addEventListener("focusout", () => setTimeout(() => render(), 0));
 engine.start?.();
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };

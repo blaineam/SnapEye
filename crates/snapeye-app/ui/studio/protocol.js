@@ -15,6 +15,8 @@ export function toSnapshot(sv, ctx = {}) {
   const kk = items.find((i) => i.kind === "keyers");
   const keyers = { builtin: { available: true }, neural: { available: false, why: "Not available in this engine yet" }, external: { available: false, command: "" }, ...(kk ? kk.keyers ?? kk : {}) };
   delete keyers.kind;
+  const ci = items.find((i) => i.kind === "captions");
+  const captions = ci ? { hearingFinal: true, fixes: {}, ...ci, model: { name: "", why: "", ...ci.model } } : { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 0, model: { present: false, name: "", why: "This engine has no captions yet" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} };
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
@@ -38,7 +40,7 @@ export function toSnapshot(sv, ctx = {}) {
     backup: { on: false, bytes: 0, path: "" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
     edit: { duration: 1000, events: [], rendered: false, version: 1, exported: null },
-    captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 0, model: { present: false, name: "" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
+    captions,
     log: ctx.log ?? [], wizard: { done: true, picked: [], layout: "single" },
     notices: sv.status && /standby|cancel|resuming/i.test(sv.status) ? [{ id: ctx.noticeId ?? 1, text: sv.status, at: now }] : [],
     status: sv.status,
@@ -66,6 +68,7 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "captions_on": case "captions_burn": case "captions_hide": case "captions_sidecar": case "captions_stream": case "caption_position": case "caption_size": case "captions_delay": case "captions_model": case "caption_say": case "caption_correct": return press(id, arg);
     case "chroma_on": case "chroma_set": case "chroma_preset": case "chroma_pick": case "chroma_keyer": return press(id, arg);
     case "chroma_external": return press(id, { program: arg });
     default: throw new Error(NOT_YET);

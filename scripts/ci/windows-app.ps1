@@ -388,6 +388,12 @@ if ($up) {
         Check ($m1.ok -and (($m1.state.options | Where-Object id -eq 'gain:mic1').value -eq -12)) 'a mixer fader moves in the real mixer' "set_option gain gave $($m1 | ConvertTo-Json -Compress -Depth 6)"
         $m2 = Studio '{"op":"press","id":"mute:mic1"}'
         Check ($m2.ok -and (($m2.state.items | Where-Object id -eq 'mic1').mute)) 'mute silences a channel' 'mute did not take'
+        $k1 = Studio '{"op":"press","id":"captions_on","arg":true}'
+        $k2 = Studio '{"op":"press","id":"caption_say","arg":"Welcome everyone"}'
+        $cap = $k2.state.items | Where-Object kind -eq 'captions' | Select-Object -First 1
+        Check ($k1.ok -and $k2.ok -and $cap.enabled -and $cap.cues.Count -eq 1 -and $cap.cues[0].text -eq 'Welcome everyone') 'captions turn on and a rehearsal line is captioned' "captions gave $($k2 | ConvertTo-Json -Compress -Depth 8)"
+        $k3 = Studio '{"op":"press","id":"caption_position","arg":"top"}'
+        Check ($k3.ok -and (($k3.state.items | Where-Object kind -eq 'captions').position -eq 'top')) 'caption position changes' 'caption position did not change'
         Close-Window $studio
         Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
         Start-Sleep -Seconds 1

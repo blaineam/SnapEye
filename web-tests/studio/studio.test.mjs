@@ -31,6 +31,7 @@ const mockPress = (r) => {
     else if (id === "record") mock.rec = !mock.rec;
     else if (id === "auto") mock.auto = !mock.auto;
     else if (id === "mute:mic1") mock.mute = !mock.mute;
+    else if (id.startsWith("caption")) { /* accepted */ }
     else if (id === "chroma_on") mock.chroma.on = r.arg.on ?? !mock.chroma.on;
     else if (id === "chroma_set") Object.assign(mock.chroma, r.arg.patch);
     else if (id === "standby") { mock.standby = !mock.standby; mock.program = mock.standby ? "standby" : "wide"; }
@@ -376,6 +377,8 @@ const tid = (page, id) => page.getByTestId(id);
   check((await state(page)).captions.cues.length >= 1 && await page.locator("[data-fix]").count() >= 1, "finished captions are listed", "no caption list");
   await page.locator('[data-fix="l1"]').fill("Good morning everyone, and welcome"); await page.locator('[data-fix="l1"]').press("Tab");
   check((await state(page)).captions.fixes.l1 === "Good morning everyone, and welcome" && await page.getByText("corrected").count() >= 1, "a wrong caption can be corrected", "no correction");
+  await page.locator("[data-say]").fill("Welcome to the rehearsal"); await page.getByRole("button", { name: "Caption it" }).click();
+  check((await state(page)).captions.enabled && await page.locator("[data-say]").inputValue() === "", "a typed line can be captioned to rehearse the look", "rehearsal line not sent");
   await tid(page, "captions-hide").click();
   check(await page.getByTestId("caption-on-air").count() === 0 && (await tid(page, "cc-pill").textContent()).includes("hidden"), "Hide captions now takes them off the picture at once", "captions stayed");
   await tid(page, "captions-hide").click();
@@ -531,6 +534,11 @@ const tid = (page, id) => page.getByTestId(id);
   await full.waitForFunction(() => document.querySelector('[data-testid="key-state"]').textContent.includes("Keying"));
   check(mock.presses.some((p) => p.id === "chroma_on" && p.arg.scene === "pulpit" && p.arg.on === true) && mock.presses.some((p) => p.id === "chroma_set" && p.arg.patch.despill === 0.9) && mock.chroma.despill === 0.9, "wire format: chroma controls read the layer's chroma and send chroma_on and chroma_set", JSON.stringify(mock.presses.slice(-2)));
   check((await full.getByRole("radio", { name: /Neural/ }).textContent()).includes("unavailable"), "wire format: the engine's keyers map says neural is unavailable", "keyers not read");
+    await tab(full, "Captions");
+    await full.getByTestId("captions-toggle").click();
+    await full.locator("[data-say]").fill("Hello from the wire"); await full.waitForTimeout(700); await full.locator("[data-say]").press("Enter");
+    await full.getByRole("radio", { name: "top" }).click();
+    check(mock.presses.some((p) => p.id === "captions_on") && mock.presses.some((p) => p.id === "caption_say" && p.arg === "Hello from the wire") && mock.presses.some((p) => p.id === "caption_position" && p.arg === "top"), "wire format: caption controls send captions_on, caption_say and caption_position", JSON.stringify(mock.presses.slice(-3)));
     await full.context().close();
   }
   await page.context().close();

@@ -305,7 +305,8 @@ views.captions = {
     const c = s.captions, off = !c.model.present;
     return `<div class="grid cols2"><div class="card" data-testid="captions-card"><h2>Live captions <button class="btn small ${c.enabled ? "primary" : ""}" data-act="captions_on" data-arg="${!c.enabled}" aria-pressed="${c.enabled}" data-testid="captions-toggle">${c.enabled ? "On" : "Off"}</button></h2><div class="stack">
       <p class="muted small" style="margin:0">Spoken words become captions on this computer. Nothing is sent anywhere to be recognised.</p>
-      <div class="banner ${off ? "warn" : ""}" style="margin:0" data-testid="model-state"><span class="grow">${off ? "<b>No speech model yet.</b> Download one (about 50 MB) and captions can be turned on." : `Speech model: <b>${esc(c.model.name)}</b>`}</span><button class="btn small" data-act="captions_model" data-arg="${off}">${off ? "Download a model" : "Remove"}</button></div>
+      <div class="banner ${off ? "warn" : ""}" style="margin:0" data-testid="model-state"><span class="grow">${off ? `<b>No speech model yet.</b> ${esc(c.model.why || "Download one (about 50 MB) and captions can be turned on.")}` : `Speech model: <b>${esc(c.model.name)}</b>`}</span><button class="btn small" data-act="captions_model" data-arg="${off}">${off ? "Download a model" : "Remove"}</button></div>
+      <div class="row" data-testid="rehearse"><input type="text" data-say placeholder="Type a line to rehearse the captions" aria-label="Type a caption line" style="flex:1"><button class="btn small" data-saysend>Caption it</button></div>
       <label class="row"><input type="checkbox" data-change="captions_burn" ${c.burn ? "checked" : ""}> Show captions on the program (burned in)</label>
       <div class="row"><span class="muted small">Position</span><div class="seg" role="radiogroup" aria-label="Caption position">${["bottom", "top"].map((k) => `<button role="radio" aria-checked="${c.position === k}" data-act="caption_position" data-arg="${k}">${k}</button>`).join("")}</div>
         <span class="muted small">Size</span><div class="seg" role="radiogroup" aria-label="Caption size">${["small", "medium", "large"].map((k) => `<button role="radio" aria-checked="${c.size === k}" data-act="caption_size" data-arg="${k}">${k}</button>`).join("")}</div></div>
@@ -319,7 +320,10 @@ views.captions = {
   },
   mount(main, s, ctx) {
     wire(main, ctx);
-    main.querySelectorAll("[data-fix]").forEach((e) => e.addEventListener("change", () => ctx.send("caption_correct", { id: e.dataset.fix, text: e.value })));
+    main.querySelectorAll("[data-fix]").forEach((e) => e.addEventListener("change", () => ctx.send("caption_correct", { id: /^\d+$/.test(e.dataset.fix) ? +e.dataset.fix : e.dataset.fix, text: e.value })));
+    const say = main.querySelector("[data-say]"), go = () => { if (say.value.trim()) { ctx.send("caption_say", say.value); say.value = ""; } };
+    main.querySelector("[data-saysend]").addEventListener("click", go);
+    say.addEventListener("keydown", (e) => e.key === "Enter" && go());
   },
 };
 
