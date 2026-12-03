@@ -67,7 +67,7 @@ p = Presentation()
 s = p.slides.add_slide(p.slide_layouts[5]); s.shapes.title.text = "Schedule"
 s.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(6), Inches(1)).table.cell(0, 0).text = "9am"
 p.save(out / "table.pptx")
-exp["table.pptx"] = {"slides": 1, "aspect": 4 / 3, "texts": [["Schedule"]], "notes": [""], "warnings": 1}
+exp["table.pptx"] = {"slides": 1, "aspect": 4 / 3, "texts": [["Schedule", "9am"]], "notes": [""], "warnings": 0}
 
 # 5. a hand-written two-page text PDF (standard Helvetica), 16:9 pages
 def make_pdf(pages):
