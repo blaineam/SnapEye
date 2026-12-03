@@ -4,7 +4,7 @@
 //! file opens in any player, editor or browser, which FLV does not.
 //!
 //! The picture has no B-frames (the encoders here do not make them), so decode time equals
-//! presentation time. The header is written once both configurations are known (or two seconds of
+//! presentation time. The header is written once both configurations are known (or five seconds of
 //! picture have passed without a sound configuration, and then there is no sound track).
 
 use crate::stream::{Packet, Recorder};
@@ -400,7 +400,7 @@ impl<W: Write> Mp4Writer<W> {
 
 impl<W: Write + Send> Recorder for Mp4Writer<W> {
     /// The header needs both configurations, so the first packets are held until the sound's
-    /// arrives, or until two seconds of picture have passed without it (then the file has no sound
+    /// arrives, or until five seconds of picture have passed without it (then the file has no sound
     /// track).
     fn write(&mut self, p: &Packet) -> io::Result<()> {
         if self.started {
@@ -415,7 +415,7 @@ impl<W: Write + Send> Recorder for Mp4Writer<W> {
         }
         let waited = self.held.last().is_some_and(|l| match l {
             Packet::Video { pts_ms, .. } | Packet::Audio { pts_ms, .. } => {
-                pts_ms.saturating_sub(self.held_from.unwrap_or(0)) >= 2000
+                pts_ms.saturating_sub(self.held_from.unwrap_or(0)) >= 5000
             }
             _ => false,
         });

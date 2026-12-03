@@ -170,6 +170,7 @@ fn real_x264_and_aac_decode_back_even_when_the_file_is_cut_short() {
     let mut phase = 0f64;
     let frames = 120u64; // four seconds
     let mut keys = 0;
+    let mut packets: Vec<Packet> = vec![];
     for f in 0..frames {
         enc.push_video(
             &snapeye_core::camera::test_pattern(f),
@@ -184,13 +185,15 @@ fn real_x264_and_aac_decode_back_even_when_the_file_is_cut_short() {
             })
             .collect();
         enc.push_audio(&tone).unwrap();
-        for p in enc.poll() {
-            keys += usize::from(matches!(p, Packet::Video { key: true, .. }));
-            w.write(&p).unwrap();
-        }
+        packets.extend(enc.poll());
     }
-    for p in enc.finish() {
-        w.write(&p).unwrap();
+    packets.extend(enc.finish());
+    // The encoder's AAC settings may only show up after its first sound has come out (slower on
+    // some machines), so the settings are written first, as the streaming supervisor does.
+    packets.sort_by_key(|p| !matches!(p, Packet::VideoConfig { .. } | Packet::AudioConfig { .. }));
+    for p in &packets {
+        keys += usize::from(matches!(p, Packet::Video { key: true, .. }));
+        w.write(p).unwrap();
     }
     drop(w);
     assert!(keys >= 2, "{keys} keyframes");
