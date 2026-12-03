@@ -10,6 +10,8 @@
 //! The VST 3 SDK is MIT-licensed since version 3.8; the `vst3` crate's bindings are MIT or Apache-2.0.
 
 #![allow(unsafe_op_in_unsafe_fn)]
+// The bindings' integer types differ between platforms, so some casts are no-ops on some of them.
+#![allow(clippy::unnecessary_cast)]
 
 pub mod instance;
 pub mod module;

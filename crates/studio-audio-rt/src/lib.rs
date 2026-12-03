@@ -4,6 +4,8 @@
 //! the same engine runs on WASAPI, CoreAudio, ALSA, or a test harness that feeds it generated audio.
 
 pub mod backend;
+#[cfg(feature = "cpal")]
+pub mod device;
 pub mod engine;
 pub mod program_delay;
 pub mod recorder;

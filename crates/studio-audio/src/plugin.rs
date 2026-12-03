@@ -63,7 +63,7 @@ pub enum PluginError {
 }
 
 /// A loaded plugin working on one mono channel of 32-bit float audio.
-pub trait PluginInstance {
+pub trait PluginInstance: Send {
     /// Samples of delay the plugin adds (look-ahead limiters, linear-phase EQs).
     fn latency_samples(&self) -> u32;
     fn process(&mut self, block: &mut [f32]) -> Result<(), PluginError>;

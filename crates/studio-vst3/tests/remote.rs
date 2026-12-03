@@ -68,9 +68,9 @@ fn a_chain_of_real_plugins_runs_in_order_with_state_and_latency() {
     h.scan();
     let spec = ChainSpec {
         slots: vec![
-            slot(GAIN, 0.5, 4, false),
-            slot(GAIN, 0.5, 6, false),
-            slot(GAIN, 0.1, 0, true),
+            slot(&gain(), 0.5, 4, false),
+            slot(&gain(), 0.5, 6, false),
+            slot(&gain(), 0.1, 0, true),
         ],
     };
     let mut c = Chain::build(&spec, &mut h, 48_000);
@@ -97,7 +97,7 @@ fn state_saved_from_a_running_chain_restores_a_new_one() {
     let mut h = host("state");
     h.scan();
     let spec = ChainSpec {
-        slots: vec![slot(GAIN, 0.25, 3, false)],
+        slots: vec![slot(&gain(), 0.25, 3, false)],
     };
     let mut c = Chain::build(&spec, &mut h, 48_000);
     let saved = c.save_spec();
@@ -116,7 +116,7 @@ fn a_plugin_that_crashes_cannot_take_down_the_stream() {
     let mut h = host("crash");
     h.scan();
     let spec = ChainSpec {
-        slots: vec![slot(CRASH, 0.0, 2, false), slot(GAIN, 0.5, 0, false)],
+        slots: vec![slot(&crash(), 0.0, 2, false), slot(&gain(), 0.5, 0, false)],
     };
     let mut c = Chain::build(&spec, &mut h, 48_000);
     assert!(c.problems().is_empty());
@@ -152,7 +152,7 @@ fn a_crash_inside_the_engine_leaves_the_mix_running() {
     e.set_input_chain(
         "mic",
         &ChainSpec {
-            slots: vec![slot(CRASH, 0.0, 1, false)],
+            slots: vec![slot(&crash(), 0.0, 1, false)],
         },
         &mut h,
     );
@@ -173,7 +173,7 @@ fn a_hung_plugin_is_given_up_on() {
     let mut p = RemotePlugin::spawn(
         &worker(),
         &plugin_binary(),
-        GAIN,
+        &gain(),
         48_000,
         Duration::from_secs(10),
     )
@@ -190,7 +190,7 @@ fn a_hung_plugin_is_given_up_on() {
 fn a_binary_that_is_not_a_plugin_fails_to_load_cleanly() {
     let junk = std::env::temp_dir().join(format!("junk-{}.vst3", std::process::id()));
     std::fs::write(&junk, b"not a library").unwrap();
-    let e = RemotePlugin::spawn(&worker(), &junk, GAIN, 48_000, Duration::from_secs(10))
+    let e = RemotePlugin::spawn(&worker(), &junk, &gain(), 48_000, Duration::from_secs(10))
         .err()
         .unwrap();
     assert!(matches!(e, PluginError::LoadFailed(..)), "{e}");
@@ -202,7 +202,7 @@ fn long_blocks_are_split_and_the_audio_is_intact() {
     let mut p = RemotePlugin::spawn(
         &worker(),
         &plugin_binary(),
-        GAIN,
+        &gain(),
         48_000,
         Duration::from_secs(10),
     )

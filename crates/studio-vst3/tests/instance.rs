@@ -24,7 +24,7 @@ fn the_module_lists_its_audio_classes() {
         ]
     );
     assert_eq!(m.classes()[0].vendor, "SnapEye tests");
-    assert!(m.classes().iter().any(|c| c.id == GAIN));
+    assert!(m.classes().iter().any(|c| c.id == gain()));
 }
 
 #[test]
@@ -37,7 +37,7 @@ fn a_missing_file_is_a_clear_error() {
 
 #[test]
 fn the_plugin_processes_audio() {
-    let mut p = load(GAIN);
+    let mut p = load(&gain());
     p.load_state(&state(0.5, 0)).unwrap();
     let mut b = vec![1.0f32; 1000]; // longer than the block size: processed in pieces
     p.process(&mut b).unwrap();
@@ -46,11 +46,11 @@ fn the_plugin_processes_audio() {
 
 #[test]
 fn state_saves_and_restores_into_a_new_instance() {
-    let a = load(GAIN);
+    let a = load(&gain());
     a.load_state(&state(0.25, 7)).unwrap();
     let saved = a.save_state().unwrap();
     assert_eq!(saved, state(0.25, 7));
-    let mut b = load(GAIN);
+    let mut b = load(&gain());
     assert_eq!(b.latency_samples(), 0);
     b.load_state(&saved).unwrap();
     assert_eq!(b.latency_samples(), 7);
@@ -62,7 +62,7 @@ fn state_saves_and_restores_into_a_new_instance() {
 
 #[test]
 fn the_tone_plugin_makes_sound_from_silence() {
-    let mut p = load(TONE);
+    let mut p = load(&tone());
     let mut b = vec![0.0f32; 480];
     p.process(&mut b).unwrap();
     let peak = b.iter().fold(0.0f32, |m, x| m.max(x.abs()));
@@ -71,6 +71,6 @@ fn the_tone_plugin_makes_sound_from_silence() {
 
 #[test]
 fn bad_state_is_rejected_not_fatal() {
-    let p = load(GAIN);
+    let p = load(&gain());
     assert!(p.load_state(&[1, 2, 3]).is_err());
 }

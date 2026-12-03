@@ -5,9 +5,20 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
 
-pub const GAIN: &str = "5A7E00017E57F00D5EEDCAFE00000001";
-pub const TONE: &str = "5A7E00017E57F00D5EEDCAFE00000002";
-pub const CRASH: &str = "5A7E00017E57F00D5EEDCAFE00000003";
+/// Class ids depend on the platform's byte order for the 16-byte id, so look them up by name.
+fn class_id(name: &str) -> String {
+    let m = studio_vst3::Module::load(&plugin_binary()).unwrap();
+    m.classes().into_iter().find(|c| c.name == name).unwrap().id
+}
+pub fn gain() -> String {
+    class_id("Studio Test Gain")
+}
+pub fn tone() -> String {
+    class_id("Studio Test Tone")
+}
+pub fn crash() -> String {
+    class_id("Studio Test Crasher")
+}
 
 pub fn plugin_binary() -> PathBuf {
     static P: OnceLock<PathBuf> = OnceLock::new();
