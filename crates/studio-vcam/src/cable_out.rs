@@ -14,11 +14,87 @@ pub const MIX_RATE: u32 = 48_000;
 const MAX_QUEUE_SECONDS: f32 = 0.5;
 
 /// Names of the output devices as the system lists them (what `cable::find_cable` matches).
+///
+/// Never faults and never panics: a machine with no audio service, a server SKU or a thread
+/// without COM gets an empty list. On Windows this talks to the MMDevice API directly with every
+/// HRESULT checked (cpal's WASAPI enumeration access-violates on a host without endpoints).
 pub fn output_device_names() -> Vec<String> {
-    let host = cpal::default_host();
-    host.output_devices()
-        .map(|it| it.filter_map(|d| d.name().ok()).collect())
-        .unwrap_or_default()
+    #[cfg(windows)]
+    {
+        windows_names::list()
+    }
+    #[cfg(not(windows))]
+    {
+        let host = cpal::default_host();
+        host.output_devices()
+            .map(|it| it.filter_map(|d| d.name().ok()).collect())
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(windows)]
+mod windows_names {
+    use windows::core::PWSTR;
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+    use windows::Win32::Media::Audio::{
+        eRender, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    };
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED,
+        STGM_READ,
+    };
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
+
+    pub fn list() -> Vec<String> {
+        // COM objects here must live and die on one thread with COM initialised, whatever thread
+        // the caller is on, so do the whole walk on a short-lived MTA thread.
+        std::thread::Builder::new()
+            .name("snapeye-audio-enum".into())
+            .spawn(|| std::panic::catch_unwind(enumerate).unwrap_or_default())
+            .ok()
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default()
+    }
+
+    fn enumerate() -> Vec<String> {
+        let mut names = Vec::new();
+        // SAFETY: plain COM calls on this thread; every result is checked and every returned
+        // allocation is freed.
+        unsafe {
+            // S_FALSE (already initialised) and RPC_E_CHANGED_MODE are both fine to carry on from.
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let Ok(enumerator) =
+                CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return names;
+            };
+            let Ok(devices) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
+                return names;
+            };
+            let Ok(count) = devices.GetCount() else {
+                return names;
+            };
+            for i in 0..count {
+                let Ok(device) = devices.Item(i) else {
+                    continue;
+                };
+                let Ok(store) = device.OpenPropertyStore(STGM_READ) else {
+                    continue;
+                };
+                let Ok(value) = store.GetValue(&PKEY_Device_FriendlyName) else {
+                    continue;
+                };
+                if let Ok(text) = PropVariantToStringAlloc(&value) {
+                    let s: PWSTR = text;
+                    if let Ok(name) = s.to_string() {
+                        names.push(name);
+                    }
+                    CoTaskMemFree(Some(s.0 as *const _));
+                }
+            }
+        }
+        names
+    }
 }
 
 /// Interleaved stereo at `from` Hz to `to` Hz with linear interpolation, spread over `channels`
@@ -153,6 +229,26 @@ impl CableOut {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A host with no audio endpoints (a hosted runner, a server SKU) must give an empty list, not a
+    /// fault, from any thread, with or without COM already initialised, and repeatedly.
+    #[cfg(windows)]
+    #[test]
+    fn listing_outputs_never_faults_without_endpoints_or_com() {
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    for _ in 0..3 {
+                        let names = output_device_names();
+                        assert!(names.iter().all(|n| !n.is_empty()));
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().expect("enumeration thread panicked");
+        }
+    }
 
     #[test]
     fn same_rate_stereo_is_interleaved_and_extra_channels_are_silent() {

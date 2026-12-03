@@ -797,7 +797,8 @@ impl VcamHost {
             lmic: None,
             #[cfg(windows)]
             wmic: None,
-            outputs: win_outputs(),
+            // Enumerated when the virtual microphone is switched on, never on the engine-start path.
+            outputs: Vec::new(),
         }
     }
 
