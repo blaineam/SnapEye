@@ -407,6 +407,15 @@ fn json_response(code: u16, v: &Value) -> Response<std::io::Cursor<Vec<u8>>> {
         .with_header(header("Cache-Control", "no-store"))
 }
 
+/// Run what the controller does for one request. A panic in it answers that request with a 500 and
+/// is logged to stderr; it must never end the loop that serves every later request.
+fn guarded<T>(what: &str, f: impl FnOnce() -> T) -> Result<T, Response<std::io::Cursor<Vec<u8>>>> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|_| {
+        eprintln!("snapeye-remote: the controller panicked while handling {what}");
+        text(500, "the app hit an error handling that request")
+    })
+}
+
 fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling: &Signalling) {
     let url = req.url().to_owned();
     let path = url.split('?').next().unwrap_or("/").to_owned();
@@ -462,7 +471,10 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 "Content-Security-Policy",
                 "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
             )),
-        (Method::Get, "/api/state") => json_response(200, &controller.state()),
+        (Method::Get, "/api/state") => match guarded("state", || controller.state()) {
+            Ok(v) => json_response(200, &v),
+            Err(r) => r,
+        },
         (Method::Post, "/api/press") => {
             // Another website cannot add this header without the browser asking us first.
             let marked = req.headers().iter().any(|h| h.field.equiv("X-SnapEye"));
@@ -474,9 +486,10 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
             match (marked, id) {
                 (false, _) => text(403, "missing header"),
                 (_, None) => text(400, "expected {\"id\": \"...\"}"),
-                (_, Some(id)) => match controller.press(&id) {
-                    Ok(()) => json_response(200, &json!({"ok": true})),
-                    Err(e) => json_response(422, &json!({"ok": false, "error": e})),
+                (_, Some(id)) => match guarded("press", || controller.press(&id)) {
+                    Ok(Ok(())) => json_response(200, &json!({"ok": true})),
+                    Ok(Err(e)) => json_response(422, &json!({"ok": false, "error": e})),
+                    Err(r) => r,
                 },
             }
         }
@@ -503,9 +516,13 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 (false, _) => text(403, "missing header"),
                 (_, Err(_)) => text(400, "expected a JSON request"),
                 (_, Ok(v)) => {
-                    let reply = controller.studio(&v);
-                    let code = if reply["ok"] == json!(false) { 422 } else { 200 };
-                    json_response(code, &reply)
+                    match guarded("studio", || controller.studio(&v)) {
+                        Ok(reply) => {
+                            let code = if reply["ok"] == json!(false) { 422 } else { 200 };
+                            json_response(code, &reply)
+                        }
+                        Err(r) => r,
+                    }
                 }
             }
         }
@@ -532,6 +549,17 @@ mod tests {
     use std::io::{Read, Write};
     use std::net::TcpStream;
     use std::sync::Mutex;
+
+    /// A controller that panics, to prove the server survives it.
+    struct Bomb;
+    impl Controller for Bomb {
+        fn state(&self) -> Value {
+            panic!("state blew up")
+        }
+        fn press(&self, _: &str) -> Result<(), String> {
+            panic!("press blew up")
+        }
+    }
 
     struct Fake(Mutex<Vec<String>>);
     impl Controller for Fake {
@@ -580,6 +608,25 @@ mod tests {
         let r =
             Remote::start_on(SocketAddr::from(([127, 0, 0, 1], 0)), &token, fake.clone()).unwrap();
         (r, fake, token)
+    }
+
+    #[test]
+    fn a_panicking_controller_gets_a_500_and_the_server_keeps_answering() {
+        let token = new_token();
+        let r = Remote::start_on(
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            &token,
+            Arc::new(Bomb),
+        )
+        .unwrap();
+        for _ in 0..2 {
+            assert_eq!(http(r.port(), &get("/api/state", Some(&token))).0, 500);
+            let p = post("/api/press", &token, true, "{\"id\":\"go\"}");
+            assert_eq!(http(r.port(), &p).0, 500);
+        }
+        // Still alive and still answering the ordinary routes.
+        assert_eq!(http(r.port(), &get("/", Some(&token))).0, 200);
+        assert_eq!(http(r.port(), &get("/api/state", Some("wrong"))).0, 401);
     }
 
     #[test]

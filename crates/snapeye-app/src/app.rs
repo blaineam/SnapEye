@@ -684,6 +684,13 @@ fn apply_replay(app: &AppHandle) {
     }
 }
 
+/// Bring the buffer back after a recording, if the settings have it on.
+fn resume_replay(app: &AppHandle) {
+    if state(app).settings.lock().unwrap().replay.enabled {
+        start_replay(app);
+    }
+}
+
 fn set_replay_item(app: &AppHandle, on: bool) {
     if let Some(item) = state(app).replay_item.lock().unwrap().as_ref() {
         let _ = item.set_text(if on {
@@ -783,9 +790,15 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
     close_window(app, "toolbar");
     std::thread::sleep(Duration::from_millis(250));
     let settings = state(app).settings.lock().unwrap().clone();
+    // The recording keeps everything the buffer would, so the buffer rests while it runs (two
+    // captures of one screen at once only cost speed) and comes back when the recording ends.
+    stop_replay(app);
     let path = match snapeye_output::new_file_path(&settings, "mp4") {
         Ok(p) => p,
-        Err(e) => return toast(app, error_toast("Couldn't start recording", e.to_string())),
+        Err(e) => {
+            resume_replay(app);
+            return toast(app, error_toast("Couldn't start recording", e.to_string()));
+        }
     };
     let mut backend = snapeye_platform::default_backend();
     let captions = start_captions(app, &settings);
@@ -825,7 +838,10 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
             let app2 = app.clone();
             std::thread::spawn(move || tooltip_ticker(&app2));
         }
-        Err(e) => toast(app, error_toast("Couldn't start recording", e.to_string())),
+        Err(e) => {
+            resume_replay(app);
+            toast(app, error_toast("Couldn't start recording", e.to_string()))
+        }
     }
 }
 
@@ -953,6 +969,7 @@ fn finish_recording(app: &AppHandle) {
         }
         Err(e) => toast(app, error_toast("Recording failed", e.to_string())),
     }
+    resume_replay(app);
 }
 
 // ---------------------------------------------------------------- shortcuts

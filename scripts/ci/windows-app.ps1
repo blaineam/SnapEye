@@ -320,14 +320,22 @@ if ($up) {
     }
     Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Start recording" is accepted' 'the record press failed'
     Start-Sleep -Seconds 3
-    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
+    try { $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json }
+    catch {
+        # The app stopped answering: say whether it is still running and what it last wrote.
+        Write-Host ("app process: " + $(if ($p.HasExited) { "exited with code $($p.ExitCode)" } else { 'still running' }))
+        Write-Host '--- app.log'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 40 | Write-Host
+        Write-Host '--- application errors'; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message.Substring(0, [Math]::Min(500, $_.Message.Length)) } | Write-Host
+        throw
+    }
     Check ($st.live -and $st.status -like 'Recording*') "the page shows it is recording ($($st.status))" "the page did not show recording: $($st | ConvertTo-Json -Compress)"
     Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Stop recording" is accepted' 'the stop press failed'
     $mp4 = $null
     for ($i = 0; $i -lt 80 -and -not $mp4; $i++) { Start-Sleep -Milliseconds 250; $mp4 = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
     Check ($null -ne $mp4) 'and the recording is saved' 'no recording was saved'
     # ---- the replay buffer (kept 6 seconds), saved from the phone and from its shortcut
-    Start-Sleep -Seconds 3
+    # (it rested during the recording and starts filling again when the recording is saved)
+    Start-Sleep -Seconds 9
     function Wait-NewMp4($known) { for ($i = 0; $i -lt 160; $i++) { Start-Sleep -Milliseconds 250; $f = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $known -notcontains $_.Name -and $_.Length -gt 1000 } | Select-Object -First 1; if ($f) { Start-Sleep -Seconds 1; return $f } }; return $null }
     $known = @(Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | ForEach-Object Name)
     $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
