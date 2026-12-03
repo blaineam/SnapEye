@@ -41,6 +41,29 @@ impl MicCleaner {
         self.latency
     }
 
+    /// Clean a stretch of a continuous stream in place (interleaved stereo at 48 kHz), for hosts
+    /// whose audio keeps its own clock (a pipeline) rather than a [`crate::audio::Timeline`]. The
+    /// sound comes out [`MicCleaner::latency_frames`] late.
+    pub fn clean_stream(&mut self, interleaved: &mut [f32]) {
+        self.mono.clear();
+        self.mono.extend(
+            interleaved
+                .as_chunks::<CHANNELS>()
+                .0
+                .iter()
+                .map(|f| f.iter().sum::<f32>() / CHANNELS as f32),
+        );
+        self.cleanup.process(&mut self.mono);
+        for (f, m) in interleaved
+            .as_chunks_mut::<CHANNELS>()
+            .0
+            .iter_mut()
+            .zip(&self.mono)
+        {
+            f.fill(*m);
+        }
+    }
+
     /// Clean one packet of interleaved stereo in place. `pos` is where the packet starts on the
     /// recording timeline (frames); the return value is where the cleaned packet starts. It is
     /// earlier by the latency, so the cleaned sound lines up with the other sources. The first

@@ -8,6 +8,7 @@ use super::{
     session::Session,
     which,
 };
+use crate::micfeed::MicFeed;
 use crate::mp4info::{self, TrackKind};
 use snapeye_core::{
     camera::{CameraChoice, CameraInfo},
@@ -152,6 +153,7 @@ pub struct LinuxRecording {
     log: PathBuf,
     cam_temp: Option<PathBuf>,
     cam_path: Option<PathBuf>,
+    mic_feed: Option<MicFeed>,
     encoder: String,
     audio_tracks: Vec<String>,
     warnings: Vec<String>,
@@ -170,6 +172,11 @@ fn move_file(from: &Path, to: &Path) -> Result<()> {
 
 impl Recording for LinuxRecording {
     fn stop(mut self: Box<Self>) -> Result<RecordingSummary> {
+        // The cleaned microphone stops first and closes the recorder's input, so it reads a clean
+        // end of stream instead of waiting on standard input.
+        if let Some(feed) = self.mic_feed.take() {
+            feed.stop();
+        }
         let pid = self.child.id() as i32;
         // SAFETY: signalling our own child process.
         unsafe {
@@ -381,6 +388,7 @@ pub fn start(
     // Audio.
     let mut audio = Vec::new();
     let mut labels = Vec::new();
+    let mut clean_mic = false;
     let mut audio_encoder: Option<AudioEncoder> = None;
     if o.system_audio || o.microphone {
         let problem = if !gst_has("pulsesrc") {
@@ -413,11 +421,18 @@ pub fn start(
                         .map_or("@DEFAULT_MONITOR@".to_string(), |(sink, _)| {
                             format!("{sink}.monitor")
                         });
-                    audio.push(AudioSource { device: Some(dev) });
+                    audio.push(AudioSource {
+                        device: Some(dev),
+                        piped: false,
+                    });
                     labels.push("system");
                 }
                 if o.microphone {
-                    audio.push(AudioSource { device: None });
+                    clean_mic = o.clean_microphone;
+                    audio.push(AudioSource {
+                        device: None,
+                        piped: o.clean_microphone,
+                    });
                     labels.push("microphone");
                 }
             }
@@ -503,11 +518,36 @@ pub fn start(
     let mut child = Command::new("gst-launch-1.0")
         .arg("-e")
         .args(description.split_whitespace())
-        .stdin(Stdio::null())
+        .stdin(if clean_mic {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::null())
         .stderr(log_file)
         .spawn()
         .map_err(|e| Error::Backend(format!("could not start gst-launch-1.0: {e}")))?;
+    // The cleaned microphone: a capture process, the clean-up thread, and the recorder's input.
+    let mic_feed = match (clean_mic, child.stdin.take()) {
+        (true, Some(sink)) => {
+            let src = plan.audio.iter().find(|a| a.piped);
+            let mut capture = Command::new("gst-launch-1.0");
+            if let Some(src) = src {
+                capture.args(pipeline::capture_description(src).split_whitespace());
+            }
+            match MicFeed::start(capture, sink) {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(Error::Backend(format!(
+                        "could not start the microphone clean-up: {e}"
+                    )));
+                }
+            }
+        }
+        _ => None,
+    };
 
     // A bad pipeline fails within a moment; report why instead of recording nothing.
     std::thread::sleep(Duration::from_millis(700));
@@ -540,6 +580,7 @@ pub fn start(
         log,
         cam_temp,
         cam_path,
+        mic_feed,
         encoder: video_encoder.label.to_string(),
         audio_tracks,
         warnings,

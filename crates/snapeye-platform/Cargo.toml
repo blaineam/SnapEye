@@ -16,6 +16,9 @@ snapeye-core = { path = "../snapeye-core" }
 #   macos:   screencapturekit (later)
 png = "0.18"
 
+[target.'cfg(unix)'.dev-dependencies]
+studio-clean-metrics = { path = "../studio-clean-metrics" }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["randr"] }
 zbus = "5"

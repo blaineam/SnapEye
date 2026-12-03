@@ -29,6 +29,15 @@ def mean_volume(path, index):
     return float(m.group(1))
 
 
+def hiss(path, index):
+    """Mean volume of everything above 4 kHz: the hiss under a low tone."""
+    err = subprocess.run(
+        ["ffmpeg", "-nostats", "-i", path, "-map", f"0:a:{index}", "-af",
+         "highpass=f=4000,volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = re.search(r"mean_volume: (-?[\d.]+|-inf) dB", err)
+    return -999.0 if not m or m.group(1) == "-inf" else float(m.group(1))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("file")
@@ -38,6 +47,8 @@ def main():
     p.add_argument("--loud", default="")
     p.add_argument("--quiet", default="")
     p.add_argument("--sync", type=float)
+    p.add_argument("--hiss-below-file", help="a recording of the same sound without the clean-up")
+    p.add_argument("--hiss-by", type=float, default=6.0, help="how many dB quieter above 4 kHz")
     p.add_argument("--size")
     a = p.parse_args()
 
@@ -73,6 +84,11 @@ def main():
         print(f"audio {i}: mean volume {vol} dB")
         if vol > -60:
             bad.append(f"audio {i} has sound ({vol} dB), wanted silence")
+    if a.hiss_below_file:
+        ours, theirs = hiss(a.file, 0), hiss(a.hiss_below_file, 0)
+        print(f"hiss above 4 kHz: {ours} dB cleaned, {theirs} dB plain")
+        if ours > theirs - a.hiss_by:
+            bad.append(f"hiss only {theirs - ours:.1f} dB lower, wanted {a.hiss_by}")
     if a.sync is not None and video and audio:
         v, au = video[0], audio[0]
         start = abs(float(v.get("start_time", 0)) - float(au.get("start_time", 0)))

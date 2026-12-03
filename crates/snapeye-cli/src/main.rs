@@ -100,6 +100,9 @@ struct RecordArgs {
     /// default it goes next to the recording, ending in -webcam.mp4.
     #[arg(long, num_args = 0..=1, default_missing_value = "")]
     webcam_file: Option<String>,
+    /// Clean up the microphone while recording (hum, hiss, a gentle gate and a leveller).
+    #[arg(long)]
+    clean_mic: bool,
     /// Shift the sound against the picture, in milliseconds (positive = later).
     #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
     audio_offset_ms: i32,
@@ -667,6 +670,7 @@ fn record(a: RecordArgs) -> Res {
         audio_optional: a.audio.is_none(),
         separate_tracks: a.separate_tracks,
         audio_offset_ms: a.audio_offset_ms,
+        clean_microphone: a.clean_mic,
         webcam: a
             .webcam
             .as_deref()

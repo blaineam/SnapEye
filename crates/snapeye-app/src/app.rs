@@ -1151,8 +1151,8 @@ fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::V
         "replay": state.replay.try_lock().map(|g| g.is_some()).unwrap_or(true),
         "vr": { "ready": state.vr_ready.lock().unwrap().is_some(), "headset": state.vr_ready.lock().unwrap().clone() },
         "login": install::login_start_enabled(),
-        // the recorder's own microphone clean-up exists on Windows only so far
-        "micClean": cfg!(windows),
+        // the recorder's own microphone clean-up exists on Windows and Linux (the Mac app is Swift)
+        "micClean": cfg!(any(windows, target_os = "linux")),
         "installed": std::env::current_exe().map(|p| p.starts_with(install::install_dir())).unwrap_or(false),
         "dataDir": snapeye_output::settings_path().ok().and_then(|p| p.parent().map(|d| d.display().to_string())),
         "_": app.package_info().version.to_string(),

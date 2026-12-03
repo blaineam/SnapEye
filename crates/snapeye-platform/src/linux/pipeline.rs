@@ -146,6 +146,9 @@ pub enum VideoSource {
 pub struct AudioSource {
     /// PulseAudio source name; `None` is the default input.
     pub device: Option<String>,
+    /// The sound arrives as raw 48 kHz stereo `f32` on standard input (a clean-up runs in
+    /// between), stamped when it arrives, instead of being captured by this pipeline.
+    pub piped: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -238,7 +241,23 @@ fn camera_source(c: &CameraSource) -> String {
     }
 }
 
+/// The raw sound format the capture process and the recorder's standard input agree on.
+const PIPED_CAPS: &str = "audio/x-raw,format=F32LE,rate=48000,channels=2,layout=interleaved";
+
+/// The separate capture process that feeds a piped microphone: raw sound on standard output.
+pub fn capture_description(src: &AudioSource) -> String {
+    let dev = src
+        .device
+        .as_ref()
+        .map(|d| format!(" device={}", q(d)))
+        .unwrap_or_default();
+    format!("-q pulsesrc{dev} do-timestamp=true buffer-time=200000 latency-time=20000 ! audioconvert ! audioresample ! {PIPED_CAPS} ! fdsink fd=1")
+}
+
 fn pulse(src: &AudioSource) -> String {
+    if src.piped {
+        return format!("fdsrc fd=0 do-timestamp=true ! {PIPED_CAPS} ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2");
+    }
     let dev = src
         .device
         .as_ref()
@@ -431,13 +450,48 @@ mod tests {
     }
 
     #[test]
+    fn a_cleaned_microphone_is_read_from_standard_input() {
+        let mut p = plan();
+        let mic = AudioSource {
+            device: Some("mic".into()),
+            piped: true,
+        };
+        p.audio = vec![
+            AudioSource {
+                device: Some("sink.monitor".into()),
+                piped: false,
+            },
+            mic.clone(),
+        ];
+        p.audio_encoder = Some(AudioEncoder {
+            element: "avenc_aac",
+            label: "AAC",
+        });
+        let s = build(&p);
+        assert_eq!(s.matches("fdsrc fd=0 do-timestamp=true").count(), 1);
+        assert_eq!(
+            s.matches("pulsesrc").count(),
+            1,
+            "only the system sound is captured here"
+        );
+        assert!(s.contains("layout=interleaved"));
+        let cap = capture_description(&mic);
+        assert!(cap.starts_with("-q pulsesrc device=\"mic\""));
+        assert!(cap.ends_with("fdsink fd=1"));
+    }
+
+    #[test]
     fn two_audio_sources_mix_or_stay_apart() {
         let mut p = plan();
         p.audio = vec![
             AudioSource {
                 device: Some("sink.monitor".into()),
+                piped: false,
             },
-            AudioSource { device: None },
+            AudioSource {
+                device: None,
+                piped: false,
+            },
         ];
         p.audio_encoder = Some(AudioEncoder {
             element: "avenc_aac",
