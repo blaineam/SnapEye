@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio IP cameras (`studio-io`, not released): discovery (ONVIF WS-Discovery, SSDP, mDNS), add by address with a connection test, RTSP receive of H.264, H.265 and MJPEG with reconnect and a health indicator, logins in the operating system's credential store, and trust-on-first-use for self-signed camera certificates. Tested against pretend cameras; no real camera has been tried.
 - Native macOS app (Swift, SwiftUI and AppKit, `apple/macOS`, not released): menu bar app that mimics and extends
   Apple's Screenshot app. Screen, area and window stills with ScreenCaptureKit, Apple-style names, Desktop, folder
   or clipboard, preview thumbnail, countdown; screen recording up to 60 fps with hardware HEVC/H.264, system audio
