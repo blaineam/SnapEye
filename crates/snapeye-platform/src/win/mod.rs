@@ -5,6 +5,7 @@ mod apps;
 mod audio;
 mod camera;
 mod capture;
+pub mod crash_trace;
 pub mod hotkeys;
 pub mod interrupt;
 mod monitors;

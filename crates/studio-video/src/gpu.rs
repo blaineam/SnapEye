@@ -56,6 +56,7 @@ impl Gpu {
     }
 
     async fn new_async(prefer: Prefer) -> Result<Arc<Gpu>, GpuError> {
+        install_crash_trace_if_asked();
         let prefer = effective_prefer(prefer);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let mut adapter = None;
@@ -123,6 +124,16 @@ pub fn gpu_for_tests() -> Option<Arc<Gpu>> {
 /// far less than any of them.
 pub fn device_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits::default().or_worse_values_from(adapter)
+}
+
+/// On Windows, with `STUDIO_CRASH_TRACE=1` (or `CI` set), print where an access violation
+/// happened and the stack before the process dies. Called when the first device is made, and
+/// harmless elsewhere.
+pub fn install_crash_trace_if_asked() {
+    #[cfg(windows)]
+    if std::env::var_os("STUDIO_CRASH_TRACE").is_some() || std::env::var_os("CI").is_some() {
+        snapeye_platform::crash_trace::install();
+    }
 }
 
 /// What to ask for, after the machine's policy. `STUDIO_GPU=software` always asks for the

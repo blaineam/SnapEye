@@ -351,7 +351,14 @@ impl SinkFactory for GstSinks {
         // encoder that is briefly behind. The queue is bounded: a long way behind makes the
         // engine wait rather than fill memory with pictures.
         let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(24);
+        // Test hook: pretend the pipeline takes this long to start reading.
+        let startup = std::env::var("STUDIO_TEST_GST_START_DELAY_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok());
         let writer = std::thread::spawn(move || -> Result<(), String> {
+            if let Some(ms) = startup {
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
             for b in rx {
                 stdin.write_all(&b).map_err(|e| e.to_string())?;
             }

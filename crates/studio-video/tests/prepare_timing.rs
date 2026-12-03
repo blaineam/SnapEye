@@ -131,6 +131,17 @@ fn press_to_origin_with_three_sources_and_warmed_writers_is_quick() {
     // The press: take the sinks (cached now), open the files on a thread, wait, take the origin.
     let press = Instant::now();
     let sinks2 = default_sinks(true).expect("cached");
+    // The runner's own speed (software rendering on hosted runners): the wait for the files is
+    // judged in ticks of its own, because the loop below ticks while it waits.
+    let mut ticks = Vec::new();
+    for n in 3..8u64 {
+        let t = Instant::now();
+        eng.tick(Fps::F30.time_of(n)).unwrap();
+        ticks.push(t.elapsed());
+    }
+    ticks.sort();
+    let base = ticks[ticks.len() / 2];
+    let press = Instant::now();
     eng.begin_prepare(dir.path(), sinks2, None).unwrap();
     let mut now = 200_000u64;
     while !eng.prepare_ready() {

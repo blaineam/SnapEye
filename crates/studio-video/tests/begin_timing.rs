@@ -43,6 +43,16 @@ fn beginning_a_recording_and_its_first_ticks_do_not_wait_for_the_writers_to_star
     for n in 0..3 {
         eng.tick(Fps::F30.time_of(n)).unwrap();
     }
+    // The runner's own speed: hosted runners render in software, a tick can take hundreds of
+    // milliseconds there. Everything below is judged against it.
+    let mut ticks = Vec::new();
+    for n in 3..8u64 {
+        let t = Instant::now();
+        eng.tick(Fps::F30.time_of(n)).unwrap();
+        ticks.push(t.elapsed());
+    }
+    ticks.sort();
+    let base = ticks[ticks.len() / 2];
     let t = Instant::now();
     let prepared = eng
         .prepare_recording(

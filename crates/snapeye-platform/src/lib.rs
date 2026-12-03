@@ -16,6 +16,8 @@ pub mod openvr_abi;
 mod pngdec;
 #[cfg(windows)]
 mod win;
+#[cfg(windows)]
+pub use win::crash_trace;
 /// Media glue for Studio's video engine (MP4 writer and reader, cameras, output windows).
 #[cfg(windows)]
 pub use win::studio_media as studio_win;
