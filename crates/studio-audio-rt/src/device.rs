@@ -44,7 +44,7 @@ pub fn default_rate() -> Result<u32, DeviceError> {
     let out = host
         .default_output_device()
         .ok_or(DeviceError::NoDevice("output"))?;
-    Ok(out.default_output_config().map_err(audio)?.sample_rate())
+    Ok(out.default_output_config().map_err(audio)?.sample_rate().0)
 }
 
 /// Start the default input and output devices running `engine`. `make_engine` is given the sample
@@ -58,7 +58,7 @@ pub fn start(
         .default_output_device()
         .ok_or(DeviceError::NoDevice("output"))?;
     let out_cfg = out_dev.default_output_config().map_err(audio)?;
-    let rate = out_cfg.sample_rate();
+    let rate = out_cfg.sample_rate().0;
     let engine = Arc::new(Mutex::new(make_engine(rate)));
 
     // Input, if there is a device and channels to take from it.
@@ -126,10 +126,10 @@ pub fn start(
             }
         }
     };
-    let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
+    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
     let output = match format {
         SampleFormat::F32 => out_dev.build_output_stream(
-            config,
+            &config,
             move |d: &mut [f32], _: &cpal::OutputCallbackInfo| mix(d),
             err,
             None,
@@ -137,7 +137,7 @@ pub fn start(
         SampleFormat::I16 => {
             let mut scratch: Vec<f32> = vec![];
             out_dev.build_output_stream(
-                config,
+                &config,
                 move |d: &mut [i16], _: &cpal::OutputCallbackInfo| {
                     scratch.resize(d.len(), 0.0);
                     mix(&mut scratch);
@@ -175,16 +175,16 @@ fn build_input(
     queue: Arc<Mutex<VecDeque<f32>>>,
     _rate: u32,
 ) -> Result<Stream, DeviceError> {
-    let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
+    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
     match format {
         SampleFormat::F32 => dev.build_input_stream(
-            config,
+            &config,
             move |d: &[f32], _: &cpal::InputCallbackInfo| queue.lock().unwrap().extend(d),
             err,
             None,
         ),
         SampleFormat::I16 => dev.build_input_stream(
-            config,
+            &config,
             move |d: &[i16], _: &cpal::InputCallbackInfo| {
                 queue
                     .lock()
