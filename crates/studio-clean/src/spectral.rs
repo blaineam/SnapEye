@@ -155,6 +155,9 @@ pub struct Spectral {
     g_nr: Vec<f32>,
     mix_nr: f32,
     nr_rise: f32,
+    /// Hops of the start-up average taken so far (see `track_noise`).
+    warm: u32,
+    warm_hops: u32,
     nr_db: f32,
     // room
     hist: Vec<f32>,
@@ -249,6 +252,8 @@ impl Spectral {
             g_nr: vec![1.0; nb],
             mix_nr: 0.0,
             nr_rise: 10f32.powf(5.0 * hop as f32 / rate / 10.0),
+            warm: 0,
+            warm_hops: (0.3 * rate / hop as f32) as u32,
             nr_db: 0.0,
             hist: vec![0.0; (d + 1) * nb],
             hist_pos: 0,
@@ -472,6 +477,21 @@ impl Spectral {
                 } else {
                     0.95 * self.noise[k] + 0.05 * self.psm[k]
                 };
+            }
+            return;
+        }
+        // Start-up: the minimum follower drops far below the real floor on its first dips and then
+        // needs seconds to climb back, so the first seconds are cleaned too little. Take the
+        // average of the first 300 ms instead and start the follower where it settles (a quarter
+        // of the mean power for noise), so it is at its working point from the first moment.
+        if self.warm < self.warm_hops {
+            self.warm += 1;
+            let w = self.warm as f32;
+            for k in 0..nb {
+                self.noise[k] += (self.psm[k] - self.noise[k]) / w;
+                if self.warm == self.warm_hops {
+                    self.noise[k] *= 0.25;
+                }
             }
             return;
         }

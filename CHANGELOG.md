@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Release pipeline: the draft release and candidate assembly are scripts with tests against a fake `gh` (publishing is impossible from them); App Store Connect steps are pinned to the SnapEye Studio record and add builds to the internal TestFlight groups; every store job now also checks that the run is live.
 
 ### Changed
+- Noise clean-up starts at its working point: the noise estimate begins from the average of the first 300 ms (at the level the follower settles to) instead of diving far below the real floor and taking seconds to climb back. Hiss above 4 kHz is cut 10 dB or more from the first second (was about 5 dB over a 10 s recording); the Linux recording job now uses speech-like bursts (a steady tone is rightly taken for noise) and asks for 10 dB.
 - Licence is now AGPL-3.0-or-later (was GPL-3.0-or-later), matching the owner's other open-source
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 - Browser camera page is now the phone side of Studio pairing: paste or scan the code (vendored jsQR, Apache-2.0), H.264 preferred, answer as text and QR (vendored qrcode-generator, MIT), Disconnect and reconnect with a new code.

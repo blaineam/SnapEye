@@ -78,3 +78,49 @@ fn clean_speech_in_a_quiet_room_is_left_alone() {
     println!("clean speech through the clean-up: {snr:.1} dB against itself");
     assert!(snr > 12.0, "{snr}");
 }
+
+/// The recorder hears the room from the very first second: the hiss is already cleaned within
+/// the first stretch, not only after the noise estimate has settled (the check the Linux
+/// recording job makes with real GStreamer: speech-like bursts over white hiss, whole recording).
+#[test]
+fn hiss_is_cleaned_from_the_first_second_not_only_once_settled() {
+    use studio_clean_metrics::band_energy_db;
+    let n = RATE as usize * 10;
+    let hiss = white_noise(n, -35.0, 1);
+    let burst = |i: usize| {
+        let t = i as f32 / RATE as f32;
+        if (t % 0.6) < 0.3 {
+            0.1 * (std::f32::consts::TAU * 300.0 * t).sin()
+                * (1.0 + 0.5 * (std::f32::consts::TAU * 5.0 * t).sin())
+        } else {
+            0.0
+        }
+    };
+    let mic: Vec<f32> = (0..n).map(|i| burst(i) + hiss[i]).collect();
+    let mut stereo = interleave(&mic);
+    let mut c = MicCleaner::new();
+    for p in stereo.chunks_mut(960) {
+        c.clean_stream(p);
+    }
+    let out: Vec<f32> = stereo
+        .as_chunks::<CHANNELS>()
+        .0
+        .iter()
+        .map(|f| f[0])
+        .collect();
+    let r = RATE as f32;
+    for (name, from, to) in [
+        ("first second", 0, RATE as usize),
+        ("whole recording", 0, n),
+    ] {
+        let before = band_energy_db(&mic[from..to], r, 4_000.0, 12_000.0);
+        let after = band_energy_db(&out[from..to], r, 4_000.0, 12_000.0);
+        println!("{name}: hiss above 4 kHz {before:.1} -> {after:.1} dB");
+        let need = if from == 0 && to == n { 10.0 } else { 6.0 };
+        assert!(
+            before - after >= need,
+            "{name}: only {} dB quieter",
+            before - after
+        );
+    }
+}
