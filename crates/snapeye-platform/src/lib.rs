@@ -123,6 +123,36 @@ pub fn on_interrupt(handler: Box<dyn Fn() + Send + Sync>) {
     }
 }
 
+/// What a recorded video holds (size, frame rate, length, keyframes, audio tracks).
+pub fn inspect_video(path: &std::path::Path) -> Result<snapeye_core::trim::VideoInfo> {
+    #[cfg(windows)]
+    {
+        win::trim::inspect(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err(Error::Unsupported("video trimming is not implemented on this platform yet"))
+    }
+}
+
+/// Write the part of `src` that `plan` selects to `dst`. Copies without re-encoding when the plan says so.
+pub fn trim_video(
+    src: &std::path::Path,
+    dst: &std::path::Path,
+    plan: &snapeye_core::trim::TrimPlan,
+) -> Result<()> {
+    #[cfg(windows)]
+    {
+        win::trim::trim(src, dst, plan)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (src, dst, plan);
+        Err(Error::Unsupported("video trimming is not implemented on this platform yet"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

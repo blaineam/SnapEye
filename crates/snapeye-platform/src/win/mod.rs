@@ -9,6 +9,7 @@ pub mod interrupt;
 mod monitors;
 mod overlay;
 mod record;
+pub mod trim;
 mod windows_list;
 
 use snapeye_core::{
