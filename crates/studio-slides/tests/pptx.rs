@@ -1309,3 +1309,147 @@ fn combo_radar_bubble_stock_and_surface_charts_import() {
     assert_eq!(dots.len(), 2);
     assert!(dots[1].rect.h > dots[0].rect.h * 2.0, "sizes are kept");
 }
+
+#[test]
+fn smartart_pyramid_funnel_target_venn_timeline_are_drawn() {
+    let base = "urn:microsoft.com/office/officeart/2005/8/layout/";
+    let three: &[(&str, &str, &str)] = &[
+        ("a", "doc", "Top"),
+        ("b", "doc", "Middle"),
+        ("c", "doc", "Base"),
+    ];
+    let by_text = |d: &Deck, t: &str| {
+        shapes(d)
+            .into_iter()
+            .find(|s| s.text.as_ref().is_some_and(|x| x.paragraphs[0].text() == t))
+            .unwrap()
+            .clone()
+    };
+    // pyramid: bands stacked top to bottom, each wider than the one above, the first a point
+    let d = smartart_deck(&format!("{base}pyramid1"), three);
+    let (a, b, c) = (
+        by_text(&d, "Top"),
+        by_text(&d, "Middle"),
+        by_text(&d, "Base"),
+    );
+    assert!(a.rect.y < b.rect.y && b.rect.y < c.rect.y);
+    assert!(a.rect.w < b.rect.w && b.rect.w < c.rect.w, "wider downward");
+    assert!(
+        matches!(a.kind, ShapeKind::Quad(q) if (q[0] - q[2]).abs() < 1e-4),
+        "the top band has no top edge: a point"
+    );
+    // funnel: the other way round
+    let d = smartart_deck(&format!("{base}funnel1"), three);
+    assert!(by_text(&d, "Top").rect.w > by_text(&d, "Base").rect.w);
+    // target: concentric rings, largest first, all centred together
+    let d = smartart_deck(&format!("{base}target3"), three);
+    let rings: Vec<&Shape> = shapes(&d)
+        .into_iter()
+        .filter(|s| s.kind == ShapeKind::Ellipse)
+        .collect();
+    assert_eq!(rings.len(), 3);
+    assert!(rings[0].rect.w > rings[1].rect.w && rings[1].rect.w > rings[2].rect.w);
+    let mid = |s: &Shape| s.rect.x + s.rect.w / 2.0;
+    assert!((mid(rings[0]) - mid(rings[2])).abs() < 1e-4);
+    // venn: circles that overlap each other
+    let d = smartart_deck(&format!("{base}venn1"), three);
+    let c: Vec<&Shape> = shapes(&d)
+        .into_iter()
+        .filter(|s| s.kind == ShapeKind::Ellipse)
+        .collect();
+    assert_eq!(c.len(), 3);
+    let overlap = |p: &Shape, q: &Shape| {
+        p.rect.x < q.rect.x + q.rect.w
+            && q.rect.x < p.rect.x + p.rect.w
+            && p.rect.y < q.rect.y + q.rect.h
+            && q.rect.y < p.rect.y + p.rect.h
+    };
+    assert!(overlap(c[0], c[1]) && overlap(c[1], c[2]));
+    // timeline: a line, a marker per event, labels alternating above and below
+    let d = smartart_deck(&format!("{base}timeline1"), three);
+    let (t1, t2) = (by_text(&d, "Top"), by_text(&d, "Middle"));
+    assert!(t1.rect.y < t2.rect.y, "first above the line, second below");
+    assert_eq!(
+        shapes(&d)
+            .iter()
+            .filter(|s| s.kind == ShapeKind::Ellipse)
+            .count(),
+        3
+    );
+    for f in ["pyramid1", "funnel1", "target3", "venn1", "timeline1"] {
+        let d = smartart_deck(&format!("{base}{f}"), three);
+        assert!(
+            d.warnings.is_empty() && d.report.iter().any(|r| r.detail.contains("SmartArt")),
+            "{f}"
+        );
+    }
+}
+
+#[test]
+fn smartart_picture_lists_use_the_pictures_the_nodes_carry() {
+    let mut img = image::RgbaImage::new(8, 8);
+    for p in img.pixels_mut() {
+        *p = image::Rgba([10, 200, 10, 255]);
+    }
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let data = r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dgm:ptLst><dgm:pt modelId="doc" type="doc"/>
+      <dgm:pt modelId="a"><dgm:spPr><a:blipFill><a:blip r:embed="rId1"/></a:blipFill></dgm:spPr><dgm:t><a:bodyPr/><a:p><a:r><a:t>Choir</a:t></a:r></a:p></dgm:t></dgm:pt>
+      <dgm:pt modelId="b"><dgm:t><a:bodyPr/><a:p><a:r><a:t>Band</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst>
+      <dgm:cxnLst><dgm:cxn modelId="c0" srcId="doc" destId="a" srcOrd="0"/><dgm:cxn modelId="c1" srcId="doc" destId="b" srcOrd="1"/></dgm:cxnLst></dgm:dataModel>"#;
+    let data_rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/choir.png"/></Relationships>"#;
+    let layout = r#"<dgm:layoutDef xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" uniqueId="urn:microsoft.com/office/officeart/2008/layout/PictureAccentList"/>"#;
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/diagram",
+        "",
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData" Target="../diagrams/data1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramLayout" Target="../diagrams/layout1.xml"/></Relationships>"#;
+    let mut parts: Vec<(&str, Vec<u8>)> = vec![
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        ("ppt/_rels/presentation.xml.rels", rels_for_slide()),
+        ("ppt/slides/slide1.xml", slide.into_bytes()),
+        ("ppt/slides/_rels/slide1.xml.rels", rels.as_bytes().to_vec()),
+        ("ppt/diagrams/data1.xml", data.as_bytes().to_vec()),
+        (
+            "ppt/diagrams/_rels/data1.xml.rels",
+            data_rels.as_bytes().to_vec(),
+        ),
+        ("ppt/diagrams/layout1.xml", layout.as_bytes().to_vec()),
+    ];
+    parts.push(("ppt/media/choir.png", png));
+    let d = pptx::import(std::io::Cursor::new(zip_of(&parts)), "t").unwrap();
+    let pics: Vec<&Picture> = d.slides[0]
+        .elements
+        .iter()
+        .filter_map(|e| {
+            if let Element::Picture(p) = e {
+                Some(p)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        pics.len(),
+        1,
+        "only the node with a picture has one: {:?}",
+        d.warnings
+    );
+    assert_eq!(pics[0].image.name, "choir.png");
+    let caps: Vec<String> = shapes(&d)
+        .iter()
+        .filter_map(|s| s.text.as_ref().map(|t| t.paragraphs[0].text()))
+        .collect();
+    assert_eq!(caps, ["Choir", "Band"], "both have a caption");
+    let (f, _) = render_slide(&d.slides[0], 640, 480);
+    assert!(
+        (0..480u32).any(|y| (0..640u32).any(|x| f.px(x, y) == [10, 200, 10, 255])),
+        "the picture is drawn"
+    );
+}
+
+fn rels_for_slide() -> Vec<u8> {
+    rels("slides/slide1.xml").into_bytes()
+}

@@ -14,6 +14,15 @@ pub enum Family {
     Cycle,
     Hierarchy,
     Matrix,
+    Pyramid,
+    Funnel,
+    /// Concentric rings.
+    Target,
+    /// Overlapping circles (Venn and the relationship layouts that overlap).
+    Venn,
+    Timeline,
+    /// A list whose items are a picture over a caption.
+    PictureList,
 }
 
 /// The family a layout definition id belongs to (`urn:microsoft.com/office/officeart/2005/8/layout/cycle2`).
@@ -24,7 +33,19 @@ pub fn family_of(layout_id: &str) -> Option<Family> {
         .unwrap_or(layout_id)
         .to_lowercase();
     let has = |k: &str| name.contains(k);
-    Some(if has("cycle") || has("radial") || has("gear") {
+    Some(if has("pyramid") {
+        Family::Pyramid
+    } else if has("funnel") {
+        Family::Funnel
+    } else if has("target") || has("bullseye") {
+        Family::Target
+    } else if has("venn") {
+        Family::Venn
+    } else if has("timeline") {
+        Family::Timeline
+    } else if has("picture") || has("pict") || name.starts_with("plist") {
+        Family::PictureList
+    } else if has("cycle") || has("radial") || has("gear") {
         Family::Cycle
     } else if has("hierarchy") || has("orgchart") || has("tree") {
         Family::Hierarchy
@@ -46,6 +67,10 @@ pub fn family_of(layout_id: &str) -> Option<Family> {
 pub struct DiagramNode {
     pub text: String,
     pub children: Vec<DiagramNode>,
+    /// The relationship id of a picture this node carries (`a:blip r:embed` in its shape properties).
+    pub image_rid: Option<String>,
+    /// The picture itself, once the host has read it from the package.
+    pub image: Option<ImageData>,
 }
 
 fn text_of(pt: Node) -> String {
@@ -64,6 +89,7 @@ fn text_of(pt: Node) -> String {
 pub fn parse_data(xml: &str) -> Option<Vec<DiagramNode>> {
     let doc = Document::parse(xml).ok()?;
     let mut texts: HashMap<String, String> = HashMap::new();
+    let mut pics: HashMap<String, String> = HashMap::new();
     let mut doc_id = String::new();
     for pt in doc
         .descendants()
@@ -73,6 +99,13 @@ pub fn parse_data(xml: &str) -> Option<Vec<DiagramNode>> {
         match pt.attribute("type").unwrap_or("node") {
             "doc" => doc_id = id,
             "node" => {
+                if let Some(rid) = pt
+                    .descendants()
+                    .find(|n| n.is_element() && n.tag_name().name() == "blip")
+                    .and_then(|b| b.attributes().find(|a| a.name() == "embed"))
+                {
+                    pics.insert(id.clone(), rid.value().to_owned());
+                }
                 texts.insert(id, text_of(pt));
             }
             _ => {}
@@ -103,6 +136,7 @@ pub fn parse_data(xml: &str) -> Option<Vec<DiagramNode>> {
     fn build(
         id: &str,
         texts: &HashMap<String, String>,
+        pics: &HashMap<String, String>,
         kids: &HashMap<String, Vec<(u32, String)>>,
         depth: usize,
     ) -> DiagramNode {
@@ -114,16 +148,18 @@ pub fn parse_data(xml: &str) -> Option<Vec<DiagramNode>> {
                 Vec::new()
             } else {
                 ch.iter()
-                    .map(|(_, c)| build(c, texts, kids, depth + 1))
+                    .map(|(_, c)| build(c, texts, pics, kids, depth + 1))
                     .collect()
             },
+            image_rid: pics.get(id).cloned(),
+            image: None,
         }
     }
     let mut top: Vec<(u32, String)> = kids.get(&doc_id).cloned().unwrap_or_default();
     top.sort();
     let nodes: Vec<DiagramNode> = top
         .iter()
-        .map(|(_, c)| build(c, &texts, &kids, 0))
+        .map(|(_, c)| build(c, &texts, &pics, &kids, 0))
         .collect();
     (!nodes.is_empty()).then_some(nodes)
 }
@@ -310,6 +346,200 @@ pub fn draw(
                     ShapeKind::Rect,
                     text_size,
                 ));
+            }
+        }
+        Family::Pyramid | Family::Funnel => {
+            // stacked bands: a pyramid widens downward from a point, a funnel narrows downward
+            let pyramid = family == Family::Pyramid;
+            let cx = frame.x + frame.w / 2.0;
+            let band_h = frame.h / n as f32;
+            for (i, nd) in nodes.iter().enumerate() {
+                let (y0, y1) = (
+                    frame.y + band_h * i as f32,
+                    frame.y + band_h * (i + 1) as f32,
+                );
+                let width_at = |y: f32| {
+                    let t = (y - frame.y) / frame.h;
+                    if pyramid {
+                        frame.w * t
+                    } else {
+                        frame.w * (1.0 - t * 0.7)
+                    }
+                };
+                let (wt, wb) = (width_at(y0), width_at(y1));
+                let wmax = wt.max(wb).max(1e-4);
+                let rect = Rect::new(cx - wmax / 2.0, y0 + 0.003, wmax, band_h - 0.006);
+                let f = |w: f32| (wmax - w) / 2.0 / wmax;
+                let q = [f(wt), 0.0, 1.0 - f(wt), 0.0, 1.0 - f(wb), 1.0, f(wb), 1.0];
+                let mut e = boxed(rect, &nd.text, col(i), ShapeKind::Quad(q), text_size);
+                if let Element::Shape(s) = &mut e {
+                    // keep the words inside the narrower end
+                    let wm = wt.min(wb).max(wmax * 0.5);
+                    let tr = Rect::new(cx - wm / 2.0, rect.y + rect.h * 0.3, wm, rect.h * 0.65);
+                    if let Some(t) = &mut s.text {
+                        t.rect = tr;
+                    }
+                }
+                out.push(e);
+            }
+        }
+        Family::Target => {
+            let (cx, cy) = (frame.x + frame.w / 2.0, frame.y + frame.h / 2.0);
+            let ry = frame.h / 2.0;
+            let rx = ry / aspect;
+            for (i, nd) in nodes.iter().enumerate() {
+                let f = (n - i) as f32 / n as f32;
+                let rect = Rect::new(cx - rx * f, cy - ry * f, rx * f * 2.0, ry * f * 2.0);
+                let mut e = boxed(rect, "", col(i), ShapeKind::Ellipse, text_size);
+                if let Element::Shape(s) = &mut e {
+                    let band = ry / n as f32;
+                    let ty = if i + 1 == n {
+                        cy - band * 0.4
+                    } else {
+                        cy - ry * f + band * 0.1
+                    };
+                    let mut tb = TextBox::new(
+                        Rect::new(cx - rx * f * 0.5, ty, rx * f, band * 0.8),
+                        vec![Paragraph {
+                            runs: vec![{
+                                let mut r = Run::new(nd.text.clone())
+                                    .sized(text_size * 0.7)
+                                    .colored(Color::WHITE);
+                                r.bold = true;
+                                r
+                            }],
+                            align: Some(HAlign::Center),
+                            ..Default::default()
+                        }],
+                    );
+                    tb.autofit = AutoFit::Shrink;
+                    tb.valign = VAlign::Middle;
+                    s.text = Some(tb);
+                }
+                out.push(e);
+            }
+        }
+        Family::Venn => {
+            let (cx, cy) = (frame.x + frame.w / 2.0, frame.y + frame.h / 2.0);
+            let r = frame.h * if n <= 2 { 0.3 } else { 0.27 };
+            let off = if n == 1 { 0.0 } else { r * 0.62 };
+            for (i, nd) in nodes.iter().enumerate() {
+                let a = std::f32::consts::TAU * i as f32 / n as f32 - std::f32::consts::FRAC_PI_2
+                    + if n == 2 {
+                        std::f32::consts::FRAC_PI_2
+                    } else {
+                        0.0
+                    };
+                let (px, py) = (cx + off / aspect * a.cos(), cy + off * a.sin());
+                let c = col(i);
+                let rect = Rect::new(px - r / aspect, py - r, r / aspect * 2.0, r * 2.0);
+                let mut e = boxed(
+                    rect,
+                    "",
+                    Color(c.0, c.1, c.2, 150),
+                    ShapeKind::Ellipse,
+                    text_size,
+                );
+                if let Element::Shape(s) = &mut e {
+                    let (tx, ty) = (
+                        px + off * 0.55 / aspect * a.cos(),
+                        py + off * 0.55 * a.sin(),
+                    );
+                    let mut tb = TextBox::new(
+                        Rect::new(tx - r / aspect * 0.5, ty - r * 0.25, r / aspect, r * 0.5),
+                        vec![Paragraph {
+                            runs: vec![{
+                                let mut run = Run::new(nd.text.clone())
+                                    .sized(text_size * 0.8)
+                                    .colored(Color::WHITE);
+                                run.bold = true;
+                                run
+                            }],
+                            align: Some(HAlign::Center),
+                            ..Default::default()
+                        }],
+                    );
+                    tb.autofit = AutoFit::Shrink;
+                    tb.valign = VAlign::Middle;
+                    s.text = Some(tb);
+                }
+                out.push(e);
+            }
+        }
+        Family::Timeline => {
+            let y = frame.y + frame.h / 2.0;
+            out.push(Element::Shape(Shape {
+                kind: ShapeKind::Rect,
+                rect: Rect::new(frame.x, y - 0.004, frame.w, 0.008),
+                fill: Some(Color(150, 150, 150, 255)),
+                stroke: None,
+                radius: 0.0,
+                text: None,
+            }));
+            let slot = frame.w / n as f32;
+            for (i, nd) in nodes.iter().enumerate() {
+                let x = frame.x + slot * (i as f32 + 0.5);
+                let r = 0.025;
+                out.push(Element::Shape(Shape {
+                    kind: ShapeKind::Ellipse,
+                    rect: Rect::new(x - r / aspect, y - r, r / aspect * 2.0, r * 2.0),
+                    fill: Some(col(i)),
+                    stroke: None,
+                    radius: 0.0,
+                    text: None,
+                }));
+                let above = i % 2 == 0;
+                let h = frame.h * 0.32;
+                let ty = if above {
+                    y - r - 0.01 - h
+                } else {
+                    y + r + 0.01
+                };
+                out.push(boxed(
+                    Rect::new(x - slot * 0.9 / 2.0, ty, slot * 0.9, h),
+                    &nd.text,
+                    col(i),
+                    ShapeKind::RoundRect,
+                    text_size * 0.8,
+                ));
+            }
+        }
+        Family::PictureList => {
+            let cols = ((n as f32 * frame.w * aspect / frame.h).sqrt().ceil() as usize).clamp(1, n);
+            let rows = n.div_ceil(cols);
+            let (gx, gy) = (frame.w * 0.03, frame.h * 0.05);
+            let (w, h) = (
+                (frame.w - gx * (cols - 1) as f32) / cols as f32,
+                (frame.h - gy * (rows - 1) as f32) / rows as f32,
+            );
+            for (i, nd) in nodes.iter().enumerate() {
+                let (c, r) = (i % cols, i / cols);
+                let (x, y) = (frame.x + c as f32 * (w + gx), frame.y + r as f32 * (h + gy));
+                match &nd.image {
+                    Some(img) => {
+                        out.push(Element::Picture(Picture {
+                            rect: Rect::new(x, y, w, h * 0.72),
+                            image: img.clone(),
+                            fit: ImageFit::Cover,
+                            opacity: 1.0,
+                            crop: None,
+                        }));
+                        out.push(boxed(
+                            Rect::new(x, y + h * 0.74, w, h * 0.26),
+                            &nd.text,
+                            col(i),
+                            ShapeKind::Rect,
+                            text_size * 0.8,
+                        ));
+                    }
+                    None => out.push(boxed(
+                        Rect::new(x, y, w, h),
+                        &nd.text,
+                        col(i),
+                        ShapeKind::RoundRect,
+                        text_size,
+                    )),
+                }
             }
         }
         Family::Hierarchy => {

@@ -813,9 +813,36 @@ fn parse_graphic_frame<R: Read + Seek>(
                     .and_then(|d| d.root_element().attribute("uniqueId").map(str::to_owned))
             })
             .unwrap_or_default();
-        let data = part("diagramData")
-            .and_then(|p| ctx.pkg.text(&p))
+        let data_part = part("diagramData");
+        let mut data = data_part
+            .as_ref()
+            .and_then(|p| ctx.pkg.text(p))
             .and_then(|x| super::smartart::parse_data(&x));
+        // pictures the nodes carry, from the data part's own relationships
+        if let (Some(nodes), Some(dp)) = (&mut data, &data_part) {
+            let drels = rels_for(ctx.pkg, dp);
+            fn load<R: Read + Seek>(
+                n: &mut super::smartart::DiagramNode,
+                rels: &Rels,
+                pkg: &mut Pkg<R>,
+            ) {
+                if let Some((_, path)) = n.image_rid.as_ref().and_then(|r| rels.get(r)) {
+                    let ext = path.rsplit('.').next().unwrap_or("").to_lowercase();
+                    if matches!(ext.as_str(), "png" | "jpg" | "jpeg") {
+                        n.image = pkg.bytes(path).map(|bytes| ImageData {
+                            name: path.rsplit('/').next().unwrap_or("image").to_owned(),
+                            bytes,
+                        });
+                    }
+                }
+                for c in &mut n.children {
+                    load(c, rels, pkg);
+                }
+            }
+            for n in nodes.iter_mut() {
+                load(n, &drels, ctx.pkg);
+            }
+        }
         match (super::smartart::family_of(&layout_id), data) {
             (Some(family), Some(nodes)) => {
                 let rect = rect_of(map.apply(xf), ctx.slide_w, ctx.slide_h);
