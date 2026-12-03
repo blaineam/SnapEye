@@ -16,6 +16,10 @@ struct Draw {
     mirror: f32,
     kind: u32,           // 0 texture, 1 solid colour
     keymode: u32,        // 0 none, 1 luma, 2 chroma
+    key2: vec4<f32>,     // chroma: despill strength, erode px, feather px, _
+    garbage: vec4<f32>,  // chroma: x0, y0, x1, y1 in picture uv; outside is thrown away
+    holdout: vec4<f32>,  // chroma: x0, y0, x1, y1 in picture uv; inside is kept whole
+    texel: vec4<f32>,    // 1/width, 1/height of the source picture, _, _
 };
 
 @group(0) @binding(0) var<uniform> d: Draw;
@@ -42,6 +46,30 @@ fn cbcr(c: vec3<f32>) -> vec2<f32> {
     return vec2<f32>((c.b - y) / 1.8556, (c.r - y) / 1.5748);
 }
 
+fn chroma_matte(c: vec3<f32>) -> f32 {
+    let dist = length(cbcr(c) - cbcr(d.color.rgb));
+    let t = clamp((dist - d.key.x) / max(d.key.y, 0.0001), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+fn despill(c: vec3<f32>) -> vec3<f32> {
+    // Pull the key colour's dominant channel down to the higher of the other two.
+    var out = c;
+    let k = d.color.rgb;
+    if (k.g >= k.r && k.g >= k.b) {
+        out.g = c.g - max(0.0, c.g - max(c.r, c.b)) * d.key2.x;
+    } else if (k.b >= k.r && k.b >= k.g) {
+        out.b = c.b - max(0.0, c.b - max(c.r, c.g)) * d.key2.x;
+    } else {
+        out.r = c.r - max(0.0, c.r - max(c.g, c.b)) * d.key2.x;
+    }
+    return out;
+}
+
+fn uv_in(p: vec2<f32>, r: vec4<f32>) -> bool {
+    return p.x >= r.x && p.y >= r.y && p.x <= r.z && p.y <= r.w;
+}
+
 @fragment
 fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let dd = frag.xy - d.center;
@@ -51,9 +79,10 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         discard;
     }
     var rgba = d.color;
+    var cuv = vec2<f32>(0.0, 0.0);
     if (d.kind == 0u) {
         if (d.mirror > 0.5) { uv.x = 1.0 - uv.x; }
-        let cuv = vec2<f32>(
+        cuv = vec2<f32>(
             d.crop.x + uv.x * (1.0 - d.crop.x - d.crop.z),
             d.crop.y + uv.y * (1.0 - d.crop.y - d.crop.w));
         rgba = textureSampleLevel(tex, smp, cuv, 0.0);
@@ -71,10 +100,30 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         }
         a = a * k;
     } else if (d.keymode == 2u) {
-        let dist = length(cbcr(rgba.rgb) - cbcr(d.color.rgb));
-        // For a chroma key `color` is the key colour, not a solid fill (kind is 0 here).
-        let t = clamp((dist - d.key.x) / max(d.key.y, 0.0001), 0.0, 1.0);
-        a = a * t * t * (3.0 - 2.0 * t);
+        // Chroma key. `color` is the key colour (kind is 0 here).
+        let erode = i32(d.key2.y);
+        let feather = i32(d.key2.z);
+        let reach = max(erode, feather);
+        let raw = chroma_matte(rgba.rgb);
+        var lo = raw;
+        var sum = 0.0;
+        var n = 0.0;
+        for (var j = -reach; j <= reach; j = j + 1) {
+            for (var i = -reach; i <= reach; i = i + 1) {
+                let tap = textureSampleLevel(tex, smp, cuv + vec2<f32>(f32(i), f32(j)) * d.texel.xy, 0.0);
+                let m = chroma_matte(tap.rgb);
+                if (abs(i) <= erode && abs(j) <= erode) { lo = min(lo, m); }
+                if (abs(i) <= feather && abs(j) <= feather) { sum = sum + m; n = n + 1.0; }
+            }
+        }
+        var m = raw;
+        if (erode > 0) { m = lo; }
+        if (feather > 0) { m = min(m, sum / max(n, 1.0)); }
+        // Holdout keeps the subject whole; garbage removes everything outside its box.
+        if (uv_in(cuv, d.holdout)) { m = 1.0; }
+        if (!uv_in(cuv, d.garbage)) { m = 0.0; }
+        a = a * m;
+        rgba = vec4<f32>(despill(rgba.rgb), rgba.a);
     }
     if (d.wipe.x > 0.5) {
         let x = frag.x / d.canvas.x;

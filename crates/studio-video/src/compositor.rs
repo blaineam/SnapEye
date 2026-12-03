@@ -24,6 +24,11 @@ pub struct GpuImage {
 
 /// Chroma key settings for a layer (green screen). Studio-core's `Layer` carries the luma key;
 /// the chroma key is supplied beside the scene so the project format stays unchanged.
+///
+/// The key works on chroma (Cb, Cr), not RGB distance, so brightness changes across the screen
+/// do not matter. `erode` shrinks and `feather` softens the matte (both inward, in source
+/// pixels, up to 6); `garbage` removes everything outside a box and `holdout` keeps everything
+/// inside a box whole (both `[x0, y0, x1, y1]` in picture fractions).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChromaKey {
     /// The colour to remove, as encoded RGB 0..=255.
@@ -32,6 +37,12 @@ pub struct ChromaKey {
     pub similarity: f32,
     /// Width of the soft edge above `similarity`.
     pub smoothness: f32,
+    /// How much of the screen colour's spill to remove from what is kept, 0..=1.
+    pub despill: f32,
+    pub erode: u8,
+    pub feather: u8,
+    pub garbage: [f32; 4],
+    pub holdout: [f32; 4],
 }
 
 impl ChromaKey {
@@ -39,7 +50,33 @@ impl ChromaKey {
         color: [0, 255, 0],
         similarity: 0.15,
         smoothness: 0.08,
+        despill: 0.0,
+        erode: 0,
+        feather: 0,
+        garbage: [0.0, 0.0, 1.0, 1.0],
+        holdout: [-1.0, -1.0, -1.0, -1.0],
     };
+    pub const BLUE: ChromaKey = ChromaKey {
+        color: [0, 0, 255],
+        ..ChromaKey::GREEN
+    };
+}
+
+/// The screen colour from a patch of a picture (the colour picker): the average of the pixels in
+/// the box `[x, y, w, h]`.
+pub fn pick_key_color(f: &Frame, x: u32, y: u32, w: u32, h: u32) -> [u8; 3] {
+    let (mut sum, mut n) = ([0u64; 3], 0u64);
+    for yy in y..(y + h).min(f.height) {
+        for xx in x..(x + w).min(f.width) {
+            let p = f.pixel(xx, yy);
+            for k in 0..3 {
+                sum[k] += u64::from(p[k]);
+            }
+            n += 1;
+        }
+    }
+    let n = n.max(1);
+    [(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8]
 }
 
 /// Extra per-layer effects beside a scene, keyed by layer index.
@@ -63,6 +100,10 @@ struct Draw {
     mirror: f32,
     kind: u32,
     keymode: u32,
+    key2: [f32; 4],
+    garbage: [f32; 4],
+    holdout: [f32; 4],
+    texel: [f32; 4],
 }
 
 /// Where and how a texture is placed on the canvas, in canvas pixels.
@@ -79,7 +120,7 @@ struct Place {
 enum Keying {
     None,
     Luma([f32; 3]),
-    Chroma([f32; 3], [f32; 2]),
+    Chroma(ChromaKey),
 }
 
 pub struct Compositor {
@@ -339,10 +380,23 @@ impl Compositor {
         solid: [f32; 4],
     ) {
         let rad = p.rotation_deg.to_radians();
+        let chroma = match &keying {
+            Keying::Chroma(k) => Some(*k),
+            _ => None,
+        };
         let (keymode, key, color) = match keying {
             Keying::None => (0, [0.0; 4], solid),
             Keying::Luma(k) => (1, [k[0], k[1], k[2], 0.0], solid),
-            Keying::Chroma(c, k) => (2, [k[0], k[1], 0.0, 0.0], [c[0], c[1], c[2], 1.0]),
+            Keying::Chroma(k) => (
+                2,
+                [k.similarity, k.smoothness, 0.0, 0.0],
+                [
+                    k.color[0] as f32 / 255.0,
+                    k.color[1] as f32 / 255.0,
+                    k.color[2] as f32 / 255.0,
+                    1.0,
+                ],
+            ),
         };
         let d = Draw {
             canvas: [self.width as f32, self.height as f32],
@@ -357,6 +411,22 @@ impl Compositor {
             mirror: if p.mirror { 1.0 } else { 0.0 },
             kind: if image.is_some() { 0 } else { 1 },
             keymode,
+            key2: chroma.map_or([0.0; 4], |k| {
+                [
+                    k.despill,
+                    f32::from(k.erode.min(6)),
+                    f32::from(k.feather.min(6)),
+                    0.0,
+                ]
+            }),
+            garbage: chroma.map_or([0.0, 0.0, 1.0, 1.0], |k| k.garbage),
+            holdout: chroma.map_or([-1.0; 4], |k| k.holdout),
+            texel: [
+                1.0 / image.map_or(1, |i| i.width) as f32,
+                1.0 / image.map_or(1, |i| i.height) as f32,
+                0.0,
+                0.0,
+            ],
         };
         let dev = &self.gpu.device;
         let ubuf = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -442,14 +512,7 @@ impl Compositor {
             let keying = if let Some(k) = l.luma_key {
                 Keying::Luma([k.threshold, k.softness, if k.invert { 1.0 } else { 0.0 }])
             } else if let Some(k) = fx.chroma.get(&i) {
-                Keying::Chroma(
-                    [
-                        k.color[0] as f32 / 255.0,
-                        k.color[1] as f32 / 255.0,
-                        k.color[2] as f32 / 255.0,
-                    ],
-                    [k.similarity, k.smoothness],
-                )
+                Keying::Chroma(*k)
             } else {
                 Keying::None
             };

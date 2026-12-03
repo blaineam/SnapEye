@@ -27,3 +27,8 @@ snapeye-platform = { path = "../snapeye-platform" }
 
 [dev-dependencies]
 tempfile = "3"
+
+[[bin]]
+name = "studio-test-keyer"
+path = "src/bin/studio-test-keyer.rs"
+test = false

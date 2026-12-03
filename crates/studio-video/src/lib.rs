@@ -11,6 +11,7 @@ pub mod delay;
 pub mod engine;
 pub mod frame;
 pub mod gpu;
+pub mod keyer;
 pub mod outputs;
 pub mod program;
 pub mod record;
@@ -19,7 +20,7 @@ pub mod sources;
 pub mod stinger;
 pub mod titleraster;
 
-pub use compositor::{ChromaKey, Compositor, GpuImage, SceneFx};
+pub use compositor::{pick_key_color, ChromaKey, Compositor, GpuImage, SceneFx};
 pub use frame::Frame;
 pub use gpu::{gpu_for_tests, Gpu, GpuError, Prefer};
 
