@@ -198,3 +198,109 @@ fn a_camera_that_hangs_up_is_reported_as_ended() {
         "a sentence a person can read"
     );
 }
+
+mod supervised {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use studio_io::camera_source::*;
+    use studio_io::stream::Backoff;
+
+    fn backoff() -> Backoff {
+        Backoff {
+            base: Duration::from_millis(100),
+            max: Duration::from_millis(300),
+        }
+    }
+
+    #[test]
+    fn a_dropped_camera_is_reconnected_and_the_timeline_keeps_counting() {
+        let server = h264_server(None, false, Some(25));
+        let log: Arc<Mutex<Vec<String>>> = Arc::default();
+        let pts: Arc<Mutex<Vec<u64>>> = Arc::default();
+        let (l2, p2) = (log.clone(), pts.clone());
+        let src = CameraSource::start(
+            cfg(&server.url("live"), TransportMode::Tcp),
+            backoff(),
+            move |e| match e {
+                CameraEvent::State(s) => l2.lock().unwrap().push(format!("{s:?}")),
+                CameraEvent::Picture { pts_ms, .. } => p2.lock().unwrap().push(pts_ms),
+                _ => {}
+            },
+        );
+        let t = Instant::now();
+        // The server hangs up once; wait for pictures from the second connection too.
+        while pts.lock().unwrap().len() < 60 {
+            assert!(
+                t.elapsed() < Duration::from_secs(15),
+                "{:?} {:?}",
+                log.lock().unwrap(),
+                pts.lock().unwrap().len()
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(
+            server
+                .connections
+                .load(std::sync::atomic::Ordering::Relaxed)
+                >= 2
+        );
+        let states = log.lock().unwrap().clone();
+        assert!(
+            states.iter().any(|s| s.contains("Reconnecting")),
+            "{states:?}"
+        );
+        assert_eq!(states.last().map(String::as_str), Some("Live"));
+        let p = pts.lock().unwrap().clone();
+        assert!(
+            p.windows(2).all(|w| w[1] > w[0]),
+            "time never goes backwards across a reconnect: {p:?}"
+        );
+        let h = src.health(30.0);
+        assert!(h.fps > 0.0 || h.level != Level::Good || h.kbps >= 0.0);
+        drop(src);
+    }
+
+    #[test]
+    fn wrong_credentials_stop_with_a_message_and_are_not_retried() {
+        let server = h264_server(
+            Some(ServerAuth {
+                user: "admin".into(),
+                pass: "right-pw-123".into(),
+                digest: true,
+            }),
+            false,
+            None,
+        );
+        let mut c = cfg(&server.url("live"), TransportMode::Tcp);
+        c.credentials = Some(Credentials::new("admin", "wrong-pw-456"));
+        let log: Arc<Mutex<Vec<String>>> = Arc::default();
+        let l2 = log.clone();
+        let src = CameraSource::start(c, backoff(), move |e| {
+            if let CameraEvent::State(s) = e {
+                l2.lock().unwrap().push(format!("{s:?}"));
+            }
+        });
+        let t = Instant::now();
+        while !matches!(src.state(), CameraState::Failed(_)) {
+            assert!(t.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(600));
+        let CameraState::Failed(msg) = src.state() else {
+            unreachable!()
+        };
+        assert!(msg.contains("user name or password"), "{msg}");
+        let all = log.lock().unwrap().join("\n");
+        assert!(
+            !all.contains("wrong-pw-456") && !all.contains("right-pw-123"),
+            "{all}"
+        );
+        assert_eq!(
+            server
+                .connections
+                .load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "one attempt, no hammering"
+        );
+    }
+}

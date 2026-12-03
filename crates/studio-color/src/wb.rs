@@ -19,7 +19,11 @@ impl WhiteBalance {
     /// Correlated colour temperature (McCamy) of the light that the gains correct away, and the
     /// tint as the log ratio of green to the mean of red and blue (positive is a green cast).
     pub fn illuminant_cct_tint(&self) -> (f32, f32) {
-        let ill = [1.0 / self.gains[0], 1.0 / self.gains[1], 1.0 / self.gains[2]];
+        let ill = [
+            1.0 / self.gains[0],
+            1.0 / self.gains[1],
+            1.0 / self.gains[2],
+        ];
         let xyz = crate::space::linear_to_xyz(ill);
         let s = (xyz[0] + xyz[1] + xyz[2]).max(1e-6);
         let (x, y) = (xyz[0] / s, xyz[1] / s);
@@ -51,7 +55,11 @@ pub fn grey_world(pic: Picture<'_>, stride: u32) -> WhiteBalance {
     });
     let n = n.max(1) as f64;
     WhiteBalance {
-        gains: normalise([(sum[0] / n) as f32, (sum[1] / n) as f32, (sum[2] / n) as f32]),
+        gains: normalise([
+            (sum[0] / n) as f32,
+            (sum[1] / n) as f32,
+            (sum[2] / n) as f32,
+        ]),
         support: 1.0,
     }
 }
@@ -113,7 +121,11 @@ pub fn neutral_areas(pic: Picture<'_>, stride: u32) -> WhiteBalance {
         }
         support = n as f32 / total.max(1) as f32;
         let nn = n as f64;
-        gains = normalise([(sum[0] / nn) as f32, (sum[1] / nn) as f32, (sum[2] / nn) as f32]);
+        gains = normalise([
+            (sum[0] / nn) as f32,
+            (sum[1] / nn) as f32,
+            (sum[2] / nn) as f32,
+        ]);
     }
     WhiteBalance { gains, support }
 }

@@ -69,7 +69,11 @@ pub fn vectorscope(pic: Picture<'_>, size: usize) -> Grid {
     for y in 0..pic.height {
         for x in 0..pic.width {
             let p = pic.px(x, y);
-            let (r, gr, b) = (f32::from(p[0]) / 255.0, f32::from(p[1]) / 255.0, f32::from(p[2]) / 255.0);
+            let (r, gr, b) = (
+                f32::from(p[0]) / 255.0,
+                f32::from(p[1]) / 255.0,
+                f32::from(p[2]) / 255.0,
+            );
             let yy = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
             let cb = (b - yy) / 1.8556; // -0.5..0.5
             let cr = (r - yy) / 1.5748;
@@ -83,7 +87,12 @@ pub fn vectorscope(pic: Picture<'_>, size: usize) -> Grid {
 
 /// R, G, B and luma histograms of encoded values.
 pub fn histogram(pic: Picture<'_>) -> [Vec<u32>; 4] {
-    let mut h = [vec![0u32; 256], vec![0u32; 256], vec![0u32; 256], vec![0u32; 256]];
+    let mut h = [
+        vec![0u32; 256],
+        vec![0u32; 256],
+        vec![0u32; 256],
+        vec![0u32; 256],
+    ];
     for y in 0..pic.height {
         for x in 0..pic.width {
             let p = pic.px(x, y);

@@ -7,6 +7,7 @@
 pub mod amf;
 pub mod avc;
 pub mod camera;
+pub mod camera_source;
 pub mod caption;
 pub mod caption_post;
 pub mod encode;

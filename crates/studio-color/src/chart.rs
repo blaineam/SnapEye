@@ -23,17 +23,57 @@ pub const PATCHES: usize = COLS * ROWS;
 
 /// Patch names in reading order (left to right, top to bottom).
 pub const NAMES: [&str; PATCHES] = [
-    "dark skin", "light skin", "blue sky", "foliage", "blue flower", "bluish green", "orange",
-    "purplish blue", "moderate red", "purple", "yellow green", "orange yellow", "blue", "green",
-    "red", "yellow", "magenta", "cyan", "white", "neutral 8", "neutral 6.5", "neutral 5",
-    "neutral 3.5", "black",
+    "dark skin",
+    "light skin",
+    "blue sky",
+    "foliage",
+    "blue flower",
+    "bluish green",
+    "orange",
+    "purplish blue",
+    "moderate red",
+    "purple",
+    "yellow green",
+    "orange yellow",
+    "blue",
+    "green",
+    "red",
+    "yellow",
+    "magenta",
+    "cyan",
+    "white",
+    "neutral 8",
+    "neutral 6.5",
+    "neutral 5",
+    "neutral 3.5",
+    "black",
 ];
 
 pub const CLASSIC_SRGB: [[u8; 3]; PATCHES] = [
-    [115, 82, 68], [194, 150, 130], [98, 122, 157], [87, 108, 67], [133, 128, 177], [103, 189, 170],
-    [214, 126, 44], [80, 91, 166], [193, 90, 99], [94, 60, 108], [157, 188, 64], [224, 163, 46],
-    [56, 61, 150], [70, 148, 73], [175, 54, 60], [231, 199, 31], [187, 86, 149], [8, 133, 161],
-    [243, 243, 242], [200, 200, 200], [160, 160, 160], [122, 122, 121], [85, 85, 85], [52, 52, 52],
+    [115, 82, 68],
+    [194, 150, 130],
+    [98, 122, 157],
+    [87, 108, 67],
+    [133, 128, 177],
+    [103, 189, 170],
+    [214, 126, 44],
+    [80, 91, 166],
+    [193, 90, 99],
+    [94, 60, 108],
+    [157, 188, 64],
+    [224, 163, 46],
+    [56, 61, 150],
+    [70, 148, 73],
+    [175, 54, 60],
+    [231, 199, 31],
+    [187, 86, 149],
+    [8, 133, 161],
+    [243, 243, 242],
+    [200, 200, 200],
+    [160, 160, 160],
+    [122, 122, 121],
+    [85, 85, 85],
+    [52, 52, 52],
 ];
 
 /// Indices of the six neutral patches, white to black.
@@ -187,7 +227,12 @@ pub fn locate(pic: Picture<'_>) -> Option<ChartReading> {
                 for k in 0..3 {
                     sum[k] += f64::from(c[k]);
                 }
-                bb = [bb[0].min(x as u32), bb[1].min(y as u32), bb[2].max(x as u32), bb[3].max(y as u32)];
+                bb = [
+                    bb[0].min(x as u32),
+                    bb[1].min(y as u32),
+                    bb[2].max(x as u32),
+                    bb[3].max(y as u32),
+                ];
                 let nb = [
                     (x.wrapping_sub(1), y),
                     (x + 1, y),
@@ -209,7 +254,11 @@ pub fn locate(pic: Picture<'_>) -> Option<ChartReading> {
                 comps.push(Comp {
                     area: n,
                     centroid: [cx / nn, cy / nn],
-                    mean: [(sum[0] / nn) as f32, (sum[1] / nn) as f32, (sum[2] / nn) as f32],
+                    mean: [
+                        (sum[0] / nn) as f32,
+                        (sum[1] / nn) as f32,
+                        (sum[2] / nn) as f32,
+                    ],
                     bbox: bb,
                 });
             }
@@ -245,7 +294,12 @@ pub fn locate(pic: Picture<'_>) -> Option<ChartReading> {
     let grid_pts = [[0.0, 0.0], [5.0, 0.0], [5.0, 3.0], [0.0, 3.0]];
     let mut result: Option<(f32, ChartReading)> = None;
     for rot in 0..4 {
-        let dst = [corners[rot % 4], corners[(rot + 1) % 4], corners[(rot + 2) % 4], corners[(rot + 3) % 4]];
+        let dst = [
+            corners[rot % 4],
+            corners[(rot + 1) % 4],
+            corners[(rot + 2) % 4],
+            corners[(rot + 3) % 4],
+        ];
         let Some(hm) = Homography::from_points(grid_pts, dst) else {
             continue;
         };
@@ -318,7 +372,11 @@ fn quad_corners(pts: &[[f64; 2]]) -> Option<[[f64; 2]; 4]> {
     }
     let n = hull.len();
     let area = |a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]| {
-        0.5 * ((a[0] * b[1] - b[0] * a[1]) + (b[0] * c[1] - c[0] * b[1]) + (c[0] * d[1] - d[0] * c[1]) + (d[0] * a[1] - a[0] * d[1])).abs()
+        0.5 * ((a[0] * b[1] - b[0] * a[1])
+            + (b[0] * c[1] - c[0] * b[1])
+            + (c[0] * d[1] - d[0] * c[1])
+            + (d[0] * a[1] - a[0] * d[1]))
+            .abs()
     };
     let mut best = (0.0, [0, 1, 2, 3]);
     for i in 0..n {
@@ -346,7 +404,9 @@ fn quad_corners(pts: &[[f64; 2]]) -> Option<[[f64; 2]; 4]> {
 fn convex_hull(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut p: Vec<[f64; 2]> = pts.to_vec();
     p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
     let mut lower: Vec<[f64; 2]> = Vec::new();
     for &q in &p {
         while lower.len() >= 2 && cross(lower[lower.len() - 2], lower[lower.len() - 1], q) <= 0.0 {
@@ -416,7 +476,10 @@ pub fn solve(measured: &[[f32; 3]; PATCHES], target: &[[f32; 3]; PATCHES]) -> Ch
     // Curves on the neutral ramp after the matrix.
     let mut cdl = Cdl::IDENTITY;
     for k in 0..3 {
-        let xs: Vec<f32> = NEUTRALS.iter().map(|&i| matrix.apply(ma[i])[k].max(0.0)).collect();
+        let xs: Vec<f32> = NEUTRALS
+            .iter()
+            .map(|&i| matrix.apply(ma[i])[k].max(0.0))
+            .collect();
         let ys: Vec<f32> = NEUTRALS.iter().map(|&i| ta[i][k]).collect();
         let Sop {
             slope,
@@ -433,7 +496,11 @@ pub fn solve(measured: &[[f32; 3]; PATCHES], target: &[[f32; 3]; PATCHES]) -> Ch
         lut: None,
     };
     let (ea, eb) = (eval(&g_matrix, &ma, &ta), eval(&g_curves, &ma, &ta));
-    let (grade, (mean, max)) = if eb.0 < ea.0 { (g_curves, eb) } else { (g_matrix, ea) };
+    let (grade, (mean, max)) = if eb.0 < ea.0 {
+        (g_curves, eb)
+    } else {
+        (g_matrix, ea)
+    };
     ChartSolution {
         grade,
         mean_de_before: before,

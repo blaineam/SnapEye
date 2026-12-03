@@ -88,13 +88,23 @@ impl Grade {
     /// Linear light in, linear light out (the LUT, which works on encoded values, is included).
     pub fn apply_linear(&self, p: [f32; 3]) -> [f32; 3] {
         let m = self.matrix.apply(p);
-        let c = self.cdl.apply([m[0].max(0.0), m[1].max(0.0), m[2].max(0.0)]);
+        let c = self
+            .cdl
+            .apply([m[0].max(0.0), m[1].max(0.0), m[2].max(0.0)]);
         match &self.lut {
             None => c,
             Some(l) => {
-                let e = [linear_to_srgb(c[0]), linear_to_srgb(c[1]), linear_to_srgb(c[2])];
+                let e = [
+                    linear_to_srgb(c[0]),
+                    linear_to_srgb(c[1]),
+                    linear_to_srgb(c[2]),
+                ];
                 let o = l.sample(e);
-                [srgb_to_linear(o[0]), srgb_to_linear(o[1]), srgb_to_linear(o[2])]
+                [
+                    srgb_to_linear(o[0]),
+                    srgb_to_linear(o[1]),
+                    srgb_to_linear(o[2]),
+                ]
             }
         }
     }
@@ -106,11 +116,17 @@ impl Grade {
         }
         let lin = [decode8(p[0]), decode8(p[1]), decode8(p[2])];
         let m = self.matrix.apply(lin);
-        let c = self.cdl.apply([m[0].max(0.0), m[1].max(0.0), m[2].max(0.0)]);
+        let c = self
+            .cdl
+            .apply([m[0].max(0.0), m[1].max(0.0), m[2].max(0.0)]);
         match &self.lut {
             None => [encode8(c[0]), encode8(c[1]), encode8(c[2])],
             Some(l) => {
-                let e = [linear_to_srgb(c[0]), linear_to_srgb(c[1]), linear_to_srgb(c[2])];
+                let e = [
+                    linear_to_srgb(c[0]),
+                    linear_to_srgb(c[1]),
+                    linear_to_srgb(c[2]),
+                ];
                 let o = l.sample(e);
                 [
                     (o[0].clamp(0.0, 1.0) * 255.0 + 0.5) as u8,
@@ -136,9 +152,17 @@ impl Grade {
     /// side, working on encoded values like a `.cube` file does.
     pub fn bake_lut(&self, size: usize) -> Lut3d {
         Lut3d::from_fn(size, |e| {
-            let lin = [srgb_to_linear(e[0]), srgb_to_linear(e[1]), srgb_to_linear(e[2])];
+            let lin = [
+                srgb_to_linear(e[0]),
+                srgb_to_linear(e[1]),
+                srgb_to_linear(e[2]),
+            ];
             let o = self.apply_linear(lin);
-            [linear_to_srgb(o[0]), linear_to_srgb(o[1]), linear_to_srgb(o[2])]
+            [
+                linear_to_srgb(o[0]),
+                linear_to_srgb(o[1]),
+                linear_to_srgb(o[2]),
+            ]
         })
     }
 }

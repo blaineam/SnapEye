@@ -31,7 +31,11 @@ impl CameraModel {
 
     pub fn shoot(&self, lin: [f32; 3]) -> [u8; 3] {
         let g = 2f32.powf(self.stops);
-        let mut p = [lin[0] * self.wb[0] * g, lin[1] * self.wb[1] * g, lin[2] * self.wb[2] * g];
+        let mut p = [
+            lin[0] * self.wb[0] * g,
+            lin[1] * self.wb[1] * g,
+            lin[2] * self.wb[2] * g,
+        ];
         let l = luma(p);
         for v in &mut p {
             *v = l + (*v - l) * self.saturation;
@@ -101,7 +105,12 @@ impl Scene {
 /// A picture of the 24-patch chart as a camera sees it, on a mid-grey wall, seen through the
 /// projective map `skew` (image points of the chart's four outer corners, clockwise from the top
 /// left), as RGBA8.
-pub fn chart_picture(width: u32, height: u32, cam: &CameraModel, corners: [[f64; 2]; 4]) -> Vec<u8> {
+pub fn chart_picture(
+    width: u32,
+    height: u32,
+    cam: &CameraModel,
+    corners: [[f64; 2]; 4],
+) -> Vec<u8> {
     // Chart plane: patches are 1x1 with a 0.25 gap; the frame adds 0.25 around.
     let (pw, ph) = (COLS as f64 * 1.25 + 0.25, ROWS as f64 * 1.25 + 0.25);
     let plane = [[0.0, 0.0], [pw, 0.0], [pw, ph], [0.0, ph]];
@@ -119,7 +128,11 @@ pub fn chart_picture(width: u32, height: u32, cam: &CameraModel, corners: [[f64;
                 let (fx, fy) = (q[0] - 0.25, q[1] - 0.25);
                 if fx >= 0.0 && fy >= 0.0 {
                     let (ci, ri) = ((fx / 1.25) as usize, (fy / 1.25) as usize);
-                    if ci < COLS && ri < ROWS && fx - ci as f64 * 1.25 < 1.0 && fy - ri as f64 * 1.25 < 1.0 {
+                    if ci < COLS
+                        && ri < ROWS
+                        && fx - ci as f64 * 1.25 < 1.0
+                        && fy - ri as f64 * 1.25 < 1.0
+                    {
                         let p = CLASSIC_SRGB[ri * COLS + ci];
                         c = cam.shoot([decode8(p[0]), decode8(p[1]), decode8(p[2])]);
                     }

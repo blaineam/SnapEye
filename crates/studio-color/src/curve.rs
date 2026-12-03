@@ -63,7 +63,9 @@ pub fn match_histograms(src: &[u32], reference: &[u32], smooth: usize) -> Curve 
 impl Lut3d {
     /// A LUT that applies one curve per channel.
     pub fn from_curves(size: usize, c: [&Curve; 3]) -> Lut3d {
-        Lut3d::from_fn(size, |p| [c[0].eval(p[0]), c[1].eval(p[1]), c[2].eval(p[2])])
+        Lut3d::from_fn(size, |p| {
+            [c[0].eval(p[0]), c[1].eval(p[1]), c[2].eval(p[2])]
+        })
     }
 }
 
@@ -132,8 +134,14 @@ pub fn fit_sop(src: &[f32], dst: &[f32]) -> Sop {
 
 /// Fit one channel's slope/offset/power so `src` stats match `reference` stats, using percentiles.
 pub fn fit_channel(src: &Stats, reference: &Stats, channel: usize) -> Sop {
-    let xs: Vec<f32> = QUANTILES.iter().map(|&q| src.percentile_linear(channel, q)).collect();
-    let ys: Vec<f32> = QUANTILES.iter().map(|&q| reference.percentile_linear(channel, q)).collect();
+    let xs: Vec<f32> = QUANTILES
+        .iter()
+        .map(|&q| src.percentile_linear(channel, q))
+        .collect();
+    let ys: Vec<f32> = QUANTILES
+        .iter()
+        .map(|&q| reference.percentile_linear(channel, q))
+        .collect();
     fit_sop(&xs, &ys)
 }
 

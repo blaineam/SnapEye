@@ -480,6 +480,12 @@ fn packetize_jpeg(j: &[u8]) -> Vec<Vec<u8>> {
         i += 2 + len;
     }
     tables.sort_by_key(|t| t.0);
+    // RTP/JPEG always carries a luminance and a chrominance table; a JPEG that uses one table for
+    // all components (as ffmpeg's encoder does) sends it twice.
+    if tables.len() == 1 {
+        let t = tables[0].clone();
+        tables.push((1, t.1));
+    }
     let q: Vec<u8> = tables.iter().flat_map(|t| t.1.clone()).collect();
     let mut out = vec![];
     let mut off = 0;

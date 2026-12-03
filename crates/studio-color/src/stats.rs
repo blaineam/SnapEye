@@ -59,7 +59,11 @@ impl Stats {
             count: n,
             hist,
             luma_hist,
-            mean_lin: [(sum[0] / nn) as f32, (sum[1] / nn) as f32, (sum[2] / nn) as f32],
+            mean_lin: [
+                (sum[0] / nn) as f32,
+                (sum[1] / nn) as f32,
+                (sum[2] / nn) as f32,
+            ],
             mean_chroma: (csum / cn.max(1) as f64) as f32,
         }
     }

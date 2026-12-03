@@ -23,15 +23,14 @@ pub struct Analysis {
 }
 
 pub fn analyse(reference: Picture<'_>, target: Picture<'_>, stride: u32) -> Analysis {
-    let (rw, tw) = (neutral_areas(reference, stride), neutral_areas(target, stride));
+    let (rw, tw) = (
+        neutral_areas(reference, stride),
+        neutral_areas(target, stride),
+    );
     let (rs, ts) = (Stats::of(reference, stride), Stats::of(target, stride));
     let (stops, contrast) = exposure_contrast(&ts, &rs);
     Analysis {
-        wb_ratio: [
-            tw.gains[0] / rw.gains[0],
-            1.0,
-            tw.gains[2] / rw.gains[2],
-        ],
+        wb_ratio: [tw.gains[0] / rw.gains[0], 1.0, tw.gains[2] / rw.gains[2]],
         exposure_stops: stops,
         contrast_ratio: contrast,
         target_wb: tw,

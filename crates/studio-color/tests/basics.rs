@@ -19,7 +19,11 @@ fn ciede2000_matches_the_published_test_data() {
         ([50.0, 2.5, 0.0], [73.0, 25.0, -18.0], 27.1492),
         ([50.0, 2.5, 0.0], [61.0, -5.0, 29.0], 22.8977),
         ([50.0, 2.5, 0.0], [56.0, -27.0, -3.0], 31.9030),
-        ([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387], 1.2644),
+        (
+            [60.2574, -34.0099, 36.2677],
+            [60.4626, -34.1751, 39.4387],
+            1.2644,
+        ),
     ];
     for (a, b, want) in cases {
         let got = delta_e_2000(a, b);
@@ -129,7 +133,9 @@ fn cube_files_round_trip_and_reject_what_they_do_not_support() {
 }
 
 fn solid(w: u32, h: u32, px: [u8; 3]) -> Vec<u8> {
-    (0..w * h).flat_map(|_| [px[0], px[1], px[2], 255]).collect()
+    (0..w * h)
+        .flat_map(|_| [px[0], px[1], px[2], 255])
+        .collect()
 }
 
 #[test]
@@ -167,7 +173,10 @@ fn white_balance_estimators_recover_a_cast() {
     let wp = wb::white_patch(pic, 1, 0.05);
     assert!((wp.gains[0] - 1.0 / 1.3).abs() < 0.1, "{wp:?}");
     let (cct, _) = wb::grey_world(pic, 1).illuminant_cct_tint();
-    assert!(cct < 5500.0, "a warm cast reads as a low colour temperature: {cct}");
+    assert!(
+        cct < 5500.0,
+        "a warm cast reads as a low colour temperature: {cct}"
+    );
     // A neutral picture needs no correction.
     let n = solid(8, 8, [120, 120, 120]);
     let g = wb::grey_world(Picture::new(8, 8, &n), 1);

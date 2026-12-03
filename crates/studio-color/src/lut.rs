@@ -9,7 +9,11 @@ pub enum LutError {
     #[error("line {line}: {reason}")]
     Parse { line: usize, reason: String },
     #[error("the LUT has {got} entries but LUT_3D_SIZE {size} needs {want}")]
-    Count { size: usize, got: usize, want: usize },
+    Count {
+        size: usize,
+        got: usize,
+        want: usize,
+    },
 }
 
 /// A cube of `size`^3 RGB triples over the domain 0..1 on each axis; red varies fastest.
