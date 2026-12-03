@@ -30,3 +30,8 @@ test = false
 name = "vcam-verify"
 path = "src/bin/vcam-verify.rs"
 test = false
+
+[[bin]]
+name = "vcam-mic"
+path = "src/bin/vcam-mic.rs"
+test = false
