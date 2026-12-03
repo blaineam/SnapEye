@@ -99,6 +99,54 @@ pub struct ReaderCallbacks {
     >,
 }
 
+/// What the app knows about a file it opened, for [`ClipReaderCallbacks::info`].
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct ClipInfoC {
+    pub duration_us: u64,
+    /// The picture size after the file's rotation (what `next` delivers).
+    pub width: u32,
+    pub height: u32,
+    pub fps_num: u32,
+    pub fps_den: u32,
+    /// 1 when the file has a sound track.
+    pub has_audio: u32,
+    /// Degrees (0, 90, 180, 270) the file turns its picture by; informational, `next` already
+    /// delivers upright pictures.
+    pub rotation: u32,
+}
+
+/// Extra reader functions for playing a file on a cue (a bumper, a sermon clip), registered beside
+/// [`ReaderCallbacks`]: the pictures come from the same `open`/`next`/`close`, the sound from
+/// `read_audio` (pulled by time, so it needs no seek of its own).
+///
+/// `seek` positions the handle so the next `next` returns the picture at or just before `at_us`
+/// (the app decodes from the keyframe before it and discards up to there: frame-accurate); at the
+/// very start that is the first picture. Return 0, or negative on error. `info` fills in the file's
+/// facts; return 0, or negative on error.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ClipReaderCallbacks {
+    pub user: *mut c_void,
+    pub seek: extern "C" fn(user: *mut c_void, handle: *mut c_void, at_us: u64) -> i32,
+    pub info: extern "C" fn(user: *mut c_void, handle: *mut c_void, out: *mut ClipInfoC) -> i32,
+}
+
+// SAFETY: as for the other callbacks.
+unsafe impl Send for ClipReaderCallbacks {}
+unsafe impl Sync for ClipReaderCallbacks {}
+
+static CLIP_READERS: Mutex<Option<ClipReaderCallbacks>> = Mutex::new(None);
+
+/// Register (or remove) the app's clip reader functions.
+pub fn set_clip_reader_callbacks(cb: Option<ClipReaderCallbacks>) {
+    *CLIP_READERS.lock().expect("clip reader callbacks lock") = cb;
+}
+
+pub fn clip_reader_callbacks() -> Option<ClipReaderCallbacks> {
+    *CLIP_READERS.lock().expect("clip reader callbacks lock")
+}
+
 // SAFETY: the app promises its callbacks and `user` pointer may be used from any thread (the
 // engine records and re-renders on its own threads).
 unsafe impl Send for SinkCallbacks {}
@@ -355,4 +403,167 @@ pub fn callback_audio(
         channels: 2,
         samples,
     })
+}
+
+// ---- clips through the app's reader -------------------------------------------------------------
+
+struct AppleVideo {
+    cb: ReaderCallbacks,
+    extra: ClipReaderCallbacks,
+    handle: *mut c_void,
+    width: u32,
+    height: u32,
+}
+
+// SAFETY: see the callbacks' promise; the handle is only used by this decoder.
+unsafe impl Send for AppleVideo {}
+
+impl Drop for AppleVideo {
+    fn drop(&mut self) {
+        (self.cb.close)(self.cb.user, self.handle);
+    }
+}
+
+impl crate::clip::VideoDecoder for AppleVideo {
+    fn seek(&mut self, to_us: Micros) {
+        let _ = (self.extra.seek)(self.extra.user, self.handle, to_us);
+    }
+
+    fn next(&mut self) -> Option<Frame> {
+        let mut buf = vec![0u8; self.width as usize * self.height as usize * 4];
+        let mut pts = 0u64;
+        let rc = (self.cb.next)(
+            self.cb.user,
+            self.handle,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut pts,
+        );
+        (rc == 1).then(|| Frame::new(self.width, self.height, buf, pts))
+    }
+}
+
+struct AppleAudio {
+    cb: ReaderCallbacks,
+    read: extern "C" fn(*mut c_void, *mut c_void, u64, u32, *mut f32) -> i32,
+    handle: *mut c_void,
+    /// The next sample frame to read.
+    at: u64,
+    duration_frames: u64,
+}
+
+// SAFETY: as above.
+unsafe impl Send for AppleAudio {}
+
+impl Drop for AppleAudio {
+    fn drop(&mut self) {
+        (self.cb.close)(self.cb.user, self.handle);
+    }
+}
+
+impl crate::clip::AudioDecoder for AppleAudio {
+    fn seek(&mut self, frame: u64) {
+        self.at = frame;
+    }
+
+    fn next(&mut self) -> Option<Vec<f32>> {
+        const CHUNK: u32 = 2_400; // 50 ms
+        if self.at >= self.duration_frames {
+            return None;
+        }
+        let mut out = vec![0f32; CHUNK as usize * 2];
+        let at_us = (self.at as u128 * 1_000_000 / 48_000) as u64;
+        let real = (self.read)(self.cb.user, self.handle, at_us, CHUNK, out.as_mut_ptr());
+        if real <= 0 {
+            return None;
+        }
+        let real = (real as usize).min(CHUNK as usize);
+        out.truncate(real * 2);
+        self.at += real as u64;
+        Some(out)
+    }
+}
+
+fn open_handle(cb: &ReaderCallbacks, path: &Path) -> Result<(*mut c_void, u32, u32), SourceError> {
+    let c = CString::new(path.to_string_lossy().as_bytes())
+        .map_err(|_| SourceError::Open("a path with a NUL byte".into()))?;
+    let (mut w, mut h) = (0u32, 0u32);
+    let handle = (cb.open)(cb.user, c.as_ptr(), &mut w, &mut h);
+    if handle.is_null() {
+        return Err(SourceError::Open(format!(
+            "the app could not open {}",
+            path.display()
+        )));
+    }
+    Ok((handle, w, h))
+}
+
+/// Open a file for playing with the app's decoder, when the app registered its reader and clip
+/// reader functions; `None` otherwise (the caller then uses the platform's own decoder).
+pub fn open_clip(path: &Path) -> Option<Result<crate::clip::ClipParts, SourceError>> {
+    let cb = reader_callbacks()?;
+    let extra = clip_reader_callbacks()?;
+    Some(open_clip_with(cb, extra, path))
+}
+
+fn open_clip_with(
+    cb: ReaderCallbacks,
+    extra: ClipReaderCallbacks,
+    path: &Path,
+) -> Result<crate::clip::ClipParts, SourceError> {
+    let (handle, w, h) = open_handle(&cb, path)?;
+    let mut c = ClipInfoC::default();
+    let rc = (extra.info)(extra.user, handle, &mut c);
+    if rc < 0 {
+        (cb.close)(cb.user, handle);
+        return Err(SourceError::Open(format!(
+            "the app could not describe {}",
+            path.display()
+        )));
+    }
+    let (width, height) = if c.width > 0 && c.height > 0 {
+        (c.width, c.height)
+    } else {
+        (w, h)
+    };
+    let has_video = width > 0 && height > 0;
+    let info = crate::clip::ClipInfo {
+        duration_us: c.duration_us,
+        width,
+        height,
+        fps: if c.fps_den > 0 && c.fps_num > 0 {
+            f64::from(c.fps_num) / f64::from(c.fps_den)
+        } else {
+            30.0
+        },
+        has_video,
+        has_audio: c.has_audio != 0 && cb.read_audio.is_some(),
+        rotation: c.rotation as u16,
+    };
+    let video: Option<Box<dyn crate::clip::VideoDecoder>> = if has_video {
+        Some(Box::new(AppleVideo {
+            cb,
+            extra,
+            handle,
+            width,
+            height,
+        }))
+    } else {
+        (cb.close)(cb.user, handle);
+        None
+    };
+    let audio: Option<Box<dyn crate::clip::AudioDecoder>> = match cb.read_audio {
+        Some(read) if info.has_audio => {
+            let (h2, _, _) = open_handle(&cb, path)?;
+            Some(Box::new(AppleAudio {
+                cb,
+                read,
+                handle: h2,
+                at: 0,
+                duration_frames: (info.duration_us as u128 * 48_000 / 1_000_000) as u64,
+            }))
+        }
+        _ => None,
+    };
+    Ok(crate::clip::ClipParts { info, video, audio })
 }

@@ -49,6 +49,19 @@ void snapeye_studio_set_reader_callbacks(void *user,
     // optional (NULL = silent re-renders): fill `out` with `frames` interleaved stereo float samples at 48 kHz starting
     // at_us into the file, zero-padded past the end; return the number of real sample frames (0 = no sound, <0 error).
     int (*read_audio)(void *user, void *handle, unsigned long long at_us, unsigned frames, float *out));
+// Playing a video file on a cue (bumper, sermon clip): extra reader functions beside the reader above (its open/next/close
+// give the pictures, read_audio the sound). seek: position so the next `next` returns the picture at or just before at_us
+// (decode from the keyframe before it, discard up to there). info: fill the file's facts. Both return 0, or <0 on error.
+typedef struct {
+    unsigned long long duration_us;
+    unsigned width, height;   // upright size: what `next` delivers
+    unsigned fps_num, fps_den;
+    unsigned has_audio;       // 1 when there is a sound track
+    unsigned rotation;        // 0/90/180/270, informational
+} SnapEyeClipInfo;
+void snapeye_studio_set_clip_reader_callbacks(void *user,
+    int (*seek)(void *user, void *handle, unsigned long long at_us),
+    int (*info)(void *user, void *handle, SnapEyeClipInfo *out));
 // Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
 int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
 // Stop the engine and free the host.

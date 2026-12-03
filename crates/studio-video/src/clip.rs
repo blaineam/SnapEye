@@ -62,6 +62,12 @@ pub trait AudioDecoder: Send {
 const VIDEO_AHEAD: usize = 12;
 /// A seek is made when the position is further than this beyond what has been decoded.
 const VIDEO_REACH_US: Micros = 1_500_000;
+/// Pictures the spare decoder keeps ready at the head (loop start / cue point).
+const VIDEO_HEAD: usize = 8;
+/// A jump this far past the newest head picture still counts as a hit.
+const VIDEO_HEAD_SLACK_US: Micros = 80_000;
+/// Sound the spare decoder keeps ready at the head: 0.5 s at 48 kHz.
+const AUDIO_HEAD: usize = 24_000;
 /// Sound kept ready ahead of the position: 1.5 s at 48 kHz.
 const AUDIO_AHEAD: usize = 72_000;
 /// Sound kept behind the position, so a read that steps back a little does not seek.
@@ -80,12 +86,24 @@ struct VState {
     stop: bool,
     /// The newest position asked for.
     want: Micros,
+    /// The head cache: pictures decoded by the spare decoder from `head_at`, kept ready so a loop
+    /// wrap or a jump back to the cue point shows its picture at once.
+    head: VecDeque<Frame>,
+    head_at: Micros,
+    head_seek: bool,
+    head_eof: bool,
+    head_epoch: u64,
+    /// The head was taken as the new window: the two threads swap their decoders.
+    swap: bool,
+    to_main: Option<Box<dyn VideoDecoder>>,
+    to_head: Option<Box<dyn VideoDecoder>>,
 }
 
 /// A clip's pictures, decoded ahead of the position on their own thread.
 pub struct ClipVideo {
     shared: Arc<(Mutex<VState>, Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
+    head_thread: Option<std::thread::JoinHandle<()>>,
     info: ClipInfo,
     last_pts: Option<Micros>,
     fit: Option<(u32, u32)>,
@@ -93,8 +111,15 @@ pub struct ClipVideo {
 
 impl ClipVideo {
     /// Start decoding at the beginning of the clip, so the first picture is ready when asked for.
-    pub fn new(
+    pub fn new(dec: Box<dyn VideoDecoder>, info: ClipInfo, fit: Option<(u32, u32)>) -> ClipVideo {
+        Self::with_spare(dec, None, info, fit)
+    }
+
+    /// As [`ClipVideo::new`], with a second decoder of the same file that keeps the start of the
+    /// clip (or the point given to [`ClipVideo::prime`]) decoded, so a jump back there is seamless.
+    pub fn with_spare(
         mut dec: Box<dyn VideoDecoder>,
+        spare: Option<Box<dyn VideoDecoder>>,
         info: ClipInfo,
         fit: Option<(u32, u32)>,
     ) -> ClipVideo {
@@ -106,6 +131,14 @@ impl ClipVideo {
                 eof: false,
                 stop: false,
                 want: 0,
+                head: VecDeque::new(),
+                head_at: 0,
+                head_seek: true,
+                head_eof: false,
+                head_epoch: 0,
+                swap: false,
+                to_main: None,
+                to_head: None,
             }),
             Condvar::new(),
         ));
@@ -115,12 +148,28 @@ impl ClipVideo {
             .spawn(move || {
                 let (lock, cv) = &*s2;
                 loop {
-                    // Wait for something to do: a seek, or room for another picture.
+                    // Wait for something to do: a swap, a seek, or room for another picture.
                     let (epoch, jump) = {
                         let mut st = lock.lock().expect("clip video lock");
                         loop {
                             if st.stop {
                                 return;
+                            }
+                            if st.swap {
+                                // The head became the window: take over the spare decoder (it is
+                                // positioned right after the head), and give it ours to refill
+                                // the head with.
+                                while st.to_main.is_none() {
+                                    if st.stop {
+                                        return;
+                                    }
+                                    st = cv.wait(st).expect("clip video wait");
+                                }
+                                let newdec = st.to_main.take().expect("handed over");
+                                st.to_head = Some(std::mem::replace(&mut dec, newdec));
+                                st.swap = false;
+                                cv.notify_all();
+                                continue;
                             }
                             if st.seek_to.is_some() || (!st.eof && st.frames.len() < VIDEO_AHEAD) {
                                 break;
@@ -141,12 +190,80 @@ impl ClipVideo {
                         Some(f) => st.frames.push_back(f),
                         None => st.eof = true,
                     }
+                    cv.notify_all(); // the head thread waits for the window to fill
                 }
             })
             .expect("a thread can be spawned");
+        // The head: its own thread, so refilling it (starting a decoder takes a while) never holds
+        // up the window.
+        let head_thread = spare.map(|mut spare| {
+            let s3 = shared.clone();
+            std::thread::Builder::new()
+                .name("studio-clip-video-head".into())
+                .spawn(move || {
+                    let (lock, cv) = &*s3;
+                    loop {
+                        let (epoch, jump) = {
+                            let mut st = lock.lock().expect("clip video lock");
+                            loop {
+                                if st.stop {
+                                    return;
+                                }
+                                if st.swap && st.to_main.is_none() {
+                                    st.to_main = Some(spare);
+                                    cv.notify_all();
+                                    while st.to_head.is_none() {
+                                        if st.stop {
+                                            return;
+                                        }
+                                        st = cv.wait(st).expect("clip video wait");
+                                    }
+                                    spare = st.to_head.take().expect("handed back");
+                                    st.head.clear();
+                                    st.head_seek = true;
+                                    st.head_eof = false;
+                                    st.head_epoch += 1;
+                                    continue;
+                                }
+                                if !st.swap
+                                    && (st.eof || st.frames.len() >= VIDEO_AHEAD)
+                                    && !st.head_eof
+                                    && st.head.len() < VIDEO_HEAD
+                                {
+                                    let jump = st.head_seek.then_some(st.head_at);
+                                    st.head_seek = false;
+                                    break (st.head_epoch, jump);
+                                }
+                                st = cv.wait(st).expect("clip video wait");
+                            }
+                        };
+                        if let Some(t) = jump {
+                            spare.seek(t);
+                        }
+                        let f = spare.next();
+                        let mut st = lock.lock().expect("clip video lock");
+                        if st.swap {
+                            // The head became the window while this picture was decoded: it is
+                            // the next picture of the window.
+                            match f {
+                                Some(f) => st.frames.push_back(f),
+                                None => st.eof = true,
+                            }
+                            cv.notify_all();
+                        } else if st.head_epoch == epoch {
+                            match f {
+                                Some(f) => st.head.push_back(f),
+                                None => st.head_eof = true,
+                            }
+                        }
+                    }
+                })
+                .expect("a thread can be spawned")
+        });
         ClipVideo {
             shared,
             thread: Some(thread),
+            head_thread,
             info,
             last_pts: None,
             fit,
@@ -170,7 +287,22 @@ impl ClipVideo {
             (Some(a), Some(b)) => pos_us < a || (pos_us > b + VIDEO_REACH_US && !st.eof),
             _ => false,
         };
-        if outside {
+        let head_hit = outside
+            && !st.swap
+            && match (st.head.front(), st.head.back()) {
+                (Some(a), Some(b)) => a.pts <= pos_us && pos_us <= b.pts + VIDEO_HEAD_SLACK_US,
+                _ => false,
+            };
+        if head_hit {
+            // The spare decoder has this stretch ready: it becomes the window.
+            st.frames = std::mem::take(&mut st.head);
+            st.eof = st.head_eof;
+            st.seek_to = None;
+            st.epoch += 1;
+            st.swap = true;
+            self.last_pts = None;
+            cv.notify_all();
+        } else if outside {
             st.frames.clear();
             st.seek_to = Some(pos_us);
             st.epoch += 1;
@@ -198,6 +330,28 @@ impl ClipVideo {
             Some((w, h)) if (f.width, f.height) != (w, h) => fit_into(&f, w, h),
             _ => f,
         })
+    }
+
+    /// Keep the stretch from `pos_us` decoded in the spare decoder (a loop's start point, a cue
+    /// point), so a jump there shows its picture at once. The start of the clip is primed already.
+    pub fn prime(&self, pos_us: Micros) {
+        let (lock, cv) = &*self.shared;
+        let mut st = lock.lock().expect("clip video lock");
+        if st.head_at.abs_diff(pos_us) < 20_000 && !st.head_seek {
+            return;
+        }
+        st.head.clear();
+        st.head_at = pos_us;
+        st.head_seek = true;
+        st.head_eof = false;
+        st.head_epoch += 1;
+        cv.notify_all();
+    }
+
+    /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
+    pub fn head_ready(&self) -> bool {
+        let st = self.shared.0.lock().expect("clip video lock");
+        st.head.len() >= VIDEO_HEAD || st.head_eof
     }
 
     /// Blocks until a picture is ready (for tests and for arming a cue), or `ms` pass.
@@ -228,7 +382,10 @@ impl Drop for ClipVideo {
             lock.lock().expect("clip video lock").stop = true;
             cv.notify_all();
         }
-        if let Some(t) = self.thread.take() {
+        for t in [self.thread.take(), self.head_thread.take()]
+            .into_iter()
+            .flatten()
+        {
             let _ = t.join();
         }
     }
@@ -265,17 +422,41 @@ struct AState {
     stop: bool,
     /// Where decoding has got to (the frame after the last decoded).
     end: u64,
+    /// The head cache: sound decoded by the spare decoder from `head_at`.
+    head: VecDeque<f32>,
+    head_at: u64,
+    head_seek: bool,
+    head_eof: bool,
+    head_epoch: u64,
+    swap: bool,
+    /// The last of the window before a head swap, so a read just behind the new position (a
+    /// crossfade tail at a loop wrap) is still served.
+    prev: Vec<f32>,
+    prev_base: u64,
+    to_main: Option<Box<dyn AudioDecoder>>,
+    to_head: Option<Box<dyn AudioDecoder>>,
 }
 
 /// A clip's sound, decoded ahead of the position on its own thread.
 pub struct ClipAudio {
     shared: Arc<(Mutex<AState>, Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
+    head_thread: Option<std::thread::JoinHandle<()>>,
     duration_frames: u64,
 }
 
 impl ClipAudio {
-    pub fn new(mut dec: Box<dyn AudioDecoder>, duration_frames: u64) -> ClipAudio {
+    pub fn new(dec: Box<dyn AudioDecoder>, duration_frames: u64) -> ClipAudio {
+        Self::with_spare(dec, None, duration_frames)
+    }
+
+    /// As [`ClipAudio::new`], with a second decoder that keeps the start of the clip (or the
+    /// point given to [`ClipAudio::prime`]) decoded, so a jump back there is seamless.
+    pub fn with_spare(
+        mut dec: Box<dyn AudioDecoder>,
+        spare: Option<Box<dyn AudioDecoder>>,
+        duration_frames: u64,
+    ) -> ClipAudio {
         let shared = Arc::new((
             Mutex::new(AState {
                 samples: VecDeque::new(),
@@ -285,6 +466,16 @@ impl ClipAudio {
                 eof: false,
                 stop: false,
                 end: 0,
+                head: VecDeque::new(),
+                head_at: 0,
+                head_seek: true,
+                head_eof: false,
+                head_epoch: 0,
+                swap: false,
+                prev: Vec::new(),
+                prev_base: 0,
+                to_main: None,
+                to_head: None,
             }),
             Condvar::new(),
         ));
@@ -299,6 +490,19 @@ impl ClipAudio {
                         loop {
                             if st.stop {
                                 return;
+                            }
+                            if st.swap {
+                                while st.to_main.is_none() {
+                                    if st.stop {
+                                        return;
+                                    }
+                                    st = cv.wait(st).expect("clip audio wait");
+                                }
+                                let newdec = st.to_main.take().expect("handed over");
+                                st.to_head = Some(std::mem::replace(&mut dec, newdec));
+                                st.swap = false;
+                                cv.notify_all();
+                                continue;
                             }
                             if st.seek_to.is_some()
                                 || (!st.eof && st.samples.len() / 2 < AUDIO_AHEAD)
@@ -324,14 +528,103 @@ impl ClipAudio {
                         }
                         None => st.eof = true,
                     }
+                    cv.notify_all(); // the head thread waits for the window to fill
                 }
             })
             .expect("a thread can be spawned");
+        let head_thread = spare.map(|mut spare| {
+            let s3 = shared.clone();
+            std::thread::Builder::new()
+                .name("studio-clip-audio-head".into())
+                .spawn(move || {
+                    let (lock, cv) = &*s3;
+                    loop {
+                        let (epoch, jump) = {
+                            let mut st = lock.lock().expect("clip audio lock");
+                            loop {
+                                if st.stop {
+                                    return;
+                                }
+                                if st.swap && st.to_main.is_none() {
+                                    st.to_main = Some(spare);
+                                    cv.notify_all();
+                                    while st.to_head.is_none() {
+                                        if st.stop {
+                                            return;
+                                        }
+                                        st = cv.wait(st).expect("clip audio wait");
+                                    }
+                                    spare = st.to_head.take().expect("handed back");
+                                    st.head.clear();
+                                    st.head_seek = true;
+                                    st.head_eof = false;
+                                    st.head_epoch += 1;
+                                    continue;
+                                }
+                                if !st.swap
+                                    && (st.eof || st.samples.len() / 2 >= AUDIO_AHEAD)
+                                    && !st.head_eof
+                                    && st.head.len() / 2 < AUDIO_HEAD
+                                {
+                                    let jump = st.head_seek.then_some(st.head_at);
+                                    st.head_seek = false;
+                                    break (st.head_epoch, jump);
+                                }
+                                st = cv.wait(st).expect("clip audio wait");
+                            }
+                        };
+                        if let Some(f) = jump {
+                            spare.seek(f);
+                        }
+                        let chunk = spare.next();
+                        let mut st = lock.lock().expect("clip audio lock");
+                        if st.swap {
+                            match chunk {
+                                Some(c) => {
+                                    st.end += (c.len() / 2) as u64;
+                                    st.samples.extend(c);
+                                }
+                                None => st.eof = true,
+                            }
+                            cv.notify_all();
+                        } else if st.head_epoch == epoch {
+                            match chunk {
+                                Some(c) => st.head.extend(c),
+                                None => st.head_eof = true,
+                            }
+                        }
+                    }
+                })
+                .expect("a thread can be spawned")
+        });
         ClipAudio {
             shared,
             thread: Some(thread),
+            head_thread,
             duration_frames,
         }
+    }
+
+    /// Keep the sound from sample frame `frame` decoded in the spare decoder (a loop's start
+    /// point), so a jump there plays at once. The start of the clip is primed already.
+    pub fn prime(&self, frame: u64) {
+        let (lock, cv) = &*self.shared;
+        let mut st = lock.lock().expect("clip audio lock");
+        if st.head_at == frame && !st.head_seek {
+            return;
+        }
+        st.head.clear();
+        st.head_at = frame;
+        st.head_seek = true;
+        st.head_eof = false;
+        st.head_epoch += 1;
+        cv.notify_all();
+    }
+
+    /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
+    pub fn head_ready(&self) -> bool {
+        let st = self.shared.0.lock().expect("clip audio lock");
+        st.head.len() / 2 >= AUDIO_HEAD || st.head_eof
     }
 
     /// Blocks until `frames` sample frames are ready from the start, for tests and arming.
@@ -359,7 +652,36 @@ impl ClipAudioSource for ClipAudio {
         };
         let have_from = st.base;
         let have_to = st.base + (st.samples.len() / 2) as u64;
-        if start_frame < have_from || start_frame > have_to + 24_000 {
+        let head_to = st.head_at + (st.head.len() / 2) as u64;
+        if (start_frame < have_from || start_frame > have_to + 24_000)
+            && !st.swap
+            && start_frame >= st.head_at
+            && start_frame < head_to
+        {
+            // The spare decoder has this stretch ready: it becomes the window. The end of the old
+            // window stays readable for a moment (a crossfade tail).
+            let keep_from = have_to.saturating_sub(AUDIO_BEHIND as u64).max(have_from);
+            let skip = ((keep_from - have_from) * 2) as usize;
+            st.prev = st.samples.iter().skip(skip).copied().collect();
+            st.prev_base = keep_from;
+            st.samples = std::mem::take(&mut st.head);
+            st.base = st.head_at;
+            st.end = head_to;
+            st.eof = st.head_eof;
+            st.seek_to = None;
+            st.epoch += 1;
+            st.swap = true;
+            cv.notify_all();
+        } else if start_frame < have_from || start_frame > have_to + 24_000 {
+            // Just behind a swap: the last of the old window.
+            let pb = st.prev_base;
+            let pe = pb + (st.prev.len() / 2) as u64;
+            if start_frame >= pb && start_frame < pe {
+                let n = ((pe - start_frame) as usize).min(want);
+                let from = ((start_frame - pb) * 2) as usize;
+                out[..n * 2].copy_from_slice(&st.prev[from..from + n * 2]);
+                return n;
+            }
             // A jump: decode from there. Nothing to play until it arrives.
             st.samples.clear();
             st.base = start_frame;
@@ -399,7 +721,10 @@ impl Drop for ClipAudio {
             lock.lock().expect("clip audio lock").stop = true;
             cv.notify_all();
         }
-        if let Some(t) = self.thread.take() {
+        for t in [self.thread.take(), self.head_thread.take()]
+            .into_iter()
+            .flatten()
+        {
             let _ = t.join();
         }
     }
@@ -583,19 +908,33 @@ pub struct Clip {
 
 impl Clip {
     pub fn from_parts(parts: ClipParts, fit: Option<(u32, u32)>) -> Clip {
+        Self::from_parts_with_spare(parts, None, fit)
+    }
+
+    /// As [`Clip::from_parts`], with a second set of decoders of the same file that keep the start
+    /// of the clip ready, so a loop wrap or a jump back to the start is seamless.
+    pub fn from_parts_with_spare(
+        parts: ClipParts,
+        spare: Option<ClipParts>,
+        fit: Option<(u32, u32)>,
+    ) -> Clip {
         let frames = (parts.info.duration_us as u128 * 48_000 / 1_000_000) as u64;
+        let (sv, sa) = spare.map_or((None, None), |s| (s.video, s.audio));
         Clip {
             video: parts
                 .video
-                .map(|d| ClipVideo::new(d, parts.info.clone(), fit)),
-            audio: parts.audio.map(|d| ClipAudio::new(d, frames)),
+                .map(|d| ClipVideo::with_spare(d, sv, parts.info.clone(), fit)),
+            audio: parts.audio.map(|d| ClipAudio::with_spare(d, sa, frames)),
             info: parts.info,
         }
     }
 
     /// Open a file with the platform's decoder.
     pub fn open(path: &Path, fit: Option<(u32, u32)>) -> Result<Clip, SourceError> {
-        open_parts(path).map(|p| Clip::from_parts(p, fit))
+        let parts = open_parts(path)?;
+        // The spare decoders are for the loop wrap; if they cannot be opened the clip still plays.
+        let spare = open_parts(path).ok();
+        Ok(Clip::from_parts_with_spare(parts, spare, fit))
     }
 }
 
@@ -603,6 +942,10 @@ impl Clip {
 pub fn open_parts(path: &Path) -> Result<ClipParts, SourceError> {
     #[cfg(not(windows))]
     {
+        // The app's own decoder (AVAssetReader), when it registered one for clips.
+        if let Some(r) = crate::callbacks::open_clip(path) {
+            return r;
+        }
         crate::clip_gst::open(path)
     }
     #[cfg(windows)]
@@ -615,6 +958,9 @@ pub fn open_parts(path: &Path) -> Result<ClipParts, SourceError> {
 pub fn probe(path: &Path) -> Result<ClipInfo, SourceError> {
     #[cfg(not(windows))]
     {
+        if let Some(r) = crate::callbacks::open_clip(path) {
+            return r.map(|p| p.info);
+        }
         crate::clip_gst::probe(path).map(|(i, _)| i)
     }
     #[cfg(windows)]
@@ -627,10 +973,34 @@ pub fn probe(path: &Path) -> Result<ClipInfo, SourceError> {
 pub fn thumbnail(path: &Path, at_us: Micros, max_w: u32) -> Result<Frame, SourceError> {
     #[cfg(not(windows))]
     {
+        if crate::callbacks::clip_reader_callbacks().is_some()
+            && crate::callbacks::reader_callbacks().is_some()
+        {
+            return thumbnail_from(open_parts(path)?, at_us, max_w);
+        }
         crate::clip_gst::thumbnail(path, at_us, max_w)
     }
     #[cfg(windows)]
     {
         crate::clip_win::thumbnail(path, at_us, max_w)
     }
+}
+
+/// One picture from opened decoders, at most `max_w` wide.
+pub fn thumbnail_from(parts: ClipParts, at_us: Micros, max_w: u32) -> Result<Frame, SourceError> {
+    let mut v = parts
+        .video
+        .ok_or_else(|| SourceError::Open("the clip has no picture".into()))?;
+    v.seek(at_us.min(parts.info.duration_us.saturating_sub(1)));
+    let f = v
+        .next()
+        .ok_or_else(|| SourceError::Open("no picture at that time".into()))?;
+    Ok(if f.width > max_w {
+        let h = (f.height as f32 * max_w as f32 / f.width as f32)
+            .round()
+            .max(1.0) as u32;
+        f.scaled(max_w, h)
+    } else {
+        f
+    })
 }

@@ -303,3 +303,79 @@ fn clip_video_and_audio_stop_cleanly_when_dropped_mid_decode() {
         "dropping does not wait for the whole clip"
     );
 }
+
+#[test]
+fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "loop.mp4", 160, 90, 2) else {
+        return;
+    };
+    let clip = Clip::open(&p, None).unwrap();
+    let mut audio = clip.audio.expect("sound");
+    let video = clip.video.expect("pictures");
+    let (mut src, pos) = ClipSource::new(video, "loop");
+    let dur_us = 2_000_000u64;
+    let dur_frames = 96_000u64;
+    assert!(audio.wait_ready(24_000, 5000));
+    // The spare decoders fill their heads behind the scenes.
+    let armed = Instant::now();
+    while !(src.video().head_ready() && audio.head_ready()) {
+        assert!(
+            armed.elapsed() < Duration::from_secs(60),
+            "the head is never ready (video {}, sound {})",
+            src.video().head_ready(),
+            audio.head_ready()
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let began = Instant::now();
+    let mut shown = 0u64;
+    let (mut worst_lag, mut short_reads, mut reads) = (0i64, 0u32, 0u32);
+    let mut buf = vec![0f32; 480 * 2];
+    let mut next_audio = 0u64;
+    let total = Duration::from_millis(6200);
+    while began.elapsed() < total {
+        let t_us = began.elapsed().as_micros() as u64;
+        let p_us = t_us % dur_us;
+        pos.set(p_us, true);
+        if let Some(f) = src.poll(0) {
+            shown = counter(&f);
+        }
+        // From the second loop on: the picture shown is the one at the position, within one.
+        if t_us > dur_us + 100_000 {
+            let want = (p_us / 40_000) as i64;
+            let lag = (want - shown as i64).rem_euclid(50).min(
+                // a picture just ahead of the tick (wrap rounding) is fine
+                (shown as i64 - want).rem_euclid(50),
+            );
+            if lag > 1 {
+                eprintln!("lag {lag} at {p_us} us (want {want}, shown {shown})");
+            }
+            worst_lag = worst_lag.max(lag);
+        }
+        // The sound: a 10 ms block at the position, as a mixer would read it.
+        while next_audio * 10_000 <= t_us {
+            let start = (next_audio * 480) % dur_frames;
+            let n = audio.read(start, &mut buf);
+            // (The last blocks may run past the real end of the sound, a few ms short of the
+            // nominal length.)
+            if next_audio * 10_000 > dur_us && start + 480 < dur_frames - 2_000 {
+                reads += 1;
+                if n < 480 {
+                    eprintln!("short read {n} at frame {start}");
+                    short_reads += 1;
+                }
+            }
+            next_audio += 1;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    eprintln!(
+        "loop: worst picture lag {worst_lag} pictures, {short_reads}/{reads} short sound reads"
+    );
+    assert!(worst_lag <= 1, "a gap of {worst_lag} pictures at the wrap");
+    assert!(
+        short_reads == 0,
+        "{short_reads} short sound reads over {reads}"
+    );
+}

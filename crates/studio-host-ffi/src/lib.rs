@@ -382,6 +382,29 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
     });
 }
 
+type ClipSeek = extern "C" fn(*mut c_void, *mut c_void, u64) -> i32;
+type ClipInfoFn =
+    extern "C" fn(*mut c_void, *mut c_void, *mut studio_video::callbacks::ClipInfoC) -> i32;
+
+/// Register the app's extra reader functions for playing a video file on a cue (a bumper, a sermon clip), beside
+/// `snapeye_studio_set_reader_callbacks` (whose open/next/close give the pictures and `read_audio` the sound).
+/// `seek(handle, at_us)` positions so the next `next` returns the picture at or just before `at_us` (decode from
+/// the keyframe before it, discard up to there); `info(handle, out)` fills the file's duration, upright size, frame
+/// rate, has_audio and rotation. Both return 0, or negative on error. Pass NULL for either to clear.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_clip_reader_callbacks(
+    user: *mut c_void,
+    seek: Option<ClipSeek>,
+    info: Option<ClipInfoFn>,
+) {
+    studio_video::callbacks::set_clip_reader_callbacks(match (seek, info) {
+        (Some(seek), Some(info)) => {
+            Some(studio_video::callbacks::ClipReaderCallbacks { user, seek, info })
+        }
+        _ => None,
+    });
+}
+
 /// Sound for a mixer input (for example `mic1`): `count` mono float samples at 48 kHz. It reaches the mixer on the
 /// engine's next ticks and the recording when one is running. Returns 1 when accepted, 0 when the engine is not
 /// running, -1 for bad arguments.
