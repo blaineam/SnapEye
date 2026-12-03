@@ -208,7 +208,7 @@ impl Surface for CleanRig {
                 s.master.preset = match a.get("preset").and_then(Value::as_str) {
                     Some("broadcast") => LoudnessPreset::Broadcast,
                     Some("web") => LoudnessPreset::Web,
-                    Some("web_loud") => LoudnessPreset::WebLoud,
+                    Some("web_loud" | "webloud") => LoudnessPreset::WebLoud,
                     Some("podcast") => LoudnessPreset::Podcast,
                     Some("custom") => match a.get("lufs").and_then(Value::as_f64) {
                         Some(v) => LoudnessPreset::Custom(v as f32),

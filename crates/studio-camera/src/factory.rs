@@ -56,13 +56,18 @@ pub struct Transports {
 
 impl Default for Transports {
     fn default() -> Self {
-        Transports { http: Box::new(|_| Box::new(TcpHttp::default())), soap: Box::new(|_| Box::new(HttpTransport::default())) }
+        Transports {
+            http: Box::new(|_| Box::new(TcpHttp::default())),
+            soap: Box::new(|_| Box::new(HttpTransport::default())),
+        }
     }
 }
 
 /// The standard factory: VISCA over IP, ONVIF, vendor HTTP profiles (auto-detected unless `profile`
 /// is given), Windows UVC, and plain digital zoom.
-pub fn standard(lookup: CredentialLookup) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
+pub fn standard(
+    lookup: CredentialLookup,
+) -> impl FnMut(&Value) -> Result<NewCamera, String> + Send {
     standard_with(lookup, Transports::default())
 }
 
@@ -103,12 +108,17 @@ pub fn standard_with(
                 } else {
                     format!("{}/onvif/device_service", base_url(addr))
                 };
-                let c =
-                    OnvifCamera::connect((tr.soap)(pin), &url, credentials(arg, &lookup))
-                        .map_err(|e| e.to_string())?;
+                let c = OnvifCamera::connect((tr.soap)(pin), &url, credentials(arg, &lookup))
+                    .map_err(|e| e.to_string())?;
                 let host_base = url.split("/onvif/").next().unwrap_or(&url).to_string();
                 let mut probe = Client::new((tr.http)(pin), credentials(arg, &lookup));
-                let panel = dashboard_panel(&mut probe, &host_base, "/", name.unwrap_or(addr), s(arg, "credential_account"));
+                let panel = dashboard_panel(
+                    &mut probe,
+                    &host_base,
+                    "/",
+                    name.unwrap_or(addr),
+                    s(arg, "credential_account"),
+                );
                 Ok(NewCamera {
                     name: name.unwrap_or(addr).to_string(),
                     kind: "ip",
@@ -128,7 +138,13 @@ pub fn standard_with(
                         .ok_or("this camera's brand is not recognised; try ONVIF, or open its own dashboard")?,
                 };
                 let label = profile.name.clone();
-                let panel = dashboard_panel(&mut client, &base, &profile.dashboard, &label, s(arg, "credential_account"));
+                let panel = dashboard_panel(
+                    &mut client,
+                    &base,
+                    &profile.dashboard,
+                    &label,
+                    s(arg, "credential_account"),
+                );
                 Ok(NewCamera {
                     name: name.map_or(label, str::to_string),
                     kind: "ip",

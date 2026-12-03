@@ -88,6 +88,18 @@ fn presses_change_settings_and_the_audio_thread_picks_them_up() {
         Some(&json!({"id": "master", "preset": "web"})),
     )
     .unwrap();
+    r.press(
+        0,
+        "cleanup_loudness",
+        Some(&json!({"id": "master", "preset": "webloud"})),
+    )
+    .unwrap();
+    r.press(
+        0,
+        "cleanup_loudness",
+        Some(&json!({"id": "master", "preset": "web"})),
+    )
+    .unwrap();
     tick(&mut p);
     let st = r.state();
     let mic = &st.items[0];

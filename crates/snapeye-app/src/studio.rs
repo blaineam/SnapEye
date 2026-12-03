@@ -818,9 +818,9 @@ fn start() -> Running {
     let store: Arc<dyn SecretStore> = Arc::from(default_store());
     let lookup_store = store.clone();
     let mut cam_rig = CameraRig::new();
-    cam_rig.set_factory(studio_camera::factory::standard(Box::new(move |account: &str| {
-        lookup_store.get(account).ok().flatten()
-    })));
+    cam_rig.set_factory(studio_camera::factory::standard(Box::new(
+        move |account: &str| lookup_store.get(account).ok().flatten(),
+    )));
     let cameras = Arc::new(Mutex::new(cam_rig));
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
