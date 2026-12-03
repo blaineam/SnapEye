@@ -61,7 +61,7 @@ struct Screenshot {
 
 #[interface(name = "org.freedesktop.portal.Screenshot")]
 impl Screenshot {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         2
     }
@@ -102,7 +102,7 @@ struct Shortcuts {
 
 #[interface(name = "org.freedesktop.portal.GlobalShortcuts")]
 impl Shortcuts {
-    #[zbus(property)]
+    #[zbus(property, name = "version")]
     fn version(&self) -> u32 {
         1
     }

@@ -32,8 +32,10 @@ grep -q "global hotkeys *no" "$out/doctor.txt" # Sway has no GlobalShortcuts por
 grep -q "Bind these commands" "$out/doctor.txt"
 
 "$cli" shot -o "$out/full.png"
-[ "$(identify -format '%wx%h' "$out/full.png")" = 1280x720 ]
-[ "$(convert "$out/full.png" -format '%[hex:u.p{10,10}]' info:)" = FF0000 ]
+size=$(identify -format '%wx%h' "$out/full.png"); echo "size $size"
+[ "$size" = 1280x720 ]
+px=$(convert "$out/full.png" -format '%[hex:u.p{10,10}]' info:); echo "pixel $px"
+case "$px" in FF0000*) ;; *) echo "wrong colour"; exit 1 ;; esac
 "$cli" shot --region 100,100,400,300 -o "$out/region.png"
 [ "$(identify -format '%wx%h' "$out/region.png")" = 400x300 ]
 
