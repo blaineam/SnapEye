@@ -26,3 +26,6 @@ windows = { version = "0.101", features = [
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+studio-vcam = { path = "../studio-vcam" }
