@@ -371,6 +371,8 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
                 next,
                 rewind,
                 close,
+                // The audio reader joins the C interface with the Swift AVAssetReader side (se-macos).
+                read_audio: None,
             })
         }
         _ => None,
