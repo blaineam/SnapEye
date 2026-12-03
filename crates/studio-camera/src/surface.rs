@@ -94,7 +94,13 @@ impl CameraRig {
     }
 
     /// Add a camera. `kind` is `uvc`, `ip` or `ndi`. Capabilities are probed now.
-    pub fn add(&mut self, id: &str, name: &str, kind: &'static str, mut ctrl: Box<dyn CameraControl>) {
+    pub fn add(
+        &mut self,
+        id: &str,
+        name: &str,
+        kind: &'static str,
+        mut ctrl: Box<dyn CameraControl>,
+    ) {
         let (caps, online) = match ctrl.capabilities() {
             Ok(c) => (c, true),
             Err(_) => (Caps::default(), false),
@@ -154,19 +160,29 @@ impl CameraRig {
     /// Returns the cameras that could not be moved, with reasons.
     pub fn recall_scene(&mut self, scene: &str) -> Vec<(String, String)> {
         let list = self.shots.clone();
-        let mut cams: Vec<(&str, &mut dyn CameraControl)> =
-            self.cams.iter_mut().map(|c| (c.id.as_str(), c.ctrl.as_mut() as &mut dyn CameraControl)).collect();
+        let mut cams: Vec<(&str, &mut dyn CameraControl)> = self
+            .cams
+            .iter_mut()
+            .map(|c| (c.id.as_str(), c.ctrl.as_mut() as &mut dyn CameraControl))
+            .collect();
         let (rep, _moves) = list.recall_scene(scene, &mut cams);
         rep.failed
     }
 
     fn entry(&mut self, id: &str) -> std::result::Result<&mut Entry, PressError> {
-        self.cams.iter_mut().find(|c| c.id == id).ok_or_else(|| PressError::Refused(format!("no camera '{id}'")))
+        self.cams
+            .iter_mut()
+            .find(|c| c.id == id)
+            .ok_or_else(|| PressError::Refused(format!("no camera '{id}'")))
     }
 
     /// Housekeeping: stop moves whose release was lost, refresh readings, step the matches.
     pub fn poll(&mut self, now: Micros) {
-        let dt = if self.last_poll == 0 { 0.1 } else { (now.saturating_sub(self.last_poll)) as f32 / 1e6 };
+        let dt = if self.last_poll == 0 {
+            0.1
+        } else {
+            (now.saturating_sub(self.last_poll)) as f32 / 1e6
+        };
         self.last_poll = now;
         for c in &mut self.cams {
             if let Some(t0) = c.ptz_moving_since {
@@ -184,8 +200,17 @@ impl CameraRig {
         if !self.running {
             return;
         }
-        let Some(ref_id) = self.reference.clone() else { return };
-        let Some(rt) = self.cams.iter().find(|c| c.id == ref_id).and_then(|c| c.thumb.clone()) else { return };
+        let Some(ref_id) = self.reference.clone() else {
+            return;
+        };
+        let Some(rt) = self
+            .cams
+            .iter()
+            .find(|c| c.id == ref_id)
+            .and_then(|c| c.thumb.clone())
+        else {
+            return;
+        };
         let cfg = self.cfg;
         for c in &mut self.cams {
             if c.id == ref_id {
@@ -207,7 +232,11 @@ impl CameraRig {
                 Ok(_) => {}
                 Err(_) => c.online = false,
             }
-            c.delta = Some(mean_delta_e(rt.pic(), Picture::new(t.width, t.height, &g), 2));
+            c.delta = Some(mean_delta_e(
+                rt.pic(),
+                Picture::new(t.width, t.height, &g),
+                2,
+            ));
         }
     }
 }
@@ -253,7 +282,10 @@ fn unit(c: Control) -> &'static str {
 fn camera_item(e: &Entry, reference: Option<&str>, locked: bool, running: bool) -> Value {
     let mut controls = serde_json::Map::new();
     for (c, cap) in &e.caps.controls {
-        let r = e.readings.get(c).copied().unwrap_or(Reading { value: cap.range.default, auto: false });
+        let r = e.readings.get(c).copied().unwrap_or(Reading {
+            value: cap.range.default,
+            auto: false,
+        });
         controls.insert(
             c.id().into(),
             json!({
@@ -268,7 +300,11 @@ fn camera_item(e: &Entry, reference: Option<&str>, locked: bool, running: bool) 
     } else {
         Value::Null
     };
-    let presets: Vec<Value> = e.presets.iter().map(|(k, (n, _))| json!({"id": k.to_string(), "name": n})).collect();
+    let presets: Vec<Value> = e
+        .presets
+        .iter()
+        .map(|(k, (n, _))| json!({"id": k.to_string(), "name": n}))
+        .collect();
     let (shown, scope) = match &e.thumb {
         Some(t) => {
             let mut px = t.rgba.clone();
@@ -321,7 +357,9 @@ fn obj(arg: Option<&Value>) -> std::result::Result<&Value, PressError> {
 }
 
 fn cam_id(a: &Value) -> std::result::Result<&str, PressError> {
-    a.get("id").and_then(Value::as_str).ok_or_else(|| PressError::Refused("which camera? (id)".into()))
+    a.get("id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| PressError::Refused("which camera? (id)".into()))
 }
 
 fn err(e: CamError) -> PressError {
@@ -346,7 +384,9 @@ impl Surface for CameraRig {
             },
             live: false,
             controls: vec![
-                UiControl::new("match_run", "Match to reference").primary().disabled(self.reference.is_none()),
+                UiControl::new("match_run", "Match to reference")
+                    .primary()
+                    .disabled(self.reference.is_none()),
                 UiControl::new("match_lock", "Lock").active(self.locked),
                 UiControl::new("match_clear", "Clear"),
             ],
@@ -356,7 +396,12 @@ impl Surface for CameraRig {
         }
     }
 
-    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> std::result::Result<(), PressError> {
+    fn press(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> std::result::Result<(), PressError> {
         match id {
             "cam_set" => {
                 let a = obj(arg)?;
@@ -367,7 +412,11 @@ impl Surface for CameraRig {
                     .and_then(Control::from_id)
                     .ok_or_else(|| PressError::Refused("which control?".into()))?;
                 if !e.caps.supports(c) {
-                    return Err(PressError::Refused(format!("{} has no {} control", e.name, c.label().to_lowercase())));
+                    return Err(PressError::Refused(format!(
+                        "{} has no {} control",
+                        e.name,
+                        c.label().to_lowercase()
+                    )));
                 }
                 if let Some(auto) = a.get("auto").and_then(Value::as_bool) {
                     e.ctrl.set_auto(c, auto).map_err(err)?;
@@ -386,13 +435,23 @@ impl Surface for CameraRig {
                 let e = self.entry(cam_id(a)?)?;
                 let dir = a.get("dir").and_then(Value::as_str).unwrap_or("");
                 if dir == "home" {
-                    e.ctrl.ptz_goto(Pose { pan: 0.0, tilt: 0.0, zoom: e.pose.zoom }).map_err(err)?;
+                    e.ctrl
+                        .ptz_goto(Pose {
+                            pan: 0.0,
+                            tilt: 0.0,
+                            zoom: e.pose.zoom,
+                        })
+                        .map_err(err)?;
                     return Ok(());
                 }
                 if let Some(z) = a.get("zoom").and_then(Value::as_f64) {
-                    e.ctrl.ptz_velocity(0.0, 0.0, (z as f32).clamp(-1.0, 1.0)).map_err(err)?;
+                    e.ctrl
+                        .ptz_velocity(0.0, 0.0, (z as f32).clamp(-1.0, 1.0))
+                        .map_err(err)?;
                 } else {
-                    let (p, t) = dir_vec(dir).ok_or_else(|| PressError::Refused(format!("'{dir}' is not a direction")))?;
+                    let (p, t) = dir_vec(dir).ok_or_else(|| {
+                        PressError::Refused(format!("'{dir}' is not a direction"))
+                    })?;
                     // Held moves go at a gentle speed; the pad's own speed (0..1) scales it.
                     let sp = a.get("speed").and_then(Value::as_f64).unwrap_or(0.5) as f32;
                     e.ctrl.ptz_velocity(p * sp, t * sp, 0.0).map_err(err)?;
@@ -412,13 +471,21 @@ impl Surface for CameraRig {
                 let action = a.get("action").and_then(Value::as_str).unwrap_or("");
                 match action {
                     "save" => {
-                        let slot = (0..=255u8).find(|s| !e.presets.contains_key(s)).ok_or_else(|| PressError::Refused("no free preset".into()))?;
-                        let name = a.get("name").and_then(Value::as_str).map_or_else(|| format!("Preset {}", slot + 1), str::to_string);
+                        let slot = (0..=255u8)
+                            .find(|s| !e.presets.contains_key(s))
+                            .ok_or_else(|| PressError::Refused("no free preset".into()))?;
+                        let name = a
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .map_or_else(|| format!("Preset {}", slot + 1), str::to_string);
                         let pose = e.ctrl.ptz_position().ok();
                         if e.caps.ptz.presets > 0 && slot < e.caps.ptz.presets {
                             e.ctrl.preset_store(slot).map_err(err)?;
                         } else if pose.is_none() {
-                            return Err(PressError::Refused(format!("{} cannot remember positions", e.name)));
+                            return Err(PressError::Refused(format!(
+                                "{} cannot remember positions",
+                                e.name
+                            )));
                         }
                         e.presets.insert(slot, (name, pose));
                         Ok(())
@@ -426,13 +493,21 @@ impl Surface for CameraRig {
                     "recall" | "delete" => {
                         let slot: u8 = a
                             .get("preset")
-                            .and_then(|v| v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_u64().map(|n| n as u8)))
+                            .and_then(|v| {
+                                v.as_str()
+                                    .and_then(|s| s.parse().ok())
+                                    .or_else(|| v.as_u64().map(|n| n as u8))
+                            })
                             .ok_or_else(|| PressError::Refused("which preset?".into()))?;
                         if action == "delete" {
                             e.presets.remove(&slot);
                             return Ok(());
                         }
-                        let (_, pose) = e.presets.get(&slot).cloned().ok_or_else(|| PressError::Refused("no such preset".into()))?;
+                        let (_, pose) = e
+                            .presets
+                            .get(&slot)
+                            .cloned()
+                            .ok_or_else(|| PressError::Refused("no such preset".into()))?;
                         if e.caps.ptz.presets > 0 && slot < e.caps.ptz.presets {
                             e.ctrl.preset_recall(slot).map_err(err)?;
                         } else if let Some(p) = pose {
@@ -440,7 +515,9 @@ impl Surface for CameraRig {
                         }
                         Ok(())
                     }
-                    other => Err(PressError::Refused(format!("'{other}' is not a preset action"))),
+                    other => Err(PressError::Refused(format!(
+                        "'{other}' is not a preset action"
+                    ))),
                 }
             }
             "match_reference" => {
@@ -463,7 +540,10 @@ impl Surface for CameraRig {
                 Ok(())
             }
             "match_lock" => {
-                let on = arg.and_then(|a| a.get("on")).and_then(Value::as_bool).unwrap_or(!self.locked);
+                let on = arg
+                    .and_then(|a| a.get("on"))
+                    .and_then(Value::as_bool)
+                    .unwrap_or(!self.locked);
                 self.locked = on;
                 for c in &mut self.cams {
                     if let Some(m) = &mut c.matcher {
@@ -492,12 +572,20 @@ impl Surface for CameraRig {
         }
     }
 
-    fn set_option(&mut self, _now: Micros, id: &str, _value: &Value) -> std::result::Result<(), PressError> {
+    fn set_option(
+        &mut self,
+        _now: Micros,
+        id: &str,
+        _value: &Value,
+    ) -> std::result::Result<(), PressError> {
         Err(PressError::Unknown(id.into()))
     }
 }
 
 /// Is the camera's match finished (software stage) or held?
 pub fn match_stage(rig: &CameraRig, id: &str) -> Option<Stage> {
-    rig.cams.iter().find(|c| c.id == id).and_then(|c| c.matcher.as_ref().map(HardwareMatch::stage))
+    rig.cams
+        .iter()
+        .find(|c| c.id == id)
+        .and_then(|c| c.matcher.as_ref().map(HardwareMatch::stage))
 }

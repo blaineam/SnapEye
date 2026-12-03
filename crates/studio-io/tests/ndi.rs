@@ -1,4 +1,8 @@
 mod support;
+
+/// The fake runtime records to the file named by an environment variable, which is process
+/// wide: the tests that read recordings take turns.
+static RECORDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 use std::path::Path;
 use studio_io::ndi::*;
 
@@ -76,6 +80,7 @@ fn receives_video_and_audio_with_timestamps() {
 
 #[test]
 fn sends_the_program_and_the_runtime_records_it() {
+    let _turn = RECORDING.lock().unwrap_or_else(|e| e.into_inner());
     let rec = std::env::temp_dir().join(format!("studio-io-rec-{}.txt", std::process::id()));
     let _ = std::fs::remove_file(&rec);
     std::env::set_var("FAKE_NDI_RECORD", &rec);
@@ -184,4 +189,41 @@ fn the_input_thread_finds_the_source_delivers_frames_and_stops_cleanly() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     drop(input);
+}
+
+#[test]
+fn ndi_ptz_commands_reach_the_runtime_through_studio_cameras_control() {
+    let _turn = RECORDING.lock().unwrap_or_else(|e| e.into_inner());
+    use studio_camera::control::{CameraControl, Control};
+    use studio_camera::ndi_ptz::NdiPtzCamera;
+    let rec = std::env::temp_dir().join(format!("studio-io-ptz-{}.txt", std::process::id()));
+    let _ = std::fs::remove_file(&rec);
+    std::env::set_var("FAKE_NDI_RECORD", &rec);
+    let rt = NdiRuntime::load_from(support::fake_ndi()).unwrap();
+    let src = rt.find_sources(10).unwrap().remove(0);
+    let rx = rt.receiver(&src, "Studio").unwrap();
+    let mut cam = NdiPtzCamera::new(rx, "Pattern A");
+    assert!(cam.capabilities().unwrap().ptz.pan_tilt);
+    cam.ptz_velocity(0.5, -0.25, 0.1).unwrap();
+    cam.ptz_stop().unwrap();
+    cam.set(Control::Focus, 0.75).unwrap();
+    cam.set_auto(Control::Exposure, true).unwrap();
+    cam.preset_store(3).unwrap();
+    cam.preset_recall(3).unwrap();
+    let text = std::fs::read_to_string(&rec).unwrap();
+    for want in [
+        "ptz pan_tilt_speed 0.5 -0.25",
+        "ptz zoom_speed 0.1",
+        "ptz focus 0.75",
+        "ptz exposure_auto",
+        "ptz store_preset 3",
+        "ptz recall_preset 3",
+    ] {
+        assert!(text.contains(want), "missing `{want}` in:\n{text}");
+    }
+    // The stop sends zero speeds.
+    assert!(text.contains("ptz pan_tilt_speed 0 0"), "{text}");
+    // A sender that refuses a command is an error in words, not silence.
+    let e = cam.preset_recall(99).unwrap_err().to_string();
+    assert!(e.contains("did not take the command"), "{e}");
 }

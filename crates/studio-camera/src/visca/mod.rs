@@ -47,16 +47,25 @@ fn hdr(addr: u8) -> u8 {
 }
 
 fn nibbles16(v: u16) -> [u8; 4] {
-    [(v >> 12) as u8 & 0xF, (v >> 8) as u8 & 0xF, (v >> 4) as u8 & 0xF, v as u8 & 0xF]
+    [
+        (v >> 12) as u8 & 0xF,
+        (v >> 8) as u8 & 0xF,
+        (v >> 4) as u8 & 0xF,
+        v as u8 & 0xF,
+    ]
 }
 
 fn from_nibbles(b: &[u8]) -> u16 {
-    (u16::from(b[0] & 0xF) << 12) | (u16::from(b[1] & 0xF) << 8) | (u16::from(b[2] & 0xF) << 4) | u16::from(b[3] & 0xF)
+    (u16::from(b[0] & 0xF) << 12)
+        | (u16::from(b[1] & 0xF) << 8)
+        | (u16::from(b[2] & 0xF) << 4)
+        | u16::from(b[3] & 0xF)
 }
 
 /// Pan-tilt drive. `pan`: -1 left .. 1 right, `tilt`: -1 down .. 1 up, scaled to the speed limits.
 pub fn pan_tilt_drive(addr: u8, pan: f32, tilt: f32, lim: &Limits) -> Vec<u8> {
-    let speed = |v: f32, max: u8| ((v.abs().clamp(0.0, 1.0) * f32::from(max)).round() as u8).clamp(1, max);
+    let speed =
+        |v: f32, max: u8| ((v.abs().clamp(0.0, 1.0) * f32::from(max)).round() as u8).clamp(1, max);
     let dir = |v: f32, neg: u8, pos: u8| {
         if v < -0.001 {
             neg
@@ -67,7 +76,10 @@ pub fn pan_tilt_drive(addr: u8, pan: f32, tilt: f32, lim: &Limits) -> Vec<u8> {
         }
     };
     vec![
-        hdr(addr), 0x01, 0x06, 0x01,
+        hdr(addr),
+        0x01,
+        0x06,
+        0x01,
         speed(pan, lim.max_pan_speed),
         speed(tilt, lim.max_tilt_speed),
         dir(pan, 0x01, 0x02),
@@ -108,7 +120,14 @@ pub fn focus_direct(addr: u8, pos: u16) -> Vec<u8> {
 }
 
 pub fn focus_auto(addr: u8, on: bool) -> Vec<u8> {
-    vec![hdr(addr), 0x01, 0x04, 0x38, if on { 0x02 } else { 0x03 }, 0xFF]
+    vec![
+        hdr(addr),
+        0x01,
+        0x04,
+        0x38,
+        if on { 0x02 } else { 0x03 },
+        0xFF,
+    ]
 }
 
 pub fn preset(addr: u8, action: PresetAction, slot: u8) -> Vec<u8> {
@@ -137,7 +156,17 @@ pub fn wb_mode(addr: u8, m: WbMode) -> Vec<u8> {
 
 /// Red (`blue = false`) or blue gain, 0..=255.
 pub fn wb_gain(addr: u8, blue: bool, v: u8) -> Vec<u8> {
-    vec![hdr(addr), 0x01, 0x04, if blue { 0x44 } else { 0x43 }, 0x00, 0x00, v >> 4, v & 0xF, 0xFF]
+    vec![
+        hdr(addr),
+        0x01,
+        0x04,
+        if blue { 0x44 } else { 0x43 },
+        0x00,
+        0x00,
+        v >> 4,
+        v & 0xF,
+        0xFF,
+    ]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +184,17 @@ pub fn ae_mode(addr: u8, m: AeMode) -> Vec<u8> {
 
 /// Direct values for shutter (0x4A), iris (0x4B), gain (0x4C), bright (0x4D): a byte in two nibbles.
 pub fn ae_direct(addr: u8, which: AeValue, v: u8) -> Vec<u8> {
-    vec![hdr(addr), 0x01, 0x04, which as u8, 0x00, 0x00, v >> 4, v & 0xF, 0xFF]
+    vec![
+        hdr(addr),
+        0x01,
+        0x04,
+        which as u8,
+        0x00,
+        0x00,
+        v >> 4,
+        v & 0xF,
+        0xFF,
+    ]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,21 +229,32 @@ pub const INQ_BRIGHT: [u8; 2] = [0x04, 0x4D];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
-    Ack { socket: u8 },
-    Completion { socket: u8 },
+    Ack {
+        socket: u8,
+    },
+    Completion {
+        socket: u8,
+    },
     /// An inquiry answer: the bytes between `90 50` and `FF`.
     Answer(Vec<u8>),
-    Error { socket: u8, code: u8 },
+    Error {
+        socket: u8,
+        code: u8,
+    },
     /// `88 30 0w FF` address set and similar; ignored by the driver.
     Other(Vec<u8>),
 }
 
 pub fn parse_reply(b: &[u8]) -> Result<Reply> {
     if b.len() < 3 || *b.last().unwrap_or(&0) != 0xFF {
-        return Err(CamError::Protocol(format!("a VISCA message ends in FF: {b:02X?}")));
+        return Err(CamError::Protocol(format!(
+            "a VISCA message ends in FF: {b:02X?}"
+        )));
     }
     if b[0] & 0x80 == 0 {
-        return Err(CamError::Protocol(format!("a VISCA message starts with 8x/9x: {b:02X?}")));
+        return Err(CamError::Protocol(format!(
+            "a VISCA message starts with 8x/9x: {b:02X?}"
+        )));
     }
     let (kind, socket) = (b[1] & 0xF0, b[1] & 0x0F);
     match (kind, b.len()) {
@@ -256,9 +306,14 @@ impl UdpTransport {
             .map_err(|e| CamError::Io(e.to_string()))?
             .next()
             .ok_or_else(|| CamError::Io(format!("no address for {host}")))?;
-        let bind = if addr.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+        let bind = if addr.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        };
         let sock = UdpSocket::bind(bind).map_err(|e| CamError::Io(e.to_string()))?;
-        sock.connect(addr).map_err(|e| CamError::Io(e.to_string()))?;
+        sock.connect(addr)
+            .map_err(|e| CamError::Io(e.to_string()))?;
         Ok(UdpTransport {
             sock,
             seq: 1,
@@ -269,7 +324,11 @@ impl UdpTransport {
 
 /// Wrap a VISCA message in the IP header.
 pub fn ip_frame(msg: &[u8], seq: u32) -> Vec<u8> {
-    let ty: [u8; 2] = if msg.get(1) == Some(&0x09) { [0x01, 0x10] } else { [0x01, 0x00] };
+    let ty: [u8; 2] = if msg.get(1) == Some(&0x09) {
+        [0x01, 0x10]
+    } else {
+        [0x01, 0x00]
+    };
     let mut v = Vec::with_capacity(8 + msg.len());
     v.extend_from_slice(&ty);
     v.extend_from_slice(&(msg.len() as u16).to_be_bytes());
@@ -285,16 +344,24 @@ pub fn ip_unframe(d: &[u8]) -> Result<(u16, u32, &[u8])> {
     }
     let len = usize::from(u16::from_be_bytes([d[2], d[3]]));
     if d.len() < 8 + len {
-        return Err(CamError::Protocol("VISCA-over-IP length does not match".into()));
+        return Err(CamError::Protocol(
+            "VISCA-over-IP length does not match".into(),
+        ));
     }
-    Ok((u16::from_be_bytes([d[0], d[1]]), u32::from_be_bytes([d[4], d[5], d[6], d[7]]), &d[8..8 + len]))
+    Ok((
+        u16::from_be_bytes([d[0], d[1]]),
+        u32::from_be_bytes([d[4], d[5], d[6], d[7]]),
+        &d[8..8 + len],
+    ))
 }
 
 impl ViscaTransport for UdpTransport {
     fn send(&mut self, msg: &[u8]) -> Result<()> {
         let f = ip_frame(msg, self.seq);
         self.seq = self.seq.wrapping_add(1);
-        self.sock.send(&f).map_err(|e| CamError::Io(e.to_string()))?;
+        self.sock
+            .send(&f)
+            .map_err(|e| CamError::Io(e.to_string()))?;
         Ok(())
     }
 
@@ -305,7 +372,14 @@ impl ViscaTransport for UdpTransport {
         let mut buf = [0u8; 256];
         match self.sock.recv(&mut buf) {
             Ok(n) => Ok(Some(ip_unframe(&buf[..n])?.2.to_vec())),
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Ok(None),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                Ok(None)
+            }
             Err(e) => Err(CamError::Io(e.to_string())),
         }
     }
@@ -333,13 +407,20 @@ impl<T: std::io::Read + std::io::Write + Send> StreamTransport<T> {
     /// `io` must return `TimedOut`/`WouldBlock` (or `Ok(0)`) from `read` when no byte is waiting;
     /// open the serial port with a short read timeout (and 9600/38400/115200 baud, 8N1).
     pub fn new(io: T, name: &str) -> Self {
-        StreamTransport { io, name: name.into(), pending: vec![] }
+        StreamTransport {
+            io,
+            name: name.into(),
+            pending: vec![],
+        }
     }
 }
 
 impl<T: std::io::Read + std::io::Write + Send> ViscaTransport for StreamTransport<T> {
     fn send(&mut self, msg: &[u8]) -> Result<()> {
-        self.io.write_all(msg).and_then(|()| self.io.flush()).map_err(|e| CamError::Io(e.to_string()))
+        self.io
+            .write_all(msg)
+            .and_then(|()| self.io.flush())
+            .map_err(|e| CamError::Io(e.to_string()))
     }
 
     fn recv(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>> {
@@ -352,7 +433,11 @@ impl<T: std::io::Read + std::io::Write + Send> ViscaTransport for StreamTranspor
             match self.io.read(&mut b) {
                 Ok(0) => {}
                 Ok(n) => self.pending.extend_from_slice(&b[..n]),
-                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) => {}
                 Err(e) => return Err(CamError::Io(e.to_string())),
             }
             if Instant::now() >= end {
@@ -480,7 +565,10 @@ impl<T: ViscaTransport> ViscaCamera<T> {
         loop {
             self.t.flush();
             self.t.send(&msg)?;
-            match self.t.recv(self.timeouts.ack.max(Duration::from_millis(400)))? {
+            match self
+                .t
+                .recv(self.timeouts.ack.max(Duration::from_millis(400)))?
+            {
                 None => {
                     attempt += 1;
                     if attempt > self.timeouts.retries {
@@ -490,8 +578,14 @@ impl<T: ViscaTransport> ViscaCamera<T> {
                 Some(m) => match parse_reply(&m)? {
                     Reply::Answer(a) => return Ok(a),
                     Reply::Error { code: 0x02, .. } => return Err(CamError::Unsupported("that")),
-                    Reply::Error { code, .. } => return Err(CamError::Rejected(error_text(code).into())),
-                    other => return Err(CamError::Protocol(format!("expected an answer, got {other:?}"))),
+                    Reply::Error { code, .. } => {
+                        return Err(CamError::Rejected(error_text(code).into()))
+                    }
+                    other => {
+                        return Err(CamError::Protocol(format!(
+                            "expected an answer, got {other:?}"
+                        )))
+                    }
                 },
             }
         }
@@ -503,11 +597,20 @@ impl<T: ViscaTransport> ViscaCamera<T> {
             let t = (v.clamp(-1.0, 1.0) + 1.0) / 2.0;
             (f32::from(lo) + t * (f32::from(hi) - f32::from(lo))).round() as i16
         };
-        (map(p.pan, l.pan.0, l.pan.1), map(p.tilt, l.tilt.0, l.tilt.1), (p.zoom.clamp(0.0, 1.0) * f32::from(l.zoom_max)).round() as u16)
+        (
+            map(p.pan, l.pan.0, l.pan.1),
+            map(p.tilt, l.tilt.0, l.tilt.1),
+            (p.zoom.clamp(0.0, 1.0) * f32::from(l.zoom_max)).round() as u16,
+        )
     }
 
     fn ae_ranges() -> [(Control, AeValue, [u8; 2], Range); 4] {
-        let r = |max| Range { min: 0.0, max, step: 1.0, default: 0.0 };
+        let r = |max| Range {
+            min: 0.0,
+            max,
+            step: 1.0,
+            default: 0.0,
+        };
         [
             (Control::Exposure, AeValue::Shutter, INQ_SHUTTER, r(21.0)),
             (Control::Iris, AeValue::Iris, INQ_IRIS, r(17.0)),
@@ -518,7 +621,12 @@ impl<T: ViscaTransport> ViscaCamera<T> {
 }
 
 fn ranged(max: f32) -> Range {
-    Range { min: 0.0, max, step: 1.0, default: 0.0 }
+    Range {
+        min: 0.0,
+        max,
+        step: 1.0,
+        default: 0.0,
+    }
 }
 
 impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
@@ -545,23 +653,60 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
             caps.ptz.presets = self.limits.presets;
         }
         if caps.ptz.zoom {
-            caps.controls.insert(Control::Zoom, Capability { range: Range { min: 0.0, max: f32::from(self.limits.zoom_max), step: 1.0, default: 0.0 }, auto: false });
+            caps.controls.insert(
+                Control::Zoom,
+                Capability {
+                    range: Range {
+                        min: 0.0,
+                        max: f32::from(self.limits.zoom_max),
+                        step: 1.0,
+                        default: 0.0,
+                    },
+                    auto: false,
+                },
+            );
         }
         if probe(self, &INQ_FOCUS_POS)? {
-            caps.controls.insert(Control::Focus, Capability { range: Range { min: 0.0, max: 65535.0, step: 1.0, default: 0.0 }, auto: true });
+            caps.controls.insert(
+                Control::Focus,
+                Capability {
+                    range: Range {
+                        min: 0.0,
+                        max: 65535.0,
+                        step: 1.0,
+                        default: 0.0,
+                    },
+                    auto: true,
+                },
+            );
         }
         let has_ae = probe(self, &INQ_AE_MODE)?;
         if has_ae {
             for (c, _, q, r) in Self::ae_ranges() {
                 if probe(self, &q)? {
-                    caps.controls.insert(c, Capability { range: r, auto: true });
+                    caps.controls.insert(
+                        c,
+                        Capability {
+                            range: r,
+                            auto: true,
+                        },
+                    );
                 }
             }
         }
         if probe(self, &INQ_WB_MODE)? {
-            for (c, q) in [(Control::WbRedGain, INQ_RGAIN), (Control::WbBlueGain, INQ_BGAIN)] {
+            for (c, q) in [
+                (Control::WbRedGain, INQ_RGAIN),
+                (Control::WbBlueGain, INQ_BGAIN),
+            ] {
                 if probe(self, &q)? {
-                    caps.controls.insert(c, Capability { range: ranged(255.0), auto: true });
+                    caps.controls.insert(
+                        c,
+                        Capability {
+                            range: ranged(255.0),
+                            auto: true,
+                        },
+                    );
                 }
             }
         }
@@ -578,7 +723,10 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
                 if r.len() < 4 {
                     return Err(CamError::Protocol("short zoom answer".into()));
                 }
-                Ok(Reading { value: f32::from(from_nibbles(&r)), auto: false })
+                Ok(Reading {
+                    value: f32::from(from_nibbles(&r)),
+                    auto: false,
+                })
             }
             Control::Focus => {
                 let p = self.ask(&INQ_FOCUS_POS)?;
@@ -586,25 +734,41 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
                 if p.len() < 4 || m.is_empty() {
                     return Err(CamError::Protocol("short focus answer".into()));
                 }
-                Ok(Reading { value: f32::from(from_nibbles(&p)), auto: m[0] == 0x02 })
+                Ok(Reading {
+                    value: f32::from(from_nibbles(&p)),
+                    auto: m[0] == 0x02,
+                })
             }
             Control::WbRedGain | Control::WbBlueGain => {
-                let q = if c == Control::WbRedGain { INQ_RGAIN } else { INQ_BGAIN };
+                let q = if c == Control::WbRedGain {
+                    INQ_RGAIN
+                } else {
+                    INQ_BGAIN
+                };
                 let v = self.ask(&q)?;
                 let m = self.ask(&INQ_WB_MODE)?;
                 if v.len() < 4 || m.is_empty() {
                     return Err(CamError::Protocol("short white balance answer".into()));
                 }
-                Ok(Reading { value: f32::from((v[2] << 4) | (v[3] & 0xF)), auto: m[0] != WbMode::Manual as u8 })
+                Ok(Reading {
+                    value: f32::from((v[2] << 4) | (v[3] & 0xF)),
+                    auto: m[0] != WbMode::Manual as u8,
+                })
             }
             Control::Exposure | Control::Iris | Control::Gain | Control::Brightness => {
-                let (_, _, q, _) = Self::ae_ranges().into_iter().find(|(k, ..)| *k == c).ok_or(CamError::Unsupported(c.label()))?;
+                let (_, _, q, _) = Self::ae_ranges()
+                    .into_iter()
+                    .find(|(k, ..)| *k == c)
+                    .ok_or(CamError::Unsupported(c.label()))?;
                 let v = self.ask(&q)?;
                 let m = self.ask(&INQ_AE_MODE)?;
                 if v.len() < 4 || m.is_empty() {
                     return Err(CamError::Protocol("short exposure answer".into()));
                 }
-                Ok(Reading { value: f32::from((v[2] << 4) | (v[3] & 0xF)), auto: m[0] == AeMode::Auto as u8 })
+                Ok(Reading {
+                    value: f32::from((v[2] << 4) | (v[3] & 0xF)),
+                    auto: m[0] == AeMode::Auto as u8,
+                })
             }
             other => Err(CamError::Unsupported(other.label())),
         }
@@ -612,9 +776,17 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
 
     fn set(&mut self, c: Control, value: f32) -> Result<()> {
         let caps = self.capabilities()?;
-        let cap = caps.controls.get(&c).ok_or(CamError::Unsupported(c.label()))?;
+        let cap = caps
+            .controls
+            .get(&c)
+            .ok_or(CamError::Unsupported(c.label()))?;
         if !cap.range.contains(value) {
-            return Err(CamError::OutOfRange { what: c.label(), min: cap.range.min, max: cap.range.max, got: value });
+            return Err(CamError::OutOfRange {
+                what: c.label(),
+                min: cap.range.min,
+                max: cap.range.max,
+                got: value,
+            });
         }
         let v = cap.range.snap(value);
         let a = self.addr;
@@ -629,7 +801,10 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
                 self.command(&wb_gain(a, c == Control::WbBlueGain, v as u8))
             }
             Control::Exposure | Control::Iris | Control::Gain | Control::Brightness => {
-                let (_, which, _, _) = Self::ae_ranges().into_iter().find(|(k, ..)| *k == c).ok_or(CamError::Unsupported(c.label()))?;
+                let (_, which, _, _) = Self::ae_ranges()
+                    .into_iter()
+                    .find(|(k, ..)| *k == c)
+                    .ok_or(CamError::Unsupported(c.label()))?;
                 self.command(&ae_mode(a, AeMode::Manual))?;
                 self.command(&ae_direct(a, which, v as u8))
             }
@@ -695,7 +870,9 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
                 return Err(CamError::Protocol("short pan/tilt answer".into()));
             }
             let (pan, tilt) = (from_nibbles(&r[0..4]) as i16, from_nibbles(&r[4..8]) as i16);
-            let unmap = |v: i16, lo: i16, hi: i16| (f32::from(v) - f32::from(lo)) / (f32::from(hi) - f32::from(lo)) * 2.0 - 1.0;
+            let unmap = |v: i16, lo: i16, hi: i16| {
+                (f32::from(v) - f32::from(lo)) / (f32::from(hi) - f32::from(lo)) * 2.0 - 1.0
+            };
             p.pan = unmap(pan, l.pan.0, l.pan.1);
             p.tilt = unmap(tilt, l.tilt.0, l.tilt.1);
         }
@@ -711,7 +888,12 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
 
     fn preset_store(&mut self, slot: u8) -> Result<()> {
         if slot >= self.limits.presets {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: f32::from(self.limits.presets - 1), got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: f32::from(self.limits.presets - 1),
+                got: f32::from(slot),
+            });
         }
         let a = self.addr;
         self.command(&preset(a, PresetAction::Set, slot))
@@ -719,7 +901,12 @@ impl<T: ViscaTransport> CameraControl for ViscaCamera<T> {
 
     fn preset_recall(&mut self, slot: u8) -> Result<()> {
         if slot >= self.limits.presets {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: f32::from(self.limits.presets - 1), got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: f32::from(self.limits.presets - 1),
+                got: f32::from(slot),
+            });
         }
         let a = self.addr;
         self.command(&preset(a, PresetAction::Recall, slot))

@@ -79,11 +79,13 @@ impl SimCamera {
     pub fn advance(&mut self, dt: f32) {
         let l = self.limits;
         let step = |cur: i16, lo: i16, hi: i16, v: f32| {
-            (f32::from(cur) + v * dt * (f32::from(hi) - f32::from(lo)) / 10.0).clamp(f32::from(lo), f32::from(hi)) as i16
+            (f32::from(cur) + v * dt * (f32::from(hi) - f32::from(lo)) / 10.0)
+                .clamp(f32::from(lo), f32::from(hi)) as i16
         };
         self.pan = step(self.pan, l.pan.0, l.pan.1, self.vel.0);
         self.tilt = step(self.tilt, l.tilt.0, l.tilt.1, self.vel.1);
-        self.zoom = (f32::from(self.zoom) + self.vel.2 * dt * f32::from(l.zoom_max) / 8.0).clamp(0.0, f32::from(l.zoom_max)) as u16;
+        self.zoom = (f32::from(self.zoom) + self.vel.2 * dt * f32::from(l.zoom_max) / 8.0)
+            .clamp(0.0, f32::from(l.zoom_max)) as u16;
     }
 
     fn reply_ok(&mut self) -> Vec<Vec<u8>> {
@@ -287,13 +289,20 @@ pub struct SimTransport {
 
 impl SimTransport {
     pub fn new(cam: Shared) -> SimTransport {
-        SimTransport { cam, queue: VecDeque::new() }
+        SimTransport {
+            cam,
+            queue: VecDeque::new(),
+        }
     }
 }
 
 impl ViscaTransport for SimTransport {
     fn send(&mut self, msg: &[u8]) -> Result<()> {
-        let replies = self.cam.lock().map_err(|_| CamError::Io("sim poisoned".into()))?.handle(msg);
+        let replies = self
+            .cam
+            .lock()
+            .map_err(|_| CamError::Io("sim poisoned".into()))?
+            .handle(msg);
         self.queue.extend(replies);
         Ok(())
     }
@@ -325,7 +334,8 @@ pub struct UdpServer {
 impl UdpServer {
     pub fn start(cam: Shared) -> UdpServer {
         let sock = UdpSocket::bind("127.0.0.1:0").expect("bind");
-        sock.set_read_timeout(Some(Duration::from_millis(20))).expect("timeout");
+        sock.set_read_timeout(Some(Duration::from_millis(20)))
+            .expect("timeout");
         let port = sock.local_addr().expect("addr").port();
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let datagrams = Arc::new(Mutex::new(Vec::new()));
@@ -333,11 +343,15 @@ impl UdpServer {
         let handle = std::thread::spawn(move || {
             let mut buf = [0u8; 512];
             while !s2.load(std::sync::atomic::Ordering::Relaxed) {
-                let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+                let Ok((n, from)) = sock.recv_from(&mut buf) else {
+                    continue;
+                };
                 if let Ok(mut d) = d2.lock() {
                     d.push(buf[..n].to_vec());
                 }
-                let Ok((_ty, seq, payload)) = ip_unframe(&buf[..n]) else { continue };
+                let Ok((_ty, seq, payload)) = ip_unframe(&buf[..n]) else {
+                    continue;
+                };
                 let replies = match c2.lock() {
                     Ok(mut c) => c.handle(payload),
                     Err(_) => continue,
@@ -351,7 +365,13 @@ impl UdpServer {
                 }
             }
         });
-        UdpServer { port, cam, stop, handle: Some(handle), datagrams }
+        UdpServer {
+            port,
+            cam,
+            stop,
+            handle: Some(handle),
+            datagrams,
+        }
     }
 }
 

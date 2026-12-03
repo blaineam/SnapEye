@@ -154,3 +154,42 @@ fn a_self_signed_camera_is_refused_until_its_certificate_is_pinned_and_then_only
         .unwrap_err();
     assert!(e.to_string().contains("secure connection"), "{e}");
 }
+
+#[test]
+fn the_soap_transport_for_camera_control_speaks_https_and_honours_the_pin() {
+    use studio_camera::onvif::SoapTransport;
+    let (der, tls) = self_signed();
+    let s = OnvifTestServer::start(cfg(true), Some(tls)).unwrap();
+    let url = s.url("https");
+    let env = "<s:Envelope><s:Body><tds:GetDeviceInformation/></s:Body></s:Envelope>";
+    // Unknown self-signed certificate: refused in words.
+    let e = studio_io::soap::TlsSoapTransport::new(None)
+        .post(&url, env)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("secure connection"), "{e}");
+    // Pinned: works. A different pin: refused.
+    let pin = studio_io::tls::fingerprint(&der);
+    let body = studio_io::soap::TlsSoapTransport::new(Some(pin))
+        .post(&url, env)
+        .unwrap();
+    assert!(body.contains("IPC-9000"));
+    assert!(
+        studio_io::soap::TlsSoapTransport::new(Some("cd".repeat(32)))
+            .post(&url, env)
+            .is_err()
+    );
+    // Plain http works through the same transport.
+    let plain = OnvifTestServer::start(cfg(true), None).unwrap();
+    assert!(studio_io::soap::TlsSoapTransport::new(None)
+        .post(&plain.url("http"), env)
+        .unwrap()
+        .contains("Acme"));
+    // A device that does not answer is a timeout-style error, not a hang.
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let p = gone.local_addr().unwrap().port();
+    drop(gone);
+    assert!(studio_io::soap::TlsSoapTransport::new(None)
+        .post(&format!("http://127.0.0.1:{p}/x"), env)
+        .is_err());
+}

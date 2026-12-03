@@ -40,14 +40,32 @@ struct Rig {
 
 impl Rig {
     fn new(base: CameraModel, wb: Wb, ex: Ex) -> Rig {
-        let mut r = Rig { scene: Scene::studio(W, H), base, wb, ex, caps: Caps::default(), values: BTreeMap::new(), sets: vec![], auto_calls: vec![] };
-        let rg = |min, max, step, default| Range { min, max, step, default };
+        let mut r = Rig {
+            scene: Scene::studio(W, H),
+            base,
+            wb,
+            ex,
+            caps: Caps::default(),
+            values: BTreeMap::new(),
+            sets: vec![],
+            auto_calls: vec![],
+        };
+        let rg = |min, max, step, default| Range {
+            min,
+            max,
+            step,
+            default,
+        };
         match wb {
             Wb::Gains => {
                 r.add(Control::WbRedGain, rg(0.0, 255.0, 1.0, 128.0), true);
                 r.add(Control::WbBlueGain, rg(0.0, 255.0, 1.0, 128.0), true);
             }
-            Wb::Kelvin => r.add(Control::WhiteBalance, rg(2800.0, 6500.0, 100.0, 4600.0), true),
+            Wb::Kelvin => r.add(
+                Control::WhiteBalance,
+                rg(2800.0, 6500.0, 100.0, 4600.0),
+                true,
+            ),
             Wb::None => {}
         }
         match ex {
@@ -60,7 +78,13 @@ impl Rig {
 
     fn add(&mut self, c: Control, range: Range, auto: bool) {
         self.caps.controls.insert(c, Capability { range, auto });
-        self.values.insert(c, Reading { value: range.default, auto });
+        self.values.insert(
+            c,
+            Reading {
+                value: range.default,
+                auto,
+            },
+        );
     }
 
     /// What the camera's picture really is, given its settings.
@@ -118,15 +142,33 @@ impl CameraControl for Rig {
         Ok(self.caps.clone())
     }
     fn get(&mut self, c: Control) -> Result<Reading> {
-        self.values.get(&c).copied().ok_or(CamError::Unsupported(c.label()))
+        self.values
+            .get(&c)
+            .copied()
+            .ok_or(CamError::Unsupported(c.label()))
     }
     fn set(&mut self, c: Control, v: f32) -> Result<()> {
-        let cap = *self.caps.controls.get(&c).ok_or(CamError::Unsupported(c.label()))?;
+        let cap = *self
+            .caps
+            .controls
+            .get(&c)
+            .ok_or(CamError::Unsupported(c.label()))?;
         if !cap.range.contains(v) {
-            return Err(CamError::OutOfRange { what: c.label(), min: cap.range.min, max: cap.range.max, got: v });
+            return Err(CamError::OutOfRange {
+                what: c.label(),
+                min: cap.range.min,
+                max: cap.range.max,
+                got: v,
+            });
         }
         self.sets.push((c, v, cap.range.max - cap.range.min));
-        self.values.insert(c, Reading { value: v, auto: false });
+        self.values.insert(
+            c,
+            Reading {
+                value: v,
+                auto: false,
+            },
+        );
         Ok(())
     }
     fn set_auto(&mut self, c: Control, on: bool) -> Result<()> {
@@ -143,7 +185,15 @@ impl CameraControl for Rig {
 
 fn mean_de(a: &[u8], b: &[u8]) -> f32 {
     let n = a.len() / 4;
-    (0..n).map(|i| delta_e_rgb8([a[i * 4], a[i * 4 + 1], a[i * 4 + 2]], [b[i * 4], b[i * 4 + 1], b[i * 4 + 2]])).sum::<f32>() / n as f32
+    (0..n)
+        .map(|i| {
+            delta_e_rgb8(
+                [a[i * 4], a[i * 4 + 1], a[i * 4 + 2]],
+                [b[i * 4], b[i * 4 + 1], b[i * 4 + 2]],
+            )
+        })
+        .sum::<f32>()
+        / n as f32
 }
 
 fn graded(g: &Grade, rgba: &[u8]) -> Vec<u8> {
@@ -171,7 +221,13 @@ fn run(rig: &mut Rig, m: &mut HardwareMatch, seconds: f32) -> Run {
     while t < seconds {
         let tg = rig.picture();
         let o = m
-            .step(rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), t, dt)
+            .step(
+                rig,
+                Picture::new(W, H, &reference),
+                Picture::new(W, H, &tg),
+                t,
+                dt,
+            )
             .expect("step");
         if matches!(o, Outcome::Following | Outcome::GaveUp(_)) && following_at.is_none() {
             following_at = Some(outcomes.len());
@@ -199,7 +255,13 @@ fn software_only_de(base: CameraModel) -> f32 {
 }
 
 fn error() -> CameraModel {
-    CameraModel { wb: [1.25, 1.0, 0.8], stops: 0.5, gamma: 1.1, black: 0.0, saturation: 0.85 }
+    CameraModel {
+        wb: [1.25, 1.0, 0.8],
+        stops: 0.5,
+        gamma: 1.1,
+        black: 0.0,
+        saturation: 0.85,
+    }
 }
 
 fn check(wb: Wb, ex: Ex) {
@@ -210,24 +272,55 @@ fn check(wb: Wb, ex: Ex) {
     let soft = software_only_de(base);
     eprintln!("{wb:?}/{ex:?}: before {:.2}, camera only {:.2}, camera+software {:.2}, software only {:.2}, steps {}", r.de_before, r.de_hw_only, r.de_final, soft, r.steps_to_following,
         wb = match wb { Wb::Gains => "gains", Wb::Kelvin => "kelvin", Wb::None => "nowb" }, ex = match ex { Ex::Time => "time", Ex::InvertedBrightness => "inverted", Ex::None => "noex" });
-    assert!(r.steps_to_following < 30, "the camera converges in a bounded number of steps: {}", r.steps_to_following);
-    assert!(r.de_hw_only < r.de_before * 0.6, "the camera alone gets much closer: {} -> {}", r.de_before, r.de_hw_only);
-    assert!(r.de_final < 1.6, "camera plus software ends close: {}", r.de_final);
-    assert!(r.de_final <= soft + 0.35, "and is no worse than software alone ({} vs {})", r.de_final, soft);
-    assert_eq!(r.camera_sets_after_following, 0, "once the camera is done it is left alone");
+    assert!(
+        r.steps_to_following < 30,
+        "the camera converges in a bounded number of steps: {}",
+        r.steps_to_following
+    );
+    assert!(
+        r.de_hw_only < r.de_before * 0.6,
+        "the camera alone gets much closer: {} -> {}",
+        r.de_before,
+        r.de_hw_only
+    );
+    assert!(
+        r.de_final < 1.6,
+        "camera plus software ends close: {}",
+        r.de_final
+    );
+    assert!(
+        r.de_final <= soft + 0.35,
+        "and is no worse than software alone ({} vs {})",
+        r.de_final,
+        soft
+    );
+    assert_eq!(
+        r.camera_sets_after_following, 0,
+        "once the camera is done it is left alone"
+    );
     assert_eq!(m.stage(), Stage::Software);
     // Bounded steps: no change over 15% of the control's range.
     let mut last: BTreeMap<Control, f32> = BTreeMap::new();
     for (c, v, span) in &rig.sets {
         if let Some(p) = last.get(c) {
-            assert!((v - p).abs() <= 0.15 * span + 0.03 * span, "{c:?} jumped {} of {span}", (v - p).abs());
+            assert!(
+                (v - p).abs() <= 0.15 * span + 0.03 * span,
+                "{c:?} jumped {} of {span}",
+                (v - p).abs()
+            );
         }
         last.insert(*c, *v);
     }
     // Auto modes were switched off to take over, and come back on release.
     assert!(rig.auto_calls.iter().all(|(_, on)| !on));
     m.release(&mut rig).unwrap();
-    assert!(rig.values.values().zip(rig.caps.controls.values()).all(|(v, c)| !c.auto || v.auto), "autos restored");
+    assert!(
+        rig.values
+            .values()
+            .zip(rig.caps.controls.values())
+            .all(|(v, c)| !c.auto || v.auto),
+        "autos restored"
+    );
 }
 
 #[test]
@@ -252,8 +345,17 @@ fn a_camera_with_no_controls_is_matched_in_software_alone() {
     let mut m = HardwareMatch::new(HwConfig::default());
     let r = run(&mut rig, &mut m, 60.0);
     assert!(rig.sets.is_empty() && rig.auto_calls.is_empty());
-    assert!(matches!(&r.outcomes[0], Outcome::GaveUp(m) if m.contains("no white balance or exposure")), "{:?}", r.outcomes[0]);
-    assert!(r.de_final < r.de_before * 0.5, "{} -> {}", r.de_before, r.de_final);
+    assert!(
+        matches!(&r.outcomes[0], Outcome::GaveUp(m) if m.contains("no white balance or exposure")),
+        "{:?}",
+        r.outcomes[0]
+    );
+    assert!(
+        r.de_final < r.de_before * 0.5,
+        "{} -> {}",
+        r.de_before,
+        r.de_final
+    );
     assert!(!m.grade().is_identity());
 }
 
@@ -268,7 +370,17 @@ fn nothing_changes_while_the_camera_is_on_air_or_the_match_is_locked() {
     while n < 2 {
         assert!(t < 60.0, "the camera never needed adjusting");
         let tg = rig.picture();
-        if matches!(m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), t, dt).unwrap(), Outcome::Adjusted(_)) {
+        if matches!(
+            m.step(
+                &mut rig,
+                Picture::new(W, H, &reference),
+                Picture::new(W, H, &tg),
+                t,
+                dt
+            )
+            .unwrap(),
+            Outcome::Adjusted(_)
+        ) {
             n += 1;
         }
         t += dt;
@@ -279,7 +391,17 @@ fn nothing_changes_while_the_camera_is_on_air_or_the_match_is_locked() {
     assert_eq!(m.stage(), Stage::Held);
     for _ in 0..80 {
         let tg = rig.picture();
-        assert_eq!(m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), t, dt).unwrap(), Outcome::Held);
+        assert_eq!(
+            m.step(
+                &mut rig,
+                Picture::new(W, H, &reference),
+                Picture::new(W, H, &tg),
+                t,
+                dt
+            )
+            .unwrap(),
+            Outcome::Held
+        );
         t += dt;
     }
     assert_eq!(rig.sets.len(), sets_before, "no camera change on air");
@@ -289,7 +411,15 @@ fn nothing_changes_while_the_camera_is_on_air_or_the_match_is_locked() {
     let mut following = false;
     for _ in 0..200 {
         let tg = rig.picture();
-        let o = m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), t, dt).unwrap();
+        let o = m
+            .step(
+                &mut rig,
+                Picture::new(W, H, &reference),
+                Picture::new(W, H, &tg),
+                t,
+                dt,
+            )
+            .unwrap();
         t += dt;
         if o == Outcome::Following {
             following = true;
@@ -302,9 +432,30 @@ fn nothing_changes_while_the_camera_is_on_air_or_the_match_is_locked() {
     m.set_on_air(true);
     m.set_on_air(false);
     assert!(m.is_locked());
-    let tg = graded(&Grade::identity(), &Rig::new(CameraModel { stops: -1.0, ..error() }, Wb::None, Ex::None).picture());
+    let tg = graded(
+        &Grade::identity(),
+        &Rig::new(
+            CameraModel {
+                stops: -1.0,
+                ..error()
+            },
+            Wb::None,
+            Ex::None,
+        )
+        .picture(),
+    );
     for _ in 0..40 {
-        assert_eq!(m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), t, dt).unwrap(), Outcome::Held);
+        assert_eq!(
+            m.step(
+                &mut rig,
+                Picture::new(W, H, &reference),
+                Picture::new(W, H, &tg),
+                t,
+                dt
+            )
+            .unwrap(),
+            Outcome::Held
+        );
         t += dt;
     }
     assert_eq!(m.grade(), g);
@@ -318,10 +469,26 @@ fn a_change_is_given_time_to_settle_before_it_is_measured() {
     let mut m = HardwareMatch::new(HwConfig::default());
     let reference = rig.scene.shoot(&CameraModel::PERFECT);
     let tg = rig.picture();
-    let o = m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), 0.0, 0.1).unwrap();
+    let o = m
+        .step(
+            &mut rig,
+            Picture::new(W, H, &reference),
+            Picture::new(W, H, &tg),
+            0.0,
+            0.1,
+        )
+        .unwrap();
     assert!(matches!(o, Outcome::Adjusted(_)));
     let n = rig.sets.len();
-    let o = m.step(&mut rig, Picture::new(W, H, &reference), Picture::new(W, H, &tg), 0.2, 0.1).unwrap();
+    let o = m
+        .step(
+            &mut rig,
+            Picture::new(W, H, &reference),
+            Picture::new(W, H, &tg),
+            0.2,
+            0.1,
+        )
+        .unwrap();
     assert_eq!(o, Outcome::Waiting);
     assert_eq!(rig.sets.len(), n, "nothing sent while waiting");
 }
@@ -331,7 +498,10 @@ fn a_camera_that_cannot_reach_the_reference_gives_up_without_oscillating() {
     // Exposure control that does nothing: the matcher must stop, not search forever.
     let mut rig = Rig::new(error(), Wb::None, Ex::Time);
     rig.base.stops = 0.5;
-    let mut m = HardwareMatch::new(HwConfig { max_steps: 12, ..HwConfig::default() });
+    let mut m = HardwareMatch::new(HwConfig {
+        max_steps: 12,
+        ..HwConfig::default()
+    });
     // Make the exposure control inert by pinning the effect: (override model by zero slope)
     rig.ex = Ex::None;
     let r = run(&mut rig, &mut m, 60.0);

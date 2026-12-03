@@ -35,7 +35,10 @@ impl Node {
     }
 
     pub fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 
     pub fn text_of(&self, name: &str) -> Option<&str> {
@@ -102,7 +105,10 @@ pub fn parse(xml: &str) -> Result<Node, String> {
         return Err("the XML ends inside an element".into());
     }
     let root = stack.pop().ok_or("empty XML")?;
-    root.children.into_iter().next().ok_or_else(|| "no XML element".to_string())
+    root.children
+        .into_iter()
+        .next()
+        .ok_or_else(|| "no XML element".to_string())
 }
 
 fn open(e: &quick_xml::events::BytesStart<'_>) -> Result<Node, String> {
@@ -121,12 +127,18 @@ fn open(e: &quick_xml::events::BytesStart<'_>) -> Result<Node, String> {
             let n: &str = ln.as_ref();
             n.to_string()
         };
-        let v = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map_err(|e| e.to_string())?.into_owned();
+        let v = a
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+            .map_err(|e| e.to_string())?
+            .into_owned();
         n.attrs.push((k, v));
     }
     Ok(n)
 }
 
 pub fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }

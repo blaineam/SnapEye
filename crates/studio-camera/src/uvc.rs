@@ -71,10 +71,10 @@ pub mod win {
     use windows::core::{Interface, PWSTR};
     use windows::Win32::Media::DirectShow::{IAMCameraControl, IAMVideoProcAmp};
     use windows::Win32::Media::MediaFoundation::{
-        IMFActivate, IMFMediaSource, MFCreateAttributes, MFEnumDeviceSources, MFShutdown, MFStartup,
-        MFSTARTUP_FULL, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
-        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
-        MF_VERSION,
+        IMFActivate, IMFMediaSource, MFCreateAttributes, MFEnumDeviceSources, MFShutdown,
+        MFStartup, MFSTARTUP_FULL, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
+        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, MF_VERSION,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
 
@@ -170,7 +170,10 @@ pub mod win {
                 MFCreateAttributes(&mut attrs, 1).map_err(io)?;
                 let attrs = attrs.ok_or_else(|| CamError::Io("no attributes".into()))?;
                 attrs
-                    .SetGUID(&MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)
+                    .SetGUID(
+                        &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+                        &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+                    )
                     .map_err(io)?;
                 let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
                 let mut count = 0u32;
@@ -191,11 +194,22 @@ pub mod win {
                 .iter()
                 .find(|a| {
                     w.as_ref().is_none_or(|w| {
-                        string_attr(a, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK).to_lowercase().contains(w)
-                            || string_attr(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME).to_lowercase().contains(w)
+                        string_attr(a, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK)
+                            .to_lowercase()
+                            .contains(w)
+                            || string_attr(a, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)
+                                .to_lowercase()
+                                .contains(w)
                     })
                 })
-                .ok_or_else(|| CamError::Io(format!("no camera found{}", wanted.map(|w| format!(" matching \"{w}\"")).unwrap_or_default())))?;
+                .ok_or_else(|| {
+                    CamError::Io(format!(
+                        "no camera found{}",
+                        wanted
+                            .map(|w| format!(" matching \"{w}\""))
+                            .unwrap_or_default()
+                    ))
+                })?;
             let name = string_attr(act, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME);
             // SAFETY: activating the media source of a camera we just enumerated.
             let source: IMFMediaSource = unsafe { act.ActivateObject() }.map_err(io)?;
@@ -217,12 +231,26 @@ pub mod win {
             // SAFETY: out parameters are valid for the call.
             let ok = unsafe {
                 match i {
-                    Iface::Camera => self.cam.as_ref()?.GetRange(prop, &mut min, &mut max, &mut step, &mut def, &mut flags),
-                    Iface::ProcAmp => self.proc.as_ref()?.GetRange(prop, &mut min, &mut max, &mut step, &mut def, &mut flags),
+                    Iface::Camera => self
+                        .cam
+                        .as_ref()?
+                        .GetRange(prop, &mut min, &mut max, &mut step, &mut def, &mut flags),
+                    Iface::ProcAmp => self
+                        .proc
+                        .as_ref()?
+                        .GetRange(prop, &mut min, &mut max, &mut step, &mut def, &mut flags),
                 }
             };
             ok.ok()?;
-            Some((Range { min: min as f32, max: max as f32, step: step.max(1) as f32, default: def as f32 }, flags & AUTO != 0))
+            Some((
+                Range {
+                    min: min as f32,
+                    max: max as f32,
+                    step: step.max(1) as f32,
+                    default: def as f32,
+                },
+                flags & AUTO != 0,
+            ))
         }
 
         fn get_raw(&self, i: Iface, prop: i32) -> Result<(i32, i32)> {
@@ -230,8 +258,16 @@ pub mod win {
             // SAFETY: out parameters are valid for the call.
             unsafe {
                 match i {
-                    Iface::Camera => self.cam.as_ref().ok_or(CamError::Unsupported("camera controls"))?.Get(prop, &mut v, &mut f),
-                    Iface::ProcAmp => self.proc.as_ref().ok_or(CamError::Unsupported("image controls"))?.Get(prop, &mut v, &mut f),
+                    Iface::Camera => self
+                        .cam
+                        .as_ref()
+                        .ok_or(CamError::Unsupported("camera controls"))?
+                        .Get(prop, &mut v, &mut f),
+                    Iface::ProcAmp => self
+                        .proc
+                        .as_ref()
+                        .ok_or(CamError::Unsupported("image controls"))?
+                        .Get(prop, &mut v, &mut f),
                 }
             }
             .map_err(io)?;
@@ -242,15 +278,25 @@ pub mod win {
             // SAFETY: plain value call.
             unsafe {
                 match i {
-                    Iface::Camera => self.cam.as_ref().ok_or(CamError::Unsupported("camera controls"))?.Set(prop, v, flags),
-                    Iface::ProcAmp => self.proc.as_ref().ok_or(CamError::Unsupported("image controls"))?.Set(prop, v, flags),
+                    Iface::Camera => self
+                        .cam
+                        .as_ref()
+                        .ok_or(CamError::Unsupported("camera controls"))?
+                        .Set(prop, v, flags),
+                    Iface::ProcAmp => self
+                        .proc
+                        .as_ref()
+                        .ok_or(CamError::Unsupported("image controls"))?
+                        .Set(prop, v, flags),
                 }
             }
             .map_err(io)
         }
 
         fn entry(c: Control) -> Option<(Iface, i32)> {
-            MAP.iter().find(|(k, _, _)| *k == c).map(|(_, i, p)| (*i, *p))
+            MAP.iter()
+                .find(|(k, _, _)| *k == c)
+                .map(|(_, i, p)| (*i, *p))
         }
     }
 
@@ -274,8 +320,15 @@ pub mod win {
             }
             let pan = self.range(Iface::Camera, 0);
             let tilt = self.range(Iface::Camera, TILT);
-            self.pt_ranges = pan.zip(tilt).map(|(p, t)| ((p.0.min as i32, p.0.max as i32), (t.0.min as i32, t.0.max as i32)));
-            self.z_range = controls.get(&Control::Zoom).map(|z| (z.range.min as i32, z.range.max as i32));
+            self.pt_ranges = pan.zip(tilt).map(|(p, t)| {
+                (
+                    (p.0.min as i32, p.0.max as i32),
+                    (t.0.min as i32, t.0.max as i32),
+                )
+            });
+            self.z_range = controls
+                .get(&Control::Zoom)
+                .map(|z| (z.range.min as i32, z.range.max as i32));
             let ptz = PtzCaps {
                 pan_tilt: self.pt_ranges.is_some(),
                 zoom: self.z_range.is_some(),
@@ -291,14 +344,25 @@ pub mod win {
         fn get(&mut self, c: Control) -> Result<Reading> {
             let (i, p) = Self::entry(c).ok_or(CamError::Unsupported(c.label()))?;
             let (v, f) = self.get_raw(i, p)?;
-            Ok(Reading { value: v as f32, auto: f & AUTO != 0 })
+            Ok(Reading {
+                value: v as f32,
+                auto: f & AUTO != 0,
+            })
         }
 
         fn set(&mut self, c: Control, value: f32) -> Result<()> {
             let caps = self.capabilities()?;
-            let cap = caps.controls.get(&c).ok_or(CamError::Unsupported(c.label()))?;
+            let cap = caps
+                .controls
+                .get(&c)
+                .ok_or(CamError::Unsupported(c.label()))?;
             if !cap.range.contains(value) {
-                return Err(CamError::OutOfRange { what: c.label(), min: cap.range.min, max: cap.range.max, got: value });
+                return Err(CamError::OutOfRange {
+                    what: c.label(),
+                    min: cap.range.min,
+                    max: cap.range.max,
+                    got: value,
+                });
             }
             let (i, p) = Self::entry(c).ok_or(CamError::Unsupported(c.label()))?;
             self.set_raw(i, p, cap.range.snap(value) as i32, MANUAL)
@@ -316,13 +380,29 @@ pub mod win {
 
         fn ptz_goto(&mut self, pose: Pose) -> Result<()> {
             self.capabilities()?;
-            let lerp = |t: f32, (lo, hi): (i32, i32)| (lo as f32 + t * (hi - lo) as f32).round() as i32;
+            let lerp =
+                |t: f32, (lo, hi): (i32, i32)| (lo as f32 + t * (hi - lo) as f32).round() as i32;
             if let Some((pr, tr)) = self.pt_ranges {
-                self.set_raw(Iface::Camera, 0, lerp((pose.pan.clamp(-1.0, 1.0) + 1.0) / 2.0, pr), MANUAL)?;
-                self.set_raw(Iface::Camera, TILT, lerp((pose.tilt.clamp(-1.0, 1.0) + 1.0) / 2.0, tr), MANUAL)?;
+                self.set_raw(
+                    Iface::Camera,
+                    0,
+                    lerp((pose.pan.clamp(-1.0, 1.0) + 1.0) / 2.0, pr),
+                    MANUAL,
+                )?;
+                self.set_raw(
+                    Iface::Camera,
+                    TILT,
+                    lerp((pose.tilt.clamp(-1.0, 1.0) + 1.0) / 2.0, tr),
+                    MANUAL,
+                )?;
             }
             if let Some(zr) = self.z_range {
-                self.set_raw(Iface::Camera, 3, lerp(pose.zoom.clamp(0.0, 1.0), zr), MANUAL)?;
+                self.set_raw(
+                    Iface::Camera,
+                    3,
+                    lerp(pose.zoom.clamp(0.0, 1.0), zr),
+                    MANUAL,
+                )?;
             }
             if self.pt_ranges.is_none() && self.z_range.is_none() {
                 return Err(CamError::Unsupported("pan/tilt/zoom position"));
@@ -332,7 +412,13 @@ pub mod win {
 
         fn ptz_position(&mut self) -> Result<Pose> {
             self.capabilities()?;
-            let unlerp = |v: i32, (lo, hi): (i32, i32)| if hi > lo { (v - lo) as f32 / (hi - lo) as f32 } else { 0.0 };
+            let unlerp = |v: i32, (lo, hi): (i32, i32)| {
+                if hi > lo {
+                    (v - lo) as f32 / (hi - lo) as f32
+                } else {
+                    0.0
+                }
+            };
             let mut p = Pose::default();
             if let Some((pr, tr)) = self.pt_ranges {
                 p.pan = unlerp(self.get_raw(Iface::Camera, 0)?.0, pr) * 2.0 - 1.0;

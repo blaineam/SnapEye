@@ -43,7 +43,8 @@ pub struct SmoothMove {
 
 impl SmoothMove {
     pub fn plan(from: Pose, to: Pose, lim: MoveLimits) -> SmoothMove {
-        let pt = (to.pan - from.pan).abs().max((to.tilt - from.tilt).abs()) * PEAK / lim.pan_tilt_per_s.max(1e-3);
+        let pt = (to.pan - from.pan).abs().max((to.tilt - from.tilt).abs()) * PEAK
+            / lim.pan_tilt_per_s.max(1e-3);
         let z = (to.zoom - from.zoom).abs() * PEAK / lim.zoom_per_s.max(1e-3);
         let duration_s = pt.max(z).max(lim.min_duration_s);
         SmoothMove {

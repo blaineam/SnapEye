@@ -66,11 +66,15 @@ impl ShotList {
         scene: &str,
         cameras: &mut [(&str, &mut dyn CameraControl)],
     ) -> (RecallReport, Vec<(String, SmoothMove)>) {
-        let mut rep = RecallReport { recalled: vec![], failed: vec![] };
+        let mut rep = RecallReport {
+            recalled: vec![],
+            failed: vec![],
+        };
         let mut moves = vec![];
         for s in self.shots_for(scene) {
             let Some((_, cam)) = cameras.iter_mut().find(|(id, _)| *id == s.camera) else {
-                rep.failed.push((s.camera.clone(), "camera not connected".into()));
+                rep.failed
+                    .push((s.camera.clone(), "camera not connected".into()));
                 continue;
             };
             let r: Result<(), CamError> = match s.target {

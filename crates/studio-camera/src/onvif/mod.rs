@@ -25,8 +25,10 @@ pub const NS_MEDIA: &str = "http://www.onvif.org/ver10/media/wsdl";
 pub const NS_PTZ: &str = "http://www.onvif.org/ver20/ptz/wsdl";
 pub const NS_IMG: &str = "http://www.onvif.org/ver20/imaging/wsdl";
 pub const NS_SCHEMA: &str = "http://www.onvif.org/ver10/schema";
-const WSSE: &str = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd";
-const WSU: &str = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
+const WSSE: &str =
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd";
+const WSU: &str =
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
 const PW_DIGEST: &str = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest";
 const NONCE_ENC: &str = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary";
 
@@ -40,7 +42,10 @@ impl Credentials {
     /// From the `user:password` text kept in the secret store.
     pub fn parse(s: &str) -> Option<Credentials> {
         let (u, p) = s.split_once(':')?;
-        Some(Credentials { user: u.into(), password: p.into() })
+        Some(Credentials {
+            user: u.into(),
+            password: p.into(),
+        })
     }
 }
 
@@ -73,17 +78,30 @@ pub fn format_utc(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
 }
 
 pub fn parse_utc(s: &str) -> Option<i64> {
     let s = s.trim().trim_end_matches('Z');
     let (date, time) = s.split_once('T')?;
     let mut d = date.split('-');
-    let (y, m, dd) = (d.next()?.parse().ok()?, d.next()?.parse().ok()?, d.next()?.parse().ok()?);
+    let (y, m, dd) = (
+        d.next()?.parse().ok()?,
+        d.next()?.parse().ok()?,
+        d.next()?.parse().ok()?,
+    );
     let time = time.split('.').next()?;
     let mut t = time.split(':');
-    let (h, mi, se): (i64, i64, i64) = (t.next()?.parse().ok()?, t.next()?.parse().ok()?, t.next()?.parse().ok()?);
+    let (h, mi, se): (i64, i64, i64) = (
+        t.next()?.parse().ok()?,
+        t.next()?.parse().ok()?,
+        t.next()?.parse().ok()?,
+    );
     Some(days_from_civil(y, m, dd) * 86_400 + h * 3600 + mi * 60 + se)
 }
 
@@ -125,16 +143,26 @@ pub struct HttpTransport {
 
 impl Default for HttpTransport {
     fn default() -> Self {
-        HttpTransport { timeout: Duration::from_secs(5) }
+        HttpTransport {
+            timeout: Duration::from_secs(5),
+        }
     }
 }
 
 pub fn split_url(url: &str) -> Result<(String, String)> {
-    let rest = url
-        .strip_prefix("http://")
-        .ok_or_else(|| CamError::Io(format!("only http:// ONVIF addresses are supported here, got {url}")))?;
-    let (host, path) = rest.split_once('/').map_or((rest, "/".to_string()), |(h, p)| (h, format!("/{p}")));
-    let host = if host.contains(':') { host.to_string() } else { format!("{host}:80") };
+    let rest = url.strip_prefix("http://").ok_or_else(|| {
+        CamError::Io(format!(
+            "only http:// ONVIF addresses are supported here, got {url}"
+        ))
+    })?;
+    let (host, path) = rest
+        .split_once('/')
+        .map_or((rest, "/".to_string()), |(h, p)| (h, format!("/{p}")));
+    let host = if host.contains(':') {
+        host.to_string()
+    } else {
+        format!("{host}:80")
+    };
     Ok((host, path))
 }
 
@@ -146,18 +174,27 @@ impl SoapTransport for HttpTransport {
             .map_err(|e| CamError::Io(e.to_string()))?
             .next()
             .ok_or_else(|| CamError::Io(format!("no address for {host}")))?;
-        let mut s = TcpStream::connect_timeout(&addr, self.timeout).map_err(|e| CamError::Io(e.to_string()))?;
-        s.set_read_timeout(Some(self.timeout)).map_err(|e| CamError::Io(e.to_string()))?;
-        s.set_write_timeout(Some(self.timeout)).map_err(|e| CamError::Io(e.to_string()))?;
+        let mut s = TcpStream::connect_timeout(&addr, self.timeout)
+            .map_err(|e| CamError::Io(e.to_string()))?;
+        s.set_read_timeout(Some(self.timeout))
+            .map_err(|e| CamError::Io(e.to_string()))?;
+        s.set_write_timeout(Some(self.timeout))
+            .map_err(|e| CamError::Io(e.to_string()))?;
         let req = format!(
             "POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/soap+xml; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{envelope}",
             envelope.len()
         );
-        s.write_all(req.as_bytes()).map_err(|e| CamError::Io(e.to_string()))?;
+        s.write_all(req.as_bytes())
+            .map_err(|e| CamError::Io(e.to_string()))?;
         let mut raw = Vec::new();
         match s.read_to_end(&mut raw) {
             Ok(_) => {}
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
                 if raw.is_empty() {
                     return Err(CamError::Timeout);
                 }
@@ -181,7 +218,10 @@ pub fn parse_http_response(raw: &[u8]) -> Result<String> {
         .and_then(|l| l.split_whitespace().nth(1))
         .and_then(|c| c.parse().ok())
         .ok_or_else(|| CamError::Protocol("no HTTP status".into()))?;
-    if head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+    if head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked")
+    {
         body = dechunk(&body)?;
     }
     let text = String::from_utf8_lossy(&body).into_owned();
@@ -197,8 +237,12 @@ fn dechunk(b: &[u8]) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut i = 0;
     loop {
-        let eol = b[i..].windows(2).position(|w| w == b"\r\n").ok_or_else(|| CamError::Protocol("bad chunk".into()))?;
-        let size = usize::from_str_radix(String::from_utf8_lossy(&b[i..i + eol]).trim(), 16).map_err(|_| CamError::Protocol("bad chunk size".into()))?;
+        let eol = b[i..]
+            .windows(2)
+            .position(|w| w == b"\r\n")
+            .ok_or_else(|| CamError::Protocol("bad chunk".into()))?;
+        let size = usize::from_str_radix(String::from_utf8_lossy(&b[i..i + eol]).trim(), 16)
+            .map_err(|_| CamError::Protocol("bad chunk size".into()))?;
         i += eol + 2;
         if size == 0 {
             return Ok(out);
@@ -231,7 +275,9 @@ pub struct OnvifCamera<T: SoapTransport> {
 }
 
 fn system_now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 fn random_nonce() -> Vec<u8> {
@@ -239,7 +285,11 @@ fn random_nonce() -> Vec<u8> {
     let mut out = Vec::with_capacity(16);
     for i in 0..2u64 {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u64(i ^ SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64));
+        h.write_u64(
+            i ^ SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos() as u64),
+        );
         out.extend_from_slice(&h.finish().to_le_bytes());
     }
     out
@@ -288,11 +338,21 @@ impl<T: SoapTransport> OnvifCamera<T> {
             _ => String::new(),
         };
         let reply = self.t.post(url, &envelope(&header, body))?;
-        let tree = xml::parse(&reply).map_err(|e| CamError::Protocol(format!("unreadable reply: {e}")))?;
+        let tree =
+            xml::parse(&reply).map_err(|e| CamError::Protocol(format!("unreadable reply: {e}")))?;
         if let Some(f) = tree.find("Fault") {
             let reason = f.text_of("Text").unwrap_or("fault").to_string();
-            let code = f.find("Subcode").and_then(|s| s.text_of("Value")).unwrap_or_default().to_string();
-            if code.contains("NotAuthorized") || reason.to_ascii_lowercase().contains("not authorized") || reason.to_ascii_lowercase().contains("sender not authorized") {
+            let code = f
+                .find("Subcode")
+                .and_then(|s| s.text_of("Value"))
+                .unwrap_or_default()
+                .to_string();
+            if code.contains("NotAuthorized")
+                || reason.to_ascii_lowercase().contains("not authorized")
+                || reason
+                    .to_ascii_lowercase()
+                    .contains("sender not authorized")
+            {
                 return Err(CamError::Unauthorized);
             }
             return Err(CamError::Rejected(reason));
@@ -303,26 +363,61 @@ impl<T: SoapTransport> OnvifCamera<T> {
     fn discover(&mut self) -> Result<()> {
         let url = self.device_url.clone();
         // The clock first, unauthenticated, so the signed requests carry the camera's time.
-        let t = self.call(&url, &format!("<GetSystemDateAndTime xmlns=\"{NS_DEVICE}\"/>"), false)?;
+        let t = self.call(
+            &url,
+            &format!("<GetSystemDateAndTime xmlns=\"{NS_DEVICE}\"/>"),
+            false,
+        )?;
         if let Some(u) = t.find("UTCDateTime") {
-            let g = |p: &str, n: &str| u.find(p).and_then(|x| x.text_of(n)).and_then(|v| v.parse::<i64>().ok());
+            let g = |p: &str, n: &str| {
+                u.find(p)
+                    .and_then(|x| x.text_of(n))
+                    .and_then(|v| v.parse::<i64>().ok())
+            };
             if let (Some(h), Some(mi), Some(s), Some(y), Some(mo), Some(d)) = (
-                g("Time", "Hour"), g("Time", "Minute"), g("Time", "Second"), g("Date", "Year"), g("Date", "Month"), g("Date", "Day"),
+                g("Time", "Hour"),
+                g("Time", "Minute"),
+                g("Time", "Second"),
+                g("Date", "Year"),
+                g("Date", "Month"),
+                g("Date", "Day"),
             ) {
-                self.clock_offset = days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + s - (self.now)();
+                self.clock_offset =
+                    days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + s - (self.now)();
             }
         }
-        let caps = self.call(&url, &format!("<GetCapabilities xmlns=\"{NS_DEVICE}\"><Category>All</Category></GetCapabilities>"), true)?;
-        let xaddr = |svc: &str| caps.find(svc).and_then(|n| n.text_of("XAddr")).map(str::to_string);
+        let caps = self.call(
+            &url,
+            &format!(
+                "<GetCapabilities xmlns=\"{NS_DEVICE}\"><Category>All</Category></GetCapabilities>"
+            ),
+            true,
+        )?;
+        let xaddr = |svc: &str| {
+            caps.find(svc)
+                .and_then(|n| n.text_of("XAddr"))
+                .map(str::to_string)
+        };
         self.ptz_url = xaddr("PTZ");
         self.imaging_url = xaddr("Imaging");
         let media = xaddr("Media").unwrap_or_else(|| url.clone());
-        let profiles = self.call(&media, &format!("<GetProfiles xmlns=\"{NS_MEDIA}\"/>"), true)?;
+        let profiles = self.call(
+            &media,
+            &format!("<GetProfiles xmlns=\"{NS_MEDIA}\"/>"),
+            true,
+        )?;
         let mut all = Vec::new();
         profiles.find_all("Profiles", &mut all);
-        let pick = all.iter().find(|p| p.find("PTZConfiguration").is_some()).or_else(|| all.first());
-        let p = pick.ok_or_else(|| CamError::Protocol("the camera lists no media profile".into()))?;
-        self.profile = p.attr("token").ok_or_else(|| CamError::Protocol("profile without a token".into()))?.to_string();
+        let pick = all
+            .iter()
+            .find(|p| p.find("PTZConfiguration").is_some())
+            .or_else(|| all.first());
+        let p =
+            pick.ok_or_else(|| CamError::Protocol("the camera lists no media profile".into()))?;
+        self.profile = p
+            .attr("token")
+            .ok_or_else(|| CamError::Protocol("profile without a token".into()))?
+            .to_string();
         self.ptz_present = self.ptz_url.is_some() && p.find("PTZConfiguration").is_some();
         self.video_source = p
             .find("VideoSourceConfiguration")
@@ -336,12 +431,20 @@ impl<T: SoapTransport> OnvifCamera<T> {
     }
 
     fn ptz(&mut self, body: &str) -> Result<Node> {
-        let url = self.ptz_url.clone().filter(|_| self.ptz_present).ok_or(CamError::Unsupported("pan/tilt/zoom"))?;
+        let url = self
+            .ptz_url
+            .clone()
+            .filter(|_| self.ptz_present)
+            .ok_or(CamError::Unsupported("pan/tilt/zoom"))?;
         self.call(&url, body, true)
     }
 
     fn imaging(&mut self, body: &str) -> Result<Node> {
-        let url = self.imaging_url.clone().filter(|_| !self.video_source.is_empty()).ok_or(CamError::Unsupported("image settings"))?;
+        let url = self
+            .imaging_url
+            .clone()
+            .filter(|_| !self.video_source.is_empty())
+            .ok_or(CamError::Unsupported("image settings"))?;
         self.call(&url, body, true)
     }
 
@@ -355,8 +458,16 @@ impl<T: SoapTransport> OnvifCamera<T> {
             let o = self.imaging(&format!("<GetOptions xmlns=\"{NS_IMG}\"><VideoSourceToken>{vs}</VideoSourceToken></GetOptions>"))?;
             let rng = |n: &Node, name: &str| -> Option<Range> {
                 let r = n.find(name)?;
-                let (min, max) = (r.text_of("Min")?.parse().ok()?, r.text_of("Max")?.parse().ok()?);
-                Some(Range { min, max, step: 0.0, default: min })
+                let (min, max) = (
+                    r.text_of("Min")?.parse().ok()?,
+                    r.text_of("Max")?.parse().ok()?,
+                );
+                Some(Range {
+                    min,
+                    max,
+                    step: 0.0,
+                    default: min,
+                })
             };
             let simple = [
                 (Control::Brightness, "Brightness"),
@@ -366,27 +477,57 @@ impl<T: SoapTransport> OnvifCamera<T> {
             ];
             for (c, n) in simple {
                 if let Some(r) = rng(&o, n) {
-                    map.insert(c, Capability { range: r, auto: false });
+                    map.insert(
+                        c,
+                        Capability {
+                            range: r,
+                            auto: false,
+                        },
+                    );
                 }
             }
             if let Some(e) = o.find("Exposure") {
                 let auto = e.find("Mode").is_some();
-                for (c, n) in [(Control::Exposure, "ExposureTime"), (Control::Gain, "Gain"), (Control::Iris, "Iris")] {
+                for (c, n) in [
+                    (Control::Exposure, "ExposureTime"),
+                    (Control::Gain, "Gain"),
+                    (Control::Iris, "Iris"),
+                ] {
                     if let Some(r) = rng(e, n) {
                         map.insert(c, Capability { range: r, auto });
                     }
                 }
             }
             if let Some(w) = o.find("WhiteBalance") {
-                for (c, n) in [(Control::WbRedGain, "YrGain"), (Control::WbBlueGain, "YbGain")] {
+                for (c, n) in [
+                    (Control::WbRedGain, "YrGain"),
+                    (Control::WbBlueGain, "YbGain"),
+                ] {
                     if let Some(r) = rng(w, n) {
-                        map.insert(c, Capability { range: r, auto: true });
+                        map.insert(
+                            c,
+                            Capability {
+                                range: r,
+                                auto: true,
+                            },
+                        );
                     }
                 }
             }
             if let Some(f) = o.find("Focus") {
                 if f.find("AutoFocusModes").is_some() {
-                    map.insert(Control::Focus, Capability { range: Range { min: 0.0, max: 1.0, step: 0.0, default: 0.0 }, auto: true });
+                    map.insert(
+                        Control::Focus,
+                        Capability {
+                            range: Range {
+                                min: 0.0,
+                                max: 1.0,
+                                step: 0.0,
+                                default: 0.0,
+                            },
+                            auto: true,
+                        },
+                    );
                 }
             }
         }
@@ -411,12 +552,21 @@ impl<T: SoapTransport> OnvifCamera<T> {
         let m = |on| if on { "AUTO" } else { "MANUAL" };
         Some(match c {
             Control::Exposure | Control::Iris | Control::Gain => {
-                format!("<Exposure xmlns=\"{NS_SCHEMA}\"><Mode>{}</Mode></Exposure>", m(auto))
+                format!(
+                    "<Exposure xmlns=\"{NS_SCHEMA}\"><Mode>{}</Mode></Exposure>",
+                    m(auto)
+                )
             }
             Control::WbRedGain | Control::WbBlueGain | Control::WhiteBalance => {
-                format!("<WhiteBalance xmlns=\"{NS_SCHEMA}\"><Mode>{}</Mode></WhiteBalance>", m(auto))
+                format!(
+                    "<WhiteBalance xmlns=\"{NS_SCHEMA}\"><Mode>{}</Mode></WhiteBalance>",
+                    m(auto)
+                )
             }
-            Control::Focus => format!("<Focus xmlns=\"{NS_SCHEMA}\"><AutoFocusMode>{}</AutoFocusMode></Focus>", m(auto)),
+            Control::Focus => format!(
+                "<Focus xmlns=\"{NS_SCHEMA}\"><AutoFocusMode>{}</AutoFocusMode></Focus>",
+                m(auto)
+            ),
             _ => return None,
         })
     }
@@ -436,7 +586,13 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
     fn capabilities(&mut self) -> Result<Caps> {
         let controls = self.load_options()?;
         let ptz = if self.ptz_present {
-            PtzCaps { pan_tilt: true, zoom: true, velocity: true, absolute: true, presets: 255 }
+            PtzCaps {
+                pan_tilt: true,
+                zoom: true,
+                velocity: true,
+                absolute: true,
+                presets: 255,
+            }
         } else {
             PtzCaps::default()
         };
@@ -458,7 +614,10 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
             Control::Focus => ("DefaultSpeed", Some("Focus")),
             other => return Err(CamError::Unsupported(other.label())),
         };
-        let value = s.text_of(name).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let value = s
+            .text_of(name)
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(0.0);
         let auto = mode_parent
             .and_then(|p| s.find(p))
             .and_then(|p| p.text_of("Mode").or_else(|| p.text_of("AutoFocusMode")))
@@ -470,7 +629,12 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
         let caps = self.load_options()?;
         let cap = caps.get(&c).ok_or(CamError::Unsupported(c.label()))?;
         if !cap.range.contains(value) {
-            return Err(CamError::OutOfRange { what: c.label(), min: cap.range.min, max: cap.range.max, got: value });
+            return Err(CamError::OutOfRange {
+                what: c.label(),
+                min: cap.range.min,
+                max: cap.range.max,
+                got: value,
+            });
         }
         let xml = match c {
             Control::Brightness => format!("<Brightness xmlns=\"{NS_SCHEMA}\">{value}</Brightness>"),
@@ -506,7 +670,11 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
         if pan == 0.0 && tilt == 0.0 && zoom == 0.0 {
             self.ptz(&format!("<Stop xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken><PanTilt>true</PanTilt><Zoom>true</Zoom></Stop>"))?;
         } else {
-            let v = vec_xml(pan.clamp(-1.0, 1.0), tilt.clamp(-1.0, 1.0), zoom.clamp(-1.0, 1.0));
+            let v = vec_xml(
+                pan.clamp(-1.0, 1.0),
+                tilt.clamp(-1.0, 1.0),
+                zoom.clamp(-1.0, 1.0),
+            );
             self.ptz(&format!("<ContinuousMove xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken><Velocity>{v}</Velocity></ContinuousMove>"))?;
         }
         Ok(())
@@ -514,15 +682,23 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
 
     fn ptz_goto(&mut self, p: Pose) -> Result<()> {
         let tok = escape(&self.profile.clone());
-        let v = vec_xml(p.pan.clamp(-1.0, 1.0), p.tilt.clamp(-1.0, 1.0), p.zoom.clamp(0.0, 1.0));
+        let v = vec_xml(
+            p.pan.clamp(-1.0, 1.0),
+            p.tilt.clamp(-1.0, 1.0),
+            p.zoom.clamp(0.0, 1.0),
+        );
         self.ptz(&format!("<AbsoluteMove xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken><Position>{v}</Position></AbsoluteMove>"))?;
         Ok(())
     }
 
     fn ptz_position(&mut self) -> Result<Pose> {
         let tok = escape(&self.profile.clone());
-        let r = self.ptz(&format!("<GetStatus xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken></GetStatus>"))?;
-        let pos = r.find("Position").ok_or_else(|| CamError::Protocol("no position in the status".into()))?;
+        let r = self.ptz(&format!(
+            "<GetStatus xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken></GetStatus>"
+        ))?;
+        let pos = r
+            .find("Position")
+            .ok_or_else(|| CamError::Protocol("no position in the status".into()))?;
         let num = |n: &Node, a: &str| n.attr(a).and_then(|v| v.parse::<f32>().ok());
         let pt = pos.find("PanTilt");
         let z = pos.find("Zoom");
@@ -537,9 +713,14 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
         let tok = escape(&self.profile.clone());
         let existing = self.presets.get(&slot).cloned();
         let name = format!("se-{slot}");
-        let tk = existing.map(|t| format!("<PresetToken>{}</PresetToken>", escape(&t))).unwrap_or_default();
+        let tk = existing
+            .map(|t| format!("<PresetToken>{}</PresetToken>", escape(&t)))
+            .unwrap_or_default();
         let r = self.ptz(&format!("<SetPreset xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken><PresetName>{name}</PresetName>{tk}</SetPreset>"))?;
-        let token = r.text_of("PresetToken").ok_or_else(|| CamError::Protocol("no preset token in the reply".into()))?.to_string();
+        let token = r
+            .text_of("PresetToken")
+            .ok_or_else(|| CamError::Protocol("no preset token in the reply".into()))?
+            .to_string();
         self.presets.insert(slot, token);
         Ok(())
     }
@@ -560,7 +741,10 @@ impl<T: SoapTransport> CameraControl for OnvifCamera<T> {
                         }
                     }
                 }
-                self.presets.get(&slot).cloned().ok_or_else(|| CamError::Rejected(format!("preset {slot} is empty")))?
+                self.presets
+                    .get(&slot)
+                    .cloned()
+                    .ok_or_else(|| CamError::Rejected(format!("preset {slot} is empty")))?
             }
         };
         self.ptz(&format!("<GotoPreset xmlns=\"{NS_PTZ}\"><ProfileToken>{tok}</ProfileToken><PresetToken>{}</PresetToken></GotoPreset>", escape(&token)))?;

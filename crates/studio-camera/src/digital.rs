@@ -86,7 +86,11 @@ impl CameraControl for DigitalCamera {
     }
 
     fn ptz_velocity(&mut self, pan: f32, tilt: f32, zoom: f32) -> Result<()> {
-        self.vel = (pan.clamp(-1.0, 1.0), tilt.clamp(-1.0, 1.0), zoom.clamp(-1.0, 1.0));
+        self.vel = (
+            pan.clamp(-1.0, 1.0),
+            tilt.clamp(-1.0, 1.0),
+            zoom.clamp(-1.0, 1.0),
+        );
         Ok(())
     }
 
@@ -197,8 +201,15 @@ impl<C: CameraControl> CameraControl for WithDigitalFallback<C> {
 
     fn ptz_goto(&mut self, pose: Pose) -> Result<()> {
         let caps = self.inner_caps()?;
-        let (pt_opt, z_opt) = (caps.ptz.pan_tilt && caps.ptz.absolute, caps.ptz.zoom && caps.ptz.absolute);
-        let mut cur = if pt_opt || z_opt { self.inner.ptz_position()? } else { Pose::default() };
+        let (pt_opt, z_opt) = (
+            caps.ptz.pan_tilt && caps.ptz.absolute,
+            caps.ptz.zoom && caps.ptz.absolute,
+        );
+        let mut cur = if pt_opt || z_opt {
+            self.inner.ptz_position()?
+        } else {
+            Pose::default()
+        };
         if pt_opt {
             cur.pan = pose.pan;
             cur.tilt = pose.tilt;
@@ -220,7 +231,11 @@ impl<C: CameraControl> CameraControl for WithDigitalFallback<C> {
     fn ptz_position(&mut self) -> Result<Pose> {
         let caps = self.inner_caps()?;
         let d = self.digital.ptz.pose;
-        let o = if caps.ptz.absolute { self.inner.ptz_position()? } else { Pose::default() };
+        let o = if caps.ptz.absolute {
+            self.inner.ptz_position()?
+        } else {
+            Pose::default()
+        };
         let pt = caps.ptz.pan_tilt && caps.ptz.absolute;
         let z = caps.ptz.zoom && caps.ptz.absolute;
         Ok(Pose {

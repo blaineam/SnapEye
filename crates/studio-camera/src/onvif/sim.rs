@@ -124,7 +124,12 @@ impl SimOnvif {
                 }
             }
         });
-        SimOnvif { port, state, stop, handle: Some(handle) }
+        SimOnvif {
+            port,
+            state,
+            stop,
+            handle: Some(handle),
+        }
     }
 
     pub fn device_url(&self) -> String {
@@ -142,7 +147,9 @@ impl Drop for SimOnvif {
 }
 
 fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 fn read_request(s: &mut TcpStream) -> Option<String> {
@@ -160,7 +167,11 @@ fn read_request(s: &mut TcpStream) -> Option<String> {
             let head = String::from_utf8_lossy(&buf[..p]).into_owned();
             let len = head
                 .lines()
-                .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                })
                 .unwrap_or(0);
             while buf.len() < p + 4 + len {
                 let n = s.read(&mut chunk).ok()?;
@@ -193,7 +204,9 @@ fn fault(code: &str, text: &str) -> String {
 }
 
 fn check_auth(st: &mut State, root: &Node) -> bool {
-    let Some(tok) = root.find("UsernameToken") else { return false };
+    let Some(tok) = root.find("UsernameToken") else {
+        return false;
+    };
     let (Some(user), Some(digest), Some(nonce_b64), Some(created)) = (
         tok.text_of("Username"),
         tok.text_of("Password"),
@@ -202,11 +215,15 @@ fn check_auth(st: &mut State, root: &Node) -> bool {
     ) else {
         return false;
     };
-    let Ok(nonce) = base64::engine::general_purpose::STANDARD.decode(nonce_b64) else { return false };
+    let Ok(nonce) = base64::engine::general_purpose::STANDARD.decode(nonce_b64) else {
+        return false;
+    };
     if user != st.user || digest != password_digest(&nonce, created, &st.password) {
         return false;
     }
-    let Some(t) = parse_utc(created) else { return false };
+    let Some(t) = parse_utc(created) else {
+        return false;
+    };
     if (t - (now() + st.clock_skew)).abs() > 300 {
         return false;
     }
@@ -214,7 +231,9 @@ fn check_auth(st: &mut State, root: &Node) -> bool {
 }
 
 fn serve(mut s: TcpStream, state: Arc<Mutex<State>>, port: u16) {
-    let Some(body) = read_request(&mut s) else { return };
+    let Some(body) = read_request(&mut s) else {
+        return;
+    };
     let delay = state.lock().map_or(Duration::ZERO, |g| g.delay);
     std::thread::sleep(delay);
     let Ok(mut st) = state.lock() else { return };
@@ -222,23 +241,39 @@ fn serve(mut s: TcpStream, state: Arc<Mutex<State>>, port: u16) {
         return;
     }
     let Ok(root) = xml::parse(&body) else {
-        respond(&mut s, "400 Bad Request", &fault("ter:InvalidArgVal", "malformed XML"));
+        respond(
+            &mut s,
+            "400 Bad Request",
+            &fault("ter:InvalidArgVal", "malformed XML"),
+        );
         return;
     };
     let Some(action_node) = root.find("Body").and_then(|b| b.children.first()) else {
-        respond(&mut s, "400 Bad Request", &fault("ter:InvalidArgVal", "no body"));
+        respond(
+            &mut s,
+            "400 Bad Request",
+            &fault("ter:InvalidArgVal", "no body"),
+        );
         return;
     };
     let action = action_node.name.clone();
     let open = action == "GetSystemDateAndTime";
     if st.require_auth && !open && !check_auth(&mut st, &root) {
         st.auth_failures += 1;
-        respond(&mut s, "400 Bad Request", &fault("ter:NotAuthorized", "Sender not authorized"));
+        respond(
+            &mut s,
+            "400 Bad Request",
+            &fault("ter:NotAuthorized", "Sender not authorized"),
+        );
         return;
     }
     st.requests.push((action.clone(), body.clone()));
     if let Some(text) = st.fault_next.take() {
-        respond(&mut s, "500 Internal Server Error", &fault("ter:Action", &text));
+        respond(
+            &mut s,
+            "500 Internal Server Error",
+            &fault("ter:Action", &text),
+        );
         return;
     }
     let base = format!("http://127.0.0.1:{port}");
@@ -256,9 +291,17 @@ fn range_xml(name: &str, lo: f32, hi: f32) -> String {
     format!("<{name}><Min>{lo}</Min><Max>{hi}</Max></{name}>")
 }
 
-fn handle(st: &mut State, action: &str, a: &Node, base: &str) -> std::result::Result<String, (&'static str, String)> {
+fn handle(
+    st: &mut State,
+    action: &str,
+    a: &Node,
+    base: &str,
+) -> std::result::Result<String, (&'static str, String)> {
     let bad = |t: &str| ("ter:InvalidArgVal", t.to_string());
-    let attr = |n: Option<&Node>, k: &str| n.and_then(|n| n.attr(k)).and_then(|s| s.parse::<f32>().ok());
+    let attr = |n: Option<&Node>, k: &str| {
+        n.and_then(|n| n.attr(k))
+            .and_then(|s| s.parse::<f32>().ok())
+    };
     match action {
         "GetSystemDateAndTime" => {
             let t = now() + st.clock_skew;

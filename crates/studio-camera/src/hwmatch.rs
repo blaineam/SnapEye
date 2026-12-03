@@ -78,7 +78,10 @@ struct Secant {
 
 impl Secant {
     fn new() -> Self {
-        Secant { last: None, slope: None }
+        Secant {
+            last: None,
+            slope: None,
+        }
     }
 
     /// Next value for `x` given the error measured there (zero is the goal).
@@ -224,12 +227,20 @@ impl HardwareMatch {
             }
         }
         for c in want {
-            let was_auto = if caps.has_auto(c) { cam.get(c).ok().map(|r| r.auto) } else { None };
+            let was_auto = if caps.has_auto(c) {
+                cam.get(c).ok().map(|r| r.auto)
+            } else {
+                None
+            };
             if was_auto == Some(true) {
                 // Take the control off auto, or the camera fights every change.
                 cam.set_auto(c, false)?;
             }
-            self.axes.push(Axis { control: c, sec: Secant::new(), was_auto });
+            self.axes.push(Axis {
+                control: c,
+                sec: Secant::new(),
+                was_auto,
+            });
         }
         self.inited = true;
         Ok(())
@@ -278,7 +289,9 @@ impl HardwareMatch {
         if self.axes.is_empty() {
             self.stage = Stage::Software;
             self.session.update(reference, target, dt);
-            return Ok(Outcome::GaveUp("this camera has no white balance or exposure control".into()));
+            return Ok(Outcome::GaveUp(
+                "this camera has no white balance or exposure control".into(),
+            ));
         }
         let ln = |v: f32| v.max(1e-3).ln();
         let mut changes = vec![];
@@ -289,14 +302,18 @@ impl HardwareMatch {
                 Control::WbRedGain => (-ln(a.wb_ratio[0]), self.cfg.wb_tol),
                 Control::WbBlueGain => (-ln(a.wb_ratio[2]), self.cfg.wb_tol),
                 // Kelvin: the red-to-blue balance the picture still needs.
-                Control::WhiteBalance => (-(ln(a.wb_ratio[0]) - ln(a.wb_ratio[2])), self.cfg.wb_tol),
+                Control::WhiteBalance => {
+                    (-(ln(a.wb_ratio[0]) - ln(a.wb_ratio[2])), self.cfg.wb_tol)
+                }
                 _ => (-a.exposure_stops, self.cfg.exposure_tol_stops),
             };
             if err.abs() <= tol {
                 continue;
             }
             converged = false;
-            let range = caps.range(ax.control).ok_or(CamError::Unsupported(ax.control.label()))?;
+            let range = caps
+                .range(ax.control)
+                .ok_or(CamError::Unsupported(ax.control.label()))?;
             let x = cam.get(ax.control)?.value;
             let nx = ax.sec.next(x, err, range, &self.cfg);
             if (nx - x).abs() > f32::EPSILON {
@@ -312,12 +329,17 @@ impl HardwareMatch {
         self.steps += 1;
         if self.steps >= self.cfg.max_steps {
             self.stage = Stage::Software;
-            return Ok(Outcome::GaveUp(format!("the camera did not settle after {} adjustments", self.steps)));
+            return Ok(Outcome::GaveUp(format!(
+                "the camera did not settle after {} adjustments",
+                self.steps
+            )));
         }
         if changes.is_empty() {
             // Every axis is at a limit: nothing more the camera can do.
             self.stage = Stage::Software;
-            return Ok(Outcome::GaveUp("the camera's controls are at their limits".into()));
+            return Ok(Outcome::GaveUp(
+                "the camera's controls are at their limits".into(),
+            ));
         }
         self.last_change_s = now_s;
         Ok(Outcome::Adjusted(changes))

@@ -67,6 +67,20 @@ const S_RECV_DESTROY: usize = 23;
 const S_FIND_WAIT: usize = 42;
 const S_FIND_CURRENT: usize = 43;
 const S_RECV_FREE_VIDEO_V2: usize = 47;
+const S_PTZ_IS_SUPPORTED: usize = 58;
+const S_PTZ_ZOOM: usize = 61;
+const S_PTZ_ZOOM_SPEED: usize = 62;
+const S_PTZ_PAN_TILT: usize = 63;
+const S_PTZ_PAN_TILT_SPEED: usize = 64;
+const S_PTZ_STORE_PRESET: usize = 65;
+const S_PTZ_RECALL_PRESET: usize = 66;
+const S_PTZ_AUTO_FOCUS: usize = 67;
+const S_PTZ_FOCUS: usize = 68;
+const S_PTZ_WB_AUTO: usize = 70;
+const S_PTZ_WB_MANUAL: usize = 74;
+const S_PTZ_EXPOSURE_AUTO: usize = 75;
+const S_PTZ_EXPOSURE_MANUAL: usize = 76;
+const S_PTZ_EXPOSURE_MANUAL_V2: usize = 106;
 const S_SEND_VIDEO_V2: usize = 50;
 const S_RECV_CREATE_V3: usize = 84;
 const S_SEND_AUDIO_V3: usize = 96;
@@ -701,6 +715,113 @@ impl Drop for NdiInput {
         self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
+        }
+    }
+}
+
+/// PTZ and camera control through the NDI connection (the commands NDI senders such as PTZ
+/// cameras accept). NDI offers commands only, no read-back; `studio-camera` keeps the last
+/// commanded values.
+impl studio_camera::ndi_ptz::NdiPtzApi for NdiReceiver {
+    fn is_supported(&mut self) -> bool {
+        // SAFETY: slot 58, `bool (*)(instance)`.
+        unsafe {
+            let f: unsafe extern "C" fn(Ptr) -> bool = self.rt.slot(S_PTZ_IS_SUPPORTED);
+            f(self.h)
+        }
+    }
+    fn zoom(&mut self, z: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32) -> bool>(S_PTZ_ZOOM)(self.h, z)
+        }
+    }
+    fn zoom_speed(&mut self, s: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32) -> bool>(S_PTZ_ZOOM_SPEED)(
+                self.h, s
+            )
+        }
+    }
+    fn pan_tilt(&mut self, pan: f32, tilt: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32, f32) -> bool>(S_PTZ_PAN_TILT)(
+                self.h, pan, tilt,
+            )
+        }
+    }
+    fn pan_tilt_speed(&mut self, pan: f32, tilt: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32, f32) -> bool>(S_PTZ_PAN_TILT_SPEED)(
+                self.h, pan, tilt,
+            )
+        }
+    }
+    fn store_preset(&mut self, index: i32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, c_int) -> bool>(S_PTZ_STORE_PRESET)(
+                self.h, index
+            )
+        }
+    }
+    fn recall_preset(&mut self, index: i32, speed: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, c_int, f32) -> bool>(S_PTZ_RECALL_PRESET)(
+                self.h, index, speed,
+            )
+        }
+    }
+    fn auto_focus(&mut self) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr) -> bool>(S_PTZ_AUTO_FOCUS)(self.h)
+        }
+    }
+    fn focus(&mut self, v: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32) -> bool>(S_PTZ_FOCUS)(self.h, v)
+        }
+    }
+    fn white_balance_auto(&mut self) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr) -> bool>(S_PTZ_WB_AUTO)(self.h)
+        }
+    }
+    fn white_balance_manual(&mut self, red: f32, blue: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32, f32) -> bool>(S_PTZ_WB_MANUAL)(
+                self.h, red, blue,
+            )
+        }
+    }
+    fn exposure_auto(&mut self) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr) -> bool>(S_PTZ_EXPOSURE_AUTO)(self.h)
+        }
+    }
+    fn exposure_manual(&mut self, level: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32) -> bool>(S_PTZ_EXPOSURE_MANUAL)(
+                self.h, level,
+            )
+        }
+    }
+    fn exposure_manual_v2(&mut self, iris: f32, gain: f32, shutter: f32) -> bool {
+        unsafe {
+            self.rt
+                .slot::<unsafe extern "C" fn(Ptr, f32, f32, f32) -> bool>(S_PTZ_EXPOSURE_MANUAL_V2)(
+                self.h, iris, gain, shutter,
+            )
         }
     }
 }

@@ -5236,6 +5236,7 @@ dependencies = [
  "snapeye-remote",
  "srt-tokio",
  "studio-audio",
+ "studio-camera",
  "studio-captions",
  "studio-core",
  "thiserror 2.0.21",

@@ -6,7 +6,9 @@ fn v4l2_tables_cover_every_control_that_has_a_standard_id_and_never_collide() {
     let mut seen = std::collections::BTreeMap::new();
     for c in Control::ALL {
         match (c, v4l2_cid(c)) {
-            (Control::WbRedGain | Control::WbBlueGain, id) => assert_eq!(id, None, "V4L2 has no red/blue gain pair"),
+            (Control::WbRedGain | Control::WbBlueGain, id) => {
+                assert_eq!(id, None, "V4L2 has no red/blue gain pair")
+            }
             (_, Some(id)) => {
                 assert!(id >= 0x0098_0000, "{c:?} {id:#x}");
                 assert_eq!(seen.insert(id, c), None, "{c:?} collides");
@@ -25,9 +27,15 @@ fn v4l2_tables_cover_every_control_that_has_a_standard_id_and_never_collide() {
 
 #[test]
 fn a_skeleton_backend_claims_nothing() {
-    let mut n = NotYet { platform: "Linux", device: "/dev/video0".into() };
+    let mut n = NotYet {
+        platform: "Linux",
+        device: "/dev/video0".into(),
+    };
     assert_eq!(n.capabilities().unwrap(), Caps::default());
-    assert!(matches!(n.set(Control::Zoom, 1.0), Err(CamError::Unsupported(_))));
+    assert!(matches!(
+        n.set(Control::Zoom, 1.0),
+        Err(CamError::Unsupported(_))
+    ));
     assert!(n.name().contains("/dev/video0"));
 }
 

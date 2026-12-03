@@ -27,4 +27,6 @@ pub mod surface;
 pub mod uvc;
 pub mod visca;
 
-pub use control::{CamError, CameraControl, Capability, Caps, Control, PtzCaps, Pose, Range, Reading};
+pub use control::{
+    CamError, CameraControl, Capability, Caps, Control, Pose, PtzCaps, Range, Reading,
+};

@@ -213,6 +213,43 @@ unsafe extern "C" fn send_connections(_h: *mut c_void, _t: u32) -> c_int {
     1
 }
 
+macro_rules! ptz1 {
+    ($name:ident, $label:expr) => {
+        unsafe extern "C" fn $name(_h: *mut c_void) -> bool {
+            record(format!("ptz {}", $label));
+            true
+        }
+    };
+}
+macro_rules! ptzf {
+    ($name:ident, $label:expr, $($a:ident),+) => {
+        unsafe extern "C" fn $name(_h: *mut c_void, $($a: f32),+) -> bool {
+            record(format!("ptz {} {}", $label, [$($a.to_string()),+].join(" ")));
+            true
+        }
+    };
+}
+ptz1!(ptz_supported, "supported?");
+ptz1!(ptz_auto_focus, "auto_focus");
+ptz1!(ptz_wb_auto, "wb_auto");
+ptz1!(ptz_exposure_auto, "exposure_auto");
+ptzf!(ptz_zoom, "zoom", z);
+ptzf!(ptz_zoom_speed, "zoom_speed", z);
+ptzf!(ptz_pan_tilt, "pan_tilt", p, t);
+ptzf!(ptz_pan_tilt_speed, "pan_tilt_speed", p, t);
+ptzf!(ptz_focus, "focus", f);
+ptzf!(ptz_wb_manual, "wb_manual", r, b);
+ptzf!(ptz_exposure_manual, "exposure_manual", l);
+ptzf!(ptz_exposure_manual_v2, "exposure_manual_v2", i, g, s);
+unsafe extern "C" fn ptz_store(_h: *mut c_void, i: c_int) -> bool {
+    record(format!("ptz store_preset {i}"));
+    true
+}
+unsafe extern "C" fn ptz_recall(_h: *mut c_void, i: c_int, s: f32) -> bool {
+    record(format!("ptz recall_preset {i} {s}"));
+    i != 99 // preset 99 is "not stored": the sender refuses
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn NDIlib_v6_load() -> *const *const c_void {
     let t = &mut *std::ptr::addr_of_mut!(TABLE);
@@ -229,6 +266,20 @@ pub unsafe extern "C" fn NDIlib_v6_load() -> *const *const c_void {
     t[43] = find_current as *const c_void;
     t[47] = free_video as *const c_void;
     t[50] = send_video_v2 as *const c_void;
+    t[58] = ptz_supported as *const c_void;
+    t[61] = ptz_zoom as *const c_void;
+    t[62] = ptz_zoom_speed as *const c_void;
+    t[63] = ptz_pan_tilt as *const c_void;
+    t[64] = ptz_pan_tilt_speed as *const c_void;
+    t[65] = ptz_store as *const c_void;
+    t[66] = ptz_recall as *const c_void;
+    t[67] = ptz_auto_focus as *const c_void;
+    t[68] = ptz_focus as *const c_void;
+    t[70] = ptz_wb_auto as *const c_void;
+    t[74] = ptz_wb_manual as *const c_void;
+    t[75] = ptz_exposure_auto as *const c_void;
+    t[76] = ptz_exposure_manual as *const c_void;
+    t[106] = ptz_exposure_manual_v2 as *const c_void;
     t[84] = recv_create_v3 as *const c_void;
     t[96] = send_audio_v3 as *const c_void;
     t[101] = recv_capture_v3 as *const c_void;

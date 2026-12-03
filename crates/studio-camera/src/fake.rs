@@ -22,7 +22,12 @@ impl FakeUvc {
     /// (with auto), white balance in kelvin (with auto), digital-less zoom; no pan/tilt.
     pub fn webcam() -> FakeUvc {
         let mut f = FakeUvc::empty("fake webcam");
-        let r = |min, max, step, default| Range { min, max, step, default };
+        let r = |min, max, step, default| Range {
+            min,
+            max,
+            step,
+            default,
+        };
         f.add(Control::Brightness, r(0.0, 255.0, 1.0, 128.0), false);
         f.add(Control::Contrast, r(0.0, 255.0, 1.0, 128.0), false);
         f.add(Control::Saturation, r(0.0, 255.0, 1.0, 128.0), false);
@@ -30,9 +35,17 @@ impl FakeUvc {
         f.add(Control::Gain, r(0.0, 255.0, 1.0, 0.0), false);
         f.add(Control::Exposure, r(-11.0, -2.0, 1.0, -6.0), true);
         f.add(Control::Focus, r(0.0, 250.0, 5.0, 0.0), true);
-        f.add(Control::WhiteBalance, r(2800.0, 6500.0, 100.0, 4600.0), true);
+        f.add(
+            Control::WhiteBalance,
+            r(2800.0, 6500.0, 100.0, 4600.0),
+            true,
+        );
         f.add(Control::Zoom, r(100.0, 500.0, 1.0, 100.0), false);
-        f.caps.ptz = PtzCaps { zoom: true, absolute: true, ..PtzCaps::default() };
+        f.caps.ptz = PtzCaps {
+            zoom: true,
+            absolute: true,
+            ..PtzCaps::default()
+        };
         f
     }
 
@@ -50,7 +63,13 @@ impl FakeUvc {
 
     pub fn add(&mut self, c: Control, range: Range, auto: bool) {
         self.caps.controls.insert(c, Capability { range, auto });
-        self.values.insert(c, Reading { value: range.default, auto });
+        self.values.insert(
+            c,
+            Reading {
+                value: range.default,
+                auto,
+            },
+        );
     }
 
     fn check(&mut self) -> Result<()> {
@@ -73,12 +92,19 @@ impl CameraControl for FakeUvc {
 
     fn get(&mut self, c: Control) -> Result<Reading> {
         self.check()?;
-        self.values.get(&c).copied().ok_or(CamError::Unsupported(c.label()))
+        self.values
+            .get(&c)
+            .copied()
+            .ok_or(CamError::Unsupported(c.label()))
     }
 
     fn set(&mut self, c: Control, value: f32) -> Result<()> {
         self.check()?;
-        let cap = *self.caps.controls.get(&c).ok_or(CamError::Unsupported(c.label()))?;
+        let cap = *self
+            .caps
+            .controls
+            .get(&c)
+            .ok_or(CamError::Unsupported(c.label()))?;
         if !cap.range.contains(value) {
             return Err(CamError::OutOfRange {
                 what: c.label(),
@@ -88,14 +114,24 @@ impl CameraControl for FakeUvc {
             });
         }
         let v = cap.range.snap(value);
-        self.values.insert(c, Reading { value: v, auto: false });
+        self.values.insert(
+            c,
+            Reading {
+                value: v,
+                auto: false,
+            },
+        );
         self.log.push((c, v));
         Ok(())
     }
 
     fn set_auto(&mut self, c: Control, on: bool) -> Result<()> {
         self.check()?;
-        let cap = *self.caps.controls.get(&c).ok_or(CamError::Unsupported(c.label()))?;
+        let cap = *self
+            .caps
+            .controls
+            .get(&c)
+            .ok_or(CamError::Unsupported(c.label()))?;
         if !cap.auto {
             return Err(CamError::Unsupported("auto"));
         }
@@ -116,8 +152,16 @@ impl CameraControl for FakeUvc {
         self.pose = pose;
         // Keep the zoom control in step with the normalised zoom.
         if let Some(cap) = self.caps.controls.get(&Control::Zoom).copied() {
-            let v = cap.range.snap(cap.range.min + pose.zoom.clamp(0.0, 1.0) * (cap.range.max - cap.range.min));
-            self.values.insert(Control::Zoom, Reading { value: v, auto: false });
+            let v = cap
+                .range
+                .snap(cap.range.min + pose.zoom.clamp(0.0, 1.0) * (cap.range.max - cap.range.min));
+            self.values.insert(
+                Control::Zoom,
+                Reading {
+                    value: v,
+                    auto: false,
+                },
+            );
         }
         Ok(())
     }
@@ -138,7 +182,10 @@ impl CameraControl for FakeUvc {
 
     fn preset_recall(&mut self, slot: u8) -> Result<()> {
         self.check()?;
-        let p = *self.presets.get(&slot).ok_or_else(|| CamError::Rejected("empty preset".into()))?;
+        let p = *self
+            .presets
+            .get(&slot)
+            .ok_or_else(|| CamError::Rejected("empty preset".into()))?;
         self.pose = p;
         Ok(())
     }

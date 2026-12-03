@@ -51,13 +51,20 @@ impl<T: NdiPtzApi> NdiPtzCamera<T> {
         if sent {
             Ok(())
         } else {
-            Err(CamError::Rejected("the NDI source did not take the command".into()))
+            Err(CamError::Rejected(
+                "the NDI source did not take the command".into(),
+            ))
         }
     }
 }
 
 fn unit() -> Range {
-    Range { min: 0.0, max: 1.0, step: 0.0, default: 0.5 }
+    Range {
+        min: 0.0,
+        max: 1.0,
+        step: 0.0,
+        default: 0.5,
+    }
 }
 
 impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
@@ -70,9 +77,21 @@ impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
         if !self.api.is_supported() {
             return Ok(caps);
         }
-        caps.ptz = PtzCaps { pan_tilt: true, zoom: true, velocity: true, absolute: true, presets: 100 };
+        caps.ptz = PtzCaps {
+            pan_tilt: true,
+            zoom: true,
+            velocity: true,
+            absolute: true,
+            presets: 100,
+        };
         let mut add = |c, auto| {
-            caps.controls.insert(c, Capability { range: unit(), auto });
+            caps.controls.insert(
+                c,
+                Capability {
+                    range: unit(),
+                    auto,
+                },
+            );
         };
         add(Control::Focus, true);
         add(Control::WbRedGain, true);
@@ -85,7 +104,12 @@ impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
 
     fn set(&mut self, c: Control, v: f32) -> Result<()> {
         if !(0.0..=1.0).contains(&v) {
-            return Err(CamError::OutOfRange { what: c.label(), min: 0.0, max: 1.0, got: v });
+            return Err(CamError::OutOfRange {
+                what: c.label(),
+                min: 0.0,
+                max: 1.0,
+                got: v,
+            });
         }
         match c {
             Control::Focus => Self::ok(self.api.focus(v)),
@@ -116,9 +140,21 @@ impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
     fn set_auto(&mut self, c: Control, on: bool) -> Result<()> {
         match (c, on) {
             (Control::Focus, true) => Self::ok(self.api.auto_focus()),
-            (Control::WbRedGain | Control::WbBlueGain | Control::WhiteBalance, true) => Self::ok(self.api.white_balance_auto()),
-            (Control::Exposure | Control::Iris | Control::Gain, true) => Self::ok(self.api.exposure_auto()),
-            (Control::Focus | Control::WbRedGain | Control::WbBlueGain | Control::Exposure | Control::Iris | Control::Gain, false) => {
+            (Control::WbRedGain | Control::WbBlueGain | Control::WhiteBalance, true) => {
+                Self::ok(self.api.white_balance_auto())
+            }
+            (Control::Exposure | Control::Iris | Control::Gain, true) => {
+                Self::ok(self.api.exposure_auto())
+            }
+            (
+                Control::Focus
+                | Control::WbRedGain
+                | Control::WbBlueGain
+                | Control::Exposure
+                | Control::Iris
+                | Control::Gain,
+                false,
+            ) => {
                 // NDI has no "auto off" command: the next manual value does it.
                 let v = match c {
                     Control::WbRedGain => self.wb.0,
@@ -135,13 +171,21 @@ impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
     }
 
     fn ptz_velocity(&mut self, pan: f32, tilt: f32, zoom: f32) -> Result<()> {
-        let (p, t, z) = (pan.clamp(-1.0, 1.0), tilt.clamp(-1.0, 1.0), zoom.clamp(-1.0, 1.0));
+        let (p, t, z) = (
+            pan.clamp(-1.0, 1.0),
+            tilt.clamp(-1.0, 1.0),
+            zoom.clamp(-1.0, 1.0),
+        );
         Self::ok(self.api.pan_tilt_speed(p, t))?;
         Self::ok(self.api.zoom_speed(z))
     }
 
     fn ptz_goto(&mut self, pose: Pose) -> Result<()> {
-        let pose = Pose { pan: pose.pan.clamp(-1.0, 1.0), tilt: pose.tilt.clamp(-1.0, 1.0), zoom: pose.zoom.clamp(0.0, 1.0) };
+        let pose = Pose {
+            pan: pose.pan.clamp(-1.0, 1.0),
+            tilt: pose.tilt.clamp(-1.0, 1.0),
+            zoom: pose.zoom.clamp(0.0, 1.0),
+        };
         Self::ok(self.api.pan_tilt(pose.pan, pose.tilt))?;
         Self::ok(self.api.zoom(pose.zoom))?;
         self.pose = pose;
@@ -154,14 +198,24 @@ impl<T: NdiPtzApi> CameraControl for NdiPtzCamera<T> {
 
     fn preset_store(&mut self, slot: u8) -> Result<()> {
         if slot >= 100 {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: 99.0, got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: 99.0,
+                got: f32::from(slot),
+            });
         }
         Self::ok(self.api.store_preset(i32::from(slot)))
     }
 
     fn preset_recall(&mut self, slot: u8) -> Result<()> {
         if slot >= 100 {
-            return Err(CamError::OutOfRange { what: "preset", min: 0.0, max: 99.0, got: f32::from(slot) });
+            return Err(CamError::OutOfRange {
+                what: "preset",
+                min: 0.0,
+                max: 99.0,
+                got: f32::from(slot),
+            });
         }
         Self::ok(self.api.recall_preset(i32::from(slot), 1.0))
     }
@@ -197,7 +251,10 @@ pub struct FakeNdi {
 
 impl FakeNdi {
     pub fn new() -> FakeNdi {
-        FakeNdi { supported: true, ..FakeNdi::default() }
+        FakeNdi {
+            supported: true,
+            ..FakeNdi::default()
+        }
     }
 
     fn rec(&mut self, c: NdiCall) -> bool {
