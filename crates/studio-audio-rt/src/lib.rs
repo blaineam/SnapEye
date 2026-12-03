@@ -7,6 +7,7 @@ pub mod backend;
 #[cfg(feature = "cpal")]
 pub mod device;
 pub mod engine;
+pub mod hosts;
 pub mod program_delay;
 pub mod recorder;
 pub mod wav;

@@ -269,3 +269,46 @@ fn the_live_mixer_can_be_read_through_a_shared_reference() {
     let shared: &Engine = &e;
     assert!(shared.mixer_ref().channels().next().unwrap().mute);
 }
+
+#[test]
+fn builtin_processors_share_a_chain_with_other_plugins() {
+    use studio_audio::plugin::{PluginError, PluginInstance};
+    use studio_audio_rt::hosts::{BuiltinHost, CompositeHost};
+    struct Halve;
+    impl PluginInstance for Halve {
+        fn latency_samples(&self) -> u32 {
+            4
+        }
+        fn process(&mut self, b: &mut [f32]) -> Result<(), PluginError> {
+            b.iter_mut().for_each(|s| *s *= 0.5);
+            Ok(())
+        }
+    }
+    let mut builtin = BuiltinHost::default();
+    builtin.register("builtin:halve", "Halve", |_| Box::new(Halve));
+    let mut other = FakeHost;
+    let mut host = CompositeHost {
+        builtin: &mut builtin,
+        other: &mut other,
+    };
+    let mut e = engine(&["mic"]);
+    e.set_input_chain(
+        "mic",
+        &spec(&[
+            ("builtin:halve", false),
+            ("gain:0.5:0", false),
+            ("builtin:nope", false),
+        ]),
+        &mut host,
+    );
+    assert_eq!(e.mix_latency_samples(), 4);
+    assert_eq!(
+        e.problems().len(),
+        1,
+        "an unknown built-in is reported, not fatal"
+    );
+    let out = run(&mut e, &[("mic", vec![1.0; 64])], 16);
+    let mut base = engine(&["mic"]);
+    let b = run(&mut base, &[("mic", vec![1.0; 64])], 16);
+    assert!((out[63] / b[63] - 0.25).abs() < 1e-4);
+}
