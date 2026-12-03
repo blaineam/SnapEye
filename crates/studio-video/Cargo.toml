@@ -13,13 +13,13 @@ studio-vcam = { path = "../studio-vcam", optional = true }
 studio-color = { path = "../studio-color" }
 snapeye-core = { path = "../snapeye-core" }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan"] }
-pollster = "0.4"
+pollster = "1.0"
 bytemuck = { version = "1", features = ["derive"] }
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 font8x8 = "0.3"
-sha2 = "0.10"
+sha2 = "0.11"
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"], optional = true }
 png = "0.18"
 

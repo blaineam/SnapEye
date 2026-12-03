@@ -22,20 +22,20 @@ async-trait = { version = "0.1", optional = true }
 srt-tokio = { version = "0.4", optional = true }
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "time", "macros", "sync"], optional = true }
 bytes = { version = "1", optional = true }
-getrandom = "0.3"
+getrandom = "0.4"
 futures = { version = "0.3", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 rustls-native-certs = "0.8"
-midir = { version = "0.10", optional = true }
+midir = { version = "0.11", optional = true }
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-libloading = "0.8"
-miniz_oxide = "0.8"
-md-5 = "0.10"
-sha2 = "0.10"
-sha1 = "0.10"
-base64 = "0.22"
+libloading = "0.9"
+miniz_oxide = "0.9"
+md-5 = "0.11"
+sha2 = "0.11"
+sha1 = "0.11"
+base64 = "0.23"
 snapeye-remote = { path = "../snapeye-remote" }
 studio-core = { path = "../studio-core" }
 studio-camera = { path = "../studio-camera" }
@@ -51,7 +51,7 @@ hidapi = { version = "2", default-features = false, features = ["windows-native"
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole"] }
 
 [dev-dependencies]
-rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 studio-audio = { path = "../studio-audio" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
