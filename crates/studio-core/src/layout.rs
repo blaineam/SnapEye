@@ -93,10 +93,20 @@ pub struct TileStyle {
     /// 1 shows the whole picture; 2 shows the middle half (face close-up).
     #[serde(default = "one")]
     pub zoom: f32,
+    /// The centre of the zoom in the picture (0..1 each way); the window stays inside the picture.
+    #[serde(default = "centre")]
+    pub zoom_at: [f32; 2],
+    /// Make black (or white) transparent on this tile, for a deck on a dark background.
+    #[serde(default)]
+    pub luma_key: Option<crate::luma::LumaKey>,
 }
 
 fn one() -> f32 {
     1.0
+}
+
+fn centre() -> [f32; 2] {
+    [0.5, 0.5]
 }
 
 impl Default for TileStyle {
@@ -110,6 +120,8 @@ impl Default for TileStyle {
             mirror: false,
             crop: Crop::default(),
             zoom: 1.0,
+            zoom_at: [0.5, 0.5],
+            luma_key: None,
         }
     }
 }
@@ -155,6 +167,8 @@ impl Tile {
                 "mirror": s.mirror,
                 "crop": [s.crop.left, s.crop.top, s.crop.right, s.crop.bottom],
                 "zoom": s.zoom,
+                "zoom_at": s.zoom_at,
+                "luma_key": s.luma_key.map(|k| serde_json::json!({"threshold": k.threshold, "softness": k.softness, "invert": k.invert})),
             },
         })
     }
@@ -211,6 +225,22 @@ impl Tile {
             Some(_) => return Err("crop is [left, top, right, bottom]".into()),
             None => Crop::default(),
         };
+        let zoom_at = match st.get("zoom_at").and_then(|c| c.as_array()) {
+            Some(c) if c.len() == 2 => [
+                c[0].as_f64().unwrap_or(0.5) as f32,
+                c[1].as_f64().unwrap_or(0.5) as f32,
+            ],
+            Some(_) => return Err("zoom_at is [x, y]".into()),
+            None => [0.5, 0.5],
+        };
+        let luma_key = match st.get("luma_key") {
+            Some(serde_json::Value::Object(o)) => Some(crate::luma::LumaKey {
+                threshold: o.get("threshold").and_then(|x| x.as_f64()).unwrap_or(0.05) as f32,
+                softness: o.get("softness").and_then(|x| x.as_f64()).unwrap_or(0.1) as f32,
+                invert: o.get("invert").and_then(|x| x.as_bool()).unwrap_or(false),
+            }),
+            _ => None,
+        };
         Ok(Tile {
             slot: slot.into(),
             rect: Rect {
@@ -232,6 +262,8 @@ impl Tile {
                 mirror: b("mirror"),
                 crop,
                 zoom: st.get("zoom").and_then(|x| x.as_f64()).unwrap_or(1.0) as f32,
+                zoom_at,
+                luma_key,
             },
         })
     }
@@ -292,13 +324,16 @@ impl Layout {
             .iter()
             .filter_map(|t| {
                 let source = slots.get(&t.slot)?;
-                let half = (1.0 - 1.0 / t.style.zoom.max(1.0)) / 2.0;
+                // The visible window is 1/zoom of the picture, centred on `zoom_at` but kept inside.
+                let win = 1.0 / t.style.zoom.max(1.0);
+                let left = (t.style.zoom_at[0] - win / 2.0).clamp(0.0, 1.0 - win);
+                let top = (t.style.zoom_at[1] - win / 2.0).clamp(0.0, 1.0 - win);
                 let c = t.style.crop;
                 let crop = Crop {
-                    left: c.left + half,
-                    top: c.top + half,
-                    right: c.right + half,
-                    bottom: c.bottom + half,
+                    left: c.left + left,
+                    top: c.top + top,
+                    right: c.right + (1.0 - win - left),
+                    bottom: c.bottom + (1.0 - win - top),
                 };
                 Some(TileLayer {
                     slot: t.slot.clone(),
@@ -312,7 +347,7 @@ impl Layout {
                         },
                         opacity: 1.0,
                         visible: true,
-                        luma_key: None,
+                        luma_key: t.style.luma_key,
                     },
                     style: t.style,
                     z: t.z,
@@ -376,6 +411,72 @@ pub fn blend(from: &[TileLayer], to: &[TileLayer], p: f32) -> Vec<TileLayer> {
     }
     out.sort_by_key(|t| t.z);
     out
+}
+
+/// Round a dragged or resized rectangle to a grid of `step` (canvas units, 0 for none), keep it
+/// inside the safe area (`safe` is the margin kept on every side) and no smaller than one step
+/// (or 0.05 without a grid).
+pub fn snap(r: Rect, step: f32, safe: f32) -> Rect {
+    let round = |v: f32| {
+        if step > 0.0 {
+            (v / step).round() * step
+        } else {
+            v
+        }
+    };
+    let safe = safe.clamp(0.0, 0.4);
+    let min = if step > 0.0 { step } else { 0.05 }.min(1.0 - 2.0 * safe);
+    let w = round(r.w).clamp(min, 1.0 - 2.0 * safe);
+    let h = round(r.h).clamp(min, 1.0 - 2.0 * safe);
+    Rect {
+        x: round(r.x).clamp(safe, 1.0 - safe - w),
+        y: round(r.y).clamp(safe, 1.0 - safe - h),
+        w,
+        h,
+    }
+}
+
+/// Fill a layout's slots from what is available: `content` goes to the `content` slot, then the
+/// cameras and guests, in that order, to `cam1`, `cam2`, ... (and any other slot after them).
+pub fn auto_assign(
+    layout: &Layout,
+    content: Option<&str>,
+    cameras: &[&str],
+    guests: &[&str],
+) -> BTreeMap<Id, Id> {
+    let mut out = BTreeMap::new();
+    let mut feeds = cameras.iter().chain(guests.iter()).map(|s| s.to_string());
+    if let Some(c) = content {
+        if layout.tiles.iter().any(|t| t.slot == "content") {
+            out.insert("content".to_string(), c.to_string());
+        }
+    }
+    let number = |s: &str| s.strip_prefix("cam").and_then(|n| n.parse::<u32>().ok());
+    let mut slots: Vec<&Id> = layout
+        .tiles
+        .iter()
+        .map(|t| &t.slot)
+        .filter(|s| s.as_str() != "content")
+        .collect();
+    slots.sort_by_key(|s| (number(s).is_none(), number(s), s.to_string()));
+    for s in slots {
+        match feeds.next() {
+            Some(f) => {
+                out.insert(s.clone(), f);
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+/// Slots a scene fills that this layout has no tile for (they stay unused; shown so a person can
+/// tidy up after changing layouts).
+pub fn unused_slots<'a>(layout: &Layout, u: &'a LayoutUse) -> Vec<&'a Id> {
+    u.slots
+        .keys()
+        .filter(|s| !layout.tiles.iter().any(|t| &t.slot == *s))
+        .collect()
 }
 
 /// The tiles `elapsed` after a layout change began.
@@ -964,6 +1065,136 @@ mod tests {
         ] {
             assert!(Tile::from_wire(&bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn zoom_follows_its_centre_and_stays_inside_the_picture() {
+        let mut l = presets::fullscreen("cam1");
+        l.tiles[0].style.zoom = 2.0;
+        l.tiles[0].style.zoom_at = [0.25, 0.25];
+        let c = l.resolve(&slots())[0].layer.transform.crop;
+        assert!(
+            (c.left - 0.0).abs() < 1e-6 && (c.right - 0.5).abs() < 1e-6,
+            "{c:?}"
+        );
+        l.tiles[0].style.zoom_at = [0.0, 1.0]; // a corner: clamped, not off the picture
+        let c = l.resolve(&slots())[0].layer.transform.crop;
+        assert!(c.left >= 0.0 && c.right >= 0.0 && c.top >= 0.0 && c.bottom >= 0.0);
+        assert!((c.left + c.right - 0.5).abs() < 1e-6 && (c.top + c.bottom - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_tile_luma_key_reaches_the_layer_and_the_wire() {
+        let mut l = presets::fullscreen("content");
+        l.tiles[0].style.luma_key = Some(crate::luma::LumaKey {
+            threshold: 0.1,
+            softness: 0.2,
+            invert: true,
+        });
+        l.tiles[0].style.zoom_at = [0.3, 0.6];
+        assert_eq!(
+            l.resolve(&slots())[0].layer.luma_key,
+            l.tiles[0].style.luma_key
+        );
+        assert_eq!(Tile::from_wire(&l.tiles[0].to_wire()).unwrap(), l.tiles[0]);
+        assert!(Tile::from_wire(&serde_json::json!({"slot": "a", "rect": {"x":0,"y":0,"w":1,"h":1}, "style": {"zoom_at": [1]}})).is_err());
+    }
+
+    #[test]
+    fn snapping_rounds_to_the_grid_and_stays_in_the_safe_area() {
+        let s = snap(
+            Rect {
+                x: 0.123,
+                y: 0.487,
+                w: 0.31,
+                h: 0.19,
+            },
+            0.05,
+            0.03,
+        );
+        assert_eq!((s.x, s.y), (0.1, 0.5));
+        assert!(
+            s.w > 0.29 && s.w < 0.31 && s.h > 0.19 && s.h < 0.21,
+            "{s:?}"
+        );
+        let off = snap(
+            Rect {
+                x: 0.99,
+                y: -0.2,
+                w: 0.5,
+                h: 0.5,
+            },
+            0.0,
+            0.05,
+        );
+        assert!(
+            (off.x + off.w) <= 0.95 + 1e-6 && off.y >= 0.05 - 1e-6,
+            "{off:?}"
+        );
+        let tiny = snap(
+            Rect {
+                x: 0.5,
+                y: 0.5,
+                w: 0.0,
+                h: 0.001,
+            },
+            0.1,
+            0.0,
+        );
+        assert!(tiny.w >= 0.1 - 1e-6 && tiny.h >= 0.1 - 1e-6);
+        for r in [
+            Rect {
+                x: -5.0,
+                y: 9.0,
+                w: 7.0,
+                h: 0.0,
+            },
+            Rect::FULL,
+        ] {
+            let q = snap(r, 0.04, 0.02);
+            assert!(
+                q.x >= 0.02 - 1e-6
+                    && q.y >= 0.02 - 1e-6
+                    && q.x + q.w <= 0.98 + 1e-6
+                    && q.y + q.h <= 0.98 + 1e-6,
+                "{q:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn auto_assign_fills_content_then_cameras_then_guests() {
+        let l = presets::content_sidebar(3);
+        let a = auto_assign(&l, Some("deck"), &["c1", "c2"], &["guest1", "guest2"]);
+        assert_eq!(a["content"], "deck");
+        assert_eq!(
+            (a["cam1"].as_str(), a["cam2"].as_str(), a["cam3"].as_str()),
+            ("c1", "c2", "guest1")
+        );
+        assert_eq!(a.len(), 4, "the second guest has no tile");
+        assert_eq!(
+            auto_assign(&presets::gallery_grid(2), Some("deck"), &["c1"], &[]).len(),
+            1,
+            "no content slot, one camera for two tiles"
+        );
+        // cam10 sorts after cam2
+        let g = presets::gallery_grid(12);
+        let feeds: Vec<String> = (1..=12).map(|i| format!("f{i}")).collect();
+        let refs: Vec<&str> = feeds.iter().map(String::as_str).collect();
+        let a = auto_assign(&g, None, &refs, &[]);
+        assert_eq!((a["cam2"].as_str(), a["cam10"].as_str()), ("f2", "f10"));
+        let u = LayoutUse {
+            layout: "x".into(),
+            slots: [
+                ("cam1".to_string(), "c".to_string()),
+                ("zzz".to_string(), "c".to_string()),
+            ]
+            .into(),
+        };
+        assert_eq!(
+            unused_slots(&presets::fullscreen("cam1"), &u),
+            [&"zzz".to_string()]
+        );
     }
 
     #[test]
