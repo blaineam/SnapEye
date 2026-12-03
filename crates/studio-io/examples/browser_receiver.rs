@@ -7,11 +7,17 @@ use std::time::{Duration, Instant};
 use studio_io::rtcio::{Incoming, Receiver};
 
 fn main() {
-    let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(8);
+    let secs: u64 = std::env::args()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
     let (rx, offer) = Receiver::offer("127.0.0.1:0").expect("offer");
     println!("OFFER={offer}");
     let mut line = String::new();
-    std::io::stdin().lock().read_line(&mut line).expect("answer line");
+    std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .expect("answer line");
     if let Err(e) = rx.accept_answer(line.trim()) {
         println!("ERR={e:?}");
         std::process::exit(2);
@@ -23,8 +29,12 @@ fn main() {
         match rx.next(Duration::from_millis(200)) {
             Some(Incoming::Video { annexb, .. }) => {
                 v += 1;
-                idr |= annexb.windows(5).any(|w| w[..4] == [0, 0, 0, 1] && w[4] & 0x1f == 5)
-                    || annexb.windows(4).any(|w| w[..3] == [0, 0, 1] && w[3] & 0x1f == 5);
+                idr |= annexb
+                    .windows(5)
+                    .any(|w| w[..4] == [0, 0, 0, 1] && w[4] & 0x1f == 5)
+                    || annexb
+                        .windows(4)
+                        .any(|w| w[..3] == [0, 0, 1] && w[3] & 0x1f == 5);
             }
             Some(Incoming::Audio { .. }) => a += 1,
             _ => {}
