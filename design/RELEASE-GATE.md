@@ -31,6 +31,7 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 | Game mode | - | - | |
 | Replay buffer (save the last N seconds) | - | - | |
 | VR per-eye lens-corrected capture (SteamVR) | yes | partly | `--vr left\|right\|both` for shots and recordings, and tray and toolbar entries shown only while SteamVR runs. CI loads a fake `openvr_api.dll` (built from Valve's own header) that serves a different moving picture per eye and checks every screenshot and recording against it, plus the friendly errors for no SteamVR, not running, no headset. **Manual, needs a real headset:** that SteamVR's own mirror texture has the picture, orientation and colour format the fake assumes (including the hidden-area mesh's up/down direction, which decides the crop), and where a user's `openvr_api.dll` lives. Run `snapeye shot --vr both` once on a headset before release. |
+| Live captions in quick mode (a caption overlay while recording, and an SRT/WebVTT file saved beside the video) | - | - | owner idea 2026-12-02; local recognition only |
 | Tray app, toolbar, settings, installer and uninstaller | yes | yes | |
 | Phone remote | yes | yes | |
 | Portable zip and MSIX packaging | yes | yes | release workflow dry run |
@@ -101,6 +102,7 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 | NDI in and out | - | - | |
 | Auto-director with look-ahead delay | partly | partly | Engine: voice-activity detection, the director (minimum shot, cool-down, wide on crosstalk or silence, least-recently-used, manual override, pace), replay harness and property tests. Unbuilt: the delayed-program video buffer (the sizing maths exists), live microphone input |
 | Standby and resume by spoken keyword | partly | partly | Engine: grammar and phrase matching with attention word and thresholds, cancel window, standby/resume state machine, recogniser interface with a deterministic fake. Unbuilt: a real recogniser (Vosk or whisper.cpp) and its audio input; measuring accuracy on real speech is manual |
+| Live captioning: captions burned into the program, WebVTT/SRT sidecar, and sent to YouTube as caption data | - | - | owner idea 2026-12-02; shares the local recogniser with standby by voice |
 | Multitrack music recording | - | - | |
 | RTMP and SRT streaming (YouTube), local backup | - | - | |
 | Phone remote for Studio, MIDI and Stream Deck control | partly | partly | The state/press surface and wire format (`design/STUDIO-PROTOCOL.md`) are built and tested. Unbuilt: serving it from `snapeye-remote` (arguments, options), MIDI, Stream Deck, the Studio UI |

@@ -80,6 +80,18 @@ Goal: choose the camera by who is speaking and how fast, without whiplash.
   Going to standby switches to a standby scene, can duck the microphones, and plays a music bed;
   resuming returns to the scene that was on.
 
+## Live captioning (owner idea, 2026-12-02)
+
+Local, offline speech-to-text turned into captions: for a church stream or a studio show, and for
+ordinary recordings in quick mode. It reuses the recogniser interface that standby-by-voice uses
+(Vosk or whisper.cpp loaded dynamically with a model the user downloads; no cloud service, nothing
+leaves the device). Outputs: a caption overlay burned into the program (styled, positioned, with
+a short look-ahead from the program delay so captions line up with speech), a WebVTT/SRT sidecar
+file per recording, and caption data sent to the stream (CEA-608/708 in the video, or YouTube's
+caption ingest). Quick mode shows a floating caption window while recording and saves the sidecar.
+Accessibility is the point: captions are on by default for Studio's stream when a model is present,
+and every automatic caption has a way to hide or correct it.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
