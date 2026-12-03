@@ -1466,6 +1466,12 @@ if (want("brand-mark")) {
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].only_while_live === true);
   await tid(page, "bug-toggle").click(); await advance(page, 1000);
   check((await state(page)).bug.marks[0].visible === false, "with 'only while live' the mark waits until the stream is live", "shown too early");
+  await tid(page, "bug-live").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.live === true);
+  await advance(page, 1000);
+  check((await state(page)).bug.marks[0].visible === true, "saying we are live brings the waiting mark up", "still waiting");
+  await tid(page, "bug-live").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.live === false);
   // the key and the cue action
   check((await state(page)).keys.offered.includes("bug_enable"), "the key editor offers the brand mark key", "key");
   await tab(page, "Rundown");

@@ -43,6 +43,7 @@ export function brandCard(s, ctx) {
     <div class="row"><label class="f small">Fade in (ms)<input type="number" min="0" max="5000" step="100" value="${m.fade_in_ms}" data-bugnum="fade_in_ms" style="width:90px"></label><label class="f small">Fade out (ms)<input type="number" min="0" max="5000" step="100" value="${m.fade_out_ms}" data-bugnum="fade_out_ms" style="width:90px"></label></div>
     <fieldset class="outs"><legend class="muted small">Show it on</legend><div class="row">${OUTPUTS.map(([k, l]) => `<label class="row small"><input type="checkbox" data-bugout="${k}" ${m.outputs?.[k] !== false ? "checked" : ""}> ${l}</label>`).join("")}</div></fieldset>
     <label class="row"><input type="checkbox" data-bugnum="only_while_live" ${m.only_while_live ? "checked" : ""}> Only while the stream is live ${B.live ? '<span class="pill small ok"><i></i>live now</span>' : ""}</label>
+    <div class="row small muted" data-testid="bug-live-row"><span>Until Studio streams by itself, say when you are live:</span><button class="btn small ${B.live ? "danger" : ""}" data-buglive data-testid="bug-live" aria-pressed="${!!B.live}">${B.live ? "We are off air" : "We are live"}</button></div>
     <label class="f">Keep clear of the screen edges<select data-bugsafe aria-label="Safe area">${[["off", "No"], ["action", "Action safe (3.5%)"], ["title", "Title safe (5%)"]].map(([v, l]) => `<option value="${v}" ${B.safeArea === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <div class="row"><button class="btn big ${m.enabled ? "danger" : "primary"}" data-bugtoggle data-testid="bug-toggle">${m.enabled ? "Take it down" : "Show it now"}</button><button class="btn quiet" data-bugclear data-testid="bug-clear">Remove this mark</button></div>` : ""}
   </div></div>`;
@@ -57,6 +58,7 @@ export function mountBrand(main, s, ctx) {
   main.querySelectorAll("[data-anchor]").forEach((b) => b.addEventListener("click", () => send("bug_set", { mark: m.id, anchor: b.dataset.anchor })));
   main.querySelectorAll("[data-bugnum]").forEach((e) => e.addEventListener("change", () => send("bug_set", { mark: m.id, [e.dataset.bugnum]: e.type === "checkbox" ? e.checked : +e.value })));
   main.querySelectorAll("[data-bugout]").forEach((e) => e.addEventListener("change", () => send("bug_set", { mark: m.id, outputs: { [e.dataset.bugout]: e.checked } })));
+  main.querySelector("[data-buglive]")?.addEventListener("click", () => send("live", { on: !B.live }));
   main.querySelector("[data-bugsafe]")?.addEventListener("change", (e) => send("bug_set", { mark: m.id, safe_area: e.target.value }));
   main.querySelector("[data-bugtoggle]")?.addEventListener("click", () => send("bug_enable", { mark: m.id, on: !m.enabled }));
   main.querySelector("[data-bugclear]")?.addEventListener("click", () => { send("bug_clear", { mark: m.id }); ctx.ui.selection.mark = null; });

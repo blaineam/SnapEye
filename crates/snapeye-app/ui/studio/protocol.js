@@ -97,7 +97,7 @@ export function toRequest(id, arg, snap) {
     case "take": case "cut": case "record": return press(id);
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);
-    case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
+    case "live": case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });

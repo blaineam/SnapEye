@@ -352,6 +352,7 @@ export function createFakeEngine(opts = {}) {
           break;
         }
         case "bug_enable": { const B = s.bug; if (!B?.marks.length) throw new Error("Add a mark first"); const ms = arg?.mark ? B.marks.filter((x) => x.id === arg.mark) : B.marks; if (!ms.length) throw new Error("No such mark"); const on = arg?.on ?? !ms.some((x) => x.enabled); for (const m of ms) m.enabled = !!on; break; }
+        case "live": { if (!s.bug) throw new Error("This engine has no brand mark"); s.bug.live = arg?.on ?? !s.bug.live; break; }
         case "bug_clear": { const B = s.bug; if (!B) throw new Error("This engine has no brand mark"); B.marks = arg?.mark ? B.marks.filter((x) => x.id !== arg.mark) : []; break; }
         case "cue_bug": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); c.bug = arg.on === null || arg.on === undefined ? null : { mark: arg.mark ?? null, on: !!arg.on }; break; }
         case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.qrSvg = FAKE_QR; P.error = ""; P.pictureAgeMs = null; break; }

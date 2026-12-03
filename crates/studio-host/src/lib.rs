@@ -3159,6 +3159,41 @@ mod tests {
             &json!({"op": "press", "id": "bug_enable", "arg": {"mark": "bug", "on": true}}),
         );
         assert_eq!(marks(&r)[0]["enabled"], true, "{r}");
+        // "Only while live" waits for the live state, which the operator can set until Studio
+        // streams by itself; a cue can put the mark up or down.
+        let live = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "bug_settings")
+                .map(|i| i["live"].clone())
+        };
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "live", "arg": {"on": true}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(live(&r), Some(json!(true)));
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "live", "arg": {"on": false}}),
+        );
+        assert_eq!(live(&r), Some(json!(false)));
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cue_bug", "arg": {"index": 0, "on": true}}),
+        );
+        assert_eq!(
+            r["ok"], false,
+            "the starter project has no cue to put a mark on: {r}"
+        );
+        assert!(r["error"].as_str().unwrap().contains("no cue"), "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "cue_bug", "arg": {"index": 99, "on": true}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
         let r = handle(
             &s,
             &json!({"op": "press", "id": "bug_clear", "arg": {"mark": "bug"}}),
