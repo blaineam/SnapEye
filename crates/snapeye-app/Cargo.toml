@@ -29,7 +29,7 @@ studio-video = { path = "../studio-video" }
 studio-io = { path = "../studio-io", default-features = false }
 studio-camera = { path = "../studio-camera" }
 studio-color = { path = "../studio-color" }
-studio-clean = { path = "../studio-clean", features = ["plugin"] }
+studio-clean = { path = "../studio-clean", features = ["surface"] }
 studio-vcam = { path = "../studio-vcam" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"

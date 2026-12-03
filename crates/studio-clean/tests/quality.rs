@@ -614,3 +614,72 @@ fn working_meters_are_zero_for_a_silent_feed_and_move_for_a_busy_one() {
         c.status().working("noise")
     );
 }
+
+/// A closed acoustic loop: the clean-up's output goes out of a speaker, through a room with one
+/// resonance that is louder than unity around the loop, and back into the microphone with the
+/// talker. Without the guard the loop howls to the amplifier's limit; with it, it does not.
+fn closed_loop(feedback_on: bool) -> (f32, f32) {
+    let (talker, _) = speech_like(RATE, 24.0, 91);
+    let mut s = Settings::default();
+    s.feedback = Feature {
+        on: feedback_on,
+        strength: 0.8,
+    };
+    let mut c = Cleanup::new(RATE, 1, Role::Feed, s);
+    // speaker and room: 10 ms of flight, a resonance at 2.5 kHz (Q 8) at +4 dB around the loop
+    const DELAY: usize = 480;
+    let (w0, q) = (2.0 * std::f64::consts::PI * 2500.0 / RATE as f64, 8.0);
+    let alpha = w0.sin() / (2.0 * q);
+    let a0 = 1.0 + alpha;
+    let (b0, b2) = (alpha / a0, -alpha / a0);
+    let (a1, a2) = (-2.0 * w0.cos() / a0, (1.0 - alpha) / a0);
+    let loop_gain = 10f64.powf(4.0 / 20.0);
+    let (mut z1, mut z2) = (0.0f64, 0.0f64);
+    let mut out = vec![0.0f32; talker.len()];
+    let mut heard = vec![0.0f32; talker.len()];
+    let mut block = [0.0f32; 64];
+    let mut i = 0;
+    while i + 64 <= talker.len() {
+        for k in 0..64 {
+            let t = i + k;
+            let back = if t >= DELAY {
+                out[t - DELAY] as f64
+            } else {
+                0.0
+            };
+            let y = b0 * back + z1;
+            z1 = -a1 * y + z2;
+            z2 = b2 * back - a2 * y;
+            // the amplifier clips at full scale
+            block[k] = (talker[t] as f64 * 0.3 + loop_gain * y).clamp(-1.0, 1.0) as f32;
+        }
+        heard[i..i + 64].copy_from_slice(&block);
+        c.process(&mut block);
+        for k in 0..64 {
+            out[i + k] = block[k].clamp(-1.0, 1.0);
+        }
+        i += 64;
+    }
+    let tail = &out[out.len() - 3 * 48000..];
+    (band_energy_db(tail, RATE, 1800.0, 3500.0), peak_db(tail))
+}
+
+#[test]
+fn feedback_guard_keeps_a_closed_acoustic_loop_from_howling() {
+    let (line_off, peak_off) = closed_loop(false);
+    let (line_on, peak_on) = closed_loop(true);
+    println!("closed loop, 1.8-3.5 kHz band / peak: off {line_off:.1} / {peak_off:.1} dBFS, on {line_on:.1} / {peak_on:.1} dBFS");
+    assert!(
+        peak_off > -3.0,
+        "the loop should howl to the limit without the guard ({peak_off})"
+    );
+    assert!(
+        line_off - line_on >= 20.0,
+        "the guard cut the howl by only {} dB",
+        line_off - line_on
+    );
+    assert!(
+        peak_on < -6.0,
+        "still loud with the guard on: {peak_on} dBFS"
+    );
+}

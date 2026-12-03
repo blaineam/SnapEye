@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio clean-up: the app drives the real chains through the shared `CleanRig` surface (stereo master clean-up), a closed acoustic-loop test for the feedback guard, and the quick-mode "Clean up microphone" toolbar option is shown only where the recorder supports it (Windows).
 - Studio I/O gaps closed: a fragmented-MP4 backup writer with recovery of a torn file (`studio-io::mp4`), Stream Deck key labels, ONVIF HTTP Digest sign-in, and a Linux Secret Service store through `secret-tool`; all tested locally, CI wave pending.
 - Studio: titles shown while recording are kept in the edit list (`title_events`, `titles_at`) and noted in the EDL and FCPXML; a keyboard cue map (`studio_core::keys`) turns key chords into protocol presses, rebindable as JSON.
 - Browser interop test: a real browser's camera page answers the Rust receiver Studio uses for phone and browser sources (`studio-io` example `browser_receiver`, `web-tests/interop.mjs`, CI job `web-interop`); the screenshot test no longer assumes the engine hands back the stand-in screen at exactly 1280x720.

@@ -12,7 +12,7 @@ use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
 
 use crate::plugin::Control;
-use crate::{Feature, LoudnessPreset, Settings, SourceKind, Status};
+use crate::{Feature, LearnState, LoudnessPreset, Settings, SourceKind, Status};
 
 /// The master's feed id.
 pub const MASTER: &str = "master";
@@ -165,6 +165,26 @@ impl Surface for CleanRig {
         }
         let c = self.feed(arg)?;
         let a = arg.expect("feed() checked the arg");
+        let master = a.get("id").and_then(Value::as_str) == Some(MASTER);
+        // a feed only has the check boxes the panel shows for it
+        let has = |f: &str| {
+            if master {
+                matches!(f, "tone" | "level" | "loudness" | "limiter")
+            } else {
+                matches!(
+                    f,
+                    "tone"
+                        | "level"
+                        | "noise"
+                        | "hum"
+                        | "gate"
+                        | "deess"
+                        | "room"
+                        | "feedback"
+                        | "masking"
+                )
+            }
+        };
         let mut s = c.settings();
         let feature_name = || {
             let f = a.get("feature").and_then(Value::as_str).unwrap_or("");
@@ -177,8 +197,9 @@ impl Surface for CleanRig {
         match id {
             "cleanup_feature" => {
                 let f = feature_name()?;
-                let fe = feature_mut(&mut s, &f)
-                    .ok_or_else(|| PressError::Refused(format!("no feature '{f}'")))?;
+                let fe = feature_mut(&mut s, &f).filter(|_| has(&f)).ok_or_else(|| {
+                    PressError::Refused("This feed doesn't have that clean-up".into())
+                })?;
                 fe.on = a.get("on").and_then(Value::as_bool).unwrap_or(!fe.on);
             }
             "cleanup_strength" => {
@@ -188,8 +209,9 @@ impl Surface for CleanRig {
                     .and_then(Value::as_f64)
                     .filter(|v| v.is_finite())
                     .ok_or_else(|| PressError::Refused("needs a value from 0 to 1".into()))?;
-                let fe = feature_mut(&mut s, &f)
-                    .ok_or_else(|| PressError::Refused(format!("no feature '{f}'")))?;
+                let fe = feature_mut(&mut s, &f).filter(|_| has(&f)).ok_or_else(|| {
+                    PressError::Refused("This feed doesn't have that clean-up".into())
+                })?;
                 fe.strength = v.clamp(0.0, 1.0) as f32;
             }
             "cleanup_bypass" => {
@@ -201,6 +223,11 @@ impl Surface for CleanRig {
             }
             "cleanup_freeze" => {
                 let now = c.status().is_some_and(|st| st.frozen);
+                if !now && c.learn_state() == LearnState::Idle {
+                    return Err(PressError::Refused(
+                        "Learn first, then freeze what was learned".into(),
+                    ));
+                }
                 c.set_frozen(a.get("on").and_then(Value::as_bool).unwrap_or(!now));
                 return Ok(());
             }

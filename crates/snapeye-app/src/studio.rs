@@ -18,8 +18,9 @@ use studio_audio_rt::engine::Engine as AudioEngine;
 use studio_audio_rt::hosts::{BuiltinHost, CompositeHost};
 use studio_auto::{Autopilot, DirectorConfig, Grammar, Hypothesis};
 use studio_camera::surface::CameraRig;
-use studio_clean::plugin::CleanPlugin;
-use studio_clean::{Feature, LearnState, LoudnessPreset, Role, Settings, SourceKind as CleanKind};
+use studio_clean::plugin::{CleanPlugin, Control, StereoCleanPlugin};
+use studio_clean::surface::{CleanRig, MASTER};
+use studio_clean::{Role, Settings};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
@@ -211,263 +212,29 @@ fn start_media(v: &mut VideoEngine, now: Micros, dir: &std::path::Path) -> Resul
         .map_err(|e| PressError::Refused(e.to_string()))
 }
 
-/// One clean-up instance per feed (two on the master bus, one per side), controlled together.
-type CleanControls = Arc<Mutex<Vec<(String, studio_clean::plugin::Control)>>>;
-
-/// The clean-up check boxes of every feed as a surface: items and presses of the page's panel.
-struct CleanSurface {
-    controls: CleanControls,
-    feeds: Vec<String>,
-}
-
-fn kind_name(k: CleanKind) -> &'static str {
-    match k {
-        CleanKind::Voice => "voice",
-        CleanKind::Music => "music",
-        CleanKind::Instrument => "instrument",
-        CleanKind::Room => "room",
-        CleanKind::Auto => "unknown",
-    }
-}
-
-fn feature_of<'a>(s: &'a mut Settings, id: &str) -> Option<&'a mut Feature> {
-    Some(match id {
-        "tone" => &mut s.tone,
-        "level" => &mut s.level,
-        "noise" => &mut s.noise,
-        "hum" => &mut s.hum,
-        "gate" => &mut s.gate,
-        "deess" => &mut s.deess,
-        "room" => &mut s.room,
-        "feedback" => &mut s.feedback,
-        "ducking" => &mut s.ducking,
-        "masking" => &mut s.masking,
-        "loudness" => &mut s.loudness,
-        "limiter" => &mut s.limiter,
-        _ => return None,
-    })
-}
-
-impl CleanSurface {
-    fn of(&self, feed: &str) -> Vec<studio_clean::plugin::Control> {
-        self.controls
-            .lock()
-            .map(|c| {
-                c.iter()
-                    .filter(|(f, _)| f == feed)
-                    .map(|(_, c)| c.clone())
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    fn edit(
-        &self,
-        feed: &str,
-        f: impl Fn(&mut Settings) -> Result<(), PressError>,
-    ) -> Result<(), PressError> {
-        let cs = self.of(feed);
-        let first = cs
-            .first()
-            .ok_or_else(|| PressError::Refused(format!("no channel '{feed}'")))?;
-        let mut s = first.settings();
-        f(&mut s)?;
-        for c in &cs {
-            c.set_settings(s.clone());
-        }
-        Ok(())
-    }
-}
-
-impl Surface for CleanSurface {
-    fn state(&self) -> StateView {
-        let mut items = vec![];
-        for feed in &self.feeds {
-            let cs = self.of(feed);
-            let Some(c) = cs.first() else { continue };
-            let mut s = c.settings();
-            let status = c.status();
-            let master = feed == "master";
-            let ids: &[&str] = if master {
-                &["tone", "level", "loudness", "limiter"]
-            } else {
-                &[
-                    "tone", "level", "noise", "hum", "gate", "deess", "room", "feedback", "masking",
-                ]
-            };
-            let mut features = serde_json::Map::new();
-            for id in ids {
-                let f = *feature_of(&mut s, id).expect("a known feature");
-                let working = status.map_or(0.0, |st| st.working(id));
-                features.insert(
-                    (*id).into(),
-                    serde_json::json!({"on": f.on, "strength": f.strength, "working": working}),
-                );
-            }
-            let mut item = serde_json::json!({
-                "kind": "cleanup", "channel": feed, "bypass": s.bypass,
-                "frozen": status.is_some_and(|st| st.frozen),
-                "source": status.map_or("unknown", |st| kind_name(st.kind)),
-                "learn": match c.learn_state() { LearnState::Idle => "idle", LearnState::Learning => "learning", LearnState::Learned => "learned" },
-                "features": features,
-            });
-            if master {
-                let (preset, lufs) = match s.master.preset {
-                    LoudnessPreset::Broadcast => ("broadcast", -23.0),
-                    LoudnessPreset::Web => ("web", -16.0),
-                    LoudnessPreset::WebLoud => ("webloud", -14.0),
-                    LoudnessPreset::Podcast => ("podcast", -16.0),
-                    LoudnessPreset::Custom(l) => ("custom", f64::from(l)),
-                };
-                item["loudness"] = serde_json::json!({"preset": preset, "lufs": lufs, "truePeak": s.master.ceiling_dbtp});
-            }
-            items.push(item);
-        }
-        StateView {
-            items,
-            ..Default::default()
-        }
-    }
-
-    fn press(&mut self, _now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
-        if !id.starts_with("cleanup_") {
-            return Err(PressError::Unknown(id.into()));
-        }
-        let a = arg.ok_or_else(|| PressError::Refused("Say which feed".into()))?;
-        let feed = a
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        let feature = a
-            .get("feature")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        let no_feature = || PressError::Refused("This feed doesn't have that clean-up".into());
-        // only the controls this feed shows can be pressed
-        let master = feed == "master";
-        let offered: &[&str] = if master {
-            &["tone", "level", "loudness", "limiter"]
-        } else {
-            &[
-                "tone", "level", "noise", "hum", "gate", "deess", "room", "feedback", "masking",
-            ]
-        };
-        if matches!(id, "cleanup_feature" | "cleanup_strength")
-            && !offered.contains(&feature.as_str())
-        {
-            return Err(no_feature());
-        }
-        match id {
-            "cleanup_feature" => {
-                let on = a.get("on").and_then(Value::as_bool);
-                self.edit(&feed, |s| {
-                    let f = feature_of(s, &feature).ok_or_else(no_feature)?;
-                    f.on = on.unwrap_or(!f.on);
-                    Ok(())
-                })
-            }
-            "cleanup_strength" => {
-                let v = a
-                    .get("value")
-                    .and_then(Value::as_f64)
-                    .ok_or_else(|| PressError::Refused("Give a strength from 0 to 1".into()))?;
-                self.edit(&feed, |s| {
-                    feature_of(s, &feature).ok_or_else(no_feature)?.strength =
-                        v.clamp(0.0, 1.0) as f32;
-                    Ok(())
-                })
-            }
-            "cleanup_bypass" => {
-                let on = a.get("on").and_then(Value::as_bool);
-                self.edit(&feed, |s| {
-                    s.bypass = on.unwrap_or(!s.bypass);
-                    Ok(())
-                })
-            }
-            "cleanup_learn" => {
-                let cs = self.of(&feed);
-                if cs.is_empty() {
-                    return Err(PressError::Refused(format!("no channel '{feed}'")));
-                }
-                let any_on = cs[0].settings().clone();
-                let mut any_on = any_on;
-                let ticked = [
-                    "tone", "level", "noise", "hum", "gate", "deess", "room", "feedback",
-                    "loudness", "limiter",
-                ]
-                .iter()
-                .any(|f| feature_of(&mut any_on, f).is_some_and(|f| f.on));
-                if !ticked {
-                    return Err(PressError::Refused(
-                        "Tick at least one clean-up first".into(),
-                    ));
-                }
-                cs.iter().for_each(|c| c.learn());
-                Ok(())
-            }
-            "cleanup_freeze" => {
-                let cs = self.of(&feed);
-                let first = cs
-                    .first()
-                    .ok_or_else(|| PressError::Refused(format!("no channel '{feed}'")))?;
-                if first.learn_state() != LearnState::Learned {
-                    return Err(PressError::Refused(
-                        "Press Learn first: there is nothing to hold yet".into(),
-                    ));
-                }
-                let now = first.status().is_some_and(|st| st.frozen);
-                let on = a.get("on").and_then(Value::as_bool).unwrap_or(!now);
-                cs.iter().for_each(|c| c.set_frozen(on));
-                Ok(())
-            }
-            "cleanup_loudness" => {
-                let p = match a.get("preset").and_then(Value::as_str) {
-                    Some("broadcast") => LoudnessPreset::Broadcast,
-                    Some("web") => LoudnessPreset::Web,
-                    Some("webloud") => LoudnessPreset::WebLoud,
-                    Some("podcast") => LoudnessPreset::Podcast,
-                    _ => return Err(PressError::Refused("Pick broadcast, web or podcast".into())),
-                };
-                if feed != "master" {
-                    return Err(PressError::Refused("Loudness is set on the master".into()));
-                }
-                self.edit(&feed, |s| {
-                    s.master.preset = p;
-                    Ok(())
-                })
-            }
-            _ => Err(PressError::Unknown(id.into())),
-        }
-    }
-
-    fn set_option(&mut self, _now: Micros, id: &str, _value: &Value) -> Result<(), PressError> {
-        Err(PressError::Unknown(id.into()))
-    }
-}
-
-/// Put a clean-up on each microphone and on the master bus; returns the surface that drives them.
-fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanSurface {
-    let controls: CleanControls = Arc::new(Mutex::new(vec![]));
+/// Put a clean-up on each microphone and a stereo one on the master bus; returns the surface that
+/// drives them (the check boxes of the page's panel).
+fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanRig {
+    let controls: Arc<Mutex<Vec<(String, Control)>>> = Arc::new(Mutex::new(vec![]));
     let mut builtin = BuiltinHost::default();
-    let mut ids: Vec<String> = feeds.iter().map(|f| (*f).to_string()).collect();
-    ids.push("master".into());
-    for feed in &ids {
-        let (c, f) = (controls.clone(), feed.clone());
-        let role = if feed == "master" {
-            Role::Master
-        } else {
-            Role::Feed
-        };
+    for feed in feeds {
+        let (c, f) = (controls.clone(), (*feed).to_string());
         builtin.register(&format!("builtin:clean:{feed}"), "Clean-up", move |rate| {
-            let (p, ctl) = CleanPlugin::new(rate, role, Settings::default());
+            let (p, ctl) = CleanPlugin::new(rate, Role::Feed, Settings::default());
             if let Ok(mut v) = c.lock() {
                 v.push((f.clone(), ctl));
             }
             Box::new(p)
         });
     }
+    let c = controls.clone();
+    builtin.register_stereo(&format!("builtin:clean:{MASTER}"), move |rate| {
+        let (p, ctl) = StereoCleanPlugin::new(rate, Role::Master, Settings::default());
+        if let Ok(mut v) = c.lock() {
+            v.push((MASTER.to_string(), ctl));
+        }
+        Box::new(p)
+    });
     let mut other = FakeHost;
     let mut host = CompositeHost {
         builtin: &mut builtin,
@@ -483,11 +250,14 @@ fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanSurface {
     for f in feeds {
         audio.set_input_chain(f, &spec(f), &mut host);
     }
-    audio.set_bus_chain("master", &spec("master"), &mut host);
-    CleanSurface {
-        controls,
-        feeds: ids,
+    audio.set_bus_chain("master", &spec(MASTER), &mut host);
+    let mut rig = CleanRig::new();
+    if let Ok(v) = controls.lock() {
+        for (id, ctl) in v.iter() {
+            rig.add(id, ctl.clone());
+        }
     }
+    rig
 }
 
 /// The virtual camera and microphone as the page controls them. The camera runs on Windows (the

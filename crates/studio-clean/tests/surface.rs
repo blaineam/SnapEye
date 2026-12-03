@@ -109,6 +109,30 @@ fn presses_change_settings_and_the_audio_thread_picks_them_up() {
     assert_eq!(mic["bypass"], true);
     assert_eq!(st.items[1]["loudness"]["preset"], "web");
     assert_eq!(st.items[1]["loudness"]["lufs"], -16.0);
+    assert!(
+        matches!(
+            r.press(0, "cleanup_freeze", Some(&json!({"id": "mic1"}))),
+            Err(PressError::Refused(_))
+        ),
+        "freeze needs a learn first"
+    );
+    for (feed, feature) in [
+        ("mic1", "ducking"),
+        ("mic1", "loudness"),
+        ("master", "noise"),
+    ] {
+        assert!(
+            matches!(
+                r.press(
+                    0,
+                    "cleanup_feature",
+                    Some(&json!({"id": feed, "feature": feature}))
+                ),
+                Err(PressError::Refused(_))
+            ),
+            "{feed} has no {feature}"
+        );
+    }
     r.press(0, "cleanup_learn", Some(&json!({"id": "mic1"})))
         .unwrap();
     tick(&mut p);
