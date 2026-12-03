@@ -324,8 +324,8 @@ impl EditorPart {
         let sinks = studio_video::default_sinks(true).ok_or_else(|| {
             refuse("No H.264 encoder found (install GStreamer with x264 or VideoToolbox)")
         })?;
-        let gpu = Gpu::new(Prefer::Fastest)
-            .or_else(|_| Gpu::new(Prefer::Software))
+        let gpu = Gpu::shared(Prefer::Fastest)
+            .or_else(|_| Gpu::shared(Prefer::Software))
             .map_err(|e| PressError::Refused(format!("No graphics adapter: {e}")))?;
         let mut n = 1;
         let out = loop {
@@ -1536,7 +1536,7 @@ fn start(config: &HostConfig) -> Running {
         .map(|s| s.id.clone())
         .collect();
     let (video, bare, adapter) =
-        match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
+        match Gpu::shared(Prefer::Fastest).or_else(|_| Gpu::shared(Prefer::Software)) {
             Ok(gpu) => {
                 let adapter = Some((gpu.adapter_name.clone(), gpu.software));
                 // The program renders at the project's canvas size (what the recording is made
