@@ -8,29 +8,7 @@
 
 use std::sync::{Arc, Mutex};
 
-/// A block of interleaved 32-bit float PCM.
-#[derive(Clone, Debug, PartialEq)]
-pub struct AudioBlock {
-    /// Time of the first sample, in microseconds since the recording started.
-    pub at_us: u64,
-    pub rate: u32,
-    /// 1 or 2.
-    pub channels: u8,
-    pub samples: Vec<f32>,
-}
-
-impl AudioBlock {
-    pub fn frames(&self) -> usize {
-        self.samples.len() / self.channels.max(1) as usize
-    }
-}
-
-/// Where recorded audio goes: a file writer.
-pub trait AudioSink: Send {
-    fn write(&mut self, block: &AudioBlock) -> Result<(), String>;
-    /// Finish the file; returns how many frames it holds.
-    fn finish(self: Box<Self>) -> Result<u64, String>;
-}
+pub use studio_core::audio_track::{AudioBlock, AudioSink};
 
 /// Passes blocks to a sink with no gaps and no overlaps.
 pub struct TrackFeeder {
