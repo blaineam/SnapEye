@@ -7,16 +7,20 @@
 
 use std::collections::BTreeMap;
 
-use studio_audio::plugin::{PluginError, PluginHost, PluginInfo, PluginInstance};
+use studio_audio::plugin::{
+    PluginError, PluginHost, PluginInfo, PluginInstance, StereoPluginInstance,
+};
 
 pub const BUILTIN_PREFIX: &str = "builtin:";
 
+type StereoFactory = Box<dyn Fn(u32) -> Box<dyn StereoPluginInstance> + Send>;
 type Factory = Box<dyn Fn(u32) -> Box<dyn PluginInstance> + Send>;
 
 /// Built-in processors by id.
 #[derive(Default)]
 pub struct BuiltinHost {
     factories: BTreeMap<String, (String, Factory)>,
+    stereo: BTreeMap<String, StereoFactory>,
 }
 
 impl BuiltinHost {
@@ -37,7 +41,27 @@ impl BuiltinHost {
     }
 }
 
+impl BuiltinHost {
+    /// Give `id` a stereo form for buses. The mono form (see [`BuiltinHost::register`]) is still
+    /// used on inputs.
+    pub fn register_stereo(
+        &mut self,
+        id: &str,
+        make: impl Fn(u32) -> Box<dyn StereoPluginInstance> + Send + 'static,
+    ) {
+        self.stereo.insert(id.into(), Box::new(make));
+    }
+}
+
 impl PluginHost for BuiltinHost {
+    fn load_stereo(
+        &mut self,
+        plugin: &str,
+        rate: u32,
+    ) -> Option<Result<Box<dyn StereoPluginInstance>, PluginError>> {
+        self.stereo.get(plugin).map(|make| Ok(make(rate)))
+    }
+
     fn scan(&mut self) -> Vec<PluginInfo> {
         self.factories
             .iter()
@@ -69,6 +93,18 @@ pub struct CompositeHost<'a> {
 }
 
 impl PluginHost for CompositeHost<'_> {
+    fn load_stereo(
+        &mut self,
+        plugin: &str,
+        rate: u32,
+    ) -> Option<Result<Box<dyn StereoPluginInstance>, PluginError>> {
+        if plugin.starts_with(BUILTIN_PREFIX) {
+            self.builtin.load_stereo(plugin, rate)
+        } else {
+            self.other.load_stereo(plugin, rate)
+        }
+    }
+
     fn scan(&mut self) -> Vec<PluginInfo> {
         let mut v = self.builtin.scan();
         v.extend(self.other.scan());

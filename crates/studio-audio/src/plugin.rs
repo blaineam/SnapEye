@@ -77,6 +77,18 @@ pub trait PluginInstance: Send {
     }
 }
 
+/// A plugin that works on both sides together (linked dynamics, one limiter gain), for buses.
+pub trait StereoPluginInstance: Send {
+    fn latency_samples(&self) -> u32;
+    fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> Result<(), PluginError>;
+    fn save_state(&mut self) -> Option<Vec<u8>> {
+        None
+    }
+    fn load_state(&mut self, _state: &[u8]) -> Result<(), PluginError> {
+        Ok(())
+    }
+}
+
 /// Finds and loads plugins. A real host runs plugins in a separate process so a crash cannot take
 /// down the show; [`PluginHost::sandboxed`] says whether this one does.
 pub trait PluginHost {
@@ -87,6 +99,15 @@ pub trait PluginHost {
         sample_rate: u32,
     ) -> Result<Box<dyn PluginInstance>, PluginError>;
     fn sandboxed(&self) -> bool;
+    /// A stereo version of the plugin, if the host has one. `None` means "use two mono
+    /// instances" (what a VST3 plugin on a bus gets).
+    fn load_stereo(
+        &mut self,
+        _plugin: &str,
+        _sample_rate: u32,
+    ) -> Option<Result<Box<dyn StereoPluginInstance>, PluginError>> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -312,3 +312,105 @@ fn builtin_processors_share_a_chain_with_other_plugins() {
     let b = run(&mut base, &[("mic", vec![1.0; 64])], 16);
     assert!((out[63] / b[63] - 0.25).abs() < 1e-4);
 }
+
+#[test]
+fn a_stereo_plugin_on_the_bus_runs_linked_and_mono_ones_run_per_side() {
+    use studio_audio::plugin::{PluginError, StereoPluginInstance};
+    use studio_audio_rt::hosts::{BuiltinHost, CompositeHost};
+    /// Scales both sides by the louder side's gain reduction: a linked stereo effect.
+    struct Linked;
+    impl StereoPluginInstance for Linked {
+        fn latency_samples(&self) -> u32 {
+            3
+        }
+        fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> Result<(), PluginError> {
+            for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+                let g = if a.abs().max(b.abs()) > 0.5 { 0.5 } else { 1.0 };
+                *a *= g;
+                *b *= g;
+            }
+            Ok(())
+        }
+    }
+    let mut builtin = BuiltinHost::default();
+    builtin.register_stereo("builtin:linked", |_| Box::new(Linked));
+    let mut other = FakeHost;
+    let mut host = CompositeHost {
+        builtin: &mut builtin,
+        other: &mut other,
+    };
+    let mut e = engine(&["mic"]);
+    e.set_bus_chain(
+        "pgm",
+        &spec(&[("builtin:linked", false), ("gain:0.5:0", false)]),
+        &mut host,
+    );
+    assert!(e.problems().is_empty(), "{:?}", e.problems());
+    assert_eq!(e.mix_latency_samples(), 3);
+    e.set_bus_chain("pgm", &spec(&[("builtin:missing", false)]), &mut host);
+    assert_eq!(e.problems().len(), 1);
+}
+
+fn tone(freq: f32, amp: f32, n: usize) -> Vec<f32> {
+    (0..n)
+        .map(|i| amp * (std::f32::consts::TAU * freq * i as f32 / RATE as f32).sin())
+        .collect()
+}
+
+#[test]
+fn music_is_turned_down_while_a_microphone_carries_speech() {
+    let mut e = engine(&["mic", "music"]);
+    e.set_ducking("music", &["mic"], 1.0);
+    let music = tone(300.0, 0.2, 800);
+    // Warm up with music alone, then speak.
+    let level = |e: &mut Engine, mic: &[f32]| {
+        let mut peak = 0.0f32;
+        for _ in 0..40 {
+            let o = e.process(&[("mic", mic), ("music", &music)], 800);
+            peak = o.live["mon"].l.iter().fold(0.0, |a, x| a.max(x.abs()));
+        }
+        peak
+    };
+    let quiet = vec![0.0f32; 800];
+    let alone = level(&mut e, &quiet);
+    let speech = tone(1000.0, 0.5, 800);
+    let with_speech = level(&mut e, &speech);
+    assert!(
+        e.ducking_reduction_db() > 3.0,
+        "{}",
+        e.ducking_reduction_db()
+    );
+    assert!(with_speech > 0.0 && alone > 0.0);
+    e.set_ducking_enabled(false);
+    let off = level(&mut e, &speech);
+    assert!(
+        off > with_speech,
+        "ducking off lets the music back up: {off} vs {with_speech}"
+    );
+}
+
+#[test]
+fn the_masker_keeps_the_dominant_voice_clear_of_a_quieter_one() {
+    let mut e = engine(&["a", "b"]);
+    e.set_masking(&["a", "b"], 1.0);
+    let (loud, soft) = (tone(900.0, 0.5, 800), tone(1300.0, 0.25, 800));
+    let mut last = vec![];
+    for _ in 0..40 {
+        last = e.process(&[("a", &loud), ("b", &soft)], 800).live["mon"]
+            .l
+            .clone();
+    }
+    let mut plain = engine(&["a", "b"]);
+    let mut base = vec![];
+    for _ in 0..40 {
+        base = plain.process(&[("a", &loud), ("b", &soft)], 800).live["mon"]
+            .l
+            .clone();
+    }
+    let e_masked: f32 = last.iter().map(|x| x * x).sum();
+    let e_plain: f32 = base.iter().map(|x| x * x).sum();
+    assert!(
+        e_masked < e_plain,
+        "the quieter mic is turned down: {e_masked} vs {e_plain}"
+    );
+}

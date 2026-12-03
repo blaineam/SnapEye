@@ -10,4 +10,5 @@ pub mod engine;
 pub mod hosts;
 pub mod program_delay;
 pub mod recorder;
+pub mod stereo_chain;
 pub mod wav;

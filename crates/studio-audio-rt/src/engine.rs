@@ -5,10 +5,12 @@ use std::collections::BTreeMap;
 
 use studio_audio::mixer::{Bus, Channel, Mixer, Stereo};
 use studio_audio::plugin::{Chain, ChainSpec, PluginHost, Problem};
+use studio_clean::{Ducker, Masker};
 use studio_core::scene::Id;
 
 use crate::program_delay::ProgramDelay;
 use crate::recorder::Recorder;
+use crate::stereo_chain::StereoChain;
 
 /// What one block produced.
 pub struct Output {
@@ -35,11 +37,26 @@ pub struct Engine {
     program_bus: Id,
     input_chains: BTreeMap<Id, Chain>,
     // A master chain is two instances, one per side, since plugin instances are mono.
-    bus_chains: BTreeMap<Id, (Chain, Chain)>,
+    bus_chains: BTreeMap<Id, StereoChain>,
     delay: ProgramDelay,
     recorder: Option<Recorder>,
     problems: Vec<(String, Problem)>,
     standby: Option<Vec<(Id, bool, f32)>>,
+    ducking: Option<Ducking>,
+    masking: Option<Masking>,
+}
+
+struct Ducking {
+    music: Id,
+    keys: Vec<Id>,
+    ducker: Ducker,
+    on: bool,
+}
+
+struct Masking {
+    mics: Vec<Id>,
+    masker: Masker,
+    on: bool,
 }
 
 impl Engine {
@@ -59,6 +76,8 @@ impl Engine {
             recorder: None,
             problems: vec![],
             standby: None,
+            ducking: None,
+            masking: None,
         }
     }
 
@@ -88,11 +107,13 @@ impl Engine {
         self.input_chains.insert(channel.into(), chain);
     }
 
+    /// A chain on a bus (the master). Stereo plugins run linked; mono ones run once per side.
     pub fn set_bus_chain(&mut self, bus: &str, spec: &ChainSpec, host: &mut dyn PluginHost) {
-        let l = Chain::build(spec, host, self.rate);
-        let r = Chain::build(spec, host, self.rate);
-        self.note(bus, &l, 0);
-        self.bus_chains.insert(bus.into(), (l, r));
+        let chain = StereoChain::build(spec, host, self.rate);
+        for p in chain.problems() {
+            self.problems.push((bus.into(), p.clone()));
+        }
+        self.bus_chains.insert(bus.into(), chain);
     }
 
     fn note(&mut self, place: &str, chain: &Chain, from: usize) {
@@ -117,7 +138,7 @@ impl Engine {
             + self
                 .bus_chains
                 .get(&self.program_bus)
-                .map_or(0, |(l, _)| l.latency_samples())
+                .map_or(0, |c| c.latency_samples())
     }
 
     /// Go to standby: silence `plan.duck`, raise the music bed. Remembers what it changed so
@@ -167,6 +188,45 @@ impl Engine {
         self.standby.is_some()
     }
 
+    /// Music under speech: `music` is turned down while the `keys` (the microphones) carry speech.
+    /// `strength` is the clean-up's 0 to 1 depth control.
+    pub fn set_ducking(&mut self, music: &str, keys: &[&str], strength: f32) {
+        self.ducking = Some(Ducking {
+            music: music.into(),
+            keys: keys.iter().map(|k| k.to_string()).collect(),
+            ducker: Ducker::new(self.rate as f32, strength),
+            on: true,
+        });
+    }
+
+    pub fn set_ducking_enabled(&mut self, on: bool) {
+        if let Some(d) = &mut self.ducking {
+            d.on = on;
+        }
+    }
+
+    /// How far the music is currently turned down, in dB (0 when not ducking).
+    pub fn ducking_reduction_db(&self) -> f32 {
+        self.ducking
+            .as_ref()
+            .map_or(0.0, |d| d.ducker.reduction_db())
+    }
+
+    /// Mic-to-mic masking control: when several of `mics` are live, the dominant voice stays clear.
+    pub fn set_masking(&mut self, mics: &[&str], strength: f32) {
+        self.masking = Some(Masking {
+            mics: mics.iter().map(|m| m.to_string()).collect(),
+            masker: Masker::new(self.rate as f32, mics.len(), strength),
+            on: true,
+        });
+    }
+
+    pub fn set_masking_enabled(&mut self, on: bool) {
+        if let Some(m) = &mut self.masking {
+            m.on = on;
+        }
+    }
+
     pub fn start_recording(&mut self, r: Recorder) {
         self.recorder = Some(r);
     }
@@ -204,18 +264,43 @@ impl Engine {
             }
             processed.push((id, b));
         }
+        if let Some(m) = &mut self.masking {
+            let idx: Vec<Option<usize>> = m
+                .mics
+                .iter()
+                .map(|id| processed.iter().position(|(p, _)| p == id))
+                .collect();
+            if idx.iter().all(|i| i.is_some()) {
+                let mut feeds: Vec<Vec<f32>> = idx
+                    .iter()
+                    .map(|i| processed[i.unwrap()].1.clone())
+                    .collect();
+                let mut refs: Vec<&mut [f32]> =
+                    feeds.iter_mut().map(|f| f.as_mut_slice()).collect();
+                m.masker.process(&mut refs, m.on);
+                for (i, f) in idx.iter().zip(feeds) {
+                    processed[i.unwrap()].1 = f;
+                }
+            }
+        }
+        if let Some(d) = &mut self.ducking {
+            let mut key = vec![0.0f32; frames];
+            for (id, b) in &processed {
+                if d.keys.iter().any(|k| k == id) {
+                    key.iter_mut().zip(b).for_each(|(k, s)| *k += s);
+                }
+            }
+            if let Some((_, music)) = processed.iter_mut().find(|(id, _)| *id == d.music) {
+                d.ducker.process(music, &key, d.on);
+            }
+        }
         let refs: Vec<(&str, &[f32])> = processed.iter().map(|(i, b)| (*i, b.as_slice())).collect();
         let mut buses = self.mixer.process(&refs, frames);
         for (id, out) in buses.iter_mut() {
-            if let Some((l, r)) = self.bus_chains.get_mut(id) {
-                let (bl, br) = (l.problems().len(), r.problems().len());
-                l.process(&mut out.l);
-                r.process(&mut out.r);
-                let new: Vec<Problem> = l.problems()[bl..]
-                    .iter()
-                    .chain(r.problems()[br..].iter())
-                    .cloned()
-                    .collect();
+            if let Some(c) = self.bus_chains.get_mut(id) {
+                let before = c.problems().len();
+                c.process(&mut out.l, &mut out.r);
+                let new: Vec<Problem> = c.problems()[before..].to_vec();
                 for p in new {
                     self.problems.push((id.clone(), p));
                 }
