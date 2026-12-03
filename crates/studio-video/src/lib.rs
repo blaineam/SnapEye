@@ -12,6 +12,7 @@ pub mod engine;
 pub mod frame;
 pub mod gpu;
 pub mod keyer;
+pub mod neural;
 pub mod outputs;
 pub mod program;
 pub mod record;

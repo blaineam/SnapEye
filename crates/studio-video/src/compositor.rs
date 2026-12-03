@@ -43,6 +43,10 @@ pub struct ChromaKey {
     pub feather: u8,
     pub garbage: [f32; 4],
     pub holdout: [f32; 4],
+    /// How much of the background's light is wrapped onto the subject's edge, 0..=1 (0 is off).
+    pub light_wrap: f32,
+    /// How far in from the edge the wrap reaches, in pixels (1 to 6).
+    pub wrap_radius: u8,
 }
 
 impl ChromaKey {
@@ -55,6 +59,8 @@ impl ChromaKey {
         feather: 0,
         garbage: [0.0, 0.0, 1.0, 1.0],
         holdout: [-1.0, -1.0, -1.0, -1.0],
+        light_wrap: 0.0,
+        wrap_radius: 3,
     };
     pub const BLUE: ChromaKey = ChromaKey {
         color: [0, 0, 255],
@@ -104,6 +110,7 @@ struct Draw {
     garbage: [f32; 4],
     holdout: [f32; 4],
     texel: [f32; 4],
+    key3: [f32; 4],
 }
 
 /// Where and how a texture is placed on the canvas, in canvas pixels.
@@ -176,6 +183,16 @@ impl Compositor {
                     binding: 2,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
                     count: None,
                 },
             ],
@@ -379,6 +396,22 @@ impl Compositor {
         wipe: [f32; 4],
         solid: [f32; 4],
     ) {
+        self.draw_bg(pass, image, p, keying, wipe, solid, None);
+    }
+
+    /// As `draw`, with the picture behind this layer (a copy of what is already drawn) for the
+    /// light wrap.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_bg(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        image: Option<&GpuImage>,
+        p: Place,
+        keying: Keying,
+        wipe: [f32; 4],
+        solid: [f32; 4],
+        bg: Option<&GpuImage>,
+    ) {
         let rad = p.rotation_deg.to_radians();
         let chroma = match &keying {
             Keying::Chroma(k) => Some(*k),
@@ -421,6 +454,13 @@ impl Compositor {
             }),
             garbage: chroma.map_or([0.0, 0.0, 1.0, 1.0], |k| k.garbage),
             holdout: chroma.map_or([-1.0; 4], |k| k.holdout),
+            key3: chroma.map_or([0.0; 4], |k| {
+                if bg.is_some() {
+                    [k.light_wrap, f32::from(k.wrap_radius.clamp(1, 6)), 0.0, 0.0]
+                } else {
+                    [0.0; 4]
+                }
+            }),
             texel: [
                 1.0 / image.map_or(1, |i| i.width) as f32,
                 1.0 / image.map_or(1, |i| i.height) as f32,
@@ -451,6 +491,10 @@ impl Compositor {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&bg.unwrap_or(&self.white).view),
+                },
             ],
         });
         pass.set_pipeline(&self.pipeline);
@@ -459,6 +503,14 @@ impl Compositor {
     }
 
     fn begin<'e>(enc: &'e mut wgpu::CommandEncoder, target: &'e GpuImage) -> wgpu::RenderPass<'e> {
+        Self::begin_with(enc, target, false)
+    }
+
+    fn begin_with<'e>(
+        enc: &'e mut wgpu::CommandEncoder,
+        target: &'e GpuImage,
+        keep: bool,
+    ) -> wgpu::RenderPass<'e> {
         enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -466,7 +518,11 @@ impl Compositor {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: if keep {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                    },
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -491,16 +547,19 @@ impl Compositor {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn scene_draws<'i>(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         scene: &Scene,
+        range: std::ops::Range<usize>,
         images: &dyn Fn(&str) -> Option<&'i GpuImage>,
         fx: &SceneFx,
+        bg: Option<&GpuImage>,
         missing: &mut Vec<String>,
     ) {
         for (i, l) in scene.layers.iter().enumerate() {
-            if !l.visible {
+            if !range.contains(&i) || !l.visible {
                 continue;
             }
             let Some(img) = images(&l.source) else {
@@ -516,13 +575,14 @@ impl Compositor {
             } else {
                 Keying::None
             };
-            self.draw(
+            self.draw_bg(
                 pass,
                 Some(img),
                 self.layer_place(l),
                 keying,
                 [0.0; 4],
                 [0.0; 4],
+                bg,
             );
         }
     }
@@ -540,9 +600,62 @@ impl Compositor {
             .gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        {
-            let mut pass = Self::begin(&mut enc, target);
-            self.scene_draws(&mut pass, scene, images, fx, &mut missing);
+        // A layer with a light wrap needs the picture drawn so far, so the scene is drawn in
+        // segments: everything below it, a copy of that, then the layer with the copy bound.
+        let wraps = |i: usize, l: &Layer| {
+            l.visible
+                && l.luma_key.is_none()
+                && fx.chroma.get(&i).is_some_and(|k| k.light_wrap > 0.0)
+        };
+        let (mut from, mut keep) = (0usize, false);
+        loop {
+            let next = scene
+                .layers
+                .iter()
+                .enumerate()
+                .skip(from)
+                .find(|(i, l)| wraps(*i, l))
+                .map(|(i, _)| i);
+            let end = next.unwrap_or(scene.layers.len());
+            {
+                let mut pass = Self::begin_with(&mut enc, target, keep);
+                self.scene_draws(&mut pass, scene, from..end, images, fx, None, &mut missing);
+            }
+            let Some(i) = next else { break };
+            let behind = self.make_texture(target.width, target.height);
+            enc.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &target.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyTextureInfo {
+                    texture: &behind.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::Extent3d {
+                    width: target.width,
+                    height: target.height,
+                    depth_or_array_layers: 1,
+                },
+            );
+            {
+                let mut pass = Self::begin_with(&mut enc, target, true);
+                self.scene_draws(
+                    &mut pass,
+                    scene,
+                    i..i + 1,
+                    images,
+                    fx,
+                    Some(&behind),
+                    &mut missing,
+                );
+            }
+            from = i + 1;
+            keep = true;
         }
         self.gpu.queue.submit(Some(enc.finish()));
         missing

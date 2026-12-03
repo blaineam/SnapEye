@@ -64,3 +64,24 @@ fn a_keyer_that_exits_is_reported_and_the_source_goes_quiet() {
     assert!(s.poll(0).is_none());
     assert!(s.last_error.is_some());
 }
+
+#[test]
+fn a_neural_matter_plugs_in_like_any_keyer_and_is_deterministic() {
+    use studio_video::neural::FakeNeuralKeyer;
+    let src = || ColorSource::new(64, 36, [120, 80, 60, 255]);
+    let mut a = KeyedSource::new(Box::new(src()), Box::new(FakeNeuralKeyer::default()));
+    let mut b = KeyedSource::new(Box::new(src()), Box::new(FakeNeuralKeyer::default()));
+    let (fa, fb) = (a.poll(0).unwrap(), b.poll(0).unwrap());
+    assert_eq!(fa, fb, "the fake gives the same matte every time");
+    assert_eq!(
+        fa.pixel(32, 18),
+        [120, 80, 60, 255],
+        "the middle is the subject"
+    );
+    assert_eq!(fa.pixel(1, 1)[3], 0, "the corners are background");
+    let edge = (0..64)
+        .map(|x| fa.pixel(x, 18)[3])
+        .filter(|a| *a > 0 && *a < 255)
+        .count();
+    assert!(edge > 0, "with a soft edge");
+}

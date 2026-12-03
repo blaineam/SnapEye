@@ -20,11 +20,13 @@ struct Draw {
     garbage: vec4<f32>,  // chroma: x0, y0, x1, y1 in picture uv; outside is thrown away
     holdout: vec4<f32>,  // chroma: x0, y0, x1, y1 in picture uv; inside is kept whole
     texel: vec4<f32>,    // 1/width, 1/height of the source picture, _, _
+    key3: vec4<f32>,     // chroma: light wrap amount, wrap radius px, _, _
 };
 
 @group(0) @binding(0) var<uniform> d: Draw;
 @group(0) @binding(1) var tex: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var behind: texture_2d<f32>;
 
 struct VOut { @builtin(position) pos: vec4<f32>, };
 
@@ -103,9 +105,12 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         // Chroma key. `color` is the key colour (kind is 0 here).
         let erode = i32(d.key2.y);
         let feather = i32(d.key2.z);
-        let reach = max(erode, feather);
+        let wrap_r = select(0, i32(d.key3.y), d.key3.x > 0.0);
+        var reach = max(erode, feather);
+        if (d.key3.x > 0.0) { reach = max(reach, wrap_r); }
         let raw = chroma_matte(rgba.rgb);
         var lo = raw;
+        var lo_wrap = raw;
         var sum = 0.0;
         var n = 0.0;
         for (var j = -reach; j <= reach; j = j + 1) {
@@ -113,6 +118,7 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 let tap = textureSampleLevel(tex, smp, cuv + vec2<f32>(f32(i), f32(j)) * d.texel.xy, 0.0);
                 let m = chroma_matte(tap.rgb);
                 if (abs(i) <= erode && abs(j) <= erode) { lo = min(lo, m); }
+                if (abs(i) <= wrap_r) { lo_wrap = min(lo_wrap, m); }
                 if (abs(i) <= feather && abs(j) <= feather) { sum = sum + m; n = n + 1.0; }
             }
         }
@@ -123,7 +129,21 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         if (uv_in(cuv, d.holdout)) { m = 1.0; }
         if (!uv_in(cuv, d.garbage)) { m = 0.0; }
         a = a * m;
-        rgba = vec4<f32>(despill(rgba.rgb), rgba.a);
+        var fg = despill(rgba.rgb);
+        if (d.key3.x > 0.0) {
+            // Light wrap: the (blurred) picture behind bleeds into the subject's edge.
+            let step = max(d.key3.y * 0.5, 1.0);
+            var bgsum = vec3<f32>(0.0, 0.0, 0.0);
+            for (var j = -2; j <= 2; j = j + 1) {
+                for (var i = -2; i <= 2; i = i + 1) {
+                    let p = (frag.xy + vec2<f32>(f32(i), f32(j)) * step) / d.canvas;
+                    bgsum = bgsum + textureSampleLevel(behind, smp, p, 0.0).rgb;
+                }
+            }
+            let edge = (1.0 - lo_wrap) * m;
+            fg = mix(fg, bgsum / 25.0, d.key3.x * edge);
+        }
+        rgba = vec4<f32>(fg, rgba.a);
     }
     if (d.wipe.x > 0.5) {
         let x = frag.x / d.canvas.x;
