@@ -44,7 +44,23 @@ only on the disposable runner.
 Not covered by CI: HDR, mixed-DPI monitors, scale 200% and above (the runner's
 virtual GPU tops out at 1920x1080), exclusive-fullscreen games, real GPUs.
 
-## Linux and macOS
+## Linux (`.github/workflows/linux.yml`)
 
-Same idea when those backends land: a headless session (a virtual display with
-PipeWire and the desktop portal) and `selftest` as the oracle.
+Hosted Ubuntu runners (x86-64 and arm64) are headless, so the sessions are virtual, but every layer
+SnapEye talks to is the real thing:
+
+| Layer | How | What proves it |
+|---|---|---|
+| X11 | `xvfb-run` (Xvfb). The test makes two displays with RandR 1.5 `SetMonitor`, maps a red window, grabs keys with XTEST key events | `crates/snapeye-platform/tests/x11_session.rs`: window list, window/region/display/whole-desktop pixels (a display equals the same crop of the desktop; a region off the edge is black), hotkeys fire once, a second grab is refused, release frees them |
+| Wayland, protocol | A mock `org.freedesktop.portal.Desktop` served on a private bus (`dbus-run-session`) speaking the real request/`Response` handshake for Screenshot and GlobalShortcuts | `tests/wayland_portal.rs`: PNG to BGRA, region cut, "user said no" maps to `PermissionDenied`, shortcuts are bound with the right `CTRL+SHIFT+4` triggers and presses arrive |
+| Wayland, compositor | `sway` headless (`WLR_BACKENDS=headless`) with a solid red background, `grim` screen copy, `wl-clipboard` | `scripts/ci/linux-sway.sh`: doctor, full and region shots (pixel colour), the clipboard read back with `wl-paste`, the "bind this command" hint |
+| Clipboard X11 | `xclip` read-back under Xvfb | `scripts/ci/linux-x11.sh` |
+
+Not covered by CI (needs a real desktop): GNOME (Mutter) and KDE (KWin) portal backends and their
+permission dialogs, GlobalShortcuts on a real GNOME 48 or Plasma, a real GPU encoder, a real webcam,
+the Steam Deck in game mode (gamescope). Each of these is listed in `RELEASE-GATE.md` with what is
+tested instead.
+
+## macOS
+
+Same idea when that backend lands: a headless session and `selftest` as the oracle.
