@@ -61,7 +61,7 @@ pub fn thumbnail(path: &Path, duration_us: u64) -> String {
     format!("data:image/jpeg;base64,{}", base64(&jpeg))
 }
 
-fn base64(data: &[u8]) -> String {
+pub(crate) fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
@@ -84,9 +84,50 @@ fn base64(data: &[u8]) -> String {
     s
 }
 
+/// A logo picture as a `data:` URI the page can draw (PNG, WebP or SVG up to 300 KB); empty for
+/// anything else, or when the file can't be read.
+pub fn picture_uri(path: &Path) -> String {
+    let mime = match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        _ => return String::new(),
+    };
+    match std::fs::metadata(path) {
+        Ok(m) if m.len() <= 300_000 => {}
+        _ => return String::new(),
+    }
+    match std::fs::read(path) {
+        Ok(b) => format!("data:{mime};base64,{}", base64(&b)),
+        Err(_) => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_logo_becomes_a_data_uri_and_other_files_do_not() {
+        let dir = std::env::temp_dir().join(format!("snapeye-pic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let svg = dir.join("a.svg");
+        std::fs::write(&svg, "<svg/>").unwrap();
+        assert_eq!(picture_uri(&svg), "data:image/svg+xml;base64,PHN2Zy8+");
+        let gif = dir.join("a.gif");
+        std::fs::write(&gif, "x").unwrap();
+        assert_eq!(picture_uri(&gif), "");
+        assert_eq!(picture_uri(&dir.join("missing.png")), "");
+        let big = dir.join("big.png");
+        std::fs::write(&big, vec![0u8; 400_000]).unwrap();
+        assert_eq!(picture_uri(&big), "", "too big for the state");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn base64_matches_the_known_answers() {

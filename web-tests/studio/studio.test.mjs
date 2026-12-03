@@ -1428,6 +1428,10 @@ if (want("brand-mark")) {
   await page.locator("[data-bugimage]").fill("C:\\Brand\\logo.png"); await tid(page, "bug-image-go").click();
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 1);
   check((await state(page)).bug.marks[0].enabled === false, "a new mark starts down", "starts up");
+  // an SVG logo is drawn as itself, not as a placeholder
+  await page.locator("[data-bugimage]").fill("C:\\Brand\\logo.svg"); await tid(page, "bug-image-go").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].thumb?.startsWith("data:image/svg"));
+  check(await page.locator('img[data-testid="bug-preview-mark"]').count() === 1, "the preview draws the logo picture itself", "no image");
   // corner, size, opacity, fades
   await tid(page, "anchor-top_left").click();
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].anchor === "top_left");

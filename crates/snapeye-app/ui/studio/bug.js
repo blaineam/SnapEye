@@ -15,12 +15,16 @@ export function markBox(m, safe = 0) {
   return css.join(";");
 }
 const SAFE = { off: 0, action: 0.035, title: 0.05 };
+/** The mark itself: its picture when the engine could read it, else a coloured square. */
+export const markEl = (m, safe, opacity, testid) => m.thumb
+  ? `<img class="bugmark pic" ${testid ? `data-testid="${testid}"` : ""} src="${esc(m.thumb)}" alt="" style="${markBox(m, safe)};opacity:${(+opacity).toFixed(2)}">`
+  : `<span class="bugmark" ${testid ? `data-testid="${testid}"` : ""} style="${markBox(m, safe)};opacity:${(+opacity).toFixed(2)}" aria-hidden="true"></span>`;
 export const safeOf = (b) => SAFE[b?.safeArea] ?? 0;
 
 /** The mark drawn over a program tile, so the operator sees it where it will be. */
 export function bugOverlay(s) {
   const B = s.bug; if (!B) return "";
-  return B.marks.filter((m) => m.visible).map((m) => `<span class="bugmark" data-testid="bug-on-air" style="${markBox(m, safeOf(B))};opacity:${(m.alpha * m.opacity).toFixed(2)}" aria-hidden="true"></span>`).join("");
+  return B.marks.filter((m) => m.visible).map((m) => markEl(m, safeOf(B), m.alpha * m.opacity, "bug-on-air")).join("");
 }
 
 export function brandCard(s, ctx) {
@@ -32,7 +36,7 @@ export function brandCard(s, ctx) {
     ${B.marks.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Which mark">${B.marks.map((x) => `<button role="radio" aria-checked="${x.id === m.id}" data-bugpick="${esc(x.id)}">${esc(x.id)}</button>`).join("")}</div>` : ""}
     <div class="row"><input type="text" data-bugimage placeholder="C:\\Brand\\logo.png (PNG, SVG or WebP)" value="${esc(m?.image ?? "")}" aria-label="Path of the logo picture" style="flex:1"><button class="btn primary" data-bugimagego data-testid="bug-image-go">${m ? "Use this picture" : "Add the mark"}</button></div>
     ${m ? `<div class="bugrow"><div><div class="muted small">Corner</div><div class="anchors" role="radiogroup" aria-label="Corner">${ANCHORS.map((a) => a ? `<button role="radio" aria-checked="${m.anchor === a[0]}" aria-label="${a[1]}" data-anchor="${a[0]}" data-testid="anchor-${a[0]}" class="${m.anchor === a[0] ? "on" : ""}"></button>` : `<i></i>`).join("")}</div></div>
-      <div class="bugpreview" data-testid="bug-preview" aria-label="Where the mark sits"><span class="bugmark" style="${markBox(m, safeOf(B))};opacity:${m.opacity}"></span></div></div>
+      <div class="bugpreview" data-testid="bug-preview" aria-label="Where the mark sits">${markEl(m, safeOf(B), m.opacity, "bug-preview-mark")}</div></div>
     <label class="f">Size <span data-testid="bug-size-val">${m.size_pct}%</span><input type="range" min="1" max="50" step="1" value="${m.size_pct}" data-bugnum="size_pct" aria-label="Size, percent of the picture width"></label>
     <label class="f">Distance from the edge <span>${m.margin_pct}%</span><input type="range" min="0" max="20" step="0.5" value="${m.margin_pct}" data-bugnum="margin_pct" aria-label="Distance from the edge"></label>
     <label class="f">Opacity <span>${Math.round(m.opacity * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${m.opacity}" data-bugnum="opacity" aria-label="Opacity"></label>

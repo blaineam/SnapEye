@@ -1070,6 +1070,8 @@ pub struct Rig {
     pending: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
     editor: SharedEditor,
+    /// Brand mark pictures already read, by path.
+    pictures: Mutex<std::collections::HashMap<String, String>>,
     /// The real-time audio engine, for recording the program mix and the inputs.
     audio: Option<Arc<Mutex<AudioEngine>>>,
     /// The instant the show clock counts from (recording time zero is this plus the press time).
@@ -1382,6 +1384,20 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
+        // The brand marks' pictures, so the page can draw them (read once per file).
+        for it in s.items.iter_mut().filter(|i| i["kind"] == "bug") {
+            if let Some(p) = it["image"].as_str().map(String::from) {
+                let uri = {
+                    let mut c = g.pictures.lock().unwrap_or_else(|e| e.into_inner());
+                    let e = c.entry(p.clone()).or_default();
+                    if e.is_empty() {
+                        *e = media::picture_uri(std::path::Path::new(&p));
+                    }
+                    e.clone()
+                };
+                it["thumb"] = Value::String(uri);
+            }
+        }
         s.items.push(serde_json::json!({"kind": "recording", "id": "recording", "phase": match g.video.as_ref().map(|v| v.recording_phase()) {
             Some(studio_video::engine::RecordingPhase::Preparing) | Some(studio_video::engine::RecordingPhase::Ready) => "preparing",
             Some(studio_video::engine::RecordingPhase::Recording) => "recording",
@@ -1693,6 +1709,7 @@ fn start(config: &HostConfig) -> Running {
         recording_dir: None,
         pending: None,
         editor: editor.clone(),
+        pictures: Mutex::new(Default::default()),
         audio: None,
         clock: phone_start,
         recordings: config.recordings.clone(),
@@ -3117,6 +3134,13 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         let m = &marks(&r)[0];
         assert_eq!(m["anchor"], "top_left");
+        assert!(
+            m["thumb"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,"),
+            "the page gets the picture to draw"
+        );
         assert_eq!(m["size_pct"], 15.0);
         assert_eq!(m["enabled"], false);
         let r = handle(

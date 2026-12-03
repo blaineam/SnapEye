@@ -341,7 +341,7 @@ export function createFakeEngine(opts = {}) {
             m = { id: arg.mark ?? "bug", image: "", anchor: "bottom_right", margin_pct: 2, size_pct: 10, opacity: 1, fade_in_ms: 500, fade_out_ms: 500, only_while_live: false, outputs: { stream: true, recording: true, virtual_camera: true, ndi: true, srt: true, preview: true }, enabled: false, alpha: 0, visible: false };
             B.marks.push(m);
           }
-          if ("image" in arg) { if (!/\.(png|svg|webp)$/i.test(String(arg.image)) && !/^m-|^[A-Za-z0-9_-]+$/.test(String(arg.image))) throw new Error("The mark must be a PNG, SVG or WebP picture"); m.image = arg.image; }
+          if ("image" in arg) { m.thumb = /\.svg$/i.test(String(arg.image)) ? 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxyZWN0IHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjIiLz48L3N2Zz4=' : ""; if (!/\.(png|svg|webp)$/i.test(String(arg.image)) && !/^m-|^[A-Za-z0-9_-]+$/.test(String(arg.image))) throw new Error("The mark must be a PNG, SVG or WebP picture"); m.image = arg.image; }
           if ("anchor" in arg) { if (!ANC.includes(arg.anchor)) throw new Error("Pick a corner or the top or bottom middle"); m.anchor = arg.anchor; }
           const rng = (k, lo, hi, what) => { if (k in arg) { const v = +arg[k]; if (!(v >= lo && v <= hi)) throw new Error(`${what} must be from ${lo} to ${hi}`); m[k] = v; } };
           rng("margin_pct", 0, 20, "The distance from the edge"); rng("size_pct", 1, 50, "The size"); rng("opacity", 0, 1, "The opacity"); rng("fade_in_ms", 0, 5000, "The fade in"); rng("fade_out_ms", 0, 5000, "The fade out");
