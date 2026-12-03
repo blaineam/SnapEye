@@ -11,7 +11,7 @@ use studio_core::edit::Origin;
 use studio_core::studio::Studio;
 use studio_core::time::secs;
 use studio_core::transition::Transition;
-use studio_core::ui::{dispatch, Surface};
+use studio_core::ui::dispatch;
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 480; // 10 ms
