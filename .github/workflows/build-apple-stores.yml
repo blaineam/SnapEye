@@ -49,6 +49,10 @@ jobs:
           version: ${{ inputs.version }}
       - name: Tools
         run: brew install xcodegen
+      - name: Build the Studio engine host (Rust; the iOS app links the xcframework, the Mac app builds the library itself)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          if [ "${{ matrix.platform }}" = ios ]; then apple/scripts/build-studio-xcframework.sh; fi
       - name: Build the microphone clean-up library (Rust)
         if: ${{ matrix.platform == 'macos' }}
         run: apple/macOS/scripts/build-clean-lib.sh

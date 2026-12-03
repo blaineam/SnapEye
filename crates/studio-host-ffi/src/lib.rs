@@ -544,6 +544,14 @@ mod tests {
     #[test]
     fn a_pushed_camera_frame_is_accepted_only_for_a_registered_source() {
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        if call(h, r#"{"op":"state"}"#)["state"]["preview"]["video"].is_null() {
+            eprintln!(
+                "skipped: no graphics adapter on this machine (the engine runs without video)"
+            );
+            // SAFETY: h is live and freed once.
+            unsafe { snapeye_studio_free(h) };
+            return;
+        }
         let id = CString::new("phone1").unwrap();
         let px = vec![200u8; 64 * 36 * 4];
         // SAFETY: h is live; id is NUL-terminated; px has 64*36*4 bytes.
