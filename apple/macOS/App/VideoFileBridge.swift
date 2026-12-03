@@ -22,7 +22,7 @@ enum VideoFileBridge {
             guard let handle else { return -1 }
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeRetainedValue()
             return Int64((try? writer.finish()) ?? -1)
-        })
+        }, nil)   // audio: not wired yet (video-only files)
         snapeye_studio_set_reader_callbacks(nil, { _, path, w, h in
             guard let path, let w, let h,
                   let reader = try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) else { return nil }

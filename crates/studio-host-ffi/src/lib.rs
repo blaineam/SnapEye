@@ -320,6 +320,8 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra(
 type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
 type SinkWrite = extern "C" fn(*mut c_void, *mut c_void, *const u8, u32, u32, u32, u64) -> i32;
 type SinkFinish = extern "C" fn(*mut c_void, *mut c_void) -> i64;
+type SinkWriteAudio =
+    extern "C" fn(*mut c_void, *mut c_void, *const f32, u32, u32, u32, u64) -> i32;
 type ReaderOpen = extern "C" fn(*mut c_void, *const c_char, *mut u32, *mut u32) -> *mut c_void;
 type ReaderNext = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
 type ReaderRewind = extern "C" fn(*mut c_void, *mut c_void) -> i32;
@@ -328,13 +330,16 @@ type ReaderClose = extern "C" fn(*mut c_void, *mut c_void);
 /// Register the app's own MP4 writer (AVAssetWriter in Swift): once set, recordings go through it ahead of
 /// GStreamer. Pass NULL for any function to clear it. `create` returns a handle (NULL on failure), `write` gets one
 /// top-down BGRA picture with its stride and time in microseconds, `finish` returns the picture count (negative
-/// on error). See `studio_video::callbacks`.
+/// on error). `write_audio` is optional (NULL: recordings are video only): interleaved 32-bit float samples,
+/// `frames` sample frames of `channels` (1 or 2) at `rate`, gap-free from the start of the file, `at_us` is the
+/// position of the first sample. See `studio_video::callbacks`.
 #[no_mangle]
 pub extern "C" fn snapeye_studio_set_sink_callbacks(
     user: *mut c_void,
     create: Option<SinkCreate>,
     write: Option<SinkWrite>,
     finish: Option<SinkFinish>,
+    write_audio: Option<SinkWriteAudio>,
 ) {
     studio_video::callbacks::set_sink_callbacks(match (create, write, finish) {
         (Some(create), Some(write), Some(finish)) => Some(studio_video::callbacks::SinkCallbacks {
@@ -342,6 +347,7 @@ pub extern "C" fn snapeye_studio_set_sink_callbacks(
             create,
             write,
             finish,
+            write_audio,
         }),
         _ => None,
     });
@@ -604,6 +610,7 @@ mod tests {
             Some(fake_create),
             Some(fake_write),
             Some(fake_finish),
+            None,
         );
         assert!(sink_callbacks().is_some());
         // Any NULL clears the writer.
@@ -612,6 +619,7 @@ mod tests {
             Some(fake_create),
             None,
             Some(fake_finish),
+            None,
         );
         assert!(sink_callbacks().is_none());
         snapeye_studio_set_reader_callbacks(

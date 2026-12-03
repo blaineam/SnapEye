@@ -36,7 +36,10 @@ int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, un
 void snapeye_studio_set_sink_callbacks(void *user,
     void *(*create)(void *user, const char *path, unsigned w, unsigned h, unsigned fps_num, unsigned fps_den),
     int (*write)(void *user, void *handle, const unsigned char *bgra, unsigned w, unsigned h, unsigned stride, unsigned long long pts_us),
-    long long (*finish)(void *user, void *handle));
+    long long (*finish)(void *user, void *handle),
+    // optional (NULL = video only): interleaved float samples, `frames` sample frames of `channels` (1 or 2) at `rate`,
+    // gap-free from the start of the file; at_us = position of the first sample. Encode AAC and mux with the video.
+    int (*write_audio)(void *user, void *handle, const float *samples, unsigned frames, unsigned channels, unsigned rate, unsigned long long at_us));
 // reader: open -> handle + size; next copies the next picture as tightly packed top-down RGBA, returns 1 / 0 at end / <0 error.
 void snapeye_studio_set_reader_callbacks(void *user,
     void *(*open)(void *user, const char *path, unsigned *w, unsigned *h),
