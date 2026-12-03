@@ -81,7 +81,7 @@ echo "a 4 s recording of a still desktop took $took s in all"
 if grep -e "stopped by force" -e "no end of stream" "$out/wl.txt"; then
   echo "FAIL: the recorder had to be killed on Stop"; exit 1
 fi
-if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 10 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
+if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 7 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
 python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720
 ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -
 y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)

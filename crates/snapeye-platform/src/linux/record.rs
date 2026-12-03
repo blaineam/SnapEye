@@ -161,6 +161,8 @@ pub struct LinuxRecording {
     cast: Option<ScreenCast>,
     /// How long Stop waits for the recorder to finish before it is killed.
     stop_wait: Duration,
+    /// Which program records (the helper's path, or gst-launch), for the log.
+    recorder: String,
 }
 
 fn move_file(from: &Path, to: &Path) -> Result<()> {
@@ -174,7 +176,7 @@ fn move_file(from: &Path, to: &Path) -> Result<()> {
 
 /// The recorder: our own helper when it is installed (it finishes a recording even when the
 /// screen source has gone quiet), else plain `gst-launch-1.0 -e`.
-fn recorder_command() -> Command {
+fn recorder_command() -> (Command, String) {
     let name = "snapeye-gst-record";
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(p) = std::env::var_os("SNAPEYE_GST_RECORD") {
@@ -193,11 +195,11 @@ fn recorder_command() -> Command {
         candidates.extend(std::env::split_paths(&path).map(|d| d.join(name)));
     }
     match candidates.into_iter().find(|c| c.is_file()) {
-        Some(helper) => Command::new(helper),
+        Some(helper) => (Command::new(&helper), helper.display().to_string()),
         None => {
             let mut c = Command::new("gst-launch-1.0");
             c.arg("-e");
-            c
+            (c, "gst-launch-1.0 -e".to_string())
         }
     }
 }
@@ -233,15 +235,24 @@ impl Recording for LinuxRecording {
         if let Some(c) = &self.cast {
             c.close();
         }
+        let log = std::fs::read_to_string(&self.log).unwrap_or_default();
+        let _ = std::fs::remove_file(&self.log);
+        let tail: String = log
+            .lines()
+            .rev()
+            .take(6)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join("\n");
         if forced {
             self.warnings.push(format!(
-                "the recorder did not finish within {} s and was stopped by force; the last second may be missing",
+                "the recorder ({}) did not finish within {} s and was stopped by force; the last second may be missing. Its log ended:\n{tail}",
+                self.recorder,
                 self.stop_wait.as_secs()
             ));
         }
-        let log = std::fs::read_to_string(&self.log).unwrap_or_default();
-        let _ = std::fs::remove_file(&self.log);
-        let tail: String = log.lines().rev().take(6).collect::<Vec<_>>().join("\n");
         let ok = std::fs::metadata(&self.temp).is_ok_and(|m| m.len() > 0);
         if !ok {
             return Err(Error::Backend(format!(
@@ -555,7 +566,8 @@ pub fn start(
     let log = temp_file("log");
     let log_file = std::fs::File::create(&log)
         .map_err(|e| Error::Backend(format!("cannot write {}: {e}", log.display())))?;
-    let mut child = recorder_command()
+    let (mut recorder, recorder_name) = recorder_command();
+    let mut child = recorder
         .args(description.split_whitespace())
         .stdin(if clean_mic {
             Stdio::piped()
@@ -624,6 +636,7 @@ pub fn start(
         audio_tracks,
         warnings,
         webcam: webcam_label,
+        recorder: recorder_name,
         stop_wait: if cast.is_some() {
             // A portal stream sends nothing while the desktop is still, so it cannot be asked
             // to finish; the index kept up to date lets a short wait lose almost nothing.

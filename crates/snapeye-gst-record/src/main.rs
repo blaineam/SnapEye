@@ -209,7 +209,17 @@ mod app {
                     }
                 }
             };
-            set_state(pipeline, STATE_NULL);
+            // Closing a source that is stuck can block as well: do it on the side, give it a
+            // second, and leave either way (the file is complete once end of stream arrived).
+            let p = pipeline as usize;
+            let set = set_state as usize;
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let f: SetState = std::mem::transmute::<usize, SetState>(set);
+                f(p as *mut c_void, STATE_NULL);
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(Duration::from_secs(1));
             Ok(code)
         }
     }

@@ -281,8 +281,15 @@ pub fn build(plan: &Plan) -> String {
     let mut parts: Vec<String> = Vec::new();
 
     let main = format!(
-        "{} ! videoconvert ! videoscale ! videorate ! {caps}",
-        source_fragment(plan)
+        "{} ! videoconvert ! videoscale ! videorate{} ! {caps}",
+        source_fragment(plan),
+        // The portal's clock can jump; a rate converter that only drops never invents frames to
+        // fill the gap, so a still desktop gives exactly fps x seconds.
+        if matches!(plan.source, VideoSource::PipeWire { .. }) {
+            " drop-only=true"
+        } else {
+            ""
+        }
     );
     match &plan.webcam {
         None => parts.push(format!(
@@ -472,6 +479,7 @@ mod tests {
                 && s.contains("reserved-moov-update-period=250000000"),
             "a cut-short portal recording must still have its index"
         );
+        assert!(s.contains("videorate drop-only=true ! video/x-raw,width=640"));
         assert!(!build(&plan()).contains("reserved-max-duration"));
     }
 
