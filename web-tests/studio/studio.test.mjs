@@ -623,8 +623,9 @@ const tid = (page, id) => page.getByTestId(id);
   check(mock.presses.some((p) => p.id === "cleanup_feature" && p.arg.id === "mic1" && p.arg.feature === "noise" && p.arg.on === true), "wire format: a clean-up check box sends cleanup_feature", JSON.stringify(mock.presses.slice(-2)));
   check(await page.locator(".strip").count() === 2 && (await page.getByLabel("Pulpit mic level in dB").inputValue()) === "-6", "wire format: the mixer shows the engine's channels and levels", "mixer not read");
   await page.getByRole("button", { name: "Mute" }).first().click();
-  const f2 = page.getByLabel("Pulpit mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
   await page.waitForFunction(() => document.querySelector(".strip.muted-ch"));
+  const f2 = page.getByLabel("Pulpit mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
+  for (let i = 0; i < 50 && !mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1"); i++) await page.waitForTimeout(100);
   check(mock.presses.some((p) => p.id === "mute:mic1") && mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1" && p.value === -5.5), "wire format: mute and fader send mute:<channel> and set_option gain:<channel>", JSON.stringify(mock.presses.slice(-3)));
   await tab(page, "Switcher");
   await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
