@@ -1,0 +1,263 @@
+//! Elgato Stream Deck control: the key layout, the USB HID packets, and the glue to Studio's
+//! controls.
+//!
+//! **What is verified without hardware.** The packet formats below follow the protocol as
+//! documented by the open-source `python-elgato-streamdeck` project (MIT) for the "V2" family
+//! (Stream Deck Original V2, MK.2, XL): input report layout, the paged JPEG upload with its
+//! 8-byte header, the brightness and reset feature reports. They are pinned by tests against a
+//! fake device, so the encoding cannot drift, but **no physical Stream Deck has been tried**; the
+//! release gate records that as a manual check. Key faces are plain coloured keys (state at a
+//! glance); drawn labels come with the text-rendering work.
+
+use crate::surface::SurfaceController;
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeckModel {
+    pub name: &'static str,
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub keys: usize,
+    pub columns: usize,
+    /// Key image width and height in pixels (square).
+    pub image: u32,
+}
+
+pub const ELGATO: u16 = 0x0fd9;
+pub const MODELS: [DeckModel; 3] = [
+    DeckModel {
+        name: "Stream Deck",
+        vendor_id: ELGATO,
+        product_id: 0x006d,
+        keys: 15,
+        columns: 5,
+        image: 72,
+    },
+    DeckModel {
+        name: "Stream Deck MK.2",
+        vendor_id: ELGATO,
+        product_id: 0x0080,
+        keys: 15,
+        columns: 5,
+        image: 72,
+    },
+    DeckModel {
+        name: "Stream Deck XL",
+        vendor_id: ELGATO,
+        product_id: 0x006c,
+        keys: 32,
+        columns: 8,
+        image: 96,
+    },
+];
+
+pub fn model_for(vendor_id: u16, product_id: u16) -> Option<DeckModel> {
+    MODELS
+        .iter()
+        .copied()
+        .find(|m| m.vendor_id == vendor_id && m.product_id == product_id)
+}
+
+const PAGE: usize = 1024;
+const HEADER: usize = 8;
+
+/// Which keys are down, from an input report (`01 00 <n> 00` then one byte per key).
+pub fn decode_keys(model: &DeckModel, report: &[u8]) -> Option<Vec<bool>> {
+    if report.first() != Some(&1) {
+        return None;
+    }
+    let keys = report.get(4..4 + model.keys)?;
+    Some(keys.iter().map(|b| *b != 0).collect())
+}
+
+/// Turns successive key states into presses (a key going down).
+#[derive(Default)]
+pub struct KeyTracker {
+    prev: Vec<bool>,
+}
+
+impl KeyTracker {
+    pub fn presses(&mut self, now: &[bool]) -> Vec<usize> {
+        let out = now
+            .iter()
+            .enumerate()
+            .filter(|(i, d)| **d && !self.prev.get(*i).copied().unwrap_or(false))
+            .map(|(i, _)| i)
+            .collect();
+        self.prev = now.to_vec();
+        out
+    }
+}
+
+/// The output reports that upload a JPEG to one key: 1024-byte pages, each with an 8-byte header
+/// `02 07 key last len_lo len_hi page_lo page_hi`.
+pub fn image_packets(key: u8, jpeg: &[u8]) -> Vec<Vec<u8>> {
+    let room = PAGE - HEADER;
+    let chunks: Vec<&[u8]> = jpeg.chunks(room).collect();
+    chunks
+        .iter()
+        .enumerate()
+        .map(|(page, c)| {
+            let mut p = vec![
+                0x02,
+                0x07,
+                key,
+                (page + 1 == chunks.len()) as u8,
+                c.len() as u8,
+                (c.len() >> 8) as u8,
+                page as u8,
+                (page >> 8) as u8,
+            ];
+            p.extend_from_slice(c);
+            p.resize(PAGE, 0);
+            p
+        })
+        .collect()
+}
+
+/// Feature report that sets brightness (0 to 100 percent), padded to 32 bytes.
+pub fn brightness_report(percent: u8) -> Vec<u8> {
+    let mut r = vec![0x03, 0x08, percent.min(100)];
+    r.resize(32, 0);
+    r
+}
+
+/// Feature report that returns the deck to its logo screen.
+pub fn reset_report() -> Vec<u8> {
+    let mut r = vec![0x03, 0x02];
+    r.resize(32, 0);
+    r
+}
+
+/// A solid, square JPEG: the face of a key.
+pub fn solid_jpeg(size: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let img = image::RgbImage::from_pixel(size, size, image::Rgb(rgb));
+    let mut out = Vec::new();
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    img.write_with_encoder(enc)
+        .expect("encoding a solid image works");
+    out
+}
+
+/// Face colours (none is yellow, gold or amber): lit toggles are green, the main action blue,
+/// disabled keys near black, everything else slate.
+pub fn face_color(active: bool, primary: bool, disabled: bool) -> [u8; 3] {
+    match (disabled, active, primary) {
+        (true, _, _) => [24, 26, 30],
+        (_, true, _) => [30, 150, 90],
+        (_, _, true) => [40, 100, 200],
+        _ => [60, 70, 85],
+    }
+}
+
+/// The device, as the glue needs it. Real: `hidapi` (not wired into this crate yet, see the
+/// release gate); tests: [`FakeDeck`].
+pub trait HidDevice: Send {
+    fn write(&mut self, report: &[u8]) -> Result<(), String>;
+    fn send_feature(&mut self, report: &[u8]) -> Result<(), String>;
+    /// One input report, if one arrives within the timeout.
+    fn read(&mut self, timeout_ms: i32) -> Result<Option<Vec<u8>>, String>;
+}
+
+/// Drives a deck: keys run the controls in `layout`, and the faces follow the state.
+pub struct Deck {
+    dev: Box<dyn HidDevice>,
+    model: DeckModel,
+    /// Control id for each key (`None` leaves it dark).
+    layout: Vec<Option<String>>,
+    ctl: SurfaceController,
+    tracker: KeyTracker,
+    shown: HashMap<usize, [u8; 3]>,
+}
+
+impl Deck {
+    pub fn new(
+        mut dev: Box<dyn HidDevice>,
+        model: DeckModel,
+        layout: Vec<Option<String>>,
+        ctl: SurfaceController,
+        brightness: u8,
+    ) -> Result<Self, String> {
+        dev.send_feature(&reset_report())?;
+        dev.send_feature(&brightness_report(brightness))?;
+        let mut layout = layout;
+        layout.resize(model.keys, None);
+        Ok(Self {
+            dev,
+            model,
+            layout,
+            ctl,
+            tracker: KeyTracker::default(),
+            shown: HashMap::new(),
+        })
+    }
+
+    /// Redraw any key whose face changed.
+    pub fn refresh(&mut self) -> Result<(), String> {
+        let state = self.ctl.state();
+        for key in 0..self.model.keys {
+            let color = match self.layout[key]
+                .as_deref()
+                .and_then(|id| state.controls.iter().find(|c| c.id == id))
+            {
+                Some(c) => face_color(c.active, c.primary, c.disabled),
+                None => [0, 0, 0],
+            };
+            if self.shown.get(&key) != Some(&color) {
+                for p in image_packets(key as u8, &solid_jpeg(self.model.image, color)) {
+                    self.dev.write(&p)?;
+                }
+                self.shown.insert(key, color);
+            }
+        }
+        Ok(())
+    }
+
+    /// Wait for one report, run what was pressed, redraw. Returns the errors of failed presses
+    /// (so the UI can show them), or an `Err` if the device went away.
+    pub fn poll(&mut self, timeout_ms: i32) -> Result<Vec<String>, String> {
+        let mut failures = vec![];
+        if let Some(report) = self.dev.read(timeout_ms)? {
+            if let Some(keys) = decode_keys(&self.model, &report) {
+                for k in self.tracker.presses(&keys) {
+                    if let Some(id) = self.layout[k].clone() {
+                        if let Err(e) = self.ctl.press(&id, None) {
+                            failures.push(e);
+                        }
+                    }
+                }
+            }
+        }
+        self.refresh()?;
+        Ok(failures)
+    }
+}
+
+/// A scripted deck for tests: queue input reports, inspect what was written.
+#[derive(Default)]
+pub struct FakeDeck {
+    pub inputs: std::collections::VecDeque<Vec<u8>>,
+    pub writes: Vec<Vec<u8>>,
+    pub features: Vec<Vec<u8>>,
+}
+
+impl HidDevice for std::sync::Arc<std::sync::Mutex<FakeDeck>> {
+    fn write(&mut self, r: &[u8]) -> Result<(), String> {
+        self.lock().unwrap().writes.push(r.to_vec());
+        Ok(())
+    }
+    fn send_feature(&mut self, r: &[u8]) -> Result<(), String> {
+        self.lock().unwrap().features.push(r.to_vec());
+        Ok(())
+    }
+    fn read(&mut self, _: i32) -> Result<Option<Vec<u8>>, String> {
+        Ok(self.lock().unwrap().inputs.pop_front())
+    }
+}
+
+/// An input report with the given keys down.
+pub fn input_report(model: &DeckModel, down: &[usize]) -> Vec<u8> {
+    let mut r = vec![1, 0, model.keys as u8, 0];
+    r.extend((0..model.keys).map(|k| down.contains(&k) as u8));
+    r
+}

@@ -32,6 +32,13 @@ pub trait Controller: Send + Sync + 'static {
     fn state(&self) -> Value;
     /// A button was pressed. `Err` text is shown on the page.
     fn press(&self, id: &str) -> Result<(), String>;
+    /// A request in Studio's protocol (`design/STUDIO-PROTOCOL.md`): `{"op":"press","id":..,
+    /// "arg":..}`, `{"op":"set_option","id":..,"value":..}` or `{"op":"state"}`. Returns the
+    /// reply (`{"ok":true,"state":..}` or `{"ok":false,"error":..}`). The default refuses, so
+    /// plain controllers are unaffected; Studio's controller answers it.
+    fn studio(&self, _request: &Value) -> Value {
+        json!({"ok": false, "error": "this remote does not take studio requests"})
+    }
 }
 
 /// A running remote. Dropping it stops the server.
@@ -418,6 +425,20 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 },
             }
         }
+        (Method::Post, "/api/studio") => {
+            let marked = req.headers().iter().any(|h| h.field.equiv("X-SnapEye"));
+            let mut body = String::new();
+            let _ = req.as_reader().take(MAX_BODY).read_to_string(&mut body);
+            match (marked, serde_json::from_str::<Value>(&body)) {
+                (false, _) => text(403, "missing header"),
+                (_, Err(_)) => text(400, "expected a JSON request"),
+                (_, Ok(v)) => {
+                    let reply = controller.studio(&v);
+                    let code = if reply["ok"] == json!(false) { 422 } else { 200 };
+                    json_response(code, &reply)
+                }
+            }
+        }
         (m, p) if p.starts_with("/api/signal/") => {
             let marked = req.headers().iter().any(|h| h.field.equiv("X-SnapEye"));
             // Reads are safe from other websites (the cookie is SameSite=Strict and the response
@@ -721,6 +742,57 @@ mod tests {
         assert!(head.contains("Location: /phone?s=abc123"), "{head}");
         assert!(!head.contains("Location: /phone?s=abc123&t"));
         assert_eq!(http(r.port(), &get("/phone?t=nope&s=1", None)).0, 401);
+    }
+
+    #[test]
+    fn studio_requests_need_the_header_and_reach_the_controller() {
+        struct S;
+        impl Controller for S {
+            fn state(&self) -> Value {
+                json!({})
+            }
+            fn press(&self, _: &str) -> Result<(), String> {
+                Ok(())
+            }
+            fn studio(&self, r: &Value) -> Value {
+                if r["op"] == "set_option" {
+                    json!({"ok": true, "echo": r["value"]})
+                } else {
+                    json!({"ok": false, "error": "no"})
+                }
+            }
+        }
+        let token = new_token();
+        let r =
+            Remote::start_on(SocketAddr::from(([127, 0, 0, 1], 0)), &token, Arc::new(S)).unwrap();
+        let p = r.port();
+        let body = r#"{"op":"set_option","id":"gain:mic","value":-6}"#;
+        let (c, v) = api(p, "POST", "/api/studio", &token, true, body);
+        assert_eq!((c, v["echo"].clone()), (200, json!(-6)));
+        assert_eq!(api(p, "POST", "/api/studio", &token, false, body).0, 403);
+        assert_eq!(api(p, "POST", "/api/studio", "wrong", true, body).0, 401);
+        assert_eq!(api(p, "POST", "/api/studio", &token, true, "nope").0, 400);
+        let (c, v) = api(
+            p,
+            "POST",
+            "/api/studio",
+            &token,
+            true,
+            r#"{"op":"press","id":"x"}"#,
+        );
+        assert_eq!((c, v["error"].clone()), (422, json!("no")));
+        // A controller that does not know Studio refuses politely.
+        let (r2, _, t2) = start();
+        let (c, v) = api(
+            r2.port(),
+            "POST",
+            "/api/studio",
+            &t2,
+            true,
+            r#"{"op":"state"}"#,
+        );
+        assert_eq!(c, 422);
+        assert!(v["error"].as_str().unwrap().contains("does not take"));
     }
 
     #[test]

@@ -7,6 +7,7 @@
 pub mod amf;
 pub mod avc;
 pub mod flv;
+pub mod midi;
 pub mod ndi;
 pub mod phone_code;
 pub mod rtmp;
@@ -14,3 +15,5 @@ pub mod rtmp;
 pub mod rtmp_server;
 pub mod secrets;
 pub mod stream;
+pub mod streamdeck;
+pub mod surface;
