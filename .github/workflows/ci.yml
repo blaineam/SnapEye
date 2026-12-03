@@ -32,6 +32,13 @@ jobs:
           toolchain: stable
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The Tauri app (snapeye-app) links GTK and WebKitGTK on Linux.
+      - name: GTK and WebKitGTK headers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev
       # An independent reader for the transport stream Studio's SRT output makes (studio-io).
       - name: ffmpeg (Linux x86, for the transport stream cross-check)
         if: matrix.os == 'ubuntu-latest'
@@ -54,6 +61,13 @@ jobs:
         with:
           toolchain: "1.92"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The Tauri app (snapeye-app) links GTK and WebKitGTK on Linux.
+      - name: GTK and WebKitGTK headers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev
       - run: cargo check --workspace --locked
 
   studio-portable:

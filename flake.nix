@@ -2,7 +2,7 @@
   description = "SnapEye: screenshots and screen recording from the tray";
 
   # Pinned, so a build is the same tomorrow. Update with `nix flake update`.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/ac62194c3917d5f474c1a844b6fd6da2db95077d";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
 
   outputs = { self, nixpkgs }:
     let

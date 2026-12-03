@@ -8,6 +8,8 @@ url='https://github.com/blaineam/SnapEye'
 license=('AGPL-3.0-or-later')
 depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'xdg-utils')
 makedepends=('cargo' 'pkgconf' 'openssl')
+# makepkg's default LTO makes GCC objects that Rust's lld linker cannot read (ring's C code).
+options=('!lto')
 optdepends=(
   'gstreamer: screen recording'
   'gst-plugins-base: screen recording'

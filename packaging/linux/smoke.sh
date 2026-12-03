@@ -30,4 +30,13 @@ grep -qE "tray built|no tray on this desktop" "\$XDG_CONFIG_HOME/SnapEye/app.log
 kill \$pid
 echo SMOKE-OK
 INNER
+if ! command -v xvfb-run > /dev/null; then
+  # Rocky 10 and RHEL 10 dropped the X server: all the package can show there is that it
+  # installs, its libraries resolve and the tool runs and reports honestly.
+  $cli doctor
+  command -v "$app" > /dev/null
+  if ldd "$(command -v "$app")" | grep "not found"; then exit 1; fi
+  echo "SMOKE-PARTIAL (no X server in this image: installed, linked, ran doctor)"
+  exit 0
+fi
 xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh "$out/inner.sh"

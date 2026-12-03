@@ -119,8 +119,10 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: |
           docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh -ec '
-            case "$(. /etc/os-release; echo $ID)" in rocky) dnf -y install epel-release || true ;; esac
-            dnf -y install xorg-x11-server-Xvfb xauth dbus-x11 file dbus-daemon
+            case "$(. /etc/os-release; echo $ID)" in rocky) dnf -y install epel-release || true; dnf -y install dnf-plugins-core; /usr/bin/crb enable || true ;; esac
+            dnf -y install dbus-x11 file dbus-daemon
+            # Rocky 10 has no X server package; the smoke test then runs its reduced form.
+            dnf -y install xorg-x11-server-Xvfb xauth || echo "no Xvfb in this image"
             dnf -y install /src/dist/snapeye-*.rpm
             sh /src/packaging/linux/smoke.sh
           '
@@ -198,7 +200,7 @@ jobs:
       - name: Install flatpak-builder and the generator's dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder python3-aiohttp python3-tomlkit python3-yaml xvfb xauth dbus-x11 file
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder python3-aiohttp python3-tomlkit python3-yaml elfutils xvfb xauth dbus-x11 file
           # Ubuntu 24.04 blocks the user namespaces bubblewrap needs; this is a throwaway runner.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
