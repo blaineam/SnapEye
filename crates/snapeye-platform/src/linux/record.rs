@@ -159,6 +159,8 @@ pub struct LinuxRecording {
     warnings: Vec<String>,
     webcam: Option<String>,
     cast: Option<ScreenCast>,
+    /// How long Stop waits for the recorder to finish before it is killed.
+    stop_wait: Duration,
 }
 
 fn move_file(from: &Path, to: &Path) -> Result<()> {
@@ -183,13 +185,15 @@ impl Recording for LinuxRecording {
             libc::kill(pid, libc::SIGINT);
         }
         let waited = Instant::now();
+        let mut forced = false;
         let status = loop {
             match self.child.try_wait() {
                 Ok(Some(s)) => break Some(s),
-                Ok(None) if waited.elapsed() < Duration::from_secs(30) => {
+                Ok(None) if waited.elapsed() < self.stop_wait => {
                     std::thread::sleep(Duration::from_millis(50));
                 }
                 _ => {
+                    forced = true;
                     let _ = self.child.kill();
                     let _ = self.child.wait();
                     break None;
@@ -198,6 +202,12 @@ impl Recording for LinuxRecording {
         };
         if let Some(c) = &self.cast {
             c.close();
+        }
+        if forced {
+            self.warnings.push(format!(
+                "the recorder did not finish within {} s and was stopped by force; the last second may be missing",
+                self.stop_wait.as_secs()
+            ));
         }
         let log = std::fs::read_to_string(&self.log).unwrap_or_default();
         let _ = std::fs::remove_file(&self.log);
@@ -585,6 +595,13 @@ pub fn start(
         audio_tracks,
         warnings,
         webcam: webcam_label,
+        stop_wait: if cast.is_some() {
+            // A portal stream sends nothing while the desktop is still, so it cannot be asked
+            // to finish; the index kept up to date lets a short wait lose almost nothing.
+            Duration::from_secs(3)
+        } else {
+            Duration::from_secs(30)
+        },
         cast,
     }))
 }

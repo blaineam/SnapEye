@@ -341,7 +341,7 @@ pub fn build(plan: &Plan) -> String {
     // the end-of-stream request until it does. So the portal recording keeps its index (`moov`)
     // written and refreshed every second: a file that was cut short is still playable.
     let robust = if matches!(plan.source, VideoSource::PipeWire { .. }) {
-        " reserved-max-duration=14400000000000 reserved-moov-update-period=1000000000"
+        " reserved-max-duration=14400000000000 reserved-moov-update-period=250000000"
     } else {
         ""
     };
@@ -468,7 +468,7 @@ mod tests {
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
         assert!(
             s.contains("mp4mux name=mux reserved-max-duration=")
-                && s.contains("reserved-moov-update-period=1000000000"),
+                && s.contains("reserved-moov-update-period=250000000"),
             "a cut-short portal recording must still have its index"
         );
         assert!(!build(&plan()).contains("reserved-max-duration"));
