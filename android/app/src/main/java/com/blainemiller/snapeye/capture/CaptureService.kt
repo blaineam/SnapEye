@@ -1,7 +1,6 @@
 package com.blainemiller.snapeye.capture
 
 import android.app.Activity
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -15,8 +14,8 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
+import androidx.lifecycle.LifecycleService
 import com.blainemiller.snapeye.Notify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +34,8 @@ sealed interface CaptureState {
  * display; and a callback is registered before it is used. Consent is per session: when the person
  * stops sharing (the system chip or the notification), the service ends.
  */
-class CaptureService : Service() {
+class CaptureService : LifecycleService() {
+    private var bubble: CameraBubble? = null
     private val main = Handler(Looper.getMainLooper())
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -45,13 +45,12 @@ class CaptureService : Service() {
     private var pending: Library.Pending? = null
     private var w = 0; private var h = 0; private var dpi = 0
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_BEGIN -> begin(intent)
             ACTION_SHOT -> shot()
-            ACTION_RECORD -> startRecording(intent.getBooleanExtra(MIC, false))
+            ACTION_RECORD -> startRecording(intent.getBooleanExtra(MIC, false), intent.getBooleanExtra(BUBBLE, false))
             ACTION_STOP_RECORDING -> stopRecording()
             ACTION_END -> stopSelf()
         }
@@ -93,12 +92,14 @@ class CaptureService : Service() {
         _state.value = CaptureState.Ready("Saved to Pictures/SnapEye", uri)
     }
 
-    private fun startRecording(mic: Boolean) {
+    private fun startRecording(mic: Boolean, withBubble: Boolean) {
         val d = display ?: return
         if (_state.value is CaptureState.Recording) return
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (mic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (withBubble && CameraBubble.canShow(this)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         startAs(type, "Recording the screen")
+        if (withBubble && CameraBubble.canShow(this)) { bubble = CameraBubble(this, this).also { it.show() } }
         val lib = Library(contentResolver)
         val p = lib.newVideo()
         pending = p
@@ -110,6 +111,7 @@ class CaptureService : Service() {
 
     private fun stopRecording() {
         val rec = recorder ?: return
+        bubble?.hide(); bubble = null
         display?.surface = reader?.surface
         rec.stop()
         recorder = null
@@ -121,6 +123,7 @@ class CaptureService : Service() {
     }
 
     override fun onDestroy() {
+        super.onDestroy()
         runCatching { stopRecording() }
         display?.release(); display = null
         latest?.close(); latest = null
@@ -138,6 +141,7 @@ class CaptureService : Service() {
         private const val RESULT_CODE = "code"
         private const val RESULT_DATA = "data"
         private const val MIC = "mic"
+        private const val BUBBLE = "bubble"
         private val _state = MutableStateFlow<CaptureState>(CaptureState.Idle)
         val state: StateFlow<CaptureState> = _state
 
@@ -147,8 +151,8 @@ class CaptureService : Service() {
         fun begin(context: Context, resultCode: Int, data: Intent?) = context.startForegroundService(
             Intent(context, CaptureService::class.java).setAction(ACTION_BEGIN).putExtra(RESULT_CODE, resultCode).putExtra(RESULT_DATA, data))
         fun screenshot(context: Context) = context.startService(Intent(context, CaptureService::class.java).setAction(ACTION_SHOT))
-        fun record(context: Context, mic: Boolean) = context.startForegroundService(
-            Intent(context, CaptureService::class.java).setAction(ACTION_RECORD).putExtra(MIC, mic))
+        fun record(context: Context, mic: Boolean, bubble: Boolean = false) = context.startForegroundService(
+            Intent(context, CaptureService::class.java).setAction(ACTION_RECORD).putExtra(MIC, mic).putExtra(BUBBLE, bubble))
         fun stopRecording(context: Context) = context.startService(Intent(context, CaptureService::class.java).setAction(ACTION_STOP_RECORDING))
         fun end(context: Context) { context.stopService(Intent(context, CaptureService::class.java)) }
     }

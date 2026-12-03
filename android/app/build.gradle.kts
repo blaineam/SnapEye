@@ -76,6 +76,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.4.0")
     implementation("androidx.camera:camera-lifecycle:1.4.0")
     implementation("androidx.camera:camera-view:1.4.0")
+    implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("com.google.zxing:core:3.5.3")
 
     // Phone camera: CameraX would feed Camera2 frames; WebRTC's own Camera2 capturer does the same

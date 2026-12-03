@@ -2,7 +2,10 @@ package com.blainemiller.snapeye.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.blainemiller.snapeye.capture.CameraBubble
 import com.blainemiller.snapeye.capture.CaptureService
 import com.blainemiller.snapeye.capture.CaptureState
 
@@ -36,13 +40,26 @@ fun CaptureScreen() {
     val state by CaptureService.state.collectAsState()
     var mic by remember { mutableStateOf(false) }
     var explain by remember { mutableStateOf(false) }
+    var bubble by remember { mutableStateOf(false) }
+    var askBubble by remember { mutableStateOf(false) }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) CaptureService.begin(context, r.resultCode, r.data)
     }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { consent.launch(CaptureService.consentIntent(context)) }
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) bubble = true }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) mic = true }
 
+    if (askBubble) Rationale(
+        "Show your camera on the video",
+        "A small round window with your front camera floats over the screen, so it is part of the recording. " +
+            "Android needs you to allow SnapEye to display over other apps; the next screen is Android's own. Drag the window anywhere.",
+        onContinue = {
+            askBubble = false
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+        },
+        onCancel = { askBubble = false },
+    )
     if (explain) Rationale(
         "Capture the screen",
         "Android will ask you to allow SnapEye to record or capture your screen, and may let you pick one app or the whole screen. " +
@@ -80,7 +97,15 @@ fun CaptureScreen() {
                             else micPerm.launch(Manifest.permission.RECORD_AUDIO)
                         }, Modifier.testTag("mic"))
                     }
-                    Button({ CaptureService.record(context, mic) }, Modifier.fillMaxWidth().testTag("record")) { Text("Start recording") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Show my camera on the video")
+                        Switch(bubble, { on ->
+                            if (!on) bubble = false
+                            else if (CameraBubble.canShow(context)) bubble = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED || run { cam.launch(Manifest.permission.CAMERA); false }
+                            else askBubble = true
+                        }, Modifier.testTag("bubble"))
+                    }
+                    Button({ CaptureService.record(context, mic, bubble && CameraBubble.canShow(context)) }, Modifier.fillMaxWidth().testTag("record")) { Text("Start recording") }
                 }
                 OutlinedButton({ CaptureService.end(context) }, Modifier.testTag("end-capture")) { Text("Stop sharing the screen") }
             }
