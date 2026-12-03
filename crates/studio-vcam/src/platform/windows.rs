@@ -27,6 +27,8 @@ use crate::capability::WIN_MF_VCAM_MIN_BUILD;
 pub enum WinError {
     #[error("Windows reported: {0}")]
     Os(#[from] windows::core::Error),
+    #[error("the SnapEye virtual camera is already on (Quick mode and Studio share one camera)")]
+    AlreadyOn,
     #[error("the virtual camera needs Windows 11 22H2 or newer (this is build {0})")]
     TooOld(u32),
 }
@@ -195,12 +197,30 @@ pub struct VirtualCamera {
     cam: IMFVirtualCamera,
 }
 
+// SAFETY: the camera is created in the multithreaded COM apartment and `IMFVirtualCamera` is
+// free-threaded; it is only ever used to Stop/Remove on drop.
+unsafe impl Send for VirtualCamera {}
+
+/// One camera per process: Quick mode and Studio would otherwise fight over the same ring file.
+static CAMERA_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl VirtualCamera {
     pub fn start(name: &str) -> Result<VirtualCamera, WinError> {
         let b = build_number();
         if b < WIN_MF_VCAM_MIN_BUILD {
             return Err(WinError::TooOld(b));
         }
+        if CAMERA_ON.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return Err(WinError::AlreadyOn);
+        }
+        let r = Self::start_inner(name);
+        if r.is_err() {
+            CAMERA_ON.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+        r
+    }
+
+    fn start_inner(name: &str) -> Result<VirtualCamera, WinError> {
         // SAFETY: MFStartup is balanced by MFShutdown in Drop; CoInitializeEx may report it was
         // already initialised, which is fine.
         unsafe {
@@ -229,6 +249,7 @@ impl Drop for VirtualCamera {
             let _ = self.cam.Remove();
             let _ = MFShutdown();
         }
+        CAMERA_ON.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
