@@ -58,17 +58,23 @@ class CameraBubbleTest {
         val b = CameraBubble(context, owner, withCamera = false)
         inst.runOnMainSync { b.show() }
         try {
-            val size = CameraBubble.sizePx(context)
-            val cx = CameraBubble.START_X + size / 2; val cy = CameraBubble.START_Y + size / 2
             var shot = inst.uiAutomation.takeScreenshot()
+            var bounds = b.screenBounds()
             var tries = 0
-            while (tries++ < 20 && !near(shot.getPixel(cx, cy), CameraBubble.BACKGROUND)) { Thread.sleep(250); shot = inst.uiAutomation.takeScreenshot() }
-            val centre = shot.getPixel(cx, cy)
-            val corner = shot.getPixel(CameraBubble.START_X + 3, CameraBubble.START_Y + 3)
-            val onCircle = shot.getPixel(cx, CameraBubble.START_Y + size / 10)   // inside the round edge, near the top
-            assertTrue("centre is the bubble colour: ${Integer.toHexString(centre)}", near(centre, CameraBubble.BACKGROUND))
-            assertTrue("near the top edge, still inside the circle: ${Integer.toHexString(onCircle)}", near(onCircle, CameraBubble.BACKGROUND))
-            assertFalse("corner of the square is outside the circle: ${Integer.toHexString(corner)}", near(corner, CameraBubble.BACKGROUND))
+            while (tries++ < 20 && (bounds == null || bounds.width() == 0 || !near(shot.getPixel(bounds.centerX(), bounds.centerY()), CameraBubble.BACKGROUND))) {
+                Thread.sleep(250); shot = inst.uiAutomation.takeScreenshot(); bounds = b.screenBounds()
+            }
+            val r = bounds!!
+            val radius = r.width() / 2
+            val inner = (radius * 0.6).toInt()   // well inside the circle, away from the smoothed edge
+            val inside = listOf(0 to 0, inner to 0, -inner to 0, 0 to inner, 0 to -inner)
+                .map { (dx, dy) -> Triple(dx, dy, shot.getPixel(r.centerX() + dx, r.centerY() + dy)) }
+            val corner = shot.getPixel(r.left + 2, r.top + 2)
+            val report = "bounds=$r screenshot=${shot.width}x${shot.height} inside=" +
+                inside.joinToString { "(${it.first},${it.second})=${Integer.toHexString(it.third)}" } + " corner=${Integer.toHexString(corner)}"
+            assertTrue("window is the expected size: $report", Math.abs(r.width() - CameraBubble.sizePx(context)) <= 2)
+            inside.forEach { assertTrue("inside the circle is the bubble colour: $report", near(it.third, CameraBubble.BACKGROUND)) }
+            assertFalse("corner of the square is outside the circle: $report", near(corner, CameraBubble.BACKGROUND))
         } finally {
             inst.runOnMainSync { b.hide() }
             scenario.close()

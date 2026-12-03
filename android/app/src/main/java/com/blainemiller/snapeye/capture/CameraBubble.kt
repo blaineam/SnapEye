@@ -28,6 +28,12 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
     private var provider: ProcessCameraProvider? = null
     val isShowing get() = view != null
 
+    /** Where the window really is on the display, in pixels; null when it is not showing. */
+    fun screenBounds(): android.graphics.Rect? = view?.let {
+        val xy = IntArray(2); it.getLocationOnScreen(xy)
+        android.graphics.Rect(xy[0], xy[1], xy[0] + it.width, xy[1] + it.height)
+    }
+
     fun show() {
         if (view != null || !canShow(context)) return
         val size = sizePx(context)
