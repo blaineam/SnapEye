@@ -24,13 +24,16 @@ use windows::{
         },
         Media::MediaFoundation::{
             CMSH264DecoderMFT, IMFMediaType, IMFSinkWriter, IMFSourceReader, IMFTransform,
-            MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
-            MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFShutdown,
+            MFAudioFormat_AAC, MFAudioFormat_Float, MFAudioFormat_PCM, MFCreateAttributes,
+            MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
+            MFCreateSourceReaderFromURL, MFMediaType_Audio, MFMediaType_Video, MFShutdown,
             MFStartup, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoFormat_NV12,
             MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFSTARTUP_FULL,
             MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM,
             MFT_OUTPUT_DATA_BUFFER, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
             MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_LOW_LATENCY,
+            MF_MT_AAC_PAYLOAD_TYPE, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE,
+            MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
             MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
             MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
             MF_MT_SUBTYPE, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SOURCE_READERF_ENDOFSTREAM,
@@ -50,6 +53,7 @@ use windows::{
 };
 
 const FIRST_VIDEO: u32 = 0xFFFF_FFFC;
+const FIRST_AUDIO: u32 = 0xFFFF_FFFD;
 
 fn be(e: windows::core::Error) -> Error {
     Error::Backend(format!("media failed: {e}"))
@@ -77,6 +81,15 @@ pub struct Mp4Writer {
     frame_100ns: i64,
     last: i64,
     frames: u64,
+    audio: Option<AudioStream>,
+}
+
+/// The AAC stream of a file: its index in the sink writer and what has gone into it.
+struct AudioStream {
+    index: u32,
+    rate: u32,
+    channels: u8,
+    frames: u64,
 }
 
 // SAFETY: the sink writer is created and used from one thread at a time (the owner moves it
@@ -85,6 +98,20 @@ unsafe impl Send for Mp4Writer {}
 
 impl Mp4Writer {
     pub fn create(path: &Path, width: u32, height: u32, fps: u32, hardware: bool) -> Result<Self> {
+        Self::create_with_audio(path, width, height, fps, hardware, None)
+    }
+
+    /// As [`Mp4Writer::create`], with an AAC audio stream (`rate`, `channels`) when given. A file
+    /// with an audio stream must get audio (silence is written at the end if none came), because
+    /// the sink writer refuses a stream that never received a sample.
+    pub fn create_with_audio(
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: u32,
+        hardware: bool,
+        audio: Option<(u32, u8)>,
+    ) -> Result<Self> {
         let (ew, eh) = (width & !1, height & !1);
         // SAFETY: Media Foundation setup; every out-parameter is valid and results are checked.
         unsafe {
@@ -130,6 +157,47 @@ impl Mp4Writer {
                 .map_err(be)?;
             inp.SetUINT32(&MF_MT_DEFAULT_STRIDE, ew * 4).map_err(be)?;
             writer.SetInputMediaType(stream, &inp, None).map_err(be)?;
+            let audio = match audio {
+                Some((rate, channels)) => {
+                    let ch = u32::from(channels);
+                    let out: IMFMediaType = MFCreateMediaType().map_err(be)?;
+                    out.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                        .map_err(be)?;
+                    out.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_AAC)
+                        .map_err(be)?;
+                    out.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)
+                        .map_err(be)?;
+                    out.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, rate)
+                        .map_err(be)?;
+                    out.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, ch).map_err(be)?;
+                    out.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 16_000)
+                        .map_err(be)?;
+                    out.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 0).map_err(be)?;
+                    let index = writer.AddStream(&out).map_err(be)?;
+                    let inp: IMFMediaType = MFCreateMediaType().map_err(be)?;
+                    inp.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+                        .map_err(be)?;
+                    inp.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)
+                        .map_err(be)?;
+                    inp.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)
+                        .map_err(be)?;
+                    inp.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, rate)
+                        .map_err(be)?;
+                    inp.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, ch).map_err(be)?;
+                    inp.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, ch * 2)
+                        .map_err(be)?;
+                    inp.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, rate * ch * 2)
+                        .map_err(be)?;
+                    writer.SetInputMediaType(index, &inp, None).map_err(be)?;
+                    Some(AudioStream {
+                        index,
+                        rate,
+                        channels,
+                        frames: 0,
+                    })
+                }
+                None => None,
+            };
             writer.BeginWriting().map_err(be)?;
             Ok(Mp4Writer {
                 writer,
@@ -139,6 +207,7 @@ impl Mp4Writer {
                 frame_100ns: 10_000_000 / i64::from(fps.max(1)),
                 last: -1,
                 frames: 0,
+                audio,
             })
         }
     }
@@ -178,8 +247,56 @@ impl Mp4Writer {
         Ok(())
     }
 
+    /// Whether the file has an audio stream.
+    pub fn has_audio(&self) -> bool {
+        self.audio.is_some()
+    }
+
+    /// Append interleaved float audio at the stream's rate and channel count; the sample time is
+    /// the position after what was written before (the caller delivers gap-free blocks).
+    pub fn write_audio_f32(&mut self, interleaved: &[f32]) -> Result<()> {
+        let Some(a) = &mut self.audio else {
+            return Ok(());
+        };
+        let frames = (interleaved.len() / usize::from(a.channels.max(1))) as u64;
+        if frames == 0 {
+            return Ok(());
+        }
+        let mut pcm = Vec::with_capacity(interleaved.len() * 2);
+        for v in interleaved {
+            pcm.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+        }
+        let at = (a.frames as i128 * 10_000_000 / i128::from(a.rate)) as i64;
+        let dur = (frames as i128 * 10_000_000 / i128::from(a.rate)) as i64;
+        let index = a.index;
+        a.frames += frames;
+        // SAFETY: the buffer is locked for the copy and unlocked before use.
+        unsafe {
+            let buf = MFCreateMemoryBuffer(pcm.len() as u32).map_err(be)?;
+            let mut p = std::ptr::null_mut();
+            buf.Lock(&mut p, None, None).map_err(be)?;
+            std::ptr::copy_nonoverlapping(pcm.as_ptr(), p, pcm.len());
+            buf.Unlock().map_err(be)?;
+            buf.SetCurrentLength(pcm.len() as u32).map_err(be)?;
+            let sample = MFCreateSample().map_err(be)?;
+            sample.AddBuffer(&buf).map_err(be)?;
+            sample.SetSampleTime(at).map_err(be)?;
+            sample.SetSampleDuration(dur).map_err(be)?;
+            self.writer.WriteSample(index, &sample).map_err(be)?;
+        }
+        Ok(())
+    }
+
     /// Finish the file; returns the number of pictures written.
-    pub fn finish(self) -> Result<u64> {
+    pub fn finish(mut self) -> Result<u64> {
+        // The sink writer refuses a stream that never got a sample: a file made with an audio
+        // stream but no audio gets a tenth of a second of silence.
+        if let Some(a) = &self.audio {
+            if a.frames == 0 {
+                let n = (a.rate / 10) as usize * usize::from(a.channels);
+                self.write_audio_f32(&vec![0.0; n])?;
+            }
+        }
         // SAFETY: finalising the writer we own; MFShutdown pairs with MFStartup in `create`.
         let r = unsafe {
             self.writer
@@ -304,6 +421,66 @@ impl Mp4Reader {
                 }));
             }
         }
+    }
+}
+
+/// Decode a file's AAC track to interleaved 32-bit float at its own rate and channel count.
+/// `None` when the file has no audio track.
+pub fn read_audio_f32(path: &Path) -> Result<Option<(u32, u8, Vec<f32>)>> {
+    // SAFETY: Media Foundation setup with checked results; buffers are locked only while copied.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(be)?;
+        let w = wide(path);
+        let reader = MFCreateSourceReaderFromURL(PCWSTR(w.as_ptr()), None)
+            .map_err(|e| Error::Backend(format!("could not open {}: {e}", path.display())))?;
+        let mt: IMFMediaType = MFCreateMediaType().map_err(be)?;
+        mt.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+            .map_err(be)?;
+        mt.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float)
+            .map_err(be)?;
+        if reader.SetCurrentMediaType(FIRST_AUDIO, None, &mt).is_err() {
+            let _ = MFShutdown();
+            return Ok(None);
+        }
+        let cur = reader.GetCurrentMediaType(FIRST_AUDIO).map_err(be)?;
+        let rate = cur
+            .GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND)
+            .unwrap_or(48_000);
+        let channels = cur.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(2) as u8;
+        let mut out = Vec::new();
+        loop {
+            let (mut flags, mut ts) = (0u32, 0i64);
+            let mut sample = None;
+            reader
+                .ReadSample(
+                    FIRST_AUDIO,
+                    0,
+                    None,
+                    Some(&mut flags),
+                    Some(&mut ts),
+                    Some(&mut sample),
+                )
+                .map_err(be)?;
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                break;
+            }
+            let Some(sample) = sample else { continue };
+            let buf = sample.ConvertToContiguousBuffer().map_err(be)?;
+            let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+            buf.Lock(&mut ptr, None, Some(&mut len)).map_err(be)?;
+            let bytes = std::slice::from_raw_parts(ptr, len as usize);
+            out.extend(
+                bytes
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|b| f32::from_le_bytes(*b)),
+            );
+            let _ = buf.Unlock();
+        }
+        let _ = MFShutdown();
+        Ok(Some((rate, channels, out)))
     }
 }
 

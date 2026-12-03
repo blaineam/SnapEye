@@ -228,3 +228,137 @@ fn the_screen_is_a_source_through_the_windows_capture_backend() {
     );
     assert!(f.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
 }
+
+fn goertzel(x: &[f32], channels: usize, rate: f32, hz: f32) -> f32 {
+    let w = 2.0 * std::f32::consts::PI * hz / rate;
+    let c = 2.0 * w.cos();
+    let (mut s1, mut s2) = (0.0f32, 0.0f32);
+    for f in x.chunks(channels) {
+        let s = f[0] + c * s1 - s2;
+        s2 = s1;
+        s1 = s;
+    }
+    let n = (x.len() / channels) as f32;
+    (s1 * s1 + s2 * s2 - c * s1 * s2).sqrt() / n
+}
+
+#[test]
+fn a_recording_with_a_tone_has_an_aac_track_of_the_right_length_pitch_and_sync() {
+    use studio_core::audio_track::AudioBlock;
+    use studio_video::record::AudioFormat;
+    let Some(gpu) = gpu_for_tests() else { return };
+    let fmt = AudioFormat {
+        rate: 48_000,
+        channels: 2,
+    };
+    // A runner without the AAC encoder cannot make the file: say so and let the compile stand.
+    {
+        let probe = tempfile::tempdir().unwrap();
+        let mut sinks = Mp4Sinks { hardware: false };
+        if let Err(e) = sinks.create_av(&probe.path().join("p.mp4"), 64, 64, Fps::F25, Some(fmt)) {
+            eprintln!("SKIPPED: no AAC encoder on this machine ({e})");
+            return;
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut eng = Engine::new(
+        Studio::new(project()),
+        studio_video::program::Program::new(gpu, W, H),
+    );
+    eng.add_source(
+        "cam1",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [255, 0, 0, 255],
+        )),
+    );
+    eng.add_source(
+        "cam2",
+        Box::new(studio_video::sources::ColorSource::new(
+            W,
+            H,
+            [0, 0, 255, 255],
+        )),
+    );
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording_with_audio(
+        0,
+        dir.path(),
+        Box::new(Mp4Sinks { hardware: false }),
+        Some(fmt),
+    )
+    .unwrap();
+    let mut audio = eng.audio_sinks().expect("recording");
+    let rate = 48_000u32;
+    let mut phase = 0usize;
+    for i in 0..100u64 {
+        let at = 1_000_000 + i * 10_000;
+        if at >= 2_000_000 {
+            break;
+        }
+        let mut samples = Vec::with_capacity(960);
+        for _ in 0..480 {
+            let v = 0.5 * (2.0 * std::f32::consts::PI * 440.0 * phase as f32 / rate as f32).sin();
+            samples.extend([v, v]);
+            phase += 1;
+        }
+        audio
+            .program
+            .write(&AudioBlock {
+                at_us: at,
+                rate,
+                channels: 2,
+                samples,
+            })
+            .unwrap();
+    }
+    for n in 0..50u64 {
+        let now = Fps::F25.time_of(n);
+        if now == secs(1) {
+            eng.studio
+                .switch(
+                    now,
+                    "pastor",
+                    Some(studio_core::transition::Transition::Cut),
+                    Origin::Manual,
+                )
+                .unwrap();
+        }
+        eng.tick(now).unwrap();
+    }
+    let m = eng.stop_recording(secs(2)).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+
+    let prog = dir.path().join("program.mp4");
+    let (r, ch, pcm) = snapeye_platform::studio_win::read_audio_f32(&prog)
+        .unwrap()
+        .expect("the program file has an audio track");
+    assert_eq!((r, ch), (48_000, 2));
+    let secs_of_audio = pcm.len() as f32 / 2.0 / rate as f32;
+    assert!(
+        (secs_of_audio - 2.0).abs() < 0.2,
+        "about 2 s of audio: {secs_of_audio}"
+    );
+    let half = (pcm.len() / 2) & !1;
+    let on = goertzel(&pcm[half + 4000..], 2, rate as f32, 440.0);
+    let off = goertzel(&pcm[half + 4000..], 2, rate as f32, 1000.0);
+    assert!(on > 0.1 && on > 20.0 * off, "440 Hz {on} vs 1000 Hz {off}");
+    let onset = pcm
+        .chunks(2)
+        .position(|f| f[0].abs() > 0.1)
+        .expect("a tone") as f32
+        / rate as f32;
+    let mut iso = Mp4Iso::open(&prog).unwrap();
+    let flip = (0..50u64)
+        .find(|n| {
+            iso.frame_at(Fps::F25.time_of(*n))
+                .is_some_and(|f| f.pixel(W / 2, H / 2)[2] > 128)
+        })
+        .map(|n| Fps::F25.time_of(n) as f32 / 1e6)
+        .expect("the picture turns blue");
+    assert!(
+        (onset - flip).abs() < 0.04,
+        "tone at {onset} s, picture at {flip} s"
+    );
+}

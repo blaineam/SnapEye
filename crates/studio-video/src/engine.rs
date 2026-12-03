@@ -312,11 +312,25 @@ impl Engine {
         dir: &Path,
         factory: Box<dyn SinkFactory>,
     ) -> Result<(), EngineError> {
+        self.start_recording_with_audio(now, dir, factory, None)
+    }
+
+    /// As [`Engine::start_recording`], declaring the audio the files will carry (so writers that
+    /// need an audio stream up front, such as Media Foundation's, make one). Get the sinks to
+    /// write into from [`Engine::audio_sinks`].
+    pub fn start_recording_with_audio(
+        &mut self,
+        now: Micros,
+        dir: &Path,
+        factory: Box<dyn SinkFactory>,
+        audio: Option<crate::record::AudioFormat>,
+    ) -> Result<(), EngineError> {
         self.studio
             .start_recording(now)
             .map_err(|e| EngineError::Studio(e.to_string()))?;
         let c = &self.studio.project().canvas;
         let mut iso = IsoRecorder::start(dir, now, self.fps, (c.width, c.height), factory, true)?;
+        iso.set_audio_format(audio);
         // Every file starts with the picture its source is showing at this moment.
         for (id, f) in &self.last {
             iso.source_frame(id, f)?;

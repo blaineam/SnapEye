@@ -45,7 +45,29 @@ pub trait FrameSink: Send {
     fn finish(self: Box<Self>) -> Result<u64, RecordError>;
 }
 
+/// The audio a recording will carry: files are made with an audio stream of this rate and channel
+/// count (writers that must declare streams up front, such as Media Foundation's, need it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AudioFormat {
+    pub rate: u32,
+    pub channels: u8,
+}
+
 pub trait SinkFactory: Send {
+    /// As [`SinkFactory::create`], for a file that will also carry audio. Writers that can add
+    /// audio later (GStreamer, the app's callbacks) keep the default.
+    fn create_av(
+        &mut self,
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: Fps,
+        audio: Option<AudioFormat>,
+    ) -> Result<Box<dyn FrameSink>, RecordError> {
+        let _ = audio;
+        self.create(path, width, height, fps)
+    }
+
     fn create(
         &mut self,
         path: &Path,
@@ -342,6 +364,8 @@ struct AudioLane {
     /// Sample frames written so far (the stream position).
     written: u64,
     ended: bool,
+    /// Blocks thrown away because the file's writer cannot carry audio.
+    dropped: u64,
 }
 
 impl AudioLane {
@@ -354,6 +378,7 @@ impl AudioLane {
                 channels: 0,
                 written: 0,
                 ended: false,
+                dropped: 0,
             },
             Box::new(ChannelAudioSink { tx, frames: 0 }),
         )
@@ -365,7 +390,8 @@ impl AudioLane {
             match self.rx.try_recv() {
                 Ok(AudioMsg::Block(b)) => {
                     if !sink.carries_audio() {
-                        continue; // a file that cannot hold audio drops it
+                        self.dropped += 1; // reported when the recording ends
+                        continue;
                     }
                     if b.channels == 0 || b.rate == 0 {
                         continue;
@@ -414,6 +440,7 @@ pub struct IsoRecorder {
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
     titles: TitleTrack,
+    audio_format: Option<AudioFormat>,
     program_audio: Option<AudioLane>,
     source_audio: BTreeMap<String, AudioLane>,
 }
@@ -454,6 +481,7 @@ impl IsoRecorder {
             program: None,
             frames_written: BTreeMap::new(),
             titles: TitleTrack::default(),
+            audio_format: None,
             program_audio: None,
             source_audio: BTreeMap::new(),
         })
@@ -490,6 +518,11 @@ impl IsoRecorder {
         Ok(())
     }
 
+    /// Make every file from now on with an audio stream of this format. Call right after `start`.
+    pub fn set_audio_format(&mut self, f: Option<AudioFormat>) {
+        self.audio_format = f;
+    }
+
     pub fn started_at(&self) -> Micros {
         self.started_at
     }
@@ -505,9 +538,13 @@ impl IsoRecorder {
             Some(i) => i,
             None => {
                 let file = file_name(source);
-                let sink =
-                    self.factory
-                        .create(&self.dir.join(&file), f.width, f.height, self.fps)?;
+                let sink = self.factory.create_av(
+                    &self.dir.join(&file),
+                    f.width,
+                    f.height,
+                    self.fps,
+                    self.audio_format,
+                )?;
                 self.tracks.push(Track {
                     source: source.into(),
                     file,
@@ -529,9 +566,13 @@ impl IsoRecorder {
         let rel = self.rel(f.pts);
         if self.want_program && self.program.is_none() {
             let name = "program.mp4".to_string();
-            let sink = self
-                .factory
-                .create(&self.dir.join(&name), f.width, f.height, self.fps)?;
+            let sink = self.factory.create_av(
+                &self.dir.join(&name),
+                f.width,
+                f.height,
+                self.fps,
+                self.audio_format,
+            )?;
             self.canvas = (f.width, f.height);
             self.program = Some((name, sink));
         }
@@ -565,6 +606,19 @@ impl IsoRecorder {
         // Audio that arrived since the last tick goes into the files before they are closed.
         if let Err(e) = self.drain_audio() {
             problems.push(format!("audio: {e}"));
+        }
+        // Audio the writers could not take is said out loud, never silently missing.
+        if self.program_audio.as_ref().is_some_and(|l| l.dropped > 0) {
+            problems.push(
+                "program: its writer has no audio stream, so the audio was not recorded".into(),
+            );
+        }
+        for (id, l) in &self.source_audio {
+            if l.dropped > 0 {
+                problems.push(format!(
+                    "{id}: its writer has no audio stream, so the audio was not recorded"
+                ));
+            }
         }
         let mut sources = Vec::new();
         // One file that cannot be finished (an encoder that failed, a camera that never sent a

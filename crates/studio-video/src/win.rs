@@ -86,6 +86,14 @@ struct Mp4Sink {
 }
 
 impl FrameSink for Mp4Sink {
+    fn write_audio(&mut self, b: &studio_core::audio_track::AudioBlock) -> Result<(), RecordError> {
+        self.writer
+            .write_audio_f32(&b.samples)
+            .map_err(|e| RecordError::Sink(e.to_string()))
+    }
+    fn carries_audio(&self) -> bool {
+        self.writer.has_audio()
+    }
     fn write(&mut self, f: &Frame) -> Result<(), RecordError> {
         self.writer
             .write_bgra(&f.to_bgra(), self.width, (f.pts * 10) as i64)
@@ -99,6 +107,26 @@ impl FrameSink for Mp4Sink {
 }
 
 impl SinkFactory for Mp4Sinks {
+    fn create_av(
+        &mut self,
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: Fps,
+        audio: Option<crate::record::AudioFormat>,
+    ) -> Result<Box<dyn FrameSink>, RecordError> {
+        let writer = w::Mp4Writer::create_with_audio(
+            path,
+            width,
+            height,
+            fps.nominal(),
+            self.hardware,
+            audio.map(|a| (a.rate, a.channels)),
+        )
+        .map_err(|e| RecordError::Sink(e.to_string()))?;
+        Ok(Box::new(Mp4Sink { writer, width }))
+    }
+
     fn create(
         &mut self,
         path: &Path,

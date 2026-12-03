@@ -532,3 +532,63 @@ fn audio_blocks_land_in_the_program_and_source_files_after_silence_up_to_their_s
         "no audio, no track"
     );
 }
+
+/// A writer that cannot carry audio, like Media Foundation's when no audio stream was declared.
+struct NoAudioFactory(MemoryFactory);
+struct NoAudioSink(Box<dyn studio_video::record::FrameSink>);
+impl studio_video::record::FrameSink for NoAudioSink {
+    fn write(&mut self, f: &Frame) -> Result<(), studio_video::record::RecordError> {
+        self.0.write(f)
+    }
+    fn finish(self: Box<Self>) -> Result<u64, studio_video::record::RecordError> {
+        self.0.finish()
+    }
+}
+impl studio_video::record::SinkFactory for NoAudioFactory {
+    fn create(
+        &mut self,
+        p: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: Fps,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        Ok(Box::new(NoAudioSink(self.0.create(p, w, h, fps)?)))
+    }
+}
+
+#[test]
+fn audio_that_a_writer_cannot_take_is_reported_not_silently_lost() {
+    use studio_core::audio_track::AudioBlock;
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(
+        0,
+        dir.path(),
+        Box::new(NoAudioFactory(MemoryFactory(MemoryStore::default()))),
+    )
+    .unwrap();
+    let mut audio = eng.audio_sinks().unwrap();
+    audio
+        .program
+        .write(&AudioBlock {
+            at_us: 0,
+            rate: 48_000,
+            channels: 2,
+            samples: vec![0.1; 960],
+        })
+        .unwrap();
+    for n in 0..5 {
+        eng.tick(Fps::F25.time_of(n)).unwrap();
+    }
+    let m = eng.stop_recording(secs(1)).unwrap();
+    assert!(
+        m.problems
+            .iter()
+            .any(|p| p.contains("program") && p.contains("audio")),
+        "{:?}",
+        m.problems
+    );
+}
