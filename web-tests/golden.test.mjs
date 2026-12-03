@@ -20,3 +20,11 @@ test("codes made by the Android encoder decode in the browser client", { skip: !
   assert.ok(made.cases.length >= 3, "the Android test wrote its codes");
   for (const c of made.cases) assert.deepEqual(await decodeCode(c.code), c.description, c.name);
 });
+
+// The Swift (iOS and macOS) test writes the codes its encoder makes; CI points this at that file.
+const swift = process.env.SNAPEYE_SWIFT_CODES;
+test("codes made by the Swift encoder decode in the browser client", { skip: !swift && "SNAPEYE_SWIFT_CODES not set" }, async () => {
+  const made = JSON.parse(readFileSync(swift, "utf8"));
+  assert.ok(made.cases.length >= 3, "the Swift test wrote its codes");
+  for (const c of made.cases) assert.deepEqual(await decodeCode(c.code), c.description, c.name);
+});

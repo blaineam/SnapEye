@@ -1,0 +1,49 @@
+# SnapEyeKit (shared Swift package) and the iOS/iPadOS app: unit tests, simulator UI tests, and the
+# phone-camera code interop check against the browser client. Nothing here publishes anything.
+name: Apple
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apple/**'
+      - 'web-tests/fixtures/**'
+      - 'web-tests/golden.test.mjs'
+      - 'docs/app/phone.js'
+      - '.github/workflows/apple.yml'
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'web-tests/fixtures/**'
+      - 'web-tests/golden.test.mjs'
+      - 'docs/app/phone.js'
+      - '.github/workflows/apple.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    name: SnapEyeKit tests and browser interop
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.0.0
+        with:
+          node-version: '22'
+      - name: Swift package tests (codec, golden codes from the browser, remote client, camera session)
+        working-directory: apple/SnapEyeKit
+        env:
+          SNAPEYE_SWIFT_CODES_OUT: ${{ runner.temp }}/swift-codes.json
+        run: swift test
+      - name: The browser client decodes codes made by Swift
+        env:
+          SNAPEYE_SWIFT_CODES: ${{ runner.temp }}/swift-codes.json
+        run: node --test web-tests/golden.test.mjs
