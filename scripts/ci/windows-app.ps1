@@ -156,7 +156,10 @@ Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | R
 Start-Sleep -Seconds 10   # the trim check below keeps 1 s to 3 s, so the clip must be well over 3 s even when capture starts late
 & $synth key ctrl+shift+6
 $vid = $null
-for ($i = 0; $i -lt 80 -and -not $vid; $i++) { Start-Sleep -Milliseconds 250; $vid = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+# The recorder finalises after the stop press (a software encoder can be behind); wait up to 90 s for the file,
+# then until its size stops changing, so the checks never read a clip that is still being written.
+for ($i = 0; $i -lt 360 -and -not $vid; $i++) { Start-Sleep -Milliseconds 250; $vid = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+if ($vid) { $last = -1; for ($i = 0; $i -lt 120; $i++) { $now = (Get-Item $vid.FullName).Length; if ($now -eq $last) { break }; $last = $now; Start-Sleep -Seconds 1 } }
 Check ($null -ne $vid) 'Ctrl+Shift+6 starts and stops a recording' 'recording from the shortcut produced no video'
 if ($vid) {
     Start-Sleep -Seconds 2
