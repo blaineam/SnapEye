@@ -25,7 +25,7 @@ Layer state carries `chroma` (`on`, `keyer`: builtin | neural | external, `color
 `lightWrap` 0-1, `wrapRadius` 1-6) and `keyers` says which are available. Presses: `chroma_on`,
 `chroma_set` (a patch), `chroma_preset` (green|blue), `chroma_pick` (x, y as fractions of the layer's
 picture; the engine answers with `pick_key_color`), `chroma_keyer`, `chroma_external` (program path).
-All take `{scene, index, ...}`. Mattes are fractions of the layer's picture.
+All take `{scene, index, ...}`. Over the wire format (`protocol.js`) the surface adds `{"kind":"layer","scene","index","chroma":{...}}` items and one `{"kind":"keyers","keyers":{...}}` item to the StateView, and the presses go through unchanged as `press(id, arg)` (`chroma_external` sends `{program}`). `engine.chroma_press` / `chroma_state` / `keyers_state` in `studio-video` are what the app's surface must expose that way; the app does not host the GPU engine yet. Mattes are fractions of the layer's picture.
 
 ## Principles in the UI
 

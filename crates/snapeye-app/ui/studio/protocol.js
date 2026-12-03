@@ -10,6 +10,11 @@ export function toSnapshot(sv, ctx = {}) {
   const items = sv.items || [], controls = sv.controls || [], opts = Object.fromEntries((sv.options || []).map((o) => [o.id, o]));
   const pv = sv.preview || {};
   const scenes = items.filter((i) => i.kind === "scene").map((i) => ({ id: i.id, name: i.name, layers: [{ source: i.id, rect: FULL, opacity: 1, visible: true, luma: null }] }));
+  // Chroma key: the engine adds {kind:"layer", scene, index, chroma} items and one {kind:"keyers", ...}.
+  for (const it of items) if (it.kind === "layer" && it.chroma) { const L = scenes.find((s) => s.id === it.scene)?.layers[it.index ?? 0]; if (L) L.chroma = it.chroma; }
+  const kk = items.find((i) => i.kind === "keyers");
+  const keyers = { builtin: { available: true }, neural: { available: false, why: "Not available in this engine yet" }, external: { available: false, command: "" }, ...(kk ? kk.keyers ?? kk : {}) };
+  delete keyers.kind;
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
@@ -19,6 +24,7 @@ export function toSnapshot(sv, ctx = {}) {
   const now = ctx.now ?? 0;
   return {
     clock: now,
+    keyers,
     sources: scenes.map((s) => ({ id: s.id, name: s.name, kind: "scene" })),
     scenes, program: pv.program ?? scenes[0]?.id ?? "", preview: pv.preview ?? "",
     transition: { kind: opts.transition?.value ?? "cut", ms: opts.duration_ms?.value ?? 0, active: null },
@@ -60,6 +66,8 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "chroma_on": case "chroma_set": case "chroma_preset": case "chroma_pick": case "chroma_keyer": return press(id, arg);
+    case "chroma_external": return press(id, { program: arg });
     default: throw new Error(NOT_YET);
   }
 }

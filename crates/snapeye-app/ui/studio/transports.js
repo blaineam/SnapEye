@@ -58,6 +58,7 @@ export function fakeEngine(params) {
 
 export function pickEngine(params) {
   if (params.get("engine") === "fake") return fakeEngine(params);
+  if (params.get("engine") === "http") return httpEngine("");   // the full page, talking to a Studio endpoint (tests, a second computer)
   if (window.__TAURI__?.core) return tauriEngine();
   if (params.get("remote")) return httpEngine(params.get("t") || sessionStorage.getItem("snapeye-token") || "");
   return fakeEngine(params);   // opened as a plain file or from the docs site: a demo with the pretend engine
