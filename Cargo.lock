@@ -5777,13 +5777,17 @@ dependencies = [
 name = "studio-pilot"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "studio-audio-rt",
  "studio-core",
  "studio-follow",
  "studio-slides",
  "studio-speech",
+ "tiny_http",
+ "zip",
 ]
 
 [[package]]

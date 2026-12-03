@@ -77,6 +77,10 @@ jobs:
       - run: cargo test --locked -p studio-follow --test audio_e2e -- --nocapture --test-threads=1
       # The live loop on recorded audio: the same recogniser inside the Studio host, slides must advance.
       - run: cargo test --locked -p studio-pilot --test live_loop -- --nocapture --test-threads=1
+      # The installer's real URLs and pinned checksums: download the Linux engine and model, load them.
+      - run: cargo test --locked -p studio-pilot --test install official_install -- --nocapture
+        env:
+          STUDIO_NET_INSTALL: '1'
       - name: Keep the accuracy report
         if: always()
         run: |
@@ -88,6 +92,44 @@ jobs:
           name: follow-e2e-report
           path: report
           retention-days: 14
+
+  follow-linux-mic:
+    # The Linux microphone path end to end: PipeWire with a virtual microphone, clips played into it,
+    # parec reading it, the real recogniser, the slides advancing.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Fetch Vosk and the model
+        run: |
+          w="$RUNNER_TEMP/vosk"; mkdir -p "$w"
+          get() { curl -fsSL "$1" -o "$w/$3"; echo "$2  $w/$3" | sha256sum -c -; unzip -q "$w/$3" -d "$w"; }
+          get https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-linux-x86_64-0.3.45.zip bbdc8ed85c43979f6443142889770ea95cbfbc56cffb5c5dcd73afa875c5fbb2 vosk.zip
+          get https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip "$MODEL_SHA" model.zip
+          {
+            echo "STUDIO_VOSK_LIB=$w/vosk-linux-x86_64-0.3.45/libvosk.so"
+            echo "STUDIO_VOSK_MODEL=$w/vosk-model-small-en-us-0.15"
+            echo "STUDIO_FOLLOW_CLIPS=$w/follow-clips"
+            echo "STUDIO_REQUIRE_SPEECH=1"
+          } >> "$GITHUB_ENV"
+      - name: Install the sound server and espeak-ng, make the audio
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends espeak-ng pipewire pipewire-pulse wireplumber pulseaudio-utils
+          ./scripts/ci/follow-clips.sh crates/studio-follow/tests/data "$STUDIO_FOLLOW_CLIPS"
+      - name: Build the test
+        run: cargo test --locked -p studio-pilot --test live_loop --no-run
+      - name: Run it against a virtual microphone
+        env:
+          STUDIO_LINUX_MIC: '1'
+        run: |
+          source scripts/ci/linux-sound.sh
+          cargo test --locked -p studio-pilot --test live_loop the_linux_microphone -- --nocapture --test-threads=1
 
   follow-onnx:
     # The real sentence-embedding model: all-MiniLM-L6-v2 (Apache-2.0) through ONNX Runtime (MIT),

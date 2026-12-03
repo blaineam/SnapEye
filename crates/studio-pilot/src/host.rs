@@ -14,6 +14,7 @@ use studio_slides::show::{Action, Event, Show};
 use studio_speech::audio::to_16k_i16;
 use studio_speech::vosk::{CaptionRecogniser, Heard, Model, Vosk};
 
+use crate::installer::{self, Installer, Phase, Plan};
 use crate::{text_slide_notes, Mode, ShowPilot};
 
 /// Turns audio into timed words. One per armed session.
@@ -107,6 +108,10 @@ pub struct PilotHost {
     pilot: Option<ShowPilot>,
     mode: Mode,
     factory: Option<Factory>,
+    /// Where an installed engine is (library, model), loaded on first arm.
+    engine: Option<(std::path::PathBuf, std::path::PathBuf)>,
+    install: Option<(Plan, std::path::PathBuf)>,
+    pub installer: Installer,
     listener: Option<Box<dyn Listener>>,
     /// Show time of the next audio sample.
     audio_at: Micros,
@@ -122,6 +127,9 @@ impl Default for PilotHost {
             pilot: None,
             mode: Mode::Songs,
             factory: None,
+            engine: None,
+            install: None,
+            installer: Installer::default(),
             listener: None,
             audio_at: 0,
             now: 0,
@@ -138,7 +146,34 @@ impl PilotHost {
     }
 
     pub fn has_model(&self) -> bool {
-        self.factory.is_some()
+        self.factory.is_some() || self.engine.is_some()
+    }
+
+    /// Where the speech engine is installed and what to download when it is not. An engine already
+    /// on disk is used at once.
+    pub fn set_install(&mut self, plan: Plan, dir: std::path::PathBuf) {
+        if let Some(e) = installer::installed(&dir, &plan) {
+            self.engine = Some(e);
+            self.installer.mark_ready();
+        }
+        self.install = Some((plan, dir));
+    }
+
+    pub fn can_install(&self) -> bool {
+        self.install.is_some()
+    }
+
+    /// Start downloading the speech engine (refused when there is nowhere to put it).
+    pub fn start_install(&mut self) -> Result<(), String> {
+        let (plan, dir) = self
+            .install
+            .clone()
+            .ok_or("Installing the speech engine is not available on this platform")?;
+        if self.engine.is_some() {
+            return Err("The speech engine is already installed".into());
+        }
+        self.installer.start(plan, dir);
+        Ok(())
     }
 
     pub fn load(&mut self, spec: &LoadSpec) -> Result<(), String> {
@@ -205,10 +240,17 @@ impl PilotHost {
         let Some(p) = self.pilot.as_mut() else {
             return Err("Load the slides to follow first".into());
         };
+        if self.factory.is_none() {
+            if let Some((lib, model)) = self.engine.clone() {
+                self.factory = Some(vosk_factory(&lib, &model)?);
+            }
+        }
         let Some(f) = &self.factory else {
-            return Err(
-                "Install a speech model first: autopilot needs one to hear the room".into(),
-            );
+            return Err(if self.install.is_some() {
+                "Install the speech model first (Install speech engine): autopilot needs one to hear the room".into()
+            } else {
+                "Install a speech model first: autopilot needs one to hear the room".into()
+            });
         };
         let l = f()?;
         self.error.clear();
@@ -259,6 +301,11 @@ impl PilotHost {
     /// Wall time passes (the engine's tick).
     pub fn tick(&mut self, now: Micros) {
         self.now = self.now.max(now);
+        if self.engine.is_none() && self.installer.status().phase == Phase::Ready {
+            if let Some((plan, dir)) = &self.install {
+                self.engine = installer::installed(dir, plan);
+            }
+        }
         if let Some(p) = &mut self.pilot {
             p.sync(self.now);
         }
@@ -297,4 +344,116 @@ pub fn start_mic(
         }
     })
     .map_err(|e| e.to_string())
+}
+
+/// A microphone read from a recorder program's raw output (16 kHz mono signed 16-bit), for
+/// platforms and setups where a program does the capturing (PulseAudio's `parec`, PipeWire's
+/// `pw-record`, ALSA's `arecord`). Dropping it stops the recorder.
+pub struct CommandMic {
+    child: std::process::Child,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for CommandMic {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+pub fn start_command_mic(
+    host: Arc<std::sync::Mutex<PilotHost>>,
+    program: &str,
+    args: &[&str],
+) -> Result<CommandMic, String> {
+    use std::io::Read;
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    let mut out = child.stdout.take().ok_or("no recorder output")?;
+    let thread = std::thread::Builder::new()
+        .name("autopilot-mic".into())
+        .spawn(move || {
+            let mut buf = vec![0u8; 3200]; // 100 ms
+            let mut carry: Option<u8> = None;
+            loop {
+                let n = match out.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let mut bytes: Vec<u8> = carry.take().into_iter().collect();
+                bytes.extend_from_slice(&buf[..n]);
+                if bytes.len() % 2 == 1 {
+                    carry = bytes.pop();
+                }
+                let mono: Vec<f32> = bytes
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
+                    .collect();
+                if let Ok(mut h) = host.lock() {
+                    h.feed(&mono, 16_000);
+                }
+            }
+            // The recorder ended while we were still listening: say so instead of going deaf.
+            if let Ok(mut h) = host.lock() {
+                if h.listening() {
+                    h.disarm();
+                    h.error = "The microphone stopped (is a sound server running?)".into();
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(CommandMic {
+        child,
+        thread: Some(thread),
+    })
+}
+
+/// The system microphone on Linux: `SNAPEYE_RECORDER` (a command line) if set, else the first of
+/// parec, pw-record and arecord that starts.
+pub fn start_system_mic(host: Arc<std::sync::Mutex<PilotHost>>) -> Result<CommandMic, String> {
+    if let Ok(cmd) = std::env::var("SNAPEYE_RECORDER") {
+        let parts: Vec<&str> = cmd.split_whitespace().collect();
+        let (prog, args) = parts.split_first().ok_or("SNAPEYE_RECORDER is empty")?;
+        return start_command_mic(host, prog, args);
+    }
+    let candidates: [(&str, &[&str]); 3] = [
+        (
+            "parec",
+            &[
+                "--raw",
+                "--format=s16le",
+                "--rate=16000",
+                "--channels=1",
+                "--latency-msec=50",
+            ],
+        ),
+        (
+            "pw-record",
+            &["--rate", "16000", "--channels", "1", "--format", "s16", "-"],
+        ),
+        (
+            "arecord",
+            &["-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"],
+        ),
+    ];
+    let mut last = String::from("no recorder found");
+    for (p, a) in candidates {
+        match start_command_mic(host.clone(), p, a) {
+            Ok(m) => return Ok(m),
+            Err(e) => last = e,
+        }
+    }
+    Err(format!(
+        "No way to record the microphone (tried parec, pw-record, arecord): {last}"
+    ))
 }

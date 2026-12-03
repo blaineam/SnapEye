@@ -40,7 +40,7 @@ base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
-# Microphone capture for the autopilot (WASAPI; Linux needs ALSA headers, so it is added there later).
+# Microphone capture for the autopilot (WASAPI); Linux uses a recorder program and needs no sound library.
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 windows = { version = "0.101", features = [
     "Win32_Foundation",

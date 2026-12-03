@@ -119,9 +119,8 @@ fn arm_at_start(host: &std::sync::Arc<std::sync::Mutex<PilotHost>>, spec: Value)
     assert_eq!(r["ok"], true, "{r}");
 }
 
-#[test]
-fn recorded_singing_advances_the_slides_through_the_real_recogniser() {
-    let Some(env) = env() else { return };
+/// The song deck as slide JSON and the clips to sing: verse 1 from its second line, chorus, verse 2.
+fn song_case(env: &Env) -> (Value, Vec<Vec<f32>>) {
     let text = std::fs::read_to_string(env.data.join("song.txt")).unwrap();
     let mut secs: Vec<(String, Vec<String>)> = vec![];
     for l in text.lines().filter(|l| !l.is_empty()) {
@@ -147,7 +146,7 @@ fn recorded_singing_advances_the_slides_through_the_real_recogniser() {
             json!({"id": format!("{n}{i}"), "group": label(n), "lines": lines})
         })
         .collect();
-    let sung = clips(&env, "sung-");
+    let sung = clips(env, "sung-");
     let of = |n: &str| -> Vec<&Vec<f32>> {
         sung.iter()
             .filter(|(f, _)| f.trim_end_matches(".wav").ends_with(&format!("-{n}")))
@@ -158,9 +157,20 @@ fn recorded_singing_advances_the_slides_through_the_real_recogniser() {
     let mut audio: Vec<&Vec<f32>> = of("v1").into_iter().skip(1).collect();
     audio.extend(of("c"));
     audio.extend(of("v2"));
+    (
+        json!({"mode": "songs", "slides": slides, "lead_ms": 0}),
+        audio.into_iter().cloned().collect(),
+    )
+}
+
+#[test]
+fn recorded_singing_advances_the_slides_through_the_real_recogniser() {
+    let Some(env) = env() else { return };
+    let (spec, audio) = song_case(&env);
+    let refs: Vec<&Vec<f32>> = audio.iter().collect();
     let h = host(&env);
-    arm_at_start(&h, json!({"mode": "songs", "slides": slides, "lead_ms": 0}));
-    let seen = run(&h, &stream(&audio, 1.5));
+    arm_at_start(&h, spec);
+    let seen = run(&h, &stream(&refs, 1.5));
     eprintln!("slides on air over time: {seen:?}");
     assert!(
         seen.windows(2).all(|w| w[1] > w[0]),
@@ -171,6 +181,45 @@ fn recorded_singing_advances_the_slides_through_the_real_recogniser() {
         "got through the chorus to verse 2: {seen:?}"
     );
     assert!(h.lock().unwrap().heard_words > 40);
+}
+
+/// The same singing, but arriving the way the Linux microphone does: a recorder program's raw
+/// 16 kHz output read by `start_command_mic` (here `cat` of a file), into the host.
+#[cfg(unix)]
+#[test]
+fn a_recorder_program_feeds_the_loop_like_the_linux_microphone() {
+    let Some(env) = env() else { return };
+    let (spec, audio) = song_case(&env);
+    let refs: Vec<&Vec<f32>> = audio.iter().collect();
+    let pcm: Vec<u8> = stream(&refs, 1.5)
+        .concat()
+        .iter()
+        .flat_map(|&x| ((x * 32767.0) as i16).to_le_bytes())
+        .collect();
+    let file = std::env::temp_dir().join(format!("studio-pilot-mic-{}.raw", std::process::id()));
+    std::fs::write(&file, pcm).unwrap();
+    let h = host(&env);
+    arm_at_start(&h, spec);
+    let mic = studio_pilot::host::start_command_mic(h.clone(), "cat", &[file.to_str().unwrap()])
+        .expect("the recorder starts");
+    let t = std::time::Instant::now();
+    while h.lock().unwrap().listening() {
+        assert!(t.elapsed().as_secs() < 120, "the recorder never ended");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    drop(mic);
+    let g = h.lock().unwrap();
+    assert!(
+        g.error.contains("microphone stopped"),
+        "running out of audio is reported, not silent: {}",
+        g.error
+    );
+    let shown = g.pilot().unwrap().show.index();
+    assert!(
+        shown >= Some(2),
+        "slides advanced from the recorder's audio: {shown:?}"
+    );
+    assert!(g.heard_words > 40);
 }
 
 #[test]
@@ -202,5 +251,69 @@ fn a_recorded_sermon_advances_the_slides_by_key_points_and_a_reference() {
     assert!(
         seen.last().is_some_and(|&l| l >= 3),
         "followed the sermon at least to the fourth point: {seen:?}"
+    );
+}
+
+/// The real Linux path: PipeWire's PulseAudio interface with a virtual microphone, the sung clips
+/// played into it, `start_system_mic` (parec) reading the default source. Needs a sound server
+/// (see `scripts/ci/linux-sound.sh`); runs only with `STUDIO_LINUX_MIC=1`.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_linux_microphone_hears_a_virtual_microphone_and_the_slides_advance() {
+    if std::env::var_os("STUDIO_LINUX_MIC").is_none() {
+        eprintln!("skipped: STUDIO_LINUX_MIC not set");
+        return;
+    }
+    let env = env().expect("speech environment");
+    let (spec, audio) = song_case(&env);
+    let refs: Vec<&Vec<f32>> = audio.iter().collect();
+    let samples: Vec<i16> = stream(&refs, 1.5)
+        .concat()
+        .iter()
+        .map(|&x| (x * 32767.0) as i16)
+        .collect();
+    let mut wav = Vec::new();
+    let data_len = (samples.len() * 2) as u32;
+    wav.extend(b"RIFF");
+    wav.extend((36 + data_len).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend(1u16.to_le_bytes());
+    wav.extend(1u16.to_le_bytes());
+    wav.extend(16_000u32.to_le_bytes());
+    wav.extend(32_000u32.to_le_bytes());
+    wav.extend(2u16.to_le_bytes());
+    wav.extend(16u16.to_le_bytes());
+    wav.extend(b"data");
+    wav.extend(data_len.to_le_bytes());
+    wav.extend(samples.iter().flat_map(|s| s.to_le_bytes()));
+    let file = std::env::temp_dir().join(format!("studio-pilot-mic-{}.wav", std::process::id()));
+    std::fs::write(&file, wav).unwrap();
+
+    let h = host(&env);
+    arm_at_start(&h, spec);
+    let mic = studio_pilot::host::start_system_mic(h.clone()).expect("a recorder starts");
+    let mut player = std::process::Command::new("paplay")
+        .arg("--device=snapeye_mic")
+        .arg(&file)
+        .spawn()
+        .expect("paplay starts");
+    let t = std::time::Instant::now();
+    let mut reached = false;
+    while t.elapsed().as_secs() < 150 {
+        if h.lock().unwrap().pilot().unwrap().show.index() >= Some(2) {
+            reached = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    let _ = player.kill();
+    let _ = player.wait();
+    drop(mic);
+    let g = h.lock().unwrap();
+    assert!(
+        reached,
+        "slides never advanced; heard {} words; {}",
+        g.heard_words, g.error
     );
 }

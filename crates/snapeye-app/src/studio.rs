@@ -1004,6 +1004,36 @@ impl StudioState {
     }
 }
 
+/// The microphone while autopilot listens: WASAPI on Windows; on Linux a recorder program
+/// (parec, pw-record or arecord), so the app links no sound library.
+#[cfg(windows)]
+type Mic = studio_audio_rt::device::Capture;
+#[cfg(not(windows))]
+type Mic = studio_pilot::host::CommandMic;
+
+#[cfg(windows)]
+fn start_mic(host: &Arc<Mutex<studio_pilot::host::PilotHost>>) -> Result<Mic, String> {
+    studio_pilot::host::start_mic(host.clone())
+}
+#[cfg(not(windows))]
+fn start_mic(host: &Arc<Mutex<studio_pilot::host::PilotHost>>) -> Result<Mic, String> {
+    studio_pilot::host::start_system_mic(host.clone())
+}
+
+/// Where the speech engine is downloaded to: the app's own data folder.
+fn speech_dir() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)?;
+    #[cfg(not(windows))]
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))
+        })?;
+    Some(base.join("SnapEye").join("speech"))
+}
+
 const DIRECTOR_DELAY_US: Micros = 6_000_000;
 const FRAME: Duration = Duration::from_millis(33);
 const SIZE: (u32, u32) = (640, 360);
@@ -1085,20 +1115,29 @@ fn start() -> Running {
     let vcam_tick = vcam.clone();
     // The slides and the autopilot that follows singers and speakers (listens only while armed).
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
-    if let (Some(lib), Some(model)) = (
-        std::env::var_os("SNAPEYE_VOSK_LIB"),
-        std::env::var_os("SNAPEYE_VOSK_MODEL"),
-    ) {
-        match studio_pilot::host::vosk_factory(
-            std::path::Path::new(&lib),
-            std::path::Path::new(&model),
+    if let Ok(mut h) = follow.lock() {
+        match (
+            std::env::var_os("SNAPEYE_VOSK_LIB"),
+            std::env::var_os("SNAPEYE_VOSK_MODEL"),
         ) {
-            Ok(f) => {
-                if let Ok(mut h) = follow.lock() {
-                    h.set_factory(f);
+            // An engine the user already has: use it as it is.
+            (Some(lib), Some(model)) => {
+                match studio_pilot::host::vosk_factory(
+                    std::path::Path::new(&lib),
+                    std::path::Path::new(&model),
+                ) {
+                    Ok(f) => h.set_factory(f),
+                    Err(e) => crate::app::log_line(&format!("autopilot speech model: {e}")),
                 }
             }
-            Err(e) => crate::app::log_line(&format!("autopilot speech model: {e}")),
+            // Otherwise the engine downloads on first use into the app's own folder.
+            _ => {
+                if let (Some(plan), Some(dir)) =
+                    (studio_pilot::installer::official_plan(), speech_dir())
+                {
+                    h.set_install(plan, dir);
+                }
+            }
         }
     }
     let follow_tick = follow.clone();
@@ -1134,8 +1173,7 @@ fn start() -> Running {
             let mut applied: std::collections::HashMap<String, studio_color::Grade> =
                 std::collections::HashMap::new();
             // The microphone is open only while autopilot is armed.
-            #[cfg(windows)]
-            let mut mic: Option<studio_audio_rt::device::Capture> = None;
+            let mut mic: Option<Mic> = None;
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
                 let listening = match follow_tick.lock() {
@@ -1145,10 +1183,9 @@ fn start() -> Running {
                     }
                     Err(_) => false,
                 };
-                #[cfg(windows)]
                 if listening && mic.is_none() {
-                    match studio_pilot::host::start_mic(follow_tick.clone()) {
-                        Ok(c) => mic = Some(c),
+                    match start_mic(&follow_tick) {
+                        Ok(m) => mic = Some(m),
                         Err(e) => {
                             if let Ok(mut h) = follow_tick.lock() {
                                 h.disarm();
@@ -1158,15 +1195,6 @@ fn start() -> Running {
                     }
                 } else if !listening {
                     mic = None;
-                }
-                #[cfg(not(windows))]
-                if listening {
-                    if let Ok(mut h) = follow_tick.lock() {
-                        h.disarm();
-                        h.error =
-                            "Listening through the microphone is not built into this platform yet"
-                                .into();
-                    }
                 }
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
                 let mut preview: Option<(u32, u32, Vec<u8>)> = None;

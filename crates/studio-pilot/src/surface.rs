@@ -76,6 +76,7 @@ impl Surface for PilotSurface {
                     Ok(())
                 }
             }
+            "follow_install" => h.start_install().map_err(refuse),
             "follow_undo" => {
                 if h.undo() {
                     Ok(())
@@ -119,7 +120,7 @@ impl Surface for PilotSurface {
 
 fn item(h: &PilotHost) -> Value {
     let Some(p) = h.pilot() else {
-        return json!({"kind": "follow", "loaded": false, "hasModel": h.has_model(), "error": h.error});
+        return json!({"kind": "follow", "loaded": false, "hasModel": h.has_model(), "canInstall": h.can_install(), "install": h.installer.status(), "error": h.error});
     };
     let st = p.status();
     let snap = p.show.snapshot();
@@ -132,6 +133,8 @@ fn item(h: &PilotHost) -> Value {
         "kind": "follow",
         "loaded": true,
         "hasModel": h.has_model(),
+        "canInstall": h.can_install(),
+        "install": h.installer.status(),
         "mode": match h.mode() { crate::Mode::Songs => "songs", crate::Mode::Speech => "speech" },
         "state": state,
         "listening": h.listening(),

@@ -7,6 +7,7 @@
 //! references and key points from slide text and notes, verse text from a Bible file the user added.
 
 pub mod host;
+pub mod installer;
 pub mod surface;
 
 use studio_follow::controller::{Advance, Autopilot, AutopilotConfig, Status};
