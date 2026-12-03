@@ -84,9 +84,7 @@ impl Screenshot {
             std::fs::copy(&self.png, &fresh).unwrap();
             results.insert(
                 "uri".into(),
-                Value::from(format!("file://{fresh}"))
-                    .try_into()
-                    .unwrap(),
+                Value::from(format!("file://{fresh}")).try_into().unwrap(),
             );
             0
         };
