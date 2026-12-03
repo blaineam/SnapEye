@@ -13,6 +13,7 @@ pub mod delay;
 pub mod engine;
 pub mod frame;
 pub mod gpu;
+pub mod gstmedia;
 pub mod keyer;
 pub mod neural;
 pub mod outputs;
@@ -29,3 +30,36 @@ pub use gpu::{gpu_for_tests, Gpu, GpuError, Prefer};
 
 #[cfg(windows)]
 pub mod win;
+
+/// MP4 files for ISO and program recording with the platform's own encoder: Media Foundation on
+/// Windows, GStreamer (VideoToolbox, VA-API, NVENC, x264, OpenH264) elsewhere. `None` when the
+/// machine has no usable H.264 encoder, in which case recording is refused with a reason.
+pub fn default_sinks(hardware: bool) -> Option<Box<dyn record::SinkFactory>> {
+    #[cfg(windows)]
+    {
+        Some(Box::new(win::Mp4Sinks { hardware }))
+    }
+    #[cfg(not(windows))]
+    {
+        gstmedia::GstSinks::new(hardware).map(|s| Box::new(s) as Box<dyn record::SinkFactory>)
+    }
+}
+
+/// Opens one ISO or program MP4 of a recording as a re-render input.
+pub fn open_iso(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+    fps: studio_core::time::Fps,
+) -> Result<Box<dyn rerender::IsoReader>, sources::SourceError> {
+    #[cfg(windows)]
+    {
+        let _ = (width, height, fps);
+        win::Mp4Iso::open(path).map(|r| Box::new(r) as Box<dyn rerender::IsoReader>)
+    }
+    #[cfg(not(windows))]
+    {
+        gstmedia::GstIso::open(path, width, height, fps)
+            .map(|r| Box::new(r) as Box<dyn rerender::IsoReader>)
+    }
+}

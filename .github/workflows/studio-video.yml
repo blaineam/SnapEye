@@ -34,6 +34,16 @@ jobs:
       - name: Software Vulkan (lavapipe)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      # MP4 files on macOS and Linux go through the platform's GStreamer (run as its own process).
+      - name: GStreamer (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+      - name: GStreamer (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gstreamer
+      - name: GStreamer is required on macOS and Linux
+        if: runner.os != 'Windows'
+        run: echo "STUDIO_REQUIRE_GST=1" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
