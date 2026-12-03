@@ -18,7 +18,7 @@ final class CaptureTests: XCTestCase {
         try Data("x".utf8).write(to: part)
         XCTAssertTrue(inbox.pending().isEmpty)
         let done = try inbox.finish(part)
-        XCTAssertEqual(inbox.pending(), [done])
+        XCTAssertEqual(inbox.pending().map { $0.resolvingSymlinksInPath() }, [done.resolvingSymlinksInPath()])
         XCTAssertEqual(done.pathExtension, "mov")
     }
 
