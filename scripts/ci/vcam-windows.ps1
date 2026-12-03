@@ -14,6 +14,7 @@ foreach ($s in 'FrameServer', 'FrameServerMonitor', 'Audiosrv') {
 Write-Host ("mfsensorgroup.dll: " + (Test-Path "$env:windir\System32\mfsensorgroup.dll"))
 Write-Host ("cameras before: " + ((Get-PnpDevice -Class Camera -ErrorAction SilentlyContinue | ForEach-Object FriendlyName) -join ', '))
 
+try { Start-Service FrameServer -ErrorAction Stop; Write-Host 'FrameServer started' } catch { Write-Host "FrameServer did not start: $_" }
 cargo build --locked -p studio-vcam-mf
 cargo build --locked -p studio-vcam --bins
 cargo build --locked -p studio-vcam --examples

@@ -7,6 +7,7 @@ bin=$PWD/target/debug
 out=$(mktemp -d)
 sudo modprobe v4l2loopback devices=1 video_nr=12 card_label="SnapEye Camera" exclusive_caps=1
 grep -q "SnapEye Camera" /sys/class/video4linux/video12/name
+sudo chmod 666 /dev/video12
 
 capture() { # capture <frames> <file>
   ffmpeg -loglevel error -y -f v4l2 -i /dev/video12 -frames:v "$1" -pix_fmt bgra -f rawvideo "$2"

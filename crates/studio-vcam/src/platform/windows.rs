@@ -27,6 +27,11 @@ use crate::capability::WIN_MF_VCAM_MIN_BUILD;
 pub enum WinError {
     #[error("Windows reported: {0}")]
     Os(#[from] windows::core::Error),
+    #[error("{step} failed: {source}")]
+    Step {
+        step: &'static str,
+        source: windows::core::Error,
+    },
     #[error("the SnapEye virtual camera is already on (Quick mode and Studio share one camera)")]
     AlreadyOn,
     #[error("the virtual camera needs Windows 11 22H2 or newer (this is build {0})")]
@@ -225,7 +230,10 @@ impl VirtualCamera {
         // already initialised, which is fine.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            MFStartup(MF_VERSION, MFSTARTUP_FULL)?;
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(|source| WinError::Step {
+                step: "MFStartup",
+                source,
+            })?;
             let guid = SOURCE_CLSID;
             let cam = MFCreateVirtualCamera(
                 MFVirtualCameraType_SoftwareCameraSource,
@@ -234,8 +242,16 @@ impl VirtualCamera {
                 &HSTRING::from(name),
                 &HSTRING::from(guid),
                 None,
-            )?;
-            cam.Start(None::<&IMFAsyncCallback>)?;
+            )
+            .map_err(|source| WinError::Step {
+                step: "MFCreateVirtualCamera",
+                source,
+            })?;
+            cam.Start(None::<&IMFAsyncCallback>)
+                .map_err(|source| WinError::Step {
+                    step: "IMFVirtualCamera::Start",
+                    source,
+                })?;
             Ok(VirtualCamera { cam })
         }
     }

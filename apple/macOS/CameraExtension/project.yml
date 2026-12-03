@@ -20,6 +20,9 @@ targets:
       - path: Provider.swift
     info:
       path: Info.plist
+      properties:
+        CMIOExtension:
+          CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)com.wemiller.snapeye.camera
     preBuildScripts:
       - name: Build the Rust ring reader
         basedOnDependencyAnalysis: false

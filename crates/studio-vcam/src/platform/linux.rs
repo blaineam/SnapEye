@@ -171,7 +171,10 @@ impl PipewireSink {
             .args(["!", "videoconvert", "!"])
             .arg(caps_to_i420(fmt))
             .args(["!", "pipewiresink", "mode=provide"])
-            .arg(format!("stream-properties=props,media.class=Video/Source,media.name={name:?},node.name=snapeye-camera,node.description={name:?}"))
+            .arg(format!(
+                "stream-properties=props,media.class=Video/Source,media.name={n},node.name=snapeye-camera,node.description={n}",
+                n = name.replace(char::is_whitespace, "_")
+            ))
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())

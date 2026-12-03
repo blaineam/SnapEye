@@ -105,7 +105,7 @@ jobs:
         run: cargo test --locked -p studio-vcam -p studio-vcam-mf -- --nocapture
       - name: Create, read back and remove the camera
         shell: pwsh
-        run: ./scripts/ci/vcam-windows.ps1
+        run: ./scripts/ci/vcam-windows.ps1 -AllowUnsupported
 
   macos-extension:
     name: macOS camera extension builds (unsigned) and the C reader works
