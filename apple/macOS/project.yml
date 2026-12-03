@@ -47,6 +47,9 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
+        Debug:
+          # Unsandboxed in Debug so the UI tests can read the files the app writes; Release is the sandboxed build.
+          CODE_SIGN_ENTITLEMENTS: App/Resources/SnapEye-Direct.entitlements
         ReleaseDirect:
           CODE_SIGN_ENTITLEMENTS: App/Resources/SnapEye-Direct.entitlements
           CODE_SIGN_IDENTITY: "Developer ID Application"
