@@ -5820,6 +5820,7 @@ dependencies = [
  "font8x8",
  "libc",
  "memmap2",
+ "serde_json",
  "snapeye-core",
  "snapeye-platform",
  "tempfile",
