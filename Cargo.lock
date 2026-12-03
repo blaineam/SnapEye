@@ -5201,6 +5201,7 @@ dependencies = [
  "rustls-native-certs",
  "serde",
  "serde_json",
+ "snapeye-core",
  "snapeye-remote",
  "srt-tokio",
  "studio-audio",

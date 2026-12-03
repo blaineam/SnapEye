@@ -34,6 +34,7 @@ libloading = "0.8"
 miniz_oxide = "0.8"
 snapeye-remote = { path = "../snapeye-remote" }
 studio-core = { path = "../studio-core" }
+snapeye-core = { path = "../snapeye-core" }
 studio-captions = { path = "../studio-captions" }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 

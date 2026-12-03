@@ -8,6 +8,7 @@ pub mod amf;
 pub mod avc;
 pub mod caption;
 pub mod caption_post;
+pub mod encode;
 pub mod flv;
 pub mod midi;
 pub mod ndi;
