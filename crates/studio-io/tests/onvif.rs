@@ -193,3 +193,38 @@ fn the_soap_transport_for_camera_control_speaks_https_and_honours_the_pin() {
         .post(&format!("http://127.0.0.1:{p}/x"), env)
         .is_err());
 }
+
+#[test]
+fn vendor_http_profiles_work_over_https_with_a_pin_and_credentials_come_from_the_store() {
+    use studio_camera::http::{Http, HttpRequest};
+    use studio_io::secrets::{MemoryStore, SecretStore};
+    let (der, tls) = self_signed();
+    let s = OnvifTestServer::start(cfg(true), Some(tls)).unwrap();
+    let url = s.url("https");
+    let req = HttpRequest {
+        method: "POST".into(),
+        url: url.clone(),
+        headers: vec![("X-Test".into(), "1".into())],
+        body: Some((
+            "application/soap+xml".into(),
+            "<GetDeviceInformation/>".into(),
+        )),
+    };
+    assert!(
+        studio_io::soap::TlsHttp::new(None).send(&req).is_err(),
+        "untrusted certificate"
+    );
+    let r = studio_io::soap::TlsHttp::new(Some(studio_io::tls::fingerprint(&der)))
+        .send(&req)
+        .unwrap();
+    assert_eq!(r.status, 200);
+    assert!(
+        r.body.contains("IPC-9000") && r.headers.iter().all(|(k, _)| *k == k.to_ascii_lowercase())
+    );
+    // The credential lookup reads the secret store (and says nothing for an unknown account).
+    let store = std::sync::Arc::new(MemoryStore::default());
+    store.set("camera/ip:10.0.0.5", "admin:hunter2").unwrap();
+    let look = studio_io::soap::credential_lookup(store);
+    assert_eq!(look("camera/ip:10.0.0.5").as_deref(), Some("admin:hunter2"));
+    assert_eq!(look("camera/other"), None);
+}

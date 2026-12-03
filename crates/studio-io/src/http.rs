@@ -108,20 +108,52 @@ pub fn request(
         .and_then(|l| l.split_whitespace().nth(1))
         .and_then(|c| c.parse().ok())
         .ok_or(HttpError::Garbled)?;
-    let headers = lines
+    let headers: Vec<(String, String)> = lines
         .filter_map(|l| l.split_once(':'))
         .map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned()))
         .collect();
+    let chunked = headers.iter().any(|(k, v): &(String, String)| {
+        k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
+    });
+    let body = if chunked {
+        dechunk(body).ok_or(HttpError::Garbled)?
+    } else {
+        body.to_owned()
+    };
     Ok(Reply {
         status,
         headers,
-        body: body.to_owned(),
+        body,
     })
+}
+
+/// The body of a `Transfer-Encoding: chunked` message.
+fn dechunk(b: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = b;
+    loop {
+        let (size_line, after) = rest.split_once("\r\n")?;
+        let size = usize::from_str_radix(size_line.split(';').next()?.trim(), 16).ok()?;
+        if size == 0 {
+            return Some(out);
+        }
+        out.push_str(after.get(..size)?);
+        rest = after.get(size + 2..)?;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chunked_bodies_are_put_back_together() {
+        assert_eq!(
+            super::dechunk("5\r\nhello\r\n6;ext=1\r\n world\r\n0\r\n\r\n").as_deref(),
+            Some("hello world")
+        );
+        assert!(super::dechunk("zz\r\nx").is_none());
+    }
 
     #[test]
     fn urls_parse() {

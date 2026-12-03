@@ -166,6 +166,21 @@ fn test_then_add_saves_the_login_in_the_store_and_nowhere_else() {
         "the password leaked: {everything}"
     );
 
+    // Camera control is told where the camera is and which stored login to use, not the password.
+    let args = m.cam_add_args(id).unwrap();
+    assert_eq!(
+        (args["type"].clone(), args["credential_account"].clone()),
+        (json!("onvif"), json!(format!("camera/{id}")))
+    );
+    assert!(
+        args["xaddr"]
+            .as_str()
+            .unwrap()
+            .ends_with("/onvif/device_service")
+            && !args.to_string().contains(PW)
+    );
+    assert!(m.cam_add_args("nope").is_none());
+
     // Removing the camera removes the saved login.
     press(&mut m, "ip_remove", json!({"id": id})).unwrap();
     assert!(item(&m, "camera").is_none());

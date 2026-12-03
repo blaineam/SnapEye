@@ -307,6 +307,22 @@ impl CameraManager {
             .collect();
     }
 
+    /// The arguments for the camera-control `cam_add` press for an added camera, so control
+    /// (ONVIF imaging and PTZ, vendor profiles) connects with the address and login this
+    /// manager holds: `{type:"onvif", xaddr, credential_account, name}`; a camera with no ONVIF
+    /// address gets `{type:"vendor", address, credential_account, name}`. `None` for an unknown id.
+    pub fn cam_add_args(&self, id: &str) -> Option<Value> {
+        let d = &self.cameras.iter().find(|c| c.desc.id == id)?.desc;
+        Some(match &d.onvif_xaddr {
+            Some(x) => {
+                json!({"type": "onvif", "xaddr": x, "credential_account": d.credential_account, "name": d.name})
+            }
+            None => {
+                json!({"type": "vendor", "address": d.host, "credential_account": d.credential_account, "name": d.name})
+            }
+        })
+    }
+
     /// The login for a camera, from the credential store, for the RTSP source and ONVIF control.
     pub fn credentials(&self, id: &str) -> Option<Credentials> {
         let acct = self
