@@ -282,3 +282,66 @@ fn memory_iso_reader_finds_the_newest_picture_at_or_before_a_time() {
     assert_eq!(r.frame_at(10_000).unwrap().pts, 400);
     assert_eq!(r.frame_at(150).unwrap().pts, 100, "can step back");
 }
+
+/// A sink that cannot be finished, as an encoder can fail on a machine without a video card.
+struct FailsToFinish;
+impl studio_video::record::FrameSink for FailsToFinish {
+    fn write(&mut self, _: &Frame) -> Result<(), studio_video::record::RecordError> {
+        Ok(())
+    }
+    fn finish(self: Box<Self>) -> Result<u64, studio_video::record::RecordError> {
+        Err(studio_video::record::RecordError::Sink(
+            "encoder gone".into(),
+        ))
+    }
+}
+
+struct PickyFactory(MemoryFactory);
+impl studio_video::record::SinkFactory for PickyFactory {
+    fn create(
+        &mut self,
+        path: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: Fps,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        if path.ends_with("iso-cam2.mp4") {
+            return Ok(Box::new(FailsToFinish));
+        }
+        self.0.create(path, w, h, fps)
+    }
+}
+
+#[test]
+fn one_file_that_cannot_be_finished_does_not_lose_the_rest() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(96, 54, Fps::F30)));
+    eng.studio.switch(0, "both", None, Origin::Manual).unwrap();
+    eng.start_recording(
+        0,
+        dir.path(),
+        Box::new(PickyFactory(MemoryFactory(store.clone()))),
+    )
+    .unwrap();
+    for n in 0..25 {
+        eng.tick(Fps::F25.time_of(n)).unwrap();
+    }
+    let m = eng.stop_recording(secs(1)).unwrap();
+    assert_eq!(m.sources.len(), 1, "the good camera is listed");
+    assert_eq!(m.sources[0].source, "cam1");
+    assert_eq!(m.problems.len(), 1);
+    assert!(m.problems[0].contains("cam2") && m.problems[0].contains("encoder gone"));
+    assert!(
+        dir.path().join("iso.json").exists(),
+        "the manifest is written"
+    );
+    assert!(
+        dir.path().join(EDIT_LIST_NAME).exists(),
+        "so is the edit list"
+    );
+    assert!(m.program.is_some(), "and the program file is kept");
+}

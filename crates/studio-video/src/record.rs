@@ -134,6 +134,9 @@ pub struct Manifest {
     pub grades: Option<String>,
     /// Length of the recording on the show clock.
     pub length_us: Micros,
+    /// Files that could not be finished or were empty and so are not listed above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
@@ -379,20 +382,36 @@ impl IsoRecorder {
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
         let mut sources = Vec::new();
+        let mut problems = Vec::new();
+        // One file that cannot be finished (an encoder that failed, a camera that never sent a
+        // picture) must not lose the others, the edit list or the manifest.
         for t in self.tracks {
-            t.sink.finish()?;
-            sources.push(IsoFile {
-                source: t.source,
-                file: t.file,
-                width: t.width,
-                height: t.height,
-            });
+            let written = self.frames_written.get(&t.source).copied().unwrap_or(0);
+            let path = self.dir.join(&t.file);
+            if written == 0 {
+                drop(t.sink);
+                let _ = std::fs::remove_file(&path);
+                problems.push(format!("{}: no pictures arrived", t.source));
+                continue;
+            }
+            match t.sink.finish() {
+                Ok(_) => sources.push(IsoFile {
+                    source: t.source,
+                    file: t.file,
+                    width: t.width,
+                    height: t.height,
+                }),
+                Err(e) => problems.push(format!("{}: {e}", t.source)),
+            }
         }
         let program = match self.program {
-            Some((name, sink)) => {
-                sink.finish()?;
-                Some(name)
-            }
+            Some((name, sink)) => match sink.finish() {
+                Ok(_) => Some(name),
+                Err(e) => {
+                    problems.push(format!("program: {e}"));
+                    None
+                }
+            },
             None => None,
         };
         let manifest = Manifest {
@@ -407,6 +426,7 @@ impl IsoRecorder {
             titles: (!self.titles.frames.is_empty()).then(|| TITLES_NAME.into()),
             grades: (!grades.is_empty()).then(|| GRADES_NAME.into()),
             length_us,
+            problems,
         };
         let w = |name: &str, text: String| {
             std::fs::write(self.dir.join(name), text)
