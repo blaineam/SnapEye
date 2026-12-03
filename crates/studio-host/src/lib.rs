@@ -2036,7 +2036,9 @@ fn start(config: &HostConfig) -> Running {
 
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
+    let asked = Instant::now();
     let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());
+    let waited = asked.elapsed();
     if guard.is_none() {
         // Starting the engine opens the graphics adapter and the audio engine: say so in the log,
         // and turn a failure into an answer the window can show instead of a silent blank.
@@ -2061,7 +2063,18 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
     }
     let running = guard.as_mut().expect("the engine is running");
     let now = running.start.elapsed().as_micros() as u64;
-    dispatch(&mut running.surface, now, request)
+    let began = Instant::now();
+    let answer = dispatch(&mut running.surface, now, request);
+    // A press that is slow is either waiting for the tick that holds the lock or doing slow work
+    // itself: say which (the numbers show in the log of a slow machine).
+    let (took, op) = (began.elapsed(), request["op"].as_str().unwrap_or("?"));
+    if waited + took > Duration::from_millis(100) {
+        (state.config.log)(&format!(
+            "studio: slow '{op}' (id {}): waited {waited:?} for the lock, ran {took:?}",
+            request["id"].as_str().unwrap_or("-")
+        ));
+    }
+    answer
 }
 
 impl StudioState {

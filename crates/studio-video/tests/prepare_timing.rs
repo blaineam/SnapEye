@@ -96,17 +96,21 @@ fn setup_runs_on_a_thread_with_a_phase_and_the_show_keeps_ticking() {
     let mut ticks = 0u32;
     let mut now = 100_000u64;
     let mut slowest = Duration::ZERO;
+    let mut total_tick = Duration::ZERO;
     let began = Instant::now();
     while !eng.prepare_ready() {
         let t = Instant::now();
         eng.tick(now).unwrap();
         slowest = slowest.max(t.elapsed());
+        total_tick += t.elapsed();
         now += 33_333;
         ticks += 1;
         std::thread::sleep(Duration::from_millis(10));
     }
     let setup = began.elapsed();
-    let possible = (setup.as_millis() / (slowest.as_millis() + 10)) as u32;
+    // The mean tick (not the slowest, which one busy moment inflates), with half again as slack.
+    let mean = (total_tick.as_millis() / u128::from(ticks.max(1))).max(1) + 10;
+    let possible = (setup.as_millis() / (mean * 3 / 2)) as u32;
     eprintln!("setup took {setup:?}, {ticks} ticks, slowest {slowest:?}, possible {possible}");
     assert!(ticks >= 1, "the show ticked during setup");
     assert!(
