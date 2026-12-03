@@ -109,6 +109,10 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
+| Autopilot for songs: follow the singers through the lyrics from the vocal microphones, tolerant of harmonies, ad-libs, repeats, skipped or reordered sections and wording differences, with confidence and safe fallback | - | - | owner idea 2026-12-02; tested on recorded and synthesised singing against known timelines; real-service accuracy is manual |
+| Autopilot for speaking: follow the speaker by spoken scripture references, quoted scripture and key points matched to the prepared slides (order tolerant), plus teleprompter scrolling | - | - | owner idea 2026-12-02; tested on recorded sermons and synthetic speech against known timelines |
+| Autopilot safety: armed switch, visible position and confidence, undo window, manual override and resume, replay test mode | - | - | |
+| Audience view and stage view: stage shows the next slide(s) and lines ahead with a configurable lead, per-role stage layouts | - | - | |
 | Presentation mode: PowerPoint/PDF import into an editable slide model (with a flattened-image fallback), slide and song and scripture libraries, playlists and triggers | - | - | owner idea 2026-12-02; tested with fixture decks and golden renders |
 | Presentation outputs: selected physical monitors, stage display, key/alpha output, NDI, browser/smart-TV output, Chromecast (Cast protocol) | - | - | tested with virtual displays and simulated receivers; real TVs and Chromecasts are manual |
 | Presentation outputs: AirPlay (native on Apple platforms; other platforms where an open path exists) and wireless displays | - | - | research-heavy; honest per-platform notes; real devices are manual |

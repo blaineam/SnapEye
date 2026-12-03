@@ -227,6 +227,40 @@ only wants the cameras never sees it.
   layers (text, media, props, all); the presentation output can be composited into the program feed as
   a layer (church livestream with lyrics or a luma-keyed deck) and driven by the rundown cues.
 
+## Autopilot: follow the singers and the speaker (owner idea, 2026-12-02)
+
+Once an event is loaded it can run itself, like an automatic teleprompter: the slides follow whatever
+the people on stage actually do, in whatever order and wording they use.
+
+- **Songs**: follow the singers through the lyrics. Inputs are the lead and vocal microphones (not the
+  mix), recognised locally and aligned to the song's lyric lines with tolerance for harmonies, ad-libs,
+  repeated choruses, skipped or added verses, bridges taken out of order, slightly different wording and
+  words lost to the band. The tracker keeps a position estimate with confidence, advances the audience
+  slide when the singers reach the next section, handles jumps (back to the chorus, "again", a tag
+  ending), and falls back to staying put, never guessing wildly. Tempo and section timing priors help
+  when words are unclear.
+- **Speaking** (sermon, announcements, readings): the speaker's microphone is recognised and matched
+  against the loaded content: spoken **scripture references** ("turn to John chapter 3, verse 16") show
+  that verse even if it was not prepared (the scripture library is searched), **quoted scripture** is
+  recognised from its words even in a different translation, and **key points** advance the prepared
+  slides when the spoken content matches a slide's text or notes, in the prepared order or close to it
+  (allowing skips, going back, and tangents without losing the place). Local sentence-level matching
+  (small embedding model run through ONNX, with keyword and phrase evidence) plus an order prior.
+- **Teleprompter**: speaker notes or a script scroll to follow the speaker's place.
+- **Safety, the owner's principle**: a clear Autopilot armed/disarmed switch, a visible "where I think we
+  are" with confidence on the operator and stage views, a short undo window, manual triggers always win
+  and pause autopilot for a moment then it resumes from the new place, per-event sensitivity, and a
+  replay test mode that runs a recording of a past service through the tracker and shows where it would
+  have advanced. Everything stays local; nothing is sent anywhere.
+
+**Audience view and stage view**: every output is a "view" of the same show with its own content and
+timing. The audience view shows the current slide. The **stage view shows ahead**: the current slide
+with the position marked, **the next slide or lines before the audience sees them**, the one after if
+wanted, notes, the clock and a countdown. A configurable **lead** lets the stage show the next slide a
+set time before the audience advances (or as soon as the current one is reached), and the audience
+advance follows the tracker with the program delay taken into account. Stage layouts are editable per
+role (worship leader, preacher, band, tech) and can show different content per role.
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:
