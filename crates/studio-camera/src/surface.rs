@@ -23,7 +23,11 @@ use crate::control::*;
 use crate::hwmatch::{HardwareMatch, HwConfig, Outcome, Stage};
 use crate::presets::ShotList;
 
-/// A small picture of a camera, RGBA8.
+/// Builds a camera back end from a setup form (see `factory::standard`).
+pub type Factory = Box<dyn FnMut(&Value) -> std::result::Result<crate::factory::NewCamera, String> + Send>;
+
+/// A small picture of a camera, RGBA8. All cameras' pictures must be the same size (the video
+/// engine should send something like 160x90) so they can be compared pixel for pixel.
 #[derive(Clone)]
 pub struct Thumb {
     pub width: u32,
@@ -56,6 +60,7 @@ struct Entry {
 
 pub struct CameraRig {
     cams: Vec<Entry>,
+    factory: Option<Factory>,
     reference: Option<String>,
     locked: bool,
     running: bool,
@@ -83,6 +88,7 @@ impl CameraRig {
     pub fn new() -> CameraRig {
         CameraRig {
             cams: vec![],
+            factory: None,
             reference: None,
             locked: false,
             running: false,
@@ -123,6 +129,11 @@ impl CameraRig {
         };
         refresh(&mut e);
         self.cams.push(e);
+    }
+
+    /// Enable the `cam_add` press.
+    pub fn set_factory(&mut self, f: impl FnMut(&Value) -> std::result::Result<crate::factory::NewCamera, String> + Send + 'static) {
+        self.factory = Some(Box::new(f));
     }
 
     pub fn remove(&mut self, id: &str) {
@@ -428,6 +439,29 @@ impl Surface for CameraRig {
                 if let Ok(r) = e.ctrl.get(c) {
                     e.readings.insert(c, r);
                 }
+                Ok(())
+            }
+            "cam_add" => {
+                let a = obj(arg)?;
+                let make = self.factory.as_mut().ok_or_else(|| PressError::Refused("adding cameras is not set up".into()))?;
+                let nc = make(a).map_err(PressError::Refused)?;
+                let id = a.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()).map_or_else(
+                    || {
+                        let base = a.get("address").or_else(|| a.get("device")).and_then(Value::as_str).unwrap_or("camera");
+                        format!("{}:{base}", a.get("type").and_then(Value::as_str).unwrap_or("cam"))
+                    },
+                    str::to_string,
+                );
+                if self.cams.iter().any(|c| c.id == id) {
+                    return Err(PressError::Refused(format!("'{id}' is already added")));
+                }
+                self.add(&id, &nc.name, nc.kind, nc.ctrl);
+                Ok(())
+            }
+            "cam_remove" => {
+                let id = cam_id(obj(arg)?)?.to_string();
+                self.entry(&id)?;
+                self.remove(&id);
                 Ok(())
             }
             "cam_ptz" => {

@@ -1,0 +1,176 @@
+{
+ "id": "axis",
+ "name": "Axis (VAPIX)",
+ "docs": "https://developer.axis.com/vapix/ (VAPIX: param.cgi, ptz.cgi)",
+ "detect": {
+  "req": {
+   "method": "GET",
+   "path": "/axis-cgi/param.cgi?action=list&group=Brand.Brand"
+  },
+  "expect": "AXIS"
+ },
+ "error_contains": "Error",
+ "controls": [
+  {
+   "control": "brightness",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/axis-cgi/param.cgi?action=list&group=ImageSource.I0.Sensor.Brightness"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "root.ImageSource.I0.Sensor.Brightness"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/axis-cgi/param.cgi?action=update&ImageSource.I0.Sensor.Brightness={value}"
+   }
+  },
+  {
+   "control": "contrast",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/axis-cgi/param.cgi?action=list&group=ImageSource.I0.Sensor.Contrast"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "root.ImageSource.I0.Sensor.Contrast"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/axis-cgi/param.cgi?action=update&ImageSource.I0.Sensor.Contrast={value}"
+   }
+  },
+  {
+   "control": "saturation",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/axis-cgi/param.cgi?action=list&group=ImageSource.I0.Sensor.ColorLevel"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "root.ImageSource.I0.Sensor.ColorLevel"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/axis-cgi/param.cgi?action=update&ImageSource.I0.Sensor.ColorLevel={value}"
+   }
+  },
+  {
+   "control": "sharpness",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/axis-cgi/param.cgi?action=list&group=ImageSource.I0.Sensor.Sharpness"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "root.ImageSource.I0.Sensor.Sharpness"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/axis-cgi/param.cgi?action=update&ImageSource.I0.Sensor.Sharpness={value}"
+   }
+  }
+ ],
+ "ptz": {
+  "probe": {
+   "req": {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?query=position"
+   },
+   "parse": {
+    "kind": "kv",
+    "key": "pan"
+   }
+  },
+  "mode": "vector",
+  "speed_max": 100,
+  "vector": [
+   {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?camera=1&continuouspantiltmove={pan},{tilt}"
+   },
+   {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?camera=1&continuouszoommove={zoom}"
+   }
+  ],
+  "stop": [
+   {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?camera=1&continuouspantiltmove=0,0"
+   },
+   {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?camera=1&continuouszoommove=0"
+   }
+  ],
+  "absolute": {
+   "method": "GET",
+   "path": "/axis-cgi/com/ptz.cgi?camera=1&pan={pan}&tilt={tilt}&zoom={zoom}"
+  },
+  "pan_range": [
+   -170,
+   170
+  ],
+  "tilt_range": [
+   -90,
+   90
+  ],
+  "zoom_range": [
+   1,
+   9999
+  ],
+  "position": {
+   "req": {
+    "method": "GET",
+    "path": "/axis-cgi/com/ptz.cgi?query=position"
+   },
+   "pan": {
+    "kind": "kv",
+    "key": "pan"
+   },
+   "tilt": {
+    "kind": "kv",
+    "key": "tilt"
+   },
+   "zoom": {
+    "kind": "kv",
+    "key": "zoom"
+   }
+  },
+  "preset_store": {
+   "method": "GET",
+   "path": "/axis-cgi/com/ptzconfig.cgi?camera=1&setserverpresetname=se-{slot}"
+  },
+  "preset_recall": {
+   "method": "GET",
+   "path": "/axis-cgi/com/ptz.cgi?camera=1&gotoserverpresetname=se-{slot}"
+  },
+  "presets": 32
+ }
+}

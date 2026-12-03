@@ -1,0 +1,153 @@
+{
+ "id": "dahua",
+ "name": "Dahua / Amcrest (CGI)",
+ "docs": "Dahua HTTP API (CGI) specification, as published for Dahua and Amcrest cameras",
+ "detect": {
+  "req": {
+   "method": "GET",
+   "path": "/cgi-bin/magicBox.cgi?action=getSystemInfo"
+  },
+  "expect": "deviceType="
+ },
+ "error_contains": "Error",
+ "controls": [
+  {
+   "control": "brightness",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/cgi-bin/configManager.cgi?action=getConfig&name=VideoColor"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "table.VideoColor[0][0].Brightness"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/cgi-bin/configManager.cgi?action=setConfig&VideoColor[0][0].Brightness={value}"
+   }
+  },
+  {
+   "control": "contrast",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/cgi-bin/configManager.cgi?action=getConfig&name=VideoColor"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "table.VideoColor[0][0].Contrast"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/cgi-bin/configManager.cgi?action=setConfig&VideoColor[0][0].Contrast={value}"
+   }
+  },
+  {
+   "control": "saturation",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/cgi-bin/configManager.cgi?action=getConfig&name=VideoColor"
+    },
+    "parse": {
+     "kind": "kv",
+     "key": "table.VideoColor[0][0].Saturation"
+    }
+   },
+   "set": {
+    "method": "GET",
+    "path": "/cgi-bin/configManager.cgi?action=setConfig&VideoColor[0][0].Saturation={value}"
+   }
+  }
+ ],
+ "ptz": {
+  "probe": {
+   "req": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=getStatus&channel=0"
+   },
+   "parse": {
+    "kind": "kv",
+    "key": "status.Postion[0]"
+   }
+  },
+  "mode": "direction",
+  "speed_max": 8,
+  "directions": {
+   "up": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=Up&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "down": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=Down&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=Left&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=Right&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "up-left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=LeftUp&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "up-right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=RightUp&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "down-left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=LeftDown&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "down-right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=RightDown&arg1={speed}&arg2={speed}&arg3=0"
+   },
+   "zoom-in": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=ZoomTele&arg1=0&arg2=0&arg3=0"
+   },
+   "zoom-out": {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=ZoomWide&arg1=0&arg2=0&arg3=0"
+   }
+  },
+  "stop": [
+   {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=stop&channel=0&code=Up&arg1=0&arg2=0&arg3=0"
+   },
+   {
+    "method": "GET",
+    "path": "/cgi-bin/ptz.cgi?action=stop&channel=0&code=ZoomTele&arg1=0&arg2=0&arg3=0"
+   }
+  ],
+  "preset_store": {
+   "method": "GET",
+   "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=SetPreset&arg1=0&arg2={slot1}&arg3=0"
+  },
+  "preset_recall": {
+   "method": "GET",
+   "path": "/cgi-bin/ptz.cgi?action=start&channel=0&code=GotoPreset&arg1=0&arg2={slot1}&arg3=0"
+  },
+  "presets": 64
+ }
+}

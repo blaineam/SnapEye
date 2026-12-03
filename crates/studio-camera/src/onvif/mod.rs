@@ -233,7 +233,7 @@ pub fn parse_http_response(raw: &[u8]) -> Result<String> {
     }
 }
 
-fn dechunk(b: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn dechunk(b: &[u8]) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut i = 0;
     loop {
@@ -280,7 +280,7 @@ fn system_now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-fn random_nonce() -> Vec<u8> {
+pub(crate) fn random_nonce() -> Vec<u8> {
     use std::hash::{BuildHasher, Hasher};
     let mut out = Vec::with_capacity(16);
     for i in 0..2u64 {

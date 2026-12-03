@@ -1,0 +1,185 @@
+{
+ "id": "hikvision",
+ "name": "Hikvision (ISAPI)",
+ "docs": "Hikvision ISAPI, /ISAPI/Image and /ISAPI/PTZCtrl, as published for integrators",
+ "detect": {
+  "req": {
+   "method": "GET",
+   "path": "/ISAPI/System/deviceInfo"
+  },
+  "expect": "<DeviceInfo"
+ },
+ "ok_contains": null,
+ "error_contains": "<statusCode>3</statusCode>",
+ "controls": [
+  {
+   "control": "brightness",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/ISAPI/Image/channels/1/color"
+    },
+    "parse": {
+     "kind": "xml",
+     "element": "brightnessLevel"
+    }
+   },
+   "set": {
+    "method": "PUT",
+    "path": "/ISAPI/Image/channels/1/color",
+    "body": "<Color><brightnessLevel>{value}</brightnessLevel></Color>",
+    "content_type": "application/xml"
+   }
+  },
+  {
+   "control": "contrast",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/ISAPI/Image/channels/1/color"
+    },
+    "parse": {
+     "kind": "xml",
+     "element": "contrastLevel"
+    }
+   },
+   "set": {
+    "method": "PUT",
+    "path": "/ISAPI/Image/channels/1/color",
+    "body": "<Color><contrastLevel>{value}</contrastLevel></Color>",
+    "content_type": "application/xml"
+   }
+  },
+  {
+   "control": "saturation",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/ISAPI/Image/channels/1/color"
+    },
+    "parse": {
+     "kind": "xml",
+     "element": "saturationLevel"
+    }
+   },
+   "set": {
+    "method": "PUT",
+    "path": "/ISAPI/Image/channels/1/color",
+    "body": "<Color><saturationLevel>{value}</saturationLevel></Color>",
+    "content_type": "application/xml"
+   }
+  },
+  {
+   "control": "sharpness",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "default": 50,
+   "get": {
+    "req": {
+     "method": "GET",
+     "path": "/ISAPI/Image/channels/1/sharpness"
+    },
+    "parse": {
+     "kind": "xml",
+     "element": "sharpnessLevel"
+    }
+   },
+   "set": {
+    "method": "PUT",
+    "path": "/ISAPI/Image/channels/1/sharpness",
+    "body": "<Sharpness><sharpnessLevel>{value}</sharpnessLevel></Sharpness>",
+    "content_type": "application/xml"
+   }
+  }
+ ],
+ "ptz": {
+  "probe": {
+   "req": {
+    "method": "GET",
+    "path": "/ISAPI/PTZCtrl/channels/1/status"
+   },
+   "parse": {
+    "kind": "xml",
+    "element": "azimuth"
+   }
+  },
+  "mode": "vector",
+  "speed_max": 100,
+  "vector": [
+   {
+    "method": "PUT",
+    "path": "/ISAPI/PTZCtrl/channels/1/continuous",
+    "body": "<PTZData><pan>{pan}</pan><tilt>{tilt}</tilt><zoom>{zoom}</zoom></PTZData>",
+    "content_type": "application/xml"
+   }
+  ],
+  "stop": [
+   {
+    "method": "PUT",
+    "path": "/ISAPI/PTZCtrl/channels/1/continuous",
+    "body": "<PTZData><pan>0</pan><tilt>0</tilt><zoom>0</zoom></PTZData>",
+    "content_type": "application/xml"
+   }
+  ],
+  "absolute": {
+   "method": "PUT",
+   "path": "/ISAPI/PTZCtrl/channels/1/absolute",
+   "body": "<PTZData><AbsoluteHigh><elevation>{tilt}</elevation><azimuth>{pan}</azimuth><absoluteZoom>{zoom}</absoluteZoom></AbsoluteHigh></PTZData>",
+   "content_type": "application/xml"
+  },
+  "pan_range": [
+   0,
+   3600
+  ],
+  "tilt_range": [
+   -900,
+   900
+  ],
+  "zoom_range": [
+   10,
+   1000
+  ],
+  "position": {
+   "req": {
+    "method": "GET",
+    "path": "/ISAPI/PTZCtrl/channels/1/status"
+   },
+   "pan": {
+    "kind": "xml",
+    "element": "azimuth"
+   },
+   "tilt": {
+    "kind": "xml",
+    "element": "elevation"
+   },
+   "zoom": {
+    "kind": "xml",
+    "element": "absoluteZoom"
+   }
+  },
+  "preset_store": {
+   "method": "PUT",
+   "path": "/ISAPI/PTZCtrl/channels/1/presets/{slot1}",
+   "body": "<PTZPreset><id>{slot1}</id><presetName>se-{slot}</presetName></PTZPreset>",
+   "content_type": "application/xml"
+  },
+  "preset_recall": {
+   "method": "PUT",
+   "path": "/ISAPI/PTZCtrl/channels/1/presets/{slot1}/goto"
+  },
+  "presets": 64
+ }
+}

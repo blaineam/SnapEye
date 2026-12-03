@@ -17,7 +17,9 @@
 
 pub mod control;
 pub mod digital;
+pub mod factory;
 pub mod fake;
+pub mod http;
 pub mod hwmatch;
 pub mod motion;
 pub mod ndi_ptz;
@@ -25,6 +27,7 @@ pub mod onvif;
 pub mod presets;
 pub mod surface;
 pub mod uvc;
+pub mod vendor;
 pub mod visca;
 
 pub use control::{

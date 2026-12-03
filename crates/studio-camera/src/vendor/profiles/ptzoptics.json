@@ -1,0 +1,78 @@
+{
+ "id": "ptzoptics",
+ "name": "PTZOptics (HTTP-CGI)",
+ "docs": "PTZOptics HTTP-CGI command list (ptzctrl.cgi), as published by PTZOptics; image settings are left to ONVIF or VISCA",
+ "detect": {
+  "req": {
+   "method": "GET",
+   "path": "/cgi-bin/param.cgi?get_device_conf"
+  },
+  "expect": "PTZOptics"
+ },
+ "controls": [],
+ "ptz": {
+  "mode": "direction",
+  "speed_max": 18,
+  "directions": {
+   "up": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&up&{pan_speed}&{tilt_speed}"
+   },
+   "down": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&down&{pan_speed}&{tilt_speed}"
+   },
+   "left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&left&{pan_speed}&{tilt_speed}"
+   },
+   "right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&right&{pan_speed}&{tilt_speed}"
+   },
+   "up-left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&leftup&{pan_speed}&{tilt_speed}"
+   },
+   "up-right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&rightup&{pan_speed}&{tilt_speed}"
+   },
+   "down-left": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&leftdown&{pan_speed}&{tilt_speed}"
+   },
+   "down-right": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&rightdown&{pan_speed}&{tilt_speed}"
+   },
+   "zoom-in": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&zoomin&{speed}"
+   },
+   "zoom-out": {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&zoomout&{speed}"
+   }
+  },
+  "stop": [
+   {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&ptzstop"
+   },
+   {
+    "method": "GET",
+    "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&zoomstop"
+   }
+  ],
+  "preset_store": {
+   "method": "GET",
+   "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&posset&{slot}"
+  },
+  "preset_recall": {
+   "method": "GET",
+   "path": "/cgi-bin/ptzctrl.cgi?ptzcmd&poscall&{slot}"
+  },
+  "presets": 89
+ }
+}

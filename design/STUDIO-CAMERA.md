@@ -74,3 +74,16 @@ camera is on air or the match is locked.
 - Windows UVC: `WinUvc` is compiled in CI but has no camera to run against.
 - The statistical match assumes both cameras see (roughly) the same scene; two cameras on different
   shots need the chart method or manual grade.
+
+## IP cameras with a web dashboard (control half)
+
+`vendor::Profile` (JSON) describes one brand: how to read and set each control, how to drive PTZ
+(vector or per-direction requests), presets, an optional token sign-in, how to recognise the brand,
+and where its documentation is. `HttpCamera` runs a profile and implements `CameraControl`; `http::Client`
+signs in with Basic or Digest as the camera asks. Profiles live in `src/vendor/profiles/*.json`; adding a
+brand is a profile plus a simulator handler plus a test. `factory::standard` builds a back end from a setup
+form (`cam_add`), reading `user:password` from the credential store by account name. `vendor::dashboard_panel`
+gives the UI what it needs to open the camera's own page (URL, embeddable or not, credential account).
+
+Everything vendor-specific here was written from public documentation as we understood it and has only been
+run against our own simulators: the first real camera of each brand is expected to teach us something.
