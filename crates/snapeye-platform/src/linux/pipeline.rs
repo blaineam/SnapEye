@@ -270,7 +270,7 @@ fn pulse(src: &AudioSource) -> String {
         .as_ref()
         .map(|d| format!(" device={}", q(d)))
         .unwrap_or_default();
-    format!("pulsesrc{dev} do-timestamp=true buffer-time=200000 latency-time=20000 ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2")
+    format!("pulsesrc{dev} do-timestamp=true provide-clock=false buffer-time=200000 latency-time=20000 ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2")
 }
 
 /// The whole `gst-launch-1.0` description.

@@ -563,6 +563,9 @@ pub fn start(
         output: temp.clone(),
     };
     let description = pipeline::build(&plan);
+    if std::env::var_os("SNAPEYE_DEBUG_PIPELINE").is_some() {
+        eprintln!("recording pipeline: {description}");
+    }
     let log = temp_file("log");
     let log_file = std::fs::File::create(&log)
         .map_err(|e| Error::Backend(format!("cannot write {}: {e}", log.display())))?;

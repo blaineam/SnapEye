@@ -6,6 +6,9 @@ cargo build --locked -p snapeye-cli -p snapeye-gst-record
 cli=$PWD/target/debug/snapeye-cli
 # shellcheck source=scripts/ci/linux-sound.sh
 source scripts/ci/linux-sound.sh
+export SNAPEYE_DEBUG_PIPELINE=1
+diagnose() { echo "== audio devices at the failure"; pactl list short sinks || true; pactl list short sources || true; pactl info | grep -i "default" || true; uname -m; }
+trap 'diagnose' ERR
 check() { python3 -I scripts/ci/check_media.py "$@"; }
 
 # Something that moves on screen, and a 440 Hz tone on the system output only.
