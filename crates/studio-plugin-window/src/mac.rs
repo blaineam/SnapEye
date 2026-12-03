@@ -97,6 +97,25 @@ impl EditorWindow {
             .setContentSize(NSSize::new(width as f64, height as f64));
     }
 
+    /// Show or hide the window (without taking focus when shown).
+    pub fn set_visible(&self, visible: bool) {
+        if visible {
+            self.window.orderFront(None);
+        } else {
+            self.window.orderOut(None);
+        }
+    }
+
+    pub fn is_visible(&self) -> bool {
+        self.window.isVisible()
+    }
+
+    /// Put the window's top-left corner at screen point (`x`, `y`), y counted up from the bottom.
+    pub fn move_to(&self, x: i32, y: i32) {
+        self.window
+            .setFrameTopLeftPoint(NSPoint::new(x as f64, y as f64));
+    }
+
     pub fn invalidate(&self) {
         self.view.setNeedsDisplay(true);
     }

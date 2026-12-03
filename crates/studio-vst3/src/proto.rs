@@ -16,6 +16,13 @@ pub const OPEN_EDITOR: u8 = b'O';
 pub const CLOSE_EDITOR: u8 = b'C';
 pub const POLL_RESIZE: u8 = b'Z';
 pub const EDITOR_SIZE: u8 = b'z';
+/// Show or hide the worker's own editor window and place it: visible u8, x i32, y i32.
+pub const SET_WINDOW: u8 = b'V';
+/// Ask what the worker's own editor window looks like (for tests and diagnostics).
+pub const WINDOW_INFO: u8 = b'I';
+/// `OPEN_EDITOR` with this parent asks the worker to make a window of its own (macOS, where a
+/// plug-in cannot be embedded in another process's view).
+pub const OWN_WINDOW: u64 = u64::MAX;
 /// Worker to engine.
 pub const READY: u8 = b'R';
 pub const OK: u8 = b'K';

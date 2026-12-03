@@ -362,6 +362,11 @@ Events from the engine side the app must pump on the UI thread:
 | `plugin_editor_size` `{channel, slot, width, height}` | `Engine::editor_resize_request(channel, slot)` returns `Some((w, h))` (a plug-in resizing its own editor; poll it with the UI tick, a few times a second) | `window.resize_client(w, h)`, then `Engine::editor_resized(channel, slot, w, h)` so the plug-in knows |
 | `plugin_editor_closed` `{channel, slot}` | the user closes the window | `plugin_editor_close` |
 
+On macOS an editor that runs in a plug-in worker process cannot be embedded in the app's view: call
+`Engine::open_editor(channel, slot, u64::MAX)` (`OWN_WINDOW`) and the worker makes the window itself;
+the app only shows, hides and places it with `set_editor_window(channel, slot, visible, x, y)` and
+does not need to follow resize requests (the worker does).
+
 Handles: `HWND` on Windows, an `NSView*` on macOS (all editor calls on the main thread), an X11
 window id on Linux (`X11EmbedWindowID`). Audio Units use the same calls: their view is Apple's
 generic one unless the unit supplies its own. Parameters and automation are the other half of the

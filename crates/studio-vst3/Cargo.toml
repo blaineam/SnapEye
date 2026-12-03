@@ -14,6 +14,10 @@ memmap2 = "0.9"
 thiserror.workspace = true
 studio-audio = { path = "../studio-audio" }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# the worker makes its own editor window on macOS (a plug-in cannot be embedded across processes)
+studio-plugin-window = { path = "../studio-plugin-window" }
+
 [dev-dependencies]
 studio-audio-rt = { path = "../studio-audio-rt" }
 serde_json.workspace = true

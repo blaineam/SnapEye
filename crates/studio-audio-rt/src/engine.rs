@@ -215,6 +215,14 @@ impl Engine {
         }
     }
 
+    /// For an editor in a window the plug-in host made itself (`open_editor` with `u64::MAX`):
+    /// show or hide it and place its top-left corner on screen.
+    pub fn set_editor_window(&mut self, channel: &str, slot: usize, visible: bool, x: i32, y: i32) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.set_editor_window(slot, visible, x, y);
+        }
+    }
+
     pub fn close_editor(&mut self, channel: &str, slot: usize) {
         if let Some(c) = self.input_chains.get_mut(channel) {
             c.close_editor(slot);

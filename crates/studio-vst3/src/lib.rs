@@ -23,4 +23,4 @@ mod stream;
 
 pub use instance::{Instance, ParamDesc};
 pub use module::{ClassInfo, Module};
-pub use remote::{RemoteHost, RemotePlugin};
+pub use remote::{RemoteHost, RemotePlugin, WindowInfo};

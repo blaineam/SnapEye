@@ -45,7 +45,6 @@ fn scan(binary: &str) -> i32 {
 
 fn run(a: &[String]) -> i32 {
     let mut out = stdout().lock();
-    let mut inp = stdin().lock();
     let setup = || -> Result<(Instance, MmapMut, usize), String> {
         let cid = parse_class_id(&a[1]).ok_or("bad class id")?;
         let rate: u32 = a[2].parse().map_err(|_| "bad rate")?;
@@ -72,9 +71,36 @@ fn run(a: &[String]) -> i32 {
     };
     let _ = send(&mut out, READY, &inst.latency_samples().to_le_bytes());
     let mut block = vec![0.0f32; max];
+    // Messages arrive on a reader thread so this (main) thread can also run the window system
+    // between them: AppKit editors must live on the main thread and keep painting.
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut inp = stdin().lock();
+        while let Ok(m) = recv(&mut inp) {
+            if tx.send(m).is_err() {
+                break;
+            }
+        }
+        // dropping `tx` tells the main thread the engine went away
+    });
+    #[cfg(target_os = "macos")]
+    let mut win: Option<studio_plugin_window::EditorWindow> = None;
     loop {
-        let Ok((tag, payload)) = recv(&mut inp) else {
-            return 0; // the engine went away
+        let (tag, payload) = match rx.recv_timeout(std::time::Duration::from_millis(15)) {
+            Ok(m) => m,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                #[cfg(target_os = "macos")]
+                if let Some(w) = &win {
+                    w.pump(std::time::Duration::from_millis(1));
+                    // follow the plug-in's own resize requests
+                    if let Some((nw, nh)) = inst.take_resize_request() {
+                        w.resize_client(nw, nh);
+                        inst.editor_resized(nw, nh);
+                    }
+                }
+                continue;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return 0, // the engine went away
         };
         match tag {
             PROCESS => {
@@ -141,16 +167,66 @@ fn run(a: &[String]) -> i32 {
             }
             OPEN_EDITOR if payload.len() >= 8 => {
                 let parent = u64::from_le_bytes(payload[0..8].try_into().unwrap());
+                #[cfg(target_os = "macos")]
+                let parent = if parent == OWN_WINDOW {
+                    match studio_plugin_window::EditorWindow::create("Plug-in", 100, 100) {
+                        Ok(w) => {
+                            let h = w.handle();
+                            win = Some(w);
+                            h
+                        }
+                        Err(e) => {
+                            let _ = send(&mut out, ERR, e.as_bytes());
+                            continue;
+                        }
+                    }
+                } else {
+                    parent
+                };
                 match inst.open_editor(parent) {
                     Ok((w, h)) => {
+                        #[cfg(target_os = "macos")]
+                        if let Some(win) = &win {
+                            win.resize_client(w, h);
+                        }
                         let mut b = w.to_le_bytes().to_vec();
                         b.extend(h.to_le_bytes());
                         let _ = send(&mut out, DATA, &b);
                     }
                     Err(e) => {
+                        #[cfg(target_os = "macos")]
+                        {
+                            win = None;
+                        }
                         let _ = send(&mut out, ERR, e.to_string().as_bytes());
                     }
                 }
+            }
+            SET_WINDOW if payload.len() >= 9 => {
+                #[cfg(target_os = "macos")]
+                if let Some(w) = &win {
+                    let x = i32::from_le_bytes(payload[1..5].try_into().unwrap());
+                    let y = i32::from_le_bytes(payload[5..9].try_into().unwrap());
+                    w.move_to(x, y);
+                    w.set_visible(payload[0] != 0);
+                }
+                let _ = send(&mut out, OK, &[]);
+            }
+            WINDOW_INFO => {
+                #[allow(unused_mut)]
+                let mut b = vec![0u8; 18];
+                #[cfg(target_os = "macos")]
+                if let Some(w) = &win {
+                    b[0] = w.is_visible() as u8;
+                    let (cw, ch) = w.client_size();
+                    b[1..5].copy_from_slice(&cw.to_le_bytes());
+                    b[5..9].copy_from_slice(&ch.to_le_bytes());
+                    let (kw, kh) = w.child_size().unwrap_or((0, 0));
+                    b[9..13].copy_from_slice(&kw.to_le_bytes());
+                    b[13..17].copy_from_slice(&kh.to_le_bytes());
+                    b[17] = w.child_has_painted_layer() as u8;
+                }
+                let _ = send(&mut out, DATA, &b);
             }
             POLL_RESIZE => match inst.take_resize_request() {
                 Some((w, h)) => {
@@ -170,6 +246,10 @@ fn run(a: &[String]) -> i32 {
             }
             CLOSE_EDITOR => {
                 inst.close_editor();
+                #[cfg(target_os = "macos")]
+                {
+                    win = None;
+                }
                 let _ = send(&mut out, OK, &[]);
             }
             QUIT => return 0,

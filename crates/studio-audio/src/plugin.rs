@@ -100,6 +100,9 @@ pub trait PluginInstance: Send {
     }
     /// The size the editor's window now has.
     fn editor_resized(&mut self, _width: u32, _height: u32) {}
+    /// For an editor that lives in a window of the plug-in host's own (see `open_editor` with
+    /// `u64::MAX` as the parent): show or hide it and place its top-left corner on screen.
+    fn set_editor_window(&mut self, _visible: bool, _x: i32, _y: i32) {}
 }
 
 /// One automatable parameter of a plugin.
@@ -347,6 +350,12 @@ impl Chain {
     pub fn editor_resized(&mut self, slot: usize, width: u32, height: u32) {
         if let Some(p) = self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
             p.editor_resized(width, height);
+        }
+    }
+
+    pub fn set_editor_window(&mut self, slot: usize, visible: bool, x: i32, y: i32) {
+        if let Some(p) = self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
+            p.set_editor_window(visible, x, y);
         }
     }
 

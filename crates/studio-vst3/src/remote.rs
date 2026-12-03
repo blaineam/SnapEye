@@ -155,6 +155,37 @@ impl RemotePlugin {
     }
 }
 
+/// What a worker's own editor window looks like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowInfo {
+    pub visible: bool,
+    pub width: u32,
+    pub height: u32,
+    pub child_width: u32,
+    pub child_height: u32,
+    pub painted: bool,
+}
+
+impl RemotePlugin {
+    /// Ask the worker about its own editor window (macOS), for tests and diagnostics.
+    pub fn editor_window_info(&mut self) -> Option<WindowInfo> {
+        match self.ask(WINDOW_INFO, &[], Duration::from_secs(5)).ok()? {
+            (DATA, b) if b.len() >= 18 => {
+                let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+                Some(WindowInfo {
+                    visible: b[0] != 0,
+                    width: u(1),
+                    height: u(5),
+                    child_width: u(9),
+                    child_height: u(13),
+                    painted: b[17] != 0,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
 impl PluginInstance for RemotePlugin {
     fn latency_samples(&self) -> u32 {
         if self.dead.is_some() {
@@ -247,6 +278,13 @@ impl PluginInstance for RemotePlugin {
         let mut m = width.to_le_bytes().to_vec();
         m.extend(height.to_le_bytes());
         let _ = self.ask(EDITOR_SIZE, &m, Duration::from_secs(5));
+    }
+
+    fn set_editor_window(&mut self, visible: bool, x: i32, y: i32) {
+        let mut m = vec![visible as u8];
+        m.extend(x.to_le_bytes());
+        m.extend(y.to_le_bytes());
+        let _ = self.ask(SET_WINDOW, &m, Duration::from_secs(5));
     }
 
     fn close_editor(&mut self) {
