@@ -1,18 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- docs/assets/icon.svg: corner marks around an eye. Drawn on its 1024 grid and scaled to the safe zone. -->
+<!-- docs/assets/icon.svg: viewfinder, eye, iris and the red record pupil, on its 1024 grid. The art
+     spans about 57% of the width, inside Android's 61% safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
-    <group android:pivotX="512" android:pivotY="512" android:scaleX="1.18" android:scaleY="1.18">
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M250,380V300a50,50 0 0 1 50,-50h80" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M644,250h80a50,50 0 0 1 50,50v80" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M774,644v80a50,50 0 0 1 -50,50h-80" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M380,774h-80a50,50 0 0 1 -50,-50v-80" />
-        <path android:fillColor="#29FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="40" android:strokeLineJoin="round"
-            android:pathData="M232,512C320,392 420,348 512,348s192,44 280,164c-88,120 -188,164 -280,164S320,632 232,512Z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M512,512m-92,0a92,92 0 1,1 184,0a92,92 0 1,1 -184,0" />
-    </group>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="52" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M244,374V298a54,54 0 0 1 54,-54h76" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="52" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M650,244h76a54,54 0 0 1 54,54v76" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="52" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M780,650v76a54,54 0 0 1 -54,54h-76" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="52" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M374,780h-76a54,54 0 0 1 -54,-54v-76" />
+    <path android:pathData="M204,512C306,370 412,322 512,322s206,48 308,190c-102,142 -208,190 -308,190S306,654 204,512Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="0" android:startY="322" android:endX="0" android:endY="702" android:type="linear"
+                android:startColor="#FFFFFF" android:endColor="#E6ECFF" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#2A2876" android:pathData="M512,512m-136,0a136,136 0 1,1 272,0a136,136 0 1,1 -272,0" />
+    <path android:strokeColor="#5A55D6" android:strokeWidth="10" android:pathData="M512,512m-136,0a136,136 0 1,1 272,0a136,136 0 1,1 -272,0" />
+    <path android:pathData="M512,512m-68,0a68,68 0 1,1 136,0a68,68 0 1,1 -136,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:centerX="483" android:centerY="486" android:gradientRadius="51" android:type="radial"
+                android:startColor="#FF7A84" android:endColor="#E3293F" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#EBFFFFFF" android:pathData="M474,472m-24,0a24,24 0 1,1 48,0a24,24 0 1,1 -48,0" />
 </vector>

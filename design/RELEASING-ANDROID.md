@@ -61,4 +61,5 @@ as workflow artifacts. It does not create a tag, a GitHub release or a Play uplo
   (keep the network up while streaming). Every one has an explanation screen before the system prompt.
 - Cleartext HTTP is allowed because the remote talks to a computer on the home network
   (`192.168.x.x`); the app refuses to pair with any other address.
+- Icons come from `docs/assets/icon.svg` and `icon-mono.svg` (design/BRAND.md): the adaptive launcher icon and themed layer and the notification glyph are vector drawables in `android/app/src/main/res/drawable`; the Play Store icon is `android/store/play-icon-512.png` (the master without rounded corners, rendered with `rsvg-convert -w 512`). `IconTest` checks they exist at the right sizes.
 - Screenshots come from the emulator tests' device frames; add the listing images by hand.

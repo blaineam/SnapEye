@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/assets/icon-mono.svg for Android 13+ themed icons (the system tints it), scaled into the safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.88" android:scaleY="0.88">
+        <path android:strokeColor="#000000" android:strokeWidth="64" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M200,340V260a60,60 0 0 1 60,-60h80M684,200h80a60,60 0 0 1 60,60v80M824,684v80a60,60 0 0 1 -60,60h-80M340,824h-80a60,60 0 0 1 -60,-60v-80" />
+        <path android:fillColor="#000000" android:fillType="evenOdd"
+            android:pathData="M236,512C328,392 424,352 512,352s184,40 276,160c-92,120 -188,160 -276,160S328,632 236,512ZM512,400a112,112 0 1 0 0,224 112,112 0 0 0 0,-224Z" />
+        <path android:fillColor="#000000" android:pathData="M512,512m-52,0a52,52 0 1,1 104,0a52,52 0 1,1 -104,0" />
+    </group>
+</vector>

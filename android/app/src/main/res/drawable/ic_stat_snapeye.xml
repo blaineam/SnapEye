@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The mono mark for the status bar; Android uses only its shape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="1024" android:viewportHeight="1024">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="64" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M232,512C320,392 420,348 512,348s192,44 280,164c-88,120 -188,164 -280,164S320,632 232,512Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M512,512m-110,0a110,110 0 1,1 220,0a110,110 0 1,1 -220,0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="76" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M200,340V260a60,60 0 0 1 60,-60h80M684,200h80a60,60 0 0 1 60,60v80M824,684v80a60,60 0 0 1 -60,60h-80M340,824h-80a60,60 0 0 1 -60,-60v-80" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M236,512C328,392 424,352 512,352s184,40 276,160c-92,120 -188,160 -276,160S328,632 236,512ZM512,400a112,112 0 1 0 0,224 112,112 0 0 0 0,-224Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M512,512m-60,0a60,60 0 1,1 120,0a60,60 0 1,1 -120,0" />
 </vector>
