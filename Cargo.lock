@@ -3844,7 +3844,10 @@ dependencies = [
  "font8x8",
  "png",
  "pollster",
+ "serde",
+ "serde_json",
  "studio-core",
+ "tempfile",
  "thiserror 2.0.21",
  "wgpu",
 ]

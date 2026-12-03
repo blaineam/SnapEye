@@ -1,0 +1,155 @@
+//! The live engine: one tick per program frame polls the sources, draws the program through the
+//! compositor, feeds the delay buffer and the recorders. The driver (a timer thread in the app,
+//! a loop in a test) calls [`Engine::tick`] with the show clock.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use studio_core::edit::EditList;
+use studio_core::studio::Studio;
+use studio_core::time::{Fps, Micros};
+
+use crate::compositor::SceneFx;
+use crate::delay::{DelayBuffer, DelayError};
+use crate::frame::Frame;
+use crate::program::{Plan, Program};
+use crate::record::{IsoRecorder, Manifest, RecordError, SinkFactory};
+use crate::sources::VideoSource;
+
+#[derive(Debug, thiserror::Error)]
+pub enum EngineError {
+    #[error(transparent)]
+    Record(#[from] RecordError),
+    #[error(transparent)]
+    Delay(#[from] DelayError),
+    #[error("{0}")]
+    Studio(String),
+}
+
+pub struct TickOutput {
+    /// The program as it is right now (what the sanctuary screens and the local recording get).
+    pub live: Frame,
+    /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
+    /// no delay is set (then `live` is what goes out).
+    pub delayed: Option<Frame>,
+}
+
+pub struct Engine {
+    pub studio: Studio,
+    pub program: Program,
+    sources: BTreeMap<String, Box<dyn VideoSource>>,
+    iso: Option<IsoRecorder>,
+    delay: Option<DelayBuffer>,
+    fps: Fps,
+    fx: SceneFx,
+    last: BTreeMap<String, Frame>,
+}
+
+impl Engine {
+    pub fn new(studio: Studio, program: Program) -> Engine {
+        let fps = studio.project().fps;
+        Engine {
+            studio,
+            program,
+            sources: BTreeMap::new(),
+            iso: None,
+            delay: None,
+            fps,
+            fx: SceneFx::default(),
+            last: BTreeMap::new(),
+        }
+    }
+
+    pub fn add_source(&mut self, id: &str, source: Box<dyn VideoSource>) {
+        self.sources.insert(id.into(), source);
+    }
+
+    pub fn remove_source(&mut self, id: &str) {
+        self.sources.remove(id);
+        self.program.forget_source(id);
+    }
+
+    pub fn set_fx(&mut self, fx: SceneFx) {
+        self.fx = fx;
+    }
+
+    pub fn set_delay(&mut self, delay: Option<DelayBuffer>) {
+        self.delay = delay;
+    }
+
+    pub fn delay(&self) -> Option<&DelayBuffer> {
+        self.delay.as_ref()
+    }
+
+    pub fn recording(&self) -> bool {
+        self.iso.is_some()
+    }
+
+    /// Start recording: every source to its own file and the program to another, in `dir`.
+    pub fn start_recording(
+        &mut self,
+        now: Micros,
+        dir: &Path,
+        factory: Box<dyn SinkFactory>,
+    ) -> Result<(), EngineError> {
+        self.studio
+            .start_recording(now)
+            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        let c = &self.studio.project().canvas;
+        let mut iso = IsoRecorder::start(dir, now, self.fps, (c.width, c.height), factory, true)?;
+        // Every file starts with the picture its source is showing at this moment.
+        for (id, f) in &self.last {
+            iso.source_frame(id, f)?;
+        }
+        self.iso = Some(iso);
+        Ok(())
+    }
+
+    /// Stop recording and write the edit list and manifest.
+    pub fn stop_recording(&mut self, now: Micros) -> Result<Manifest, EngineError> {
+        let (edit, len) = self
+            .studio
+            .stop_recording(now)
+            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        let iso = self
+            .iso
+            .take()
+            .ok_or_else(|| EngineError::Studio("not recording".into()))?;
+        Ok(iso.finish(&edit, len)?)
+    }
+
+    pub fn edit_list(&self) -> Option<&EditList> {
+        self.studio.edit_list()
+    }
+
+    /// One program frame at `now` on the show clock.
+    pub fn tick(&mut self, now: Micros) -> Result<TickOutput, EngineError> {
+        self.studio
+            .tick(now)
+            .map_err(|e| EngineError::Studio(e.to_string()))?;
+        for (id, src) in self.sources.iter_mut() {
+            if let Some(f) = src.poll(now) {
+                self.program.set_source_frame(id, &f);
+                if let Some(iso) = &mut self.iso {
+                    iso.source_frame(id, &f)?;
+                }
+                self.last.insert(id.clone(), f);
+            }
+        }
+        let plan = Plan::from_studio(&mut self.studio, now);
+        let live = self
+            .program
+            .render(self.studio.project(), &plan, &self.fx, None, now);
+        if let Some(iso) = &mut self.iso {
+            iso.program_frame(&live)?;
+        }
+        let delayed = match &mut self.delay {
+            Some(d) => {
+                d.push(live.clone())?;
+                d.pop(now)?
+            }
+            None => None,
+        };
+        Ok(TickOutput { live, delayed })
+    }
+}

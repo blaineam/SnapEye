@@ -6,9 +6,12 @@
 
 pub mod compositor;
 pub mod delay;
+pub mod engine;
 pub mod frame;
 pub mod gpu;
 pub mod program;
+pub mod record;
+pub mod rerender;
 pub mod sources;
 pub mod titleraster;
 

@@ -1,0 +1,294 @@
+//! ISO recording: every source goes to its own file as it arrives, the program goes to another,
+//! and the switch log is written beside them as the edit list, so the mix can be changed and
+//! re-rendered later (see [`crate::rerender`]).
+//!
+//! Where a frame goes is a [`FrameSink`]; the platform supplies the MP4 writer (Media Foundation
+//! on Windows, [`crate::win`]) and tests use the lossless in-memory sink.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+use studio_core::edit::EditList;
+use studio_core::time::{Fps, Micros};
+
+use crate::frame::Frame;
+
+#[derive(Debug, thiserror::Error)]
+pub enum RecordError {
+    #[error("could not write {0}: {1}")]
+    Io(String, String),
+    #[error("{0}")]
+    Sink(String),
+    #[error("not a valid recording folder: {0}")]
+    Manifest(String),
+}
+
+/// Takes pictures, with times relative to the start of the recording, and writes a file.
+pub trait FrameSink: Send {
+    fn write(&mut self, frame: &Frame) -> Result<(), RecordError>;
+    /// Finish the file; returns how many pictures it holds.
+    fn finish(self: Box<Self>) -> Result<u64, RecordError>;
+}
+
+pub trait SinkFactory: Send {
+    fn create(
+        &mut self,
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: Fps,
+    ) -> Result<Box<dyn FrameSink>, RecordError>;
+}
+
+/// Keeps every written picture in memory, by file path. Lossless, so tests can compare exactly.
+#[derive(Clone, Default)]
+pub struct MemoryStore(pub Arc<Mutex<BTreeMap<PathBuf, Vec<Frame>>>>);
+
+impl MemoryStore {
+    pub fn frames(&self, path: &Path) -> Vec<Frame> {
+        self.0
+            .lock()
+            .expect("store lock")
+            .get(path)
+            .cloned()
+            .unwrap_or_default()
+    }
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.0.lock().expect("store lock").keys().cloned().collect()
+    }
+}
+
+struct MemorySink {
+    store: MemoryStore,
+    path: PathBuf,
+}
+
+impl FrameSink for MemorySink {
+    fn write(&mut self, f: &Frame) -> Result<(), RecordError> {
+        self.store
+            .0
+            .lock()
+            .expect("store lock")
+            .entry(self.path.clone())
+            .or_default()
+            .push(f.clone());
+        Ok(())
+    }
+    fn finish(self: Box<Self>) -> Result<u64, RecordError> {
+        Ok(self.store.frames(&self.path).len() as u64)
+    }
+}
+
+pub struct MemoryFactory(pub MemoryStore);
+
+impl SinkFactory for MemoryFactory {
+    fn create(
+        &mut self,
+        path: &Path,
+        _w: u32,
+        _h: u32,
+        _fps: Fps,
+    ) -> Result<Box<dyn FrameSink>, RecordError> {
+        self.0
+             .0
+            .lock()
+            .expect("store lock")
+            .entry(path.to_path_buf())
+            .or_default();
+        Ok(Box::new(MemorySink {
+            store: self.0.clone(),
+            path: path.to_path_buf(),
+        }))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IsoFile {
+    pub source: String,
+    pub file: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// `iso.json`: what is in a recording folder.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Manifest {
+    pub version: u32,
+    pub fps: Fps,
+    pub canvas_width: u32,
+    pub canvas_height: u32,
+    pub program: Option<String>,
+    pub sources: Vec<IsoFile>,
+    pub edit_list: String,
+    /// Length of the recording on the show clock.
+    pub length_us: Micros,
+}
+
+pub const MANIFEST_NAME: &str = "iso.json";
+pub const EDIT_LIST_NAME: &str = "edit-list.json";
+
+impl Manifest {
+    pub fn read(dir: &Path) -> Result<Manifest, RecordError> {
+        let p = dir.join(MANIFEST_NAME);
+        let text = std::fs::read_to_string(&p)
+            .map_err(|e| RecordError::Manifest(format!("{}: {e}", p.display())))?;
+        serde_json::from_str(&text).map_err(|e| RecordError::Manifest(e.to_string()))
+    }
+}
+
+struct Track {
+    source: String,
+    file: String,
+    width: u32,
+    height: u32,
+    sink: Box<dyn FrameSink>,
+}
+
+/// A recording in progress.
+pub struct IsoRecorder {
+    dir: PathBuf,
+    started_at: Micros,
+    fps: Fps,
+    canvas: (u32, u32),
+    factory: Box<dyn SinkFactory>,
+    tracks: Vec<Track>,
+    program: Option<(String, Box<dyn FrameSink>)>,
+    frames_written: BTreeMap<String, u64>,
+}
+
+fn file_name(source: &str) -> String {
+    let safe: String = source
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("iso-{safe}.mp4")
+}
+
+impl IsoRecorder {
+    pub fn start(
+        dir: &Path,
+        started_at: Micros,
+        fps: Fps,
+        canvas: (u32, u32),
+        mut factory: Box<dyn SinkFactory>,
+        record_program: bool,
+    ) -> Result<IsoRecorder, RecordError> {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| RecordError::Io(dir.display().to_string(), e.to_string()))?;
+        let program = if record_program {
+            let name = "program.mp4".to_string();
+            let sink = factory.create(&dir.join(&name), canvas.0, canvas.1, fps)?;
+            Some((name, sink))
+        } else {
+            None
+        };
+        Ok(IsoRecorder {
+            dir: dir.to_path_buf(),
+            started_at,
+            fps,
+            canvas,
+            factory,
+            tracks: Vec::new(),
+            program,
+            frames_written: BTreeMap::new(),
+        })
+    }
+
+    pub fn started_at(&self) -> Micros {
+        self.started_at
+    }
+
+    fn rel(&self, pts: Micros) -> Micros {
+        pts.saturating_sub(self.started_at)
+    }
+
+    /// A new picture from a source. The file for a source is created at its first picture, at
+    /// that picture's own size (never rescaled: the ISO is the original).
+    pub fn source_frame(&mut self, source: &str, f: &Frame) -> Result<(), RecordError> {
+        let idx = match self.tracks.iter().position(|t| t.source == source) {
+            Some(i) => i,
+            None => {
+                let file = file_name(source);
+                let sink =
+                    self.factory
+                        .create(&self.dir.join(&file), f.width, f.height, self.fps)?;
+                self.tracks.push(Track {
+                    source: source.into(),
+                    file,
+                    width: f.width,
+                    height: f.height,
+                    sink,
+                });
+                self.tracks.len() - 1
+            }
+        };
+        let mut out = f.clone();
+        out.pts = self.rel(f.pts);
+        self.tracks[idx].sink.write(&out)?;
+        *self.frames_written.entry(source.into()).or_default() += 1;
+        Ok(())
+    }
+
+    pub fn program_frame(&mut self, f: &Frame) -> Result<(), RecordError> {
+        let rel = self.rel(f.pts);
+        if let Some((_, sink)) = &mut self.program {
+            let mut out = f.clone();
+            out.pts = rel;
+            sink.write(&out)?;
+        }
+        Ok(())
+    }
+
+    pub fn frames_written(&self, source: &str) -> u64 {
+        self.frames_written.get(source).copied().unwrap_or(0)
+    }
+
+    /// Close every file and write `edit-list.json` and `iso.json`.
+    pub fn finish(self, edit: &EditList, length_us: Micros) -> Result<Manifest, RecordError> {
+        let mut sources = Vec::new();
+        for t in self.tracks {
+            t.sink.finish()?;
+            sources.push(IsoFile {
+                source: t.source,
+                file: t.file,
+                width: t.width,
+                height: t.height,
+            });
+        }
+        let program = match self.program {
+            Some((name, sink)) => {
+                sink.finish()?;
+                Some(name)
+            }
+            None => None,
+        };
+        let manifest = Manifest {
+            version: 1,
+            fps: self.fps,
+            canvas_width: self.canvas.0,
+            canvas_height: self.canvas.1,
+            program,
+            sources,
+            edit_list: EDIT_LIST_NAME.into(),
+            length_us,
+        };
+        let w = |name: &str, text: String| {
+            std::fs::write(self.dir.join(name), text)
+                .map_err(|e| RecordError::Io(name.into(), e.to_string()))
+        };
+        w(EDIT_LIST_NAME, edit.to_json())?;
+        w(
+            MANIFEST_NAME,
+            serde_json::to_string_pretty(&manifest).expect("a manifest serialises"),
+        )?;
+        Ok(manifest)
+    }
+}

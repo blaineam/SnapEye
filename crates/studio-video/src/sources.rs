@@ -155,7 +155,9 @@ impl TestPattern {
 
 impl VideoSource for TestPattern {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
-        let n = self.fps.frame_at(now);
+        // The newest frame that has already started: never stamped in the future.
+        let den = u128::from(self.fps.den) * 1_000_000;
+        let n = (u128::from(now) * u128::from(self.fps.num) / den) as u64;
         if self.last == Some(n) {
             return None;
         }

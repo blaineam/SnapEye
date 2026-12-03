@@ -1,0 +1,284 @@
+//! ISO recording, the edit list on disk, and re-render equals live.
+
+use std::collections::HashMap;
+
+use studio_core::edit::{EditList, Origin};
+use studio_core::project::Project;
+use studio_core::scene::{Layer, Rect, Scene, Source, SourceKind};
+use studio_core::studio::Studio;
+use studio_core::time::{ms, secs, Fps};
+use studio_core::transition::{Direction, Transition};
+use studio_video::engine::Engine;
+use studio_video::program::Program;
+use studio_video::record::{Manifest, MemoryFactory, MemoryStore, EDIT_LIST_NAME};
+use studio_video::rerender::{self, IsoReader, MemoryIso};
+use studio_video::sources::TestPattern;
+use studio_video::{gpu_for_tests, Frame};
+
+const W: u32 = 160;
+const H: u32 = 90;
+
+fn project() -> Project {
+    let mut p = Project::new("t");
+    p.canvas.width = W;
+    p.canvas.height = H;
+    p.fps = Fps::F25;
+    for id in ["cam1", "cam2"] {
+        p.sources.push(Source {
+            id: id.into(),
+            name: id.into(),
+            kind: SourceKind::Camera { device: id.into() },
+        });
+    }
+    p.scenes.push(Scene {
+        id: "wide".into(),
+        name: "wide".into(),
+        layers: vec![Layer::full("cam1")],
+    });
+    p.scenes.push(Scene {
+        id: "pastor".into(),
+        name: "pastor".into(),
+        layers: vec![Layer::full("cam2")],
+    });
+    // A picture-in-picture scene exercises more than a full-frame copy.
+    let mut pip = Layer::full("cam2");
+    pip.transform.rect = Rect {
+        x: 0.6,
+        y: 0.6,
+        w: 0.35,
+        h: 0.35,
+    };
+    p.scenes.push(Scene {
+        id: "both".into(),
+        name: "both".into(),
+        layers: vec![Layer::full("cam1"), pip],
+    });
+    p
+}
+
+/// Run a 6 second show with a few switches, recording from 1 s to 5 s.
+fn run(dir: &std::path::Path, store: &MemoryStore) -> Option<(Manifest, Vec<Frame>, Project)> {
+    let gpu = gpu_for_tests()?;
+    let proj = project();
+    let mut eng = Engine::new(Studio::new(proj.clone()), Program::new(gpu, W, H));
+    // The two cameras have different native sizes and rates: the ISO keeps each as it is.
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(96, 54, Fps::F30)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    let rec_start = secs(1);
+    let mut program_frames = Vec::new();
+    let switches = [
+        (
+            secs(2),
+            "pastor",
+            Transition::Fade {
+                duration_us: ms(800),
+            },
+        ),
+        (
+            ms(3500),
+            "both",
+            Transition::Slide {
+                duration_us: ms(600),
+                direction: Direction::Left,
+            },
+        ),
+        (secs(4), "wide", Transition::Cut),
+    ];
+    let mut next = 0;
+    let mut manifest = None;
+    let total = Fps::F25.frame_at(secs(6));
+    for n in 0..total {
+        let now = Fps::F25.time_of(n);
+        if now == rec_start {
+            eng.start_recording(now, dir, Box::new(MemoryFactory(store.clone())))
+                .unwrap();
+        }
+        while next < switches.len() && switches[next].0 <= now {
+            let (_, scene, tr) = &switches[next];
+            eng.studio
+                .switch(now, scene, Some(tr.clone()), Origin::Manual)
+                .unwrap();
+            next += 1;
+        }
+        let out = eng.tick(now).unwrap();
+        if eng.recording() && now >= rec_start && now < secs(5) {
+            program_frames.push(out.live);
+        }
+        if now == secs(5) - Fps::F25.time_of(1) {
+            // The last frame recorded; stop right after it.
+        }
+        if now + Fps::F25.time_of(1) == secs(5) {
+            manifest = Some(eng.stop_recording(secs(5)).unwrap());
+        }
+    }
+    Some((manifest?, program_frames, proj))
+}
+
+#[test]
+fn every_source_is_recorded_on_its_own_and_the_program_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let Some((m, program, _)) = run(dir.path(), &store) else {
+        return;
+    };
+    assert_eq!(m.sources.len(), 2);
+    let c1 = store.frames(&dir.path().join("iso-cam1.mp4"));
+    let c2 = store.frames(&dir.path().join("iso-cam2.mp4"));
+    // cam1: the picture it was showing at the start plus a new one every 40 ms for 4 s.
+    assert_eq!(c1.len(), 1 + 100, "the start picture, then 25 fps for 4 s");
+    assert!(
+        c2.len() >= 100 && c2.len() <= 123,
+        "30 fps for 4 s: {}",
+        c2.len()
+    );
+    assert_eq!(
+        (c2[0].width, c2[0].height),
+        (96, 54),
+        "ISO keeps the original size"
+    );
+    assert_eq!(
+        m.sources.iter().find(|s| s.source == "cam2").unwrap().width,
+        96
+    );
+    assert!(
+        c1.windows(2).all(|w| w[0].pts <= w[1].pts),
+        "times only go forward"
+    );
+    assert_eq!(c1[0].pts, 0);
+    // The counter in each picture still matches the time it is stamped with.
+    for f in &c1[1..] {
+        assert_eq!(
+            TestPattern::read_counter(f),
+            Fps::F25.frame_at(f.pts + secs(1))
+        );
+    }
+    let prog = store.frames(&dir.path().join("program.mp4"));
+    assert_eq!(
+        prog.len(),
+        100,
+        "one program frame per tick: 25 fps for 4 s"
+    );
+    assert_eq!(prog.len(), program.len());
+    assert_eq!(prog[0].pts, 0);
+    assert_eq!(prog[99].pts, Fps::F25.time_of(99));
+    assert_eq!(m.length_us, secs(4));
+}
+
+#[test]
+fn the_edit_list_and_manifest_are_written_beside_the_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let Some((m, _, _)) = run(dir.path(), &store) else {
+        return;
+    };
+    let read = Manifest::read(dir.path()).unwrap();
+    assert_eq!(read, m);
+    let text = std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap();
+    let list = EditList::from_json(&text).unwrap();
+    // wide at 0 (recording started on it), then pastor, both, wide, relative to the start.
+    let scenes: Vec<&str> = list.events.iter().map(|e| e.scene.as_str()).collect();
+    assert_eq!(scenes, ["wide", "pastor", "both", "wide"]);
+    let times: Vec<u64> = list.events.iter().map(|e| e.at).collect();
+    assert_eq!(times, [0, secs(1), ms(2520), secs(3)]);
+}
+
+#[test]
+fn re_rendering_the_recording_gives_the_live_program_frame_for_frame() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let Some((m, live, proj)) = run(dir.path(), &store) else {
+        return;
+    };
+    let list =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+    for s in &m.sources {
+        readers.insert(
+            s.source.clone(),
+            Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+        );
+    }
+    // Separate program, as the editor would have.
+    let mut program = Program::new(gpu, W, H);
+    let out_store = MemoryStore::default();
+    let mut factory = MemoryFactory(out_store.clone());
+    let path = dir.path().join("final.mp4");
+    let mut sink =
+        studio_video::record::SinkFactory::create(&mut factory, &path, W, H, m.fps).unwrap();
+    let sum = rerender::render(
+        &proj,
+        &list,
+        &mut readers,
+        &mut program,
+        m.fps,
+        m.length_us,
+        sink.as_mut(),
+    )
+    .unwrap();
+    assert_eq!(sum.frames, 100);
+    let rendered = out_store.frames(&path);
+    assert_eq!(rendered.len(), live.len());
+    for (i, (a, b)) in rendered.iter().zip(&live).enumerate() {
+        assert_eq!(
+            a.rgba, b.rgba,
+            "frame {i} differs between the re-render and the live program"
+        );
+    }
+}
+
+#[test]
+fn a_changed_edit_list_changes_the_mix_without_touching_the_sources() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let Some((m, live, proj)) = run(dir.path(), &store) else {
+        return;
+    };
+    let mut list =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    // The editor moves the first cut from 1 s to 2 s: the pastor shot starts later.
+    list.events[1].at = secs(2);
+    let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+    for s in &m.sources {
+        readers.insert(
+            s.source.clone(),
+            Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+        );
+    }
+    let mut program = Program::new(gpu, W, H);
+    let out = MemoryStore::default();
+    let mut f = MemoryFactory(out.clone());
+    let path = dir.path().join("edited.mp4");
+    let mut sink = studio_video::record::SinkFactory::create(&mut f, &path, W, H, m.fps).unwrap();
+    rerender::render(
+        &proj,
+        &list,
+        &mut readers,
+        &mut program,
+        m.fps,
+        m.length_us,
+        sink.as_mut(),
+    )
+    .unwrap();
+    let edited = out.frames(&path);
+    // Before the old cut both agree; at 1.5 s the live show had moved to the pastor, the edit has not.
+    assert_eq!(edited[10].rgba, live[10].rgba);
+    assert_ne!(edited[37].rgba, live[37].rgba);
+}
+
+#[test]
+fn memory_iso_reader_finds_the_newest_picture_at_or_before_a_time() {
+    let mut r = MemoryIso::new(
+        (0..5)
+            .map(|i| Frame::solid(2, 2, [i as u8, 0, 0, 255], i * 100))
+            .collect(),
+    );
+    assert!(r.frame_at(0).is_some());
+    assert_eq!(r.frame_at(250).unwrap().pts, 200);
+    assert_eq!(r.frame_at(10_000).unwrap().pts, 400);
+    assert_eq!(r.frame_at(150).unwrap().pts, 100, "can step back");
+}

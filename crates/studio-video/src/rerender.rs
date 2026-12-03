@@ -1,0 +1,81 @@
+//! Re-render: apply an edit list to the ISO recordings through the same compositor as the live
+//! show, to produce the final program file. Because both paths call [`crate::program::Program`]
+//! with a [`Plan`], what a recording looks like does not depend on whether it was made live.
+
+use std::collections::HashMap;
+
+use studio_core::edit::EditList;
+use studio_core::project::Project;
+use studio_core::time::{Fps, Micros};
+
+use crate::compositor::SceneFx;
+use crate::frame::Frame;
+use crate::program::{Plan, Program};
+use crate::record::{FrameSink, RecordError};
+
+/// Random access into one recorded source: the newest picture at or before a time.
+pub trait IsoReader {
+    fn frame_at(&mut self, t: Micros) -> Option<Frame>;
+}
+
+/// An ISO file held in memory (tests, and short clips).
+pub struct MemoryIso {
+    frames: Vec<Frame>,
+    next: usize,
+}
+
+impl MemoryIso {
+    pub fn new(frames: Vec<Frame>) -> Self {
+        MemoryIso { frames, next: 0 }
+    }
+}
+
+impl IsoReader for MemoryIso {
+    fn frame_at(&mut self, t: Micros) -> Option<Frame> {
+        // Usually moving forward; step back only when asked to.
+        while self.next > 0 && self.frames.get(self.next - 1).is_some_and(|f| f.pts > t) {
+            self.next -= 1;
+        }
+        while self.frames.get(self.next).is_some_and(|f| f.pts <= t) {
+            self.next += 1;
+        }
+        self.next.checked_sub(1).map(|i| self.frames[i].clone())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct RenderSummary {
+    pub frames: u64,
+    pub length_us: Micros,
+}
+
+/// Render `[0, length_us)` of the edit list at `fps` into `sink`.
+pub fn render(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    program: &mut Program,
+    fps: Fps,
+    length_us: Micros,
+    sink: &mut dyn FrameSink,
+) -> Result<RenderSummary, RecordError> {
+    let total = fps.frame_at(length_us);
+    for n in 0..total {
+        let t = fps.time_of(n);
+        for (id, r) in readers.iter_mut() {
+            if let Some(f) = r.frame_at(t) {
+                // Only a changed picture needs sending to the GPU.
+                if program.source_pts(id) != Some(f.pts) {
+                    program.set_source_frame(id, &f);
+                }
+            }
+        }
+        let plan = Plan::from_edit_list(edit, t);
+        let frame = program.render(project, &plan, &SceneFx::default(), None, t);
+        sink.write(&frame)?;
+    }
+    Ok(RenderSummary {
+        frames: total,
+        length_us,
+    })
+}
