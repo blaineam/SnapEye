@@ -307,6 +307,29 @@ like a Zoom or Teams call.
 - Works with keying: a keyed (luma/chroma) presenter can sit over content as one tile while other
   cameras stay in the gallery.
 
+## Virtual camera and virtual microphone (owner idea, 2026-12-02)
+
+SnapEye's program output (any scene, layout, the slides, the clean-up chain's audio) can appear as an
+ordinary webcam and microphone in other programs: Zoom, Teams, Meet, OBS, browsers, a phone's cast target
+on the same computer. So a church or presenter can run SnapEye as the production desk and send the result
+into a meeting or a stream tool with no extra hardware.
+
+- **Windows**: the Windows 11 Media Foundation virtual camera (`MFCreateVirtualCamera`, a user-mode
+  camera source with no driver) as the main route, with a documented fallback for older Windows only if
+  one can be done without shipping an unsigned driver. Virtual microphone: needs a virtual audio device;
+  research honestly (a signed driver we cannot ship cheaply, or recommend a user-installed virtual cable
+  as the sink while SnapEye routes the program audio to it, and say which).
+- **macOS**: a CoreMediaIO camera extension (system extension, user approval needed once) and, for audio,
+  an Audio Server plug-in or recommending a user-installed virtual device; both need signing and
+  notarisation, which the release process already covers.
+- **Linux**: a PipeWire video node (preferred) and `v4l2loopback` where the user has it installed;
+  virtual microphone as a PipeWire/PulseAudio virtual source.
+- Not on phones or in the browser (the platforms do not allow it); state that in the UI.
+- Behaviour: choose which output feeds it (program, preview, a custom layout, slides only), resolution and
+  frame rate (up to 1080p60, with a conservative default), a "no signal" card when idle, mirror and flip
+  options for apps that mirror, and a clear on/off with a visible indicator. Cleans up after itself
+  (never leaves a device registered after uninstall).
+
 ## Architecture
 
 New crates beside the existing ones, so the capture app and Studio share what they can:

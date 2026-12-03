@@ -109,6 +109,8 @@ window, NDI, a VST3 host, recording and streaming are unbuilt, so Built stays `p
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
+| Virtual camera: program, preview or a chosen output as a webcam for Zoom, Teams, Meet, OBS and browsers (Windows Media Foundation, macOS camera extension, Linux PipeWire/v4l2loopback) | - | - | owner idea 2026-12-02; CI reads frames back through each OS's own camera API where the runner allows; macOS approval and real meeting apps are manual |
+| Virtual microphone: program audio as a microphone for other apps (Linux virtual source; Windows and macOS by the honest route the research finds) | - | - | |
 | Multi-view layouts: PiP, side-by-side, speaker plus strip, gallery grid, content plus sidebar, custom drag-and-resize layouts with per-tile styling, animated live switching, logged in the edit list | - | - | owner idea 2026-12-02; golden renders and re-render equality |
 | Auto layout: PiP when a video or deck plays, speaker highlight, guest tiles joining and leaving, gallery paging, with the armed/override rules | - | - | |
 | Import fidelity: PowerPoint formatting preserved (positions, fonts, colours, effects, backgrounds, notes) with an import report and font substitution warnings | - | - | owner priority 2026-12-02; tested with fixture decks and per-feature golden renders; eyeball comparison with PowerPoint is manual |
