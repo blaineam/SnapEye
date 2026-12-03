@@ -919,4 +919,17 @@ mod tests {
             404
         );
     }
+
+    #[test]
+    fn every_script_the_studio_page_imports_is_served() {
+        for (name, _, body) in STUDIO_FILES {
+            for part in body.split("from \"./").skip(1) {
+                let file = part.split('"').next().unwrap();
+                assert!(
+                    STUDIO_FILES.iter().any(|f| f.0 == file),
+                    "{name} imports ./{file}, which the remote does not serve"
+                );
+            }
+        }
+    }
 }
