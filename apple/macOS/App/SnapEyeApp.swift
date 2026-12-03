@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // UI tests need the controls window up at launch; a normal run is a menu bar app with no Dock icon.
+        if ProcessInfo.processInfo.arguments.contains("--studio") { StudioWindowController.shared.show() }
         guard ProcessInfo.processInfo.arguments.contains("--fake-capture") else { return }
         NSApp.setActivationPolicy(.regular)
         let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 420, height: 560), styleMask: [.titled, .closable], backing: .buffered, defer: false)

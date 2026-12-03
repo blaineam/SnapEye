@@ -1,0 +1,4 @@
+module StudioHostC {
+    header "studio_host.h"
+    export *
+}

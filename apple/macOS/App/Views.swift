@@ -12,6 +12,7 @@ struct MenuContent: View {
         Button(m.isRecording ? "Stop Recording" : "Record Screen  (\(m.settings.hotkeys.record))") { m.toggleRecording() }
         Divider()
         Text(m.status)
+        Button("Open Studio") { StudioWindowController.shared.show() }
         Button("Show SnapEye") { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
         SettingsLink { Text("Settings…") }
         Divider()

@@ -5705,6 +5705,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-host-ffi"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "studio-audio",
+ "studio-audio-rt",
+ "studio-auto",
+ "studio-camera",
+ "studio-clean",
+ "studio-color",
+ "studio-core",
+ "studio-io",
+ "studio-pilot",
+ "studio-video",
+]
+
+[[package]]
 name = "studio-import-propresenter"
 version = "0.1.0"
 dependencies = [
