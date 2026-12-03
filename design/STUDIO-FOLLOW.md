@@ -105,7 +105,21 @@ books, Psalms in several spoken forms) and 12 sentences that must not parse (mar
 
 ### Audio end-to-end (CI, real recogniser)
 
-AUDIO_RESULTS_PLACEHOLDER
+Measured in wave run 47044454001 (commit 082c3e0; Vosk small en-us, espeak-ng synthetic clips). The
+clips are synthetic speech, not people, so treat these as a floor on plumbing, not a forecast.
+
+| Clip | Word error | Slide changes | Right | Wrong | Missed | Mean delay |
+|---|---|---|---|---|---|---|
+| Spoken sermon (key points, reference) | 48% | 6 | 4 | 0 | 2 | 4.6 s |
+| Sung-like, in order | 27% | 6 | 5 | 0 | 1 | 2.7 s |
+| Sung-like + band noise + pitched harmony (12 dB) | over 100% (insertions) | 6 | 0 | 0 | 6 | none |
+| Sung-like, chorus repeated, verse 2 skipped | 28% | 4 | 1 | 0 | 3 | 2.4 s |
+
+Reading it honestly: nothing advanced wrongly in any row, but on the harmony-plus-noise clip the
+recogniser produced more junk words than were sung and autopilot stayed put, and the repeated-chorus
+clip lagged. The CI test therefore gates on no wrong advances everywhere and on progress only for the
+clean in-order clip. Real singing over a PA is expected to behave worse than the clean row and a
+band worse still; the manual check list below is the real test.
 
 ## What was not tested (the owner's manual check list)
 

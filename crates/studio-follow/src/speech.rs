@@ -398,17 +398,28 @@ impl SpeechFollower {
             .into_iter()
             .rev()
             .collect();
-        let wemb = self.embedder.as_ref().map(|e| {
-            let text: Vec<&str> = self
-                .window
-                .iter()
-                .rev()
-                .take(30)
-                .map(|(t, _)| t.norm.as_str())
-                .collect();
-            let text: Vec<&str> = text.into_iter().rev().collect();
-            e.embed(&text.join(" "))
-        });
+        // Several window lengths: a short one finds a point just made, a long one a point
+        // spread over many words. Each slide takes its best.
+        let wembs: Vec<Vec<f32>> = self
+            .embedder
+            .as_ref()
+            .map(|e| {
+                [10usize, 18, 30]
+                    .iter()
+                    .map(|&n| {
+                        let text: Vec<&str> = self
+                            .window
+                            .iter()
+                            .rev()
+                            .take(n)
+                            .map(|(t, _)| t.norm.as_str())
+                            .collect();
+                        let text: Vec<&str> = text.into_iter().rev().collect();
+                        e.embed(&text.join(" "))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         self.slides
             .iter()
             .map(|s| {
@@ -426,11 +437,16 @@ impl SpeechFollower {
                 } else {
                     0.0
                 };
-                match (&wemb, &s.emb) {
+                match (wembs.is_empty(), &s.emb) {
                     // A model's cosine for unrelated sentences sits well above zero: take the
                     // baseline off so only real closeness counts.
-                    (Some(w), Some(e)) if !w.is_empty() && !e.is_empty() => {
-                        let emb = ((cosine(w, e) - 0.15) / 0.85).max(0.0);
+                    (false, Some(e)) if !e.is_empty() => {
+                        let best = wembs
+                            .iter()
+                            .filter(|w| !w.is_empty())
+                            .map(|w| cosine(w, e))
+                            .fold(0.0f32, f32::max);
+                        let emb = ((best - 0.15) / 0.85).max(0.0);
                         0.35 * lex + 0.2 * phrase.min(1.0) + 0.6 * emb
                     }
                     _ => 0.5 * lex + 0.3 * phrase.min(1.0) + 0.3 * lex,
