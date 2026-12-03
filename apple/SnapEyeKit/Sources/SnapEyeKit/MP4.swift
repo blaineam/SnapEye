@@ -177,4 +177,42 @@ public final class MP4Reader: @unchecked Sendable {
         reader.cancelReading()
         (reader, output) = try Self.makeReader(asset: asset, track: track)
     }
+
+    /// The file's sound as interleaved stereo Float at 48 kHz: `frames` sample frames starting `atMicros` into the file
+    /// into `out` (zero-filled first, so a short or missing track leaves silence). Returns the number of sample frames
+    /// that are real sound: 0 when the file has no sound track. AVAssetReader hides the AAC encoder delay, so the times
+    /// are the file's own.
+    public func readAudio(atMicros: Int64, frames: Int, into out: UnsafeMutablePointer<Float>) -> Int {
+        memset(out, 0, frames * 2 * MemoryLayout<Float>.size)
+        let asset = AVURLAsset(url: url)
+        guard frames > 0, let track = asset.tracks(withMediaType: .audio).first, let r = try? AVAssetReader(asset: asset) else { return 0 }
+        let o = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+        ])
+        r.timeRange = CMTimeRange(start: CMTime(value: atMicros, timescale: 1_000_000), duration: CMTime(value: Int64(frames), timescale: 48_000))
+        guard r.canAdd(o) else { return 0 }
+        r.add(o)
+        guard r.startReading() else { return 0 }
+        let startFrame = Int((Double(atMicros) * 48_000 / 1_000_000).rounded())
+        var real = 0
+        while let sb = o.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+            let pts = CMSampleBufferGetPresentationTimeStamp(sb)
+            var at = Int((pts.seconds * 48_000).rounded()) - startFrame          // where this block lands in `out`
+            var count = CMSampleBufferGetNumSamples(sb)
+            var skip = 0
+            if at < 0 { skip = -at; at = 0 }
+            count -= skip
+            guard count > 0, at < frames else { continue }
+            count = min(count, frames - at)
+            var length = 0; var ptr: UnsafeMutablePointer<CChar>?
+            guard CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &ptr) == kCMBlockBufferNoErr, let base = ptr else { continue }
+            let src = UnsafeRawPointer(base).assumingMemoryBound(to: Float.self) + skip * 2
+            if (skip + count) * 2 * MemoryLayout<Float>.size > length { count = max(0, length / (2 * MemoryLayout<Float>.size) - skip) }
+            memcpy(out + at * 2, src, count * 2 * MemoryLayout<Float>.size)
+            real = max(real, at + count)
+        }
+        return real
+    }
 }

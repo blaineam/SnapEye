@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 import SnapEyeKit
 @testable import SnapEye
 
@@ -88,17 +89,37 @@ final class StudioHostTests: XCTestCase {
         try XCTSkipIf(host.frame() == nil && { Thread.sleep(forTimeInterval: 1); return host.frame() == nil }(), "the video engine did not start (no graphics adapter)")
         let started = try XCTUnwrap(host.dispatch(["op": "press", "id": "record"]))
         XCTAssertEqual(started["ok"] as? Bool, true, "\(started)")
-        Thread.sleep(forTimeInterval: 2.2)
+        // A 440 Hz tone into the first microphone input while recording, in 100 ms pieces for 2.2 s.
+        var phase = 0.0
+        for _ in 0..<22 {
+            var chunk = [Float](repeating: 0, count: 4800)
+            for i in 0..<4800 { chunk[i] = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / 48_000 }
+            host.feedAudio(input: "mic1", mono48k: chunk)
+            Thread.sleep(forTimeInterval: 0.1)
+        }
         let stopped = try XCTUnwrap(host.dispatch(["op": "press", "id": "record"]))
         XCTAssertEqual(stopped["ok"] as? Bool, true, "\(stopped)")
         Thread.sleep(forTimeInterval: 0.5)
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
         let program = try XCTUnwrap(files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
+        let listing = files.map { f in "\(f.lastPathComponent): audio tracks \(AVURLAsset(url: f).tracks(withMediaType: .audio).count)" }.joined(separator: "; ")
+        let manifest = (try? String(contentsOf: program.deletingLastPathComponent().appendingPathComponent("manifest.json"), encoding: .utf8)) ?? "(no manifest)"
         let r = try MP4Reader(url: program)
         var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
         var n = 0; var last: Int64 = 0
         while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { n += 1; last = t }
         XCTAssertGreaterThan(n, 10, "pictures were recorded")
         XCTAssertEqual(Double(last) / 1_000_000, 2.0, accuracy: 1.0, "about two seconds long")
+        // The sound track: present, about as long as the pictures, and the tone is in it (Goertzel).
+        var snd = [Float](repeating: 0, count: 48_000 * 2)
+        let real = snd.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 500_000, frames: 48_000, into: $0.baseAddress!) }
+        XCTAssertGreaterThan(real, 40_000, "a sound track with sound from 0.5 s on. Files: \(listing). Program: \(program.lastPathComponent). Manifest: \(manifest.prefix(1500))")
+        let mono = (0..<8192).map { snd[$0 * 2 + 8_000] }
+        func power(_ f: Double) -> Double {
+            let k = 2 * cos(2 * .pi * f / 48_000); var s1 = 0.0, s2 = 0.0
+            for v in mono { let s0 = Double(v) + k * s1 - s2; s2 = s1; s1 = s0 }
+            return (s1 * s1 + s2 * s2 - k * s1 * s2) / Double(mono.count * mono.count)
+        }
+        XCTAssertGreaterThan(power(440), 20 * power(1_000), "the 440 Hz tone is in the recording")
     }
 }

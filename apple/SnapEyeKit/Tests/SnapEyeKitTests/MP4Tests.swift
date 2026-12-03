@@ -99,6 +99,52 @@ final class MP4AudioTests: XCTestCase {
         XCTAssertGreaterThan(goertzel(slice, freq: 440, rate: Double(rate)), 20 * goertzel(slice, freq: 1_000, rate: Double(rate)), "the 440 Hz tone is there")
     }
 
+    /// MP4Reader.readAudio: what the engine pulls for a re-render (stereo Float, 48 kHz, from a time offset).
+    func testReaderHandsBackTheSoundFromAnOffsetAndPadsPastTheEnd() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4r-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let w = 128, h = 72, rate = 48_000
+        let wr = try MP4Writer(url: url, width: w, height: h, fps: 30, audio: true)
+        let pix = [UInt8](repeating: 90, count: w * h * 4)
+        var n = 0, phase = 0.0
+        for block in 0..<100 {                       // two seconds of 440 Hz
+            var smp = [Float](repeating: 0, count: 960 * 2)
+            for i in 0..<960 { let v = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / Double(rate); smp[i * 2] = v; smp[i * 2 + 1] = v }
+            _ = smp.withUnsafeBufferPointer { wr.appendAudio(samples: $0.baseAddress!, frames: 960, channels: 2, rate: rate, atMicros: Int64(block) * 20_000) }
+            while Double(n) / 30 <= Double(block + 1) * 0.02 && n < 60 {
+                pix.withUnsafeBufferPointer { _ = wr.append(bgra: $0.baseAddress!, width: w, height: h, stride: w * 4, ptsMicros: Int64(Double(n) / 30 * 1_000_000)) }; n += 1
+            }
+        }
+        _ = try wr.finish()
+        let r = try MP4Reader(url: url)
+
+        // A one-second chunk from 0.25 s: all real, and the tone is in it.
+        var out = [Float](repeating: 0, count: rate * 2)
+        let real = out.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 250_000, frames: rate, into: $0.baseAddress!) }
+        XCTAssertEqual(real, rate, accuracy: 2_400, "about a full second of real sound")
+        let mono = (0..<8192).map { out[$0 * 2 + 4_000] }
+        XCTAssertGreaterThan(goertzel(mono, freq: 440, rate: Double(rate)), 20 * goertzel(mono, freq: 1_000, rate: Double(rate)), "the tone")
+
+        // A chunk that runs past the end: fewer real frames, the rest silent.
+        var tail = [Float](repeating: 1, count: rate * 2)
+        let realTail = tail.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 1_500_000, frames: rate, into: $0.baseAddress!) }
+        XCTAssertLessThan(realTail, rate, "the file ends before the chunk does")
+        XCTAssertEqual(realTail, rate / 2, accuracy: 4_800)
+        XCTAssertEqual(tail[(rate - 1) * 2], 0, "silence past the end")
+    }
+
+    func testReaderSaysThereIsNoSoundInAVideoOnlyFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4v-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let wr = try MP4Writer(url: url, width: 128, height: 72, fps: 30)
+        let pix = [UInt8](repeating: 90, count: 128 * 72 * 4)
+        for i in 0..<10 { pix.withUnsafeBufferPointer { _ = wr.append(bgra: $0.baseAddress!, width: 128, height: 72, stride: 512, ptsMicros: Int64(i) * 33_333) } }
+        _ = try wr.finish()
+        var out = [Float](repeating: 1, count: 4800 * 2)
+        XCTAssertEqual(out.withUnsafeMutableBufferPointer { try! MP4Reader(url: url).readAudio(atMicros: 0, frames: 4800, into: $0.baseAddress!) }, 0)
+        XCTAssertEqual(out[0], 0, "silence")
+    }
+
     func testAMonoBlockAtAnotherRateIsAccepted() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4b-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }
