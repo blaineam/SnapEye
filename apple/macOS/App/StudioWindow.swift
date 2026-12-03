@@ -24,6 +24,9 @@ final class StudioController: ObservableObject {
     private var pump: Task<Void, Never>?
     private let mic = AutopilotMicrophone()
     private var micRunning = false
+    private let speech = OnDeviceSpeech()
+    /// True when Apple's on-device recogniser does the listening for the autopilot (no speech engine to install).
+    private var externalSpeech = false
 
     init() {
         let fm = FileManager.default
@@ -33,6 +36,8 @@ final class StudioController: ObservableObject {
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"))
         model = StudioModel(transport: host)
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
+        mic.onBuffer = { [speech] buffer in speech.append(buffer) }
+        speech.onWords = { [model] words in Task { await model.hear(words) } }
         micDevices = StudioHost.micDevices()
         micDevice = micDevices.first(where: { $0.localizedCaseInsensitiveContains("blackhole") || $0.localizedCaseInsensitiveContains("loopback") }) ?? micDevices.first ?? ""
     }
@@ -40,6 +45,10 @@ final class StudioController: ObservableObject {
     func start() {
         guard pump == nil else { return }
         model.startPolling()
+        speech.clockStart = Date()
+        Task { @MainActor in
+            if await speech.requestAccess(), speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
+        }
         AppModel.shared.presentation.source = deckSource ?? frames
         let host = host
         pump = Task { [weak self] in
@@ -51,8 +60,12 @@ final class StudioController: ObservableObject {
                 if tick % 3 == 0 {
                     self.pictures = StudioPictures(program: pics.0.flatMap(Self.image), preview: pics.1.flatMap(Self.image))
                 }
-                if pics.2 && !self.micRunning { self.micRunning = (try? self.mic.start()) != nil }
-                else if !pics.2 && self.micRunning { self.mic.stop(); self.micRunning = false }
+                // The engine reports `listening` when it wants sound; with Apple's recogniser it only says armed.
+                let wantsMic = pics.2 || (self.externalSpeech && self.model.state.follow?.raw["state"]?.string == "armed")
+                if wantsMic && !self.micRunning {
+                    self.micRunning = (try? self.mic.start()) != nil
+                    if self.micRunning && self.externalSpeech { self.speech.start() }
+                } else if !wantsMic && self.micRunning { self.mic.stop(); self.speech.stop(); self.micRunning = false }
                 tick += 1
                 try? await Task.sleep(for: .milliseconds(33))
             }
@@ -61,7 +74,7 @@ final class StudioController: ObservableObject {
 
     func stop() {
         model.stopPolling(); pump?.cancel(); pump = nil
-        if micRunning { mic.stop(); micRunning = false }
+        if micRunning { mic.stop(); speech.stop(); micRunning = false }
         host.vcamStop(); host.micStop(); vcamOn = false; micOn = false
     }
 

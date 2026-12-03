@@ -29,6 +29,9 @@ final class AutopilotMicrophone {
     private let engine = AVAudioEngine()
     private let converter: Converter
     var onSamples: (([Int16]) -> Void)?
+    /// The raw microphone buffers, for a recogniser that wants audio (Apple's on-device speech).
+    var onBuffer: ((AVAudioPCMBuffer) -> Void)?
+    var isRunning = false
 
     init(rate: Double = 16_000) { converter = Converter(outputRate: rate) }
 
@@ -36,12 +39,14 @@ final class AutopilotMicrophone {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            guard let self, let out = self.converter.convert(buffer) else { return }
-            self.onSamples?(out)
+            guard let self else { return }
+            self.onBuffer?(buffer)
+            if let out = self.converter.convert(buffer) { self.onSamples?(out) }
         }
         try engine.start()
+        isRunning = true
     }
-    func stop() { engine.inputNode.removeTap(onBus: 0); engine.stop() }
+    func stop() { engine.inputNode.removeTap(onBus: 0); engine.stop(); isRunning = false }
 
     /// Any input format to mono Int16 at the follower's rate.
     final class Converter {

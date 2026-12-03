@@ -188,4 +188,38 @@ final class StudioHostTests: XCTestCase {
         }
         XCTAssertGreaterThan(power(440), 20 * power(1_000), "the tone survived the re-render")
     }
+
+    /// Words from Apple's recogniser (scripted here) drive the real autopilot with no speech engine installed.
+    func testScriptedWordsMoveTheSlidesWithoutASpeechEngine() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let c = StudioClient(transport: host)
+        _ = try c.press("follow_external_speech", arg: ["on": true])
+        var s = try c.state()
+        XCTAssertEqual(s.follow?.raw["speech"]?.string, "external")
+        XCTAssertEqual(s.follow?.raw["hasModel"]?.bool, true)
+        let slides: [[String: Any]] = [
+            ["id": "v1", "group": "Verse 1", "lines": ["Amazing grace how sweet the sound", "That saved a wretch like me", "I once was lost but now am found", "Was blind but now I see"]],
+            ["id": "c", "group": "Chorus", "lines": ["My chains are gone I have been set free", "My God my Saviour has ransomed me", "And like a flood his mercy reigns", "Unending love amazing grace"]],
+            ["id": "v2", "group": "Verse 2", "lines": ["The Lord has promised good to me", "His word my hope secures", "He will my shield and portion be", "As long as life endures"]],
+        ]
+        s = try c.press("follow_load", arg: ["mode": "songs", "lead_ms": 0, "slides": slides])
+        XCTAssertEqual(s.follow?.raw["total"]?.double, 3)
+        _ = try c.press("slides_action", arg: ["type": "goto", "index": 0])
+        s = try c.press("follow_arm", arg: true)
+        XCTAssertEqual(s.follow?.raw["state"]?.string, "armed")
+        func say(_ text: String, at t0: Double, final: Bool) throws -> StudioState {
+            let ws = text.split(separator: " ").enumerated().map { i, w -> [String: Any] in
+                ["text": String(w), "start_ms": (t0 + Double(i) * 0.4) * 1000, "end_ms": (t0 + Double(i) * 0.4 + 0.3) * 1000,
+                 "confidence": 0.9, "final": final] }
+            return try c.press("follow_words", arg: ["words": ws])
+        }
+        _ = try say("that saved a wretch", at: 1, final: false)
+        _ = try say("that saved a wretch like me", at: 1, final: true)
+        _ = try say("i once was lost but now am found", at: 5, final: true)
+        _ = try say("was blind but now i see", at: 9, final: true)
+        _ = try say("my chains are gone i have been set free", at: 13, final: true)
+        s = try say("my god my saviour has ransomed me", at: 17, final: true)
+        XCTAssertGreaterThan(s.follow?.raw["heardWords"]?.double ?? 0, 15)
+        XCTAssertEqual(s.follow?.raw["shown"]?.double, 1, "the slides followed the words to the chorus")
+    }
 }
