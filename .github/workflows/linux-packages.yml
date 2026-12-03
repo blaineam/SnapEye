@@ -3,17 +3,6 @@ name: Linux packages
 # installs each package in a clean container of the matching distribution and runs the command-line
 # tool and the tray app there. Also builds the Arch package, the Nix flake and the Flatpak.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "packaging/linux/**"
-      - "flake.nix"
-      - "crates/snapeye-app/**"
-      - "crates/snapeye-cli/**"
-      - "crates/snapeye-platform/**"
-      - "Cargo.lock"
-      - ".github/workflows/linux-packages.yml"
-      - "scripts/ci/flatpak-build.sh"
   pull_request:
     paths:
       - "packaging/linux/**"

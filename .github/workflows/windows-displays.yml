@@ -2,8 +2,6 @@ name: Windows displays
 # Runs SnapEye against different display setups on a real Windows desktop:
 # scaling, and the global hotkeys with real (synthetic) key presses.
 on:
-  push:
-    branches: [main, win-complete]
   pull_request:
   workflow_dispatch:
 

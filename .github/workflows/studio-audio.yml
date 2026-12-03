@@ -2,13 +2,6 @@ name: Studio audio
 # The Studio audio engine on a real Windows audio stack (WASAPI), using a virtual speaker and
 # microphone since hosted runners have no sound hardware.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "crates/studio-audio-rt/**"
-      - "crates/studio-audio/**"
-      - "scripts/ci/windows-virtual-audio.ps1"
-      - ".github/workflows/studio-audio.yml"
   pull_request:
     paths:
       - "crates/studio-audio-rt/**"

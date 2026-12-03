@@ -3,14 +3,6 @@
 name: Apple
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apple/**'
-      - 'web-tests/fixtures/**'
-      - 'web-tests/golden.test.mjs'
-      - 'docs/app/phone.js'
-      - '.github/workflows/apple.yml'
   pull_request:
     paths:
       - 'apple/**'

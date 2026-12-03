@@ -3,8 +3,6 @@ name: Windows game capture
 # sound, each on a real Windows desktop. Hosted runners have no GPU and no sound hardware: the game is
 # drawn in software and a virtual speaker and microphone are installed (see docs in design/TESTING.md).
 on:
-  push:
-    branches: [main, win-complete]
   pull_request:
   workflow_dispatch:
 

@@ -3,14 +3,6 @@ name: Studio clean-up
 # ten-minute cost ratio is measured on optimised code), the engine hosting, and the quick-mode
 # microphone path. The Vosk intelligibility check lives in `studio-speech.yml`.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "crates/studio-clean/**"
-      - "crates/studio-clean-metrics/**"
-      - "crates/snapeye-core/src/micclean.rs"
-      - "crates/snapeye-core/tests/micclean.rs"
-      - ".github/workflows/studio-clean.yml"
   pull_request:
     paths:
       - "crates/studio-clean/**"

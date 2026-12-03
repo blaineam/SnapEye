@@ -4,14 +4,6 @@
 name: Android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'web-tests/fixtures/**'
-      - 'web-tests/golden.test.mjs'
-      - 'docs/app/phone.js'
-      - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'

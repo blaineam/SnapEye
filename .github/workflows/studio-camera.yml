@@ -4,15 +4,6 @@ name: Studio camera and colour
 # feeds with known colour errors. No camera or GPU is needed. Its own workflow so its runs are not
 # cancelled by the many pushes to main that cancel the shared CI workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "crates/studio-camera/**"
-      - "crates/studio-color/**"
-      - "crates/studio-core/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/studio-camera.yml"
   workflow_dispatch:
 
 permissions:

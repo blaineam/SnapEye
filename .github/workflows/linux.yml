@@ -3,8 +3,6 @@ name: Linux
 # are headless, so the sessions are virtual (Xvfb, a mock portal on a private D-Bus), but the code
 # under test is the real backend talking the real protocols. design/TESTING.md has the reasoning.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 

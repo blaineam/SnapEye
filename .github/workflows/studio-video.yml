@@ -2,18 +2,6 @@ name: Studio video
 # The video engine's own workflow, so its runs are not cancelled by the many pushes to main that
 # cancel the shared CI workflow, and it only runs when it could have changed.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "crates/studio-video/**"
-      - "crates/studio-core/**"
-      - "crates/studio-color/**"
-      - "crates/snapeye-platform/**"
-      - "crates/snapeye-core/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/studio-video.yml"
-      - ".github/requirements/studio-video.txt"
   workflow_dispatch:
 
 permissions:

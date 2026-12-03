@@ -4,13 +4,6 @@
 name: macOS
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apple/macOS/**'
-      - 'crates/snapeye-core/**'
-      - '.github/workflows/macos.yml'
-      - '.github/workflows/release-macos.yml'
   pull_request:
     paths:
       - 'apple/macOS/**'
