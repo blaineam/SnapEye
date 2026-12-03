@@ -12,7 +12,33 @@ const root = join(here, "..", "..", "crates", "snapeye-app", "ui");
 const shots = join(here, "shots");
 await mkdir(shots, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+// A stand-in for the app's /api/studio: speaks the StateView wire format of design/STUDIO-PROTOCOL.md
+// like studio-core does, so the page's adapter is tested against the real shape end to end.
+const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "" };
+const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
+  controls: [...["wide", "pulpit", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
+  options: [{ id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
+  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
+  preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
+const mockPress = (r) => {
+  mock.presses.push(r); mock.status = "";
+  if (r.op === "press") {
+    const id = r.id;
+    if (id.startsWith("preview:")) mock.preview = id.slice(8);
+    else if (id === "take" || id === "cut") [mock.program, mock.preview] = [mock.preview, mock.program];
+    else if (id === "go") { mock.cue++; mock.program = mock.cue === 0 ? "wide" : "pulpit"; }
+    else if (id === "record") mock.rec = !mock.rec;
+    else if (id === "auto") mock.auto = !mock.auto;
+    else if (id === "standby") { mock.standby = !mock.standby; mock.program = mock.standby ? "standby" : "wide"; }
+    else return { ok: false, error: `no control called '${id}'` };
+  }
+  return { ok: true, state: mockView() };
+};
 const server = http.createServer(async (req, res) => {
+  if (req.method === "POST" && req.url.startsWith("/api/studio")) {
+    let body = ""; for await (const c of req) body += c;
+    const r = JSON.parse(body); res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(r.op === "state" ? { ok: true, state: mockView() } : mockPress(r))); return;
+  }
   const p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
   try { const f = join(root, p); const body = await readFile(f); res.writeHead(200, { "Content-Type": types[extname(f)] || "application/octet-stream" }).end(body); }
   catch { res.writeHead(404).end("not found"); }
@@ -349,6 +375,31 @@ const tid = (page, id) => page.getByTestId(id);
   await tab(page, "Rundown");
   check(await page.locator("[data-cuemove]").first().isHidden(), "editing controls are hidden on the remote, running controls stay", "editing shown on remote");
   await page.screenshot({ path: join(shots, "remote-phone.png") });
+  await page.context().close();
+}
+
+// ---- the page against the real wire format (state, press, set_option), through the adapter
+{
+  const page = await open("&remote=1&t=tok");
+  await page.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?remote=1&t=tok`);
+  await page.waitForSelector(".scene");
+  check(await page.locator(".scene").count() === 3 && (await page.locator(".mon.pgm .tag").textContent()) === "Wide", "wire format: scenes and the program come from the engine's state", "state not read");
+  await page.getByRole("button", { name: /Pulpit/ }).click();
+  await page.getByTestId("take").click();
+  await page.waitForFunction(() => document.querySelector(".mon.pgm .tag").textContent === "Pulpit");
+  check(mock.presses.some((p) => p.id === "preview:pulpit") && mock.presses.some((p) => p.id === "take"), "wire format: clicking sends preview:<scene> and take", JSON.stringify(mock.presses));
+  await page.getByTestId("cue-go").click();
+  await page.waitForFunction(() => document.querySelector(".cue-card, [data-testid=cue-card]").textContent.includes("Open"));
+  check(true, "wire format: Next cue sends go and the cue shows", "");
+  await page.getByRole("radio", { name: "Wipe" }).click();
+  check(mock.presses.some((p) => p.op === "set_option" && p.id === "transition" && p.value === "wipe"), "wire format: the transition picker sends set_option", "no set_option");
+  await tid(page, "standby-now").click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="standby-pill"]'));
+  check(true, "wire format: standby is sent and shown in the top bar", "");
+  await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
+  await tab(page, "Record & stream");
+  await page.getByTestId("go-live").click();
+  check((await page.locator(".banner.warn[role=alert]").textContent()).includes("doesn't have this yet"), "something the engine lacks says so in plain words", "silent failure");
   await page.context().close();
 }
 

@@ -2,6 +2,7 @@
 //   state() -> snapshot (sync, last known)   press(id, arg) / setOption(id, v) -> Promise
 //   subscribe(fn) -> unsubscribe             colors -> {sourceId: css colour} (placeholder pictures)
 import { createFakeEngine } from "./fake-engine.js";
+import { toSnapshot, toRequest } from "./protocol.js";
 
 const SRC_COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: "#d65a8a", bed: "#4a5568" };
 
@@ -18,16 +19,25 @@ export function httpEngine(token) {
   return remoteLike(call);
 }
 const unwrap = (r) => { if (!r.ok) throw new Error(r.error || "That didn't work"); return r.state; };
+/** Wraps a wire-format caller (Tauri or HTTP) in the page's engine shape via protocol.js. */
 function remoteLike(call) {
-  let last = null, timer = 0; const subs = new Set();
-  const take = (st) => { last = st; subs.forEach((f) => f()); return st; };
-  const poll = () => call({ op: "state" }).then(take, () => { if (last) { last = { ...last, offline: true }; subs.forEach((f) => f()); } });
+  let snap = null, timer = 0, t0 = Date.now(), noticeId = 0, lastStatus = ""; const subs = new Set();
+  const take = (sv) => {
+    const ctx = { now: Date.now() - t0, log: snap?.log, recStart: snap?.recording.on ? snap.recording.startedAt : Date.now() - t0 };
+    const next = toSnapshot(sv, ctx);
+    if (next.status !== lastStatus) { lastStatus = next.status; noticeId++; }
+    next.notices.forEach((n) => (n.id = noticeId));
+    if (snap && snap.program !== next.program) next.log = [...(snap.log || []), { at: ctx.now, scene: next.program, origin: "engine" }].slice(-50);
+    snap = next; subs.forEach((f) => f()); return snap;
+  };
+  const poll = () => call({ op: "state" }).then(take, () => { if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
+  const send = async (id, arg) => { const req = toRequest(id, arg, snap); return req ? take(await call(req)) : snap; };
   return {
-    state: () => last, colors: SRC_COLORS,
+    state: () => snap, colors: SRC_COLORS,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
-    press: (id, arg) => call({ op: "press", id, arg: arg ?? null }).then(take),
-    setOption: (id, value) => call({ op: "set_option", id, value }).then(take),
+    press: (id, arg) => send(id, arg),
+    setOption: (id, value) => send("opt:" + id, value),
   };
 }
 

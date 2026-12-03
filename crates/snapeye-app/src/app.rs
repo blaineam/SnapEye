@@ -201,11 +201,14 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Starting SnapEye again (from the Start menu, say) brings up its settings, unless it
             // was asked to open a picture or a recording.
-            if !crate::edit::handle_args(app, &args) {
+            if args.iter().any(|a| a == "--studio") {
+                crate::studio::open_studio(app);
+            } else if !crate::edit::handle_args(app, &args) {
                 open_settings(app);
             }
         }))
         .manage(crate::edit::EditState::default())
+        .manage(crate::studio::StudioState::default())
         .manage(AppState {
             settings: Mutex::new(settings),
             recording: Mutex::new(None),
@@ -226,6 +229,7 @@ pub fn run() {
             set_option,
             toolbar_resize,
             get_toast,
+            crate::studio::studio_dispatch,
             crate::edit::markup_state,
             crate::edit::markup_set,
             crate::edit::markup_undo,
@@ -250,7 +254,11 @@ pub fn run() {
             watch_vr(app.handle().clone());
             apply_remote(app.handle());
             apply_replay(app.handle());
-            let opened = crate::edit::handle_args(app.handle(), &args);
+            let studio = args.iter().any(|a| a == "--studio");
+            if studio {
+                crate::studio::open_studio(app.handle());
+            }
+            let opened = crate::edit::handle_args(app.handle(), &args) || studio;
             if show_settings && !opened {
                 log_line("setup: opening settings");
                 open_settings(app.handle());
@@ -288,6 +296,8 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
         Box::new(item("area", "Capture area")?),
         Box::new(item("window", "Capture window")?),
         Box::new(record.clone()),
+        Box::new(PredefinedMenuItem::separator(app)?),
+        Box::new(item("studio", "Open Studio")?),
     ];
     if let Some(name) = vr {
         entries.push(Box::new(PredefinedMenuItem::separator(app)?));
@@ -406,6 +416,7 @@ fn handle_action(app: &AppHandle, name: &str) {
         "screen" => spawn_capture(app, Kind::Screen),
         "area" => spawn_capture(app, Kind::Area),
         "window" => spawn_capture(app, Kind::Window),
+        "studio" => crate::studio::open_studio(app),
         "record" => {
             let app = app.clone();
             std::thread::spawn(move || toggle_record(&app));
@@ -951,7 +962,7 @@ fn open_settings(app: &AppHandle) {
 }
 
 /// Append a line to `app.log` in the data folder (the app has no console to print to).
-fn log_line(line: &str) {
+pub(crate) fn log_line(line: &str) {
     if let Some(dir) = snapeye_output::settings_path()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))

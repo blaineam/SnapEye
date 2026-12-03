@@ -8,6 +8,8 @@ mod app;
 mod edit;
 #[cfg(windows)]
 mod install;
+#[cfg(windows)]
+mod studio;
 #[cfg(target_os = "linux")]
 #[path = "install_linux.rs"]
 mod install;

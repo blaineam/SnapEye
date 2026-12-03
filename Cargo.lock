@@ -3743,6 +3743,8 @@ dependencies = [
  "snapeye-output",
  "snapeye-platform",
  "snapeye-remote",
+ "studio-auto",
+ "studio-core",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",

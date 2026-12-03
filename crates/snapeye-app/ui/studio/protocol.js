@@ -1,0 +1,61 @@
+// Adapter between the page's snapshot and the real engine's wire format (design/STUDIO-PROTOCOL.md:
+// a StateView of controls, options and items; presses by control id). The page is written against
+// the richer snapshot; whatever the engine does not provide yet is empty here, and pressing a
+// control it doesn't have says so in plain words instead of failing silently.
+
+const FULL = { x: 0, y: 0, w: 1, h: 1 };
+const NOT_YET = "The Studio engine doesn't have this yet";
+
+export function toSnapshot(sv, ctx = {}) {
+  const items = sv.items || [], controls = sv.controls || [], opts = Object.fromEntries((sv.options || []).map((o) => [o.id, o]));
+  const pv = sv.preview || {};
+  const scenes = items.filter((i) => i.kind === "scene").map((i) => ({ id: i.id, name: i.name, layers: [{ source: i.id, rect: FULL, opacity: 1, visible: true, luma: null }] }));
+  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "" }));
+  const standby = controls.find((c) => c.id === "standby");
+  const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: i.gain_db ?? 0, mute: !!i.mute, level: i.peak_db ?? -90, chain: [] }));
+  const now = ctx.now ?? 0;
+  return {
+    clock: now,
+    sources: scenes.map((s) => ({ id: s.id, name: s.name, kind: "scene" })),
+    scenes, program: pv.program ?? scenes[0]?.id ?? "", preview: pv.preview ?? "",
+    transition: { kind: opts.transition?.value ?? "cut", ms: opts.duration_ms?.value ?? 0, active: null },
+    cues, cueIndex: items.findIndex((i) => i.kind === "cue" && i.current) < 0 ? -1 : cues.findIndex((c) => c.id === items.find((i) => i.kind === "cue" && i.current).id),
+    titleTemplates: controls.filter((c) => c.id.startsWith("title:") && c.id !== "title_off").map((c) => ({ id: c.id.slice(6), name: c.label, fields: [{ id: "name", label: "Name", default: "" }, { id: "role", label: "Role", default: "" }, { id: "text", label: "Text", default: "" }] })),
+    titlesOn: ctx.titlesOn ?? [],
+    mixer: { channels, master: { id: "master", name: "Master", gain: 0, mute: false, level: -90, chain: [] } },
+    director: { on: !!pv.auto?.on, pace: opts.pace?.value ?? 50, speaking: {}, holdMs: 0, holdTotal: 15000, lastShot: 0, lastReason: pv.auto?.on ? "Auto-director is on" : "Off", test: null },
+    standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
+    recording: { on: !!sv.live, startedAt: ctx.recStart ?? now, isos: [] },
+    backup: { on: false, bytes: 0, path: "" },
+    stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
+    edit: { duration: 1000, events: [], rendered: false, version: 1, exported: null },
+    log: ctx.log ?? [], wizard: { done: true, picked: [], layout: "single" },
+    notices: sv.status && /standby|cancel|resuming/i.test(sv.status) ? [{ id: ctx.noticeId ?? 1, text: sv.status, at: now }] : [],
+    status: sv.status,
+  };
+}
+
+/** Our press ids to the engine's: returns [request-op, id, arg] or throws. */
+export function toRequest(id, arg, snap) {
+  const press = (i, a) => ({ op: "press", id: i, arg: a ?? null });
+  switch (id) {
+    case "set_preview": return press("preview:" + arg);
+    case "take": case "cut": case "record": return press(id);
+    case "cue_go": return press("go"); case "cue_back": return press("back");
+    case "cue_goto": return press("cue:" + snap.cues[+arg]?.id);
+    case "set_transition": return { op: "set_option", id: "transition", value: arg };
+    case "set_duration": case "opt:transition_ms": return { op: "set_option", id: "duration_ms", value: +arg };
+    case "title_show": return press("title:" + arg.template, arg.values);
+    case "title_hide": return press("title_off");
+    case "director_on": return snap.director.on === !!(arg ?? !snap.director.on) ? null : press("auto");
+    case "director_resume": return press("auto_resume");
+    case "director_pace": return { op: "set_option", id: "pace", value: +arg };
+    case "standby_now": return snap.standby.active ? null : press("standby");
+    case "standby_resume": return snap.standby.active ? press("standby") : null;
+    case "standby_cancel": return press("voice_cancel");
+    case "mixer_mute": return press("mute:" + arg.id);
+    case "mixer_gain": return { op: "set_option", id: "gain:" + arg.id, value: arg.db };
+    case "dismiss_notice": return null;
+    default: throw new Error(NOT_YET);
+  }
+}

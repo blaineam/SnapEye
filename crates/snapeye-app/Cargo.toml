@@ -20,6 +20,8 @@ snapeye-core = { path = "../snapeye-core" }
 snapeye-platform = { path = "../snapeye-platform" }
 snapeye-output = { path = "../snapeye-output" }
 snapeye-remote = { path = "../snapeye-remote" }
+studio-core = { path = "../studio-core" }
+studio-auto = { path = "../studio-auto" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"
 serde.workspace = true
