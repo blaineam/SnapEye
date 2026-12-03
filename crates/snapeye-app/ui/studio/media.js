@@ -3,7 +3,7 @@
 // and a button that makes the clip a scene for the switcher and the rundown.
 import { esc, fmtTime } from "./ui-lib.js";
 
-const END = [["hold", "Stay on the last picture"], ["black", "Go to black"], ["next", "Go to the next cue"]];
+const END = [["hold", "Stay on the last picture"], ["black", "Go to black"], ["previous", "Go back to the scene before"], ["next_cue", "Go to the next cue"]];
 export const clipOfScene = (s, sceneId) => s.media?.clips.find((c) => c.sceneId === sceneId) ?? null;
 const STATE = { idle: "Ready", playing: "Playing", paused: "Paused", ended: "Finished", error: "Problem" };
 const pctOf = (c) => (c.durationMs ? Math.round((c.positionMs / c.durationMs) * 100) : 0);
@@ -17,7 +17,6 @@ export const mediaView = {
     const M = s.media, sel = ctx.ui.selection;
     if (!M.clips.some((c) => c.id === sel.clip)) sel.clip = M.clips[0]?.id ?? null;
     const c = M.clips.find((x) => x.id === sel.clip);
-    const scenes = s.scenes.filter((x) => !c || x.id !== c.sceneId);
     return `<div class="grid cols2"><div class="card" data-testid="media-pool"><h2>Media <span class="muted small">video and sound files to play on cue</span></h2><div class="stack">
       ${ctx.remote ? "" : `<div class="dropzone" data-dropzone data-testid="media-drop" tabindex="0" aria-label="Drop a video or sound file here">
         <div>Drop a file here, or type where it is</div>
@@ -33,8 +32,8 @@ export const mediaView = {
       <div class="seek"><input type="range" min="0" max="${c.durationMs}" step="100" value="${c.positionMs}" data-mseek aria-label="Position in ${esc(c.name)}" data-testid="clip-seek" style="width:100%"><div class="row" style="justify-content:space-between"><span data-testid="clip-time" data-livepos>${fmtTime(c.positionMs)}</span><span class="muted">${fmtTime(c.durationMs)}</span></div></div>
       <label class="row"><input type="checkbox" data-mloop ${c.loop ? "checked" : ""}> Play it again and again</label>
       <label class="row"><input type="checkbox" data-mpot ${c.playOnTake ? "checked" : ""} ${c.sceneId ? "" : "disabled"}> Start it when its scene is taken</label>
-      <label class="f ${c.hasAudio ? "" : "muted"}">Volume <span data-testid="clip-vol-val">${Math.round(c.volume * 100)}%</span><input type="range" min="0" max="1.5" step="0.05" value="${c.volume}" data-mvol ${c.hasAudio ? "" : "disabled"} aria-label="Volume of ${esc(c.name)}"></label>
-      <label class="f">When it ends<select data-mend aria-label="What happens when ${esc(c.name)} ends">${[...END, ...scenes.map((x) => [`scene:${x.id}`, `Go to ${x.name}`])].map(([v, l]) => `<option value="${esc(v)}" ${c.onEnd === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <label class="f ${c.hasAudio ? "" : "muted"}">Volume <span data-testid="clip-vol-val">${Math.round(c.volume * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${c.volume}" data-mvol ${c.hasAudio ? "" : "disabled"} aria-label="Volume of ${esc(c.name)}"></label>
+      <label class="f">When it ends<select data-mend aria-label="What happens when ${esc(c.name)} ends">${END.map(([v, l]) => `<option value="${esc(v)}" ${c.onEnd === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <div class="row">${c.hasVideo ? (c.sceneId ? `<span class="muted small" data-testid="clip-has-scene">It is a scene in the switcher: ${esc(s.scenes.find((x) => x.id === c.sceneId)?.name ?? "")}</span>` : `<button class="btn" data-mscene data-testid="clip-make-scene">Put it on the switcher</button>`) : `<span class="muted small">A sound file has no picture, so it has no scene.</span>`}
       <button class="btn quiet" data-mremove data-testid="clip-remove">Remove from the pool</button></div>
     </div></div>` : ""}</div>`;

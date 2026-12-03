@@ -470,6 +470,12 @@ if ($up) {
         $ph2 = Studio '{"op":"press","id":"phone_close"}'
         $pi2 = $ph2.state.items | Where-Object kind -eq 'phone' | Select-Object -First 1
         Check ($ph2.ok -and $pi2.state -eq 'idle') 'closing the pairing returns to unpaired' "close gave $($ph2 | ConvertTo-Json -Compress -Depth 5)"
+        # Media clips: a missing file and a file that is not media are refused in words (the full import needs ffprobe)
+        $md0 = Studio '{"op":"press","id":"media_import","arg":{"path":"C:\\no\\such\\clip.mp4"}}'
+        Check ($md0 -and -not $md0.ok -and $md0.error -like '*no file*') 'importing a file that is not there is refused in words' "import gave $($md0 | ConvertTo-Json -Compress -Depth 4)"
+        $txt = Join-Path $env:RUNNER_TEMP 'not-media.txt'; Set-Content $txt 'hello'
+        $md1 = Studio ('{"op":"press","id":"media_import","arg":{"path":' + ($txt | ConvertTo-Json) + '}}')
+        Check ($md1 -and -not $md1.ok -and ($md1.error -like "*isn't a video*" -or $md1.error -like '*ffprobe*')) 'importing a text file is refused in words' "import gave $($md1 | ConvertTo-Json -Compress -Depth 4)"
         # Keyboard: the usual keys exist and an unbound key is harmless
         $k0 = Studio '{"op":"state"}'
         $ki = $k0.state.items | Where-Object kind -eq 'keys' | Select-Object -First 1

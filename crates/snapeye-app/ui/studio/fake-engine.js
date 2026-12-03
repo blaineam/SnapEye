@@ -170,7 +170,9 @@ export function createFakeEngine(opts = {}) {
     if (id === s.program) return;
     const k = kind || s.transition.kind;
     s.transition.active = k === "cut" ? null : { from: s.program, to: id, started: now, ms: s.transition.ms };
+    const before = s.program;
     s.program = id; s.director.lastShot = now;
+    if (s.media) { const pc = clipOfScene(id); if (pc) pc.prevScene = before; }
     if (s.media) { const c = clipOfScene(id); if (c && c.playOnTake) mediaPlay(c, true); }
     cutLog(id, origin, k);
     s.log.push({ at: now, scene: id, origin });
@@ -257,8 +259,8 @@ export function createFakeEngine(opts = {}) {
           if (c.loop) c.positionMs = c.positionMs % c.durationMs;
           else {
             c.positionMs = c.durationMs; c.state = "ended";
-            if (c.onEnd.startsWith("scene:") && sceneOf(c.onEnd.slice(6))) { if (c.sceneId === s.program) airScene(c.onEnd.slice(6), "media"); }
-            else if (c.onEnd === "next" && c.sceneId === s.program && s.cueIndex + 1 < s.cues.length) { const i = s.cueIndex + 1; s.cueIndex = i; airScene(s.cues[i].scene, "cue"); }
+            if (c.onEnd === "previous" && c.sceneId === s.program && c.prevScene && sceneOf(c.prevScene)) airScene(c.prevScene, "media");
+            else if (c.onEnd === "next_cue" && c.sceneId === s.program && s.cueIndex + 1 < s.cues.length) { const i = s.cueIndex + 1; s.cueIndex = i; airScene(s.cues[i].scene, "cue"); }
           }
         }
       }
@@ -320,8 +322,8 @@ export function createFakeEngine(opts = {}) {
         case "media_set": {
           const c = clipById(arg.id);
           if ("loop" in arg) c.loop = !!arg.loop; if ("playOnTake" in arg) c.playOnTake = !!arg.playOnTake;
-          if ("volume" in arg) { const v = +arg.volume; if (!(v >= 0 && v <= 1.5)) throw new Error("Volume is from 0 to 150%"); c.volume = v; }
-          if ("onEnd" in arg) { if (!/^(hold|black|next|scene:.+)$/.test(arg.onEnd)) throw new Error("Choose what happens at the end"); c.onEnd = arg.onEnd; }
+          if ("volume" in arg) { const v = +arg.volume; if (!(v >= 0 && v <= 1)) throw new Error("Volume is from 0 to 100%"); c.volume = v; }
+          if ("onEnd" in arg) { if (!/^(hold|black|previous|next_cue)$/.test(arg.onEnd)) throw new Error("Choose what happens at the end"); c.onEnd = arg.onEnd; }
           break;
         }
         case "cue_media": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.op && !["play", "pause", "stop", "restart"].includes(arg.op)) throw new Error("Choose play, pause, stop or restart"); if (arg.clip) clipById(arg.clip); c.media = arg.op ? { op: arg.op, clip: arg.clip } : null; break; }

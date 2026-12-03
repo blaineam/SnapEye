@@ -33,7 +33,20 @@ export function toSnapshot(sv, ctx = {}) {
   const now = ctx.now ?? 0;
   return {
     clock: now,
-    media: (() => { const cl = items.filter((i) => i.kind === "clip"); return cl.length || items.some((i) => i.kind === "mediapool") ? { clips: cl } : null; })(),
+    media: (() => {
+      const pool = items.filter((i) => i.kind === "media_item");
+      // the simple fake engine reports clips directly; the real one a pool of files and a clip over each
+      const direct = items.filter((i) => i.kind === "clip");
+      if (direct.length) return { clips: direct };
+      if (!pool.length && !items.some((i) => i.kind === "media") && !controls.some((c) => c.id.startsWith("media_"))) return null;
+      const have = new Set(controls.map((c) => c.id));
+      return { clips: pool.map((p) => {
+        const c = items.find((i) => i.kind === "media" && i.id === "c-" + p.id) ?? {};
+        return { id: p.id, name: p.name, path: p.path, durationMs: Math.round((p.duration_us ?? 0) / 1000), hasAudio: !!p.has_audio, hasVideo: (p.width ?? 0) > 0, width: p.width, height: p.height, thumb: p.thumbnail ?? "",
+          sceneId: have.has("preview:c-" + p.id) ? "c-" + p.id : null, state: c.state ?? "idle", positionMs: Math.round((c.position_us ?? 0) / 1000), loop: !!c.loop, volume: c.volume ?? 1,
+          playOnTake: c.play_on_take ?? true, onEnd: c.on_end ?? "hold", error: c.error ?? "" };
+      }) };
+    })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
     keys: items.find((i) => i.kind === "keys") ?? null,
@@ -77,7 +90,11 @@ export function toRequest(id, arg, snap) {
   switch (id) {
     case "set_preview": return press("preview:" + arg);
     case "take": case "cut": case "record": return press(id);
-    case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": case "cue_media": return press(id, arg);
+    case "media_import": case "media_remove": case "media_scene": return press(id, arg);   // the app host turns these into the engine's pool and clip presses
+    case "media_play": case "media_pause": case "media_stop": case "media_restart": return press(id, { clip: "c-" + arg });
+    case "media_seek": return press("media_seek", { clip: "c-" + arg.id, position_us: Math.round(arg.ms * 1000) });
+    case "media_set": { const { id: cid, volume, ...rest } = arg; if (volume !== undefined && !Object.keys(rest).length) return press("media_set_volume", { clip: "c-" + cid, volume }); return press("media_set", { clip: "c-" + cid, volume, loop: rest.loop, play_on_take: rest.playOnTake, on_end: rest.onEnd }); }
+    case "cue_media": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);
     case "key": return press("key", { chord: arg });

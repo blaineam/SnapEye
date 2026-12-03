@@ -1389,11 +1389,11 @@ if (want("media")) {
   check(true, "taking its scene starts the clip and the tile shows how far it has played", "");
   // when it ends: go to another scene
   await tab(page, "Media");
-  await page.locator("[data-mend]").selectOption("scene:wide");
-  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].onEnd === "scene:wide");
+  await page.locator("[data-mend]").selectOption("previous");
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].onEnd === "previous");
   await advance(page, 30000);
   const s2 = await state(page);
-  check(s2.media.clips[0].state === "ended" && s2.program === "wide", "when it ends it goes to the chosen scene", `${s2.media.clips[0].state} ${s2.program}`);
+  check(s2.media.clips[0].state === "ended" && s2.program === "wide", "when it ends it goes back to the scene before", `${s2.media.clips[0].state} ${s2.program}`);
   // cue editor: a media action on a cue
   await tab(page, "Rundown");
   await page.locator('[data-cuemedia="0"]').selectOption("restart");
