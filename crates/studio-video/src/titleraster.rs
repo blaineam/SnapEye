@@ -58,7 +58,14 @@ fn unescape(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
-fn blit_text(f: &mut Frame, text: &str, x: u32, y: u32, scale: u32, rgba: [u8; 4]) -> u32 {
+pub(crate) fn blit_text(
+    f: &mut Frame,
+    text: &str,
+    x: u32,
+    y: u32,
+    scale: u32,
+    rgba: [u8; 4],
+) -> u32 {
     let mut cx = x;
     for ch in text.chars() {
         let g = font8x8::BASIC_FONTS

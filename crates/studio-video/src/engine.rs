@@ -43,6 +43,7 @@ pub struct Engine {
     fps: Fps,
     fx: SceneFx,
     last: BTreeMap<String, Frame>,
+    stream_captions: Option<crate::caption::CaptionLayer>,
 }
 
 impl Engine {
@@ -57,6 +58,7 @@ impl Engine {
             fps,
             fx: SceneFx::default(),
             last: BTreeMap::new(),
+            stream_captions: None,
         }
     }
 
@@ -67,6 +69,29 @@ impl Engine {
     pub fn remove_source(&mut self, id: &str) {
         self.sources.remove(id);
         self.program.forget_source(id);
+    }
+
+    /// Captions for the delayed stream output only: they are burned after the delay, so the layer
+    /// should carry `shift_us` equal to the delay and the words meet the speech in the picture.
+    pub fn set_stream_captions(&mut self, layer: Option<crate::caption::CaptionLayer>) {
+        self.stream_captions = layer;
+    }
+
+    pub fn push_stream_caption(&mut self, cue: crate::caption::CaptionCue) {
+        if let Some(l) = &mut self.stream_captions {
+            l.push(cue);
+        }
+    }
+
+    /// Burn captions into the program (cues on the show clock, shifted by the layer's delay).
+    pub fn set_captions(&mut self, layer: Option<crate::caption::CaptionLayer>) {
+        self.program.set_captions(layer);
+    }
+
+    pub fn push_caption(&mut self, cue: crate::caption::CaptionCue) {
+        if let Some(l) = self.program.captions_mut() {
+            l.push(cue);
+        }
     }
 
     pub fn set_fx(&mut self, fx: SceneFx) {
@@ -115,7 +140,8 @@ impl Engine {
             .iso
             .take()
             .ok_or_else(|| EngineError::Studio("not recording".into()))?;
-        Ok(iso.finish(&edit, len)?)
+        let captions = self.program.captions_mut().map(|c| c.clone());
+        Ok(iso.finish(&edit, len, captions.as_ref())?)
     }
 
     pub fn edit_list(&self) -> Option<&EditList> {
@@ -149,6 +175,10 @@ impl Engine {
                 d.pop(now)?
             }
             None => None,
+        };
+        let delayed = match (delayed, &self.stream_captions) {
+            (Some(f), Some(l)) => Some(self.program.burn_captions(&f, l, now)),
+            (d, _) => d,
         };
         Ok(TickOutput { live, delayed })
     }

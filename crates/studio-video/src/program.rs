@@ -12,6 +12,7 @@ use studio_core::time::Micros;
 use studio_core::title::TitleLook;
 use studio_core::transition::TransitionFrame;
 
+use crate::caption::CaptionLayer;
 use crate::compositor::{Compositor, GpuImage, SceneFx};
 use crate::frame::Frame;
 use crate::gpu::Gpu;
@@ -94,6 +95,7 @@ pub struct Program {
     out: GpuImage,
     raster: Box<dyn TitleRasterizer + Send>,
     title_cache: HashMap<String, (GpuImage, studio_core::scene::Rect)>,
+    captions: Option<CaptionLayer>,
 }
 
 impl Program {
@@ -107,7 +109,30 @@ impl Program {
             slots: HashMap::new(),
             raster: Box::new(SimpleTitleRaster),
             title_cache: HashMap::new(),
+            captions: None,
         }
+    }
+
+    /// Burn captions into every frame rendered from now on. The cues must be on the same clock as
+    /// the `pts` passed to [`Program::render`].
+    pub fn set_captions(&mut self, layer: Option<CaptionLayer>) {
+        self.captions = layer;
+    }
+
+    /// Burn a caption layer into a picture that has already been rendered (the delayed stream
+    /// output) at display time `t`.
+    pub fn burn_captions(&mut self, frame: &Frame, layer: &CaptionLayer, t: Micros) -> Frame {
+        let Some(c) = layer.render(t, frame.width, frame.height) else {
+            return frame.clone();
+        };
+        let base = self.comp.upload(frame);
+        let img = self.comp.upload(&c.frame);
+        self.comp.overlay(&base, &img, c.rect, c.alpha, 0.0, 0.0);
+        self.comp.read(&base, frame.pts)
+    }
+
+    pub fn captions_mut(&mut self) -> Option<&mut CaptionLayer> {
+        self.captions.as_mut()
     }
 
     pub fn compositor(&self) -> &Compositor {
@@ -206,6 +231,15 @@ impl Program {
             });
             self.comp
                 .overlay(&self.out, img, *rect, look.alpha, look.dx, look.dy);
+        }
+        if let Some(c) = self
+            .captions
+            .as_ref()
+            .and_then(|l| l.render(pts, self.comp.width, self.comp.height))
+        {
+            let img = self.comp.upload(&c.frame);
+            self.comp
+                .overlay(&self.out, &img, c.rect, c.alpha, 0.0, 0.0);
         }
         self.comp.read(&self.out, pts)
     }

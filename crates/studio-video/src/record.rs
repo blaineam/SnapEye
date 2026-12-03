@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use studio_core::edit::EditList;
 use studio_core::time::{Fps, Micros};
 
+use crate::caption::CaptionLayer;
 use crate::frame::Frame;
 
 #[derive(Debug, thiserror::Error)]
@@ -122,14 +123,33 @@ pub struct Manifest {
     pub program: Option<String>,
     pub sources: Vec<IsoFile>,
     pub edit_list: String,
+    /// The caption track burned into the program, on the recording's clock (`captions.json`).
+    #[serde(default)]
+    pub captions: Option<String>,
     /// Length of the recording on the show clock.
     pub length_us: Micros,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
 pub const EDIT_LIST_NAME: &str = "edit-list.json";
+pub const CAPTIONS_NAME: &str = "captions.json";
 
 impl Manifest {
+    /// The caption track recorded with the program, on the recording's clock.
+    pub fn read_captions(
+        &self,
+        dir: &Path,
+    ) -> Result<Option<Vec<crate::caption::CaptionCue>>, RecordError> {
+        let Some(name) = &self.captions else {
+            return Ok(None);
+        };
+        let text = std::fs::read_to_string(dir.join(name))
+            .map_err(|e| RecordError::Manifest(format!("{name}: {e}")))?;
+        serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|e| RecordError::Manifest(e.to_string()))
+    }
+
     pub fn read(dir: &Path) -> Result<Manifest, RecordError> {
         let p = dir.join(MANIFEST_NAME);
         let text = std::fs::read_to_string(&p)
@@ -252,7 +272,12 @@ impl IsoRecorder {
     }
 
     /// Close every file and write `edit-list.json` and `iso.json`.
-    pub fn finish(self, edit: &EditList, length_us: Micros) -> Result<Manifest, RecordError> {
+    pub fn finish(
+        self,
+        edit: &EditList,
+        length_us: Micros,
+        captions: Option<&CaptionLayer>,
+    ) -> Result<Manifest, RecordError> {
         let mut sources = Vec::new();
         for t in self.tracks {
             t.sink.finish()?;
@@ -278,6 +303,7 @@ impl IsoRecorder {
             program,
             sources,
             edit_list: EDIT_LIST_NAME.into(),
+            captions: captions.map(|_| CAPTIONS_NAME.into()),
             length_us,
         };
         let w = |name: &str, text: String| {
@@ -285,6 +311,13 @@ impl IsoRecorder {
                 .map_err(|e| RecordError::Io(name.into(), e.to_string()))
         };
         w(EDIT_LIST_NAME, edit.to_json())?;
+        if let Some(c) = captions {
+            let rebased = c.rebased(self.started_at);
+            w(
+                CAPTIONS_NAME,
+                serde_json::to_string_pretty(&rebased.cues).expect("cues serialise"),
+            )?;
+        }
         w(
             MANIFEST_NAME,
             serde_json::to_string_pretty(&manifest).expect("a manifest serialises"),
