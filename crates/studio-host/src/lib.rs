@@ -761,11 +761,9 @@ impl Drop for WinVcam {
 }
 
 /// Output device names where a virtual cable could show up (Windows).
+#[cfg(windows)]
 fn win_outputs() -> Vec<String> {
-    #[cfg(windows)]
-    return studio_vcam::cable_out::output_device_names();
-    #[cfg(not(windows))]
-    Vec::new()
+    studio_vcam::cable_out::output_device_names()
 }
 
 fn this_os() -> studio_vcam::capability::Os {
