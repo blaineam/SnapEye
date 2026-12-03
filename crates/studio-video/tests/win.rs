@@ -174,7 +174,7 @@ fn a_real_recording_re_renders_to_the_live_picture() {
     )
     .unwrap();
     assert_eq!(sum.frames, 100);
-    drop(sink);
+    assert_eq!(sink.finish().unwrap(), 100);
     // Read the final file back and compare with the live program, allowing for two lossy passes.
     let mut fin = Mp4Iso::open(&out_path).unwrap();
     let mut worst = 99.0f64;

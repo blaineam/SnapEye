@@ -171,6 +171,10 @@ impl IsoReader for Mp4Iso {
                 None => break,
             }
         }
+        if self.current.is_none() {
+            // Before the first picture's stamp (an encoder may start a little after zero): show it.
+            self.current = self.ahead.clone();
+        }
         self.current.clone()
     }
 }

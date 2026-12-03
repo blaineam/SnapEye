@@ -38,7 +38,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked -p studio-video
+      # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
+      - run: cargo test --locked -p studio-video -- --test-threads=1
 
   studio-onnx:
     # The neural matter's real route through ONNX Runtime with a tiny hand-built model (no real
