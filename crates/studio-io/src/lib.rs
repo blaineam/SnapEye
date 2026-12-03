@@ -10,6 +10,7 @@ pub mod camera;
 pub mod camera_source;
 pub mod caption;
 pub mod caption_post;
+pub mod discovery;
 pub mod encode;
 pub mod flv;
 pub mod jpeg_tables;
