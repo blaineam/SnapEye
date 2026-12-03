@@ -46,6 +46,61 @@ impl Frame {
         ]
     }
 
+    /// The picture at another size: a box average when shrinking, bilinear when growing, alpha
+    /// weighted so edges do not darken. For previews and outputs that ask for a smaller size.
+    pub fn scaled(&self, w: u32, h: u32) -> Frame {
+        let (w, h) = (w.max(1), h.max(1));
+        if (w, h) == (self.width, self.height) {
+            return self.clone();
+        }
+        let (sw, sh) = (self.width as usize, self.height as usize);
+        let (fx, fy) = (sw as f32 / w as f32, sh as f32 / h as f32);
+        let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+        for y in 0..h as usize {
+            let (y0, y1) = (y as f32 * fy, (y as f32 + 1.0) * fy);
+            for x in 0..w as usize {
+                let (x0, x1) = (x as f32 * fx, (x as f32 + 1.0) * fx);
+                // Sample the source area this pixel covers (at least a 1x1 footprint, bilinear
+                // when enlarging).
+                let (cx, cy) = ((x0 + x1) / 2.0 - 0.5, (y0 + y1) / 2.0 - 0.5);
+                let (ax, ay) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+                let (xa, xb) = (
+                    (cx - ax / 2.0 + 0.5).floor().max(0.0) as usize,
+                    ((cx + ax / 2.0 + 0.5).ceil() as usize).min(sw),
+                );
+                let (ya, yb) = (
+                    (cy - ay / 2.0 + 0.5).floor().max(0.0) as usize,
+                    ((cy + ay / 2.0 + 0.5).ceil() as usize).min(sh),
+                );
+                let (xb, yb) = (xb.max(xa + 1).min(sw), yb.max(ya + 1).min(sh));
+                let (xa, ya) = (xa.min(xb - 1), ya.min(yb - 1));
+                let (mut r, mut g, mut b, mut a, mut n) = (0f32, 0f32, 0f32, 0f32, 0f32);
+                for yy in ya..yb {
+                    for xx in xa..xb {
+                        let i = (yy * sw + xx) * 4;
+                        let al = f32::from(self.rgba[i + 3]);
+                        r += f32::from(self.rgba[i]) * al;
+                        g += f32::from(self.rgba[i + 1]) * al;
+                        b += f32::from(self.rgba[i + 2]) * al;
+                        a += al;
+                        n += 1.0;
+                    }
+                }
+                if a > 0.0 {
+                    out.extend_from_slice(&[
+                        (r / a).round() as u8,
+                        (g / a).round() as u8,
+                        (b / a).round() as u8,
+                        (a / n).round() as u8,
+                    ]);
+                } else {
+                    out.extend_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
+        Frame::new(w, h, out, self.pts)
+    }
+
     /// The same picture as BGRA (what Media Foundation and Direct3D want).
     pub fn to_bgra(&self) -> Vec<u8> {
         let mut v = self.rgba.clone();

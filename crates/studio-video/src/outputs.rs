@@ -42,11 +42,27 @@ impl OutputSurface for MemoryOutput {
 #[derive(Default)]
 pub struct OutputSet {
     surfaces: Vec<(OutputRole, Box<dyn OutputSurface>)>,
+    /// Surfaces that want their own size (a stream, an NDI feed, a small preview): the program is
+    /// always rendered at the canvas size and scaled for them here.
+    sizes: Vec<Option<(u32, u32)>>,
 }
 
 impl OutputSet {
     pub fn add(&mut self, role: OutputRole, s: Box<dyn OutputSurface>) {
         self.surfaces.push((role, s));
+        self.sizes.push(None);
+    }
+
+    /// Add a surface that gets the program scaled to `width` x `height`.
+    pub fn add_sized(
+        &mut self,
+        role: OutputRole,
+        s: Box<dyn OutputSurface>,
+        width: u32,
+        height: u32,
+    ) {
+        self.surfaces.push((role, s));
+        self.sizes.push(Some((width, height)));
     }
 
     pub fn count(&self, role: OutputRole) -> usize {
@@ -54,15 +70,24 @@ impl OutputSet {
     }
 
     pub fn present(&mut self, role: OutputRole, frame: &Frame) {
-        for (r, s) in &mut self.surfaces {
+        for ((r, s), size) in self.surfaces.iter_mut().zip(&self.sizes) {
             if *r == role {
-                s.present(frame);
+                match size {
+                    Some((w, h)) if (*w, *h) != (frame.width, frame.height) => {
+                        s.present(&frame.scaled(*w, *h));
+                    }
+                    _ => s.present(frame),
+                }
             }
         }
     }
 
     pub fn close(&mut self, role: OutputRole) {
-        self.surfaces.retain(|(r, _)| *r != role);
+        let keep: Vec<bool> = self.surfaces.iter().map(|(r, _)| *r != role).collect();
+        let mut k = keep.iter();
+        self.surfaces.retain(|_| *k.next().expect("one flag each"));
+        let mut k = keep.iter();
+        self.sizes.retain(|_| *k.next().expect("one flag each"));
     }
 }
 

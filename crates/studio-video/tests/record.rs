@@ -411,3 +411,63 @@ fn the_program_file_follows_the_size_the_engine_renders_not_the_projects_canvas(
     assert_eq!((prog[0].width, prog[0].height), (160, 90));
     assert_eq!((m.canvas_width, m.canvas_height), (160, 90));
 }
+
+#[test]
+fn an_engine_at_canvas_size_records_the_program_at_the_canvas_and_previews_small() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut proj = project();
+    proj.canvas.width = 640;
+    proj.canvas.height = 360;
+    let mut eng = Engine::at_canvas_size(Studio::new(proj), gpu);
+    eng.add_source("cam1", Box::new(TestPattern::new(160, 90, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(96, 54, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(
+        0,
+        dir.path(),
+        Box::new(StrictFactory(MemoryFactory(store.clone()))),
+    )
+    .unwrap();
+    let mut preview = None;
+    for n in 0..10 {
+        let out = eng.tick(Fps::F25.time_of(n)).unwrap();
+        preview = Some(out.live.scaled(160, 90));
+    }
+    let m = eng.stop_recording(secs(1)).unwrap();
+    let prog = store.frames(&dir.path().join("program.mp4"));
+    assert_eq!(
+        (prog[0].width, prog[0].height),
+        (640, 360),
+        "the file is at the canvas size"
+    );
+    assert_eq!((m.canvas_width, m.canvas_height), (640, 360));
+    let p = preview.unwrap();
+    assert_eq!(
+        (p.width, p.height),
+        (160, 90),
+        "the preview is separate and small"
+    );
+}
+
+#[test]
+fn scaling_a_picture_keeps_flat_colour_and_the_aspect_of_the_pixels() {
+    let f = Frame::solid(64, 36, [10, 200, 30, 255], 7);
+    for (w, h) in [(32, 18), (16, 9), (128, 72), (50, 50)] {
+        let s = f.scaled(w, h);
+        assert_eq!((s.width, s.height, s.pts), (w, h, 7));
+        assert!(s.rgba.chunks(4).all(|p| p == [10, 200, 30, 255]), "{w}x{h}");
+    }
+    // A half-and-half picture keeps its halves.
+    let mut two = Frame::solid(8, 2, [255, 0, 0, 255], 0);
+    for y in 0..2 {
+        for x in 4..8 {
+            let i = (y * 8 + x) * 4;
+            two.rgba[i..i + 4].copy_from_slice(&[0, 0, 255, 255]);
+        }
+    }
+    let s = two.scaled(4, 1);
+    assert_eq!(s.pixel(0, 0)[..3], [255, 0, 0]);
+    assert_eq!(s.pixel(3, 0)[..3], [0, 0, 255]);
+}

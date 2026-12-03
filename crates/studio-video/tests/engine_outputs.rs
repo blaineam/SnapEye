@@ -378,3 +378,20 @@ fn a_scene_can_be_drawn_on_its_own_by_id_or_name() {
     assert_eq!(pastor.pixel(80, 45), BLUE);
     assert!(eng.render_scene_frame("no such scene").is_none());
 }
+
+#[test]
+fn each_output_gets_the_program_at_its_own_size() {
+    let mut set = OutputSet::default();
+    let (full, small) = (MemoryOutput::default(), MemoryOutput::default());
+    set.add(OutputRole::Program, Box::new(full.clone()));
+    set.add_sized(OutputRole::Program, Box::new(small.clone()), 32, 18);
+    set.present(
+        OutputRole::Program,
+        &studio_video::Frame::solid(64, 36, [9, 9, 9, 255], 0),
+    );
+    assert_eq!(full.frames.lock().unwrap()[0].width, 64);
+    let s = &small.frames.lock().unwrap()[0];
+    assert_eq!((s.width, s.height), (32, 18));
+    set.close(OutputRole::Program);
+    assert_eq!(set.count(OutputRole::Program), 0);
+}

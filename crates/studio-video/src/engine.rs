@@ -72,6 +72,17 @@ impl Engine {
         }
     }
 
+    /// An engine whose program renders at the project's canvas size (1080p by default): what
+    /// recordings and outputs get. Scale `TickOutput::live` down with [`Frame::scaled`] for a
+    /// small on-screen preview.
+    pub fn at_canvas_size(studio: Studio, gpu: std::sync::Arc<crate::gpu::Gpu>) -> Engine {
+        let (w, h) = {
+            let c = &studio.project().canvas;
+            (c.width, c.height)
+        };
+        Engine::new(studio, Program::new(gpu, w, h))
+    }
+
     pub fn add_source(&mut self, id: &str, source: Box<dyn VideoSource>) {
         self.sources.insert(id.into(), source);
     }
