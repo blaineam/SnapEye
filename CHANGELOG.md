@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio audio: lock-free device run (output callback owns the engine, input through a lock-free ring, control commands between blocks), a program sink with the virtual cable as one (`vcam-out`), VST3 parameters, sample-exact automation recording and replay, and attaching a plugin's editor to a native window.
 - Quick-mode "Clean up microphone" now exists on Linux (capture process, clean-up thread, `fdsrc` into the recorder; `snapeye-cli record --clean-mic`) and macOS (the Swift recorder links the Rust engine through `snapeye-micclean-ffi`), with a hissy-microphone check in the Linux recording job and Swift tests.
 - Studio cameras on Linux and macOS (`studio_video::gstcamera`, not released): V4L2 cameras on Linux and AVFoundation cameras (including a phone as Continuity Camera) on macOS as Studio video sources, through GStreamer in its own process, with a device list, sizes and frame rates, a test-pattern camera for CI, and `default_cameras()` choosing the right provider per platform.
 - Studio audio: streaming 24-bit FLAC multitrack recording (`Format::Flac24`), engine input taps, live spoken standby from a microphone (`LiveStandby`) and live voice activity for the auto-director (`LiveActivity`); `[unk]` noise marks around a spoken phrase no longer block it, and look-alike phrases in the standby grammar catch near misses.

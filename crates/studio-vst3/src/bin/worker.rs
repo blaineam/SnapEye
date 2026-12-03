@@ -115,6 +115,47 @@ fn run(a: &[String]) -> i32 {
                     let _ = send(&mut out, ERR, e.to_string().as_bytes());
                 }
             },
+            LIST_PARAMS => {
+                let mut b = vec![];
+                for p in inst.parameters() {
+                    b.extend(encode_param(p.id, p.default, p.steps, &p.name));
+                }
+                let _ = send(&mut out, DATA, &b);
+            }
+            SET_PARAM if payload.len() >= 12 => {
+                let id = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+                let v = f64::from_le_bytes(payload[4..12].try_into().unwrap());
+                inst.set_param(id, v);
+                let _ = send(&mut out, OK, &[]);
+            }
+            GET_PARAM if payload.len() >= 4 => {
+                let id = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+                match inst.param(id) {
+                    Some(v) => {
+                        let _ = send(&mut out, DATA, &v.to_le_bytes());
+                    }
+                    None => {
+                        let _ = send(&mut out, ERR, b"no such parameter");
+                    }
+                }
+            }
+            OPEN_EDITOR if payload.len() >= 8 => {
+                let parent = u64::from_le_bytes(payload[0..8].try_into().unwrap());
+                match inst.open_editor(parent) {
+                    Ok((w, h)) => {
+                        let mut b = w.to_le_bytes().to_vec();
+                        b.extend(h.to_le_bytes());
+                        let _ = send(&mut out, DATA, &b);
+                    }
+                    Err(e) => {
+                        let _ = send(&mut out, ERR, e.to_string().as_bytes());
+                    }
+                }
+            }
+            CLOSE_EDITOR => {
+                inst.close_editor();
+                let _ = send(&mut out, OK, &[]);
+            }
             QUIT => return 0,
             _ => {}
         }

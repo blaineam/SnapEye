@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use studio_audio::mixer::{Bus, Channel, Mixer, Stereo};
-use studio_audio::plugin::{Chain, ChainSpec, PluginHost, Problem};
+use studio_audio::plugin::{Automation, Chain, ChainSpec, PluginHost, Problem};
 use studio_clean::{Ducker, Masker};
 use studio_core::scene::Id;
 
@@ -150,6 +150,65 @@ impl Engine {
     }
 
     /// Bypass a slot of an input chain; its latency stops counting.
+    /// The automatable parameters of a plugin on an input channel.
+    pub fn parameters(
+        &mut self,
+        channel: &str,
+        slot: usize,
+    ) -> Vec<studio_audio::plugin::ParamInfo> {
+        self.input_chains
+            .get_mut(channel)
+            .map(|c| c.parameters(slot))
+            .unwrap_or_default()
+    }
+
+    /// Move a plugin parameter on an input channel (recorded if automation is being recorded).
+    pub fn set_param(&mut self, channel: &str, slot: usize, id: u32, value: f64) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.set_param(slot, id, value);
+        }
+    }
+
+    pub fn start_automation_recording(&mut self, channel: &str) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.start_automation_recording();
+        }
+    }
+
+    pub fn stop_automation_recording(&mut self, channel: &str) -> Automation {
+        self.input_chains
+            .get_mut(channel)
+            .map(|c| c.stop_automation_recording())
+            .unwrap_or_default()
+    }
+
+    pub fn play_automation(&mut self, channel: &str, automation: Automation) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.play_automation(automation);
+        }
+    }
+
+    /// Open a plugin's own editor in a native window the app made (see `PluginInstance::open_editor`).
+    pub fn open_editor(
+        &mut self,
+        channel: &str,
+        slot: usize,
+        parent: u64,
+    ) -> Result<(u32, u32), studio_audio::plugin::PluginError> {
+        match self.input_chains.get_mut(channel) {
+            Some(c) => c.open_editor(slot, parent),
+            None => Err(studio_audio::plugin::PluginError::Failed(
+                "no such channel".into(),
+            )),
+        }
+    }
+
+    pub fn close_editor(&mut self, channel: &str, slot: usize) {
+        if let Some(c) = self.input_chains.get_mut(channel) {
+            c.close_editor(slot);
+        }
+    }
+
     pub fn set_input_bypass(&mut self, channel: &str, slot: usize, bypass: bool) {
         if let Some(c) = self.input_chains.get_mut(channel) {
             c.set_bypass(slot, bypass);

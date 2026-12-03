@@ -16,7 +16,9 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use memmap2::MmapMut;
-use studio_audio::plugin::{PluginError, PluginFormat, PluginHost, PluginInfo, PluginInstance};
+use studio_audio::plugin::{
+    ParamInfo, PluginError, PluginFormat, PluginHost, PluginInfo, PluginInstance,
+};
 
 use crate::proto::*;
 use crate::scan::{binary_in_bundle, default_folders, find_plugins};
@@ -184,6 +186,55 @@ impl PluginInstance for RemotePlugin {
             }
         }
         Ok(())
+    }
+
+    fn parameters(&mut self) -> Vec<ParamInfo> {
+        match self.ask(LIST_PARAMS, &[], Duration::from_secs(5)) {
+            Ok((DATA, b)) => decode_params(&b)
+                .into_iter()
+                .map(|(id, default, steps, name)| ParamInfo {
+                    id,
+                    name,
+                    default,
+                    steps,
+                })
+                .collect(),
+            _ => vec![],
+        }
+    }
+
+    fn param(&mut self, id: u32) -> Option<f64> {
+        match self.ask(GET_PARAM, &id.to_le_bytes(), Duration::from_secs(5)) {
+            Ok((DATA, b)) if b.len() >= 8 => Some(f64::from_le_bytes(b[..8].try_into().unwrap())),
+            _ => None,
+        }
+    }
+
+    fn set_param(&mut self, id: u32, value: f64) -> Result<(), PluginError> {
+        let mut m = id.to_le_bytes().to_vec();
+        m.extend(value.to_le_bytes());
+        match self.ask(SET_PARAM, &m, Duration::from_millis(500))? {
+            (OK, _) => Ok(()),
+            (_, msg) => Err(PluginError::Failed(
+                String::from_utf8_lossy(&msg).into_owned(),
+            )),
+        }
+    }
+
+    fn open_editor(&mut self, parent: u64) -> Result<(u32, u32), PluginError> {
+        match self.ask(OPEN_EDITOR, &parent.to_le_bytes(), Duration::from_secs(10))? {
+            (DATA, b) if b.len() >= 8 => Ok((
+                u32::from_le_bytes(b[0..4].try_into().unwrap()),
+                u32::from_le_bytes(b[4..8].try_into().unwrap()),
+            )),
+            (_, msg) => Err(PluginError::Failed(
+                String::from_utf8_lossy(&msg).into_owned(),
+            )),
+        }
+    }
+
+    fn close_editor(&mut self) {
+        let _ = self.ask(CLOSE_EDITOR, &[], Duration::from_secs(5));
     }
 
     fn save_state(&mut self) -> Option<Vec<u8>> {

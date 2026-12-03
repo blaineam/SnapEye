@@ -213,3 +213,60 @@ fn long_blocks_are_split_and_the_audio_is_intact() {
     p.process(&mut b).unwrap();
     assert_eq!(b, want);
 }
+
+#[test]
+fn automation_recorded_on_a_real_plugin_replays_on_the_exact_sample_in_a_worker() {
+    let mut h = host("automation");
+    h.scan();
+    let spec = ChainSpec {
+        slots: vec![slot(&gain(), 1.0, 0, false)],
+    };
+    let mut c = Chain::build(&spec, &mut h, 48_000);
+    assert_eq!(c.parameters(0)[0].name, "Gain");
+    // record: gain 0 from sample 100, gain 2 from sample 300
+    c.start_automation_recording();
+    let mut out = vec![];
+    for n in 0..4 {
+        let mut b = vec![1.0f32; 100];
+        if n == 1 {
+            c.set_param(0, 0, 0.0);
+        }
+        if n == 3 {
+            c.set_param(0, 0, 1.0);
+        }
+        c.process(&mut b);
+        out.extend(b);
+    }
+    let a = c.stop_automation_recording();
+    assert_eq!(
+        (out[99], out[100], out[299], out[300]),
+        (1.0, 0.0, 0.0, 2.0)
+    );
+    // replay into a fresh chain (a new worker process) with different block sizes
+    for sizes in [vec![400usize], vec![64, 36, 7, 293]] {
+        let mut p = Chain::build(&spec, &mut h, 48_000);
+        p.play_automation(a.clone());
+        let mut got = vec![];
+        for n in sizes {
+            let mut b = vec![1.0f32; n];
+            p.process(&mut b);
+            got.extend(b);
+        }
+        assert_eq!(got, out);
+    }
+}
+
+#[test]
+fn the_editor_opens_through_the_worker_process() {
+    let mut h = host("editor");
+    h.scan();
+    let spec = ChainSpec {
+        slots: vec![slot(&gain(), 1.0, 0, false), slot(&tone(), 1.0, 0, false)],
+    };
+    let mut c = Chain::build(&spec, &mut h, 48_000);
+    assert_eq!(c.open_editor(0, 0x4242).unwrap(), (320, 200));
+    assert_eq!(c.param(0, 1), Some(1.0));
+    c.close_editor(0);
+    assert_eq!(c.param(0, 1), Some(0.0));
+    assert!(c.open_editor(1, 0x4242).is_err());
+}

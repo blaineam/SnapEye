@@ -5,6 +5,7 @@ use std::sync::Arc;
 use vst3::{ComPtr, ComWrapper, Steinberg::Vst::*, Steinberg::*};
 
 use crate::module::{HostError, Module};
+use crate::params::Changes;
 use crate::stream::MemStream;
 
 pub struct Instance {
@@ -15,6 +16,12 @@ pub struct Instance {
     max_block: usize,
     in_bufs: Vec<Vec<f32>>,
     out_bufs: Vec<Vec<f32>>,
+    controller: Option<ComPtr<IEditController>>,
+    /// True when the controller is its own object (initialised and terminated by us).
+    own_controller: bool,
+    /// Parameter moves to hand to the plugin with the next block.
+    pending: Vec<(u32, f64)>,
+    view: Option<ComPtr<IPlugView>>,
     // Keeps the library loaded for as long as the plugin lives (fields drop in order, so this
     // is declared last).
     _module: Arc<Module>,
@@ -79,7 +86,45 @@ impl Instance {
                 return Err(fail("the plugin would not activate"));
             }
             processor.setProcessing(1);
+            // The edit controller: the component itself, or a separate class it names.
+            let mut controller = component.cast::<IEditController>();
+            let mut own_controller = false;
+            if controller.is_none() {
+                let mut cid: TUID = [0; 16];
+                if ok(component.getControllerClassId(&mut cid)) {
+                    let bytes: [u8; 16] = std::mem::transmute(cid);
+                    if let Some(c) = module.create::<IEditController>(&bytes) {
+                        if ok(c.initialize(module.host.as_ptr())) {
+                            own_controller = true;
+                            // let the two halves find each other, then give the controller the
+                            // component's settings
+                            if let (Some(a), Some(b)) = (
+                                component.cast::<IConnectionPoint>(),
+                                c.cast::<IConnectionPoint>(),
+                            ) {
+                                a.connect(b.as_ptr());
+                                b.connect(a.as_ptr());
+                            }
+                            let stream = ComWrapper::new(MemStream::default());
+                            if let Some(p) = stream.to_com_ptr::<IBStream>() {
+                                if ok(component.getState(p.as_ptr())) {
+                                    let data = stream.take();
+                                    let s2 = ComWrapper::new(MemStream::with_data(&data));
+                                    if let Some(p2) = s2.to_com_ptr::<IBStream>() {
+                                        c.setComponentState(p2.as_ptr());
+                                    }
+                                }
+                            }
+                            controller = Some(c);
+                        }
+                    }
+                }
+            }
             Ok(Instance {
+                controller,
+                own_controller,
+                pending: vec![],
+                view: None,
                 component,
                 processor,
                 channels,
@@ -126,7 +171,18 @@ impl Instance {
             data.numOutputs = 1;
             data.inputs = &mut inb;
             data.outputs = &mut outb;
+            let changes = if self.pending.is_empty() {
+                None
+            } else {
+                Some(Changes::new(&self.pending))
+            };
+            if let Some(c) = &changes {
+                if let Some(p) = c.to_com_ptr::<IParameterChanges>() {
+                    data.inputParameterChanges = p.as_ptr();
+                }
+            }
             let r = self.processor.process(&mut data);
+            self.pending.clear();
             if !ok(r) {
                 return Err(HostError::Plugin(format!(
                     "the plugin's process returned {r}"
@@ -135,6 +191,96 @@ impl Instance {
         }
         piece.copy_from_slice(&self.out_bufs[0][..n]);
         Ok(())
+    }
+
+    /// The parameters the plugin lets a host automate.
+    pub fn parameters(&self) -> Vec<ParamDesc> {
+        let Some(c) = &self.controller else {
+            return vec![];
+        };
+        let mut out = vec![];
+        unsafe {
+            for i in 0..c.getParameterCount() {
+                let mut info: ParameterInfo = std::mem::zeroed();
+                if !ok(c.getParameterInfo(i, &mut info)) {
+                    continue;
+                }
+                let f = info.flags;
+                let automatable = f & (ParameterInfo_::ParameterFlags_::kCanAutomate as i32) != 0;
+                let read_only = f & (ParameterInfo_::ParameterFlags_::kIsReadOnly as i32) != 0;
+                if !automatable || read_only {
+                    continue;
+                }
+                let end = info.title.iter().position(|&c| c == 0).unwrap_or(128);
+                out.push(ParamDesc {
+                    id: info.id,
+                    name: String::from_utf16_lossy(&info.title[..end]),
+                    default: info.defaultNormalizedValue,
+                    steps: info.stepCount.max(0) as u32,
+                });
+            }
+        }
+        out
+    }
+
+    pub fn param(&self, id: u32) -> Option<f64> {
+        self.controller
+            .as_ref()
+            .map(|c| unsafe { c.getParamNormalized(id) })
+    }
+
+    /// Move a parameter: the controller learns of it now and the processor with the next block.
+    pub fn set_param(&mut self, id: u32, value: f64) {
+        let value = value.clamp(0.0, 1.0);
+        if let Some(c) = &self.controller {
+            unsafe { c.setParamNormalized(id, value) };
+        }
+        self.pending.retain(|(i, _)| *i != id);
+        self.pending.push((id, value));
+    }
+
+    /// Put the plugin's editor into the native window `parent` (an `HWND`, `NSView` or X11 window
+    /// id). Returns its size in pixels.
+    pub fn open_editor(&mut self, parent: u64) -> Result<(u32, u32), HostError> {
+        let fail = |m: &str| HostError::Plugin(m.to_string());
+        self.close_editor();
+        let c = self
+            .controller
+            .as_ref()
+            .ok_or_else(|| fail("this plugin has no controller"))?;
+        unsafe {
+            let view = c
+                .createView(c"editor".as_ptr())
+                .pipe_nonnull()
+                .and_then(|p| ComPtr::from_raw(p))
+                .ok_or_else(|| fail("this plugin has no editor"))?;
+            let kind: &std::ffi::CStr = if cfg!(target_os = "windows") {
+                c"HWND"
+            } else if cfg!(target_os = "macos") {
+                c"NSView"
+            } else {
+                c"X11EmbedWindowID"
+            };
+            if !ok(view.isPlatformTypeSupported(kind.as_ptr())) {
+                return Err(fail("the editor does not support this kind of window"));
+            }
+            if !ok(view.attached(parent as usize as *mut _, kind.as_ptr())) {
+                return Err(fail("the editor would not attach to the window"));
+            }
+            let mut r: ViewRect = std::mem::zeroed();
+            view.getSize(&mut r);
+            self.view = Some(view);
+            Ok((
+                (r.right - r.left).max(0) as u32,
+                (r.bottom - r.top).max(0) as u32,
+            ))
+        }
+    }
+
+    pub fn close_editor(&mut self) {
+        if let Some(v) = self.view.take() {
+            unsafe { v.removed() };
+        }
     }
 
     /// The plugin's own saved settings.
@@ -169,9 +315,34 @@ impl Instance {
     }
 }
 
+/// One automatable parameter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParamDesc {
+    pub id: u32,
+    pub name: String,
+    pub default: f64,
+    pub steps: u32,
+}
+
+trait NonNull: Sized {
+    fn pipe_nonnull(self) -> Option<Self>;
+}
+
+impl<T> NonNull for *mut T {
+    fn pipe_nonnull(self) -> Option<Self> {
+        (!self.is_null()).then_some(self)
+    }
+}
+
 impl Drop for Instance {
     fn drop(&mut self) {
+        self.close_editor();
         unsafe {
+            if self.own_controller {
+                if let Some(c) = &self.controller {
+                    c.terminate();
+                }
+            }
             self.processor.setProcessing(0);
             self.component.setActive(0);
             self.component.terminate();

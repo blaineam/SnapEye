@@ -74,3 +74,40 @@ fn bad_state_is_rejected_not_fatal() {
     let p = load(&gain());
     assert!(p.load_state(&[1, 2, 3]).is_err());
 }
+
+#[test]
+fn parameters_are_listed_moved_and_applied_to_the_next_block() {
+    let mut p = load(&gain());
+    let params = p.parameters();
+    assert_eq!(
+        params.len(),
+        1,
+        "the read-only editor flag is not automatable"
+    );
+    assert_eq!(params[0].name, "Gain");
+    assert_eq!(params[0].default, 0.5);
+    p.load_state(&state(1.0, 0)).unwrap();
+    assert_eq!(p.param(0), Some(0.5));
+    p.set_param(0, 0.25); // gain 0.5
+    let mut b = vec![1.0f32; 64];
+    p.process(&mut b).unwrap();
+    assert!(b.iter().all(|x| *x == 0.5), "{:?}", &b[..4]);
+    assert_eq!(p.param(0), Some(0.25));
+    // a plugin without parameters lists none
+    assert!(load(&tone()).parameters().is_empty());
+}
+
+#[test]
+fn the_editor_attaches_to_a_window_reports_its_size_and_detaches() {
+    let mut p = load(&gain());
+    assert_eq!(p.param(1), Some(0.0));
+    assert_eq!(p.open_editor(0x1234).unwrap(), (320, 200));
+    assert_eq!(p.param(1), Some(1.0), "the plugin knows its editor is open");
+    p.close_editor();
+    assert_eq!(p.param(1), Some(0.0));
+    assert!(
+        load(&tone()).open_editor(0x1234).is_err(),
+        "no editor, said plainly"
+    );
+    assert!(p.open_editor(0).is_err(), "no window, no editor");
+}

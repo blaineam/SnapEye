@@ -467,3 +467,37 @@ fn the_program_is_copied_to_a_sink_after_the_delay() {
     e.process(&[("mic", &x[..500])], 500);
     assert_eq!(got.lock().unwrap().0.len(), 4000, "cleared");
 }
+
+#[test]
+fn the_engine_records_and_replays_a_parameter_move_on_an_input_chain() {
+    // channel gain is unity and the pan law is a constant, so ratios between runs are exact
+    let run_with = |e: &mut Engine| -> Vec<f32> {
+        let x = vec![1.0f32; 1000];
+        let mut out = vec![];
+        for c in x.chunks(100) {
+            out.extend(e.process(&[("mic", c)], c.len()).program.l);
+        }
+        out
+    };
+    let mut e = engine(&["mic"]);
+    e.set_input_chain("mic", &spec(&[("gain:1:0", false)]), &mut FakeHost);
+    assert_eq!(e.parameters("mic", 0)[0].name, "Gain");
+    e.start_automation_recording("mic");
+    let mut rec = vec![];
+    for n in 0..10 {
+        if n == 5 {
+            e.set_param("mic", 0, 0, 0.0); // silence from sample 500
+        }
+        let b = vec![1.0f32; 100];
+        rec.extend(e.process(&[("mic", &b)], 100).program.l);
+    }
+    let a = e.stop_automation_recording("mic");
+    assert_eq!(a.points.len(), 1);
+    assert!(rec[400..500].iter().any(|v| v.abs() > 0.1));
+    assert!(rec[500..].iter().all(|v| v.abs() < 1e-6));
+    let mut e2 = engine(&["mic"]);
+    e2.set_input_chain("mic", &spec(&[("gain:1:0", false)]), &mut FakeHost);
+    e2.play_automation("mic", a);
+    let again = run_with(&mut e2);
+    assert_eq!(again, rec, "the replay is the recording, sample for sample");
+}

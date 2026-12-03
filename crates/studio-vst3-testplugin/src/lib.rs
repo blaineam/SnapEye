@@ -15,7 +15,7 @@
 
 use std::ffi::{c_char, c_void, CString};
 use std::slice;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use vst3::{uid, Class, ComRef, ComWrapper, Steinberg::Vst::*, Steinberg::*};
 
@@ -63,10 +63,12 @@ struct Inner {
     /// One delay line per channel for the latency.
     lines: Vec<Vec<f32>>,
     pos: usize,
+    /// Whether the editor view is attached to a window.
+    editor_open: bool,
 }
 
 struct TestProcessor {
-    inner: Mutex<Inner>,
+    inner: Arc<Mutex<Inner>>,
 }
 
 impl TestProcessor {
@@ -76,7 +78,7 @@ impl TestProcessor {
 
     fn new(kind: Kind) -> Self {
         TestProcessor {
-            inner: Mutex::new(Inner {
+            inner: Arc::new(Mutex::new(Inner {
                 kind,
                 a: if kind == Kind::Tone { 440.0 } else { 1.0 },
                 b: if kind == Kind::Crasher { 3 } else { 0 },
@@ -86,13 +88,180 @@ impl TestProcessor {
                 blocks: 0,
                 lines: vec![],
                 pos: 0,
-            }),
+                editor_open: false,
+            })),
         }
     }
 }
 
 impl Class for TestProcessor {
-    type Interfaces = (IComponent, IAudioProcessor);
+    type Interfaces = (IComponent, IAudioProcessor, IEditController);
+}
+
+const PARAM_GAIN: u32 = 0;
+const PARAM_EDITOR: u32 = 1;
+
+/// The editor: attaches to a window and says so through the read-only "Editor open" parameter.
+struct TestView {
+    inner: Arc<Mutex<Inner>>,
+}
+
+impl Class for TestView {
+    type Interfaces = (IPlugView,);
+}
+
+unsafe fn platform_ok(t: FIDString) -> bool {
+    if t.is_null() {
+        return false;
+    }
+    let name = std::ffi::CStr::from_ptr(t).to_string_lossy();
+    matches!(&*name, "HWND" | "NSView" | "X11EmbedWindowID")
+}
+
+impl IPlugViewTrait for TestView {
+    unsafe fn isPlatformTypeSupported(&self, t: FIDString) -> tresult {
+        if platform_ok(t) {
+            kResultTrue
+        } else {
+            kResultFalse
+        }
+    }
+    unsafe fn attached(&self, parent: *mut c_void, t: FIDString) -> tresult {
+        if parent.is_null() || !platform_ok(t) {
+            return kInvalidArgument;
+        }
+        self.inner.lock().unwrap().editor_open = true;
+        kResultOk
+    }
+    unsafe fn removed(&self) -> tresult {
+        self.inner.lock().unwrap().editor_open = false;
+        kResultOk
+    }
+    unsafe fn onWheel(&self, _d: f32) -> tresult {
+        kResultFalse
+    }
+    unsafe fn onKeyDown(&self, _k: char16, _c: int16, _m: int16) -> tresult {
+        kResultFalse
+    }
+    unsafe fn onKeyUp(&self, _k: char16, _c: int16, _m: int16) -> tresult {
+        kResultFalse
+    }
+    unsafe fn getSize(&self, size: *mut ViewRect) -> tresult {
+        *size = ViewRect {
+            left: 0,
+            top: 0,
+            right: 320,
+            bottom: 200,
+        };
+        kResultOk
+    }
+    unsafe fn onSize(&self, _r: *mut ViewRect) -> tresult {
+        kResultOk
+    }
+    unsafe fn onFocus(&self, _s: TBool) -> tresult {
+        kResultOk
+    }
+    unsafe fn setFrame(&self, _f: *mut IPlugFrame) -> tresult {
+        kResultOk
+    }
+    unsafe fn canResize(&self) -> tresult {
+        kResultFalse
+    }
+    unsafe fn checkSizeConstraint(&self, _r: *mut ViewRect) -> tresult {
+        kResultOk
+    }
+}
+
+impl IEditControllerTrait for TestProcessor {
+    unsafe fn setComponentState(&self, _s: *mut IBStream) -> tresult {
+        kResultOk
+    }
+    unsafe fn setState(&self, _s: *mut IBStream) -> tresult {
+        kResultOk
+    }
+    unsafe fn getState(&self, _s: *mut IBStream) -> tresult {
+        kResultOk
+    }
+    unsafe fn getParameterCount(&self) -> i32 {
+        if self.inner.lock().unwrap().kind == Kind::Gain {
+            2
+        } else {
+            0
+        }
+    }
+    unsafe fn getParameterInfo(&self, index: i32, info: *mut ParameterInfo) -> tresult {
+        let info = &mut *info;
+        match index {
+            0 => {
+                info.id = PARAM_GAIN;
+                copy_wstring("Gain", &mut info.title);
+                copy_wstring("Gain", &mut info.shortTitle);
+                copy_wstring("x2", &mut info.units);
+                info.stepCount = 0;
+                info.defaultNormalizedValue = 0.5;
+                info.unitId = 0;
+                info.flags = ParameterInfo_::ParameterFlags_::kCanAutomate as i32;
+                kResultOk
+            }
+            1 => {
+                info.id = PARAM_EDITOR;
+                copy_wstring("Editor open", &mut info.title);
+                copy_wstring("Editor", &mut info.shortTitle);
+                copy_wstring("", &mut info.units);
+                info.stepCount = 1;
+                info.defaultNormalizedValue = 0.0;
+                info.unitId = 0;
+                info.flags = ParameterInfo_::ParameterFlags_::kIsReadOnly as i32;
+                kResultOk
+            }
+            _ => kInvalidArgument,
+        }
+    }
+    unsafe fn getParamStringByValue(&self, _id: u32, v: f64, s: *mut String128) -> tresult {
+        copy_wstring(&format!("{:.2}", v * 2.0), &mut *s);
+        kResultOk
+    }
+    unsafe fn getParamValueByString(&self, _id: u32, _s: *mut TChar, _v: *mut f64) -> tresult {
+        kNotImplemented
+    }
+    unsafe fn normalizedParamToPlain(&self, _id: u32, v: f64) -> f64 {
+        v * 2.0
+    }
+    unsafe fn plainParamToNormalized(&self, _id: u32, v: f64) -> f64 {
+        v / 2.0
+    }
+    unsafe fn getParamNormalized(&self, id: u32) -> f64 {
+        let i = self.inner.lock().unwrap();
+        match id {
+            PARAM_GAIN => i.a as f64 / 2.0,
+            PARAM_EDITOR => i.editor_open as u8 as f64,
+            _ => 0.0,
+        }
+    }
+    unsafe fn setParamNormalized(&self, id: u32, v: f64) -> tresult {
+        if id == PARAM_GAIN {
+            self.inner.lock().unwrap().a = (v * 2.0) as f32;
+            kResultOk
+        } else {
+            kInvalidArgument
+        }
+    }
+    unsafe fn setComponentHandler(&self, _h: *mut IComponentHandler) -> tresult {
+        kResultOk
+    }
+    unsafe fn createView(&self, name: FIDString) -> *mut IPlugView {
+        if name.is_null()
+            || std::ffi::CStr::from_ptr(name).to_bytes() != b"editor"
+            || self.inner.lock().unwrap().kind != Kind::Gain
+        {
+            return std::ptr::null_mut();
+        }
+        ComWrapper::new(TestView {
+            inner: self.inner.clone(),
+        })
+        .to_com_ptr::<IPlugView>()
+        .map_or(std::ptr::null_mut(), |p| p.into_raw())
+    }
 }
 
 impl IPluginBaseTrait for TestProcessor {
@@ -262,6 +431,23 @@ impl IAudioProcessorTrait for TestProcessor {
         let outs = slice::from_raw_parts(ob.__field0.channelBuffers32, ch);
         let mut st = self.inner.lock().unwrap();
         st.blocks += 1;
+        // automation: the last value of the gain parameter in this block
+        if let Some(ch) = ComRef::from_raw(d.inputParameterChanges) {
+            for k in 0..ch.getParameterCount() {
+                let Some(q) = ComRef::from_raw(ch.getParameterData(k)) else {
+                    continue;
+                };
+                if q.getParameterId() != PARAM_GAIN {
+                    continue;
+                }
+                let points = q.getPointCount();
+                if points > 0 {
+                    let (mut off, mut v) = (0i32, 0f64);
+                    q.getPoint(points - 1, &mut off, &mut v);
+                    st.a = (v * 2.0) as f32;
+                }
+            }
+        }
         match st.kind {
             Kind::Crasher => {
                 if st.blocks > st.b {

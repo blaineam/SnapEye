@@ -75,6 +75,35 @@ pub trait PluginInstance: Send {
     fn load_state(&mut self, _state: &[u8]) -> Result<(), PluginError> {
         Ok(())
     }
+    /// The parameters that can be automated (normalised 0 to 1 values).
+    fn parameters(&mut self) -> Vec<ParamInfo> {
+        vec![]
+    }
+    /// The current normalised value of a parameter.
+    fn param(&mut self, _id: u32) -> Option<f64> {
+        None
+    }
+    /// Set a parameter; it takes effect from the next block processed.
+    fn set_param(&mut self, _id: u32, _value: f64) -> Result<(), PluginError> {
+        Ok(())
+    }
+    /// Show the plugin's own editor inside the native window `parent` (an `HWND`, `NSView` or X11
+    /// window id as an integer). Returns the editor's size in pixels.
+    fn open_editor(&mut self, _parent: u64) -> Result<(u32, u32), PluginError> {
+        Err(PluginError::Failed("this plugin has no editor".into()))
+    }
+    fn close_editor(&mut self) {}
+}
+
+/// One automatable parameter of a plugin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParamInfo {
+    pub id: u32,
+    pub name: String,
+    /// Default normalised value.
+    pub default: f64,
+    /// 0 for a continuous parameter, else the number of steps (1 is a switch).
+    pub steps: u32,
 }
 
 /// A plugin that works on both sides together (linked dynamics, one limiter gain), for buses.
@@ -152,6 +181,10 @@ struct Slot {
 pub struct Chain {
     slots: Vec<Slot>,
     problems: Vec<Problem>,
+    /// Samples processed so far: the timeline automation is recorded and replayed on.
+    clock: u64,
+    recording: Option<Automation>,
+    playing: Option<(Automation, u64, usize)>,
 }
 
 impl Chain {
@@ -183,7 +216,13 @@ impl Chain {
                 }
             })
             .collect();
-        Chain { slots, problems }
+        Chain {
+            slots,
+            problems,
+            clock: 0,
+            recording: None,
+            playing: None,
+        }
     }
 
     /// The chain as it is now, with each plugin's settings saved into its slot, ready to put in
@@ -224,7 +263,111 @@ impl Chain {
         }
     }
 
+    /// The parameters a slot's plugin offers.
+    pub fn parameters(&mut self, slot: usize) -> Vec<ParamInfo> {
+        self.slots
+            .get_mut(slot)
+            .and_then(|s| s.inst.as_mut())
+            .map(|p| p.parameters())
+            .unwrap_or_default()
+    }
+
+    pub fn param(&mut self, slot: usize, id: u32) -> Option<f64> {
+        self.slots.get_mut(slot)?.inst.as_mut()?.param(id)
+    }
+
+    /// Move a parameter now (a knob turned). If automation is being recorded, the move is
+    /// recorded at the current position on the timeline.
+    pub fn set_param(&mut self, slot: usize, id: u32, value: f64) {
+        self.apply_param(slot, id, value);
+        if let Some(r) = &mut self.recording {
+            r.points.push(AutomationPoint {
+                at: self.clock,
+                slot,
+                param: id,
+                value,
+            });
+        }
+    }
+
+    fn apply_param(&mut self, slot: usize, id: u32, value: f64) {
+        let Some(s) = self.slots.get_mut(slot) else {
+            return;
+        };
+        let Some(p) = s.inst.as_mut() else { return };
+        if let Err(error) = p.set_param(id, value) {
+            s.inst = None;
+            self.problems.push(Problem { slot, error });
+        }
+    }
+
+    /// Start recording parameter moves against the chain's timeline (restarting it at zero).
+    pub fn start_automation_recording(&mut self) {
+        self.clock = 0;
+        self.recording = Some(Automation::default());
+    }
+
+    pub fn stop_automation_recording(&mut self) -> Automation {
+        self.recording.take().unwrap_or_default()
+    }
+
+    /// Replay `automation` from the start of its timeline, from the current sample onward.
+    pub fn play_automation(&mut self, automation: Automation) {
+        let mut a = automation;
+        a.points.sort_by_key(|p| p.at);
+        self.playing = Some((a, self.clock, 0));
+    }
+
+    pub fn stop_automation_playback(&mut self) {
+        self.playing = None;
+    }
+
+    pub fn open_editor(&mut self, slot: usize, parent: u64) -> Result<(u32, u32), PluginError> {
+        match self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
+            Some(p) => p.open_editor(parent),
+            None => Err(PluginError::Failed("no plugin in that slot".into())),
+        }
+    }
+
+    pub fn close_editor(&mut self, slot: usize) {
+        if let Some(p) = self.slots.get_mut(slot).and_then(|s| s.inst.as_mut()) {
+            p.close_editor();
+        }
+    }
+
     pub fn process(&mut self, block: &mut [f32]) {
+        let n = block.len();
+        let mut at = 0usize;
+        while at < n {
+            // Replayed automation: apply what is due, and cut the block at the next change so
+            // it lands on its exact sample.
+            let mut end = n;
+            if let Some((a, origin, next)) = self.playing.take() {
+                let now = self.clock + at as u64;
+                let mut next = next;
+                let mut due = vec![];
+                while let Some(p) = a.points.get(next) {
+                    if origin + p.at <= now {
+                        due.push(*p);
+                        next += 1;
+                    } else {
+                        end = end.min((origin + p.at - self.clock) as usize);
+                        break;
+                    }
+                }
+                self.playing = Some((a, origin, next));
+                for p in due {
+                    self.apply_param(p.slot, p.param, p.value);
+                }
+            }
+            let end = end.max(at + 1).min(n);
+            self.run_slots(&mut block[at..end]);
+            at = end;
+        }
+        self.clock += n as u64;
+    }
+
+    fn run_slots(&mut self, block: &mut [f32]) {
         for (i, s) in self.slots.iter_mut().enumerate() {
             if s.spec.bypass {
                 continue;
@@ -237,6 +380,21 @@ impl Chain {
             }
         }
     }
+}
+
+/// A recorded set of parameter moves on a chain's timeline: replayed sample-exactly.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Automation {
+    pub points: Vec<AutomationPoint>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AutomationPoint {
+    /// Samples from the start of the timeline.
+    pub at: u64,
+    pub slot: usize,
+    pub param: u32,
+    pub value: f64,
 }
 
 /// Fakes for tests, here so other crates' tests can use them too.
@@ -269,6 +427,23 @@ pub mod fake {
         fn process(&mut self, block: &mut [f32]) -> Result<(), PluginError> {
             for s in block.iter_mut() {
                 *s = self.line.process_sample(*s * self.gain);
+            }
+            Ok(())
+        }
+        fn parameters(&mut self) -> Vec<ParamInfo> {
+            vec![ParamInfo {
+                id: 0,
+                name: "Gain".into(),
+                default: 0.5,
+                steps: 0,
+            }]
+        }
+        fn param(&mut self, id: u32) -> Option<f64> {
+            (id == 0).then_some(self.gain as f64 / 2.0)
+        }
+        fn set_param(&mut self, id: u32, value: f64) -> Result<(), PluginError> {
+            if id == 0 {
+                self.gain = value as f32 * 2.0;
             }
             Ok(())
         }
@@ -438,5 +613,80 @@ mod tests {
     fn the_fake_host_scans() {
         assert_eq!(FakeHost.scan().len(), 1);
         assert!(!FakeHost.sandboxed());
+    }
+
+    fn one_gain_chain() -> Chain {
+        Chain::build(&spec(&[("gain:1:0", false)]), &mut FakeHost, 8000)
+    }
+
+    #[test]
+    fn a_parameter_move_applies_to_the_next_block() {
+        let mut c = one_gain_chain();
+        assert_eq!(c.parameters(0)[0].name, "Gain");
+        assert_eq!(c.param(0, 0), Some(0.5));
+        c.set_param(0, 0, 1.0); // gain 2
+        let mut b = vec![1.0f32; 4];
+        c.process(&mut b);
+        assert_eq!(b, [2.0; 4]);
+    }
+
+    #[test]
+    fn recorded_moves_replay_on_the_exact_sample_whatever_the_block_size() {
+        // record: turn the gain to 0 at sample 130 and to 1.0 (x2) at sample 300
+        let mut c = one_gain_chain();
+        c.start_automation_recording();
+        let mut out = vec![];
+        for n in 0..4 {
+            let mut b = vec![1.0f32; 100];
+            if n == 1 {
+                // the control thread moves the knob between blocks: lands at the block start
+                c.set_param(0, 0, 0.0);
+            }
+            if n == 3 {
+                c.set_param(0, 0, 1.0);
+            }
+            c.process(&mut b);
+            out.extend(b);
+        }
+        let a = c.stop_automation_recording();
+        assert_eq!(
+            a.points.iter().map(|p| (p.at, p.value)).collect::<Vec<_>>(),
+            [(100, 0.0), (300, 1.0)]
+        );
+        // replay on a fresh chain with awkward block sizes: identical output sample for sample
+        for sizes in [
+            vec![400usize],
+            vec![1; 400],
+            vec![64, 36, 7, 293],
+            vec![150, 150, 100],
+        ] {
+            let mut p = one_gain_chain();
+            p.play_automation(a.clone());
+            let mut got = vec![];
+            for n in sizes {
+                let mut b = vec![1.0f32; n];
+                p.process(&mut b);
+                got.extend(b);
+            }
+            assert_eq!(got, out);
+        }
+        assert_eq!(out[99], 1.0);
+        assert_eq!(out[100], 0.0);
+        assert_eq!(out[299], 0.0);
+        assert_eq!(out[300], 2.0);
+    }
+
+    #[test]
+    fn automation_survives_a_round_trip_through_json() {
+        let a = Automation {
+            points: vec![AutomationPoint {
+                at: 5,
+                slot: 1,
+                param: 7,
+                value: 0.25,
+            }],
+        };
+        let j = serde_json::to_string(&a).unwrap();
+        assert_eq!(serde_json::from_str::<Automation>(&j).unwrap(), a);
     }
 }
