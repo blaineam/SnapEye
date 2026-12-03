@@ -116,7 +116,8 @@ compatible with distributing SnapEye under AGPL or on the app stores. (Corridor 
 commercially through Beeble.) It also needs a rough alpha hint and a capable GPU, so it suits
 offline re-render better than live streaming. What we can do: support it through layer 3 when a
 user has installed it themselves under its own terms, and say so plainly in the app; never ship
-its code or weights. Read its LICENSE before any change to this position.
+its code or weights. Read its LICENSE before any change to this position. **Decided by the owner, 2026-12-02: hook only;
+no commercial licence will be sought.**
 
 ## Architecture
 
