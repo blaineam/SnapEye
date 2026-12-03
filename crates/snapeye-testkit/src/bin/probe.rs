@@ -1,7 +1,7 @@
 //! Checks a recorded MP4 by decoding it with Media Foundation.
 //!
 //!   probe FILE [--fps N] [--seconds S] [--size WxH] [--motion]
-//!             [--overlay X,Y,W,H] [--block-motion]
+//!             [--overlay X,Y,W,H] [--block-motion] [--length S]
 //!             [--audio-streams N] [--tone HZ [--tone-stream K]] [--silent-stream K] [--sync]
 //!
 //! Verifies the file opens, the picture is the expected size, the number of frames and their
@@ -279,6 +279,20 @@ mod win {
                         worst * 1000.0,
                         step * 2500.0
                     ),
+                );
+            }
+            if let Some(s) = arg("--length").and_then(|v| v.parse::<f64>().ok()) {
+                // Exact length for trimmed clips: first to last picture plus one frame, within a frame.
+                let total = span + mean;
+                r.check(
+                    (total - s).abs() <= mean + 0.001,
+                    format!("length is {total:.3}s, within a frame of {s}s"),
+                    format!("length is {total:.3}s, wanted {s}s within one frame ({:.3}s)", mean),
+                );
+                r.check(
+                    stamps[0] as f64 / 1e7 <= mean,
+                    "the clip starts at zero".into(),
+                    format!("the first picture is at {:.3}s, not zero", stamps[0] as f64 / 1e7),
                 );
             }
             if let Some(s) = want_secs {

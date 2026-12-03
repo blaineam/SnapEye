@@ -6,6 +6,7 @@ use snapeye_core::{
 };
 use snapeye_output::Delivered;
 mod selftest;
+mod trim_cmd;
 
 use std::{
     path::PathBuf,
@@ -40,6 +41,8 @@ enum Command {
     Daemon,
     /// Check that capture is geometrically right on this machine's displays.
     Selftest(SelftestArgs),
+    /// Cut a clip out of a recording (copies without re-encoding when it can).
+    Trim(trim_cmd::TrimArgs),
     /// Print the default settings.
     Settings,
 }
@@ -204,6 +207,7 @@ fn main() -> ExitCode {
         Command::Cameras => cameras(),
         Command::Pick(a) => pick(a),
         Command::Daemon => daemon(),
+        Command::Trim(a) => trim_cmd::trim(a),
         Command::Selftest(a) => run_selftest(a),
         Command::Settings => {
             println!("{:#?}", Settings::default());
