@@ -28,7 +28,9 @@ impl AudioApp {
 
     /// Does a program called `exe` (for example `Spotify.exe`) match this name?
     pub fn matches_name(&self, exe: &str) -> bool {
-        let AudioApp::Name(n) = self else { return false };
+        let AudioApp::Name(n) = self else {
+            return false;
+        };
         let strip = |s: &str| {
             let s = s.trim().to_ascii_lowercase();
             s.strip_suffix(".exe").map(str::to_owned).unwrap_or(s)
@@ -180,13 +182,18 @@ mod tests {
     #[test]
     fn audio_app_numbers_are_process_ids_and_words_are_names() {
         assert_eq!(AudioApp::parse("1234"), Some(AudioApp::Pid(1234)));
-        assert_eq!(AudioApp::parse(" spotify "), Some(AudioApp::Name("spotify".into())));
+        assert_eq!(
+            AudioApp::parse(" spotify "),
+            Some(AudioApp::Name("spotify".into()))
+        );
         assert_eq!(AudioApp::parse("0"), Some(AudioApp::Name("0".into())));
         assert_eq!(AudioApp::parse("  "), None);
         let n = AudioApp::parse("Spotify").unwrap();
         assert!(n.matches_name("spotify.exe") && n.matches_name("SPOTIFY"));
         assert!(!n.matches_name("spotify-helper.exe"));
-        assert!(AudioApp::parse("tone-a.EXE").unwrap().matches_name("tone-a"));
+        assert!(AudioApp::parse("tone-a.EXE")
+            .unwrap()
+            .matches_name("tone-a"));
         assert!(!AudioApp::Pid(5).matches_name("5"));
     }
 

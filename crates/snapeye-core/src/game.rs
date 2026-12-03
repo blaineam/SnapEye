@@ -151,7 +151,13 @@ mod tests {
     fn the_frame_rate_is_kept_in_range() {
         for (asked, want) in [(1, MIN_FPS), (60, 60), (240, MAX_FPS), (0, MIN_FPS)] {
             let mut o = RecordOptions::default();
-            apply(&mut o, &GameModeSettings { enabled: true, fps: asked });
+            apply(
+                &mut o,
+                &GameModeSettings {
+                    enabled: true,
+                    fps: asked,
+                },
+            );
             assert_eq!(o.fps, want);
         }
     }
@@ -161,9 +167,15 @@ mod tests {
         let o = Overhead::from_times(Duration::from_millis(1500), Duration::from_secs(10));
         assert!((o.cpu_percent - 15.0).abs() < 0.01);
         assert!(o.line().contains("15.0%"));
-        assert_eq!(Overhead::from_times(Duration::from_secs(1), Duration::ZERO).cpu_percent, 0.0);
+        assert_eq!(
+            Overhead::from_times(Duration::from_secs(1), Duration::ZERO).cpu_percent,
+            0.0
+        );
         // more than one core busy reads above 100
-        assert!(Overhead::from_times(Duration::from_secs(20), Duration::from_secs(10)).cpu_percent > 150.0);
+        assert!(
+            Overhead::from_times(Duration::from_secs(20), Duration::from_secs(10)).cpu_percent
+                > 150.0
+        );
     }
 
     #[test]

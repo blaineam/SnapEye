@@ -164,8 +164,10 @@ impl PcmTrack {
         }
         let end = self.end_frame();
         if frame > end {
-            self.bytes
-                .extend(std::iter::repeat_n(0u8, (frame - end) as usize * FRAME_BYTES));
+            self.bytes.extend(std::iter::repeat_n(
+                0u8,
+                (frame - end) as usize * FRAME_BYTES,
+            ));
         }
         let skip = (end - frame).max(0) as usize * FRAME_BYTES;
         if skip < pcm.len() {
@@ -175,7 +177,8 @@ impl PcmTrack {
 
     /// Forget sound before `ticks`.
     pub fn drop_before(&mut self, ticks: i64) {
-        let cut = (frame_at(ticks) - self.first_frame).clamp(0, (self.bytes.len() / FRAME_BYTES) as i64);
+        let cut =
+            (frame_at(ticks) - self.first_frame).clamp(0, (self.bytes.len() / FRAME_BYTES) as i64);
         self.bytes.drain(..cut as usize * FRAME_BYTES);
         self.first_frame += cut;
     }
@@ -273,7 +276,10 @@ mod tests {
             let picked = r.select(want);
             let total: i64 = picked.iter().map(|s| s.duration).sum::<i64>() / S;
             assert!(total >= i64::from(want), "{want}: got {total}");
-            assert!(total < i64::from(want) + i64::from(SEGMENT_SECONDS), "{want}: got {total}");
+            assert!(
+                total < i64::from(want) + i64::from(SEGMENT_SECONDS),
+                "{want}: got {total}"
+            );
             // contiguous, oldest first, ending at the newest piece
             assert!(picked.windows(2).all(|w| w[0].end() == w[1].origin));
             assert_eq!(picked.last().map(|s| s.end()), Some(200 * S));
@@ -356,7 +362,10 @@ mod tests {
         let s = t.slice(0, 3 * S);
         assert_eq!(s.len(), 3 * 48_000 * FRAME_BYTES);
         assert!(s[..48_000 * FRAME_BYTES].iter().all(|b| *b == 0));
-        assert_eq!(i16::from_le_bytes([s[48_000 * FRAME_BYTES], s[48_000 * FRAME_BYTES + 1]]), 5);
+        assert_eq!(
+            i16::from_le_bytes([s[48_000 * FRAME_BYTES], s[48_000 * FRAME_BYTES + 1]]),
+            5
+        );
         assert!(s[2 * 48_000 * FRAME_BYTES..].iter().all(|b| *b == 0));
     }
 
@@ -368,6 +377,9 @@ mod tests {
         t.drop_before(S);
         assert_eq!(t.len_bytes(), 48_000 * FRAME_BYTES);
         assert_eq!(t.slice(S, 2 * S), before);
-        assert!(t.slice(0, S).iter().all(|b| *b == 0), "what was dropped reads as silence");
+        assert!(
+            t.slice(0, S).iter().all(|b| *b == 0),
+            "what was dropped reads as silence"
+        );
     }
 }

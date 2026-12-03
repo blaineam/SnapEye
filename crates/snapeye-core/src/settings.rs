@@ -212,6 +212,10 @@ mod tests {
         s.capture_delay_seconds = 3;
         assert_eq!(s.capture_wait(), Duration::from_millis(3250));
         s.capture_delay_seconds = 9999;
-        assert_eq!(s.capture_wait(), Duration::from_millis(30_250), "capped at 30 s like the toolbar");
+        assert_eq!(
+            s.capture_wait(),
+            Duration::from_millis(30_250),
+            "capped at 30 s like the toolbar"
+        );
     }
 }

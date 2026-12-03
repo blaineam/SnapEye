@@ -206,7 +206,11 @@ fn stroke_rect(f: &mut Frame, r: Rect, c: Color, w: u32) {
     fill_rect(f, Rect::new(x, y + rh as i32 - w as i32, rw, w), c);
     let inner = rh.saturating_sub(2 * w);
     fill_rect(f, Rect::new(x, y + w as i32, w, inner), c);
-    fill_rect(f, Rect::new(x + rw as i32 - w as i32, y + w as i32, w, inner), c);
+    fill_rect(
+        f,
+        Rect::new(x + rw as i32 - w as i32, y + w as i32, w, inner),
+        c,
+    );
 }
 
 /// Distance from (px,py) to the segment a-b.
@@ -281,7 +285,10 @@ fn ellipse(f: &mut Frame, r: Rect, c: Color, width: u32) {
     if r.is_empty() {
         return;
     }
-    let (cx, cy) = (r.x as f32 + r.width as f32 / 2.0, r.y as f32 + r.height as f32 / 2.0);
+    let (cx, cy) = (
+        r.x as f32 + r.width as f32 / 2.0,
+        r.y as f32 + r.height as f32 / 2.0,
+    );
     let (rx, ry) = (r.width as f32 / 2.0, r.height as f32 / 2.0);
     let w = width.max(1) as f32;
     for y in r.y - 1..=r.y + r.height as i32 {
@@ -394,13 +401,22 @@ fn text(f: &mut Frame, at: (i32, i32), s: &str, c: Color, size: u32) {
             y += 9 * scale;
             continue;
         }
-        let code = if (' '..='~').contains(&ch) { ch as usize - 32 } else { '?' as usize - 32 };
+        let code = if (' '..='~').contains(&ch) {
+            ch as usize - 32
+        } else {
+            '?' as usize - 32
+        };
         for (col, bits) in GLYPHS[code].iter().enumerate() {
             for row in 0..7 {
                 if bits >> row & 1 == 1 {
                     fill_rect(
                         f,
-                        Rect::new(x + col as i32 * scale, y + row * scale, scale as u32, scale as u32),
+                        Rect::new(
+                            x + col as i32 * scale,
+                            y + row * scale,
+                            scale as u32,
+                            scale as u32,
+                        ),
                         c,
                     );
                 }
@@ -420,8 +436,18 @@ pub fn text_size(s: &str, size: u32) -> (u32, u32) {
 
 fn draw(f: &mut Frame, s: &Shape) {
     match s {
-        Shape::Arrow { from, to, color, width } => arrow(f, *from, *to, *color, *width),
-        Shape::Rect { rect, color, width, fill } => {
+        Shape::Arrow {
+            from,
+            to,
+            color,
+            width,
+        } => arrow(f, *from, *to, *color, *width),
+        Shape::Rect {
+            rect,
+            color,
+            width,
+            fill,
+        } => {
             if *fill {
                 fill_rect(f, *rect, *color)
             } else {
@@ -429,7 +455,12 @@ fn draw(f: &mut Frame, s: &Shape) {
             }
         }
         Shape::Ellipse { rect, color, width } => ellipse(f, *rect, *color, *width),
-        Shape::Text { at, text: t, color, size } => text(f, *at, t, *color, *size),
+        Shape::Text {
+            at,
+            text: t,
+            color,
+            size,
+        } => text(f, *at, t, *color, *size),
         Shape::Highlight { rect, color } => {
             if let Some(r) = clip(f, *rect) {
                 for y in r.y..r.y + r.height as i32 {
@@ -493,18 +524,33 @@ mod tests {
     }
 
     fn doc(shape: Shape) -> Document {
-        Document { shapes: vec![shape], crop: None }
+        Document {
+            shapes: vec![shape],
+            crop: None,
+        }
     }
 
     #[test]
     fn rect_outline_and_fill() {
         let r = Rect::new(10, 10, 20, 20);
-        let out = doc(Shape::Rect { rect: r, color: RED, width: 3, fill: false }).render(&grey(50, 50));
+        let out = doc(Shape::Rect {
+            rect: r,
+            color: RED,
+            width: 3,
+            fill: false,
+        })
+        .render(&grey(50, 50));
         assert_eq!(px(&out, 10, 10), [255, 0, 0, 255], "corner");
         assert_eq!(px(&out, 12, 20), [255, 0, 0, 255], "left edge, 3 thick");
         assert_eq!(px(&out, 13, 20), [100, 100, 100, 255], "inside untouched");
         assert_eq!(px(&out, 9, 9), [100, 100, 100, 255], "outside untouched");
-        let out = doc(Shape::Rect { rect: r, color: RED, width: 3, fill: true }).render(&grey(50, 50));
+        let out = doc(Shape::Rect {
+            rect: r,
+            color: RED,
+            width: 3,
+            fill: true,
+        })
+        .render(&grey(50, 50));
         assert_eq!(px(&out, 20, 20), [255, 0, 0, 255]);
     }
 
@@ -512,37 +558,90 @@ mod tests {
     fn bgra_frames_get_the_right_channels() {
         let mut f = grey(8, 8);
         f.format = PixelFormat::Bgra8;
-        let out = doc(Shape::Rect { rect: Rect::new(0, 0, 8, 8), color: Color::rgb(10, 20, 30), width: 1, fill: true }).render(&f);
+        let out = doc(Shape::Rect {
+            rect: Rect::new(0, 0, 8, 8),
+            color: Color::rgb(10, 20, 30),
+            width: 1,
+            fill: true,
+        })
+        .render(&f);
         assert_eq!(px(&out, 4, 4), [30, 20, 10, 255]);
     }
 
     #[test]
     fn shapes_off_the_edge_are_clipped_not_a_panic() {
-        let d = Document { shapes: vec![
-            Shape::Rect { rect: Rect::new(-10, -10, 100, 100), color: RED, width: 2, fill: false },
-            Shape::Arrow { from: (-50, -50), to: (200, 200), color: RED, width: 4 },
-            Shape::Text { at: (45, 45), text: "hi".into(), color: RED, size: 14 },
-            Shape::Pixelate { rect: Rect::new(30, 30, 100, 100), block: 4 },
-            Shape::Blur { rect: Rect::new(-5, -5, 100, 100), radius: 3 },
-            Shape::Ellipse { rect: Rect::new(-20, -20, 200, 200), color: RED, width: 3 },
-        ], crop: None };
+        let d = Document {
+            shapes: vec![
+                Shape::Rect {
+                    rect: Rect::new(-10, -10, 100, 100),
+                    color: RED,
+                    width: 2,
+                    fill: false,
+                },
+                Shape::Arrow {
+                    from: (-50, -50),
+                    to: (200, 200),
+                    color: RED,
+                    width: 4,
+                },
+                Shape::Text {
+                    at: (45, 45),
+                    text: "hi".into(),
+                    color: RED,
+                    size: 14,
+                },
+                Shape::Pixelate {
+                    rect: Rect::new(30, 30, 100, 100),
+                    block: 4,
+                },
+                Shape::Blur {
+                    rect: Rect::new(-5, -5, 100, 100),
+                    radius: 3,
+                },
+                Shape::Ellipse {
+                    rect: Rect::new(-20, -20, 200, 200),
+                    color: RED,
+                    width: 3,
+                },
+            ],
+            crop: None,
+        };
         let out = d.render(&grey(50, 50));
         assert_eq!((out.width, out.height), (50, 50));
     }
 
     #[test]
     fn arrow_has_a_line_and_a_head_and_leaves_the_rest() {
-        let out = doc(Shape::Arrow { from: (5, 25), to: (45, 25), color: RED, width: 3 }).render(&grey(50, 50));
+        let out = doc(Shape::Arrow {
+            from: (5, 25),
+            to: (45, 25),
+            color: RED,
+            width: 3,
+        })
+        .render(&grey(50, 50));
         assert_eq!(px(&out, 20, 25), [255, 0, 0, 255], "shaft");
         assert_eq!(px(&out, 44, 25), [255, 0, 0, 255], "tip");
-        assert_eq!(px(&out, 36, 29), [255, 0, 0, 255], "head is wider than the shaft");
-        assert_eq!(px(&out, 20, 31), [100, 100, 100, 255], "away from the shaft");
+        assert_eq!(
+            px(&out, 36, 29),
+            [255, 0, 0, 255],
+            "head is wider than the shaft"
+        );
+        assert_eq!(
+            px(&out, 20, 31),
+            [100, 100, 100, 255],
+            "away from the shaft"
+        );
         assert_eq!(px(&out, 5, 5), [100, 100, 100, 255]);
     }
 
     #[test]
     fn ellipse_ring() {
-        let out = doc(Shape::Ellipse { rect: Rect::new(10, 10, 30, 30), color: RED, width: 2 }).render(&grey(50, 50));
+        let out = doc(Shape::Ellipse {
+            rect: Rect::new(10, 10, 30, 30),
+            color: RED,
+            width: 2,
+        })
+        .render(&grey(50, 50));
         assert_eq!(px(&out, 10, 25), [255, 0, 0, 255], "left of the ring");
         assert_eq!(px(&out, 25, 25), [100, 100, 100, 255], "centre empty");
         assert_eq!(px(&out, 10, 10), [100, 100, 100, 255], "corner outside");
@@ -550,8 +649,17 @@ mod tests {
 
     #[test]
     fn highlight_blends_and_keeps_the_picture_visible() {
-        let hl = Color { r: 0, g: 200, b: 255, a: 100 };
-        let out = doc(Shape::Highlight { rect: Rect::new(0, 0, 10, 10), color: hl }).render(&grey(20, 20));
+        let hl = Color {
+            r: 0,
+            g: 200,
+            b: 255,
+            a: 100,
+        };
+        let out = doc(Shape::Highlight {
+            rect: Rect::new(0, 0, 10, 10),
+            color: hl,
+        })
+        .render(&grey(20, 20));
         let p = px(&out, 5, 5);
         assert!(p[0] < 100 && p[2] > 100 && p[1] > 100, "{p:?}");
         assert_eq!(px(&out, 15, 15), [100, 100, 100, 255]);
@@ -560,16 +668,34 @@ mod tests {
     #[test]
     fn text_draws_pixels_inside_its_box_only() {
         let (w, h) = text_size("Hi", 14);
-        let out = doc(Shape::Text { at: (10, 10), text: "Hi".into(), color: RED, size: 14 }).render(&grey(80, 40));
-        let red = (0..40u32).flat_map(|y| (0..80u32).map(move |x| (x, y))).filter(|&(x, y)| px(&out, x, y) == [255, 0, 0, 255]).collect::<Vec<_>>();
+        let out = doc(Shape::Text {
+            at: (10, 10),
+            text: "Hi".into(),
+            color: RED,
+            size: 14,
+        })
+        .render(&grey(80, 40));
+        let red = (0..40u32)
+            .flat_map(|y| (0..80u32).map(move |x| (x, y)))
+            .filter(|&(x, y)| px(&out, x, y) == [255, 0, 0, 255])
+            .collect::<Vec<_>>();
         assert!(red.len() > 20, "something is drawn");
-        assert!(red.iter().all(|&(x, y)| x >= 10 && x < 10 + w && y >= 10 && y < 10 + h), "inside {w}x{h}");
+        assert!(
+            red.iter()
+                .all(|&(x, y)| x >= 10 && x < 10 + w && y >= 10 && y < 10 + h),
+            "inside {w}x{h}"
+        );
         assert_eq!(text_size("a\nbb", 7), (12, 16));
     }
 
     #[test]
     fn text_is_deterministic() {
-        let d = doc(Shape::Text { at: (2, 2), text: "SnapEye 1.0!".into(), color: RED, size: 21 });
+        let d = doc(Shape::Text {
+            at: (2, 2),
+            text: "SnapEye 1.0!".into(),
+            color: RED,
+            size: 21,
+        });
         assert_eq!(d.render(&grey(300, 60)).data, d.render(&grey(300, 60)).data);
     }
 
@@ -585,14 +711,21 @@ mod tests {
     #[test]
     fn pixelate_flattens_blocks_and_leaves_outside() {
         let base = noisy(40, 40);
-        let out = doc(Shape::Pixelate { rect: Rect::new(8, 8, 16, 16), block: 8 }).render(&base);
+        let out = doc(Shape::Pixelate {
+            rect: Rect::new(8, 8, 16, 16),
+            block: 8,
+        })
+        .render(&base);
         assert_eq!(px(&out, 8, 8), px(&out, 15, 15), "one block, one colour");
         assert_ne!(px(&out, 8, 8), px(&out, 16, 8), "next block differs");
         assert_eq!(px(&out, 7, 8), px(&base, 7, 8));
         assert_eq!(px(&out, 24, 24), px(&base, 24, 24));
         // The covered detail is gone: no pixel of the region still equals its original unless
         // the block average happened to match it.
-        let kept = (8..24).flat_map(|y| (8..24).map(move |x| (x, y))).filter(|&(x, y)| px(&out, x, y) == px(&base, x, y)).count();
+        let kept = (8..24)
+            .flat_map(|y| (8..24).map(move |x| (x, y)))
+            .filter(|&(x, y)| px(&out, x, y) == px(&base, x, y))
+            .count();
         assert!(kept < 20, "{kept} of 256 survived");
     }
 
@@ -606,9 +739,16 @@ mod tests {
                 base.data[i..i + 3].copy_from_slice(&[v, v, v]);
             }
         }
-        let out = doc(Shape::Blur { rect: Rect::new(10, 10, 20, 20), radius: 4 }).render(&base);
+        let out = doc(Shape::Blur {
+            rect: Rect::new(10, 10, 20, 20),
+            radius: 4,
+        })
+        .render(&base);
         let p = px(&out, 20, 20);
-        assert!((100..160).contains(&p[0]), "checkerboard averages to mid grey, got {p:?}");
+        assert!(
+            (100..160).contains(&p[0]),
+            "checkerboard averages to mid grey, got {p:?}"
+        );
         assert_eq!(px(&out, 9, 20), px(&base, 9, 20));
         assert_eq!(px(&out, 30, 20), px(&base, 30, 20));
     }
@@ -616,7 +756,12 @@ mod tests {
     #[test]
     fn crop_is_applied_last_and_burns_what_was_drawn() {
         let d = Document {
-            shapes: vec![Shape::Rect { rect: Rect::new(0, 0, 30, 30), color: RED, width: 1, fill: true }],
+            shapes: vec![Shape::Rect {
+                rect: Rect::new(0, 0, 30, 30),
+                color: RED,
+                width: 1,
+                fill: true,
+            }],
             crop: Some(Rect::new(20, 20, 20, 20)),
         };
         let out = d.render(&grey(50, 50));
@@ -629,7 +774,11 @@ mod tests {
     fn the_original_capture_is_not_modified() {
         let base = grey(20, 20);
         let before = base.data.clone();
-        let _ = doc(Shape::Pixelate { rect: Rect::new(0, 0, 20, 20), block: 4 }).render(&base);
+        let _ = doc(Shape::Pixelate {
+            rect: Rect::new(0, 0, 20, 20),
+            block: 4,
+        })
+        .render(&base);
         assert_eq!(base.data, before);
     }
 
@@ -637,13 +786,46 @@ mod tests {
     fn document_round_trips_through_json() {
         let d = Document {
             shapes: vec![
-                Shape::Arrow { from: (1, 2), to: (3, 4), color: RED, width: 5 },
-                Shape::Rect { rect: Rect::new(1, 2, 3, 4), color: RED, width: 2, fill: true },
-                Shape::Ellipse { rect: Rect::new(1, 2, 3, 4), color: RED, width: 2 },
-                Shape::Text { at: (9, 9), text: "héllo \"x\"\n!".into(), color: RED, size: 20 },
-                Shape::Highlight { rect: Rect::new(0, 0, 5, 5), color: Color { r: 1, g: 2, b: 3, a: 4 } },
-                Shape::Pixelate { rect: Rect::new(0, 0, 5, 5), block: 6 },
-                Shape::Blur { rect: Rect::new(0, 0, 5, 5), radius: 7 },
+                Shape::Arrow {
+                    from: (1, 2),
+                    to: (3, 4),
+                    color: RED,
+                    width: 5,
+                },
+                Shape::Rect {
+                    rect: Rect::new(1, 2, 3, 4),
+                    color: RED,
+                    width: 2,
+                    fill: true,
+                },
+                Shape::Ellipse {
+                    rect: Rect::new(1, 2, 3, 4),
+                    color: RED,
+                    width: 2,
+                },
+                Shape::Text {
+                    at: (9, 9),
+                    text: "héllo \"x\"\n!".into(),
+                    color: RED,
+                    size: 20,
+                },
+                Shape::Highlight {
+                    rect: Rect::new(0, 0, 5, 5),
+                    color: Color {
+                        r: 1,
+                        g: 2,
+                        b: 3,
+                        a: 4,
+                    },
+                },
+                Shape::Pixelate {
+                    rect: Rect::new(0, 0, 5, 5),
+                    block: 6,
+                },
+                Shape::Blur {
+                    rect: Rect::new(0, 0, 5, 5),
+                    radius: 7,
+                },
             ],
             crop: Some(Rect::new(1, 1, 9, 9)),
         };
@@ -656,8 +838,14 @@ mod tests {
     fn undo_and_redo() {
         let mut e = Editor::new();
         assert!(!e.can_undo() && !e.undo() && !e.redo());
-        let s1 = Shape::Highlight { rect: Rect::new(0, 0, 2, 2), color: RED };
-        let s2 = Shape::Blur { rect: Rect::new(0, 0, 2, 2), radius: 2 };
+        let s1 = Shape::Highlight {
+            rect: Rect::new(0, 0, 2, 2),
+            color: RED,
+        };
+        let s2 = Shape::Blur {
+            rect: Rect::new(0, 0, 2, 2),
+            radius: 2,
+        };
         e.add(s1.clone());
         e.add(s2.clone());
         e.set_crop(Some(Rect::new(0, 0, 1, 1)));
@@ -670,7 +858,12 @@ mod tests {
         assert_eq!(e.document().shapes, vec![s1.clone(), s2]);
         // A new edit forgets the redo branch.
         e.undo();
-        e.add(Shape::Rect { rect: Rect::new(0, 0, 1, 1), color: RED, width: 1, fill: true });
+        e.add(Shape::Rect {
+            rect: Rect::new(0, 0, 1, 1),
+            color: RED,
+            width: 1,
+            fill: true,
+        });
         assert!(!e.can_redo());
         let same = e.document().clone();
         let depth = e.undo.len();

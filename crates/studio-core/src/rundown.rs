@@ -10,17 +10,32 @@ use crate::transition::Transition;
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CueAction {
     /// Switch the program to a scene.
-    Scene { scene: Id, #[serde(default)] transition: Option<Transition> },
+    Scene {
+        scene: Id,
+        #[serde(default)]
+        transition: Option<Transition>,
+    },
     /// Show a title from a template with these field values.
-    Title { template: Id, #[serde(default)] values: std::collections::BTreeMap<String, String> },
+    Title {
+        template: Id,
+        #[serde(default)]
+        values: std::collections::BTreeMap<String, String>,
+    },
     HideTitle,
     Standby,
     Resume,
-    Record { on: bool },
+    Record {
+        on: bool,
+    },
     /// Start or stop a music bed (a media source id).
-    Music { source: Id, on: bool },
+    Music {
+        source: Id,
+        on: bool,
+    },
     /// A note for the operator; does nothing on air.
-    Note { text: String },
+    Note {
+        text: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,7 +79,12 @@ pub struct Runner {
 
 impl Runner {
     pub fn new(rundown: Rundown) -> Self {
-        Runner { rundown, cursor: None, fired_at: 0, paused: false }
+        Runner {
+            rundown,
+            cursor: None,
+            fired_at: 0,
+            paused: false,
+        }
     }
 
     pub fn rundown(&self) -> &Rundown {
@@ -86,7 +106,12 @@ impl Runner {
         self.cursor = Some(index);
         self.fired_at = at;
         let c = &self.rundown.cues[index];
-        Fired { cue: c.id.clone(), index, actions: c.actions.clone(), at }
+        Fired {
+            cue: c.id.clone(),
+            index,
+            actions: c.actions.clone(),
+            at,
+        }
     }
 
     /// Fire the next cue. `None` at the end of the rundown.
@@ -134,7 +159,9 @@ impl Runner {
         let mut out = Vec::new();
         while !self.paused {
             let Some(c) = self.cursor else { break };
-            let Some(timer) = self.rundown.cues[c].timer_us else { break };
+            let Some(timer) = self.rundown.cues[c].timer_us else {
+                break;
+            };
             let due = self.fired_at.saturating_add(timer);
             if due > now {
                 break;
@@ -163,11 +190,25 @@ mod tests {
     use super::*;
 
     fn cue(id: &str, timer: Option<Micros>) -> Cue {
-        Cue { id: id.into(), name: id.into(), actions: vec![CueAction::Scene { scene: id.into(), transition: None }], timer_us: timer }
+        Cue {
+            id: id.into(),
+            name: id.into(),
+            actions: vec![CueAction::Scene {
+                scene: id.into(),
+                transition: None,
+            }],
+            timer_us: timer,
+        }
     }
 
     fn runner(timers: [Option<Micros>; 4]) -> Runner {
-        Runner::new(Rundown { cues: ["a", "b", "c", "d"].iter().zip(timers).map(|(i, t)| cue(i, t)).collect() })
+        Runner::new(Rundown {
+            cues: ["a", "b", "c", "d"]
+                .iter()
+                .zip(timers)
+                .map(|(i, t)| cue(i, t))
+                .collect(),
+        })
     }
 
     #[test]
@@ -206,7 +247,10 @@ mod tests {
         r.go(0);
         assert!(r.tick(999).is_empty());
         let f = r.tick(10_000);
-        assert_eq!(f.iter().map(|f| (f.cue.as_str(), f.at)).collect::<Vec<_>>(), [("b", 1000), ("c", 3000)]);
+        assert_eq!(
+            f.iter().map(|f| (f.cue.as_str(), f.at)).collect::<Vec<_>>(),
+            [("b", 1000), ("c", 3000)]
+        );
         assert!(r.tick(99_999).is_empty(), "c has no timer");
     }
 
@@ -239,7 +283,9 @@ mod tests {
 
     #[test]
     fn rundown_json_round_trips() {
-        let r = Rundown { cues: vec![cue("a", Some(5))] };
+        let r = Rundown {
+            cues: vec![cue("a", Some(5))],
+        };
         let j = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Rundown>(&j).unwrap(), r);
     }

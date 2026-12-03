@@ -42,7 +42,9 @@ pub struct Project {
 }
 
 fn default_transition() -> Transition {
-    Transition::Fade { duration_us: 500_000 }
+    Transition::Fade {
+        duration_us: 500_000,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -58,7 +60,10 @@ impl Project {
         Project {
             version: PROJECT_VERSION,
             name: name.into(),
-            canvas: Canvas { width: 1920, height: 1080 },
+            canvas: Canvas {
+                width: 1920,
+                height: 1080,
+            },
             fps: Fps::F30,
             sources: vec![],
             scenes: vec![],
@@ -83,19 +88,42 @@ impl Project {
                 }
             }
         };
-        dup(self.sources.iter().map(|s| &s.id).collect(), "sources", &mut out);
-        dup(self.scenes.iter().map(|s| &s.id).collect(), "scenes", &mut out);
-        dup(self.rundown.cues.iter().map(|s| &s.id).collect(), "cues", &mut out);
+        dup(
+            self.sources.iter().map(|s| &s.id).collect(),
+            "sources",
+            &mut out,
+        );
+        dup(
+            self.scenes.iter().map(|s| &s.id).collect(),
+            "scenes",
+            &mut out,
+        );
+        dup(
+            self.rundown.cues.iter().map(|s| &s.id).collect(),
+            "cues",
+            &mut out,
+        );
         for s in &self.scenes {
-            out.extend(s.problems(&self.sources).into_iter().map(|p| format!("scene '{}': {p}", s.id)));
+            out.extend(
+                s.problems(&self.sources)
+                    .into_iter()
+                    .map(|p| format!("scene '{}': {p}", s.id)),
+            );
         }
         for c in &self.rundown.cues {
             for a in &c.actions {
                 match a {
-                    crate::rundown::CueAction::Scene { scene, .. } if self.scene(scene).is_none() => {
-                        out.push(format!("cue '{}' switches to unknown scene '{scene}'", c.id))
+                    crate::rundown::CueAction::Scene { scene, .. }
+                        if self.scene(scene).is_none() =>
+                    {
+                        out.push(format!(
+                            "cue '{}' switches to unknown scene '{scene}'",
+                            c.id
+                        ))
                     }
-                    crate::rundown::CueAction::Title { template, .. } if !self.titles.iter().any(|t| &t.id == template) => {
+                    crate::rundown::CueAction::Title { template, .. }
+                        if !self.titles.iter().any(|t| &t.id == template) =>
+                    {
                         out.push(format!("cue '{}' shows unknown title '{template}'", c.id))
                     }
                     _ => {}
@@ -116,7 +144,8 @@ impl Project {
 
     /// Load a project of any known version, migrating it to the current one.
     pub fn from_json(text: &str) -> Result<Project, ProjectError> {
-        let v: Value = serde_json::from_str(text).map_err(|e| ProjectError::Invalid(e.to_string()))?;
+        let v: Value =
+            serde_json::from_str(text).map_err(|e| ProjectError::Invalid(e.to_string()))?;
         let v = migrate(v)?;
         serde_json::from_value(v).map_err(|e| ProjectError::Invalid(e.to_string()))
     }
@@ -143,14 +172,21 @@ pub fn migrate(mut v: Value) -> Result<Value, ProjectError> {
 /// Version 1 kept scenes as flat lists of source ids, the frame rate as a number, the fade as
 /// `transition_ms`, and cues as `{id, name, scene}`.
 fn v1_to_v2(mut v: Value) -> Value {
-    let o = v.as_object_mut().expect("checked by the caller reading a field");
+    let o = v
+        .as_object_mut()
+        .expect("checked by the caller reading a field");
     o.insert("version".into(), json!(2));
     if let Some(n) = o.get("fps").and_then(Value::as_u64) {
         o.insert("fps".into(), json!({"num": n, "den": 1}));
     }
-    o.entry("canvas").or_insert(json!({"width": 1920, "height": 1080}));
+    o.entry("canvas")
+        .or_insert(json!({"width": 1920, "height": 1080}));
     if let Some(ms) = o.remove("transition_ms").and_then(|x| x.as_u64()) {
-        let t = if ms == 0 { json!({"type": "cut"}) } else { json!({"type": "fade", "duration_us": ms * 1000}) };
+        let t = if ms == 0 {
+            json!({"type": "cut"})
+        } else {
+            json!({"type": "fade", "duration_us": ms * 1000})
+        };
         o.insert("default_transition".into(), t);
     }
     if let Some(Value::Array(scenes)) = o.get_mut("scenes") {
@@ -187,9 +223,25 @@ mod tests {
 
     fn sample() -> Project {
         let mut p = Project::new("Sunday");
-        p.sources.push(Source { id: "cam1".into(), name: "Cam 1".into(), kind: SourceKind::Camera { device: "0".into() } });
-        p.scenes.push(Scene { id: "wide".into(), name: "Wide".into(), layers: vec![Layer::full("cam1")] });
-        p.rundown.cues.push(Cue { id: "c1".into(), name: "Open".into(), actions: vec![CueAction::Scene { scene: "wide".into(), transition: None }], timer_us: None });
+        p.sources.push(Source {
+            id: "cam1".into(),
+            name: "Cam 1".into(),
+            kind: SourceKind::Camera { device: "0".into() },
+        });
+        p.scenes.push(Scene {
+            id: "wide".into(),
+            name: "Wide".into(),
+            layers: vec![Layer::full("cam1")],
+        });
+        p.rundown.cues.push(Cue {
+            id: "c1".into(),
+            name: "Open".into(),
+            actions: vec![CueAction::Scene {
+                scene: "wide".into(),
+                transition: None,
+            }],
+            timer_us: None,
+        });
         p.extensions.insert("director".into(), json!({"pace": 0.4}));
         p
     }
@@ -214,27 +266,52 @@ mod tests {
         let p = Project::from_json(v1).unwrap();
         assert_eq!(p.version, PROJECT_VERSION);
         assert_eq!(p.fps, Fps::F30);
-        assert_eq!(p.default_transition, Transition::Fade { duration_us: 750_000 });
+        assert_eq!(
+            p.default_transition,
+            Transition::Fade {
+                duration_us: 750_000
+            }
+        );
         assert_eq!(p.scenes[0].layers[0].source, "cam1");
-        assert!(matches!(&p.rundown.cues[0].actions[0], CueAction::Scene { scene, .. } if scene == "wide"));
+        assert!(
+            matches!(&p.rundown.cues[0].actions[0], CueAction::Scene { scene, .. } if scene == "wide")
+        );
         assert_eq!(p.titles.len(), 2);
         assert!(p.problems().is_empty(), "{:?}", p.problems());
     }
 
     #[test]
     fn newer_and_broken_files_are_refused_not_guessed() {
-        assert_eq!(Project::from_json(r#"{"version": 99}"#), Err(ProjectError::TooNew(99)));
-        assert!(matches!(Project::from_json("[]"), Err(ProjectError::Invalid(_))));
-        assert!(matches!(Project::from_json(r#"{"version":0}"#), Err(ProjectError::Invalid(_))));
-        assert!(matches!(Project::from_json(r#"{"version":2,"name":3}"#), Err(ProjectError::Invalid(_))));
+        assert_eq!(
+            Project::from_json(r#"{"version": 99}"#),
+            Err(ProjectError::TooNew(99))
+        );
+        assert!(matches!(
+            Project::from_json("[]"),
+            Err(ProjectError::Invalid(_))
+        ));
+        assert!(matches!(
+            Project::from_json(r#"{"version":0}"#),
+            Err(ProjectError::Invalid(_))
+        ));
+        assert!(matches!(
+            Project::from_json(r#"{"version":2,"name":3}"#),
+            Err(ProjectError::Invalid(_))
+        ));
     }
 
     #[test]
     fn problems_name_the_culprit() {
         let mut p = sample();
         p.scenes.push(p.scenes[0].clone());
-        p.rundown.cues[0].actions.push(CueAction::Scene { scene: "nope".into(), transition: None });
-        p.rundown.cues[0].actions.push(CueAction::Title { template: "ghost".into(), values: Default::default() });
+        p.rundown.cues[0].actions.push(CueAction::Scene {
+            scene: "nope".into(),
+            transition: None,
+        });
+        p.rundown.cues[0].actions.push(CueAction::Title {
+            template: "ghost".into(),
+            values: Default::default(),
+        });
         let probs = p.problems().join("|");
         assert!(probs.contains("two scenes are called 'wide'"));
         assert!(probs.contains("unknown scene 'nope'"));

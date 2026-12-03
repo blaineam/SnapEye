@@ -63,7 +63,11 @@ pub enum EditError {
 
 impl EditList {
     pub fn new(fps: Fps) -> Self {
-        EditList { version: EDIT_LIST_VERSION, fps, events: Vec::new() }
+        EditList {
+            version: EDIT_LIST_VERSION,
+            fps,
+            events: Vec::new(),
+        }
     }
 
     /// Add a switch. Returns `Ok(false)` when it changes nothing (same scene as now); a switch at
@@ -126,11 +130,39 @@ impl EditList {
 pub(crate) fn sample() -> EditList {
     use crate::time::secs;
     let mut l = EditList::new(Fps::F25);
-    let ev = |at, scene: &str, source: &str, t, o| EditEvent { at, scene: scene.into(), source: Some(source.into()), transition: t, origin: o };
-    l.record(ev(0, "wide", "cam1", Transition::Cut, Origin::Manual)).unwrap();
-    l.record(ev(secs(4), "pastor", "cam2", Transition::Fade { duration_us: secs(1) }, Origin::Auto)).unwrap();
-    l.record(ev(secs(9), "choir", "cam3", Transition::Cut, Origin::Cue)).unwrap();
-    l.record(ev(secs(12), "slides", "screen", Transition::Wipe { duration_us: 600_000, direction: crate::transition::Direction::Left, softness: 0.1 }, Origin::Cue)).unwrap();
+    let ev = |at, scene: &str, source: &str, t, o| EditEvent {
+        at,
+        scene: scene.into(),
+        source: Some(source.into()),
+        transition: t,
+        origin: o,
+    };
+    l.record(ev(0, "wide", "cam1", Transition::Cut, Origin::Manual))
+        .unwrap();
+    l.record(ev(
+        secs(4),
+        "pastor",
+        "cam2",
+        Transition::Fade {
+            duration_us: secs(1),
+        },
+        Origin::Auto,
+    ))
+    .unwrap();
+    l.record(ev(secs(9), "choir", "cam3", Transition::Cut, Origin::Cue))
+        .unwrap();
+    l.record(ev(
+        secs(12),
+        "slides",
+        "screen",
+        Transition::Wipe {
+            duration_us: 600_000,
+            direction: crate::transition::Direction::Left,
+            softness: 0.1,
+        },
+        Origin::Cue,
+    ))
+    .unwrap();
     l
 }
 
@@ -142,14 +174,31 @@ mod tests {
     #[test]
     fn segments_run_to_the_next_switch_and_the_end() {
         let s = sample().segments(secs(20));
-        assert_eq!(s.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>(), [(0, secs(4)), (secs(4), secs(9)), (secs(9), secs(12)), (secs(12), secs(20))]);
+        assert_eq!(
+            s.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>(),
+            [
+                (0, secs(4)),
+                (secs(4), secs(9)),
+                (secs(9), secs(12)),
+                (secs(12), secs(20))
+            ]
+        );
     }
 
     #[test]
     fn out_of_order_is_refused_and_same_time_replaces() {
         let mut l = sample();
-        let mk = |at, scene: &str| EditEvent { at, scene: scene.into(), source: None, transition: Transition::Cut, origin: Origin::Manual };
-        assert_eq!(l.record(mk(secs(5), "x")), Err(EditError::OutOfOrder(secs(5))));
+        let mk = |at, scene: &str| EditEvent {
+            at,
+            scene: scene.into(),
+            source: None,
+            transition: Transition::Cut,
+            origin: Origin::Manual,
+        };
+        assert_eq!(
+            l.record(mk(secs(5), "x")),
+            Err(EditError::OutOfOrder(secs(5)))
+        );
         assert_eq!(l.record(mk(secs(12), "other")), Ok(true));
         assert_eq!(l.events.last().unwrap().scene, "other");
         assert_eq!(l.events.len(), 4);
@@ -159,7 +208,13 @@ mod tests {
     fn switching_to_what_is_already_on_is_ignored() {
         let mut l = sample();
         let n = l.events.len();
-        let ev = EditEvent { at: secs(13), scene: "slides".into(), source: None, transition: Transition::Cut, origin: Origin::Manual };
+        let ev = EditEvent {
+            at: secs(13),
+            scene: "slides".into(),
+            source: None,
+            transition: Transition::Cut,
+            origin: Origin::Manual,
+        };
         assert_eq!(l.record(ev), Ok(false));
         assert_eq!(l.events.len(), n);
     }
@@ -167,7 +222,13 @@ mod tests {
     #[test]
     fn replacing_at_the_same_time_with_the_previous_scene_collapses() {
         let mut l = sample();
-        let ev = EditEvent { at: secs(12), scene: "choir".into(), source: None, transition: Transition::Cut, origin: Origin::Manual };
+        let ev = EditEvent {
+            at: secs(12),
+            scene: "choir".into(),
+            source: None,
+            transition: Transition::Cut,
+            origin: Origin::Manual,
+        };
         assert_eq!(l.record(ev), Ok(false));
         assert_eq!(l.events.len(), 3);
     }
@@ -178,13 +239,19 @@ mod tests {
         assert_eq!(EditList::from_json(&l.to_json()).unwrap(), l);
         let newer = l.to_json().replace("\"version\": 1", "\"version\": 99");
         assert_eq!(EditList::from_json(&newer), Err(EditError::TooNew(99)));
-        assert!(matches!(EditList::from_json("{"), Err(EditError::Invalid(_))));
+        assert!(matches!(
+            EditList::from_json("{"),
+            Err(EditError::Invalid(_))
+        ));
     }
 
     #[test]
     fn unsorted_files_are_rejected() {
         let mut l = sample();
         l.events.swap(1, 2);
-        assert!(matches!(EditList::from_json(&l.to_json()), Err(EditError::OutOfOrder(_))));
+        assert!(matches!(
+            EditList::from_json(&l.to_json()),
+            Err(EditError::OutOfOrder(_))
+        ));
     }
 }

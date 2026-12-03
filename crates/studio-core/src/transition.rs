@@ -20,14 +20,29 @@ pub enum Direction {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Transition {
     Cut,
-    Fade { duration_us: Micros },
-    Dip { duration_us: Micros, color: [u8; 3] },
+    Fade {
+        duration_us: Micros,
+    },
+    Dip {
+        duration_us: Micros,
+        color: [u8; 3],
+    },
     /// The incoming scene pushes the outgoing one out of the frame, moving towards `direction`.
-    Slide { duration_us: Micros, direction: Direction },
+    Slide {
+        duration_us: Micros,
+        direction: Direction,
+    },
     /// A soft edge starts at the side named by `direction` and sweeps across.
-    Wipe { duration_us: Micros, direction: Direction, softness: f32 },
+    Wipe {
+        duration_us: Micros,
+        direction: Direction,
+        softness: f32,
+    },
     /// A video with alpha plays over the switch; the scene changes at `cut_point_us`.
-    Stinger { duration_us: Micros, cut_point_us: Micros },
+    Stinger {
+        duration_us: Micros,
+        cut_point_us: Micros,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,9 +106,21 @@ impl Transition {
     pub fn frame(&self, elapsed: Micros) -> TransitionFrame {
         let dur = self.duration_us();
         let done = dur == 0 || elapsed >= dur;
-        let p = if dur == 0 { 1.0 } else { (elapsed.min(dur) as f32) / dur as f32 };
-        let still = Mix { alpha: 1.0, dx: 0.0, dy: 0.0 };
-        let hidden = Mix { alpha: 0.0, dx: 0.0, dy: 0.0 };
+        let p = if dur == 0 {
+            1.0
+        } else {
+            (elapsed.min(dur) as f32) / dur as f32
+        };
+        let still = Mix {
+            alpha: 1.0,
+            dx: 0.0,
+            dy: 0.0,
+        };
+        let hidden = Mix {
+            alpha: 0.0,
+            dx: 0.0,
+            dy: 0.0,
+        };
         let mut f = TransitionFrame {
             progress: p,
             outgoing: if done { hidden } else { still },
@@ -110,23 +137,46 @@ impl Transition {
             Transition::Cut => {}
             Transition::Fade { .. } => f.incoming.alpha = p,
             Transition::Dip { color, .. } => {
-                let (show_in, a) = if p < 0.5 { (false, p * 2.0) } else { (true, (1.0 - p) * 2.0) };
+                let (show_in, a) = if p < 0.5 {
+                    (false, p * 2.0)
+                } else {
+                    (true, (1.0 - p) * 2.0)
+                };
                 if show_in {
                     f.outgoing = hidden;
                     f.incoming = still;
                 }
-                f.dip = Some(DipOverlay { color: *color, alpha: a });
+                f.dip = Some(DipOverlay {
+                    color: *color,
+                    alpha: a,
+                });
             }
             Transition::Slide { direction, .. } => {
                 let e = smooth(p);
                 let (ux, uy) = unit(*direction);
-                f.outgoing = Mix { alpha: 1.0, dx: ux * e, dy: uy * e };
-                f.incoming = Mix { alpha: 1.0, dx: -ux * (1.0 - e), dy: -uy * (1.0 - e) };
+                f.outgoing = Mix {
+                    alpha: 1.0,
+                    dx: ux * e,
+                    dy: uy * e,
+                };
+                f.incoming = Mix {
+                    alpha: 1.0,
+                    dx: -ux * (1.0 - e),
+                    dy: -uy * (1.0 - e),
+                };
             }
-            Transition::Wipe { direction, softness, .. } => {
+            Transition::Wipe {
+                direction,
+                softness,
+                ..
+            } => {
                 let s = softness.clamp(0.0, 1.0);
                 f.incoming = still;
-                f.wipe = Some(WipeEdge { direction: *direction, edge: p * (1.0 + s), softness: s });
+                f.wipe = Some(WipeEdge {
+                    direction: *direction,
+                    edge: p * (1.0 + s),
+                    softness: s,
+                });
             }
             Transition::Stinger { cut_point_us, .. } => {
                 let switched = elapsed >= *cut_point_us;
@@ -134,7 +184,10 @@ impl Transition {
                     f.outgoing = hidden;
                     f.incoming = still;
                 }
-                f.stinger = Some(StingerFrame { position_us: elapsed, switched });
+                f.stinger = Some(StingerFrame {
+                    position_us: elapsed,
+                    switched,
+                });
             }
         }
         f
@@ -160,7 +213,11 @@ pub fn wipe_coverage(w: &WipeEdge, x: f32, y: f32) -> f32 {
         Direction::Down => 1.0 - y,
     };
     if w.softness <= 0.0 {
-        if u < w.edge { 1.0 } else { 0.0 }
+        if u < w.edge {
+            1.0
+        } else {
+            0.0
+        }
     } else {
         ((w.edge - u) / w.softness).clamp(0.0, 1.0)
     }
@@ -174,11 +231,26 @@ mod tests {
     fn all() -> Vec<Transition> {
         vec![
             Transition::Cut,
-            Transition::Fade { duration_us: ms(500) },
-            Transition::Dip { duration_us: ms(500), color: [0, 0, 0] },
-            Transition::Slide { duration_us: ms(500), direction: Direction::Left },
-            Transition::Wipe { duration_us: ms(500), direction: Direction::Right, softness: 0.2 },
-            Transition::Stinger { duration_us: ms(1000), cut_point_us: ms(400) },
+            Transition::Fade {
+                duration_us: ms(500),
+            },
+            Transition::Dip {
+                duration_us: ms(500),
+                color: [0, 0, 0],
+            },
+            Transition::Slide {
+                duration_us: ms(500),
+                direction: Direction::Left,
+            },
+            Transition::Wipe {
+                duration_us: ms(500),
+                direction: Direction::Right,
+                softness: 0.2,
+            },
+            Transition::Stinger {
+                duration_us: ms(1000),
+                cut_point_us: ms(400),
+            },
         ]
     }
 
@@ -199,19 +271,29 @@ mod tests {
             let f = t.frame(0);
             assert!(!f.done);
             assert_eq!(f.outgoing.alpha, 1.0, "{t:?}");
-            assert!(f.incoming.alpha == 0.0 || f.incoming.dx.abs() == 1.0 || f.incoming.dy.abs() == 1.0 || f.wipe.is_some());
+            assert!(
+                f.incoming.alpha == 0.0
+                    || f.incoming.dx.abs() == 1.0
+                    || f.incoming.dy.abs() == 1.0
+                    || f.wipe.is_some()
+            );
         }
     }
 
     #[test]
     fn fade_is_linear() {
-        let t = Transition::Fade { duration_us: ms(1000) };
+        let t = Transition::Fade {
+            duration_us: ms(1000),
+        };
         assert!((t.frame(ms(250)).incoming.alpha - 0.25).abs() < 1e-6);
     }
 
     #[test]
     fn dip_goes_to_colour_then_back() {
-        let t = Transition::Dip { duration_us: ms(1000), color: [10, 20, 30] };
+        let t = Transition::Dip {
+            duration_us: ms(1000),
+            color: [10, 20, 30],
+        };
         let mid = t.frame(ms(500));
         assert_eq!(mid.dip.unwrap().alpha, 1.0, "full colour at the midpoint");
         assert_eq!(t.frame(ms(250)).outgoing.alpha, 1.0);
@@ -222,15 +304,25 @@ mod tests {
 
     #[test]
     fn slide_pushes_content_towards_the_direction() {
-        let t = Transition::Slide { duration_us: ms(1000), direction: Direction::Left };
+        let t = Transition::Slide {
+            duration_us: ms(1000),
+            direction: Direction::Left,
+        };
         let f = t.frame(ms(500));
         assert!(f.outgoing.dx < 0.0 && f.incoming.dx > 0.0);
-        assert!((f.incoming.dx - f.outgoing.dx - 1.0).abs() < 1e-5, "they stay edge to edge");
+        assert!(
+            (f.incoming.dx - f.outgoing.dx - 1.0).abs() < 1e-5,
+            "they stay edge to edge"
+        );
     }
 
     #[test]
     fn wipe_coverage_sweeps_from_nothing_to_everything() {
-        let t = Transition::Wipe { duration_us: ms(1000), direction: Direction::Left, softness: 0.25 };
+        let t = Transition::Wipe {
+            duration_us: ms(1000),
+            direction: Direction::Left,
+            softness: 0.25,
+        };
         let start = t.frame(1).wipe.unwrap();
         assert_eq!(wipe_coverage(&start, 0.5, 0.5), 0.0);
         let mid = t.frame(ms(500)).wipe.unwrap();
@@ -242,14 +334,21 @@ mod tests {
 
     #[test]
     fn hard_wipe_is_a_step_and_direction_flips_the_side() {
-        let w = WipeEdge { direction: Direction::Right, edge: 0.3, softness: 0.0 };
+        let w = WipeEdge {
+            direction: Direction::Right,
+            edge: 0.3,
+            softness: 0.0,
+        };
         assert_eq!(wipe_coverage(&w, 0.9, 0.0), 1.0);
         assert_eq!(wipe_coverage(&w, 0.1, 0.0), 0.0);
     }
 
     #[test]
     fn stinger_switches_at_its_cut_point() {
-        let t = Transition::Stinger { duration_us: ms(1000), cut_point_us: ms(400) };
+        let t = Transition::Stinger {
+            duration_us: ms(1000),
+            cut_point_us: ms(400),
+        };
         assert!(!t.frame(ms(399)).stinger.unwrap().switched);
         let f = t.frame(ms(400));
         assert!(f.stinger.unwrap().switched);

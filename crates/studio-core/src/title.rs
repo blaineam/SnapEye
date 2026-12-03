@@ -111,7 +111,11 @@ impl TitleTemplate {
 
 /// Two ready-made templates.
 pub fn builtin_templates() -> Vec<TitleTemplate> {
-    let f = |id: &str, label: &str, d: &str| FieldDef { id: id.into(), label: label.into(), default: d.into() };
+    let f = |id: &str, label: &str, d: &str| FieldDef {
+        id: id.into(),
+        label: label.into(),
+        default: d.into(),
+    };
     vec![
         TitleTemplate {
             id: "lower-third".into(),
@@ -125,7 +129,10 @@ pub fn builtin_templates() -> Vec<TitleTemplate> {
             id: "title".into(),
             name: "Title".into(),
             html: r#"<h1 class="t">{{title}}</h1><p>{{subtitle}}</p>"#.into(),
-            fields: vec![f("title", "Title", "Welcome"), f("subtitle", "Subtitle", "")],
+            fields: vec![
+                f("title", "Title", "Welcome"),
+                f("subtitle", "Subtitle", ""),
+            ],
             anim: TitleAnim::Fade,
             anim_us: 600_000,
         },
@@ -161,7 +168,13 @@ pub struct TitlePlayer {
 
 impl TitlePlayer {
     pub fn new(template: &TitleTemplate, values: BTreeMap<String, String>) -> Self {
-        TitlePlayer { template: template.id.clone(), values, anim: template.anim, anim_us: template.anim_us, phase: Phase::Hidden }
+        TitlePlayer {
+            template: template.id.clone(),
+            values,
+            anim: template.anim,
+            anim_us: template.anim_us,
+            phase: Phase::Hidden,
+        }
     }
 
     pub fn show(&mut self, now: Micros) {
@@ -208,7 +221,12 @@ impl TitlePlayer {
             TitleAnim::SlideLeft => (-(1.0 - p) * 0.1, 0.0),
             TitleAnim::SlideUp => (0.0, (1.0 - p) * 0.1),
         };
-        TitleLook { visible: p > 0.0, alpha: p, dx, dy }
+        TitleLook {
+            visible: p > 0.0,
+            alpha: p,
+            dx,
+            dy,
+        }
     }
 
     fn ratio(&self, now: Micros, start: Micros) -> f32 {
@@ -236,7 +254,10 @@ mod tests {
         let mut v = BTreeMap::new();
         v.insert("name".to_string(), "Ann <b>&\"Co\"".to_string());
         let html = t.render(&v).unwrap();
-        assert_eq!(html, r#"<div class="lt"><b>Ann &lt;b&gt;&amp;&quot;Co&quot;</b><span></span></div>"#);
+        assert_eq!(
+            html,
+            r#"<div class="lt"><b>Ann &lt;b&gt;&amp;&quot;Co&quot;</b><span></span></div>"#
+        );
     }
 
     #[test]
@@ -249,7 +270,10 @@ mod tests {
     fn bad_templates_are_caught() {
         let mut t = builtin_templates()[0].clone();
         t.html = "{{nope}}".into();
-        assert_eq!(t.validate(), Err(TitleError::UnknownPlaceholder("nope".into())));
+        assert_eq!(
+            t.validate(),
+            Err(TitleError::UnknownPlaceholder("nope".into()))
+        );
         t.html = "{{name".into();
         assert_eq!(t.validate(), Err(TitleError::Unclosed));
         let mut t = builtin_templates()[0].clone();

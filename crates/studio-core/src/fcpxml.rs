@@ -24,7 +24,11 @@ pub struct FcpxmlOptions {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 /// A time as FCPXML writes it: whole frames as a fraction of a second.
@@ -64,7 +68,11 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
         ));
     }
     o.push_str("  </resources>\n  <library>\n");
-    o.push_str(&format!("    <event name=\"{}\">\n      <project name=\"{}\">\n", esc(&opts.name), esc(&opts.name)));
+    o.push_str(&format!(
+        "    <event name=\"{}\">\n      <project name=\"{}\">\n",
+        esc(&opts.name),
+        esc(&opts.name)
+    ));
     o.push_str(&format!(
         "        <sequence format=\"r1\" duration=\"{}\" tcStart=\"0s\" tcFormat=\"NDF\">\n          <spine>\n",
         t(fps, total)
@@ -77,11 +85,17 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
         }
         if !first {
             let d = match &s.transition_in {
-                Transition::Fade { .. } | Transition::Dip { .. } | Transition::Wipe { .. } => fps.frame_at(s.transition_in.duration_us()),
+                Transition::Fade { .. } | Transition::Dip { .. } | Transition::Wipe { .. } => {
+                    fps.frame_at(s.transition_in.duration_us())
+                }
                 _ => 0,
             };
             if d > 0 {
-                let name = if matches!(s.transition_in, Transition::Dip { .. }) { "Dip to Color Dissolve" } else { "Cross Dissolve" };
+                let name = if matches!(s.transition_in, Transition::Dip { .. }) {
+                    "Dip to Color Dissolve"
+                } else {
+                    "Cross Dissolve"
+                };
                 o.push_str(&format!(
                     "            <transition name=\"{name}\" offset=\"{}\" duration=\"{}\"/>\n",
                     t(fps, a.saturating_sub(d / 2)),
@@ -90,7 +104,10 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
             }
         }
         first = false;
-        let asset = s.source.as_ref().and_then(|id| asset_ids.iter().position(|x| *x == id));
+        let asset = s
+            .source
+            .as_ref()
+            .and_then(|id| asset_ids.iter().position(|x| *x == id));
         match asset {
             Some(i) => {
                 let name = esc(&opts.media[asset_ids[i]].name);
@@ -102,7 +119,11 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
                     t(fps, b - a)
                 ));
             }
-            None => o.push_str(&format!("            <gap name=\"Black\" offset=\"{}\" duration=\"{}\"/>\n", t(fps, a), t(fps, b - a))),
+            None => o.push_str(&format!(
+                "            <gap name=\"Black\" offset=\"{}\" duration=\"{}\"/>\n",
+                t(fps, a),
+                t(fps, b - a)
+            )),
         }
     }
     o.push_str("          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n");
@@ -117,10 +138,26 @@ mod tests {
 
     fn opts() -> FcpxmlOptions {
         let mut media = BTreeMap::new();
-        for (id, name) in [("cam1", "Camera 1"), ("cam2", "Camera 2 & Co"), ("cam3", "Camera 3"), ("screen", "Slides")] {
-            media.insert(id.to_string(), MediaFile { name: name.into(), uri: format!("file:///shows/{id}.mp4") });
+        for (id, name) in [
+            ("cam1", "Camera 1"),
+            ("cam2", "Camera 2 & Co"),
+            ("cam3", "Camera 3"),
+            ("screen", "Slides"),
+        ] {
+            media.insert(
+                id.to_string(),
+                MediaFile {
+                    name: name.into(),
+                    uri: format!("file:///shows/{id}.mp4"),
+                },
+            );
         }
-        FcpxmlOptions { name: "Sunday".into(), width: 1920, height: 1080, media }
+        FcpxmlOptions {
+            name: "Sunday".into(),
+            width: 1920,
+            height: 1080,
+            media,
+        }
     }
 
     #[test]
@@ -136,7 +173,10 @@ mod tests {
         o.media.remove("cam1");
         let x = to_fcpxml(&sample(), secs(20), &o);
         assert!(x.contains("Camera 2 &amp; Co"));
-        assert!(x.contains("<gap name=\"Black\" offset=\"0s\" duration=\"100/25s\""), "{x}");
+        assert!(
+            x.contains("<gap name=\"Black\" offset=\"0s\" duration=\"100/25s\""),
+            "{x}"
+        );
     }
 
     #[test]

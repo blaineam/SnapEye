@@ -287,12 +287,18 @@ mod win {
                 r.check(
                     (total - s).abs() <= mean + 0.001,
                     format!("length is {total:.3}s, within a frame of {s}s"),
-                    format!("length is {total:.3}s, wanted {s}s within one frame ({:.3}s)", mean),
+                    format!(
+                        "length is {total:.3}s, wanted {s}s within one frame ({:.3}s)",
+                        mean
+                    ),
                 );
                 r.check(
                     stamps[0] as f64 / 1e7 <= mean,
                     "the clip starts at zero".into(),
-                    format!("the first picture is at {:.3}s, not zero", stamps[0] as f64 / 1e7),
+                    format!(
+                        "the first picture is at {:.3}s, not zero",
+                        stamps[0] as f64 / 1e7
+                    ),
                 );
             }
             if let Some(s) = want_secs {

@@ -80,8 +80,11 @@ fn open(path: &Path, processing: bool) -> Result<IMFSourceReader> {
         let mut attrs = None;
         MFCreateAttributes(&mut attrs, 2).map_err(be)?;
         if let Some(a) = &attrs {
-            a.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, u32::from(processing))
-                .map_err(be)?;
+            a.SetUINT32(
+                &MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
+                u32::from(processing),
+            )
+            .map_err(be)?;
         }
         MFCreateSourceReaderFromURL(PCWSTR(w.as_ptr()), attrs.as_ref())
             .map_err(|e| Error::Backend(format!("could not open {}: {e}", path.display())))
@@ -147,7 +150,14 @@ pub fn inspect(path: &Path) -> Result<VideoInfo> {
             let (mut flags, mut ts) = (0u32, 0i64);
             let mut sample = None;
             reader
-                .ReadSample(video.index, 0, None, Some(&mut flags), Some(&mut ts), Some(&mut sample))
+                .ReadSample(
+                    video.index,
+                    0,
+                    None,
+                    Some(&mut flags),
+                    Some(&mut ts),
+                    Some(&mut sample),
+                )
                 .map_err(be)?;
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                 break;
@@ -180,9 +190,7 @@ fn seek(reader: &IMFSourceReader, hns: i64) -> Result<()> {
         let inner = &mut *pv.Anonymous.Anonymous;
         inner.vt = VT_I8;
         inner.Anonymous = PROPVARIANT_0_0_0 { hVal: hns };
-        reader
-            .SetCurrentPosition(&GUID::zeroed(), &pv)
-            .map_err(be)
+        reader.SetCurrentPosition(&GUID::zeroed(), &pv).map_err(be)
     }
 }
 
@@ -215,7 +223,10 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
         MFCreateAttributes(&mut attrs, 2).map_err(be)?;
         let attrs = attrs.ok_or_else(|| Error::Backend("no attributes".into()))?;
         attrs
-            .SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, u32::from(reencode))
+            .SetUINT32(
+                &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+                u32::from(reencode),
+            )
             .map_err(be)?;
         attrs
             .SetUINT32(&MF_SINK_WRITER_DISABLE_THROTTLING, 1)
@@ -228,8 +239,10 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
             reader.SetStreamSelection(s.index, true).map_err(be)?;
             let (output, input) = if s.video && reencode {
                 let raw: IMFMediaType = MFCreateMediaType().map_err(be)?;
-                raw.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(be)?;
-                raw.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12).map_err(be)?;
+                raw.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+                    .map_err(be)?;
+                raw.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12)
+                    .map_err(be)?;
                 reader
                     .SetCurrentMediaType(s.index, None, &raw)
                     .map_err(|e| Error::Backend(format!("this video can't be decoded: {e}")))?;
@@ -240,14 +253,17 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
                 let (fn_, fd) = unpack(rate);
                 let kbps = auto_bitrate_kbps(fw, fh, (fn_ / fd.max(1)).max(1));
                 let out: IMFMediaType = MFCreateMediaType().map_err(be)?;
-                out.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(be)?;
-                out.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264).map_err(be)?;
+                out.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+                    .map_err(be)?;
+                out.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)
+                    .map_err(be)?;
                 out.SetUINT32(&MF_MT_AVG_BITRATE, kbps * 1000).map_err(be)?;
                 out.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)
                     .map_err(be)?;
                 out.SetUINT64(&MF_MT_FRAME_SIZE, size).map_err(be)?;
                 out.SetUINT64(&MF_MT_FRAME_RATE, rate).map_err(be)?;
-                out.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1)).map_err(be)?;
+                out.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))
+                    .map_err(be)?;
                 out.SetUINT32(&MF_MT_MPEG2_PROFILE, 100).map_err(be)?;
                 (out, cur)
             } else {

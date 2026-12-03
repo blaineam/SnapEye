@@ -23,7 +23,10 @@ impl Fps {
     pub const F24: Fps = Fps { num: 24, den: 1 };
     pub const F25: Fps = Fps { num: 25, den: 1 };
     pub const F30: Fps = Fps { num: 30, den: 1 };
-    pub const F29_97: Fps = Fps { num: 30000, den: 1001 };
+    pub const F29_97: Fps = Fps {
+        num: 30000,
+        den: 1001,
+    };
     pub const F50: Fps = Fps { num: 50, den: 1 };
     pub const F60: Fps = Fps { num: 60, den: 1 };
 

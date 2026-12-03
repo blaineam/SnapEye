@@ -10,15 +10,35 @@ pub type Id = String;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SourceKind {
-    Camera { device: String },
-    Screen { display: u32 },
-    Window { title: String },
-    Ndi { name: String },
-    Phone { peer: String },
-    Image { path: String },
-    Media { path: String, #[serde(default)] looped: bool },
-    Text { text: String },
-    Color { rgba: [u8; 4] },
+    Camera {
+        device: String,
+    },
+    Screen {
+        display: u32,
+    },
+    Window {
+        title: String,
+    },
+    Ndi {
+        name: String,
+    },
+    Phone {
+        peer: String,
+    },
+    Image {
+        path: String,
+    },
+    Media {
+        path: String,
+        #[serde(default)]
+        looped: bool,
+    },
+    Text {
+        text: String,
+    },
+    Color {
+        rgba: [u8; 4],
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,7 +58,12 @@ pub struct Rect {
 }
 
 impl Rect {
-    pub const FULL: Rect = Rect { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+    pub const FULL: Rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 1.0,
+        h: 1.0,
+    };
 
     /// A picture-in-picture box of `fraction` of the canvas width, `margin` from the edges.
     pub fn pip(corner: Corner, fraction: f32, aspect: f32, margin: f32) -> Rect {
@@ -60,7 +85,12 @@ impl Rect {
         let y0 = self.y.max(o.y);
         let x1 = (self.x + self.w).min(o.x + o.w);
         let y1 = (self.y + self.h).min(o.y + o.h);
-        (x1 > x0 && y1 > y0).then_some(Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+        (x1 > x0 && y1 > y0).then_some(Rect {
+            x: x0,
+            y: y0,
+            w: x1 - x0,
+            h: y1 - y0,
+        })
     }
 
     /// Pixel box `(x, y, w, h)` on a canvas of the given size.
@@ -106,7 +136,12 @@ pub struct Transform {
 
 impl Transform {
     pub fn full() -> Self {
-        Transform { rect: Rect::FULL, rotation_deg: 0.0, crop: Crop::default(), mirror: false }
+        Transform {
+            rect: Rect::FULL,
+            rotation_deg: 0.0,
+            crop: Crop::default(),
+            mirror: false,
+        }
     }
 }
 
@@ -131,7 +166,13 @@ fn yes() -> bool {
 
 impl Layer {
     pub fn full(source: &str) -> Self {
-        Layer { source: source.into(), transform: Transform::full(), opacity: 1.0, visible: true, luma_key: None }
+        Layer {
+            source: source.into(),
+            transform: Transform::full(),
+            opacity: 1.0,
+            visible: true,
+            luma_key: None,
+        }
     }
 }
 
@@ -183,16 +224,50 @@ mod tests {
     #[test]
     fn pixels_and_intersection() {
         assert_eq!(Rect::FULL.to_pixels(1920, 1080), (0, 0, 1920, 1080));
-        let a = Rect { x: 0.0, y: 0.0, w: 0.5, h: 0.5 };
-        let b = Rect { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
-        assert_eq!(a.intersect(&b), Some(Rect { x: 0.25, y: 0.25, w: 0.25, h: 0.25 }));
-        assert_eq!(a.intersect(&Rect { x: 0.6, y: 0.6, w: 0.1, h: 0.1 }), None);
+        let a = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 0.5,
+            h: 0.5,
+        };
+        let b = Rect {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        };
+        assert_eq!(
+            a.intersect(&b),
+            Some(Rect {
+                x: 0.25,
+                y: 0.25,
+                w: 0.25,
+                h: 0.25
+            })
+        );
+        assert_eq!(
+            a.intersect(&Rect {
+                x: 0.6,
+                y: 0.6,
+                w: 0.1,
+                h: 0.1
+            }),
+            None
+        );
     }
 
     #[test]
     fn problems_are_reported() {
-        let sources = vec![Source { id: "cam1".into(), name: "Cam 1".into(), kind: SourceKind::Camera { device: "0".into() } }];
-        let mut s = Scene { id: "s".into(), name: "S".into(), layers: vec![Layer::full("cam1"), Layer::full("ghost")] };
+        let sources = vec![Source {
+            id: "cam1".into(),
+            name: "Cam 1".into(),
+            kind: SourceKind::Camera { device: "0".into() },
+        }];
+        let mut s = Scene {
+            id: "s".into(),
+            name: "S".into(),
+            layers: vec![Layer::full("cam1"), Layer::full("ghost")],
+        };
         s.layers[0].opacity = 2.0;
         assert_eq!(s.problems(&sources).len(), 2);
         assert_eq!(s.primary_source().map(String::as_str), Some("cam1"));
@@ -200,7 +275,10 @@ mod tests {
 
     #[test]
     fn json_round_trip_with_defaults() {
-        let l: Layer = serde_json::from_str(r#"{"source":"a","transform":{"rect":{"x":0,"y":0,"w":1,"h":1}}}"#).unwrap();
+        let l: Layer = serde_json::from_str(
+            r#"{"source":"a","transform":{"rect":{"x":0,"y":0,"w":1,"h":1}}}"#,
+        )
+        .unwrap();
         assert!(l.visible && l.opacity == 1.0 && l.luma_key.is_none());
     }
 }

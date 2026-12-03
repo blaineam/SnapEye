@@ -22,6 +22,9 @@ pub struct Listener {
     on_drop: Option<Box<dyn FnOnce() + Send>>,
 }
 
+/// VR eye capture (SteamVR on Linux) is not built yet; Windows has it.
+const VR_NOT_YET: &str = "VR eye capture is only available on Windows so far";
+
 impl Listener {
     pub(crate) fn new(events: Receiver<u32>, on_drop: impl FnOnce() + Send + 'static) -> Self {
         Listener {
@@ -231,6 +234,7 @@ impl CaptureBackend for LinuxBackend {
                 CaptureTarget::Window { .. } => Err(Error::Unsupported(
                     "capturing a single window is only possible in an X11 session; capture a region instead",
                 )),
+                CaptureTarget::VrEye { .. } => Err(Error::Unsupported(VR_NOT_YET)),
             };
         }
         match target {
@@ -259,6 +263,7 @@ impl CaptureBackend for LinuxBackend {
                     .ok_or_else(|| Error::Backend("that window has gone away".into()))?;
                 self.grab_area(w.rect)
             }
+            CaptureTarget::VrEye { .. } => Err(Error::Unsupported(VR_NOT_YET)),
         }
     }
 

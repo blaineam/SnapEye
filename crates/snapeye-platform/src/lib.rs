@@ -9,8 +9,8 @@ pub mod keys;
 pub mod keysyms;
 #[cfg(target_os = "linux")]
 mod linux;
-mod pngdec;
 pub mod openvr_abi;
+mod pngdec;
 #[cfg(windows)]
 mod win;
 
@@ -164,7 +164,9 @@ pub fn inspect_video(path: &std::path::Path) -> Result<snapeye_core::trim::Video
     #[cfg(not(windows))]
     {
         let _ = path;
-        Err(Error::Unsupported("video trimming is not implemented on this platform yet"))
+        Err(Error::Unsupported(
+            "video trimming is not implemented on this platform yet",
+        ))
     }
 }
 
@@ -181,7 +183,9 @@ pub fn trim_video(
     #[cfg(not(windows))]
     {
         let _ = (src, dst, plan);
-        Err(Error::Unsupported("video trimming is not implemented on this platform yet"))
+        Err(Error::Unsupported(
+            "video trimming is not implemented on this platform yet",
+        ))
     }
 }
 

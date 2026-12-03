@@ -21,7 +21,11 @@ pub struct Control {
 
 impl Control {
     pub fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
-        Control { id: id.into(), label: label.into(), ..Default::default() }
+        Control {
+            id: id.into(),
+            label: label.into(),
+            ..Default::default()
+        }
     }
     pub fn active(mut self, on: bool) -> Self {
         self.active = on;
@@ -58,7 +62,16 @@ pub struct OptionView {
 
 impl OptionView {
     pub fn toggle(id: &str, label: &str, on: bool) -> Self {
-        OptionView { id: id.into(), label: label.into(), kind: "toggle".into(), value: json!(on), choices: vec![], min: None, max: None, hint: None }
+        OptionView {
+            id: id.into(),
+            label: label.into(),
+            kind: "toggle".into(),
+            value: json!(on),
+            choices: vec![],
+            min: None,
+            max: None,
+            hint: None,
+        }
     }
     pub fn select(id: &str, label: &str, value: &str, choices: &[(&str, &str)]) -> Self {
         OptionView {
@@ -66,14 +79,26 @@ impl OptionView {
             label: label.into(),
             kind: "select".into(),
             value: json!(value),
-            choices: choices.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+            choices: choices
+                .iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect(),
             min: None,
             max: None,
             hint: None,
         }
     }
     pub fn range(id: &str, label: &str, value: f64, min: f64, max: f64) -> Self {
-        OptionView { id: id.into(), label: label.into(), kind: "range".into(), value: json!(value), choices: vec![], min: Some(min), max: Some(max), hint: None }
+        OptionView {
+            id: id.into(),
+            label: label.into(),
+            kind: "range".into(),
+            value: json!(value),
+            choices: vec![],
+            min: Some(min),
+            max: Some(max),
+            hint: None,
+        }
     }
 }
 
@@ -134,7 +159,12 @@ mod tests {
     struct Fake(u32);
     impl Surface for Fake {
         fn state(&self) -> StateView {
-            StateView { title: "Fake".into(), status: format!("{}", self.0), controls: vec![Control::new("inc", "Add").primary()], ..Default::default() }
+            StateView {
+                title: "Fake".into(),
+                status: format!("{}", self.0),
+                controls: vec![Control::new("inc", "Add").primary()],
+                ..Default::default()
+            }
         }
         fn press(&mut self, _: Micros, id: &str, _: Option<&Value>) -> Result<(), PressError> {
             if id == "inc" {
@@ -145,7 +175,9 @@ mod tests {
             }
         }
         fn set_option(&mut self, _: Micros, _: &str, v: &Value) -> Result<(), PressError> {
-            self.0 = v.as_u64().ok_or(PressError::Refused("number please".into()))? as u32;
+            self.0 = v
+                .as_u64()
+                .ok_or(PressError::Refused("number please".into()))? as u32;
             Ok(())
         }
     }
@@ -159,16 +191,34 @@ mod tests {
         assert_eq!(r["state"]["controls"][0]["primary"], true);
         let r = dispatch(&mut f, 0, &json!({"op": "press", "id": "zzz"}));
         assert_eq!(r, json!({"ok": false, "error": "no control called 'zzz'"}));
-        assert_eq!(dispatch(&mut f, 0, &json!({"op": "set_option", "id": "x", "value": 7}))["state"]["status"], "7");
-        assert_eq!(dispatch(&mut f, 0, &json!({"op": "set_option", "id": "x"}))["ok"], false);
+        assert_eq!(
+            dispatch(
+                &mut f,
+                0,
+                &json!({"op": "set_option", "id": "x", "value": 7})
+            )["state"]["status"],
+            "7"
+        );
+        assert_eq!(
+            dispatch(&mut f, 0, &json!({"op": "set_option", "id": "x"}))["ok"],
+            false
+        );
         assert_eq!(dispatch(&mut f, 0, &json!({"op": "fly"}))["ok"], false);
         assert_eq!(dispatch(&mut f, 0, &json!({}))["ok"], false);
-        assert_eq!(dispatch(&mut f, 0, &json!({"op": "state"}))["state"]["title"], "Fake");
+        assert_eq!(
+            dispatch(&mut f, 0, &json!({"op": "state"}))["state"]["title"],
+            "Fake"
+        );
     }
 
     #[test]
     fn options_serialise_the_way_the_page_reads_them() {
-        let o = OptionView::select("t", "Transition", "fade", &[("cut", "Cut"), ("fade", "Fade")]);
+        let o = OptionView::select(
+            "t",
+            "Transition",
+            "fade",
+            &[("cut", "Cut"), ("fade", "Fade")],
+        );
         let v = serde_json::to_value(&o).unwrap();
         assert_eq!(v["type"], "select");
         assert_eq!(v["choices"][1], json!(["fade", "Fade"]));

@@ -100,7 +100,10 @@ impl Studio {
     }
     /// The edit list of the recording in progress, or the one that just ended.
     pub fn edit_list(&self) -> Option<&EditList> {
-        self.recording.as_ref().map(|r| &r.edit).or(self.last_edit.as_ref())
+        self.recording
+            .as_ref()
+            .map(|r| &r.edit)
+            .or(self.last_edit.as_ref())
     }
     pub fn runner(&self) -> &Runner {
         &self.runner
@@ -110,7 +113,10 @@ impl Studio {
     }
 
     fn has_scene(&self, id: &str) -> Result<(), StudioError> {
-        self.project.scene(id).map(|_| ()).ok_or_else(|| StudioError::UnknownScene(id.into()))
+        self.project
+            .scene(id)
+            .map(|_| ())
+            .ok_or_else(|| StudioError::UnknownScene(id.into()))
     }
 
     pub fn set_preview(&mut self, scene: &str) -> Result<(), StudioError> {
@@ -120,26 +126,52 @@ impl Studio {
     }
 
     /// Put a scene on the program with a transition (the default one when `None`).
-    pub fn switch(&mut self, now: Micros, scene: &str, transition: Option<Transition>, origin: Origin) -> Result<(), StudioError> {
+    pub fn switch(
+        &mut self,
+        now: Micros,
+        scene: &str,
+        transition: Option<Transition>,
+        origin: Origin,
+    ) -> Result<(), StudioError> {
         self.has_scene(scene)?;
         if self.program.as_deref() == Some(scene) {
             return Ok(());
         }
-        let transition = if self.program.is_none() { Transition::Cut } else { transition.unwrap_or_else(|| self.transition.clone()) };
-        self.active = (transition != Transition::Cut).then(|| Active { from: self.program.clone(), to: scene.into(), start: now, transition: transition.clone() });
+        let transition = if self.program.is_none() {
+            Transition::Cut
+        } else {
+            transition.unwrap_or_else(|| self.transition.clone())
+        };
+        self.active = (transition != Transition::Cut).then(|| Active {
+            from: self.program.clone(),
+            to: scene.into(),
+            start: now,
+            transition: transition.clone(),
+        });
         self.program = Some(scene.into());
         if let Some(rec) = &mut self.recording {
-            let source = self.project.scene(scene).and_then(|s| s.primary_source().cloned());
+            let source = self
+                .project
+                .scene(scene)
+                .and_then(|s| s.primary_source().cloned());
             let at = now.saturating_sub(rec.started_at);
             // A switch before the recording's first millisecond is the same instant.
-            let _ = rec.edit.record(EditEvent { at, scene: scene.into(), source, transition, origin });
+            let _ = rec.edit.record(EditEvent {
+                at,
+                scene: scene.into(),
+                source,
+                transition,
+                origin,
+            });
         }
         Ok(())
     }
 
     /// Swap preview and program with the current transition.
     pub fn take(&mut self, now: Micros, origin: Origin) -> Result<(), StudioError> {
-        let Some(next) = self.preview.clone() else { return Ok(()) };
+        let Some(next) = self.preview.clone() else {
+            return Ok(());
+        };
         let old = self.program.clone();
         self.switch(now, &next, None, origin)?;
         self.preview = old;
@@ -147,7 +179,9 @@ impl Studio {
     }
 
     pub fn cut(&mut self, now: Micros, origin: Origin) -> Result<(), StudioError> {
-        let Some(next) = self.preview.clone() else { return Ok(()) };
+        let Some(next) = self.preview.clone() else {
+            return Ok(());
+        };
         let old = self.program.clone();
         self.switch(now, &next, Some(Transition::Cut), origin)?;
         self.preview = old;
@@ -160,10 +194,22 @@ impl Studio {
         }
         let mut edit = EditList::new(self.project.fps);
         if let Some(p) = &self.program {
-            let source = self.project.scene(p).and_then(|s| s.primary_source().cloned());
-            let _ = edit.record(EditEvent { at: 0, scene: p.clone(), source, transition: Transition::Cut, origin: Origin::Manual });
+            let source = self
+                .project
+                .scene(p)
+                .and_then(|s| s.primary_source().cloned());
+            let _ = edit.record(EditEvent {
+                at: 0,
+                scene: p.clone(),
+                source,
+                transition: Transition::Cut,
+                origin: Origin::Manual,
+            });
         }
-        self.recording = Some(Recording { started_at: now, edit });
+        self.recording = Some(Recording {
+            started_at: now,
+            edit,
+        });
         self.last_edit = None;
         Ok(())
     }
@@ -210,8 +256,18 @@ impl Studio {
         Ok(())
     }
 
-    pub fn show_title(&mut self, now: Micros, template: &str, values: BTreeMap<String, String>) -> Result<(), StudioError> {
-        let t = self.project.titles.iter().find(|t| t.id == template).ok_or_else(|| StudioError::UnknownTitle(template.into()))?;
+    pub fn show_title(
+        &mut self,
+        now: Micros,
+        template: &str,
+        values: BTreeMap<String, String>,
+    ) -> Result<(), StudioError> {
+        let t = self
+            .project
+            .titles
+            .iter()
+            .find(|t| t.id == template)
+            .ok_or_else(|| StudioError::UnknownTitle(template.into()))?;
         t.render(&values)?;
         let mut p = TitlePlayer::new(t, values);
         p.show(now);
@@ -232,7 +288,13 @@ impl Studio {
         for p in &mut self.titles {
             let look = p.look(now);
             if look.visible {
-                let html = self.project.titles.iter().find(|t| t.id == p.template).and_then(|t| t.render(&p.values).ok()).unwrap_or_default();
+                let html = self
+                    .project
+                    .titles
+                    .iter()
+                    .find(|t| t.id == p.template)
+                    .and_then(|t| t.render(&p.values).ok())
+                    .unwrap_or_default();
                 out.push((html, look));
             }
         }
@@ -240,9 +302,16 @@ impl Studio {
         out
     }
 
-    pub fn apply(&mut self, now: Micros, action: &CueAction, origin: Origin) -> Result<(), StudioError> {
+    pub fn apply(
+        &mut self,
+        now: Micros,
+        action: &CueAction,
+        origin: Origin,
+    ) -> Result<(), StudioError> {
         match action {
-            CueAction::Scene { scene, transition } => self.switch(now, scene, transition.clone(), origin),
+            CueAction::Scene { scene, transition } => {
+                self.switch(now, scene, transition.clone(), origin)
+            }
             CueAction::Title { template, values } => self.show_title(now, template, values.clone()),
             CueAction::HideTitle => {
                 self.hide_titles(now);
@@ -258,7 +327,14 @@ impl Studio {
 
     fn run(&mut self, now: Micros, fired: Option<Fired>) -> Result<(), StudioError> {
         if let Some(f) = fired {
-            self.message = format!("Cue: {}", self.project.rundown.cues.get(f.index).map_or("", |c| c.name.as_str()));
+            self.message = format!(
+                "Cue: {}",
+                self.project
+                    .rundown
+                    .cues
+                    .get(f.index)
+                    .map_or("", |c| c.name.as_str())
+            );
             for a in &f.actions {
                 self.apply(f.at.max(now.min(f.at)), a, Origin::Cue)?;
             }
@@ -292,7 +368,11 @@ impl Studio {
     /// scenes and the parameters between them.
     pub fn transition_frame(&self, now: Micros) -> Option<(Option<&Id>, &Id, TransitionFrame)> {
         let a = self.active.as_ref()?;
-        Some((a.from.as_ref(), &a.to, a.transition.frame(now.saturating_sub(a.start))))
+        Some((
+            a.from.as_ref(),
+            &a.to,
+            a.transition.frame(now.saturating_sub(a.start)),
+        ))
     }
 }
 
@@ -311,9 +391,19 @@ fn rebuild(kind: &str, duration_us: Micros, old: &Transition) -> Option<Transiti
     Some(match kind {
         "cut" => Transition::Cut,
         "fade" => Transition::Fade { duration_us },
-        "dip" => Transition::Dip { duration_us, color: [0, 0, 0] },
-        "slide" => Transition::Slide { duration_us, direction: Direction::Left },
-        "wipe" => Transition::Wipe { duration_us, direction: Direction::Left, softness: 0.1 },
+        "dip" => Transition::Dip {
+            duration_us,
+            color: [0, 0, 0],
+        },
+        "slide" => Transition::Slide {
+            duration_us,
+            direction: Direction::Left,
+        },
+        "wipe" => Transition::Wipe {
+            duration_us,
+            direction: Direction::Left,
+            softness: 0.1,
+        },
         "stinger" if matches!(old, Transition::Stinger { .. }) => old.clone(),
         _ => return None,
     })
@@ -322,14 +412,45 @@ fn rebuild(kind: &str, duration_us: Micros, old: &Transition) -> Option<Transiti
 impl Surface for Studio {
     fn state(&self) -> StateView {
         let p = &self.project;
-        let name_of = |id: &Option<Id>| id.as_ref().and_then(|i| p.scene(i)).map_or("nothing", |s| s.name.as_str());
-        let mut controls: Vec<Control> = p.scenes.iter().map(|s| Control::new(format!("preview:{}", s.id), s.name.clone()).active(self.preview.as_deref() == Some(&s.id))).collect();
-        controls.push(Control::new("take", "Take").primary().disabled(self.preview.is_none()));
+        let name_of = |id: &Option<Id>| {
+            id.as_ref()
+                .and_then(|i| p.scene(i))
+                .map_or("nothing", |s| s.name.as_str())
+        };
+        let mut controls: Vec<Control> = p
+            .scenes
+            .iter()
+            .map(|s| {
+                Control::new(format!("preview:{}", s.id), s.name.clone())
+                    .active(self.preview.as_deref() == Some(&s.id))
+            })
+            .collect();
+        controls.push(
+            Control::new("take", "Take")
+                .primary()
+                .disabled(self.preview.is_none()),
+        );
         controls.push(Control::new("cut", "Cut").disabled(self.preview.is_none()));
         controls.push(Control::new("go", "Next cue").disabled(self.runner.next().is_none()));
         controls.push(Control::new("back", "Previous cue"));
-        controls.push(Control::new("record", if self.recording.is_some() { "Stop recording" } else { "Record" }).active(self.recording.is_some()));
-        controls.push(Control::new("standby", if self.on_standby { "Resume" } else { "Standby" }).active(self.on_standby));
+        controls.push(
+            Control::new(
+                "record",
+                if self.recording.is_some() {
+                    "Stop recording"
+                } else {
+                    "Record"
+                },
+            )
+            .active(self.recording.is_some()),
+        );
+        controls.push(
+            Control::new(
+                "standby",
+                if self.on_standby { "Resume" } else { "Standby" },
+            )
+            .active(self.on_standby),
+        );
         controls.push(Control::new("title_off", "Hide titles").disabled(self.titles.is_empty()));
         for t in &p.titles {
             controls.push(Control::new(format!("title:{}", t.id), t.name.clone()));
@@ -355,8 +476,25 @@ impl Surface for Studio {
             live: self.recording.is_some(),
             controls,
             options: vec![
-                OptionView::select("transition", "Transition", kind_of(&self.transition), &[("cut", "Cut"), ("fade", "Fade"), ("dip", "Dip to black"), ("slide", "Slide"), ("wipe", "Wipe")]),
-                OptionView::range("duration_ms", "Transition length (ms)", (self.transition.duration_us() / 1000) as f64, 0.0, 3000.0),
+                OptionView::select(
+                    "transition",
+                    "Transition",
+                    kind_of(&self.transition),
+                    &[
+                        ("cut", "Cut"),
+                        ("fade", "Fade"),
+                        ("dip", "Dip to black"),
+                        ("slide", "Slide"),
+                        ("wipe", "Wipe"),
+                    ],
+                ),
+                OptionView::range(
+                    "duration_ms",
+                    "Transition length (ms)",
+                    (self.transition.duration_us() / 1000) as f64,
+                    0.0,
+                    3000.0,
+                ),
             ],
             items,
             preview: Some(json!({"program": self.program, "preview": self.preview})),
@@ -394,11 +532,18 @@ impl Surface for Studio {
                 } else if let Some(t) = id.strip_prefix("title:") {
                     let values = arg
                         .and_then(Value::as_object)
-                        .map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect())
+                        .map(|o| {
+                            o.iter()
+                                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                                .collect()
+                        })
                         .unwrap_or_default();
                     self.show_title(now, t, values)
                 } else if let Some(c) = id.strip_prefix("cue:") {
-                    let f = self.runner.jump(c, now).map_err(|e| PressError::Refused(e.to_string()))?;
+                    let f = self
+                        .runner
+                        .jump(c, now)
+                        .map_err(|e| PressError::Refused(e.to_string()))?;
                     self.run(now, Some(f))
                 } else {
                     return Err(PressError::Unknown(id.into()));
@@ -413,14 +558,20 @@ impl Surface for Studio {
         match id {
             "transition" => {
                 let kind = value.as_str().ok_or_else(bad)?;
-                self.transition = rebuild(kind, self.transition.duration_us().max(1), &self.transition).ok_or_else(bad)?;
+                self.transition =
+                    rebuild(kind, self.transition.duration_us().max(1), &self.transition)
+                        .ok_or_else(bad)?;
                 Ok(())
             }
             "duration_ms" => {
-                let ms = value.as_f64().filter(|m| (0.0..=60_000.0).contains(m)).ok_or_else(bad)?;
+                let ms = value
+                    .as_f64()
+                    .filter(|m| (0.0..=60_000.0).contains(m))
+                    .ok_or_else(bad)?;
                 let kind = kind_of(&self.transition);
                 if kind != "cut" && kind != "stinger" {
-                    self.transition = rebuild(kind, (ms * 1000.0) as Micros, &self.transition).ok_or_else(bad)?;
+                    self.transition =
+                        rebuild(kind, (ms * 1000.0) as Micros, &self.transition).ok_or_else(bad)?;
                 }
                 Ok(())
             }
@@ -440,13 +591,40 @@ mod tests {
     fn project() -> Project {
         let mut p = Project::new("Test");
         for (id, scene) in [("cam1", "wide"), ("cam2", "pastor"), ("cam3", "standby")] {
-            p.sources.push(Source { id: id.into(), name: id.into(), kind: SourceKind::Camera { device: id.into() } });
-            p.scenes.push(Scene { id: scene.into(), name: scene.to_uppercase(), layers: vec![Layer::full(id)] });
+            p.sources.push(Source {
+                id: id.into(),
+                name: id.into(),
+                kind: SourceKind::Camera { device: id.into() },
+            });
+            p.scenes.push(Scene {
+                id: scene.into(),
+                name: scene.to_uppercase(),
+                layers: vec![Layer::full(id)],
+            });
         }
-        let scene = |s: &str| CueAction::Scene { scene: s.into(), transition: None };
+        let scene = |s: &str| CueAction::Scene {
+            scene: s.into(),
+            transition: None,
+        };
         p.rundown.cues = vec![
-            Cue { id: "c1".into(), name: "Open".into(), actions: vec![scene("wide")], timer_us: Some(secs(2)) },
-            Cue { id: "c2".into(), name: "Speaker".into(), actions: vec![scene("pastor"), CueAction::Title { template: "lower-third".into(), values: [("name".to_string(), "Ann".to_string())].into() }], timer_us: None },
+            Cue {
+                id: "c1".into(),
+                name: "Open".into(),
+                actions: vec![scene("wide")],
+                timer_us: Some(secs(2)),
+            },
+            Cue {
+                id: "c2".into(),
+                name: "Speaker".into(),
+                actions: vec![
+                    scene("pastor"),
+                    CueAction::Title {
+                        template: "lower-third".into(),
+                        values: [("name".to_string(), "Ann".to_string())].into(),
+                    },
+                ],
+                timer_us: None,
+            },
         ];
         p
     }
@@ -457,7 +635,10 @@ mod tests {
         s.set_preview("wide").unwrap();
         s.take(0, Origin::Manual).unwrap();
         assert_eq!(s.program().map(String::as_str), Some("wide"));
-        assert!(s.transition_frame(0).is_none(), "the first thing on air has nothing to fade from");
+        assert!(
+            s.transition_frame(0).is_none(),
+            "the first thing on air has nothing to fade from"
+        );
         s.set_preview("pastor").unwrap();
         s.take(secs(1), Origin::Manual).unwrap();
         assert_eq!(s.preview().map(String::as_str), Some("wide"));
@@ -471,7 +652,10 @@ mod tests {
     #[test]
     fn unknown_scenes_are_refused() {
         let mut s = Studio::new(project());
-        assert_eq!(s.set_preview("nope"), Err(StudioError::UnknownScene("nope".into())));
+        assert_eq!(
+            s.set_preview("nope"),
+            Err(StudioError::UnknownScene("nope".into()))
+        );
         assert!(s.switch(0, "nope", None, Origin::Manual).is_err());
     }
 
@@ -480,12 +664,31 @@ mod tests {
         let mut s = Studio::new(project());
         s.switch(0, "wide", None, Origin::Manual).unwrap();
         s.start_recording(secs(10)).unwrap();
-        s.switch(secs(14), "pastor", Some(Transition::Cut), Origin::Auto).unwrap();
+        s.switch(secs(14), "pastor", Some(Transition::Cut), Origin::Auto)
+            .unwrap();
         s.switch(secs(20), "wide", None, Origin::Manual).unwrap();
         let (l, len) = s.stop_recording(secs(25)).unwrap();
         assert_eq!(len, secs(15));
-        let v: Vec<_> = l.events.iter().map(|e| (e.at, e.scene.as_str(), e.source.as_deref().unwrap(), e.origin)).collect();
-        assert_eq!(v, [(0, "wide", "cam1", Origin::Manual), (secs(4), "pastor", "cam2", Origin::Auto), (secs(10), "wide", "cam1", Origin::Manual)]);
+        let v: Vec<_> = l
+            .events
+            .iter()
+            .map(|e| {
+                (
+                    e.at,
+                    e.scene.as_str(),
+                    e.source.as_deref().unwrap(),
+                    e.origin,
+                )
+            })
+            .collect();
+        assert_eq!(
+            v,
+            [
+                (0, "wide", "cam1", Origin::Manual),
+                (secs(4), "pastor", "cam2", Origin::Auto),
+                (secs(10), "wide", "cam1", Origin::Manual)
+            ]
+        );
         assert_eq!(s.stop_recording(0), Err(StudioError::NotRecording));
         assert!(s.edit_list().is_some(), "kept after stopping");
     }
@@ -496,10 +699,16 @@ mod tests {
         s.switch(0, "pastor", None, Origin::Manual).unwrap();
         s.standby(secs(1), Origin::Voice).unwrap();
         assert_eq!(s.program().map(String::as_str), Some("standby"));
-        assert_eq!(s.standby(secs(2), Origin::Voice), Err(StudioError::AlreadyStandby));
+        assert_eq!(
+            s.standby(secs(2), Origin::Voice),
+            Err(StudioError::AlreadyStandby)
+        );
         s.resume(secs(3), Origin::Voice).unwrap();
         assert_eq!(s.program().map(String::as_str), Some("pastor"));
-        assert_eq!(s.resume(secs(4), Origin::Voice), Err(StudioError::NotStandby));
+        assert_eq!(
+            s.resume(secs(4), Origin::Voice),
+            Err(StudioError::NotStandby)
+        );
     }
 
     #[test]
@@ -507,7 +716,10 @@ mod tests {
         let mut p = project();
         p.scenes.retain(|s| s.id != "standby");
         let mut s = Studio::new(p);
-        assert_eq!(s.standby(0, Origin::Manual), Err(StudioError::NoStandbyScene));
+        assert_eq!(
+            s.standby(0, Origin::Manual),
+            Err(StudioError::NoStandbyScene)
+        );
     }
 
     #[test]
@@ -518,7 +730,11 @@ mod tests {
         s.tick(secs(1)).unwrap();
         assert_eq!(s.program().map(String::as_str), Some("wide"));
         s.tick(secs(3)).unwrap();
-        assert_eq!(s.program().map(String::as_str), Some("pastor"), "the timer advanced");
+        assert_eq!(
+            s.program().map(String::as_str),
+            Some("pastor"),
+            "the timer advanced"
+        );
         let looks = s.title_looks(secs(5));
         assert_eq!(looks.len(), 1);
         assert!(looks[0].0.contains("Ann"));
@@ -530,27 +746,74 @@ mod tests {
     fn the_surface_is_driven_by_ids_over_the_wire_format() {
         let mut s = Studio::new(project());
         let go = |s: &mut Studio, now, v: Value| dispatch(s, now, &v);
-        assert_eq!(go(&mut s, 0, json!({"op":"press","id":"preview:wide"}))["ok"], true);
+        assert_eq!(
+            go(&mut s, 0, json!({"op":"press","id":"preview:wide"}))["ok"],
+            true
+        );
         let r = go(&mut s, 0, json!({"op":"press","id":"take"}));
         assert_eq!(r["state"]["status"], "Program: WIDE");
         assert_eq!(r["state"]["preview"]["program"], "wide");
-        assert_eq!(go(&mut s, 1, json!({"op":"press","id":"record"}))["state"]["live"], true);
-        assert_eq!(go(&mut s, 2, json!({"op":"set_option","id":"transition","value":"slide"}))["ok"], true);
-        assert_eq!(go(&mut s, 2, json!({"op":"set_option","id":"duration_ms","value":800}))["state"]["options"][1]["value"], 800.0);
-        assert_eq!(go(&mut s, 2, json!({"op":"set_option","id":"transition","value":"bogus"}))["ok"], false);
-        assert_eq!(go(&mut s, 3, json!({"op":"press","id":"cue:c2"}))["ok"], true);
-        assert_eq!(go(&mut s, 3, json!({"op":"press","id":"nope"}))["ok"], false);
-        let r = go(&mut s, 4, json!({"op":"press","id":"title:title","arg":{"title":"Hi"}}));
+        assert_eq!(
+            go(&mut s, 1, json!({"op":"press","id":"record"}))["state"]["live"],
+            true
+        );
+        assert_eq!(
+            go(
+                &mut s,
+                2,
+                json!({"op":"set_option","id":"transition","value":"slide"})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            go(
+                &mut s,
+                2,
+                json!({"op":"set_option","id":"duration_ms","value":800})
+            )["state"]["options"][1]["value"],
+            800.0
+        );
+        assert_eq!(
+            go(
+                &mut s,
+                2,
+                json!({"op":"set_option","id":"transition","value":"bogus"})
+            )["ok"],
+            false
+        );
+        assert_eq!(
+            go(&mut s, 3, json!({"op":"press","id":"cue:c2"}))["ok"],
+            true
+        );
+        assert_eq!(
+            go(&mut s, 3, json!({"op":"press","id":"nope"}))["ok"],
+            false
+        );
+        let r = go(
+            &mut s,
+            4,
+            json!({"op":"press","id":"title:title","arg":{"title":"Hi"}}),
+        );
         assert_eq!(r["ok"], true);
         let items = r["state"]["items"].as_array().unwrap();
-        assert!(items.iter().any(|i| i["kind"] == "cue" && i["current"] == true));
-        assert!(items.iter().any(|i| i["kind"] == "scene" && i["program"] == true));
+        assert!(items
+            .iter()
+            .any(|i| i["kind"] == "cue" && i["current"] == true));
+        assert!(items
+            .iter()
+            .any(|i| i["kind"] == "scene" && i["program"] == true));
     }
 
     #[test]
     fn controls_reflect_state() {
         let mut s = Studio::new(project());
-        let take = |s: &Studio| s.state().controls.into_iter().find(|c| c.id == "take").unwrap();
+        let take = |s: &Studio| {
+            s.state()
+                .controls
+                .into_iter()
+                .find(|c| c.id == "take")
+                .unwrap()
+        };
         assert!(take(&s).disabled);
         s.set_preview("wide").unwrap();
         assert!(!take(&s).disabled && take(&s).primary);

@@ -139,7 +139,10 @@ mod tests {
         fn new(list: Vec<EncoderInfo>, broken: &[(&str, &str)]) -> Self {
             Self {
                 list,
-                broken: broken.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+                broken: broken
+                    .iter()
+                    .map(|(a, b)| (a.to_string(), b.to_string()))
+                    .collect(),
                 tried: Vec::new(),
             }
         }
@@ -173,7 +176,11 @@ mod tests {
         let s = select(&mut f, true).unwrap();
         assert_eq!(s.chosen.name, "NVIDIA H.264 Encoder MFT");
         assert!(s.skipped.is_empty());
-        assert_eq!(f.tried, ["NVIDIA H.264 Encoder MFT"], "nothing else is started needlessly");
+        assert_eq!(
+            f.tried,
+            ["NVIDIA H.264 Encoder MFT"],
+            "nothing else is started needlessly"
+        );
         assert_eq!(s.label(), "H.264 (hardware: NVIDIA H.264 Encoder MFT)");
         assert!(s.warning().is_none());
     }
@@ -184,7 +191,10 @@ mod tests {
         let s = select(&mut f, true).unwrap();
         assert_eq!(s.chosen.name, "AMDh264Encoder");
         assert_eq!(s.skipped.len(), 1);
-        assert!(s.warning().is_none(), "a GPU encoder is still in use, so nothing to warn about");
+        assert!(
+            s.warning().is_none(),
+            "a GPU encoder is still in use, so nothing to warn about"
+        );
     }
 
     #[test]
@@ -201,7 +211,10 @@ mod tests {
         assert!(!s.chosen.hardware);
         assert_eq!(s.skipped.len(), 3);
         let w = s.warning().unwrap();
-        assert!(w.contains("NVIDIA") && w.contains("driver too old") && w.contains("software"), "{w}");
+        assert!(
+            w.contains("NVIDIA") && w.contains("driver too old") && w.contains("software"),
+            "{w}"
+        );
         assert_eq!(s.label(), "H.264 (software: Microsoft H.264 Encoder MFT)");
     }
 
@@ -216,16 +229,25 @@ mod tests {
 
     #[test]
     fn a_machine_with_no_gpu_encoder_just_uses_software() {
-        let mut f = Fake::new(vec![EncoderInfo::software("Microsoft H.264 Encoder MFT")], &[]);
+        let mut f = Fake::new(
+            vec![EncoderInfo::software("Microsoft H.264 Encoder MFT")],
+            &[],
+        );
         let s = select(&mut f, true).unwrap();
         assert!(!s.chosen.hardware);
         assert!(s.skipped.is_empty());
-        assert!(s.warning().is_none(), "nothing failed: there was simply no GPU encoder");
+        assert!(
+            s.warning().is_none(),
+            "nothing failed: there was simply no GPU encoder"
+        );
     }
 
     #[test]
     fn a_gpu_encoder_is_the_last_resort_when_software_is_asked_for_but_broken() {
-        let mut f = Fake::new(pc(), &[("Microsoft H.264 Encoder MFT", "disabled by policy")]);
+        let mut f = Fake::new(
+            pc(),
+            &[("Microsoft H.264 Encoder MFT", "disabled by policy")],
+        );
         let s = select(&mut f, false).unwrap();
         assert!(s.chosen.hardware);
         assert_eq!(s.skipped[0].0, "Microsoft H.264 Encoder MFT");
@@ -238,10 +260,17 @@ mod tests {
                 EncoderInfo::hardware("NVIDIA H.264 Encoder MFT"),
                 EncoderInfo::software("Microsoft H.264 Encoder MFT"),
             ],
-            &[("NVIDIA H.264 Encoder MFT", "a"), ("Microsoft H.264 Encoder MFT", "b")],
+            &[
+                ("NVIDIA H.264 Encoder MFT", "a"),
+                ("Microsoft H.264 Encoder MFT", "b"),
+            ],
         );
         let e = select(&mut f, true).unwrap_err().to_string();
-        assert!(e.contains("NVIDIA H.264 Encoder MFT: a") && e.contains("Microsoft H.264 Encoder MFT: b"), "{e}");
+        assert!(
+            e.contains("NVIDIA H.264 Encoder MFT: a")
+                && e.contains("Microsoft H.264 Encoder MFT: b"),
+            "{e}"
+        );
         assert!(select(&mut Fake::new(vec![], &[]), true).is_err());
     }
 

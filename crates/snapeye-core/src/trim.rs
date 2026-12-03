@@ -164,21 +164,39 @@ mod tests {
     }
 
     fn req(s: u64, e: u64) -> TrimRequest {
-        TrimRequest { start_us: s, end_us: e }
+        TrimRequest {
+            start_us: s,
+            end_us: e,
+        }
     }
 
     #[test]
     fn frame_math_is_exact_for_ntsc_rates() {
-        let i = VideoInfo { fps_num: 30000, fps_den: 1001, ..info() };
+        let i = VideoInfo {
+            fps_num: 30000,
+            fps_den: 1001,
+            ..info()
+        };
         assert_eq!(i.frame_us(), 33_367);
-        assert_eq!(i.frame_time(30000), 1_001_000_000, "30000 frames take exactly 1001 s");
+        assert_eq!(
+            i.frame_time(30000),
+            1_001_000_000,
+            "30000 frames take exactly 1001 s"
+        );
         assert_eq!(i.snap(1_001_000_000 + 10), 1_001_000_000);
     }
 
     #[test]
     fn start_on_a_keyframe_copies() {
         let p = plan(&info(), req(2_000_000, 7_000_000)).unwrap();
-        assert_eq!(p, TrimPlan { method: Method::Copy, start_us: 2_000_000, end_us: 7_000_000 });
+        assert_eq!(
+            p,
+            TrimPlan {
+                method: Method::Copy,
+                start_us: 2_000_000,
+                end_us: 7_000_000
+            }
+        );
         assert_eq!(p.duration_us(), 5_000_000);
     }
 
@@ -209,23 +227,46 @@ mod tests {
         let p = plan(&info(), req(0, 99_000_000)).unwrap();
         assert_eq!(p.end_us, 10_000_000);
         let p = plan(&info(), req(0, 4_510_000)).unwrap();
-        assert_eq!((p.method, p.end_us), (Method::Copy, 4_500_000), "mid-GOP end still copies");
+        assert_eq!(
+            (p.method, p.end_us),
+            (Method::Copy, 4_500_000),
+            "mid-GOP end still copies"
+        );
     }
 
     #[test]
     fn empty_or_backwards_ranges_are_refused() {
         assert!(plan(&info(), req(5_000_000, 5_000_000)).is_err());
         assert!(plan(&info(), req(6_000_000, 5_000_000)).is_err());
-        assert!(plan(&info(), req(5_000_000, 5_005_000)).is_err(), "under half a frame");
-        assert!(plan(&VideoInfo { duration_us: 0, ..info() }, req(0, 1)).is_err());
-        assert!(plan(&info(), req(20_000_000, 30_000_000)).is_err(), "start past the end");
+        assert!(
+            plan(&info(), req(5_000_000, 5_005_000)).is_err(),
+            "under half a frame"
+        );
+        assert!(plan(
+            &VideoInfo {
+                duration_us: 0,
+                ..info()
+            },
+            req(0, 1)
+        )
+        .is_err());
+        assert!(
+            plan(&info(), req(20_000_000, 30_000_000)).is_err(),
+            "start past the end"
+        );
     }
 
     #[test]
     fn unknown_keyframes_still_copy_from_the_start_and_reencode_elsewhere() {
-        let i = VideoInfo { keyframes_us: vec![], ..info() };
+        let i = VideoInfo {
+            keyframes_us: vec![],
+            ..info()
+        };
         assert_eq!(plan(&i, req(0, 1_000_000)).unwrap().method, Method::Copy);
-        assert_eq!(plan(&i, req(2_000_000, 4_000_000)).unwrap().method, Method::Reencode);
+        assert_eq!(
+            plan(&i, req(2_000_000, 4_000_000)).unwrap().method,
+            Method::Reencode
+        );
     }
 
     #[test]
@@ -250,7 +291,11 @@ mod tests {
         let taken = ["Clip trimmed.mp4", "Clip trimmed 2.mp4"];
         let exists = |n: &str| taken.contains(&n);
         assert_eq!(trimmed_name("Clip.mp4", exists), "Clip trimmed 3.mp4");
-        assert_eq!(trimmed_name("Clip trimmed.mp4", exists), "Clip trimmed 3.mp4", "no 'trimmed trimmed'");
+        assert_eq!(
+            trimmed_name("Clip trimmed.mp4", exists),
+            "Clip trimmed 3.mp4",
+            "no 'trimmed trimmed'"
+        );
         assert_eq!(trimmed_name("noext", none), "noext trimmed");
     }
 }
