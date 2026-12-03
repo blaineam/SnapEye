@@ -1,0 +1,133 @@
+mod support;
+use std::path::Path;
+use studio_io::ndi::*;
+
+#[test]
+fn missing_runtime_is_a_friendly_state_not_a_crash() {
+    let e = NdiRuntime::load_from(Path::new("/definitely/not/here/libndi.so.6"))
+        .err()
+        .expect("must fail");
+    assert!(e.is_missing());
+    let msg = e.to_string();
+    assert!(
+        msg.contains("not installed") && msg.contains("ndi.video"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn a_library_without_the_entry_point_is_reported_as_unusable() {
+    // The standard C library loads but is not an NDI runtime.
+    let libc = if cfg!(target_os = "macos") {
+        "/usr/lib/libSystem.B.dylib"
+    } else if cfg!(windows) {
+        "kernel32.dll"
+    } else {
+        "libc.so.6"
+    };
+    let e = NdiRuntime::load_from(Path::new(libc))
+        .err()
+        .expect("must fail");
+    assert!(matches!(e, NdiError::RuntimeUnusable { .. }), "{e}");
+}
+
+#[test]
+fn discovers_sources() {
+    let rt = NdiRuntime::load_from(support::fake_ndi()).unwrap();
+    assert_eq!(rt.version(), "fake-ndi 6.3");
+    let s = rt.find_sources(100).unwrap();
+    assert_eq!(s.len(), 2);
+    assert_eq!(s[0].name, "FAKE-PC (Pattern A)");
+    assert_eq!(s[1].url, "127.0.0.1:5962");
+}
+
+#[test]
+fn receives_video_and_audio_with_timestamps() {
+    let rt = NdiRuntime::load_from(support::fake_ndi()).unwrap();
+    let src = rt.find_sources(10).unwrap().remove(0);
+    let mut rx = rt.receiver(&src, "Studio").unwrap();
+    let (mut video, mut audio) = (vec![], vec![]);
+    for _ in 0..6 {
+        match rx.capture(10) {
+            Received::Video(v) => video.push(v),
+            Received::Audio(a) => audio.push(a),
+            Received::Nothing => panic!("the fake always delivers"),
+        }
+    }
+    assert_eq!((video.len(), audio.len()), (3, 3));
+    let v = &video[1];
+    assert_eq!((v.width, v.height, v.frame_rate), (64, 36, (30000, 1001)));
+    assert_eq!(v.bgra.len(), 64 * 36 * 4);
+    // Pattern: B=x, G=y, R=frame; BGRX alpha forced opaque; padding stripped.
+    let px = |x: usize, y: usize| &v.bgra[(y * 64 + x) * 4..][..4];
+    assert_eq!(px(5, 7), &[5, 7, 1, 255]);
+    assert_eq!(px(63, 35), &[63, 35, 1, 255]);
+    assert_eq!(v.timestamp, Some(333_667 + 7));
+    assert!(video[0].timestamp < video[1].timestamp && video[1].timestamp < video[2].timestamp);
+    let a = &audio[0];
+    assert_eq!(
+        (a.sample_rate, a.channels.len(), a.channels[0].len()),
+        (48000, 2, 480)
+    );
+    assert!((a.channels[0][100] - 0.1).abs() < 1e-6);
+    assert!(a.channels[1].iter().all(|s| *s == 0.5));
+    assert_eq!(a.timestamp, Some(7 + 0));
+}
+
+#[test]
+fn sends_the_program_and_the_runtime_records_it() {
+    let rec = std::env::temp_dir().join(format!("studio-io-rec-{}.txt", std::process::id()));
+    let _ = std::fs::remove_file(&rec);
+    std::env::set_var("FAKE_NDI_RECORD", &rec);
+    let rt = NdiRuntime::load_from(support::fake_ndi()).unwrap();
+    {
+        let mut tx = rt.sender("SnapEye Studio Program").unwrap();
+        assert_eq!(tx.connections(), 1);
+        let frame: Vec<u8> = (0..4 * 4 * 2).map(|i| i as u8).collect();
+        tx.send_video(4, 2, (30, 1), &frame, Some(1234)).unwrap();
+        tx.send_audio(48000, &[vec![0.25; 8], vec![0.5; 8]], None)
+            .unwrap();
+        // Wrong size and mismatched channels are refused, not sent.
+        assert!(tx.send_video(4, 2, (30, 1), &frame[..5], None).is_err());
+        assert!(tx
+            .send_audio(48000, &[vec![0.0; 3], vec![0.0; 4]], None)
+            .is_err());
+    }
+    let text = std::fs::read_to_string(&rec).unwrap();
+    let sum: u32 = (0..32u32).sum();
+    assert!(text.contains("sender SnapEye Studio Program"), "{text}");
+    assert!(
+        text.contains(&format!("video 4 2 BGRA 30/1 tc=1234 sum={sum}")),
+        "{text}"
+    );
+    assert!(text.contains("audio 48000 2 8 sum=6.000"), "{text}");
+    assert_eq!(
+        text.matches("video").count(),
+        1,
+        "bad frames were sent: {text}"
+    );
+    assert!(text.contains("sender-closed"));
+}
+
+#[test]
+fn a_runtime_that_fails_to_start_is_reported() {
+    // Run in a child process so the env var does not leak into the other tests.
+    if std::env::var("STUDIO_IO_CHILD").is_ok() {
+        let e = NdiRuntime::load_from(support::fake_ndi())
+            .err()
+            .expect("must fail");
+        assert!(matches!(e, NdiError::InitFailed));
+        return;
+    }
+    let st = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "a_runtime_that_fails_to_start_is_reported",
+            "--exact",
+            "--nocapture",
+        ])
+        .env("STUDIO_IO_CHILD", "1")
+        .env("FAKE_NDI_FAIL_INIT", "1")
+        .status()
+        .unwrap();
+    assert!(st.success());
+}
