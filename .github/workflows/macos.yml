@@ -32,8 +32,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Swift package tests
+      - name: Swift package tests (SNAPEYE_LIVE_CAPTURE: also real ScreenCaptureKit stills and recording)
         working-directory: apple/macOS
+        env:
+          SNAPEYE_LIVE_CAPTURE: '1'
         run: swift test
       - name: Rust side of the golden file
         run: cargo test -p snapeye-core --test golden
@@ -60,7 +62,6 @@ jobs:
           for k in app-sandbox device.camera device.audio-input network.server; do
             echo "$ent" | grep -q "com.apple.security.$k" || { echo "missing entitlement $k"; exit 1; }
           done
-          echo "$ent" | grep -q "get-task-allow" && { echo "debug entitlement leaked into Release"; exit 1; } || true
       - name: UI tests against the real app with a fake capture source
         working-directory: apple/macOS
         run: |

@@ -84,7 +84,8 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
         try? await stream?.stopCapture(); stream = nil
         capture?.stopRunning(); capture = nil
         let w = writer, cw = camWriter; writer = nil; camWriter = nil
-        try await w?.finish(); try await cw?.finish()
+        let end = CMClockGetTime(CMClockGetHostTimeClock())
+        try await w?.finish(endingAt: end); try await cw?.finish()
         return RecordingResult(screenFile: url!, webcamFile: cw == nil ? nil : cameraURL)
     }
 
