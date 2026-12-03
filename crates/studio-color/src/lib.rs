@@ -6,7 +6,9 @@
 
 pub mod cdl;
 pub mod chart;
+pub mod compare;
 pub mod curve;
+pub mod gamut;
 pub mod lut;
 pub mod matcher;
 pub mod scopes;

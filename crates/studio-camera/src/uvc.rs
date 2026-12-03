@@ -4,9 +4,11 @@
 //!   tilt) and `IAMVideoProcAmp` (brightness, contrast, saturation, sharpness, white balance, gain)
 //!   on the Media Foundation capture source. Built and compiled in CI; only a real webcam can
 //!   exercise it (the runners have none), so what it does on hardware is manual to check.
-//! * Linux (V4L2) and Apple (AVFoundation): the control tables below are written and tested; the
-//!   device back ends are skeletons that report "not available yet" and are finished by the
-//!   Linux and macOS/iOS workers against the same [`CameraControl`] trait.
+//! * Linux (V4L2): the tables below and [`crate::v4l2`] (control mapping, auto switches, pan/tilt/zoom,
+//!   tested against a fake driver on every OS; the real `ioctl` device is Linux only).
+//! * macOS: not built. AVFoundation offers no exposure, focus, white balance or zoom control for a USB
+//!   webcam on macOS (those are iPhone and iPad only); the real route is UVC control transfers through
+//!   IOKit USB, which is unbuilt. [`NotYet`] reports no controls there, so the UI shows none.
 //!
 //! The tables are plain data so every platform agrees on which control maps to what.
 
@@ -21,7 +23,7 @@ pub fn v4l2_cid(c: Control) -> Option<u32> {
         Control::Brightness => BASE,
         Control::Contrast => BASE + 1,
         Control::Saturation => BASE + 2,
-        Control::WhiteBalance => CAMERA + 26, // V4L2_CID_WHITE_BALANCE_TEMPERATURE is in the user class below
+        Control::WhiteBalance => BASE + 26, // V4L2_CID_WHITE_BALANCE_TEMPERATURE (user class)
         Control::Gain => BASE + 19,
         Control::Sharpness => BASE + 24,
         Control::Exposure => CAMERA + 2, // EXPOSURE_ABSOLUTE

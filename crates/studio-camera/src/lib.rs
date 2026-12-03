@@ -25,8 +25,10 @@ pub mod motion;
 pub mod ndi_ptz;
 pub mod onvif;
 pub mod presets;
+pub mod serial;
 pub mod surface;
 pub mod uvc;
+pub mod v4l2;
 pub mod vendor;
 pub mod visca;
 

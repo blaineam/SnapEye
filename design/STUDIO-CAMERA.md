@@ -40,7 +40,7 @@ keying and compositing, in linear light. The live program and the edit-list re-r
 the UI hides what a camera lacks. Back ends: VISCA over UDP and over any byte stream (a serial port the
 host opens), ONVIF PTZ and imaging (SOAP, WS-Security UsernameToken digest, the camera's own clock),
 NDI PTZ (`NdiPtzApi`, implemented by `studio-io` over the runtime it loads), UVC through the OS
-(Windows `IAMCameraControl`/`IAMVideoProcAmp`; V4L2 and AVFoundation are tables plus skeletons), and a
+(Windows `IAMCameraControl`/`IAMVideoProcAmp`; Linux V4L2 through three `ioctl`s, with the control mapping, auto switches and pan/tilt/zoom in an OS-neutral layer tested against a fake driver; macOS has no back end, see below), a real serial port for VISCA (`serial.rs`: termios on macOS and Linux, `CreateFile` on Windows), and a
 digital zoom/crop fallback. Smooth moves are speed-limited and eased (monotone per axis); presets are
 kept per scene and recalled with the scene.
 
@@ -59,6 +59,16 @@ camera is on air or the match is locked.
   handling; closed-loop hardware-first matching against simulated cameras whose pictures depend on
   their settings.
 
+- V4L2: the mapping, auto switches (exposure uses the menu values 1 and 3, the others a boolean), range
+  checks, step snapping, disabled controls, pan/tilt/zoom and speeds, the `uvcvideo` habit of refusing
+  absolute exposure in auto mode, and the three `ioctl` request numbers against the kernel header values
+  (`tests/v4l2.rs`, every OS). Serial VISCA runs through a pseudo-terminal pair against the VISCA
+  simulator (`tests/serial.rs`, macOS and Linux): real termios, read time-outs, raw bytes with the high
+  bit set, a silent camera.
+- Colour: Display P3 and Rec.2020 matrices (computed from primaries, checked against the published
+  ones), PQ and HLG, a gamut compress that keeps hue; side-by-side, split and difference pictures with
+  mean and 95th-percentile CIEDE2000; scopes drawn to RGBA with graticule (`tests/gamut_compare.rs`).
+
 ## What only real cameras and eyes can judge
 
 - Whether a real camera's WB, gain, shutter and iris controls behave like the simulated ones (units,
@@ -71,7 +81,16 @@ camera is on air or the match is locked.
 - Whether the result **looks** cohesive: skin tones, the look of the match between a warm and a cool
   camera, whether a correction is visible as banding in 8-bit footage. CIEDE2000 below about 2 is a
   small difference; eyes decide whether that is good enough for the church's cameras.
-- Windows UVC: `WinUvc` is compiled in CI but has no camera to run against.
+- Windows UVC: `WinUvc` is compiled in CI but has no camera to run against. Linux: the `ioctl` device
+  (`v4l2::dev`) compiles and its numbers are checked, but the runners have no webcam and no
+  `vivid`/`v4l2loopback` module, so one real `/dev/video0` is the manual check.
+- macOS webcams: no back end. AVFoundation has no exposure, focus, white balance or zoom control for
+  a USB webcam on macOS (those exist on iPhone and iPad only); the real route is UVC control transfers
+  through IOKit USB, which is unbuilt. The Cameras tab shows no controls for such a webcam.
+- Serial VISCA on Windows (`CreateFile` plus `SetCommState`) compiles and lints in CI but has no COM port
+  and no camera; a real adapter is the manual check. Unix serial is proven on a pseudo-terminal only.
+- HDR and wide-gamut: the maths is tested, but the matcher and the GPU colour stage still work in
+  sRGB/Rec.709 working space; footage in P3 or Rec.2020 must be converted first (`gamut::convert`).
 - The statistical match assumes both cameras see (roughly) the same scene; two cameras on different
   shots need the chart method or manual grade.
 

@@ -113,3 +113,100 @@ pub fn to_gray(g: &Grid) -> Vec<u8> {
         .map(|&c| ((c as f32 / max).sqrt() * 255.0) as u8)
         .collect()
 }
+
+/// Which trace a [`render`] draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Waveform,
+    Parade,
+    Vectorscope,
+}
+
+/// Draw a scope as an RGBA8 picture the size of the grid: a dark plate, graticule lines (0, 25, 50,
+/// 75 and 100 per cent for the waveforms; the ring and the six colour targets for the vectorscope),
+/// and the trace with a square-root response. Waveform traces are green, parade traces are tinted
+/// red, green and blue in thirds, the vectorscope trace is white.
+pub fn render(g: &Grid, kind: Kind) -> Vec<u8> {
+    let (w, h) = (g.cols, g.rows);
+    let mut o = vec![0u8; w * h * 4];
+    for px in o.as_chunks_mut::<4>().0 {
+        *px = [14, 16, 20, 255];
+    }
+    let line = |o: &mut Vec<u8>, x: usize, y: usize, c: [u8; 3]| {
+        if x < w && y < h {
+            let i = (y * w + x) * 4;
+            o[i..i + 3].copy_from_slice(&c);
+        }
+    };
+    let grat = [58, 64, 74];
+    match kind {
+        Kind::Waveform | Kind::Parade => {
+            for pct in [0usize, 25, 50, 75, 100] {
+                let y = (h - 1) - pct * (h - 1) / 100;
+                for x in 0..w {
+                    line(&mut o, x, y, grat);
+                }
+            }
+        }
+        Kind::Vectorscope => {
+            let c = (w - 1) as f32 / 2.0;
+            for step in 0..720 {
+                let a = step as f32 * std::f32::consts::TAU / 720.0;
+                line(
+                    &mut o,
+                    (c + c * 0.75 * a.cos()) as usize,
+                    (c - c * 0.75 * a.sin()) as usize,
+                    grat,
+                );
+            }
+            // 75 % colour bars: Cb/Cr of each target (Rec.709), drawn as small squares.
+            for rgb in [
+                [0.75f32, 0.0, 0.0],
+                [0.0, 0.75, 0.0],
+                [0.0, 0.0, 0.75],
+                [0.0, 0.75, 0.75],
+                [0.75, 0.0, 0.75],
+                [0.75, 0.75, 0.0],
+            ] {
+                let y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+                let (cb, cr) = ((rgb[2] - y) / 1.8556, (rgb[0] - y) / 1.5748);
+                let (cx, cy) = (
+                    ((cb + 0.5) * (w - 1) as f32).round() as i32,
+                    ((0.5 - cr) * (h - 1) as f32).round() as i32,
+                );
+                for d in -2..=2i32 {
+                    for (dx, dy) in [(d, -2), (d, 2), (-2, d), (2, d)] {
+                        let (x, yy) = (cx + dx, cy + dy);
+                        if x >= 0 && yy >= 0 {
+                            line(&mut o, x as usize, yy as usize, [96, 104, 118]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let max = g.counts.iter().copied().max().unwrap_or(1).max(1) as f32;
+    for row in 0..h {
+        for col in 0..w {
+            let t = (g.at(col, row) as f32 / max).sqrt();
+            if t <= 0.0 {
+                continue;
+            }
+            let tint: [f32; 3] = match kind {
+                Kind::Waveform => [0.35, 1.0, 0.45],
+                Kind::Vectorscope => [1.0, 1.0, 1.0],
+                Kind::Parade => match col * 3 / w {
+                    0 => [1.0, 0.3, 0.3],
+                    1 => [0.3, 1.0, 0.35],
+                    _ => [0.35, 0.5, 1.0],
+                },
+            };
+            let i = (row * w + col) * 4;
+            for k in 0..3 {
+                let v = f32::from(o[i + k]) + tint[k] * t * 255.0;
+                o[i + k] = v.min(255.0) as u8;
+            }
+        }
+    }
+    o
+}

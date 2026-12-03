@@ -81,6 +81,20 @@ pub fn standard_with(
         let kind = s(arg, "type").ok_or("which kind of camera? (type)")?;
         let name = s(arg, "name");
         match kind {
+            "visca" if s(arg, "serial").is_some() => {
+                let port = s(arg, "serial").unwrap_or_default();
+                let baud = arg.get("baud").and_then(Value::as_u64).unwrap_or(9600) as u32;
+                let mut c = crate::serial::visca_serial(port, baud).map_err(|e| e.to_string())?;
+                if let Some(a) = arg.get("visca_address").and_then(Value::as_u64) {
+                    c = c.with_address(a.clamp(1, 7) as u8);
+                }
+                Ok(NewCamera {
+                    name: name.unwrap_or(port).to_string(),
+                    kind: "ip",
+                    ctrl: Box::new(c),
+                    dashboard: None,
+                })
+            }
             "visca" => {
                 let addr = s(arg, "address").ok_or("give the camera's address")?;
                 let (host, port) = match addr.rsplit_once(':') {
@@ -164,9 +178,20 @@ pub fn standard_with(
                         dashboard: None,
                     })
                 }
-                #[cfg(not(windows))]
+                #[cfg(target_os = "linux")]
                 {
-                    Err("webcam controls are not available on this computer yet".into())
+                    let dev = s(arg, "device").unwrap_or("/dev/video0");
+                    let c = crate::v4l2::dev::open(dev).map_err(|e| e.to_string())?;
+                    Ok(NewCamera {
+                        name: name.unwrap_or(dev).to_string(),
+                        kind: "uvc",
+                        ctrl: Box::new(c),
+                        dashboard: None,
+                    })
+                }
+                #[cfg(not(any(windows, target_os = "linux")))]
+                {
+                    Err("webcam controls are not available on this computer; use digital zoom, or an IP camera".into())
                 }
             }
             "digital" => {

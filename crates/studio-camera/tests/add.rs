@@ -107,6 +107,19 @@ fn bad_additions_say_why_and_change_nothing() {
         (json!({}), "which kind"),
         (json!({"type": "visca"}), "address"),
         (
+            json!({"type": "visca", "serial": "/dev/does-not-exist"}),
+            "does-not-exist",
+        ),
+        (
+            json!({"type": "visca", "serial": "/dev/null", "baud": 9600}),
+            if cfg!(unix) {
+                "not a serial port"
+            } else {
+                "null"
+            },
+        ),
+        (json!({"type": "uvc", "device": "/dev/does-not-exist"}), ""),
+        (
             json!({"type": "vendor", "address": axis.base(), "user": "admin", "password": "wrong"}),
             "sign-in",
         ),
