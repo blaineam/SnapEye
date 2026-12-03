@@ -92,7 +92,18 @@ final class StudioController: ObservableObject {
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         let urls = panel.urls, model = model
-        Task { for u in urls { await model.importMedia(u) } }
+        Task {
+            for u in urls {
+                do { await model.addClip(try await ClipFileProbe.probe(url: u, id: Self.clipID(for: u))) }
+                catch { await model.showMessage(error.localizedDescription) }
+            }
+        }
+    }
+
+    /// A safe clip id from a file name: letters, digits and dashes.
+    nonisolated static func clipID(for url: URL) -> String {
+        let base = url.deletingPathExtension().lastPathComponent.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        return base.isEmpty ? "clip-" + UUID().uuidString.prefix(6).lowercased() : base
     }
 
     func setVirtualCamera(_ on: Bool) {
@@ -140,12 +151,8 @@ struct StudioWindowContent: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
-            DisclosureGroup("Video clips") {
-                MediaPoolView(model: controller.model, onImport: { controller.chooseVideos() }).padding(.top, 6)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 6).accessibilityIdentifier("studio-media-group")
-            Divider()
-            StudioView(model: controller.model, pictures: controller.pictures)
+            StudioView(model: controller.model, pictures: controller.pictures,
+                       mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")))
         }
         .onAppear { controller.start() }
     }
