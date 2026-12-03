@@ -47,7 +47,7 @@ fn show(extra: Value) -> Studio {
         &mut s,
         0,
         "media_import",
-        json!({"id":"intro","path":"/media/intro.mp4","duration_us":secs(10),"has_audio":true}),
+        json!({"id":"intro","path":"/media/intro.mp4","duration_us":secs(10),"has_audio":true,"clip":false}),
     );
     assert_eq!(r["ok"], true, "{r}");
     let mut arg = json!({"id":"bumper","media":"intro","name":"Bumper"});

@@ -106,6 +106,7 @@ impl KeyMap {
             ("Escape", "hide_titles"),
             ("Ctrl+R", "record"),
             ("Ctrl+P", "media_toggle"),
+            ("Ctrl+B", "bug_enable"),
             ("Ctrl+Shift+P", "media_restart"),
             ("Ctrl+.", "media_stop"),
         ]

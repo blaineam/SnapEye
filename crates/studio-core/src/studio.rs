@@ -52,6 +52,10 @@ pub enum StudioError {
     NoDuration(String),
     #[error("clip '{0}' is not playing")]
     NotPlaying(String),
+    #[error("{0}")]
+    BadBug(String),
+    #[error("no bug mark called '{0}'")]
+    UnknownMark(String),
     #[error("already on standby")]
     AlreadyStandby,
     #[error("not on standby")]
@@ -136,6 +140,10 @@ pub struct Studio {
     clip_events: Vec<ClipEvent>,
     /// Clips whose scene left the program during a transition: stopped when it is over.
     retire: Vec<(Id, Micros)>,
+    /// Per bug mark: its opacity when it last changed and when (for the fade).
+    bug_rt: BTreeMap<Id, (f32, Micros)>,
+    /// The host says the show is live (streaming); marks set `only_while_live` wait for it.
+    live: bool,
 }
 
 impl Studio {
@@ -164,6 +172,8 @@ impl Studio {
             clips: BTreeMap::new(),
             clip_events: vec![],
             retire: vec![],
+            bug_rt: BTreeMap::new(),
+            live: false,
         }
     }
 
@@ -827,6 +837,13 @@ impl Studio {
                 op,
             });
         }
+        for m in &self.project.bug.marks {
+            edit.record_bug(crate::edit::BugEvent {
+                at: 0,
+                mark: m.id.clone(),
+                op: crate::edit::BugOp::Set { def: m.clone() },
+            });
+        }
         self.recording = Some(Recording {
             started_at: now,
             edit,
@@ -979,6 +996,7 @@ impl Studio {
             CueAction::Resume => self.resume(now, origin),
             CueAction::Record { on: true } => self.start_recording(now),
             CueAction::Record { on: false } => self.stop_recording(now).map(|_| ()),
+            CueAction::Bug { mark, on } => self.bug_enable(now, mark.as_deref(), Some(*on)),
             CueAction::Media { clip, command } => self.media_command(now, clip, command),
             CueAction::Music { .. } | CueAction::Note { .. } => Ok(()),
         }
@@ -1112,6 +1130,12 @@ impl Surface for Studio {
             )
             .active(self.on_standby),
         );
+        let any_bug = p.bug.marks.iter().any(|m| m.enabled);
+        controls.push(
+            Control::new("bug_enable", if any_bug { "Hide bug" } else { "Show bug" })
+                .active(any_bug)
+                .disabled(p.bug.marks.is_empty()),
+        );
         let has_clips = p
             .sources
             .iter()
@@ -1163,6 +1187,26 @@ impl Surface for Studio {
         }
         for (scene, u) in &p.scene_layouts {
             items.push(json!({"kind": "scene_layout", "scene": scene, "layout": u.layout, "slots": u.slots}));
+        }
+        for m in &p.bug.marks {
+            let alpha = self.bug_alpha(m, self.last_now);
+            items.push(json!({
+                "kind": "bug", "id": m.id, "image": m.image,
+                "anchor": serde_json::to_value(m.anchor).unwrap_or(Value::Null),
+                "margin_pct": m.margin_pct, "size_pct": m.size_pct, "opacity": m.opacity,
+                "fade_in_ms": m.fade_in_us / 1000, "fade_out_ms": m.fade_out_us / 1000,
+                "only_while_live": m.only_while_live,
+                "outputs": serde_json::to_value(m.outputs).unwrap_or(Value::Null),
+                "enabled": m.enabled, "alpha": alpha,
+                "visible": alpha > 0.0 && (!m.only_while_live || self.live),
+            }));
+        }
+        if !p.bug.is_empty() {
+            items.push(json!({
+                "kind": "bug_settings",
+                "safe_area": serde_json::to_value(p.bug.safe_area).unwrap_or(Value::Null),
+                "live": self.live,
+            }));
         }
         for m in &p.media {
             let used = p.sources.iter().any(|s| matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == m.path));
@@ -1315,6 +1359,10 @@ impl Surface for Studio {
                 let (clip, cmd) = self.media_press(id, arg).map_err(PressError::Refused)?;
                 self.media_command(now, &clip, &cmd)
             }
+            "bug_set" | "bug_enable" | "bug_clear" => {
+                self.bug_press(now, id, arg).map_err(PressError::Refused)?;
+                return Ok(());
+            }
             "layout_save" | "layout_delete" | "layout_assign" | "layout_clear" | "cue_layout" => {
                 let arg =
                     arg.ok_or_else(|| PressError::Refused(format!("'{id}' needs its arguments")))?;
@@ -1400,6 +1448,290 @@ impl Surface for Studio {
                 Ok(())
             }
             _ => Err(PressError::Unknown(id.into())),
+        }
+    }
+}
+
+// ----- the bug -----
+
+impl Studio {
+    /// The host tells the engine the show is live (streaming); marks set `only_while_live` show
+    /// only then.
+    pub fn set_live(&mut self, live: bool) {
+        self.live = live;
+    }
+
+    pub fn live(&self) -> bool {
+        self.live
+    }
+
+    fn bug_alpha(&self, m: &crate::bug::Mark, now: Micros) -> f32 {
+        let (from, since) = self
+            .bug_rt
+            .get(&m.id)
+            .copied()
+            .unwrap_or((if m.enabled { m.opacity } else { 0.0 }, 0));
+        m.alpha(from, since, now)
+    }
+
+    /// The marks to draw on `output` at `now` (opacity above zero, the output wanted, live when
+    /// the mark needs it). Draw them over the program in order; place each with
+    /// `BugDraw::rect(canvas, image_size)`.
+    pub fn bug_layers(
+        &self,
+        now: Micros,
+        output: crate::bug::OutputKind,
+    ) -> Vec<crate::bug::BugDraw> {
+        self.project
+            .bug
+            .marks
+            .iter()
+            .filter(|m| m.outputs.has(output) && (!m.only_while_live || self.live))
+            .filter_map(|m| {
+                let alpha = self.bug_alpha(m, now);
+                (alpha > 0.0).then(|| crate::bug::BugDraw {
+                    mark: m.clone(),
+                    alpha,
+                    safe_area: self.project.bug.safe_area,
+                })
+            })
+            .collect()
+    }
+
+    fn note_bug(&mut self, now: Micros, mark: &str, op: crate::edit::BugOp) {
+        if let Some(rec) = &mut self.recording {
+            rec.edit.record_bug(crate::edit::BugEvent {
+                at: now.saturating_sub(rec.started_at),
+                mark: mark.into(),
+                op,
+            });
+        }
+    }
+
+    /// Add a mark or change one (up to two marks). A new mark starts down unless it says `enabled`.
+    pub fn bug_set(&mut self, now: Micros, mark: crate::bug::Mark) -> Result<(), StudioError> {
+        if let Some(p) = mark.problems().into_iter().next() {
+            return Err(StudioError::BadBug(p));
+        }
+        let existing = self.project.bug.marks.iter().position(|m| m.id == mark.id);
+        if existing.is_none() && self.project.bug.marks.len() >= crate::bug::MAX_MARKS {
+            return Err(StudioError::BadBug(format!(
+                "at most {} marks; clear one first",
+                crate::bug::MAX_MARKS
+            )));
+        }
+        let cur = existing.map(|i| self.bug_alpha(&self.project.bug.marks[i], now));
+        let was = existing.map(|i| self.project.bug.marks[i].enabled);
+        let id = mark.id.clone();
+        let enabled = mark.enabled;
+        match existing {
+            Some(i) => self.project.bug.marks[i] = mark.clone(),
+            None => self.project.bug.marks.push(mark.clone()),
+        }
+        if was != Some(enabled) {
+            self.bug_rt.insert(id.clone(), (cur.unwrap_or(0.0), now));
+        }
+        self.note_bug(now, &id, crate::edit::BugOp::Set { def: mark });
+        Ok(())
+    }
+
+    /// Put a mark (every mark when `mark` is `None`) up or down with its fade; `on: None`
+    /// toggles (down if any is up, else up).
+    pub fn bug_enable(
+        &mut self,
+        now: Micros,
+        mark: Option<&str>,
+        on: Option<bool>,
+    ) -> Result<(), StudioError> {
+        let ids: Vec<Id> = match mark {
+            Some(m) => {
+                if !self.project.bug.marks.iter().any(|x| x.id == m) {
+                    return Err(StudioError::UnknownMark(m.into()));
+                }
+                vec![m.into()]
+            }
+            None => self
+                .project
+                .bug
+                .marks
+                .iter()
+                .map(|m| m.id.clone())
+                .collect(),
+        };
+        if ids.is_empty() {
+            return Err(StudioError::BadBug("no bug mark is set".into()));
+        }
+        let on = on.unwrap_or_else(|| {
+            !self
+                .project
+                .bug
+                .marks
+                .iter()
+                .any(|m| ids.contains(&m.id) && m.enabled)
+        });
+        for id in ids {
+            let i = self
+                .project
+                .bug
+                .marks
+                .iter()
+                .position(|m| m.id == id)
+                .expect("checked");
+            if self.project.bug.marks[i].enabled == on {
+                continue;
+            }
+            let cur = self.bug_alpha(&self.project.bug.marks[i], now);
+            self.project.bug.marks[i].enabled = on;
+            self.bug_rt.insert(id.clone(), (cur, now));
+            self.note_bug(
+                now,
+                &id,
+                if on {
+                    crate::edit::BugOp::Enable
+                } else {
+                    crate::edit::BugOp::Disable
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Take a mark (every mark when `None`) away.
+    pub fn bug_clear(&mut self, now: Micros, mark: Option<&str>) -> Result<(), StudioError> {
+        let ids: Vec<Id> = match mark {
+            Some(m) => {
+                if !self.project.bug.marks.iter().any(|x| x.id == m) {
+                    return Err(StudioError::UnknownMark(m.into()));
+                }
+                vec![m.into()]
+            }
+            None => self
+                .project
+                .bug
+                .marks
+                .iter()
+                .map(|m| m.id.clone())
+                .collect(),
+        };
+        for id in ids {
+            self.project.bug.marks.retain(|m| m.id != id);
+            self.bug_rt.remove(&id);
+            self.note_bug(now, &id, crate::edit::BugOp::Clear);
+        }
+        // cues that named a cleared mark lose that action
+        let mut rundown = self.runner.rundown().clone();
+        let have: Vec<Id> = self
+            .project
+            .bug
+            .marks
+            .iter()
+            .map(|m| m.id.clone())
+            .collect();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(|a| match a {
+                CueAction::Bug { mark: Some(m), .. } => have.contains(m),
+                _ => true,
+            });
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+        Ok(())
+    }
+
+    fn bug_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let text = |k: &str| arg.and_then(|a| a.get(k)).and_then(Value::as_str);
+        let flag = |k: &str| arg.and_then(|a| a.get(k)).and_then(Value::as_bool);
+        let num = |k: &str| arg.and_then(|a| a.get(k)).and_then(Value::as_f64);
+        let mark = text("mark").or_else(|| arg.and_then(Value::as_str));
+        match id {
+            "bug_enable" => self
+                .bug_enable(
+                    now,
+                    mark,
+                    flag("on").or_else(|| arg.and_then(Value::as_bool)),
+                )
+                .map_err(|e| e.to_string()),
+            "bug_clear" => self.bug_clear(now, mark).map_err(|e| e.to_string()),
+            _ => {
+                // bug_set {mark?, image?, anchor?, margin_pct?, size_pct?, opacity?, fade_in_ms?,
+                //          fade_out_ms?, only_while_live?, outputs?, enabled?, safe_area?}
+                let arg = arg.ok_or("'bug_set' needs its arguments")?;
+                let mid = mark
+                    .map(String::from)
+                    .or_else(|| self.project.bug.marks.first().map(|m| m.id.clone()))
+                    .unwrap_or_else(|| "bug".into());
+                let old = self.project.bug.marks.iter().find(|m| m.id == mid).cloned();
+                let image = match text("image") {
+                    Some(i) => Some(
+                        self.project
+                            .media
+                            .iter()
+                            .find(|m| m.id == i)
+                            .map_or(i.to_string(), |m| m.path.clone()),
+                    ),
+                    None => None,
+                };
+                let mut m = match (&old, &image) {
+                    (Some(o), _) => o.clone(),
+                    (None, Some(i)) => crate::bug::Mark::new(&mid, i),
+                    (None, None) => return Err("a new mark needs an image".into()),
+                };
+                if let Some(i) = image {
+                    m.image = i;
+                }
+                if let Some(a) = text("anchor") {
+                    m.anchor = crate::bug::Anchor::parse(a).ok_or_else(|| {
+                        format!("'{a}' is not top_left, top_right, bottom_left, bottom_right, top_center or bottom_center")
+                    })?;
+                }
+                if let Some(v) = num("margin_pct") {
+                    m.margin_pct = v as f32;
+                }
+                if let Some(v) = num("size_pct") {
+                    m.size_pct = v as f32;
+                }
+                if let Some(v) = num("opacity") {
+                    m.opacity = v as f32;
+                }
+                if let Some(v) = num("fade_in_ms") {
+                    m.fade_in_us = (v.max(0.0) * 1000.0) as Micros;
+                }
+                if let Some(v) = num("fade_out_ms") {
+                    m.fade_out_us = (v.max(0.0) * 1000.0) as Micros;
+                }
+                if let Some(v) = flag("only_while_live") {
+                    m.only_while_live = v;
+                }
+                if let Some(v) = flag("enabled") {
+                    m.enabled = v;
+                }
+                if let Some(o) = arg.get("outputs").and_then(Value::as_object) {
+                    for (k, v) in o {
+                        let on = v.as_bool().ok_or("outputs are true or false")?;
+                        match k.as_str() {
+                            "stream" => m.outputs.stream = on,
+                            "recording" => m.outputs.recording = on,
+                            "virtual_camera" => m.outputs.virtual_camera = on,
+                            "ndi" => m.outputs.ndi = on,
+                            "srt" => m.outputs.srt = on,
+                            "preview" => m.outputs.preview = on,
+                            other => return Err(format!("no output called '{other}'")),
+                        }
+                    }
+                }
+                let safe = match text("safe_area") {
+                    Some(sa) => Some(
+                        serde_json::from_value::<crate::bug::SafeArea>(Value::String(sa.into()))
+                            .map_err(|_| format!("'{sa}' is not off, action or title"))?,
+                    ),
+                    None => None,
+                };
+                self.bug_set(now, m).map_err(|e| e.to_string())?;
+                if let Some(sa) = safe {
+                    self.project.bug.safe_area = sa;
+                }
+                Ok(())
+            }
         }
     }
 }

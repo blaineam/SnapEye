@@ -143,6 +143,9 @@ media_seek
 media_set_volume
 media_toggle
 media_toggle:<id>
+bug_set
+bug_enable
+bug_clear
 media_scene
 media_set
 cue_media
@@ -179,6 +182,47 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## The bug
+
+A bug is a corner brand mark drawn over the program: not a scene, so it stays when scenes change.
+It belongs to the project (saved with it, so a project opens as it was left). Up to two marks (a
+logo and a "LIVE" tag), each with its own settings. The compositor draws what
+`Studio::bug_layers(now, output)` returns for each output (`Stream`, `Recording`, `VirtualCamera`,
+`Ndi`, `Srt`, `Preview`) over that output's program, in order, and places each with
+`BugDraw::rect(canvas_px, image_px)` (canvas units 0 to 1, the picture keeps its shape) at the
+alpha given.
+
+- **Mark.** `{id, image, anchor, margin_pct, size_pct, opacity, fade_in_us, fade_out_us,
+  only_while_live, outputs, enabled}`. `image` is a path to a PNG, SVG or WebP with transparency
+  (a media pool id is resolved to its file). `anchor` is `top_left`, `top_right`, `bottom_left`,
+  `bottom_right`, `top_center` or `bottom_center`. `margin_pct` (0 to 20) and `size_pct` (1 to 50,
+  the picture's width) are percentages of the canvas width. `opacity` 0 to 1; fades up to 5 s.
+  `outputs` has a true or false for each of `stream`, `recording`, `virtual_camera`, `ndi`, `srt`,
+  `preview` (all true by default), so the mark can be on the stream and off the recording, or the
+  other way round, or on the preview only. `only_while_live` waits for `Studio::set_live(true)`
+  (the host's streaming state). Project-level `safe_area` is `off`, `action` (3.5% in from every
+  edge) or `title` (5%), added to the margin.
+- **Presses.** `bug_set {mark?, image?, anchor?, margin_pct?, size_pct?, opacity?, fade_in_ms?,
+  fade_out_ms?, only_while_live?, outputs?: {stream?, ...}, enabled?, safe_area?}` adds a mark
+  (id `bug` when `mark` is left out and none exists; a new one needs `image` and starts down) or
+  changes the named one (only what is given); a third mark, a bad picture type or a setting out of
+  range is refused and changes nothing. `bug_enable {mark?, on?}` puts a mark (every mark when
+  left out) up or down with its fade; without `on` it toggles (down if any is up). A fade that is
+  interrupted turns round from where it was. `bug_clear {mark?}` takes a mark (or all) away,
+  with the cue actions that named it. The key is Ctrl+B (`bug_enable`).
+- **Cue.** `{"type":"bug","mark":id?,"on":true|false}`; a cue naming an unknown mark is a project
+  problem.
+- **State.** One item per mark: `{"kind":"bug", id, image, anchor, margin_pct, size_pct, opacity,
+  fade_in_ms, fade_out_ms, only_while_live, outputs, enabled, alpha, visible}`, and
+  `{"kind":"bug_settings", safe_area, live}` once there is anything to show. The control
+  `bug_enable` is offered (disabled until a mark exists).
+- **Recording.** The bug is a program overlay, so the recording has it only if the mark's
+  `recording` output is on. The edit list keeps every change as `bug_events` (`set` with the whole
+  mark, `enable`, `disable`, `clear`; each recording opens with a `set` per mark) so a re-render
+  draws the marks as they were on the recording output; `EditList::bug_at(t)` gives the marks at a
+  time. Ripple delete carries the state where the range ends. The EDL gets `* BUG <mark> UP|DOWN`
+  comments and FCPXML markers; the picture itself is not an editor's clip.
 
 ## Media clips
 

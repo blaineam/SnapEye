@@ -50,6 +50,12 @@ pub enum CueAction {
         clip: Id,
         command: crate::media::MediaCommand,
     },
+    /// Put a bug mark up or down (every mark when `mark` is absent), with its fade.
+    Bug {
+        #[serde(default)]
+        mark: Option<Id>,
+        on: bool,
+    },
     /// A note for the operator; does nothing on air.
     Note {
         text: String,

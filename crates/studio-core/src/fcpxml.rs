@@ -135,6 +135,12 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
                 .filter(|e| e.at >= s.start && e.at < s.end)
                 .map(|e| (e.at, esc(&e.describe()))),
         );
+        notes.extend(
+            list.bug_events
+                .iter()
+                .filter(|e| e.at >= s.start && e.at < s.end)
+                .map(|e| (e.at, esc(&e.describe()))),
+        );
         notes.sort_by_key(|n| n.0);
         let markers: String = notes
             .iter()

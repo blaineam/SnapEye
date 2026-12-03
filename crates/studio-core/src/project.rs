@@ -35,6 +35,9 @@ pub struct Project {
     pub titles: Vec<TitleTemplate>,
     #[serde(default)]
     pub rundown: Rundown,
+    /// The bug: corner marks over the program (additive).
+    #[serde(default, skip_serializing_if = "crate::bug::BugConfig::is_empty")]
+    pub bug: crate::bug::BugConfig,
     /// The media pool: files clips can play (additive).
     #[serde(default)]
     pub media: Vec<crate::media::MediaItem>,
@@ -80,6 +83,7 @@ impl Project {
             titles: builtin_templates(),
             rundown: Rundown::default(),
             media: vec![],
+            bug: Default::default(),
             layouts: vec![],
             scene_layouts: BTreeMap::new(),
             default_transition: default_transition(),
@@ -160,6 +164,11 @@ impl Project {
                                 c.id
                             ));
                         }
+                    }
+                    crate::rundown::CueAction::Bug { mark: Some(m), .. }
+                        if !self.bug.marks.iter().any(|x| &x.id == m) =>
+                    {
+                        out.push(format!("cue '{}' controls unknown bug mark '{m}'", c.id))
                     }
                     crate::rundown::CueAction::Media { clip, .. }
                         if !self.sources.iter().any(|s| {

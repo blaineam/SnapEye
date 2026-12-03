@@ -5,6 +5,7 @@
 //! are separate work that uses this crate.
 
 pub mod audio_track;
+pub mod bug;
 pub mod edit;
 pub mod editor;
 pub mod edl;

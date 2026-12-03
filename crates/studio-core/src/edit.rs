@@ -65,6 +65,41 @@ pub struct TitleEvent {
     pub shown: bool,
 }
 
+/// What happened to a bug mark (see `crate::bug`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum BugOp {
+    /// The mark was added or its settings changed (it says whether it is up).
+    Set {
+        def: crate::bug::Mark,
+    },
+    Enable,
+    Disable,
+    Clear,
+}
+
+/// The bug changed, on the program clock. A re-render draws the marks as they were, on the
+/// outputs each mark says (a mark not on the recording output is not drawn into a re-render).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BugEvent {
+    pub at: Micros,
+    pub mark: Id,
+    #[serde(flatten)]
+    pub op: BugOp,
+}
+
+impl BugEvent {
+    pub fn describe(&self) -> String {
+        let what = match &self.op {
+            BugOp::Set { def } => format!("SET {}", if def.enabled { "UP" } else { "DOWN" }),
+            BugOp::Enable => "UP".to_string(),
+            BugOp::Disable => "DOWN".to_string(),
+            BugOp::Clear => "CLEARED".to_string(),
+        };
+        format!("BUG {} {what}", self.mark)
+    }
+}
+
 /// What happened to a media clip (a video file with its sound) on the program.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -140,6 +175,9 @@ pub struct EditList {
     /// Media clips started, paused, seeked, changed and ended (older files have none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media_events: Vec<MediaEvent>,
+    /// The bug marks set, shown, hidden and cleared (older files have none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bug_events: Vec<BugEvent>,
     /// Stretches of the recording taken out of the program by ripple deletes, on the recording
     /// clock, sorted, apart and not touching. Every time in the other lists is program time
     /// (after these were taken out). Empty for a list nothing was deleted from.
@@ -178,6 +216,7 @@ impl EditList {
             speaking_events: Vec::new(),
             title_events: Vec::new(),
             media_events: Vec::new(),
+            bug_events: Vec::new(),
             removed: Vec::new(),
         }
     }
@@ -359,6 +398,39 @@ impl EditList {
         }
         media.sort_by_key(|e| e.at);
         self.media_events = media;
+        // bug marks: how they stood where the range ends carries on from `from`
+        if !self.bug_events.is_empty() {
+            let state = self.bug_at(to);
+            let mut ids: Vec<Id> = Vec::new();
+            for e in &self.bug_events {
+                if !ids.contains(&e.mark) {
+                    ids.push(e.mark.clone());
+                }
+            }
+            let mut bugs: Vec<BugEvent> = Vec::new();
+            for e in std::mem::take(&mut self.bug_events) {
+                if e.at <= from {
+                    bugs.push(e);
+                } else if e.at > to {
+                    bugs.push(BugEvent { at: e.at - d, ..e });
+                }
+            }
+            if to < end {
+                for id in &ids {
+                    let op = match state.iter().find(|m| &m.id == id) {
+                        Some(m) => BugOp::Set { def: m.clone() },
+                        None => BugOp::Clear,
+                    };
+                    bugs.push(BugEvent {
+                        at: from,
+                        mark: id.clone(),
+                        op,
+                    });
+                }
+            }
+            bugs.sort_by_key(|e| e.at);
+            self.bug_events = bugs;
+        }
         // the recording clock
         self.removed.push(SourceRange {
             from_us: sf,
@@ -373,6 +445,30 @@ impl EditList {
             }
         }
         self.removed = merged;
+    }
+
+    pub fn record_bug(&mut self, ev: BugEvent) {
+        self.bug_events.push(ev);
+    }
+
+    /// The marks as they were at `t`: each with its settings and whether it was up.
+    pub fn bug_at(&self, t: Micros) -> Vec<crate::bug::Mark> {
+        let mut marks: Vec<crate::bug::Mark> = Vec::new();
+        for e in self.bug_events.iter().filter(|e| e.at <= t) {
+            match &e.op {
+                BugOp::Set { def } => {
+                    marks.retain(|m| m.id != e.mark);
+                    marks.push(def.clone());
+                }
+                BugOp::Enable | BugOp::Disable => {
+                    if let Some(m) = marks.iter_mut().find(|m| m.id == e.mark) {
+                        m.enabled = e.op == BugOp::Enable;
+                    }
+                }
+                BugOp::Clear => marks.retain(|m| m.id != e.mark),
+            }
+        }
+        marks
     }
 
     pub fn record_media(&mut self, ev: MediaEvent) {
