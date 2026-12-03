@@ -37,14 +37,14 @@ wlr_bin=$(first_existing /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-deskto
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_SESSION_TYPE HOME XDG_CONFIG_HOME \
   || echo "::warning::dbus-update-activation-environment failed"
 # sway must be serving its output before the wlr backend looks for it.
-for _ in $(seq 1 25); do swaymsg -t get_outputs 2> /dev/null | grep -q HEADLESS-1 && break; sleep 0.2; done
+for _ in $(seq 1 25); do swaymsg -t get_outputs 2> /dev/null | grep HEADLESS-1 > /dev/null && break; sleep 0.2; done
 swaymsg -t get_outputs | grep -E "name|current_mode" | head -4 || { cat "$out/sway.log"; exit 1; }
 # The wlr backend runs in the foreground of this script's background, logging to a file; wait until it
 # owns its bus name, and only then start the frontend (which would otherwise activate its own copy).
 "$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
 wlr_pid=$!
 for _ in $(seq 1 50); do
-  busctl --user list 2> /dev/null | grep -q "org.freedesktop.impl.portal.desktop.wlr" && break
+  busctl --user list 2> /dev/null | grep "org.freedesktop.impl.portal.desktop.wlr" > /dev/null && break
   kill -0 "$wlr_pid" 2> /dev/null || { echo "xdg-desktop-portal-wlr exited"; cat "$out/portal-wlr.log"; exit 1; }
   sleep 0.2
 done
