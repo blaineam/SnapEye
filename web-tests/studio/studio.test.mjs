@@ -1319,6 +1319,19 @@ if (want("record-start")) {
   await page.context().close();
 }
 
+// ---- the window says so when the engine never answers (instead of staying blank)
+if (want("engine-error")) {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  const page = await ctx.newPage();
+  page.on("console", () => {});
+  await page.route("**/api/studio", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, error: "Studio's engine could not start: no graphics adapter" }) }));
+  await page.goto(`${base}?engine=http`);
+  await tid(page, "engine-error").waitFor({ timeout: 15000 });
+  const text = await tid(page, "engine-error").textContent();
+  check(text.includes("isn't answering") && text.includes("no graphics adapter") && text.includes("Try again"), "an engine that can't start shows why, with a Try again button", text);
+  await ctx.close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

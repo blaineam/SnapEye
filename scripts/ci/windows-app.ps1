@@ -384,6 +384,7 @@ if ($up) {
             try { $bmp = [System.Drawing.Bitmap]::new("$OutDir/app-studio.png"); for ($x = 0; $x -lt $bmp.Width; $x += 17) { for ($y = 0; $y -lt $bmp.Height; $y += 17) { $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }; $bmp.Dispose() } catch { }
         }
         Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" "the Studio window is blank ($($seen.Count) colours after 30 s)"
+        if ($seen.Count -le 25) { Write-Host '--- app.log (the Studio window looks blank)'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host }
         $sp = Req GET '/studio/' $token
         Check ($sp.StatusCode -eq 200 -and $sp.Content -like '*SnapEye Studio*') 'the same Studio page is served to a paired phone' "the Studio page gave $($sp.StatusCode)"
         Check ((Req GET '/studio/studio.js' $token).StatusCode -eq 200) 'with its scripts' 'a Studio script was not served'

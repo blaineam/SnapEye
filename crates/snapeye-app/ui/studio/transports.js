@@ -34,10 +34,11 @@ function remoteLike(call) {
     if (snap && snap.program !== next.program) next.log = [...(snap.log || []), { at: ctx.now, scene: next.program, origin: "engine" }].slice(-50);
     snap = next; subs.forEach((f) => f()); return snap;
   };
-  const poll = () => call({ op: "state" }).then(take, () => { if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
+  let lastError = "";
+  const poll = () => call({ op: "state" }).then((sv) => { lastError = ""; return take(sv); }, (e) => { lastError = (e && e.message) || String(e); if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
   const send = async (id, arg) => { const req = toRequest(id, arg, snap); return req ? take(await call(req)) : snap; };
   return {
-    state: () => snap, colors: SRC_COLORS,
+    state: () => snap, colors: SRC_COLORS, lastError: () => lastError,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     press: (id, arg) => send(id, arg),

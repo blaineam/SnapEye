@@ -171,3 +171,10 @@ engine.start?.();
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
 if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }
+// If the engine never answers, say so in the window instead of leaving it blank.
+setTimeout(() => {
+  if (engine.state()) return;
+  const why = engine.lastError?.() || "it gave no answer";
+  $("#main").innerHTML = `<div class="card" role="alert" data-testid="engine-error" style="max-width:640px;margin:48px auto"><h2>Studio's engine isn't answering</h2><p>${esc(why)}</p><p class="muted small">Close this window and open Studio again. If it keeps happening, the app's log (SnapEye's log file) says why.</p><button class="btn primary" data-reload>Try again</button></div>`;
+  $("#main").querySelector("[data-reload]").addEventListener("click", () => location.reload());
+}, 8000);

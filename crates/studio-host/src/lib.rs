@@ -1979,8 +1979,30 @@ fn start(config: &HostConfig) -> Running {
 
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
-    let mut guard = state.running.lock().unwrap();
-    let running = guard.get_or_insert_with(|| start(&state.config));
+    let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.is_none() {
+        // Starting the engine opens the graphics adapter and the audio engine: say so in the log,
+        // and turn a failure into an answer the window can show instead of a silent blank.
+        let log = state.config.log.clone();
+        log("studio: starting the engine");
+        let t = Instant::now();
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start(&state.config))) {
+            Ok(r) => {
+                log(&format!("studio: engine started in {:?}", t.elapsed()));
+                *guard = Some(r);
+            }
+            Err(p) => {
+                let why = p
+                    .downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| p.downcast_ref::<String>().cloned())
+                    .unwrap_or_else(|| "an unknown error".into());
+                log(&format!("studio: the engine failed to start: {why}"));
+                return serde_json::json!({"ok": false, "error": format!("Studio's engine could not start: {why}")});
+            }
+        }
+    }
+    let running = guard.as_mut().expect("the engine is running");
     let now = running.start.elapsed().as_micros() as u64;
     dispatch(&mut running.surface, now, request)
 }
