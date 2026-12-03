@@ -85,7 +85,8 @@ let info, frameUs = 33333, inUs = 0, outUs = 0, plan = null, busy = false, saved
 const fmt = (us, ms = true) => { const s = Math.max(0, us) / 1e6, m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(ms ? 3 : 0).padStart(ms ? 6 : 2, "0")}`; };
 const frameTime = (n) => Math.round((n * 1e6 * info.fps_den) / info.fps_num);
 const snapFrame = (us) => frameTime(Math.round((us * info.fps_num) / (1e6 * info.fps_den)));
-const frameNo = (us) => Math.round((us * info.fps_num) / (1e6 * info.fps_den));
+const frameNo = (us) => Math.floor((us * info.fps_num) / (1e6 * info.fps_den) + 1e-6);   // the frame being shown (the playhead sits mid-frame)
+const nowFrameUs = () => frameTime(frameNo(nowUs()));
 const clampUs = (us) => Math.max(0, Math.min(info.duration_us, us));
 const nowUs = () => Math.round(v.currentTime * 1e6);
 const px = (us) => (us / info.duration_us) * 100 + "%";
@@ -130,7 +131,7 @@ function toggle() { if (v.paused) { if (nowUs() < inUs || nowUs() >= outUs - fra
 
 function setIn(us) { inUs = Math.min(snapFrame(clampUs(us)), outUs - frameUs); saved = null; layout(); }
 function setOut(us) { outUs = Math.max(snapFrame(clampUs(us)), inUs + frameUs); saved = null; layout(); }
-$("setIn").onclick = () => setIn(nowUs()); $("setOut").onclick = () => setOut(nowUs());
+$("setIn").onclick = () => setIn(nowFrameUs()); $("setOut").onclick = () => setOut(nowFrameUs());
 $("toStart").onclick = () => { v.pause(); seek(inUs); }; $("toEnd").onclick = () => { v.pause(); seek(outUs - frameUs); };
 $("back").onclick = () => step(-1); $("fwd").onclick = () => step(1); $("play").onclick = toggle;
 $("snap").onclick = snapToKey;
@@ -175,7 +176,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -Math.round(info.fps_num / info.fps_den) : -1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? Math.round(info.fps_num / info.fps_den) : 1); }
-  else if (!mod && key === "i") setIn(nowUs()); else if (!mod && key === "o") setOut(nowUs()); else if (!mod && key === "k" && !$("snap").hidden) snapToKey();
+  else if (!mod && key === "i") setIn(nowFrameUs()); else if (!mod && key === "o") setOut(nowFrameUs()); else if (!mod && key === "k" && !$("snap").hidden) snapToKey();
 });
 
 (async () => {

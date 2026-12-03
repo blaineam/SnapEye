@@ -16,7 +16,7 @@ use windows::{
     core::{GUID, PCWSTR},
     Win32::{
         Media::MediaFoundation::{
-            IMFMediaType, IMFSourceReader, MFCreateAttributes, MFCreateMediaType,
+            IMFMediaType, IMFSample, IMFSourceReader, MFCreateAttributes, MFCreateMediaType,
             MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Audio,
             MFMediaType_Video, MFSampleExtension_CleanPoint, MFShutdown, MFStartup,
             MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFSTARTUP_FULL,
@@ -280,6 +280,22 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
 
         let mut open_streams = out_index.len();
         let mut done = vec![false; out_index.len()];
+        let is_video: Vec<bool> = out_index
+            .iter()
+            .map(|(r, _)| all.iter().any(|s| s.index == *r && s.video))
+            .collect();
+        // The new file starts at the first picture actually kept, which can be a little after the
+        // requested start when the recorder's frames don't sit on an exact grid. Sound that
+        // arrives before the first picture is held back until that time is known.
+        let mut base: Option<i64> = None;
+        let mut pending: Vec<(usize, i64, IMFSample)> = Vec::new();
+        let write = |k: usize, ts: i64, base: i64, sample: &IMFSample| -> Result<()> {
+            if ts < base {
+                return Ok(());
+            }
+            sample.SetSampleTime(ts - base).map_err(be)?;
+            writer.WriteSample(out_index[k].1, sample).map_err(be)
+        };
         while open_streams > 0 {
             let (mut actual, mut flags, mut ts) = (0u32, 0u32, 0i64);
             let mut sample = None;
@@ -314,8 +330,19 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
             if ts < start {
                 continue;
             }
-            sample.SetSampleTime(ts - start).map_err(be)?;
-            writer.WriteSample(out_index[k].1, &sample).map_err(be)?;
+            if is_video[k] && base.is_none() {
+                base = Some(ts);
+                for (k2, ts2, s2) in pending.drain(..) {
+                    write(k2, ts2, ts, &s2)?;
+                }
+            }
+            match base {
+                Some(b) => write(k, ts, b, &sample)?,
+                None => pending.push((k, ts, sample)),
+            }
+        }
+        for (k, ts, sample) in pending.drain(..) {
+            write(k, ts, base.unwrap_or(start), &sample)?;
         }
         writer.Finalize().map_err(be)?;
     }

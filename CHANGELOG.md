@@ -17,6 +17,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   bundled) and connects as a background application, so it never starts SteamVR or takes the
   headset over; without it, or with SteamVR off or no headset, it says so in plain words. Tested in
   CI against a fake `openvr_api.dll` that serves a known, different, moving picture per eye.
+- Windows: mark up a screenshot. The preview after a capture has a Mark up button (also in the
+  tray menu, or `SnapEye.exe --markup FILE`): arrows, boxes, ellipses, text, highlight, pixelate
+  and blur to hide things, crop, undo and redo; Save writes a copy next to the original (the
+  original is never changed), Copy puts it on the clipboard. The pictures are drawn by one
+  deterministic rasteriser in `snapeye-core`, tested pixel by pixel.
+- Windows: trim a recording. The preview after a recording has a Trim button (also in the tray
+  menu, or `SnapEye.exe --trim FILE`, or `snapeye-cli trim`): frame-accurate preview, start and end
+  on a timeline marked with keyframes, a saved copy that is instant and lossless when the cut
+  starts on a keyframe and a quick re-encode otherwise. Sound stays in step. CI records a clip
+  with sound, cuts it both ways and decodes the results.
 - Browser client (`docs/app`): screenshots with drag-to-crop; recording with microphone, system
   sound where the browser offers it, a webcam overlay and a separate camera file. Each feature
   appears only where the browser supports it. Tested in a real Chromium in CI.

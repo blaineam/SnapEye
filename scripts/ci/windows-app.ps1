@@ -21,6 +21,24 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
 }
 '@
+# Reads a saved picture: the red box markup draws, and how many neighbouring pixels are identical
+# (a checkerboard has none until something pixelates it).
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Drawing;
+public static class Px {
+    public static string Analyze(string path) {
+        using (var b = new Bitmap(path)) {
+            int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, red = 0, same = 0;
+            for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) {
+                var c = b.GetPixel(x, y);
+                if (c.R > 200 && c.G < 90 && c.B < 120) { red++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+                if (x > 0) { var d = b.GetPixel(x - 1, y); if (d.R == c.R && d.G == c.G && d.B == c.B) same++; }
+            }
+            return b.Width + " " + b.Height + " " + red + " " + minX + " " + minY + " " + maxX + " " + maxY + " " + same;
+        }
+    }
+}
+'@
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text; using System.Collections.Generic;
 public static class WinList {
@@ -31,6 +49,7 @@ public static class WinList {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+    public static string Center(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return ((r.L + r.R) / 2) + " " + ((r.T + r.B) / 2); }
     public static string EdgeOfBar(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return (r.L + 25) + " " + (r.B - 44); }
     public static long Find(string title) {
         long found = 0;
@@ -143,6 +162,97 @@ if ($vid) {
     Copy-Item $vid.FullName "$OutDir/app-recording.mp4"
 }
 $t3 = Find 'SnapEye'; if ($t3 -ne [IntPtr]::Zero) { Snap $t3 'app-recording-toast'; Close-Window $t3 }
+
+# ---- markup: open a picture, draw a box and hide a patch, save; the saved file has both
+$mkSrc = Join-Path (Resolve-Path $OutDir) 'markup-source.png'
+$bmp = [System.Drawing.Bitmap]::new(400, 300)
+for ($y = 0; $y -lt 300; $y++) { for ($x = 0; $x -lt 400; $x++) { $v = if (($x + $y) % 2 -eq 0) { 0 } else { 255 }; $bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($v, $v, $v)) } }
+$bmp.Save($mkSrc, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+Get-ChildItem $OutDir -Filter 'markup-source markup*' -ErrorAction SilentlyContinue | Remove-Item -Force
+function Open-Markup {
+    Start-Process $app -ArgumentList '--markup', "`"$mkSrc`"" | Out-Null
+    $w = Wait-Window 'SnapEye Markup' 30
+    if ($w -ne [IntPtr]::Zero) { Start-Sleep -Seconds 3; $c = [WinList]::Center([int64]$w) -split ' '; & $synth click $c[0] $c[1]; Start-Sleep -Milliseconds 500 }
+    return $w
+}
+$mk = Open-Markup
+Check ($mk -ne [IntPtr]::Zero) 'a second launch with --markup opens the markup window' 'the markup window did not open'
+if ($mk -ne [IntPtr]::Zero) {
+    Snap $mk 'app-markup'
+    $c = [WinList]::Center([int64]$mk) -split ' '; $cx = [int]$c[0]; $cy = [int]$c[1]
+    & $synth key r; Start-Sleep -Milliseconds 300
+    & $synth drag ($cx - 100) ($cy - 90) ($cx + 60) ($cy - 10); Start-Sleep -Milliseconds 500
+    & $synth key p; Start-Sleep -Milliseconds 300
+    & $synth drag ($cx - 100) ($cy + 10) ($cx + 60) ($cy + 80); Start-Sleep -Milliseconds 700
+    Snap $mk 'app-markup-drawn'
+    & $synth key ctrl+s
+    $out = $null
+    for ($i = 0; $i -lt 60 -and -not $out; $i++) { Start-Sleep -Milliseconds 250; $out = Get-ChildItem $OutDir -Filter 'markup-source markup*.png' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    Check ($null -ne $out) 'Ctrl+S saves a copy next to the original' 'no marked-up copy was saved'
+    if ($out) {
+        $a = ([Px]::Analyze($out.FullName) -split ' ') | ForEach-Object { [int]$_ }
+        Write-Host "    saved $($out.Name): size $($a[0])x$($a[1]), red $($a[2]) px, box $($a[3]),$($a[4])-$($a[5]),$($a[6]), equal neighbours $($a[7])"
+        Check ($a[0] -eq 400 -and $a[1] -eq 300) 'the copy is the same size as the picture' "the copy is $($a[0])x$($a[1])"
+        $bw = $a[5] - $a[3] + 1; $bh = $a[6] - $a[4] + 1
+        Check ($a[2] -gt 400 -and [math]::Abs($bw - 160) -le 8 -and [math]::Abs($bh - 80) -le 8) "the dragged box is burnt in (${bw}x${bh}, about 160x80)" "no red box of about 160x80 in the copy (red $($a[2]) px, box ${bw}x${bh})"
+        Check ($a[7] -gt 4000) "the pixelated patch is flat ($($a[7]) identical neighbours, the original has none)" "nothing was hidden: $($a[7]) identical neighbours"
+        $orig = [Px]::Analyze($mkSrc) -split ' '
+        Check ([int]$orig[7] -eq 0 -and [int]$orig[2] -eq 0) 'and the original was not touched' 'the original picture changed'
+    }
+    Check (Wait-NoWindow 'SnapEye Markup' 15) 'saving closes the markup window' 'the markup window stayed open'
+    $t4 = Find 'SnapEye'; if ($t4 -ne [IntPtr]::Zero) { Close-Window $t4 }
+}
+# Undo takes a mark back out, and Esc closes an untouched picture at once.
+$mk = Open-Markup
+if ($mk -ne [IntPtr]::Zero) {
+    $c = [WinList]::Center([int64]$mk) -split ' '; $cx = [int]$c[0]; $cy = [int]$c[1]
+    & $synth key r; Start-Sleep -Milliseconds 300
+    & $synth drag ($cx - 100) ($cy - 90) ($cx + 60) ($cy - 10); Start-Sleep -Milliseconds 500
+    & $synth key ctrl+z; Start-Sleep -Milliseconds 500
+    & $synth key ctrl+s
+    $out2 = $null
+    for ($i = 0; $i -lt 60 -and -not $out2; $i++) { Start-Sleep -Milliseconds 250; $out2 = Get-ChildItem $OutDir -Filter 'markup-source markup 2.png' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    Check ($null -ne $out2) 'a second save gets its own name (markup 2)' 'the second copy was not saved as "markup 2"'
+    if ($out2) { $a = ([Px]::Analyze($out2.FullName) -split ' ') | ForEach-Object { [int]$_ }; Check ($a[2] -eq 0) 'Ctrl+Z took the box back out before saving' "the undone box is still in the copy ($($a[2]) px)" }
+    $t5 = Find 'SnapEye'; if ($t5 -ne [IntPtr]::Zero) { Close-Window $t5 }
+}
+$mk = Open-Markup
+if ($mk -ne [IntPtr]::Zero) {
+    & $synth key esc
+    Check (Wait-NoWindow 'SnapEye Markup' 10) 'Esc closes a picture nothing was drawn on' 'Esc did not close the untouched markup window'
+}
+
+# ---- trim: open the recording, keep 1 s to 3 s with the keyboard, save; the copy is 2 s long
+if ($vid) {
+    $tvSrc = Join-Path (Resolve-Path $OutDir) 'app-recording.mp4'
+    Get-ChildItem $OutDir -Filter 'app-recording trimmed*' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Start-Process $app -ArgumentList '--trim', "`"$tvSrc`"" | Out-Null
+    $tw = Wait-Window 'SnapEye Trim' 30
+    Check ($tw -ne [IntPtr]::Zero) 'a second launch with --trim opens the trim window' 'the trim window did not open'
+    if ($tw -ne [IntPtr]::Zero) {
+        Start-Sleep -Seconds 5
+        $c = [WinList]::Center([int64]$tw) -split ' '; & $synth click $c[0] ([int]$c[1] + 330); Start-Sleep -Milliseconds 500
+        Snap $tw 'app-trim'
+        & $synth key shift+right; Start-Sleep -Milliseconds 700
+        & $synth key i; Start-Sleep -Milliseconds 300
+        & $synth key shift+right; Start-Sleep -Milliseconds 700
+        & $synth key shift+right; Start-Sleep -Milliseconds 700
+        & $synth key o; Start-Sleep -Milliseconds 800
+        Snap $tw 'app-trim-set'
+        & $synth key ctrl+s
+        $tout = $null
+        for ($i = 0; $i -lt 120 -and -not $tout; $i++) { Start-Sleep -Milliseconds 250; $tout = Get-ChildItem $OutDir -Filter 'app-recording trimmed*.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+        Check ($null -ne $tout) 'Ctrl+S in the trim window saves a trimmed copy next to the recording' 'no trimmed copy was saved'
+        if ($tout) {
+            Start-Sleep -Seconds 2
+            $pr = (& $probe $tout.FullName '--length' '2' 2>&1 | Out-String).Trim()
+            $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
+            Check ($LASTEXITCODE -eq 0) 'the trimmed copy is 2 s long, starts at zero and decodes' 'the trimmed copy failed its checks'
+        }
+        Snap $tw 'app-trim-saved'
+        Close-Window $tw
+    }
+}
 
 # ---- starting it again does not start a second copy; it brings up the settings instead
 $count = (Running).Count
