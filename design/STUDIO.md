@@ -111,6 +111,23 @@ New crates beside the existing ones, so the capture app and Studio share what th
   created on demand. One binary, one process; the `studio-*` crates are linked in but idle until
   the mode is opened.
 
+## Network and device I/O (`studio-io`)
+
+- **NDI.** The runtime is loaded when needed (`LoadLibrary`/`dlopen` of `Processing.NDI.Lib.x64.dll`,
+  `libndi.dylib` or `libndi.so.6`, found through `NDI_RUNTIME_DIR_V6` or the system path) and is
+  never linked, bundled or redistributed by SnapEye. We use NDI's public `Processing.NDI.*.h`
+  headers (MIT licensed) only as the description of its function table. Where it is missing,
+  Studio says so and links to NDI's download; the user installs it and accepts NDI's own terms. SnapEye must show
+  the "NDI is a registered trademark of Vizrt Group" notice if NDI is mentioned in the app.
+  This is our reading of NDI's published terms, not legal advice; ask NDI before shipping (open question above).
+  CI uses a fake runtime built from the same function table, so no NDI binary is needed.
+- **Streaming out.** RTMP(S) first, then SRT and WHIP. The program is written to a local backup
+  first, then streamed; the stream drops frames rather than stalling the show, reconnects with
+  backoff, and resumes on a keyframe. Keys are kept in the OS credential store and are redacted from messages.
+- **Phone sources and remote control.** A mailbox on the remote server lets a phone's answer return
+  by itself; `POST /api/studio` carries cues, the switcher, faders and standby; MIDI and Stream Deck
+  map to the same presses and options. All of them go through one `SurfaceController`.
+
 ## The browser is a second client
 
 Studio is a native app first. The browser follows, and can run as much of Studio as it allows in a tab: scenes, switching, titles,
