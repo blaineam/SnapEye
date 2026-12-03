@@ -297,6 +297,7 @@ edit:trim_in
 edit:trim_out
 edit:delete_cut
 edit:add_cut
+edit:set_shot
 edit:set_transition
 edit:add_title
 edit:move_title
@@ -310,13 +311,14 @@ edit:delete_title
 | `edit:trim_out` | `{"segment": n, "at": us}` moves the next cut; for the last shot, the end of the program (back from the recorded end, never past it) |
 | `edit:delete_cut` | `{"index": n}` the shot before runs on; deleting cut 0 starts the next shot at the program start; the last cut cannot go |
 | `edit:add_cut` | `{"at": us, "scene": id, "transition": {...}?}` cut to a scene inside an existing shot |
+| `edit:set_shot` | `{"index": n, "scene": id}` shows another scene in shot n (same scene as a neighbour merges the shots) |
 | `edit:set_transition` | `{"index": n, "transition": {...}}` |
 | `edit:add_title` | `{"template": id, "values": {...}, "start": us, "end": us}` a span of one title; the same title may not overlap itself |
 | `edit:move_title` | `{"index": n, "start": us, "end": us?}` keeps the length when `end` is left out |
 | `edit:delete_title` | `{"index": n}` |
 | `edit:undo`, `edit:redo` | none |
 
-The exports (`to_cmx3600`, `to_fcpxml`) and the re-render read the same list, so they follow every
+Export is a call, not a press (a press returns no data): `EditSession::to_edl(&EdlOptions)` and `to_fcpxml(&FcpxmlOptions)`. The exports (`to_cmx3600`, `to_fcpxml`) and the re-render read the same list, so they follow every
 edit. Layout and speaking events are time-based and are left as recorded.
 
 ## Exports

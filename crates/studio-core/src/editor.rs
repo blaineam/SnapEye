@@ -274,6 +274,41 @@ impl EditSession {
         })
     }
 
+    /// Change which scene shot `index` shows (its time and transition stay). A shot changed to
+    /// its neighbour's scene merges into it.
+    pub fn set_shot(&mut self, index: usize, scene: &str) -> Result<(), EditorError> {
+        self.edit(|s| {
+            let source = s
+                .sources
+                .get(scene)
+                .ok_or_else(|| EditorError::UnknownScene(scene.into()))?
+                .clone();
+            let e = s
+                .list
+                .events
+                .get_mut(index)
+                .ok_or(EditorError::NoCut(index))?;
+            if e.scene == scene {
+                return Err(EditorError::SameScene(scene.into()));
+            }
+            e.scene = scene.into();
+            e.source = source;
+            e.origin = Origin::Manual;
+            s.merge_same_scene();
+            Ok(())
+        })
+    }
+
+    /// The edited list as a CMX3600 EDL.
+    pub fn to_edl(&self, opts: &crate::edl::EdlOptions) -> String {
+        crate::edl::to_cmx3600(&self.list, self.end, opts)
+    }
+
+    /// The edited list as FCPXML 1.9.
+    pub fn to_fcpxml(&self, opts: &crate::fcpxml::FcpxmlOptions) -> String {
+        crate::fcpxml::to_fcpxml(&self.list, self.end, opts)
+    }
+
     /// Change how cut `index` arrives (it keeps its time and scene).
     pub fn set_transition(
         &mut self,
@@ -503,6 +538,12 @@ fn cut() -> Transition {
 }
 
 #[derive(Deserialize)]
+struct SetShot {
+    index: usize,
+    scene: String,
+}
+
+#[derive(Deserialize)]
 struct SetTransition {
     index: usize,
     transition: Transition,
@@ -585,6 +626,10 @@ impl Surface for EditSession {
             "edit:add_cut" => {
                 let v: AddCut = arg(a)?;
                 self.add_cut(v.at, &v.scene, v.transition).map_err(refuse)
+            }
+            "edit:set_shot" => {
+                let v: SetShot = arg(a)?;
+                self.set_shot(v.index, &v.scene).map_err(refuse)
             }
             "edit:set_transition" => {
                 let v: SetTransition = arg(a)?;

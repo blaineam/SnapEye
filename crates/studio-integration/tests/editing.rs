@@ -105,6 +105,28 @@ fn the_editor_surface_edits_a_real_recording_and_the_exports_follow() {
     assert_eq!(s.list().events.len(), n - 1);
     exports_are_sound(&s);
 
+    // show another scene in a shot; the same scene as a neighbour merges the shots
+    let n = s.list().events.len();
+    assert_eq!(
+        press(
+            &mut s,
+            "edit:set_shot",
+            json!({"index":1,"scene":"standby"})
+        )["ok"],
+        true
+    );
+    assert_eq!(s.list().events[1].scene, "standby");
+    assert_eq!(
+        press(
+            &mut s,
+            "edit:set_shot",
+            json!({"index":1,"scene":"standby"})
+        )["ok"],
+        false
+    );
+    assert_eq!(s.list().events.len(), n);
+    exports_are_sound(&s);
+
     // add a cut, then a title, move it, delete it
     assert_eq!(
         press(&mut s, "edit:add_cut", json!({"at":secs(5),"scene":"cam2"}))["ok"],
@@ -289,7 +311,7 @@ fn the_documented_edit_ids_are_the_editors() {
             "{id} is documented but not understood"
         );
     }
-    assert!(ids.len() >= 11);
+    assert!(ids.len() >= 12);
     for c in s.state().controls {
         assert!(
             ids.contains(&c.id.as_str()),
