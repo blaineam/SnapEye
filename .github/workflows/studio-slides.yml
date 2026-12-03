@@ -1,0 +1,78 @@
+name: Studio slides
+# Presentation mode: the slide engine, importers (fixture decks generated with python-pptx, a real
+# LibreOffice flatten), scripture, outputs and the simulated Cast receiver.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/studio-slides/**"
+      - "scripts/slides/**"
+      - "web-tests/slides/**"
+      - ".github/workflows/studio-slides.yml"
+  pull_request:
+    paths:
+      - "crates/studio-slides/**"
+      - "scripts/slides/**"
+      - ".github/workflows/studio-slides.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Engine, importers, LibreOffice flatten
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: LibreOffice (a separate program the flatten fallback runs) and python-pptx
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress
+          python3 -m pip install --user python-pptx pillow
+      - name: Generate the fixture decks fresh with python-pptx
+        run: python3 scripts/slides/make_fixtures.py "$RUNNER_TEMP/decks"
+      - run: cargo fmt -p studio-slides --check
+      - run: cargo clippy --locked -p studio-slides --all-targets -- -D warnings
+      - name: Tests (generated decks, LibreOffice required)
+        env:
+          SLIDES_DECKS: ${{ runner.temp }}/decks
+          SNAPEYE_REQUIRE_SOFFICE: "1"
+        run: cargo test --locked -p studio-slides
+      - name: Tests against the checked-in decks
+        run: cargo test --locked -p studio-slides --test pptx --test flatten
+      - name: Builds for WebAssembly
+        run: cargo check --locked -p studio-slides --target wasm32-unknown-unknown
+
+  desktop:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tests (goldens must match on every platform within tolerance)
+        run: cargo test --locked -p studio-slides
