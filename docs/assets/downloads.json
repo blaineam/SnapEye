@@ -8,5 +8,8 @@
   "android": null,
   "flatpak": null,
   "linux-packages": null,
-  "linux-aur-nix": null
+  "linux-aur-nix": null,
+  "_store_urls_when_live": {
+    "windows-store": "https://apps.microsoft.com/detail/9NP76PPPCS87"
+  }
 }

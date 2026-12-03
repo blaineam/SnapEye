@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap uap5 rescap">
   <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="@ARCH@" />
   <Properties>
-    <DisplayName>SnapEye</DisplayName>
+    <DisplayName>SnapEye Studio</DisplayName>
     <PublisherDisplayName>@PUBLISHER_DISPLAY@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>

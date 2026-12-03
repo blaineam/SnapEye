@@ -22,7 +22,7 @@ the run's `release-files` artifact for 30 days.
 
 ## Microsoft Store (free)
 
-One-time: reserve the name in Partner Center, then set three repository variables from the product
+One-time (done 2026-12-03): the Store name "SnapEye" was taken, so the reserved product name is **SnapEye Studio** (Store ID `9NP76PPPCS87`, https://apps.microsoft.com/detail/9NP76PPPCS87; the reservation must be submitted within three months or it is lost). The package display name in the manifest matches it. The three repository variables below are set from the product identity page. Original instructions: reserve the name in Partner Center, then set three repository variables from the product
 identity page (Settings > Secrets and variables > Actions > Variables):
 
 - `SNAPEYE_MSIX_IDENTITY_NAME` (Package/Identity/Name)
