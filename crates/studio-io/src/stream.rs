@@ -53,12 +53,47 @@ impl<W: io::Write + Send> Recorder for crate::flv::FlvWriter<W> {
 
 /// Makes a fresh connection to the endpoint. Called again after every drop.
 pub trait Connect: Send {
-    fn connect(&mut self) -> Result<RtmpPublisher, RtmpError>;
+    fn connect(&mut self) -> Result<Box<dyn Publisher>, RtmpError>;
 }
 
-impl<F: FnMut() -> Result<RtmpPublisher, RtmpError> + Send> Connect for F {
-    fn connect(&mut self) -> Result<RtmpPublisher, RtmpError> {
-        self()
+impl<F, P> Connect for F
+where
+    F: FnMut() -> Result<P, RtmpError> + Send,
+    P: Publisher + 'static,
+{
+    fn connect(&mut self) -> Result<Box<dyn Publisher>, RtmpError> {
+        Ok(Box::new(self()?))
+    }
+}
+
+/// One live connection to a destination (RTMP, SRT, ...).
+pub trait Publisher: Send {
+    /// Describe the stream to the destination, before the first packet.
+    fn announce(&mut self, info: &StreamInfo) -> Result<(), RtmpError>;
+    fn send(&mut self, p: &Packet) -> Result<(), RtmpError>;
+    /// Payload bytes sent so far.
+    fn bytes_sent(&self) -> u64;
+    /// End politely.
+    fn finish(self: Box<Self>);
+}
+
+impl Publisher for RtmpPublisher {
+    fn announce(&mut self, info: &StreamInfo) -> Result<(), RtmpError> {
+        self.send_metadata(info)
+    }
+    fn send(&mut self, p: &Packet) -> Result<(), RtmpError> {
+        match p {
+            Packet::VideoConfig { sps, pps } => self.send_video_config(sps, pps),
+            Packet::Video { pts_ms, key, avcc } => self.send_video(*pts_ms, *key, avcc, 0),
+            Packet::AudioConfig { asc } => self.send_audio_config(asc),
+            Packet::Audio { pts_ms, aac } => self.send_audio(*pts_ms, aac),
+        }
+    }
+    fn bytes_sent(&self) -> u64 {
+        RtmpPublisher::bytes_sent(self)
+    }
+    fn finish(self: Box<Self>) {
+        RtmpPublisher::finish(*self)
     }
 }
 
@@ -159,7 +194,7 @@ impl Streamer {
         let (tx, rx) = sync_channel::<Packet>(queue.max(8));
         let st = status.clone();
         let worker = std::thread::spawn(move || {
-            let mut conn: Option<RtmpPublisher> = None;
+            let mut conn: Option<Box<dyn Publisher>> = None;
             let mut vconf: Option<Packet> = None;
             let mut aconf: Option<Packet> = None;
             let mut need_key = true;
@@ -181,9 +216,9 @@ impl Streamer {
                 if conn.is_none() && Instant::now() >= next_try {
                     match connector.connect() {
                         Ok(mut c) => {
-                            let announced = c.send_metadata(&info).is_ok()
-                                && vconf.as_ref().is_none_or(|p| send(&mut c, p).is_ok())
-                                && aconf.as_ref().is_none_or(|p| send(&mut c, p).is_ok());
+                            let announced = c.announce(&info).is_ok()
+                                && vconf.as_ref().is_none_or(|p| c.send(p).is_ok())
+                                && aconf.as_ref().is_none_or(|p| c.send(p).is_ok());
                             if announced {
                                 let was = attempt > 0;
                                 resync_pending = was;
@@ -231,7 +266,7 @@ impl Streamer {
                 if matches!(p, Packet::VideoConfig { .. } | Packet::AudioConfig { .. }) {
                     // Remembered for the next connect; if already live, announce it now.
                     if let Some(c) = conn.as_mut() {
-                        if send(c, &p).is_err() {
+                        if c.send(&p).is_err() {
                             conn = None;
                             attempt = 1;
                             next_try = Instant::now() + backoff.delay(1);
@@ -265,7 +300,7 @@ impl Streamer {
                     }
                     need_key = false;
                 }
-                match send(c, &p) {
+                match c.send(&p) {
                     Ok(()) => {
                         let bytes = c.bytes_sent();
                         set(&|s| {
@@ -368,15 +403,6 @@ impl Streamer {
             let _ = w.join();
         }
         self.status()
-    }
-}
-
-fn send(c: &mut RtmpPublisher, p: &Packet) -> Result<(), RtmpError> {
-    match p {
-        Packet::VideoConfig { sps, pps } => c.send_video_config(sps, pps),
-        Packet::Video { pts_ms, key, avcc } => c.send_video(*pts_ms, *key, avcc, 0),
-        Packet::AudioConfig { asc } => c.send_audio_config(asc),
-        Packet::Audio { pts_ms, aac } => c.send_audio(*pts_ms, aac),
     }
 }
 

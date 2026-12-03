@@ -27,6 +27,12 @@ jobs:
           toolchain: stable
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # An independent reader for the transport stream Studio's SRT output makes (studio-io).
+      - name: ffmpeg (Linux x86, for the transport stream cross-check)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          echo "STUDIO_REQUIRE_FFPROBE=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --locked -p studio-core -p studio-auto -p studio-audio # Studio's engine, on every OS, whatever else fails

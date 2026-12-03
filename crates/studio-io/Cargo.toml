@@ -10,8 +10,14 @@ publish.workspace = true
 [features]
 # Real MIDI and HID devices. Off by default so the engine builds anywhere; the app turns them on.
 midi-hw = ["dep:midir"]
+default = ["srt"]
+srt = ["dep:srt-tokio", "dep:tokio", "dep:bytes", "dep:futures"]
 
 [dependencies]
+srt-tokio = { version = "0.4", optional = true }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "time", "macros", "sync"], optional = true }
+bytes = { version = "1", optional = true }
+futures = { version = "0.3", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 rustls-native-certs = "0.8"
 midir = { version = "0.10", optional = true }

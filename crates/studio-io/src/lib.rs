@@ -16,7 +16,10 @@ pub mod rtmp;
 #[doc(hidden)]
 pub mod rtmp_server;
 pub mod secrets;
+#[cfg(feature = "srt")]
+pub mod srt;
 pub mod stream;
 pub mod streamdeck;
 pub mod surface;
 pub mod tls;
+pub mod ts;
