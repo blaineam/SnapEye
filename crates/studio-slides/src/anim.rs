@@ -31,6 +31,21 @@ pub enum Edge {
     Left,
 }
 
+/// Emphasis effects: they change an element that is already on the slide and leave it changed (or, for a
+/// reversing effect, put back).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Emphasis {
+    /// Scale to `x` by `y` times the size (Grow/Shrink, Pulse when `reverse`).
+    Grow { x: f32, y: f32, reverse: bool },
+    /// Turn clockwise by this many degrees (Spin).
+    Spin { degrees: f32 },
+    /// Blend toward a colour (Change Fill Color, Font Color).
+    Recolor { color: crate::model::Color },
+    /// Move along a path of offsets (fractions of the slide, relative to where it started).
+    Path { points: Vec<(f32, f32)> },
+}
+
 /// A part of a text box a build applies to (PowerPoint's "by paragraph" and "by word").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -45,6 +60,9 @@ pub enum TextPart {
 pub struct Build {
     /// Index into `Slide::elements`.
     pub element: usize,
+    /// An emphasis effect (the entrance/exit `effect` is then unused).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emph: Option<Emphasis>,
     /// Only this part of the element's text builds; the rest is always there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<TextPart>,
@@ -81,6 +99,12 @@ pub struct ElementView {
     pub scale: f32,
     /// Character ranges (`from..to`) of the element's text drawn at this opacity (text builds).
     pub text_alpha: Vec<(usize, usize, f32)>,
+    /// Clockwise degrees about the element's centre.
+    pub rotation: f32,
+    /// Extra horizontal and vertical stretch about the centre.
+    pub stretch: (f32, f32),
+    /// Colours blended this far toward a colour.
+    pub tint: Option<(crate::model::Color, f32)>,
 }
 
 impl Default for ElementView {
@@ -93,6 +117,9 @@ impl Default for ElementView {
             clip: None,
             scale: 1.0,
             text_alpha: Vec::new(),
+            rotation: 0.0,
+            stretch: (1.0, 1.0),
+            tint: None,
         }
     }
 }
@@ -106,6 +133,14 @@ impl ElementView {
     pub fn only_text(&self) -> bool {
         let mut p = self.clone();
         p.text_alpha.clear();
+        p.is_plain()
+    }
+
+    /// Everything but text opacity and tint is as authored (no layer needed).
+    pub fn geometry_plain(&self) -> bool {
+        let mut p = self.clone();
+        p.text_alpha.clear();
+        p.tint = None;
         p.is_plain()
     }
 }
@@ -185,7 +220,7 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
         if let Some(first) = slide
             .builds
             .iter()
-            .find(|b| b.element == i && b.part.is_none())
+            .find(|b| b.element == i && b.part.is_none() && b.emph.is_none())
         {
             if !first.exit {
                 view.visible = false;
@@ -227,6 +262,17 @@ pub fn build_view(slide: &Slide, step: u32, t_ms: i64) -> Vec<ElementView> {
     }
     for b in slide.builds.iter().filter(|b| b.part.is_none()) {
         if b.element >= n || b.click > step {
+            continue;
+        }
+        if let Some(e) = &b.emph {
+            let p = if b.click < step || (b.click == 0 && step > 0) {
+                1.0
+            } else if t_ms < b.delay_ms as i64 {
+                continue;
+            } else {
+                ((t_ms - b.delay_ms as i64) as f32 / b.ms.max(1) as f32).clamp(0.0, 1.0)
+            };
+            apply_emphasis(&mut views[b.element], e, p);
             continue;
         }
         let rect = slide.elements[b.element].rect();
@@ -347,4 +393,126 @@ pub fn with_text_alpha(tb: &TextBox, ranges: &[(usize, usize, f32)]) -> TextBox 
         at += 1;
     }
     out
+}
+
+/// Apply an emphasis effect `p` (0..=1) of the way through to a view.
+pub fn apply_emphasis(v: &mut ElementView, e: &Emphasis, p: f32) {
+    let ease = p * p * (3.0 - 2.0 * p); // smooth start and end
+    match e {
+        Emphasis::Grow { x, y, reverse } => {
+            // a reversing effect (Pulse) goes out and comes back, so it ends where it started
+            let k = if *reverse {
+                1.0 - (2.0 * ease - 1.0).abs()
+            } else {
+                ease
+            };
+            v.stretch.0 *= 1.0 + (x - 1.0) * k;
+            v.stretch.1 *= 1.0 + (y - 1.0) * k;
+        }
+        Emphasis::Spin { degrees } => v.rotation += degrees * ease,
+        Emphasis::Recolor { color } => {
+            let a = v.tint.map(|t| t.1).unwrap_or(0.0).max(ease);
+            v.tint = Some((*color, a));
+        }
+        Emphasis::Path { points } => {
+            let (dx, dy) = along(points, ease);
+            v.dx += dx;
+            v.dy += dy;
+        }
+    }
+}
+
+/// The point `t` (0..=1) of the way along a polyline, by length.
+pub fn along(points: &[(f32, f32)], t: f32) -> (f32, f32) {
+    match points {
+        [] => (0.0, 0.0),
+        [one] => *one,
+        _ => {
+            let seg = |i: usize| {
+                let (a, b) = (points[i], points[i + 1]);
+                ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt()
+            };
+            let total: f32 = (0..points.len() - 1).map(seg).sum();
+            if total <= 0.0 {
+                return points[0];
+            }
+            let mut left = t.clamp(0.0, 1.0) * total;
+            for i in 0..points.len() - 1 {
+                let l = seg(i);
+                if left <= l || i == points.len() - 2 {
+                    let f = if l > 0.0 { (left / l).min(1.0) } else { 0.0 };
+                    let (a, b) = (points[i], points[i + 1]);
+                    return (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+                }
+                left -= l;
+            }
+            points[points.len() - 1]
+        }
+    }
+}
+
+/// Parse a PowerPoint motion path (`M 0 0 L 0.1 0.2 C ... E`): coordinates are fractions of the slide.
+/// Curves are sampled into straight pieces.
+pub fn parse_motion_path(path: &str) -> Vec<(f32, f32)> {
+    let toks: Vec<&str> = path.split_whitespace().collect();
+    let mut pts: Vec<(f32, f32)> = Vec::new();
+    let mut i = 0;
+    let num = |t: Option<&&str>| t.and_then(|s| s.parse::<f32>().ok());
+    while i < toks.len() {
+        match toks[i] {
+            "M" | "L" => {
+                if let (Some(x), Some(y)) = (num(toks.get(i + 1)), num(toks.get(i + 2))) {
+                    pts.push((x, y));
+                }
+                i += 3;
+            }
+            "C" => {
+                let v: Vec<f32> = (1..=6).filter_map(|k| num(toks.get(i + k))).collect();
+                if v.len() == 6 {
+                    let p0 = pts.last().copied().unwrap_or((0.0, 0.0));
+                    for s in 1..=8 {
+                        let t = s as f32 / 8.0;
+                        let u = 1.0 - t;
+                        let b = |a: f32, b1: f32, c: f32, d: f32| {
+                            u * u * u * a
+                                + 3.0 * u * u * t * b1
+                                + 3.0 * u * t * t * c
+                                + t * t * t * d
+                        };
+                        pts.push((b(p0.0, v[0], v[2], v[4]), b(p0.1, v[1], v[3], v[5])));
+                    }
+                }
+                i += 7;
+            }
+            _ => i += 1,
+        }
+    }
+    pts
+}
+
+/// The element with its colours blended `amount` of the way toward `to` (a colour-change emphasis).
+pub fn recolor(e: &Element, to: Color, amount: f32) -> Element {
+    let mix = |c: Color| {
+        let m = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * amount).round() as u8;
+        Color(m(c.0, to.0), m(c.1, to.1), m(c.2, to.2), c.3)
+    };
+    let tb = |t: &TextBox| {
+        let mut t = t.clone();
+        for p in &mut t.paragraphs {
+            for r in &mut p.runs {
+                r.color = mix(r.color);
+            }
+        }
+        t
+    };
+    match e {
+        Element::Text(t) => Element::Text(tb(t)),
+        Element::Shape(s) => {
+            let mut s = s.clone();
+            s.fill = s.fill.map(mix);
+            s.text = s.text.as_ref().map(tb);
+            Element::Shape(s)
+        }
+        Element::Picture(p) => Element::Picture(p.clone()),
+    }
 }

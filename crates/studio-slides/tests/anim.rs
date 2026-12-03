@@ -36,6 +36,7 @@ fn b(element: usize, effect: BuildEffect, click: u32) -> Build {
     Build {
         element,
         part: None,
+        emph: None,
         effect,
         edge: Edge::Left,
         exit: false,
@@ -282,7 +283,7 @@ fn powerpoint_timing_becomes_builds_and_the_report_says_what_was_approximated() 
     };
     assert!(says(ReportStatus::Preserved, "5 entrance/exit builds"));
     assert!(says(ReportStatus::Approximated, "split"));
-    assert!(says(ReportStatus::Dropped, "1 emphasis"));
+    assert!(says(ReportStatus::Dropped, "1 effects with no motion"));
     // and it survives the project file
     let j = serde_json::to_string(&d).unwrap();
     assert_eq!(
@@ -333,6 +334,7 @@ fn part_build(part: TextPart, click: u32, effect: BuildEffect) -> Build {
     Build {
         element: 0,
         part: Some(part),
+        emph: None,
         effect,
         edge: Edge::Left,
         exit: false,
@@ -445,4 +447,174 @@ fn powerpoint_paragraph_and_word_builds_are_placed_on_their_text() {
     assert!(d.report.iter().any(|r| r.status == ReportStatus::Preserved
         && r.detail.contains("2 builds by paragraph or word")));
     assert!(!d.report.iter().any(|r| r.detail.contains("whole text box")));
+}
+
+// ---- emphasis and motion paths -----------------------------------------------------------------------------
+
+fn emph_effect(node: &str, spid: u32, behaviour: &str, auto_rev: bool) -> String {
+    let rev = if auto_rev { " autoRev=\"1\"" } else { "" };
+    format!(
+        r#"<p:par><p:cTn id="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="2" presetID="0" presetClass="emph" presetSubtype="0" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>{behaviour_wrapped}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#,
+        behaviour_wrapped = behaviour
+            .replace("@DUR", &format!("dur=\"1000\"{rev}"))
+            .replace("@SPID", &spid.to_string())
+    )
+}
+
+#[test]
+fn emphasis_effects_are_read_from_their_behaviours_and_played() {
+    let tgt = r#"<p:tgtEl><p:spTgt spid="@SPID"/></p:tgtEl>"#;
+    let spin = format!(
+        r#"<p:animRot by="5400000"><p:cBhvr><p:cTn id="3" @DUR/>{tgt}<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>"#
+    );
+    let grow = format!(
+        r#"<p:animScale><p:cBhvr><p:cTn id="3" @DUR/>{tgt}</p:cBhvr><p:by x="150000" y="150000"/></p:animScale>"#
+    );
+    let pulse = format!(
+        r#"<p:animScale><p:cBhvr><p:cTn id="3" @DUR/>{tgt}</p:cBhvr><p:by x="120000" y="120000"/></p:animScale>"#
+    );
+    let colour = format!(
+        r#"<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="3" @DUR/>{tgt}</p:cBhvr><p:to><a:srgbClr val="0000FF"/></p:to></p:animClr>"#
+    );
+    let path = format!(
+        r#"<p:animMotion origin="layout" path="M 0 0 L 0.25 0 L 0.25 0.1 E"><p:cBhvr><p:cTn id="3" @DUR/>{tgt}</p:cBhvr></p:animMotion>"#
+    );
+    let d = deck_with_timing(&[
+        emph_effect("clickEffect", 2, &spin, false),
+        emph_effect("clickEffect", 3, &grow, false),
+        emph_effect("clickEffect", 4, &pulse, true),
+        emph_effect("clickEffect", 5, &colour, false),
+        emph_effect("clickEffect", 2, &path, false),
+    ]);
+    let b = &d.slides[0].builds;
+    assert_eq!(b.len(), 5, "{:?}", d.report);
+    assert_eq!(b[0].emph, Some(Emphasis::Spin { degrees: 90.0 }));
+    assert_eq!(
+        b[1].emph,
+        Some(Emphasis::Grow {
+            x: 1.5,
+            y: 1.5,
+            reverse: false
+        })
+    );
+    assert_eq!(
+        b[2].emph,
+        Some(Emphasis::Grow {
+            x: 1.2,
+            y: 1.2,
+            reverse: true
+        })
+    );
+    assert_eq!(
+        b[3].emph,
+        Some(Emphasis::Recolor {
+            color: Color::rgb(0, 0, 255)
+        })
+    );
+    assert!(matches!(&b[4].emph, Some(Emphasis::Path { points }) if points.len() == 3));
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Preserved
+            && r.detail.contains("5 emphasis and motion-path")));
+    // emphasis does not hide anything: every shape is there before its click
+    let s = &d.slides[0];
+    assert!(build_view(s, 0, 0)
+        .iter()
+        .all(|v| v.visible && v.is_plain()));
+}
+
+fn one_block(emph: Emphasis) -> Slide {
+    let mut s = slide_with(vec![]);
+    s.elements.truncate(1); // the red block at x 0.1..0.3
+    s.builds = vec![Build {
+        element: 0,
+        part: None,
+        emph: Some(emph),
+        effect: BuildEffect::Appear,
+        edge: Edge::Left,
+        exit: false,
+        click: 1,
+        delay_ms: 0,
+        ms: 1000,
+    }];
+    s
+}
+
+fn drawn(s: &Slide, step: u32, t: i64) -> Frame {
+    let mut s2 = s.clone();
+    s2.view = build_view(s, step, t);
+    render_slide(&s2, 200, 100).0
+}
+
+fn count_red(f: &Frame) -> usize {
+    (0..f.height)
+        .flat_map(|y| (0..f.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| f.px(x, y)[0] > 200 && f.px(x, y)[1] < 60)
+        .count()
+}
+
+#[test]
+fn grow_pulse_spin_recolour_and_path_change_the_picture() {
+    let base = count_red(&drawn(&one_block(Emphasis::Spin { degrees: 0.0 }), 0, 0));
+    // grow: bigger when done and it stays
+    let g = one_block(Emphasis::Grow {
+        x: 2.0,
+        y: 2.0,
+        reverse: false,
+    });
+    assert!(count_red(&drawn(&g, 1, 1000)) as f32 > base as f32 * 3.5);
+    assert!(
+        count_red(&drawn(&g, 1, 500)) > base
+            && count_red(&drawn(&g, 1, 500)) < count_red(&drawn(&g, 1, 1000))
+    );
+    // pulse: bigger half way, back to normal at the end
+    let p = one_block(Emphasis::Grow {
+        x: 1.5,
+        y: 1.5,
+        reverse: true,
+    });
+    assert!(count_red(&drawn(&p, 1, 500)) as f32 > base as f32 * 1.8);
+    assert_eq!(count_red(&drawn(&p, 1, 1000)), base);
+    // spin 90 degrees: a 0.2x0.4 block (40x40 px of a 200x100 frame... it is 40 wide, 40 tall) turns; its footprint swaps
+    let sp = one_block(Emphasis::Spin { degrees: 90.0 });
+    let f = drawn(&sp, 1, 1000);
+    let area = count_red(&f);
+    assert!(
+        (area as f32 / base as f32 - 1.0).abs() < 0.1,
+        "area is kept: {area} vs {base}"
+    );
+    // recolour: red turns blue
+    let rc = one_block(Emphasis::Recolor {
+        color: Color::rgb(0, 0, 255),
+    });
+    assert_eq!(count_red(&drawn(&rc, 1, 1000)), 0);
+    let mid = drawn(&rc, 1, 500).px(30, 50);
+    assert!(mid[0] > 60 && mid[2] > 60, "half way between: {mid:?}");
+    // path: moves right and down and stays there; before the click it is at home
+    let pa = one_block(Emphasis::Path {
+        points: vec![(0.0, 0.0), (0.5, 0.0)],
+    });
+    let home = drawn(&pa, 0, 0);
+    let end = drawn(&pa, 1, 1000);
+    assert_eq!(home.px(30, 50), [255, 0, 0, 255]);
+    assert_eq!(end.px(30, 50), [0, 0, 0, 255], "gone from where it started");
+    assert_eq!(
+        end.px(130, 50),
+        [255, 0, 0, 255],
+        "half a slide to the right"
+    );
+}
+
+#[test]
+fn motion_paths_parse_curves_and_walk_by_length() {
+    let pts = parse_motion_path("M 0 0 L 0.2 0 L 0.2 0.2 E");
+    assert_eq!(pts, vec![(0.0, 0.0), (0.2, 0.0), (0.2, 0.2)]);
+    assert_eq!(along(&pts, 0.0), (0.0, 0.0));
+    let mid = along(&pts, 0.5);
+    assert!((mid.0 - 0.2).abs() < 1e-5 && mid.1.abs() < 1e-5, "{mid:?}");
+    assert_eq!(along(&pts, 1.0), (0.2, 0.2));
+    let curve = parse_motion_path("M 0 0 C 0 0.1 0.1 0.2 0.3 0.2 E");
+    assert!(curve.len() > 5 && (curve.last().unwrap().0 - 0.3).abs() < 1e-5);
+    assert!(parse_motion_path("garbage").is_empty());
 }

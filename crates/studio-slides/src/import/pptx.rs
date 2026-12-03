@@ -4,7 +4,7 @@
 //! transitions. What is not drawn faithfully (tables, charts, SmartArt, video, WordArt, vector
 //! pictures) is listed in [`Deck::warnings`] so the UI can offer the flattened-image fallback.
 
-use crate::anim::{Build, BuildEffect, Edge, TextPart};
+use crate::anim::{Build, BuildEffect, Edge, Emphasis, TextPart};
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 
@@ -1261,6 +1261,8 @@ struct AnimStats {
     dropped: usize,
     /// a build on a paragraph or word that could not be placed: the whole box builds at once
     whole_box: usize,
+    /// emphasis and motion-path builds (played)
+    emphasis: usize,
     /// builds on a paragraph or run of characters (played as their own parts)
     text_parts: usize,
     /// of those, ones whose effect (fly, wipe, zoom) plays as a fade on the text
@@ -1293,6 +1295,7 @@ fn parse_builds(
     doc: &Document,
     ids: &HashMap<u32, (usize, usize)>,
     elements_text: &[bool],
+    theme: &Theme,
     stats: &mut AnimStats,
 ) -> Vec<Build> {
     let mut out = Vec::new();
@@ -1323,12 +1326,19 @@ fn parse_builds(
         if ctn.attribute("nodeType") == Some("clickEffect") {
             click += 1;
         }
-        if class != "entr" && class != "exit" {
-            if class == "emph" || class == "path" {
-                stats.dropped += 1;
-            }
+        if !matches!(class, "entr" | "exit" | "emph" | "path") {
             continue;
         }
+        let emph = if class == "emph" || class == "path" {
+            let e = emphasis_of(ctn, theme);
+            if e.is_none() {
+                stats.dropped += 1;
+                continue;
+            }
+            e
+        } else {
+            None
+        };
         let tgt = ctn
             .descendants()
             .find(|n| n.is_element() && n.tag_name().name() == "spTgt");
@@ -1378,6 +1388,7 @@ fn parse_builds(
                 .map(delay_of)
                 .unwrap_or(0);
         let (effect, edge) = match preset {
+            _ if emph.is_some() => (BuildEffect::Appear, Edge::default()),
             1 => (BuildEffect::Appear, Edge::default()),
             10 => (BuildEffect::Fade, Edge::default()),
             2 | 42 | 47 => (BuildEffect::Fly, edge_of(subtype, Edge::Bottom)),
@@ -1408,7 +1419,11 @@ fn parse_builds(
         }
         for element in range {
             stats.mapped += 1;
+            if emph.is_some() {
+                stats.emphasis += 1;
+            }
             out.push(Build {
+                emph: emph.clone(),
                 part,
                 element,
                 effect,
@@ -1425,6 +1440,42 @@ fn parse_builds(
         }
     }
     out
+}
+
+/// What an emphasis or motion-path effect does, read from the behaviours inside it.
+fn emphasis_of(ctn: Node, theme: &Theme) -> Option<Emphasis> {
+    let find = |name: &str| {
+        ctn.descendants()
+            .find(|n| n.is_element() && n.tag_name().name() == name)
+    };
+    if let Some(m) = find("animMotion") {
+        let pts = crate::anim::parse_motion_path(m.attribute("path")?);
+        return (pts.len() >= 2).then_some(Emphasis::Path { points: pts });
+    }
+    if let Some(r) = find("animRot") {
+        let by = num(r, "by")?;
+        return Some(Emphasis::Spin {
+            degrees: by / 60_000.0,
+        });
+    }
+    if let Some(sc) = find("animScale") {
+        let by = child(sc, "by")?;
+        let reverse = ctn
+            .descendants()
+            .any(|n| n.is_element() && n.attribute("autoRev") == Some("1"));
+        return Some(Emphasis::Grow {
+            x: num(by, "x").unwrap_or(100_000.0) / 100_000.0,
+            y: num(by, "y").unwrap_or(100_000.0) / 100_000.0,
+            reverse,
+        });
+    }
+    if let Some(c) = find("animClr") {
+        let to = child(c, "to")?;
+        return Some(Emphasis::Recolor {
+            color: resolve_color(to, theme)?,
+        });
+    }
+    None
 }
 
 /// PowerPoint's direction bits: 1 top, 2 right, 4 bottom, 8 left.
@@ -1785,7 +1836,7 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
             .iter()
             .map(|e| crate::anim::text_of(e).is_some())
             .collect();
-        let builds = parse_builds(&doc, &ids, &has_text, &mut anim);
+        let builds = parse_builds(&doc, &ids, &has_text, &theme, &mut anim);
         let slide_warnings = std::mem::take(&mut ctx.warnings);
         warnings.extend(slide_warnings);
         let notes_path = rels
@@ -2145,11 +2196,18 @@ fn build_report(
             ),
         ));
     }
+    if anim.emphasis > 0 {
+        r.push(item(
+            ReportStatus::Preserved,
+            "Animations",
+            format!("{} emphasis and motion-path effects (grow/shrink, pulse, spin, colour change, paths) play", anim.emphasis),
+        ));
+    }
     if anim.dropped > 0 {
         r.push(item(
             ReportStatus::Dropped,
             "Animations",
-            format!("{} emphasis, motion-path or unresolvable effects are not played; the element simply shows", anim.dropped),
+            format!("{} effects with no motion we can play (emphasis other than scale, spin or colour, or one that names nothing) are not played; the element simply shows", anim.dropped),
         ));
     }
     for w in warnings {

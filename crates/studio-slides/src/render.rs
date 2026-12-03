@@ -6,7 +6,6 @@ use std::sync::OnceLock;
 
 use fontdue::{Font, FontSettings};
 
-use crate::anim::ElementView;
 use crate::frame::Frame;
 use crate::model::*;
 
@@ -955,10 +954,6 @@ pub fn render_overlay(slide: &Slide, width: u32, height: u32) -> (Frame, RenderR
     (frame, report)
 }
 
-fn draw_element(frame: &mut Frame, e: &Element, report: &mut RenderReport) {
-    draw_element_with(frame, e, &[], report)
-}
-
 fn draw_element_with(
     frame: &mut Frame,
     e: &Element,
@@ -996,18 +991,22 @@ fn draw_elements(frame: &mut Frame, slide: &Slide, report: &mut RenderReport) {
         if !view.visible {
             continue;
         }
-        if view.is_plain() {
-            draw_element(frame, e, report);
-            continue;
-        }
-        if ElementView::only_text(&view) {
+        let recolored;
+        let e = match view.tint {
+            Some((c, a)) if a > 0.0 => {
+                recolored = crate::anim::recolor(e, c, a);
+                &recolored
+            }
+            _ => e,
+        };
+        if view.geometry_plain() {
             draw_element_with(frame, e, &view.text_alpha, report);
             continue;
         }
-        // an element mid-animation is drawn alone on a clear layer, then moved, scaled, clipped and
-        // faded onto the slide
+        // an element mid-animation is drawn alone on a clear layer, then moved, scaled, turned, clipped
+        // and faded onto the slide
         let mut layer = Frame::solid(frame.width, frame.height, Color::CLEAR);
-        draw_element(&mut layer, e, report);
+        draw_element_with(&mut layer, e, &view.text_alpha, report);
         composite_view(frame, &layer, e.rect(), &view);
     }
 }
@@ -1020,12 +1019,18 @@ fn composite_view(frame: &mut Frame, layer: &Frame, rect: Rect, v: &crate::anim:
     let clip = v
         .clip
         .map(|c| (c.x * fw, c.y * fh, (c.x + c.w) * fw, (c.y + c.h) * fh));
-    let k = v.scale.max(0.001);
+    let (kx, ky) = (
+        (v.scale * v.stretch.0).max(0.001),
+        (v.scale * v.stretch.1).max(0.001),
+    );
+    let (sin, cos) = (-v.rotation).to_radians().sin_cos();
     for y in 0..h {
         for x in 0..w {
-            // where this destination pixel comes from in the layer (inverse of scale then offset)
-            let sx = (x as f32 + 0.5 - dx - cx) / k + cx;
-            let sy = (y as f32 + 0.5 - dy - cy) / k + cy;
+            // where this destination pixel comes from in the layer (inverse of scale, turn, then offset)
+            let (px, py) = (x as f32 + 0.5 - dx - cx, y as f32 + 0.5 - dy - cy);
+            let (rx, ry) = (px * cos - py * sin, px * sin + py * cos);
+            let sx = rx / kx + cx;
+            let sy = ry / ky + cy;
             if sx < 0.0 || sy < 0.0 || sx >= fw || sy >= fh {
                 continue;
             }
