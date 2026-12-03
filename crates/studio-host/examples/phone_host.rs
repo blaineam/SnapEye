@@ -70,7 +70,7 @@ fn main() {
             handle(&s, &json!({"op": "press", "id": "cut"}));
             std::thread::sleep(Duration::from_millis(400));
             if let Some(f) = s.program_frame() {
-                let px = f.rgba.chunks_exact(4);
+                let px = f.rgba.as_chunks::<4>().0.iter();
                 let (mut lo, mut hi) = (255u8, 0u8);
                 for p in px.step_by(97) {
                     lo = lo.min(p[1]);
