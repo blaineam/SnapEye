@@ -51,7 +51,7 @@ kbd { font: 600 11px ui-monospace, monospace; padding: 1px 6px; border-radius: 6
 main { padding: 16px; max-width: 1500px; width: 100%; margin: 0 auto; outline: none; }
 .grid { display: grid; gap: 16px; } .cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .split { grid-template-columns: minmax(0, 1fr) 320px; }
-@media (max-width: 900px) { .cols2, .cols3, .split { grid-template-columns: 1fr; } .top { gap: 8px; } }
+@media (max-width: 900px) { .cols2, .cols3, .split { grid-template-columns: minmax(0, 1fr); } .top { gap: 8px; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow); min-width: 0; }
 .card h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .row.end { justify-content: flex-end; } .row.between { justify-content: space-between; }
@@ -216,3 +216,5 @@ textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px
    whatever fonts the device has */
 .top > *, main, main > * { min-width: 0; }
 .status, .rec-controls { flex-wrap: wrap; }
+.mon-wrap, .mon-head { min-width: 0; } .mon-head { flex-wrap: wrap; gap: 4px 8px; }
+.grid > *, .stack > * { min-width: 0; }

@@ -349,6 +349,20 @@ impl Surface for CleanSurface {
             .unwrap_or("")
             .to_string();
         let no_feature = || PressError::Refused("This feed doesn't have that clean-up".into());
+        // only the controls this feed shows can be pressed
+        let master = feed == "master";
+        let offered: &[&str] = if master {
+            &["tone", "level", "loudness", "limiter"]
+        } else {
+            &[
+                "tone", "level", "noise", "hum", "gate", "deess", "room", "feedback", "masking",
+            ]
+        };
+        if matches!(id, "cleanup_feature" | "cleanup_strength")
+            && !offered.contains(&feature.as_str())
+        {
+            return Err(no_feature());
+        }
         match id {
             "cleanup_feature" => {
                 let on = a.get("on").and_then(Value::as_bool);

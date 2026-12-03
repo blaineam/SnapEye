@@ -878,8 +878,16 @@ const tid = (page, id) => page.getByTestId(id);
   const names = await page.getByRole("tab").allTextContents();
   check(names.join() === "Switcher,Rundown,Mixer,Layouts,Cameras,Auto-director,Captions,Record & stream", "the phone remote shows only the live sections", `remote tabs: ${names}`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  const wide = over > 0 ? await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 5).map((e) => `${e.tagName}.${e.className}#${e.id} ${Math.round(e.getBoundingClientRect().right)}`).join("; ")) : "";
-  check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}: ${wide}`);
+  const offenders = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
+    if (e.getBoundingClientRect().right <= innerWidth + 1) return false;
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowX)) return false; }
+    return true;
+  }).slice(0, 3).map((e) => { const c = []; for (let a = e; a && a !== document.documentElement; a = a.parentElement) c.push(`${a.tagName}.${a.className}${a.id ? "#" + a.id : ""}:${Math.round(a.getBoundingClientRect().width)}`); return c.slice(0, 6).join(" < "); }).join(" | "));
+  check(over <= 0, "the remote fits a phone without sideways scrolling", `overflow ${over}: ${await offenders()}`);
+  // a runner with wider fonts must not push the page sideways either
+  await page.addStyleTag({ content: "*{font-family:'DejaVu Sans',Verdana,'Courier New',monospace !important}" });
+  const over2 = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over2 <= 0, "and still fits with wide fonts", `overflow ${over2}: ${await offenders()}`);
   const big = await tid(page, "take").boundingBox();
   check(big.height >= 44 && big.width >= 44, `Take is a big touch target (${Math.round(big.width)}x${Math.round(big.height)})`, "tiny touch target");
   await tid(page, "take").tap?.().catch(() => {}); await tid(page, "take").click();
