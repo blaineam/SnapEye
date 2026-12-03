@@ -93,3 +93,17 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
+
+// Robolectric's own downloader got HTTP errors on CI runners. Gradle fetches the Android jar like any
+// other dependency, and Robolectric runs offline from that copy.
+val robolectricJars by configurations.creating
+dependencies { robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+val robolectricDir = layout.buildDirectory.dir("robolectric-jars")
+val syncRobolectric = tasks.register<Copy>("syncRobolectricJars") {
+    from(robolectricJars); into(robolectricDir)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectric)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
+}
