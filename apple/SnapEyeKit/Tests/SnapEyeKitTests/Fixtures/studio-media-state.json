@@ -1,0 +1,38 @@
+[
+  {
+    "duration_us": 5000000,
+    "has_audio": false,
+    "height": 360,
+    "id": "Loose",
+    "in_use": false,
+    "kind": "media_item",
+    "name": "Loose",
+    "path": "/media/Loose.mp4",
+    "size_bytes": 0,
+    "thumbnail": null,
+    "width": 640
+  },
+  {
+    "black": false,
+    "durationMs": 3000,
+    "duration_us": 3000000,
+    "error": null,
+    "hasAudio": true,
+    "hasVideo": true,
+    "height": 180,
+    "id": "Intro",
+    "kind": "clip",
+    "loop": false,
+    "name": "Intro",
+    "onEnd": "hold",
+    "path": "/media/Intro.mp4",
+    "playOnTake": true,
+    "positionMs": 1500,
+    "position_us": 1500000,
+    "sceneId": "Intro",
+    "state": "paused",
+    "thumb": "data:image/jpeg;base64,AAAA",
+    "volume": 1.0,
+    "width": 320
+  }
+]

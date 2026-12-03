@@ -20,5 +20,8 @@ studio-vcam = { path = "../studio-vcam" }
 [target.'cfg(target_os = "macos")'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 
+[dev-dependencies]
+studio-core = { path = "../studio-core" }
+
 [lints]
 workspace = true

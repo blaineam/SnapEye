@@ -135,6 +135,8 @@ public struct EngineClip: Equatable, Sendable, Identifiable {
     public var positionUs: Int64, durationUs: Int64
     public var volume: Double
     public var loop: Bool, audio: Bool, black: Bool
+    public var playOnTake: Bool = true
+    public var sceneId: String?
     public var playing: Bool { state == "playing" }
     public var progress: Double { durationUs > 0 ? min(1, max(0, Double(positionUs) / Double(durationUs))) : 0 }
 }
@@ -148,12 +150,19 @@ extension StudioState {
                              width: Int(r["width"]?.double ?? 0), height: Int(r["height"]?.double ?? 0), thumbnail: r["thumbnail"]?.string)
         }
     }
+    /// The clips, as the engine sends them (`kind: "clip"`, design/STUDIO-PROTOCOL.md "Media clips": `position_us` and
+    /// `duration_us` in microseconds, `hasAudio`, `loop`, `volume`, `playOnTake`, `sceneId`, `black`).
     public var engineClips: [EngineClip] {
-        items("media").map { i in
+        items("clip").map { i in
             let r = i.raw
-            return EngineClip(id: i.itemID, name: i.name, state: r["state"]?.string ?? "idle", positionUs: Int64(r["position_us"]?.double ?? 0),
-                             durationUs: Int64(r["duration_us"]?.double ?? 0), volume: r["volume"]?.double ?? 1, loop: r["loop"]?.bool ?? false,
-                             audio: r["audio"]?.bool ?? false, black: r["black"]?.bool ?? false)
+            var c = EngineClip(id: i.itemID, name: i.name, state: r["state"]?.string ?? "idle",
+                               positionUs: Int64(r["position_us"]?.double ?? ((r["positionMs"]?.double ?? 0) * 1000)),
+                               durationUs: Int64(r["duration_us"]?.double ?? ((r["durationMs"]?.double ?? 0) * 1000)),
+                               volume: r["volume"]?.double ?? 1, loop: r["loop"]?.bool ?? false,
+                               audio: r["hasAudio"]?.bool ?? false, black: r["black"]?.bool ?? false)
+            c.playOnTake = r["playOnTake"]?.bool ?? true
+            c.sceneId = r["sceneId"]?.string
+            return c
         }
     }
 }

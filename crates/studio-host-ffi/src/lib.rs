@@ -722,6 +722,57 @@ mod tests {
         }
     }
 
+    /// The state items of a real engine after a media import, a clip, its scene and a play: written for the Swift
+    /// tests (`apple/SnapEyeKit/Tests/SnapEyeKitTests/Fixtures/studio-media-state.json`), so the Apple views are
+    /// checked against what the engine really sends, not a hand-written guess. `UPDATE_GOLDEN=1` rewrites it.
+    #[test]
+    fn the_media_state_fixture_is_what_the_engine_sends() {
+        use studio_core::studio::Studio;
+        use studio_core::ui::Surface;
+        let mut s = Studio::new(studio_host::starter_project());
+        let press = |s: &mut Studio, id: &str, arg: serde_json::Value| {
+            s.press(0, id, Some(&arg))
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
+        };
+        press(
+            &mut s,
+            "media_import",
+            serde_json::json!({"path": "/media/Intro.mp4", "name": "Intro", "duration_us": 3_000_000, "size_bytes": 1234, "has_audio": true, "width": 320, "height": 180, "thumbnail": "data:image/jpeg;base64,AAAA"}),
+        );
+        press(
+            &mut s,
+            "media_import",
+            serde_json::json!({"path": "/media/Loose.mp4", "name": "Loose", "duration_us": 5_000_000, "has_audio": false, "width": 640, "height": 360, "clip": false}),
+        );
+        press(&mut s, "media_scene", serde_json::json!({"id": "Intro"}));
+        press(&mut s, "media_play", serde_json::json!({"clip": "Intro"}));
+        press(&mut s, "media_pause", serde_json::json!({"clip": "Intro"}));
+        press(
+            &mut s,
+            "media_seek",
+            serde_json::json!({"clip": "Intro", "position_us": 1_500_000}),
+        );
+        let items: Vec<_> = s
+            .state()
+            .items
+            .into_iter()
+            .filter(|i| i["kind"] == "clip" || i["kind"] == "media_item")
+            .collect();
+        assert!(items.iter().any(|i| i["kind"] == "clip"), "{items:?}");
+        let text = serde_json::to_string_pretty(&items).unwrap() + "\n";
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apple/SnapEyeKit/Tests/SnapEyeKitTests/Fixtures/studio-media-state.json");
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, &text).unwrap();
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            text,
+            "run with UPDATE_GOLDEN=1 to refresh"
+        );
+    }
+
     #[test]
     fn state_press_and_errors_over_the_c_interface() {
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());

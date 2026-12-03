@@ -24,8 +24,9 @@ final class MediaTests: XCTestCase {
         try Data("hello".utf8).write(to: url); defer { try? FileManager.default.removeItem(at: url) }
         do { _ = try await ClipFileProbe.probe(url: url); XCTFail("should refuse") } catch { }
     }
+    /// Hand-written, in the engine's real shape (`kind: "clip"`); `MediaFixtureTests` reads a dump of the real engine.
     func testStateParsesThePoolAndClips() throws {
-        let json = #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"items":[{"kind":"media_item","id":"m1","name":"Intro","path":"/a/b.mp4","duration_us":3000000,"size_bytes":1234,"has_audio":true,"width":320,"height":180,"thumbnail":"/a/b.thumb.png","in_use":true},{"kind":"media","id":"c1","name":"Intro","state":"playing","position_us":1500000,"duration_us":3000000,"volume":0.8,"loop":false,"audio":true,"black":false}],"preview":null}}"#
+        let json = #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"items":[{"kind":"media_item","id":"m1","name":"Intro","path":"/a/b.mp4","duration_us":3000000,"size_bytes":1234,"has_audio":true,"width":320,"height":180,"thumbnail":"/a/b.thumb.png","in_use":true},{"kind":"clip","id":"c1","name":"Intro","state":"playing","position_us":1500000,"duration_us":3000000,"volume":0.8,"loop":false,"hasAudio":true,"black":false}],"preview":null}}"#
         let s = try StudioClient(transport: FakeStudio([json])).state()
         XCTAssertEqual(s.poolFiles.first?.durationSeconds, 3.0); XCTAssertEqual(s.poolFiles.first?.hasAudio, true); XCTAssertEqual(s.poolFiles.first?.inUse, true)
         let c = try XCTUnwrap(s.engineClips.first); XCTAssertTrue(c.playing); XCTAssertEqual(c.progress, 0.5, accuracy: 1e-9); XCTAssertEqual(c.volume, 0.8)

@@ -9,7 +9,8 @@ let package = Package(
         .target(name: "SnapEyeKit"),
         .testTarget(
             name: "SnapEyeKitTests",
-            dependencies: ["SnapEyeKit"]
+            dependencies: ["SnapEyeKit"],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )

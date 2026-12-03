@@ -186,11 +186,20 @@ public struct StudioView: View {
 
     private func thumbnail(_ m: PoolFile) -> some View {
         Group {
-            if let p = m.thumbnail, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: p) as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+            if let p = m.thumbnail, let cg = Self.thumbnailImage(p) {
                 Image(decorative: cg, scale: 1).resizable().scaledToFill()
             } else { ZStack { Color.black; Image(systemName: "film").foregroundStyle(.white.opacity(0.6)) } }
         }
         .frame(width: 64, height: 36).clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// A pool thumbnail: the engine sends a JPEG data URL (its own probe) or the app a file path (ClipFileProbe).
+    static func thumbnailImage(_ t: String) -> CGImage? {
+        let src: CGImageSource?
+        if t.hasPrefix("data:"), let comma = t.firstIndex(of: ","), let d = Data(base64Encoded: String(t[t.index(after: comma)...])) {
+            src = CGImageSourceCreateWithData(d as CFData, nil)
+        } else { src = CGImageSourceCreateWithURL(URL(fileURLWithPath: t) as CFURL, nil) }
+        return src.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
     private func clipRow(_ c: EngineClip) -> some View {
@@ -220,6 +229,12 @@ public struct StudioView: View {
                 Button("Stop") { Task { await model.transport("media_stop", clip: c.id) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-stop-" + c.id)
             }
+            HStack {
+                Toggle("Loop", isOn: Binding(get: { c.loop }, set: { v in Task { await model.press("media_set", arg: ["id": c.id, "loop": v]) } }))
+                    .accessibilityIdentifier("studio-clip-loop-" + c.id)
+                Toggle("Play when taken", isOn: Binding(get: { c.playOnTake }, set: { v in Task { await model.press("media_set", arg: ["id": c.id, "playOnTake": v]) } }))
+                    .accessibilityIdentifier("studio-clip-playontake-" + c.id)
+            }.font(.caption)
             if c.durationUs > 0 {
                 Slider(value: Binding(get: { c.progress }, set: { v in Task { await model.transport("media_seek", clip: c.id, ["position_us": Int64(v * Double(c.durationUs))]) } }), in: 0...1)
                     .accessibilityIdentifier("studio-clip-seek-" + c.id).accessibilityLabel("Position")
