@@ -15,6 +15,15 @@ fn main() {
     use std::time::Duration;
 
     use common::*;
+    if !studio_plugin_window::gui_available() {
+        // a headless runner: say so, and only fail where a GUI session is promised
+        println!("SKIP: no window server in this session");
+        assert!(
+            std::env::var_os("STUDIO_REQUIRE_GUI").is_none(),
+            "STUDIO_REQUIRE_GUI is set but there is no window server"
+        );
+        return;
+    }
     use studio_plugin_window::EditorWindow;
     use studio_vst3::scan::parse_class_id;
     use studio_vst3::{Instance, Module};

@@ -18,4 +18,4 @@ pub use x11::EditorWindow;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
-pub use mac::EditorWindow;
+pub use mac::{gui_available, EditorWindow};

@@ -19,6 +19,15 @@ fn worker() -> PathBuf {
 
 #[test]
 fn an_editor_in_the_worker_has_its_own_window_that_follows_the_host() {
+    if !studio_plugin_window::gui_available() {
+        // a headless runner: say so, and only fail where a GUI session is promised
+        eprintln!("SKIP: no window server in this session");
+        assert!(
+            std::env::var_os("STUDIO_REQUIRE_GUI").is_none(),
+            "STUDIO_REQUIRE_GUI is set but there is no window server"
+        );
+        return;
+    }
     let mut p = RemotePlugin::spawn(
         &worker(),
         &plugin_binary(),

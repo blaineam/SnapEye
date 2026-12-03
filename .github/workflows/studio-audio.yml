@@ -38,7 +38,10 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Apple's own effects (AUDelay, AUGraphicEQ, AUDynamicsProcessor) need no third-party plug-in
-      - run: cargo test --locked -p studio-au -p studio-plugin-window
+      # the macOS runner has a GUI session: the editor window tests must run for real, not skip
+      - run: cargo test --locked -p studio-au -p studio-plugin-window -p studio-vst3
+        env:
+          STUDIO_REQUIRE_GUI: "1"
 
   editor-window:
     name: Plug-in editor window (Windows)

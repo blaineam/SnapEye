@@ -9,6 +9,15 @@ fn main() {
     use std::time::Duration;
 
     use studio_au::AuHost;
+    if !studio_plugin_window::gui_available() {
+        // a headless runner: say so, and only fail where a GUI session is promised
+        println!("SKIP: no window server in this session");
+        assert!(
+            std::env::var_os("STUDIO_REQUIRE_GUI").is_none(),
+            "STUDIO_REQUIRE_GUI is set but there is no window server"
+        );
+        return;
+    }
     use studio_audio::plugin::{ChainSpec, PluginHost, SlotSpec};
     use studio_plugin_window::EditorWindow;
 

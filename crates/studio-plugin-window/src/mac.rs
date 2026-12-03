@@ -24,6 +24,34 @@ unsafe impl objc2::encode::RefEncode for CGColor {
         objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("CGColor", &[]));
 }
 
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGSessionCopyCurrentDictionary() -> *const std::ffi::c_void;
+}
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFRelease(x: *const std::ffi::c_void);
+}
+
+/// Whether this process can reach a window server (a logged-in GUI session). Without one (an SSH
+/// session or a headless runner) AppKit aborts the process, so windows must not be attempted.
+pub fn gui_available() -> bool {
+    // lets tests exercise the headless path on a machine that has a display
+    if std::env::var_os("STUDIO_FORCE_NO_GUI").is_some() {
+        return false;
+    }
+    // SAFETY: a plain query; the returned dictionary is released.
+    unsafe {
+        let d = CGSessionCopyCurrentDictionary();
+        if d.is_null() {
+            false
+        } else {
+            CFRelease(d);
+            true
+        }
+    }
+}
+
 pub struct EditorWindow {
     window: Retained<NSWindow>,
     view: Retained<NSView>,
@@ -32,6 +60,9 @@ pub struct EditorWindow {
 impl EditorWindow {
     /// Create and show a window with a content area of `width` by `height`. Main thread only.
     pub fn create(title: &str, width: u32, height: u32) -> Result<EditorWindow, String> {
+        if !gui_available() {
+            return Err("no display: there is no window server in this session".into());
+        }
         let mtm =
             MainThreadMarker::new().ok_or("AppKit windows must be made on the main thread")?;
         let app = NSApplication::sharedApplication(mtm);
