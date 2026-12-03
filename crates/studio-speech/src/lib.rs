@@ -7,6 +7,7 @@
 
 pub mod audio;
 pub mod captions;
+pub mod live;
 pub mod standby;
 pub mod vosk;
 

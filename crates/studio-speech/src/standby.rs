@@ -28,6 +28,11 @@ impl<R: Recogniser> StandbyListener<R> {
         }
     }
 
+    /// Turn the standby plan on or off for the engine according to what was heard.
+    pub fn plan(&self) -> &StandbyPlan {
+        &self.plan
+    }
+
     pub fn voice(&self) -> &VoiceControl {
         &self.voice
     }
@@ -36,6 +41,14 @@ impl<R: Recogniser> StandbyListener<R> {
     /// confirmation to put on screen, the switch itself, or a cancel. The engine is updated for
     /// the switch.
     pub fn feed(&mut self, engine: &mut Engine, mono: &[f32], rate: u32) -> Vec<Effect> {
+        let out = self.listen(mono, rate);
+        self.apply(engine, &out);
+        out
+    }
+
+    /// As [`feed`](Self::feed) but without the engine: for a listener thread that cannot touch
+    /// it. Hand the effects to the thread that owns the engine and call [`apply`](Self::apply).
+    pub fn listen(&mut self, mono: &[f32], rate: u32) -> Vec<Effect> {
         let pcm = to_16k_i16(mono, rate);
         let mut out = vec![];
         for h in self.rec.accept(self.clock, &pcm, 16_000) {
@@ -43,7 +56,6 @@ impl<R: Recogniser> StandbyListener<R> {
         }
         self.clock += mono.len() as u64 * 1_000_000 / rate.max(1) as u64;
         out.extend(self.voice.tick(self.clock));
-        self.apply(engine, &out);
         out
     }
 
@@ -52,14 +64,20 @@ impl<R: Recogniser> StandbyListener<R> {
         self.voice.cancel()
     }
 
-    fn apply(&self, engine: &mut Engine, effects: &[Effect]) {
-        for e in effects {
-            if let Effect::Execute(a) = e {
-                match a {
-                    VoiceAction::Standby => engine.enter_standby(&self.plan),
-                    VoiceAction::Resume => engine.leave_standby(),
-                    _ => {}
-                }
+    pub fn apply(&self, engine: &mut Engine, effects: &[Effect]) {
+        apply_effects(&self.plan, engine, effects);
+    }
+}
+
+/// Put what was decided into effect on the engine: standby on `Execute(Standby)`, back on
+/// `Execute(Resume)`.
+pub fn apply_effects(plan: &StandbyPlan, engine: &mut Engine, effects: &[Effect]) {
+    for e in effects {
+        if let Effect::Execute(a) = e {
+            match a {
+                VoiceAction::Standby => engine.enter_standby(plan),
+                VoiceAction::Resume => engine.leave_standby(),
+                _ => {}
             }
         }
     }

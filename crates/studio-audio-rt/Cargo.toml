@@ -14,6 +14,9 @@ studio-audio = { path = "../studio-audio" }
 studio-clean = { path = "../studio-clean" }
 cpal = { version = "0.16", optional = true }
 
+[dev-dependencies]
+claxon = "0.4"
+
 [lints]
 workspace = true
 

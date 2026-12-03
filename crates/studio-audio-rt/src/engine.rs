@@ -2,6 +2,9 @@
 //! delay and the recorder, run one block at a time.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::Arc;
 
 use studio_audio::mixer::{Bus, Channel, Mixer, Stereo};
 use studio_audio::plugin::{Chain, ChainSpec, PluginHost, Problem};
@@ -44,6 +47,21 @@ pub struct Engine {
     standby: Option<Vec<(Id, bool, f32)>>,
     ducking: Option<Ducking>,
     masking: Option<Masking>,
+    taps: Vec<Tap>,
+}
+
+struct Tap {
+    channel: Id,
+    tx: std::sync::mpsc::SyncSender<Vec<f32>>,
+    dropped: Arc<AtomicU64>,
+}
+
+/// A listener on one input: the blocks the show hears from it (after its plugin chain), for
+/// anything that must not run in the audio callback: speech recognition, voice detection, meters.
+/// A listener that falls behind loses blocks (counted), it never makes the audio wait.
+pub struct InputTap {
+    pub blocks: Receiver<Vec<f32>>,
+    pub dropped: Arc<AtomicU64>,
 }
 
 struct Ducking {
@@ -74,6 +92,7 @@ impl Engine {
             bus_chains: BTreeMap::new(),
             delay: ProgramDelay::new(sample_rate),
             recorder: None,
+            taps: vec![],
             problems: vec![],
             standby: None,
             ducking: None,
@@ -227,6 +246,21 @@ impl Engine {
         }
     }
 
+    /// Listen to `channel` after its plugin chain. `depth` blocks may wait for the listener.
+    pub fn tap_input(&mut self, channel: &str, depth: usize) -> InputTap {
+        let (tx, rx) = std::sync::mpsc::sync_channel(depth.max(1));
+        let dropped = Arc::new(AtomicU64::new(0));
+        self.taps.push(Tap {
+            channel: channel.to_string(),
+            tx,
+            dropped: dropped.clone(),
+        });
+        InputTap {
+            blocks: rx,
+            dropped,
+        }
+    }
+
     pub fn start_recording(&mut self, r: Recorder) {
         self.recorder = Some(r);
     }
@@ -261,6 +295,11 @@ impl Engine {
                 // a dropped plugin stops adding latency
                 let lat = c.latency_samples();
                 self.mixer.set_latency(id, lat);
+            }
+            for t in self.taps.iter().filter(|t| t.channel == *id) {
+                if t.tx.try_send(b.clone()).is_err() {
+                    t.dropped.fetch_add(1, Ordering::Relaxed);
+                }
             }
             processed.push((id, b));
         }

@@ -414,3 +414,25 @@ fn the_masker_keeps_the_dominant_voice_clear_of_a_quieter_one() {
         "the quieter mic is turned down: {e_masked} vs {e_plain}"
     );
 }
+
+#[test]
+fn an_input_tap_hears_the_processed_blocks_and_never_blocks_the_audio() {
+    let mut e = engine(&["mic", "other"]);
+    e.set_input_chain("mic", &spec(&[("gain:2:0", false)]), &mut FakeHost);
+    let tap = e.tap_input("mic", 2);
+    let x: Vec<f32> = (0..64).map(|i| i as f32 / 100.0).collect();
+    e.process(&[("mic", &x[..]), ("other", &x[..])], 64);
+    let b = tap.blocks.try_recv().unwrap();
+    assert_eq!(b.len(), 64);
+    assert!(
+        (b[10] - 0.2).abs() < 1e-6,
+        "the tap hears the block after the chain: {}",
+        b[10]
+    );
+    assert!(tap.blocks.try_recv().is_err(), "only the tapped input");
+    // a listener that never reads: the engine keeps going and counts what was lost
+    for _ in 0..10 {
+        e.process(&[("mic", &x[..])], 64);
+    }
+    assert_eq!(tap.dropped.load(std::sync::atomic::Ordering::Relaxed), 8);
+}

@@ -180,3 +180,83 @@ fn a_whole_service_goes_to_standby_and_back_on_the_right_words_only() {
     );
     assert_eq!(vc.phase(), Phase::Live);
 }
+
+/// The live path with the real recogniser: the service is played into the engine as microphone
+/// blocks, the engine's input tap feeds the listener thread, and the engine is told to go to
+/// standby and back. (The engine's ducking and music bed are tested in `live.rs` and the engine
+/// tests; here the point is that real Vosk hypotheses drive the real engine.)
+#[test]
+fn live_input_through_the_engine_tap_drives_standby_and_resume() {
+    use studio_audio::mixer::{Bus, Channel};
+    use studio_audio_rt::engine::{Engine, StandbyPlan};
+    use studio_speech::live::LiveStandby;
+    use studio_speech::standby::StandbyListener;
+
+    let Some(s) = setup() else { return };
+    let g = Grammar::default();
+    let all = clips(&s);
+    let get = |n: &str| all.iter().find(|c| c.1 == n).expect("clip").2.clone();
+    let silence = |secs: usize| vec![0i16; 16_000 * secs];
+    let mut stream = vec![];
+    for part in [
+        silence(1),
+        get("cut-the-feed"),
+        silence(6),
+        get("were-back"),
+        silence(6),
+    ] {
+        stream.extend(part);
+    }
+    let mut e = Engine::new(
+        16_000,
+        vec![
+            Channel::new("mic", "Mic", "pgm"),
+            Channel::new("music", "Music", "pgm"),
+        ],
+        vec![Bus::new("pgm", "Program")],
+        "pgm",
+    );
+    let tap = e.tap_input("mic", 10_000);
+    let rec = VoskRecogniser::new(s.model.clone(), 16_000, &g.recogniser_phrases()).unwrap();
+    let plan = StandbyPlan {
+        duck: vec!["mic".into()],
+        music_bed: Some("music".into()),
+        music_gain_db: -10.0,
+    };
+    let listener = StandbyListener::new(rec, VoiceControl::new(g), plan);
+    let mut live = LiveStandby::start(listener, tap, 16_000);
+    let mut seen = vec![];
+    for c in stream.chunks(CHUNK) {
+        let block: Vec<f32> = c.iter().map(|&v| v as f32 / 32768.0).collect();
+        let zeros = vec![0.0f32; block.len()];
+        e.process(&[("mic", &block[..]), ("music", &zeros[..])], block.len());
+        seen.extend(live.poll(&mut e));
+    }
+    for _ in 0..600 {
+        seen.extend(live.poll(&mut e));
+        if seen
+            .iter()
+            .any(|f| matches!(f, Effect::Execute(VoiceAction::Resume)))
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let kinds: Vec<&Effect> = seen
+        .iter()
+        .filter(|f| matches!(f, Effect::Execute(_)))
+        .collect();
+    assert!(
+        matches!(
+            kinds.as_slice(),
+            [
+                Effect::Execute(VoiceAction::Standby),
+                Effect::Execute(VoiceAction::Resume)
+            ]
+        ),
+        "{kinds:?}"
+    );
+    assert!(!e.in_standby(), "back live at the end");
+    drop(e);
+    live.join();
+}

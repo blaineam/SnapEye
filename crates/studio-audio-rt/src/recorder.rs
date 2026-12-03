@@ -9,7 +9,44 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 
+use crate::flac::FlacWriter;
 use crate::wav::WavWriter;
+
+/// How each track is stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Format {
+    /// 32-bit float WAV: exact, large.
+    #[default]
+    WavFloat,
+    /// 24-bit FLAC, written as it goes: lossless against 24 bits, about half the size.
+    Flac24,
+}
+
+enum Track {
+    Wav(WavWriter<File>),
+    Flac(FlacWriter<File>),
+}
+
+impl Track {
+    fn write(&mut self, b: &[f32]) -> io::Result<()> {
+        match self {
+            Track::Wav(w) => w.write(b),
+            Track::Flac(w) => w.write(b),
+        }
+    }
+    fn flush_header(&mut self) -> io::Result<()> {
+        match self {
+            Track::Wav(w) => w.flush_header(),
+            Track::Flac(w) => w.flush_header(),
+        }
+    }
+    fn finish(self) -> io::Result<()> {
+        match self {
+            Track::Wav(w) => w.finish().map(|_| ()),
+            Track::Flac(w) => w.finish().map(|_| ()),
+        }
+    }
+}
 
 enum Msg {
     Block(usize, Vec<f32>),
@@ -30,17 +67,36 @@ impl Recorder {
     /// start of every track: for an overdub, the round-trip latency of the audio device, since a
     /// performer plays along to what they hear a moment late and the take must be moved earlier.
     pub fn start(dir: &Path, ids: &[&str], rate: u32, skip_samples: u64) -> io::Result<Recorder> {
+        Recorder::start_as(dir, ids, rate, skip_samples, Format::WavFloat)
+    }
+
+    /// As [`Recorder::start`], choosing how the tracks are stored.
+    pub fn start_as(
+        dir: &Path,
+        ids: &[&str],
+        rate: u32,
+        skip_samples: u64,
+        format: Format,
+    ) -> io::Result<Recorder> {
         std::fs::create_dir_all(dir)?;
         let mut writers = vec![];
         let mut paths = BTreeMap::new();
         for id in ids {
-            let p = dir.join(format!("{}.wav", sanitise(id)));
-            writers.push(WavWriter::create(&p, rate)?);
+            let (ext, track) = match format {
+                Format::WavFloat => ("wav", None),
+                Format::Flac24 => ("flac", Some(())),
+            };
+            let p = dir.join(format!("{}.{ext}", sanitise(id)));
+            writers.push(if track.is_some() {
+                Track::Flac(FlacWriter::create(&p, rate)?)
+            } else {
+                Track::Wav(WavWriter::create(&p, rate)?)
+            });
             paths.insert((*id).to_string(), p);
         }
         let (tx, rx) = mpsc::channel::<Msg>();
         let thread = std::thread::spawn(move || -> io::Result<()> {
-            let mut writers: Vec<WavWriter<File>> = writers;
+            let mut writers: Vec<Track> = writers;
             let mut since = 0u32;
             while let Ok(m) = rx.recv() {
                 match m {
@@ -145,6 +201,30 @@ mod tests {
         assert_eq!(m2[149], 49.0);
         assert_eq!(m2[150], 0.0);
         assert!(paths["mic 1"].ends_with("mic_1.wav"));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn flac_tracks_are_aligned_and_exact() {
+        let d = dir("flac");
+        let mut r = Recorder::start_as(&d, &["mic 1", "mic2"], 48_000, 0, Format::Flac24).unwrap();
+        let a: Vec<f32> = (0..10_000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();
+        for c in a.chunks(1_000) {
+            r.push(&[("mic 1", c)], c.len()); // mic2 never delivers: silence, same length
+        }
+        let paths = r.paths().clone();
+        r.stop().unwrap();
+        assert!(paths["mic 1"].ends_with("mic_1.flac"));
+        let read = |p: &PathBuf| -> Vec<i32> {
+            let mut f = claxon::FlacReader::open(p).unwrap();
+            f.samples().map(|s| s.unwrap()).collect()
+        };
+        let (m1, m2) = (read(&paths["mic 1"]), read(&paths["mic2"]));
+        assert_eq!((m1.len(), m2.len()), (10_000, 10_000));
+        assert!(m2.iter().all(|&s| s == 0));
+        for (x, q) in a.iter().zip(&m1) {
+            assert_eq!(*q, (x * 8_388_607.0).round() as i32);
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 
