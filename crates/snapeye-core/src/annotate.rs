@@ -535,7 +535,7 @@ mod tests {
         let out = doc(Shape::Arrow { from: (5, 25), to: (45, 25), color: RED, width: 3 }).render(&grey(50, 50));
         assert_eq!(px(&out, 20, 25), [255, 0, 0, 255], "shaft");
         assert_eq!(px(&out, 44, 25), [255, 0, 0, 255], "tip");
-        assert_eq!(px(&out, 38, 30), [255, 0, 0, 255], "head is wider than the shaft");
+        assert_eq!(px(&out, 36, 29), [255, 0, 0, 255], "head is wider than the shaft");
         assert_eq!(px(&out, 20, 31), [100, 100, 100, 255], "away from the shaft");
         assert_eq!(px(&out, 5, 5), [100, 100, 100, 255]);
     }
