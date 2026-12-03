@@ -54,3 +54,29 @@ iPhone and an iPad simulator on every push that touches `apple/`.
 - The phone camera keeps streaming sound in the background, but iPhone stops the camera when the
   app is not on screen. The "dim screen" mode keeps the app in front with the display nearly off.
 - The broadcast extension has a ~50 MB limit, so it only writes video to a file; it never buffers.
+
+## App Store Connect record and portal setup
+
+The App Store Connect record (Apple ID 6842521947) is universal iOS and macOS under bundle id
+`com.blainemiller.snapeye`. `apple/iOS/project.yml` matches it: app `com.blainemiller.snapeye`, extension
+`com.blainemiller.snapeye.broadcast`; `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` are written from
+`VERSION` by `scripts/version.sh` (a consistency check covers both); `DEVELOPMENT_TEAM` is left blank in the
+file and supplied at archive time (`APPLE_TEAM_ID` in the release workflow).
+
+Register in the developer portal (owner step):
+
+| Item | Where | Capabilities |
+|---|---|---|
+| App ID `com.blainemiller.snapeye` | Identifiers | App Groups (`group.com.blainemiller.snapeye`) |
+| App ID `com.blainemiller.snapeye.broadcast` | Identifiers | App Groups (same group) |
+| App group `group.com.blainemiller.snapeye` | Identifiers, App Groups | none |
+| Provisioning | App Store profiles for both App IDs | include the group |
+
+Not needed: push, iCloud, associated domains, HealthKit, network extensions. Camera, microphone, Photos
+(add only) and local network are Info.plist usage strings, not entitlements. Background audio is an
+Info.plist mode (`UIBackgroundModes`: `audio`), no portal capability. The ReplayKit broadcast extension
+needs no special entitlement beyond its App ID and the shared group.
+
+`AppStoreBasicsTests` (in SnapEyeKit, run by `swift test` and the `kit` CI job) fails if a usage string, the
+privacy manifest in the app or extension, the app group on either target, the bundle ids, the shared version
+keys, this document or the icon go missing or drift.
