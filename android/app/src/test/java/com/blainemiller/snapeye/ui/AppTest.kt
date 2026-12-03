@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /** The tabs, the rationale screens that come before each system permission, and the privacy text. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class AppTest {
     @get:Rule val compose = createComposeRule()
 

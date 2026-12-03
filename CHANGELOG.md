@@ -26,6 +26,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   (baselines made in CI), the shared phone-code vectors, and the remote engine against the real
   `snapeye-remote` server. The page now says why a feature is unavailable, keeps keyboard focus in the
   stage, and passes axe (landmarks and headings, contrast, target sizes, focus rings).
+- Android app (Kotlin, Jetpack Compose, `android/`, not released): phone as a camera and microphone over
+  WebRTC (same code format as the browser client, kept in step by shared golden vectors), pairing with
+  the Windows phone remote and pressing its buttons, screen video and screenshots saved to the
+  gallery, nothing uploaded. CI: JVM and Compose tests, emulator tests on API 30 and 35.
 - Studio engine (logic only, not usable yet): `studio-core` (scenes, transitions, titles, rundown,
   edit list, EDL and FCPXML export, versioned project file, state/press surface), `studio-auto`
   (voice-activity detection, auto-director with look-ahead, keyword spotting, standby/resume state

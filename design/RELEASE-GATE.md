@@ -68,11 +68,14 @@ test proves; "Tested" below is only set once those jobs are green.
 
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
-| Android app (Kotlin, Compose): phone camera, remote, capture | - | - | |
 | iOS and iPadOS app: phone camera (WebRTC answer, QR scan, copy/share/QR of the answer code, flip, mic, dim) | yes | partly | codec and session logic tested in CI (golden codes shared with the browser and Android, both directions); the UI flow is tested on iPhone and iPad simulators with a fake WebRTC link. A real camera and a real WebRTC connection to the Windows app are not exercised in CI (no camera on runners) |
 | iOS and iPadOS app: phone remote (scan or paste, buttons from `/api/state`, press) | yes | yes | client tested against a fake server with the real auth rules; simulator UI test pairs, presses and unpairs |
 | iOS and iPadOS app: capture (in-app ReplayKit recording with mic and camera bubble, whole-screen broadcast extension, screenshots to Photos, iPad shortcuts and pointer) | yes | partly | file naming and hand-over folder tested; simulator UI test reaches the screen. ReplayKit and the broadcast extension cannot run on a simulator in CI, so the real recording path is manual |
 | iOS and iPadOS app: App Store basics (icon, privacy manifest, usage strings, release doc) | yes | - | `design/RELEASING-IOS.md`; nothing submitted |
+| Android app: phone camera (WebRTC, foreground service, code format shared with the browser) | yes | partly | CI: golden vectors both ways with the browser client; emulator test runs the real WebRTC stack (offer code in, answer code out, frames arrive) with a generated picture. Manual: real camera/microphone, a locked screen on a real phone, reconnect after Wi-Fi loss (a lost link needs a new code from the computer; no signalling channel exists) |
+| Android app: remote control (pair by QR or link, buttons, press) | yes | yes | Fake host that follows `snapeye-remote`; Compose UI tests; QR reading |
+| Android app: screen capture (MediaProjection, MediaCodec, screenshots to the gallery) | yes | partly | CI tests the encoder (video, video with audio sync), gallery saving and names, frame to picture. Manual: the system consent dialog, system audio, camera overlay on screen video (not built; the audio/video are screen and microphone only) |
+| Android app: store basics (id, adaptive icon, rationale screens, privacy text, signing job) | yes | partly | Signing job runs only by hand with the owner's secrets (`design/RELEASING-ANDROID.md`); no listing made |
 
 ## Browser client
 

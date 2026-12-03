@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
  * sets a cookie, the buttons come from /api/state, a press needs the X-SnapEye header.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class RemoteScreenTest {
     @get:Rule val compose = createComposeRule()
 
