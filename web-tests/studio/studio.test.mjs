@@ -1348,6 +1348,11 @@ if (want("media")) {
   const clips = (await state(page)).media.clips;
   check(clips[0].name === "intro" && clips[0].durationMs > 0, "an imported clip shows its name and length", JSON.stringify(clips[0]));
   check((await tid(page, `audio-${clips[0].id}`).textContent()).includes("Sound") && (await tid(page, `audio-${clips[1].id}`).textContent()).includes("No sound"), "the pool says which clips have sound", "badges");
+  // a clip still getting its first pictures and sound ready says so, then does not
+  check(await tid(page, `preparing-${clips[0].id}`).count() === 1, "a clip that is still opening says Preparing…", "no badge");
+  await advance(page, 1000);
+  await page.waitForFunction((id) => !document.querySelector(`[data-testid="preparing-${id}"]`), clips[0].id);
+  check(true, "and the badge goes when it is ready", "");
   // transport
   await page.getByTestId(`clip-${clips[0].id}`).click();
   await tid(page, "clip-playpause").click();

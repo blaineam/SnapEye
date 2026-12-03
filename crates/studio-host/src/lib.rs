@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+mod clips;
 mod media;
 mod phone;
 
@@ -1070,6 +1071,8 @@ pub struct Rig {
     pending: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
     editor: SharedEditor,
+    /// The clips opened for the show's media sources.
+    clip_host: clips::ClipHost,
     /// Brand mark pictures already read, by path.
     pictures: Mutex<std::collections::HashMap<String, String>>,
     /// The real-time audio engine, for recording the program mix and the inputs.
@@ -1384,6 +1387,18 @@ impl Surface for RigSurface {
             s.items.extend(v.chroma_items());
         }
         s.items.push(g.captions.item());
+        // A clip still opening its first pictures and sound says so; one that cannot open says why.
+        for it in s.items.iter_mut().filter(|i| i["kind"] == "clip") {
+            let Some(id) = it["id"].as_str().map(String::from) else {
+                continue;
+            };
+            if !g.clip_host.ready(&id) {
+                it["preparing"] = Value::Bool(true);
+            }
+            if let Some(p) = g.clip_host.problem(&id) {
+                it["error"] = Value::String(format!("This file can't be played here: {p}"));
+            }
+        }
         // The brand marks' pictures, so the page can draw them (read once per file).
         for it in s.items.iter_mut().filter(|i| i["kind"] == "bug") {
             if let Some(p) = it["image"].as_str().map(String::from) {
@@ -1710,6 +1725,7 @@ fn start(config: &HostConfig) -> Running {
         pending: None,
         editor: editor.clone(),
         pictures: Mutex::new(Default::default()),
+        clip_host: clips::ClipHost::default(),
         audio: None,
         clock: phone_start,
         recordings: config.recordings.clone(),
@@ -1851,6 +1867,12 @@ fn start(config: &HostConfig) -> Running {
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
+                    // Clips: open and close their decoders, make the picture and sound follow the show.
+                    let mut ch = std::mem::take(&mut g.clip_host);
+                    if let Some(v) = &mut g.video {
+                        ch.sync(v, &audio, now, &*tick_log);
+                    }
+                    g.clip_host = ch;
                     let ticked = match &mut g.video {
                         Some(v) => v
                             .tick(now)
@@ -3079,9 +3101,50 @@ mod tests {
         );
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(find(&r, "clip")[0]["positionMs"], 1000);
-        // A scene over it, then it cannot be removed while it is on air.
+        // It plays for real: the picture and the sound follow the show's clock. Give it a scene,
+        // take it, play it, and the program shows its pictures and its sound is in the mixer.
         let r = handle(&s, &json!({"op": "press", "id": "media_scene", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
+        let scene0 = find(&r, "clip")[0]["sceneId"].as_str().unwrap().to_string();
+        for _ in 0..200 {
+            let r = handle(&s, &json!({"op": "state"}));
+            if find(&r, "clip")[0]["preparing"] != true {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        handle(
+            &s,
+            &json!({"op": "press", "id": format!("preview:{scene0}")}),
+        );
+        handle(&s, &json!({"op": "press", "id": "cut"}));
+        let r = handle(&s, &json!({"op": "press", "id": "media_play", "arg": id}));
+        assert_eq!(r["ok"], true, "{r}");
+        let mut first = None;
+        let mut moved = false;
+        let mut loud = false;
+        for _ in 0..80 {
+            std::thread::sleep(Duration::from_millis(50));
+            if let Some(f) = s.program_frame() {
+                match &first {
+                    None => first = Some(f.rgba.clone()),
+                    Some(p) if *p != f.rgba => moved = true,
+                    _ => {}
+                }
+            }
+            let r = handle(&s, &json!({"op": "state"}));
+            loud |= find(&r, "channel")
+                .iter()
+                .any(|c| c["id"] == id.as_str() && c["peak_db"].as_f64().unwrap_or(-100.0) > -50.0);
+            if moved && loud {
+                break;
+            }
+        }
+        assert!(moved, "the program's picture changes while the clip plays");
+        assert!(loud, "the clip's sound reaches its mixer input");
+        handle(&s, &json!({"op": "press", "id": "media_stop", "arg": id}));
+        // It has a scene by now, so it cannot be removed while that is on air.
+        let r = handle(&s, &json!({"op": "state"}));
         let scene = find(&r, "clip")[0]["sceneId"].as_str().unwrap().to_string();
         let others: Vec<String> = find(&r, "scene")
             .iter()
