@@ -13,6 +13,14 @@ final class SnapEyeUITests: XCTestCase {
     /// iPhone has a bottom tab bar; iPad has a floating top bar (which pages with a "Next Page" button when the
     /// tabs do not fit, as on iPad mini) or a sidebar. Look everywhere, paging the bar if needed.
     func openTab(_ name: String) {
+        // Slides (the presenter) lives behind a switch inside the Studio tab.
+        if name == "Present" {
+            openTab("Studio")
+            let slides = app.segmentedControls.buttons["Slides"]
+            XCTAssertTrue(slides.waitForExistence(timeout: 5), "the Slides switch")
+            slides.tap()
+            return
+        }
         let byLabel = NSPredicate(format: "label == %@", name)
         for _ in 0..<6 {
             let button = app.buttons.matching(byLabel).firstMatch
@@ -173,5 +181,16 @@ final class SnapEyeUITests: XCTestCase {
         cam.tap()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-' AND label CONTAINS 'camera'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene")
+    }
+
+    /// Every tab is reachable in one tap, without paging the tab bar, at any width.
+    func testEveryTabIsReachableWithoutPaging() {
+        XCTAssertFalse(app.buttons["Next Page"].exists, "the tab bar does not page")
+        XCTAssertFalse(app.buttons["More"].exists, "nothing hides behind More")
+        for name in ["Camera", "Remote", "Capture", "Studio"] {
+            let byLabel = NSPredicate(format: "label == %@", name)
+            let tab = app.buttons.matching(byLabel).firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 5) && tab.isHittable, "\(name) is one tap away")
+        }
     }
 }

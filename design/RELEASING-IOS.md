@@ -94,3 +94,10 @@ link it, so its memory stays small.
 Size (measured 2026-12-03, unsigned Release archive, iOS device): the app is 22 MB installed (main binary
 8.3 MB with the engine, dead-stripped from the 86 MB static slice, plus WebRTC and the broadcast extension) and
 the .ipa zip is 11.3 MB. No trimming of the engine build is needed.
+
+## Navigation
+
+Four tabs (Camera, Remote, Capture, Studio); Present is a "Slides" switch inside the Studio tab, so the iPad's
+floating tab bar never pages and iPhone never shows "More". The tab view stays sidebar-adaptable, so the sidebar
+is one tap away on iPad. `testEveryTabIsReachableWithoutPaging` checks it (and the iPad mini simulator, the
+narrowest, runs it).

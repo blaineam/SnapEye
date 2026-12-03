@@ -8,8 +8,7 @@ struct RootView: View {
             SwiftUI.Tab("Camera", systemImage: "iphone.rear.camera", value: AppTab.camera) { CameraScreen() }
             SwiftUI.Tab("Remote", systemImage: "dot.radiowaves.left.and.right", value: AppTab.remote) { RemoteScreen() }
             SwiftUI.Tab("Capture", systemImage: "record.circle", value: AppTab.capture) { CaptureScreen() }
-            SwiftUI.Tab("Present", systemImage: "airplayvideo", value: AppTab.present) { PresentScreen(model: env.presentation) }
-            SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioScreen(controller: env.studio) }
+            SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioHub() }
         }
         .tabViewStyle(.sidebarAdaptable)
         .background(SE.bg)
@@ -52,4 +51,25 @@ struct StatusPill: View {
         .accessibilityIdentifier("status")
     }
     var color: Color { tone == .ok ? SE.ok : tone == .rec ? SE.rec : SE.muted }
+}
+
+/// Live Studio and the slide presenter behind one tab.
+struct StudioHub: View {
+    @EnvironmentObject var env: AppEnvironment
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Studio", selection: $env.studioPane) {
+                Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
+                Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .accessibilityIdentifier("studio-pane")
+            switch env.studioPane {
+            case .live: StudioScreen(controller: env.studio)
+            case .slides: PresentScreen(model: env.presentation)
+            }
+        }
+        .background(SE.bg)
+    }
 }

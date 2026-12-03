@@ -18,8 +18,8 @@ struct SnapEyeApp: App {
                 Button("Phone Camera") { env.tab = .camera }.keyboardShortcut("1", modifiers: .command)
                 Button("Remote") { env.tab = .remote }.keyboardShortcut("2", modifiers: .command)
                 Button("Capture") { env.tab = .capture }.keyboardShortcut("3", modifiers: .command)
-                Button("Present") { env.tab = .present }.keyboardShortcut("4", modifiers: .command)
-                Button("Studio") { env.tab = .studio }.keyboardShortcut("5", modifiers: .command)
+                Button("Present") { env.tab = .studio; env.studioPane = .slides }.keyboardShortcut("4", modifiers: .command)
+                Button("Studio") { env.tab = .studio; env.studioPane = .live }.keyboardShortcut("5", modifiers: .command)
                 Divider()
                 Button("Screenshot of SnapEye") { env.requestScreenshot() }.keyboardShortcut("s", modifiers: [.command, .shift])
             }
@@ -27,12 +27,16 @@ struct SnapEyeApp: App {
     }
 }
 
-enum AppTab: String, Hashable { case camera, remote, capture, present, studio }
+enum AppTab: String, Hashable { case camera, remote, capture, studio }
+
+/// Studio and Present share one tab (a switch at the top), so four tabs fit at any width and nothing hides behind "More".
+enum StudioPane: String, Hashable { case live, slides }
 
 /// App-wide state. In UI-test mode (`-SNAPEYE_UITEST`) the network and the WebRTC stack are fakes.
 @MainActor
 final class AppEnvironment: ObservableObject {
     @Published var tab: AppTab = .camera
+    @Published var studioPane: StudioPane = .live
     @Published var screenshotTick = 0
     /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
     private(set) lazy var studio = StudioController()
