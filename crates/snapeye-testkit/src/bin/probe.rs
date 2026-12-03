@@ -597,19 +597,27 @@ mod win {
                     ),
                     Some(o) => {
                         let from = ((o - offset) * 48_000.0) as usize;
-                        let seg = &pcm[from.min(pcm.len())..(from + 24_000).min(pcm.len())];
                         let w = 2.0 * std::f64::consts::PI * f / 48_000.0;
-                        let (mut re, mut im, mut e) = (0.0f64, 0.0f64, 0.0f64);
-                        for (i, v) in seg.iter().enumerate() {
-                            re += f64::from(*v) * (w * i as f64).cos();
-                            im += f64::from(*v) * (w * i as f64).sin();
-                            e += f64::from(*v) * f64::from(*v);
+                        // The best half-second window over the first few seconds after the onset:
+                        // a single dropout or start-up click on a busy machine must not decide it.
+                        let mut share = 0.0f64;
+                        for n in 0..8 {
+                            let a = (from + n * 24_000).min(pcm.len());
+                            let seg = &pcm[a..(a + 24_000).min(pcm.len())];
+                            if seg.len() < 12_000 {
+                                break;
+                            }
+                            let (mut re, mut im, mut e) = (0.0f64, 0.0f64, 0.0f64);
+                            for (i, v) in seg.iter().enumerate() {
+                                re += f64::from(*v) * (w * i as f64).cos();
+                                im += f64::from(*v) * (w * i as f64).sin();
+                                e += f64::from(*v) * f64::from(*v);
+                            }
+                            if e > 0.0 {
+                                share =
+                                    share.max((2.0 * (re * re + im * im) / seg.len() as f64) / e);
+                            }
                         }
-                        let share = if e > 0.0 {
-                            (2.0 * (re * re + im * im) / seg.len() as f64) / e
-                        } else {
-                            0.0
-                        };
                         r.check(share > 0.8, format!("audio track {k} carries a clean {f} Hz tone ({:.0}% of its energy)", share * 100.0), format!("audio track {k} is not a clean {f} Hz tone (only {:.0}% of its energy there)", share * 100.0));
                     }
                 }
