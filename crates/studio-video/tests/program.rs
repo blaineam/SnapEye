@@ -195,7 +195,9 @@ fn title_text_is_drawn_as_text() {
     assert!(t
         .frame
         .rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .any(|p| p[0] == 255 && p[3] == 255));
     assert!(t.rect.y > 0.5, "a lower third sits low");
 }
