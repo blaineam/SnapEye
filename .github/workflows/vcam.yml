@@ -35,7 +35,7 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --locked -p studio-vcam --all-targets -- -D warnings
-      - run: cargo test --locked -p studio-vcam
+      - run: cargo test --no-fail-fast --locked -p studio-vcam
 
   linux-camera:
     name: Linux camera read back through V4L2 (v4l2loopback)
@@ -102,7 +102,7 @@ jobs:
       - run: cargo clippy --locked -p studio-vcam-mf --all-targets -- -D warnings
       - run: cargo clippy --locked -p snapeye-app --all-targets -- -D warnings
       - name: Media source driven like the Frame Server does (no virtual camera needed)
-        run: cargo test --locked -p studio-vcam -p studio-vcam-mf -- --nocapture
+        run: cargo test --no-fail-fast --locked -p studio-vcam -p studio-vcam-mf -- --nocapture
       - name: Create, read back and remove the camera
         shell: pwsh
         run: ./scripts/ci/vcam-windows.ps1 -AllowUnsupported
@@ -118,7 +118,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked -p studio-vcam --features cable-out
+      - run: cargo test --no-fail-fast --locked -p studio-vcam --features cable-out
       - run: cargo build --locked -p studio-vcam --features cable-out --bin vcam-cable
       - run: cargo build --locked -p studio-audio-rt --features cpal --bins
       - name: Add a virtual speaker and microphone (a virtual audio cable)
@@ -155,7 +155,7 @@ jobs:
           targets: aarch64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --locked -p studio-vcam-ffi --all-targets -- -D warnings
-      - run: cargo test --locked -p studio-vcam-ffi
+      - run: cargo test --no-fail-fast --locked -p studio-vcam-ffi
       - name: Build the extension
         working-directory: apple/macOS/CameraExtension
         run: |

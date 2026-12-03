@@ -42,9 +42,9 @@ jobs:
         env:
           SLIDES_DECKS: ${{ runner.temp }}/decks
           SNAPEYE_REQUIRE_SOFFICE: "1"
-        run: cargo test --locked -p studio-slides
+        run: cargo test --no-fail-fast --locked -p studio-slides
       - name: Tests against the checked-in decks
-        run: cargo test --locked -p studio-slides --test pptx --test flatten
+        run: cargo test --no-fail-fast --locked -p studio-slides --test pptx --test flatten
       - name: Builds for WebAssembly
         run: cargo check --locked -p studio-slides --target wasm32-unknown-unknown
 
@@ -64,7 +64,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Tests (goldens must match on every platform within tolerance)
-        run: cargo test --locked -p studio-slides
+        run: cargo test --no-fail-fast --locked -p studio-slides
 
   outputs:
     name: Outputs (browser, Cast simulator, NDI fake, engine)
@@ -85,7 +85,7 @@ jobs:
       - name: Tests, including the simulated Cast receiver, the fake NDI runtime and the compositor layer
         env:
           SLIDES_REQUIRE_GPU: "1"
-        run: cargo test --locked -p studio-slides-out
+        run: cargo test --no-fail-fast --locked -p studio-slides-out
       - run: cargo build --locked -p studio-slides-out --example demo_server
       - run: npm ci --ignore-scripts
         working-directory: web-tests
@@ -117,6 +117,6 @@ jobs:
       - name: Each selected monitor shows its own slide; the other stays untouched
         env:
           SLIDES_REQUIRE_MONITORS: "2"
-        run: cargo test --locked -p studio-slides-out --test windows_displays -- --nocapture
+        run: cargo test --no-fail-fast --locked -p studio-slides-out --test windows_displays -- --nocapture
       - name: All the other tests on Windows
-        run: cargo test --locked -p studio-slides-out
+        run: cargo test --no-fail-fast --locked -p studio-slides-out

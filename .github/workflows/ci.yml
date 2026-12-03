@@ -61,11 +61,11 @@ jobs:
         run: echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --locked -p studio-core -p studio-auto -p studio-audio -p studio-color # Studio's engine, on every OS, whatever else fails
-      - run: cargo test --locked -p studio-host --lib -- --test-threads=1 --nocapture # one at a time and loud, so a crash names the test that died
+      - run: cargo test --no-fail-fast --locked -p studio-core -p studio-auto -p studio-audio -p studio-color # Studio's engine, on every OS, whatever else fails
+      - run: cargo test --no-fail-fast --locked -p studio-host --lib -- --test-threads=1 --nocapture # one at a time and loud, so a crash names the test that died
         env:
           RUST_BACKTRACE: '1'
-      - run: cargo test --workspace --locked
+      - run: cargo test --no-fail-fast --workspace --locked
       - run: cargo run --locked -p snapeye-cli -- doctor
 
   msrv:
@@ -125,7 +125,7 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --locked -p studio-io --all-targets --features midi-hw,streamdeck-hw -- -D warnings
-      - run: cargo test --locked -p studio-io --features midi-hw,streamdeck-hw --test hw_smoke
+      - run: cargo test --no-fail-fast --locked -p studio-io --features midi-hw,streamdeck-hw --test hw_smoke
       - name: Secret Service round trip (GNOME Keyring under a private D-Bus session)
         if: runner.os == 'Linux'
         run: |

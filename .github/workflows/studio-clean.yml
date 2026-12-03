@@ -43,5 +43,5 @@ jobs:
       # Release mode: the allocation, latency, live == offline, quality and ten-minute cost tests
       # all run on the optimised code that ships. `--test-threads 1` keeps the cost ratio honest
       # (no other test competes for the core).
-      - run: cargo test --locked --release -p studio-clean --features plugin -- --test-threads 1 --nocapture
-      - run: cargo test --locked --release -p snapeye-core --test micclean -- --nocapture
+      - run: cargo test --no-fail-fast --locked --release -p studio-clean --features plugin -- --test-threads 1 --nocapture
+      - run: cargo test --no-fail-fast --locked --release -p snapeye-core --test micclean -- --nocapture

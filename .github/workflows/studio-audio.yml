@@ -39,7 +39,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Apple's own effects (AUDelay, AUGraphicEQ, AUDynamicsProcessor) need no third-party plug-in
       # the macOS runner has a GUI session: the editor window tests must run for real, not skip
-      - run: cargo test --locked -p studio-au -p studio-plugin-window -p studio-vst3
+      - run: cargo test --no-fail-fast --locked -p studio-au -p studio-plugin-window -p studio-vst3
         env:
           STUDIO_REQUIRE_GUI: "1"
 
@@ -55,7 +55,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # opens the test plug-in's editor in a real window: size, the plug-in's own child window, repaint
-      - run: cargo test --locked -p studio-plugin-window
+      - run: cargo test --no-fail-fast --locked -p studio-plugin-window
 
   editor-window-linux:
     name: Plug-in editor window (X11 under Xvfb)
@@ -70,7 +70,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
       # opens the test plug-in's editor in an X window: size, painted child, resize request
-      - run: xvfb-run -a cargo test --locked -p studio-plugin-window
+      - run: xvfb-run -a cargo test --no-fail-fast --locked -p studio-plugin-window
         env:
           STUDIO_REQUIRE_X11: "1"
 

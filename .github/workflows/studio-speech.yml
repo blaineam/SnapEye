@@ -60,7 +60,7 @@ jobs:
       - name: Generate the spoken clips (Windows speech)
         shell: pwsh
         run: ./scripts/ci/speech-clips.ps1 -Out $env:STUDIO_SPEECH_CLIPS
-      - run: cargo test --locked -p studio-speech -- --nocapture
+      - run: cargo test --no-fail-fast --locked -p studio-speech -- --nocapture
       - name: Live caption tool on a real microphone (virtual device), with sidecar files
         shell: pwsh
         run: |
@@ -107,4 +107,4 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
           ./scripts/ci/speech-clips.sh "$STUDIO_SPEECH_CLIPS"
-      - run: cargo test --locked -p studio-speech -- --nocapture
+      - run: cargo test --no-fail-fast --locked -p studio-speech -- --nocapture

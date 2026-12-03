@@ -39,7 +39,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt -p studio-follow --check
       - run: cargo clippy --locked -p studio-follow -p studio-pilot --all-targets -- -D warnings
-      - run: cargo test --locked -p studio-follow -p studio-pilot -- --nocapture
+      - run: cargo test --no-fail-fast --locked -p studio-follow -p studio-pilot -- --nocapture
       - run: cargo clippy --locked -p studio-follow --all-targets --features onnx -- -D warnings
       - name: Other targets (browser, iPhone and Android builds)
         if: matrix.os == 'ubuntu-latest'
@@ -74,11 +74,11 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
           ./scripts/ci/follow-clips.sh crates/studio-follow/tests/data "$STUDIO_FOLLOW_CLIPS"
-      - run: cargo test --locked -p studio-follow --test audio_e2e -- --nocapture --test-threads=1
+      - run: cargo test --no-fail-fast --locked -p studio-follow --test audio_e2e -- --nocapture --test-threads=1
       # The live loop on recorded audio: the same recogniser inside the Studio host, slides must advance.
-      - run: cargo test --locked -p studio-pilot --test live_loop -- --nocapture --test-threads=1
+      - run: cargo test --no-fail-fast --locked -p studio-pilot --test live_loop -- --nocapture --test-threads=1
       # The installer's real URLs and pinned checksums: download the Linux engine and model, load them.
-      - run: cargo test --locked -p studio-pilot --test install official_install -- --nocapture
+      - run: cargo test --no-fail-fast --locked -p studio-pilot --test install official_install -- --nocapture
         env:
           STUDIO_NET_INSTALL: '1'
       - name: Keep the accuracy report
@@ -129,7 +129,7 @@ jobs:
           STUDIO_LINUX_MIC: '1'
         run: |
           source scripts/ci/linux-sound.sh
-          cargo test --locked -p studio-pilot --test live_loop the_linux_microphone -- --nocapture --test-threads=1
+          cargo test --no-fail-fast --locked -p studio-pilot --test live_loop the_linux_microphone -- --nocapture --test-threads=1
 
   follow-onnx:
     # The real sentence-embedding model: all-MiniLM-L6-v2 (Apache-2.0) through ONNX Runtime (MIT),
@@ -159,4 +159,4 @@ jobs:
             echo "STUDIO_MINILM_VOCAB=$w/vocab.txt"
             echo "STUDIO_REQUIRE_ONNX=1"
           } >> "$GITHUB_ENV"
-      - run: cargo test --locked -p studio-follow --features onnx --test onnx_real -- --nocapture
+      - run: cargo test --no-fail-fast --locked -p studio-follow --features onnx --test onnx_real -- --nocapture

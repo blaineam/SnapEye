@@ -51,7 +51,7 @@ jobs:
       # Which graphics adapters work here, each tried in its own process (information for the log).
       - run: cargo run --locked -p studio-video --bin studio-gpu-smoke
       # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
-      - run: cargo test --locked -p studio-video -- --test-threads=1
+      - run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1
 
   studio-onnx:
     # The neural matter's real route through ONNX Runtime with a tiny hand-built model, and with the
@@ -80,6 +80,6 @@ jobs:
           echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
       # The real MODNet file (pinned URL and SHA-256 in neural.rs, never bundled) is fetched by
       # the test, which checks the hash itself.
-      - run: cargo test --locked -p studio-video --features onnx --test onnx --test neural --test onnx_real
+      - run: cargo test --no-fail-fast --locked -p studio-video --features onnx --test onnx --test neural --test onnx_real
         env:
           STUDIO_MODEL_DIR: ${{ runner.temp }}/studio-models

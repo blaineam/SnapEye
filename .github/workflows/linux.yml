@@ -39,7 +39,7 @@ jobs:
       - name: Install a headless X server and tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth xclip x11-utils
       - name: Backend tests against a real X server (two displays, a window, hotkeys)
-        run: xvfb-run -a -s "-screen 0 3840x1080x24" cargo test --locked -p snapeye-platform --test x11_session -- --nocapture
+        run: xvfb-run -a -s "-screen 0 3840x1080x24" cargo test --no-fail-fast --locked -p snapeye-platform --test x11_session -- --nocapture
       - name: The command-line tool on a real X session
         run: xvfb-run -a -s "-screen 0 1920x1080x24" bash scripts/ci/linux-x11.sh
 
@@ -60,7 +60,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus
-      - run: dbus-run-session -- cargo test --locked -p snapeye-platform --test wayland_portal -- --nocapture
+      - run: dbus-run-session -- cargo test --no-fail-fast --locked -p snapeye-platform --test wayland_portal -- --nocapture
 
   sway:
     # A real Wayland compositor (Sway, headless), a real screen copy (grim) and clipboard (wl-clipboard).
@@ -131,7 +131,7 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev \
             xvfb xauth x11-utils xdotool imagemagick dbus dbus-x11 python3-dbus python3-gi file
       - run: cargo clippy --locked -p snapeye-app --all-targets -- -D warnings
-      - run: cargo test --locked -p snapeye-app
+      - run: cargo test --no-fail-fast --locked -p snapeye-app
       - run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/ci/linux-app.sh
 
   record-wayland:
