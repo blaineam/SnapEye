@@ -20,8 +20,10 @@ const newPage = (init) => np(browser, base, { init }, r);
   const c = await caps(page);
   r.info(`capabilities: ${JSON.stringify(c)}`);
   if (!c.screen || !(await screenWorks(page))) {
+    const hasScreen = c.screen;
     r.skip("screenshot flow: this engine cannot make a canvas stream that produces frames to stand in for the screen");
-    check(await page.locator("#controls .choice").count() === 0, "so the page offers no capture and says why", "capture offered without screen capture");
+    if (hasScreen) r.info("the page still offers screen capture here; only the canvas stand-in is unusable, so the flow cannot be driven");
+    else check(await page.locator("#controls .choice").count() === 0, "so the page offers no capture and says why", "capture offered without screen capture");
   } else {
   check(await page.locator("#controls button").count() >= 1, "the page offers a screenshot", "no controls were offered");
   await page.getByRole("button", { name: "Take a screenshot" }).click();
@@ -95,7 +97,7 @@ if (recordable) {
 
 // ---- a phone as the camera: link, code back, connected, then recorded as the webcam
 if (recordable) {
-  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: ["camera", "microphone"] });
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: engineName === "chromium" ? ["camera", "microphone"] : [] });
   const host = await ctx.newPage();
   host.on("pageerror", (e) => { console.log("page error:", e.message); r.failures++; });
   await host.addInitScript(fakeScreen);

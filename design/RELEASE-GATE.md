@@ -96,7 +96,7 @@ Rows that need hardware the runner lacks say what stays manual.
 
 ## Browser client
 
-All Browser rows are built and have tests in `web-tests/` (CI job `web`: Chromium, Firefox, WebKit; `web-remote`).
+All Browser rows are built and have tests in `web-tests/` (CI job `web`: Chromium, Firefox, WebKit; `web-remote`). Known limits (wave 4 logs): WebKit on Linux has no MediaRecorder and its canvas stream gives no frames, so screenshot, recording and phone-link steps skip there with the reason printed; Firefox has no camera permission names (only Chromium grants them).
 Tested stays "pending wave" until a wave on a named commit proves it (design/CI-WAVES.md). Locally, Chromium and
 WebKit-on-macOS pass every suite; Firefox cannot launch on this Mac (macOS 27: "Could not find profile folder"), so
 Firefox and Linux WebKit are only proven by a wave. Details per engine: `web-tests/README.md`.

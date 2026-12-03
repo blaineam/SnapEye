@@ -14,6 +14,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 async function phoneLink() {
   const host = await newPage(browser, base, { init: fakeScreen }, r);
   await host.evaluate(() => { window.snapeye.setOption("webcam", true); window.snapeye.setOption("phone_camera", true); });
+  if (!(await host.getByRole("button", { name: "Connect a phone" }).count())) { await host.context().close(); return null; }   // no recorder here, so no phone option
   await host.getByRole("button", { name: "Connect a phone" }).click();
   await host.waitForFunction(() => window.snapeye.state().phone.url);
   return { host, link: await host.evaluate(() => window.snapeye.state().phone.url) };
@@ -94,10 +95,14 @@ for (const [label, width, height] of [["phone", 390, 844], ["small phone", 320, 
 // With the camera refused, the page says so in plain words
 {
   const page = await newPage(browser, base, { init: () => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error("x"), { name: "NotAllowedError" }); }; }, viewport: { width: 390, height: 844 }, ctxOpts: touch, path: "camera/", wait: "#start" }, r);
-  { const { link } = await phoneLink(); await page.goto(link); await page.reload(); await page.waitForFunction(() => !document.getElementById("start").disabled); }
+  const made = await phoneLink();
+  if (!made) r.skip("camera page refusal: this engine cannot host a phone link (no recorder), so the page has no offer to answer");
+  else {
+  await page.goto(made.link); await page.reload(); await page.waitForFunction(() => !document.getElementById("start").disabled);
   await page.click("#start");
   await page.waitForFunction(() => /refused/i.test(document.getElementById("note").textContent), null, { timeout: 8000 }).catch(() => {});
   check(/refused/i.test(await page.locator("#note").innerText()), "camera page: a refused camera is explained", `camera page note: "${await page.locator("#note").innerText()}"`);
+  }
   await page.context().close();
 }
 
