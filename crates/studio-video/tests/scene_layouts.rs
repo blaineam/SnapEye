@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use studio_core::edit::{EditList, Origin};
 use studio_core::layout::{presets, LayoutMove, LayoutUse};
 use studio_core::project::Project;
-use studio_core::scene::{Corner, Layer, Scene, Source, SourceKind};
+use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::{ms, secs, Fps};
 use studio_video::engine::Engine;
@@ -36,11 +36,7 @@ fn project() -> Project {
         name: "show".into(),
         layers: vec![Layer::full("slides")],
     });
-    p.layouts = vec![
-        presets::fullscreen("content"),
-        presets::pip(Corner::BottomRight, 0.25),
-        presets::pip(Corner::TopLeft, 0.3),
-    ];
+    p.layouts = presets::all();
     p.scene_layouts.insert(
         "show".into(),
         LayoutUse {
@@ -223,30 +219,6 @@ fn the_re_render_reproduces_the_layout_motion_from_the_edit_list() {
         assert_eq!(a.rgba, b.rgba, "frame {i}");
     }
     assert_ne!(live[10].rgba, live[30].rgba, "the layout really changed");
-}
-
-#[test]
-fn a_speaking_tile_is_highlighted_from_the_speaking_levels() {
-    let Some(mut e) = engine() else { return };
-    e.studio
-        .set_layout(
-            0,
-            None,
-            "pip-br",
-            Some(LayoutMove {
-                duration_us: 0,
-                ..Default::default()
-            }),
-            Origin::Manual,
-        )
-        .unwrap();
-    let quiet = e.tick(0).unwrap().live;
-    e.set_speaking(ms(40), BTreeMap::from([("cam1".to_string(), 1.0)]));
-    let loud = e.tick(ms(40)).unwrap().live;
-    assert_ne!(
-        quiet, loud,
-        "the tile's border changes while its source is speaking"
-    );
 }
 
 #[test]

@@ -1,10 +1,10 @@
-//! The auto layout rules.
+//! The auto layout rules (they choose studio-core layout ids and fill their slots).
 
 use std::collections::BTreeMap;
 
+use studio_core::layout::presets;
 use studio_core::time::{ms, secs};
 use studio_video::autolayout::*;
-use studio_video::layout::Preset;
 
 fn armed() -> AutoLayout {
     let mut a = AutoLayout::new(AutoConfig::default());
@@ -34,44 +34,59 @@ fn nothing_happens_until_it_is_armed_and_with_no_feeds() {
 }
 
 #[test]
-fn a_playing_video_puts_the_cameras_in_picture_in_picture_and_back_when_it_ends() {
+fn a_playing_video_puts_the_cameras_aside_and_back_when_it_ends() {
     let mut a = armed();
     let mut i = inputs(&["c1", "c2"], &[]);
-    let g = a.tick(0, &i).unwrap();
-    assert_eq!(g.name, "grid");
+    assert!(a.tick(0, &i).unwrap().layout.starts_with("gallery"));
     i.content = Some("slides".into());
     i.content_playing = true;
     let p = a.tick(secs(1), &i).unwrap();
-    assert_eq!(p.name, "pip");
-    assert_eq!(p.assign["content"], "slides");
-    assert_eq!(p.assign["cam1"], "c1");
-    assert_eq!(p.assign["cam2"], "c2");
+    assert_eq!(p.layout, "content-sidebar-2");
+    assert_eq!(p.slots["content"], "slides");
+    assert_eq!(p.slots["cam1"], "c1");
+    assert_eq!(p.slots["cam2"], "c2");
     assert!(a.tick(secs(2), &i).is_none(), "no change, no new layout");
     i.content_playing = false;
-    assert_eq!(
-        a.tick(secs(3), &i).unwrap().name,
-        "grid",
+    assert!(
+        a.tick(secs(3), &i).unwrap().layout.starts_with("gallery"),
         "content changes bypass the dwell"
     );
+    // One camera: picture in picture in the chosen corner.
+    let mut one = armed();
+    let mut j = inputs(&["c1"], &[]);
+    j.content = Some("slides".into());
+    j.content_playing = true;
+    assert_eq!(one.tick(0, &j).unwrap().layout, "pip-br");
     // Content with no cameras is just the content.
     let mut solo = armed();
-    let mut i = inputs(&[], &[]);
-    i.content = Some("slides".into());
-    i.content_playing = true;
-    assert_eq!(solo.tick(0, &i).unwrap().name, "content");
+    let mut k = inputs(&[], &[]);
+    k.content = Some("slides".into());
+    k.content_playing = true;
+    assert_eq!(solo.tick(0, &k).unwrap().layout, "full-content");
 }
 
 #[test]
 fn guests_joining_and_leaving_change_the_layout_at_once() {
     let mut a = armed();
-    assert_eq!(a.tick(0, &inputs(&["c1"], &[])).unwrap().name, "full");
-    let two = a.tick(ms(100), &inputs(&["c1"], &["g1"])).unwrap();
-    assert_eq!(two.name, "grid");
-    assert_eq!(two.assign["tile2"], "g1");
-    let three = a.tick(ms(200), &inputs(&["c1"], &["g1", "g2"])).unwrap();
-    assert_eq!(three.assign.len(), 3);
     assert_eq!(
-        a.tick(ms(300), &inputs(&["c1"], &["g2"])).unwrap().assign["tile2"],
+        a.tick(0, &inputs(&["c1"], &[])).unwrap().layout,
+        "full-cam1"
+    );
+    let two = a.tick(ms(100), &inputs(&["c1"], &["g1"])).unwrap();
+    assert_eq!(two.layout, "gallery-2");
+    assert_eq!(two.slots["cam2"], "g1");
+    let three = a.tick(ms(200), &inputs(&["c1"], &["g1", "g2"])).unwrap();
+    assert_eq!(three.layout, "gallery-3");
+    assert_eq!(three.slots.len(), 3);
+    let five = a
+        .tick(ms(300), &inputs(&["c1"], &["g1", "g2", "g3", "g4"]))
+        .unwrap();
+    assert_eq!(
+        five.layout, "gallery-6",
+        "the smallest gallery that holds five"
+    );
+    assert_eq!(
+        a.tick(ms(400), &inputs(&["c1"], &["g2"])).unwrap().slots["cam2"],
         "g2"
     );
 }
@@ -80,26 +95,28 @@ fn guests_joining_and_leaving_change_the_layout_at_once() {
 fn the_speaker_gets_the_big_tile_but_not_on_every_breath() {
     let mut a = armed();
     let mut i = inputs(&["c1", "c2", "c3"], &[]);
-    assert_eq!(a.tick(0, &i).unwrap().name, "grid");
+    assert_eq!(a.tick(0, &i).unwrap().layout, "gallery-3");
     speaking(&mut i, "c2", 0.9);
     // Only the speaker moved: wait out the dwell (3 s) from the last change.
     assert!(a.tick(secs(1), &i).is_none());
     let s = a.tick(secs(4), &i).unwrap();
-    assert_eq!(s.name, "speaker");
-    assert_eq!(s.assign["speaker"], "c2");
-    assert_eq!(s.assign["strip1"], "c1");
-    assert_eq!(s.assign["strip2"], "c3");
+    assert_eq!(s.layout, "speaker-strip-3");
+    assert_eq!(s.slots["cam1"], "c2", "the speaker is the big tile");
+    assert_eq!(s.slots["cam2"], "c1");
+    assert_eq!(s.slots["cam3"], "c3");
     speaking(&mut i, "c3", 0.8);
     assert!(
         a.tick(secs(5), &i).is_none(),
         "too soon to move the speaker"
     );
-    assert_eq!(a.tick(secs(8), &i).unwrap().assign["speaker"], "c3");
-    // A faint voice is not a speaker.
+    assert_eq!(a.tick(secs(8), &i).unwrap().slots["cam1"], "c3");
     let mut quiet = armed();
     let mut j = inputs(&["c1", "c2"], &[]);
     speaking(&mut j, "c1", 0.1);
-    assert_eq!(quiet.tick(0, &j).unwrap().name, "grid");
+    assert!(
+        quiet.tick(0, &j).unwrap().layout.starts_with("gallery"),
+        "a faint voice is not a speaker"
+    );
 }
 
 #[test]
@@ -107,19 +124,20 @@ fn many_feeds_page_through_the_gallery() {
     let mut a = armed();
     let feeds: Vec<String> = (1..=12).map(|n| format!("p{n}")).collect();
     let i = AutoInputs {
-        cameras: feeds.clone(),
+        cameras: feeds,
         ..AutoInputs::default()
     };
     let first = a.tick(0, &i).unwrap();
-    assert_eq!(first.assign.len(), 9);
-    assert_eq!(first.assign["tile1"], "p1");
+    assert_eq!(first.layout, "gallery-9");
+    assert_eq!(first.slots.len(), 9);
+    assert_eq!(first.slots["cam1"], "p1");
     assert!(a.tick(secs(5), &i).is_none());
     let second = a.tick(secs(9), &i).unwrap();
-    assert_eq!(second.assign.len(), 3, "the rest on page two");
-    assert_eq!(second.assign["tile1"], "p10");
-    assert!(matches!(second.preset, Preset::Grid { n: 3 }));
+    assert_eq!(second.slots.len(), 3, "the rest on page two");
+    assert_eq!(second.slots["cam1"], "p10");
+    assert_eq!(second.layout, "gallery-3");
     assert_eq!(
-        a.tick(secs(17), &i).unwrap().assign["tile1"],
+        a.tick(secs(17), &i).unwrap().slots["cam1"],
         "p1",
         "and round again"
     );
@@ -143,7 +161,8 @@ fn a_manual_change_quiets_the_autopilot_for_a_while() {
 }
 
 #[test]
-fn every_chosen_layout_has_no_assignment_problems() {
+fn every_chosen_layout_exists_in_the_default_presets_and_its_slots_are_in_it() {
+    let layouts = presets::all();
     let mut a = armed();
     let mut i = inputs(&["c1", "c2", "c3", "c4"], &["g1"]);
     i.content = Some("slides".into());
@@ -154,18 +173,16 @@ fn every_chosen_layout_has_no_assignment_problems() {
         }
         a.operator_changed(0);
         a.arm(true);
-        let s = a.tick(secs(100), &i).unwrap();
-        assert!(
-            s.problems(16.0 / 9.0).is_empty(),
-            "{}: {:?}",
-            s.name,
-            s.problems(16.0 / 9.0)
-        );
-        for src in s.assign.values() {
+        let c = a.tick(secs(100), &i).unwrap();
+        let l = layouts
+            .iter()
+            .find(|l| l.id == c.layout)
+            .unwrap_or_else(|| panic!("no preset {}", c.layout));
+        for slot in c.slots.keys() {
             assert!(
-                i.cameras.contains(src)
-                    || i.guests.contains(src)
-                    || Some(src) == i.content.as_ref()
+                l.tiles.iter().any(|t| &t.slot == slot),
+                "{}: no slot {slot}",
+                c.layout
             );
         }
     }

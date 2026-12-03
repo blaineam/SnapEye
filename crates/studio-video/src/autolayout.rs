@@ -14,10 +14,11 @@
 
 use std::collections::BTreeMap;
 
+use studio_core::edit::Origin;
+use studio_core::layout::{LayoutMove, LayoutUse};
 use studio_core::scene::Corner;
+use studio_core::studio::{Studio, StudioError};
 use studio_core::time::Micros;
-
-use crate::layout::{auto_assign, LayoutAnim, LayoutSpec, Preset};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AutoConfig {
@@ -29,7 +30,7 @@ pub struct AutoConfig {
     pub page_rotate_us: Micros,
     /// How long a manual layout change keeps the autopilot quiet.
     pub override_us: Micros,
-    pub anim: LayoutAnim,
+    pub anim: LayoutMove,
 }
 
 impl Default for AutoConfig {
@@ -42,7 +43,10 @@ impl Default for AutoConfig {
             gallery_page: 9,
             page_rotate_us: 8_000_000,
             override_us: 20_000_000,
-            anim: LayoutAnim::glide(600),
+            anim: LayoutMove {
+                duration_us: 600_000,
+                ..LayoutMove::default()
+            },
         }
     }
 }
@@ -102,52 +106,34 @@ impl AutoLayout {
         self.quiet_until
     }
 
-    fn decide(&self, now: Micros, i: &AutoInputs) -> Option<LayoutSpec> {
+    fn decide(&self, now: Micros, i: &AutoInputs) -> Option<AutoChoice> {
         let feeds: Vec<&str> = i
             .cameras
             .iter()
             .chain(&i.guests)
             .map(String::as_str)
             .collect();
-        let cams: Vec<&str> = i.cameras.iter().map(String::as_str).collect();
-        let guests: Vec<&str> = i.guests.iter().map(String::as_str).collect();
-        let (name, preset, assign) = if i.content_playing && i.content.is_some() {
+        let cams = |list: &[&str]| -> BTreeMap<String, String> {
+            list.iter()
+                .enumerate()
+                .map(|(k, f)| (format!("cam{}", k + 1), f.to_string()))
+                .collect()
+        };
+        let (layout, slots) = if i.content_playing && i.content.is_some() {
+            let content = i.content.clone().unwrap_or_default();
             let n = feeds.len().min(3);
-            if n == 0 {
-                let l = Preset::Full {
-                    slot: "content".into(),
-                }
-                .layout("content", 16.0 / 9.0);
-                (
-                    "content",
-                    Preset::Full {
-                        slot: "content".into(),
-                    },
-                    auto_assign(&l, i.content.as_deref(), &[], &[]),
-                )
-            } else {
-                let p = Preset::Pip {
-                    corner: self.cfg.pip_corner,
-                    fraction: self.cfg.pip_fraction,
-                    cams: n,
-                };
-                let l = p.layout("pip", 16.0 / 9.0);
-                (
-                    "pip",
-                    p,
-                    auto_assign(&l, i.content.as_deref(), &cams, &guests),
-                )
-            }
+            let mut slots = cams(&feeds[..n]);
+            slots.insert("content".into(), content);
+            let layout = match n {
+                0 => "full-content".to_string(),
+                1 => format!("pip-{}", corner_code(self.cfg.pip_corner)),
+                n => format!("content-sidebar-{n}"),
+            };
+            (layout, slots)
         } else {
             match feeds.len() {
                 0 => return None,
-                1 => {
-                    let p = Preset::Full {
-                        slot: "content".into(),
-                    };
-                    let a = BTreeMap::from([("content".to_string(), feeds[0].to_string())]);
-                    ("full", p, a)
-                }
+                1 => ("full-cam1".to_string(), cams(&feeds)),
                 n => {
                     let speaker = feeds
                         .iter()
@@ -157,18 +143,17 @@ impl AutoLayout {
                         })
                         .max_by(|a, b| i.levels[*a].total_cmp(&i.levels[*b]));
                     match speaker {
-                        Some(sp) if n <= 9 => {
-                            let mut a = BTreeMap::from([("speaker".to_string(), sp.to_string())]);
-                            for (k, f) in feeds.iter().filter(|f| **f != sp).enumerate() {
-                                a.insert(format!("strip{}", k + 1), f.to_string());
-                            }
-                            ("speaker", Preset::SpeakerStrip { strip: n - 1 }, a)
+                        // The speaker is cam1 (the big tile); the others follow in the strip.
+                        Some(sp) if n <= 4 => {
+                            let mut order = vec![sp];
+                            order.extend(feeds.iter().copied().filter(|f| *f != sp));
+                            (format!("speaker-strip-{n}"), cams(&order))
                         }
                         _ => {
-                            let page = self.cfg.gallery_page.max(1);
+                            let page = self.cfg.gallery_page.clamp(1, 16);
                             let pages = n.div_ceil(page);
                             let idx = if pages > 1 {
-                                (((now.saturating_sub(self.page_started))
+                                ((now.saturating_sub(self.page_started)
                                     / self.cfg.page_rotate_us.max(1))
                                     as usize)
                                     % pages
@@ -177,30 +162,29 @@ impl AutoLayout {
                             };
                             let slice: Vec<&str> =
                                 feeds.iter().copied().skip(idx * page).take(page).collect();
-                            let a = slice
-                                .iter()
-                                .enumerate()
-                                .map(|(k, f)| (format!("tile{}", k + 1), f.to_string()))
-                                .collect();
-                            ("grid", Preset::Grid { n: slice.len() }, a)
+                            (
+                                format!("gallery-{}", gallery_size(slice.len())),
+                                cams(&slice),
+                            )
                         }
                     }
                 }
             }
         };
-        let mut spec = LayoutSpec::new(name, preset, &[], self.cfg.anim);
-        spec.assign = assign;
-        spec.names = i.names.clone();
-        Some(spec)
+        Some(AutoChoice {
+            layout,
+            slots,
+            mv: self.cfg.anim,
+        })
     }
 
     /// The layout to put on air now, if it should change.
-    pub fn tick(&mut self, now: Micros, inputs: &AutoInputs) -> Option<LayoutSpec> {
+    pub fn tick(&mut self, now: Micros, inputs: &AutoInputs) -> Option<AutoChoice> {
         if !self.armed || now < self.quiet_until {
             return None;
         }
-        let spec = self.decide(now, inputs)?;
-        let key = (spec.name.clone(), spec.assign.clone());
+        let choice = self.decide(now, inputs)?;
+        let key = (choice.layout.clone(), choice.slots.clone());
         if self.current.as_ref() == Some(&key) {
             return None;
         }
@@ -212,19 +196,74 @@ impl AutoLayout {
             y.sort();
             x == y
         };
-        if let (Some((cn, ca)), Some(last)) = (&self.current, self.last_change) {
-            let speaker_only = (cn == "speaker" || cn == "grid")
-                && (spec.name == "speaker" || spec.name == "grid")
-                && same_people(ca, &spec.assign);
+        let kind = |l: &str| l.starts_with("speaker-strip") || l.starts_with("gallery");
+        if let (Some((cl, ca)), Some(last)) = (&self.current, self.last_change) {
+            let speaker_only = kind(cl) && kind(&choice.layout) && same_people(ca, &choice.slots);
             if speaker_only && now.saturating_sub(last) < self.cfg.min_dwell_us {
                 return None;
             }
         }
-        if spec.name == "grid" && self.current.as_ref().is_none_or(|(n, _)| n != "grid") {
+        if choice.layout.starts_with("gallery")
+            && self
+                .current
+                .as_ref()
+                .is_none_or(|(l, _)| !l.starts_with("gallery"))
+        {
             self.page_started = now;
         }
         self.current = Some(key);
         self.last_change = Some(now);
-        Some(spec)
+        Some(choice)
     }
+}
+
+/// What the rules chose: one of studio-core's layout ids and who fills its slots.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AutoChoice {
+    pub layout: String,
+    pub slots: BTreeMap<String, String>,
+    pub mv: LayoutMove,
+}
+
+fn corner_code(c: Corner) -> &'static str {
+    match c {
+        Corner::TopLeft => "tl",
+        Corner::TopRight => "tr",
+        Corner::BottomLeft => "bl",
+        Corner::BottomRight => "br",
+    }
+}
+
+/// The smallest gallery preset (2, 3, 4, 6, 9, 16) that holds `n` tiles.
+pub fn gallery_size(n: usize) -> usize {
+    [2usize, 3, 4, 6, 9, 16]
+        .into_iter()
+        .find(|s| *s >= n)
+        .unwrap_or(16)
+}
+
+/// Put a choice on air for `scene`: a changed cast re-fills the slots (no motion, the tiles
+/// change who they show), the same cast moves to the new layout with the choice's motion. The
+/// project needs the layouts (`presets::all()`).
+pub fn apply(
+    studio: &mut Studio,
+    now: Micros,
+    scene: &str,
+    c: &AutoChoice,
+) -> Result<(), StudioError> {
+    let same_cast = studio
+        .project()
+        .scene_layouts
+        .get(scene)
+        .is_some_and(|u| u.slots == c.slots);
+    if !same_cast {
+        return studio.assign_layout(
+            scene,
+            LayoutUse {
+                layout: c.layout.clone(),
+                slots: c.slots.clone(),
+            },
+        );
+    }
+    studio.set_layout(now, Some(scene), &c.layout, Some(c.mv), Origin::Auto)
 }

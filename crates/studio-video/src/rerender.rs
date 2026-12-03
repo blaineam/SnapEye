@@ -75,11 +75,11 @@ pub fn render_with_stinger(
     sink: &mut dyn FrameSink,
 ) -> Result<RenderSummary, RecordError> {
     render_full(
-        project, edit, readers, program, stinger, None, None, fps, length_us, sink,
+        project, edit, readers, program, stinger, None, fps, length_us, sink,
     )
 }
 
-/// The full re-render: stinger animation, the titles that were on air and the layout log.
+/// The full re-render: stinger animation, and the titles that were on air.
 #[allow(clippy::too_many_arguments)]
 pub fn render_full(
     project: &Project,
@@ -88,7 +88,6 @@ pub fn render_full(
     program: &mut Program,
     stinger: Option<&crate::stinger::Stinger>,
     titles: Option<&crate::record::TitleTrack>,
-    layout: Option<&crate::layout::LayoutTimeline>,
     fps: Fps,
     length_us: Micros,
     sink: &mut dyn FrameSink,
@@ -107,10 +106,6 @@ pub fn render_full(
         let mut plan = Plan::from_edit_list(edit, t);
         if let Some(track) = titles {
             plan.titles = track.at(t, fps.time_of(1).max(1));
-        }
-        program.set_layout(layout.and_then(|l| l.frame_at(t)));
-        if let Some(l) = layout {
-            program.set_speaking_levels(l.speaking_at(t));
         }
         if !project.scene_layouts.is_empty() {
             let mut tiles = HashMap::new();

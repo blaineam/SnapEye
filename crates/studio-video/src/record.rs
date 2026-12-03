@@ -132,9 +132,6 @@ pub struct Manifest {
     /// The colour grade of each source at the end of the recording (`grades.json`).
     #[serde(default)]
     pub grades: Option<String>,
-    /// The layout log (`layout.json`): layouts, their animations and who was speaking.
-    #[serde(default)]
-    pub layout: Option<String>,
     /// Length of the recording on the show clock.
     pub length_us: Micros,
 }
@@ -144,7 +141,6 @@ pub const EDIT_LIST_NAME: &str = "edit-list.json";
 pub const CAPTIONS_NAME: &str = "captions.json";
 pub const TITLES_NAME: &str = "titles.json";
 pub const GRADES_NAME: &str = "grades.json";
-pub const LAYOUT_NAME: &str = "layout.json";
 
 /// One title on air at one frame: its rendered HTML and animation state.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -205,21 +201,6 @@ impl TitleTrack {
 }
 
 impl Manifest {
-    /// The layout log on the recording's clock, if layouts were used.
-    pub fn read_layout(
-        &self,
-        dir: &Path,
-    ) -> Result<Option<crate::layout::LayoutTimeline>, RecordError> {
-        let Some(name) = &self.layout else {
-            return Ok(None);
-        };
-        let text = std::fs::read_to_string(dir.join(name))
-            .map_err(|e| RecordError::Manifest(format!("{name}: {e}")))?;
-        serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|e| RecordError::Manifest(e.to_string()))
-    }
-
     /// The colour grades the sources had, to set on the program before a re-render.
     pub fn read_grades(
         &self,
@@ -396,7 +377,6 @@ impl IsoRecorder {
         length_us: Micros,
         captions: Option<&CaptionLayer>,
         grades: &BTreeMap<String, studio_color::Grade>,
-        layout: &crate::layout::LayoutTimeline,
     ) -> Result<Manifest, RecordError> {
         let mut sources = Vec::new();
         for t in self.tracks {
@@ -426,7 +406,6 @@ impl IsoRecorder {
             captions: captions.map(|_| CAPTIONS_NAME.into()),
             titles: (!self.titles.frames.is_empty()).then(|| TITLES_NAME.into()),
             grades: (!grades.is_empty()).then(|| GRADES_NAME.into()),
-            layout: (!layout.is_empty()).then(|| LAYOUT_NAME.into()),
             length_us,
         };
         let w = |name: &str, text: String| {
@@ -434,12 +413,6 @@ impl IsoRecorder {
                 .map_err(|e| RecordError::Io(name.into(), e.to_string()))
         };
         w(EDIT_LIST_NAME, edit.to_json())?;
-        if !layout.is_empty() {
-            w(
-                LAYOUT_NAME,
-                serde_json::to_string(&layout.rebased(self.started_at)).expect("layout serialises"),
-            )?;
-        }
         if !grades.is_empty() {
             w(
                 GRADES_NAME,

@@ -266,7 +266,6 @@ fn titles_that_were_on_air_come_back_in_the_re_render() {
             &mut program,
             None,
             with_titles.then_some(&track),
-            None,
             m.fps,
             m.length_us,
             sink.as_mut(),
