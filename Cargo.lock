@@ -5713,6 +5713,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-vcam"
+version = "0.1.0"
+dependencies = [
+ "font8x8",
+ "libc",
+ "memmap2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "studio-video"
 version = "0.1.0"
 dependencies = [

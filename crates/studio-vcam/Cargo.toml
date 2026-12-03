@@ -1,0 +1,22 @@
+[package]
+name = "studio-vcam"
+description = "SnapEye Studio: virtual camera and microphone core (frame ring, formats, no-signal card, health) and per-OS back ends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+memmap2 = "0.9"
+font8x8 = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"
