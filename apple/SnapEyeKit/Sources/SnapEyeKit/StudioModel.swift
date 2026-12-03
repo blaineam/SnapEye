@@ -12,7 +12,8 @@ public final class StudioModel: ObservableObject {
 
     public init(transport: StudioTransport) { client = StudioClient(transport: transport) }
 
-    public func refresh() async { let client = client; await run { try client.state() } }
+    /// Reading the state does not clear a refusal the person has not yet seen; their next action does.
+    public func refresh() async { let client = client; await run(keepsMessage: true) { try client.state() } }
     public func press(_ id: String, arg: Any? = nil) async {
         let client = client
         let arg = arg.map { UncheckedBox($0) }
@@ -53,10 +54,10 @@ public final class StudioModel: ObservableObject {
 
     private struct UncheckedBox<T>: @unchecked Sendable { let value: T; init(_ v: T) { value = v } }
 
-    private func run(_ work: @escaping @Sendable () throws -> StudioState) async {
+    private func run(keepsMessage: Bool = false, _ work: @escaping @Sendable () throws -> StudioState) async {
         let result: Result<StudioState, Error> = await Task.detached { Result { try work() } }.value
         switch result {
-        case .success(let s): state = s; message = nil; connected = true
+        case .success(let s): state = s; if !keepsMessage { message = nil }; connected = true
         case .failure(let e): message = e.localizedDescription
         }
     }

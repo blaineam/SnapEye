@@ -87,3 +87,14 @@ final class SpokenWordsTests: XCTestCase {
         XCTAssertEqual((r["arg"] as? [String: Bool])?["on"], true)
     }
 }
+
+@MainActor
+final class RefusalVisibilityTests: XCTestCase {
+    func testARefusalSurvivesTheNextPollAndClearsOnTheNextAction() async {
+        let m = StudioModel(transport: FakeStudio([sampleState, #"{"ok":false,"error":"No encoder."}"#, sampleState, sampleState]))
+        await m.refresh()
+        await m.press("record"); XCTAssertEqual(m.message, "No encoder.")
+        await m.refresh(); XCTAssertEqual(m.message, "No encoder.", "a poll must not hide it")
+        await m.press("cut"); XCTAssertNil(m.message)
+    }
+}
