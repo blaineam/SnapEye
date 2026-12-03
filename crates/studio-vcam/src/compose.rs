@@ -11,20 +11,27 @@ pub enum Corner {
     BottomRight,
 }
 
-/// Put `cam` (BGRA, `cw` x `ch`) over `base` (BGRA, `bw` x `bh`, changed in place) in `corner`,
-/// `fraction` of the base width wide, keeping the camera's shape, with a 2% margin; optionally
-/// mirrored left to right like a mirror.
+/// Where and how the camera picture sits.
+#[derive(Clone, Copy, Debug)]
+pub struct Overlay {
+    pub corner: Corner,
+    /// Width as a fraction of the base width (0.05 to 0.5).
+    pub fraction: f32,
+    /// Flip left to right, like a mirror.
+    pub mirror: bool,
+}
+
+/// Put `cam` (BGRA) over `base` (BGRA, changed in place), sizes given as (width, height), keeping
+/// the camera's shape and a 2% margin.
 pub fn overlay_corner(
     base: &mut [u8],
-    bw: usize,
-    bh: usize,
+    base_size: (usize, usize),
     cam: &[u8],
-    cw: usize,
-    ch: usize,
-    corner: Corner,
-    fraction: f32,
-    mirror: bool,
+    cam_size: (usize, usize),
+    o: Overlay,
 ) {
+    let ((bw, bh), (cw, ch)) = (base_size, cam_size);
+    let (corner, fraction, mirror) = (o.corner, o.fraction, o.mirror);
     if bw == 0
         || bh == 0
         || cw == 0
@@ -83,7 +90,17 @@ mod tests {
             (Corner::BottomRight, (190, 90)),
         ] {
             let mut base = vec![9u8; bw * bh * 4];
-            overlay_corner(&mut base, bw, bh, &cam, 40, 30, corner, 0.25, false);
+            overlay_corner(
+                &mut base,
+                (bw, bh),
+                &cam,
+                (40, 30),
+                Overlay {
+                    corner,
+                    fraction: 0.25,
+                    mirror: false,
+                },
+            );
             let i = (probe.1 * bw + probe.0) * 4;
             assert_ne!(base[i], 9, "{corner:?} not drawn at {probe:?}");
             // the middle of the picture is untouched
@@ -93,25 +110,25 @@ mod tests {
         let mut mirrored = plain.clone();
         overlay_corner(
             &mut plain,
-            bw,
-            bh,
+            (bw, bh),
             &cam,
-            40,
-            30,
-            Corner::TopLeft,
-            0.25,
-            false,
+            (40, 30),
+            Overlay {
+                corner: Corner::TopLeft,
+                fraction: 0.25,
+                mirror: false,
+            },
         );
         overlay_corner(
             &mut mirrored,
-            bw,
-            bh,
+            (bw, bh),
             &cam,
-            40,
-            30,
-            Corner::TopLeft,
-            0.25,
-            true,
+            (40, 30),
+            Overlay {
+                corner: Corner::TopLeft,
+                fraction: 0.25,
+                mirror: true,
+            },
         );
         let left = (10 * bw + 8) * 4;
         assert_eq!(plain[left + 2], 255, "red on the left");
@@ -121,7 +138,17 @@ mod tests {
     #[test]
     fn degenerate_input_is_ignored() {
         let mut b = vec![1u8; 16];
-        overlay_corner(&mut b, 2, 2, &[], 0, 0, Corner::TopLeft, 0.2, false);
+        overlay_corner(
+            &mut b,
+            (2, 2),
+            &[],
+            (0, 0),
+            Overlay {
+                corner: Corner::TopLeft,
+                fraction: 0.2,
+                mirror: false,
+            },
+        );
         assert!(b.iter().all(|&v| v == 1));
     }
 }
