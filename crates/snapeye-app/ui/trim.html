@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SnapEye Trim</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { display: grid; grid-template-rows: auto 1fr auto auto auto; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #stage { display: grid; place-items: center; padding: 18px 20px; min-height: 0; background: var(--bg); }
+  video { max-width: 100%; max-height: 100%; border-radius: 10px; background: #000; box-shadow: var(--shadow); }
+  .transport { display: flex; align-items: center; gap: 4px; padding: 8px 20px 0; background: var(--surface); }
+  .ib { width: 38px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--text); }
+  .ib:hover { background: var(--surface-2); }
+  .ib svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ib .solid { fill: currentColor; stroke: none; }
+  .ib.play { background: var(--surface-2); width: 44px; }
+  .time { margin-left: 10px; font: 13px ui-monospace, "Cascadia Mono", monospace; color: var(--muted); }
+  .time b { color: var(--text); font-weight: 600; }
+  .grow { flex: 1; }
+  .mark { padding: 5px 12px; min-height: 30px; font-size: 12px; }
+  #timeline { background: var(--surface); padding: 12px 28px 6px; }
+  #track { position: relative; height: 52px; border-radius: 10px; background: var(--surface-2); cursor: pointer; touch-action: none; }
+  #band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); pointer-events: none; }
+  .key { position: absolute; top: 14px; bottom: 14px; width: 2px; margin-left: -1px; background: var(--muted); opacity: .45; border-radius: 1px; pointer-events: none; }
+  .handle { position: absolute; top: -4px; bottom: -4px; width: 16px; margin-left: -8px; border-radius: 6px; background: var(--accent); cursor: ew-resize; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: grid; place-items: center; }
+  .handle::after { content: ""; width: 2px; height: 18px; border-radius: 1px; background: rgba(255,255,255,.85); }
+  .handle:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  #head { position: absolute; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; border-radius: 1px; }
+  #head::before { content: ""; position: absolute; top: 0; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+  .scale { display: flex; justify-content: space-between; font: 11px ui-monospace, monospace; color: var(--muted); padding: 8px 0 0; }
+  .summary { display: flex; align-items: center; gap: 14px; padding: 6px 28px 10px; background: var(--surface); flex-wrap: wrap; font-size: 13px; }
+  .summary b { font: 600 13px ui-monospace, "Cascadia Mono", monospace; }
+  .pill { padding: 4px 12px; border-radius: 999px; font-size: 12px; background: var(--surface-2); color: var(--muted); }
+  .pill.fast { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 14%, transparent); }
+  .link { border: 0; background: none; color: var(--accent); text-decoration: underline; font-size: 12px; padding: 2px 4px; }
+  footer { display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--surface); border-top: 1px solid var(--line); }
+  #result { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #result.ok { color: var(--accent-2); }
+  #result.bad { color: var(--danger); }
+  .busy #bar { display: block; }
+  #bar { display: none; height: 3px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: slide 1.1s linear infinite; }
+  @keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+  @media (prefers-reduced-motion: reduce) { #bar { animation: none; background: var(--accent); } }
+  .btn[disabled] { opacity: .55; cursor: default; }
+  kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+</style></head>
+<body data-esc-closes="no">
+<header><h1 id="name">Recording</h1><span class="meta" id="meta"></span></header>
+<div id="stage"><video id="v" preload="auto" aria-label="The recording"></video></div>
+<div class="transport" role="group" aria-label="Playback">
+  <button class="ib" id="toStart" title="Go to the start of the clip" aria-label="Go to the start of the clip"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path class="solid" d="M18 6v12L9 12z"/></svg></button>
+  <button class="ib" id="back" title="Back one frame (Left)" aria-label="Back one frame"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="ib play" id="play" title="Play the clip (Space)" aria-label="Play"><svg viewBox="0 0 24 24"><path class="solid" id="playicon" d="M8 5v14l11-7z"/></svg></button>
+  <button class="ib" id="fwd" title="Forward one frame (Right)" aria-label="Forward one frame"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button class="ib" id="toEnd" title="Go to the end of the clip" aria-label="Go to the end of the clip"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path class="solid" d="M6 6v12l9-6z"/></svg></button>
+  <span class="time" id="time" aria-live="off"></span>
+  <span class="grow"></span>
+  <button class="btn mark" id="setIn" title="Start the clip here (I)">Start here <kbd>I</kbd></button>
+  <button class="btn mark" id="setOut" title="End the clip here (O)">End here <kbd>O</kbd></button>
+</div>
+<div id="timeline">
+  <div id="track" aria-label="Timeline. Click to move the playhead.">
+    <div id="band"></div>
+    <div class="handle" id="hIn" role="slider" tabindex="0" aria-label="Start of the clip" title="Drag, or use the arrow keys"></div>
+    <div class="handle" id="hOut" role="slider" tabindex="0" aria-label="End of the clip" title="Drag, or use the arrow keys"></div>
+    <div id="head"></div>
+  </div>
+  <div class="scale"><span>0:00</span><span id="endlabel"></span></div>
+</div>
+<div class="summary">
+  <span>Start <b id="sIn"></b></span><span>End <b id="sOut"></b></span><span>Length <b id="sLen"></b></span>
+  <span class="pill" id="hint"></span><button class="link" id="snap" hidden title="Move the start to the keyframe before it (K)">Snap to keyframe</button>
+</div>
+<div id="bar"></div>
+<footer><span id="result" role="status"></span>
+  <button class="btn" id="close" title="Close without saving (Esc)">Close</button>
+  <button class="btn primary" id="save" title="Save a trimmed copy next to the original (Ctrl+S)">Save trimmed copy</button>
+</footer>
+<script src="app.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const v = $("v"), track = $("track");
+let info, frameUs = 33333, inUs = 0, outUs = 0, plan = null, busy = false, saved = null;
+const fmt = (us, ms = true) => { const s = Math.max(0, us) / 1e6, m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(ms ? 3 : 0).padStart(ms ? 6 : 2, "0")}`; };
+const frameTime = (n) => Math.round((n * 1e6 * info.fps_den) / info.fps_num);
+const snapFrame = (us) => frameTime(Math.round((us * info.fps_num) / (1e6 * info.fps_den)));
+const frameNo = (us) => Math.round((us * info.fps_num) / (1e6 * info.fps_den));
+const clampUs = (us) => Math.max(0, Math.min(info.duration_us, us));
+const nowUs = () => Math.round(v.currentTime * 1e6);
+const px = (us) => (us / info.duration_us) * 100 + "%";
+
+function seek(us) { v.currentTime = (snapFrame(clampUs(us)) + frameUs / 2) / 1e6; }   // the middle of the frame, so rounding can't pick its neighbour
+function step(n) { v.pause(); seek(frameTime(Math.max(0, frameNo(nowUs()) + n))); }
+
+function layout() {
+  $("band").style.left = px(inUs); $("band").style.width = ((outUs - inUs) / info.duration_us) * 100 + "%";
+  $("hIn").style.left = px(inUs); $("hOut").style.left = px(outUs);
+  $("hIn").setAttribute("aria-valuetext", fmt(inUs)); $("hOut").setAttribute("aria-valuetext", fmt(outUs));
+  $("sIn").textContent = fmt(inUs); $("sOut").textContent = fmt(outUs); $("sLen").textContent = fmt(outUs - inUs);
+  $("head").style.left = px(Math.min(nowUs(), info.duration_us));
+  refreshPlan();
+}
+let planTimer, planSeq = 0;
+function refreshPlan() {
+  clearTimeout(planTimer);
+  planTimer = setTimeout(async () => {
+    const seq = ++planSeq;
+    try { const p = await invoke("trim_plan", { startUs: inUs, endUs: outUs }); if (seq !== planSeq) return; plan = p; showPlan(); }
+    catch (e) { plan = null; $("hint").className = "pill"; $("hint").textContent = String(e); $("snap").hidden = true; }
+  }, 60);
+}
+function showPlan() {
+  const fast = plan.method === "copy";
+  $("hint").className = "pill" + (fast ? " fast" : "");
+  $("hint").textContent = fast ? "Instant: no re-encode, no quality loss" : "Quick re-encode: the start is between keyframes";
+  $("snap").hidden = fast;
+}
+function tick() { $("time").innerHTML = `<b>${fmt(nowUs())}</b> &nbsp; frame ${frameNo(nowUs())}`; $("head").style.left = px(Math.min(nowUs(), info.duration_us)); }
+function onFrame() {
+  tick();
+  if (!v.paused && nowUs() >= outUs) { v.pause(); seek(inUs); }
+  if (!v.paused) loop();
+}
+function loop() { v.requestVideoFrameCallback ? v.requestVideoFrameCallback(onFrame) : requestAnimationFrame(onFrame); }
+v.addEventListener("seeked", tick); v.addEventListener("timeupdate", tick);
+v.addEventListener("play", () => { setPlay(true); loop(); }); v.addEventListener("pause", () => setPlay(false));
+function setPlay(on) { $("playicon").setAttribute("d", on ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"); $("play").title = on ? "Pause (Space)" : "Play the clip (Space)"; $("play").setAttribute("aria-label", on ? "Pause" : "Play"); }
+function toggle() { if (v.paused) { if (nowUs() < inUs || nowUs() >= outUs - frameUs) seek(inUs); v.play(); } else v.pause(); }
+
+function setIn(us) { inUs = Math.min(snapFrame(clampUs(us)), outUs - frameUs); saved = null; layout(); }
+function setOut(us) { outUs = Math.max(snapFrame(clampUs(us)), inUs + frameUs); saved = null; layout(); }
+$("setIn").onclick = () => setIn(nowUs()); $("setOut").onclick = () => setOut(nowUs());
+$("toStart").onclick = () => { v.pause(); seek(inUs); }; $("toEnd").onclick = () => { v.pause(); seek(outUs - frameUs); };
+$("back").onclick = () => step(-1); $("fwd").onclick = () => step(1); $("play").onclick = toggle;
+$("snap").onclick = snapToKey;
+function snapToKey() { const k = Math.max(0, ...info.keyframes_us.filter((t) => t <= inUs)); setIn(k); seek(k); }
+
+// timeline: click or drag to move the playhead; drag a handle to move that end
+let dragging = null;
+const usAt = (e) => { const r = track.getBoundingClientRect(); return clampUs(((e.clientX - r.left) / r.width) * info.duration_us); };
+track.addEventListener("pointerdown", (e) => {
+  track.setPointerCapture(e.pointerId); const h = e.target.closest(".handle");
+  dragging = h ? h.id : "head"; v.pause();
+  if (!h) seek(usAt(e)); else h.focus();
+});
+track.addEventListener("pointermove", (e) => {
+  if (!dragging) return; const us = usAt(e);
+  if (dragging === "hIn") { setIn(us); seek(inUs); } else if (dragging === "hOut") { setOut(us); seek(outUs - frameUs); } else seek(us);
+});
+track.addEventListener("pointerup", () => { dragging = null; });
+for (const [id, set, get] of [["hIn", setIn, () => inUs], ["hOut", setOut, () => outUs]]) {
+  $(id).addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+    e.preventDefault(); e.stopPropagation(); set(get() + d * (e.shiftKey ? 1e6 : frameUs)); seek(id === "hIn" ? inUs : outUs - frameUs);
+  });
+}
+
+async function save() {
+  if (busy) return; busy = true; document.body.classList.add("busy"); $("save").disabled = true; v.pause();
+  $("result").className = ""; $("result").textContent = plan && plan.method === "copy" ? "Saving…" : "Re-encoding…";
+  try {
+    const r = await invoke("trim_apply", { startUs: inUs, endUs: outUs });
+    saved = r;
+    $("result").className = "ok"; $("result").textContent = `Saved ${r.path} (${r.method === "copy" ? "instant copy" : "re-encoded"}, ${r.seconds.toFixed(1)} s)`;
+    $("save").textContent = "Show in folder"; $("save").onclick = () => invoke("reveal", { path: r.path });
+  } catch (e) { $("result").className = "bad"; $("result").textContent = String(e); }
+  busy = false; document.body.classList.remove("busy"); $("save").disabled = false;
+}
+$("save").onclick = save; $("close").onclick = closeSelf;
+addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (mod && key === "s") { e.preventDefault(); (saved ? () => {} : save)(); }
+  else if (e.key === "Escape") closeSelf();
+  else if (e.key === " ") { e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -Math.round(info.fps_num / info.fps_den) : -1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? Math.round(info.fps_num / info.fps_den) : 1); }
+  else if (!mod && key === "i") setIn(nowUs()); else if (!mod && key === "o") setOut(nowUs()); else if (!mod && key === "k" && !$("snap").hidden) snapToKey();
+});
+
+(async () => {
+  try { info = await invoke("trim_state"); } catch (e) { $("result").className = "bad"; $("result").textContent = String(e); return; }
+  frameUs = Math.round((1e6 * info.fps_den) / info.fps_num); outUs = snapFrame(info.duration_us);
+  $("name").textContent = info.name || "Recording";
+  $("meta").textContent = `${info.width}×${info.height} · ${info.fps_num / info.fps_den} fps · ${fmt(info.duration_us, false)}${info.audio_tracks ? " · with sound" : ""}`;
+  $("endlabel").textContent = fmt(info.duration_us, false);
+  for (const k of info.keyframes_us) { const d = document.createElement("div"); d.className = "key"; d.style.left = px(k); track.insertBefore(d, $("band")); }
+  v.src = T.core.convertFileSrc(info.path);
+  v.addEventListener("loadedmetadata", () => { seek(0); layout(); window.__trimReady = true; }, { once: true });
+  layout(); $("play").focus();
+})();
+</script></body></html>

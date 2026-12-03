@@ -17,13 +17,15 @@
   p { margin: 2px 0 8px; font-size: 12px; color: var(--muted); max-height: 3.9em; overflow: hidden; word-break: break-all; }
   .acts { display: flex; gap: 8px; }
   .acts .btn { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+  .acts #edit { border-color: transparent; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .acts #edit { color: #0b0d14; } }
 </style></head>
 <body class="clear">
   <div id="card" role="status">
     <img id="shot" alt="Preview of what was captured">
     <div id="icon" aria-hidden="true"><svg viewBox="0 0 24 24" id="glyph"></svg></div>
     <div class="body"><h1 id="title"></h1><p id="detail"></p>
-      <div class="acts"><button class="btn" id="reveal">Show in folder</button><button class="btn" id="dismiss">Dismiss</button></div></div>
+      <div class="acts"><button class="btn" id="edit" style="display:none"></button><button class="btn" id="reveal">Show in folder</button><button class="btn" id="dismiss">Dismiss</button></div></div>
   </div>
 <script src="app.js"></script>
 <script>
@@ -44,6 +46,10 @@
       $("glyph").innerHTML = t.kind === "error" ? '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>'
         : '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>';
     }
+    // Screenshots can be marked up, and recordings trimmed, straight from the preview.
+    const edit = t.kind === "image" && ["Screenshot saved", "Copied to the clipboard"].includes(t.title) ? ["Mark up", "markup_open_last"]
+      : t.kind === "video" ? ["Trim", "trim_open_last"] : null;
+    if (edit) { $("edit").textContent = edit[0]; $("edit").style.display = ""; $("edit").addEventListener("click", () => invoke(edit[1])); }
     if (t.path) $("reveal").addEventListener("click", () => { invoke("reveal", { path: t.path }); closeSelf(); }); else $("reveal").style.display = "none";
     start();
   })();

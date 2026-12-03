@@ -258,6 +258,54 @@ pub fn copy_to_clipboard(frame: &Frame) -> Result<()> {
         .map_err(|e| Error::Backend(format!("could not copy to the clipboard: {e}")))
 }
 
+/// Read an image file (PNG, JPEG or WebP) as a frame.
+pub fn load_image(path: &Path) -> Result<Frame> {
+    let img = image::open(path)
+        .map_err(|e| Error::Backend(format!("could not open {}: {e}", path.display())))?
+        .to_rgba8();
+    let (width, height) = img.dimensions();
+    Ok(Frame {
+        width,
+        height,
+        format: snapeye_core::PixelFormat::Rgba8,
+        stride: width as usize * 4,
+        data: img.into_raw(),
+        pts_us: 0,
+    })
+}
+
+/// Save an edited copy of `original` next to it, named `<name><suffix>.<ext>` and never
+/// overwriting a file. `dir` is used when the original is not a file (a capture that only went
+/// to the clipboard).
+pub fn save_edited(
+    original: Option<&Path>,
+    dir: &Path,
+    suffix: &str,
+    frame: &Frame,
+    format: ImageFormat,
+) -> Result<PathBuf> {
+    let (folder, base) = match original.and_then(|p| Some((p.parent()?, p.file_name()?))) {
+        Some((d, n)) => (d.to_path_buf(), n.to_string_lossy().into_owned()),
+        None => (
+            dir.to_path_buf(),
+            naming::file_name("SnapEye", stamp_now(), extension(format)),
+        ),
+    };
+    let wanted = format!(
+        "{}.{}",
+        base.rsplit_once('.').map_or(base.as_str(), |(s, _)| s),
+        extension(format)
+    );
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| Error::Backend(format!("could not create {}: {e}", folder.display())))?;
+    let bytes = encode(frame, format)?;
+    let name = naming::suffixed_name(&wanted, suffix, |n| folder.join(n).exists());
+    let path = folder.join(name);
+    std::fs::write(&path, bytes)
+        .map_err(|e| Error::Backend(format!("could not write {}: {e}", path.display())))?;
+    Ok(path)
+}
+
 /// Do what the settings say with a finished capture.
 pub fn deliver(frame: &Frame, settings: &Settings) -> Result<Delivered> {
     match settings.destination {
@@ -384,5 +432,45 @@ mod tests {
             ..none
         };
         assert_eq!(target_dir(&some).unwrap(), PathBuf::from("/x"));
+    }
+
+    #[test]
+    fn edited_copies_sit_next_to_the_original_and_never_overwrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let orig = dir.path().join("Shot.png");
+        let f = frame();
+        std::fs::write(&orig, encode(&f, ImageFormat::Png).unwrap()).unwrap();
+        let a = save_edited(Some(&orig), dir.path(), " markup", &f, ImageFormat::Png).unwrap();
+        assert_eq!(a.file_name().unwrap(), "Shot markup.png");
+        let b = save_edited(Some(&orig), dir.path(), " markup", &f, ImageFormat::Png).unwrap();
+        assert_eq!(b.file_name().unwrap(), "Shot markup 2.png");
+        let c = save_edited(Some(&a), dir.path(), " markup", &f, ImageFormat::Jpeg).unwrap();
+        assert_eq!(
+            c.file_name().unwrap(),
+            "Shot markup.jpg",
+            "a different format is a different name"
+        );
+        let d = save_edited(None, dir.path(), " markup", &f, ImageFormat::Png).unwrap();
+        assert!(d
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("SnapEye "));
+        assert!(d
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .ends_with(" markup.png"));
+    }
+
+    #[test]
+    fn images_load_with_the_right_colours() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.png");
+        std::fs::write(&p, encode(&frame(), ImageFormat::Png).unwrap()).unwrap();
+        let g = load_image(&p).unwrap();
+        assert_eq!((g.width, g.height), (3, 2));
+        assert_eq!(g.to_rgba()[0..4], [30, 20, 10, 255]);
+        assert!(load_image(&dir.path().join("missing.png")).is_err());
     }
 }

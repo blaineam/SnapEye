@@ -39,13 +39,44 @@ struct Active {
 
 /// What the little preview window shows after a capture.
 #[derive(Clone, Serialize)]
-struct Toast {
+pub(crate) struct Toast {
     /// "image", "video" or "error"
     kind: String,
     title: String,
     detail: String,
     path: Option<String>,
     data_url: Option<String>,
+}
+
+impl Toast {
+    pub(crate) fn image(
+        title: &str,
+        detail: String,
+        path: Option<String>,
+        data_url: Option<String>,
+    ) -> Toast {
+        Toast {
+            kind: "image".into(),
+            title: title.into(),
+            detail,
+            path,
+            data_url,
+        }
+    }
+}
+
+/// A short notice in the corner. `kind` is "image", "video" or "error".
+pub(crate) fn toast_with(app: &AppHandle, title: &str, detail: &str, kind: &str) {
+    toast(
+        app,
+        Toast {
+            kind: kind.into(),
+            title: title.into(),
+            detail: detail.into(),
+            path: None,
+            data_url: None,
+        },
+    );
 }
 
 pub struct AppState {
@@ -61,8 +92,14 @@ pub struct AppState {
     remote_error: Mutex<Option<String>>,
 }
 
-fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
+pub(crate) fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
     app.state::<AppState>()
+}
+
+impl AppState {
+    pub(crate) fn settings_clone(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
 }
 
 /// Show a message box (the app has no console). Skipped when `SNAPEYE_NO_DIALOG` is set.
@@ -138,10 +175,14 @@ pub fn run() {
     let show_settings = has("--show-settings") || first_run;
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Starting SnapEye again (from the Start menu, say) brings up its settings.
-            open_settings(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Starting SnapEye again (from the Start menu, say) brings up its settings, unless it
+            // was asked to open a picture or a recording.
+            if !crate::edit::handle_args(app, &args) {
+                open_settings(app);
+            }
         }))
+        .manage(crate::edit::EditState::default())
         .manage(AppState {
             settings: Mutex::new(settings),
             recording: Mutex::new(None),
@@ -159,6 +200,16 @@ pub fn run() {
             set_option,
             toolbar_resize,
             get_toast,
+            crate::edit::markup_state,
+            crate::edit::markup_set,
+            crate::edit::markup_undo,
+            crate::edit::markup_redo,
+            crate::edit::markup_finish,
+            crate::edit::markup_open_last,
+            crate::edit::trim_state,
+            crate::edit::trim_plan,
+            crate::edit::trim_apply,
+            crate::edit::trim_open_last,
             reveal,
             list_cameras,
             get_remote,
@@ -170,7 +221,8 @@ pub fn run() {
             log_line("setup: tray built");
             start_hotkeys(app.handle().clone());
             apply_remote(app.handle());
-            if show_settings {
+            let opened = crate::edit::handle_args(app.handle(), &args);
+            if show_settings && !opened {
                 log_line("setup: opening settings");
                 open_settings(app.handle());
                 log_line("setup: settings requested");
@@ -202,6 +254,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &item("window", "Capture window")?,
             &record,
             &item("toolbar", "Show toolbar")?,
+            &item("markup", "Mark up last screenshot")?,
+            &item("trim", "Trim last recording")?,
             &PredefinedMenuItem::separator(app)?,
             &item("settings", "Settings...")?,
             &item("quit", "Quit SnapEye")?,
@@ -249,6 +303,8 @@ fn handle_action(app: &AppHandle, name: &str) {
             std::thread::spawn(move || toggle_record(&app));
         }
         "toolbar" => open_toolbar(app),
+        "markup" => crate::edit::open_markup_last(app),
+        "trim" => crate::edit::open_trim_last(app),
         "settings" => open_settings(app),
         "quit" => {
             let app = app.clone();
@@ -330,6 +386,14 @@ fn capture(kind: Kind) -> Result<Option<Frame>, String> {
 fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
     match snapeye_output::deliver(frame, settings) {
         Ok(delivered) => {
+            crate::edit::remember_shot(
+                app,
+                frame,
+                match &delivered {
+                    Delivered::File(p) => Some(p.clone()),
+                    Delivered::Clipboard => None,
+                },
+            );
             if !settings.show_thumbnail {
                 return;
             }
@@ -370,7 +434,7 @@ fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
 }
 
 /// A small PNG of the capture, as a `data:` URL for the preview window.
-fn thumbnail(frame: &Frame) -> Option<String> {
+pub(crate) fn thumbnail(frame: &Frame) -> Option<String> {
     use base64::Engine;
     let width = 560u32.min(frame.width);
     let height = ((u64::from(frame.height) * u64::from(width)) / u64::from(frame.width.max(1)))
@@ -510,6 +574,7 @@ fn finish_recording(app: &AppHandle) {
     set_tray_tooltip(app, "SnapEye");
     match active.rec.stop() {
         Ok(s) => {
+            crate::edit::remember_video(app, s.path.clone());
             let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
             if !s.audio_tracks.is_empty() {
                 detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
@@ -581,7 +646,7 @@ fn start_hotkeys(app: AppHandle) {
 // ---------------------------------------------------------------- windows
 
 /// Primary display in logical units: x, y, width, height.
-fn primary_area(app: &AppHandle) -> (f64, f64, f64, f64) {
+pub(crate) fn primary_area(app: &AppHandle) -> (f64, f64, f64, f64) {
     match app.primary_monitor().ok().flatten() {
         Some(m) => {
             let sf = m.scale_factor();
@@ -597,7 +662,7 @@ fn primary_area(app: &AppHandle) -> (f64, f64, f64, f64) {
     }
 }
 
-fn close_window(app: &AppHandle, label: &str) {
+pub(crate) fn close_window(app: &AppHandle, label: &str) {
     if let Some(w) = app.get_webview_window(label) {
         let _ = w.close();
     }
@@ -659,7 +724,7 @@ fn log_line(line: &str) {
 }
 
 /// Show the preview/notice window in the corner for a few seconds.
-fn toast(app: &AppHandle, t: Toast) {
+pub(crate) fn toast(app: &AppHandle, t: Toast) {
     *state(app).toast.lock().unwrap() = Some(t);
     close_window(app, "thumb");
     let (ax, ay, aw, ah) = primary_area(app);

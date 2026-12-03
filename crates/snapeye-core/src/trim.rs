@@ -128,22 +128,9 @@ pub fn plan(info: &VideoInfo, req: TrimRequest) -> Result<TrimPlan> {
     })
 }
 
-/// `Screen Recording 2026-12-02 at 10.00.00.mp4` becomes `... trimmed.mp4`, then `... trimmed 2.mp4`
-/// when that name is taken. `exists` says whether a file name is already used.
+/// `Clip.mp4` becomes `Clip trimmed.mp4` (then `Clip trimmed 2.mp4` when that is taken).
 pub fn trimmed_name(file_name: &str, exists: impl Fn(&str) -> bool) -> String {
-    let (stem, ext) = match file_name.rsplit_once('.') {
-        Some((s, e)) => (s, format!(".{e}")),
-        None => (file_name, String::new()),
-    };
-    let stem = stem.strip_suffix(" trimmed").unwrap_or(stem);
-    let first = format!("{stem} trimmed{ext}");
-    if !exists(&first) {
-        return first;
-    }
-    (2..)
-        .map(|n| format!("{stem} trimmed {n}{ext}"))
-        .find(|c| !exists(c))
-        .unwrap_or(first)
+    crate::naming::suffixed_name(file_name, " trimmed", exists)
 }
 
 #[cfg(test)]

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SnapEye Markup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .group { display: flex; align-items: center; gap: 2px; }
+  .group.seg { gap: 2px; }
+  .tool { width: 38px; height: 34px; display: grid; place-items: center; border: 0; background: none; border-radius: 8px; color: var(--muted); position: relative; }
+  .tool:hover { color: var(--text); background: var(--surface-2); }
+  .tool[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .tool:disabled { opacity: .35; cursor: default; background: none; }
+  .tool svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tool svg .solid { fill: currentColor; stroke: none; }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+  .swatches { gap: 8px; padding: 0 4px; }
+  .dot { display: block; border-radius: 50%; background: currentColor; }
+  .spacer { flex: 1; }
+  .chip { display: none; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--surface-2); font-size: 12px; color: var(--muted); }
+  .chip.on { display: inline-flex; }
+  .chip button { border: 0; background: none; width: 22px; height: 22px; border-radius: 50%; color: var(--muted); }
+  .chip button:hover { background: var(--line); color: var(--text); }
+  main { position: relative; overflow: auto; display: grid; place-items: center; padding: 24px;
+    background: repeating-conic-gradient(var(--surface-2) 0% 25%, var(--bg) 0% 50%) 50% / 20px 20px; }
+  #stage { position: relative; line-height: 0; box-shadow: var(--shadow); border-radius: 4px; background: #000; }
+  canvas { display: block; max-width: none; touch-action: none; }
+  #view { cursor: crosshair; }
+  #say { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: var(--surface);
+    border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .18s; }
+  #say.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #say { transition: none; } }
+  #typer { position: absolute; display: none; margin: 0; padding: 0 2px; border: 1.5px dashed var(--accent); background: rgba(255,255,255,.55); resize: none; overflow: hidden;
+    font: 600 14px/1.2 ui-monospace, "Cascadia Mono", monospace; user-select: text; outline: none; border-radius: 2px; min-width: 40px; color: #11131c; }
+  footer { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+  footer .name { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+  .btn[disabled] { opacity: .6; cursor: default; }
+</style></head>
+<body data-esc-closes="no">
+<header role="toolbar" aria-label="Markup tools">
+  <div class="group seg" id="tools" role="group" aria-label="Tool">
+    <button class="tool" data-tool="arrow" title="Arrow (A)" aria-label="Arrow" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button>
+    <button class="tool" data-tool="rect" title="Rectangle (R)" aria-label="Rectangle" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
+    <button class="tool" data-tool="ellipse" title="Ellipse (O)" aria-label="Ellipse" aria-pressed="false"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+    <button class="tool" data-tool="text" title="Text (T)" aria-label="Text" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 7V5h12v2M12 5v14M9 19h6"/></svg></button>
+    <button class="tool" data-tool="highlight" title="Highlight (H)" aria-label="Highlight" aria-pressed="false"><svg viewBox="0 0 24 24"><rect class="solid" x="4" y="9" width="16" height="7" rx="1.5" opacity=".45"/><path d="M4 19h16"/></svg></button>
+    <button class="tool" data-tool="pixelate" title="Pixelate to hide (P)" aria-label="Pixelate" aria-pressed="false"><svg viewBox="0 0 24 24"><rect class="solid" x="4" y="4" width="8" height="8" opacity=".9"/><rect class="solid" x="12" y="12" width="8" height="8" opacity=".9"/><rect x="4" y="4" width="16" height="16"/></svg></button>
+    <button class="tool" data-tool="blur" title="Blur to hide (B)" aria-label="Blur" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" class="solid"/><circle cx="12" cy="12" r="7" stroke-dasharray="1.5 3"/></svg></button>
+    <button class="tool" data-tool="crop" title="Crop (C)" aria-label="Crop" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></svg></button>
+  </div>
+  <div class="group swatches" id="colors" role="group" aria-label="Colour"></div>
+  <div class="group seg" id="sizes" role="group" aria-label="Thickness">
+    <button class="tool" data-size="1" title="Thin (1)" aria-label="Thin" aria-pressed="false"><span class="dot" style="width:5px;height:5px"></span></button>
+    <button class="tool" data-size="2" title="Medium (2)" aria-label="Medium" aria-pressed="true"><span class="dot" style="width:9px;height:9px"></span></button>
+    <button class="tool" data-size="3" title="Thick (3)" aria-label="Thick" aria-pressed="false"><span class="dot" style="width:14px;height:14px"></span></button>
+  </div>
+  <div class="group">
+    <button class="tool" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -4)"/></svg></button>
+    <button class="tool" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12" transform="translate(0 -4)"/></svg></button>
+  </div>
+  <span class="chip" id="cropchip"><span id="croptext"></span><button id="uncrop" title="Remove the crop" aria-label="Remove the crop">&times;</button></span>
+  <span class="spacer"></span>
+  <button class="btn" id="discard" title="Close without saving (Esc)">Discard</button>
+  <button class="btn" id="copy" title="Copy the marked-up picture (Ctrl+C)">Copy</button>
+  <button class="btn primary" id="save" title="Save a copy next to the original (Ctrl+S)">Save</button>
+</header>
+<main id="main">
+  <div id="stage"><canvas id="view" tabindex="0" aria-label="The picture. Drag to draw with the chosen tool."></canvas><textarea id="typer" rows="1" aria-label="Text to add" spellcheck="false"></textarea></div>
+  <div id="say" role="status"></div>
+</main>
+<footer><span class="name" id="name"></span><span><kbd>A</kbd> arrow &nbsp;<kbd>R</kbd> box &nbsp;<kbd>T</kbd> text &nbsp;<kbd>P</kbd> hide &nbsp;<kbd>C</kbd> crop</span></footer>
+<script src="app.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d", { willReadFrequently: true });
+const COLORS = [["Red", [225, 29, 72]], ["Indigo", [79, 70, 229]], ["Teal", [13, 148, 136]], ["White", [255, 255, 255]], ["Black", [17, 19, 28]]];
+let img, W = 0, H = 0, glyphs = [], k = 1;           // k: size factor for big pictures
+let doc = { shapes: [], crop: null };
+let tool = "arrow", color = 0, size = 2, hist = { can_undo: false, can_redo: false };
+let committed;                                      // canvas holding the picture with the shapes so far
+let drag = null, typing = null, busy = false, discardArmed = false;
+
+const col = (a = 255) => { const c = COLORS[color][1]; return { r: c[0], g: c[1], b: c[2], a }; };
+const css = (c) => `rgba(${c.r},${c.g},${c.b},${c.a / 255})`;
+const widths = () => [2, 4, 8][size - 1] * k;
+const textSize = () => [14, 21, 35][size - 1] * Math.max(1, Math.round(k * 0.75));
+const rectOf = (a, b) => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) });
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// ---------- drawing the shapes: the same maths as snapeye-core's rasteriser, so what you see is what is saved
+function drawShape(c, s) {
+  if (s.type === "arrow") {
+    const [x0, y0] = s.from, [x1, y1] = s.to, w = s.width;
+    c.strokeStyle = c.fillStyle = css(s.color); c.lineWidth = w; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const head = Math.min(Math.max(w * 4, 12), len), ux = dx / len, uy = dy / len, bx = x1 - ux * head, by = y1 - uy * head, side = head / 2;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(bx - uy * side, by + ux * side); c.lineTo(bx + uy * side, by - ux * side); c.closePath(); c.fill();
+  } else if (s.type === "rect") {
+    const r = s.rect; c.fillStyle = css(s.color);
+    if (s.fill) { c.fillRect(r.x, r.y, r.width, r.height); return; }
+    const w = Math.max(1, Math.min(s.width, Math.floor(r.width / 2) + 1, Math.floor(r.height / 2) + 1));
+    c.fillRect(r.x, r.y, r.width, w); c.fillRect(r.x, r.y + r.height - w, r.width, w);
+    c.fillRect(r.x, r.y + w, w, Math.max(0, r.height - 2 * w)); c.fillRect(r.x + r.width - w, r.y + w, w, Math.max(0, r.height - 2 * w));
+  } else if (s.type === "ellipse") {
+    const r = s.rect; if (!r.width || !r.height) return;
+    c.strokeStyle = css(s.color); c.lineWidth = s.width;
+    c.beginPath(); c.ellipse(r.x + r.width / 2, r.y + r.height / 2, Math.max(0.5, r.width / 2 - s.width / 2), Math.max(0.5, r.height / 2 - s.width / 2), 0, 0, Math.PI * 2); c.stroke();
+  } else if (s.type === "text") {
+    const sc = Math.ceil(Math.max(7, s.size) / 7); c.fillStyle = css(s.color);
+    let x = s.at[0], y = s.at[1];
+    for (const ch of s.text) {
+      if (ch === "\n") { x = s.at[0]; y += 9 * sc; continue; }
+      const code = ch >= " " && ch <= "~" ? ch.charCodeAt(0) - 32 : 31;
+      glyphs[code].forEach((bits, col) => { for (let row = 0; row < 7; row++) if ((bits >> row) & 1) c.fillRect(x + col * sc, y + row * sc, sc, sc); });
+      x += 6 * sc;
+    }
+  } else if (s.type === "highlight") {
+    c.fillStyle = css(s.color); c.fillRect(s.rect.x, s.rect.y, s.rect.width, s.rect.height);
+  } else if (s.type === "pixelate") pixelate(c, s.rect, s.block);
+  else if (s.type === "blur") blur(c, s.rect, s.radius);
+}
+function region(c, r) {
+  const x = clamp(r.x, 0, W), y = clamp(r.y, 0, H), x1 = clamp(r.x + r.width, 0, W), y1 = clamp(r.y + r.height, 0, H);
+  return x1 > x && y1 > y ? { x, y, w: x1 - x, h: y1 - y } : null;
+}
+function pixelate(c, r, block) {
+  const g = region(c, r); if (!g) return; block = Math.max(2, block);
+  const d = c.getImageData(g.x, g.y, g.w, g.h), p = d.data;
+  for (let by = 0; by < g.h; by += block) for (let bx = 0; bx < g.w; bx += block) {
+    const bw = Math.min(block, g.w - bx), bh = Math.min(block, g.h - by), n = bw * bh; let s = [0, 0, 0];
+    for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { const i = (y * g.w + x) * 4; s[0] += p[i]; s[1] += p[i + 1]; s[2] += p[i + 2]; }
+    const a = s.map((v) => Math.floor((v + n / 2) / n));
+    for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { const i = (y * g.w + x) * 4; p[i] = a[0]; p[i + 1] = a[1]; p[i + 2] = a[2]; p[i + 3] = 255; }
+  }
+  c.putImageData(d, g.x, g.y);
+}
+function blur(c, r, radius) {
+  const g = region(c, r); if (!g) return; const rad = Math.max(1, radius);
+  const d = c.getImageData(g.x, g.y, g.w, g.h), p = d.data, w = g.w, h = g.h;
+  for (let pass = 0; pass < 3; pass++) for (const horizontal of [true, false]) {
+    const lines = horizontal ? h : w, len = horizontal ? w : h, src = Uint8ClampedArray.from(p);
+    const at = (l, q) => (horizontal ? l * w + q : q * w + l) * 4, n = 2 * rad + 1;
+    for (let l = 0; l < lines; l++) for (let ch = 0; ch < 3; ch++) {
+      let sum = 0; for (let j = -rad; j <= rad; j++) sum += src[at(l, clamp(j, 0, len - 1)) + ch];
+      for (let q = 0; q < len; q++) {
+        p[at(l, q) + ch] = Math.floor((sum + n / 2) / n);
+        sum += src[at(l, clamp(q + rad + 1, 0, len - 1)) + ch] - src[at(l, clamp(q - rad, 0, len - 1)) + ch];
+      }
+    }
+  }
+  c.putImageData(d, g.x, g.y);
+}
+
+// ---------- the view: committed picture, then what is being drawn, then the crop shade
+function bake() {
+  committed = document.createElement("canvas"); committed.width = W; committed.height = H;
+  const c = committed.getContext("2d", { willReadFrequently: true });
+  c.drawImage(img, 0, 0); doc.shapes.forEach((s) => drawShape(c, s));
+}
+function paint() {
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(committed, 0, 0);
+  if (drag && drag.shape && !["crop"].includes(drag.tool)) {
+    if (["pixelate", "blur"].includes(drag.tool)) { const t = document.createElement("canvas"); t.width = W; t.height = H; const tc = t.getContext("2d", { willReadFrequently: true }); tc.drawImage(committed, 0, 0); drawShape(tc, drag.shape); ctx.drawImage(t, 0, 0); }
+    else drawShape(ctx, drag.shape);
+  }
+  const crop = drag && drag.tool === "crop" && drag.shape ? drag.shape.rect : doc.crop;
+  if (crop) {
+    ctx.save(); ctx.fillStyle = "rgba(11,13,20,.55)"; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(crop.x, crop.y, crop.width, crop.height); ctx.fill("evenodd");
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, k * 1.5); ctx.strokeRect(crop.x, crop.y, crop.width, crop.height); ctx.restore();
+  }
+}
+function fit() {
+  const main = $("main"), room = [main.clientWidth - 48, main.clientHeight - 48];
+  const s = Math.min(1, room[0] / W, room[1] / H);        // never scale a small picture up
+  view.style.width = Math.round(W * s) + "px"; view.style.height = Math.round(H * s) + "px"; scale = s;
+}
+let scale = 1;
+const pt = (e) => { const r = view.getBoundingClientRect(); return [Math.round(clamp((e.clientX - r.left) * W / r.width, 0, W)), Math.round(clamp((e.clientY - r.top) * H / r.height, 0, H))]; };
+
+// ---------- editing
+async function commit(next) {
+  doc = next; bake(); paint(); updateChips();
+  hist = await invoke("markup_set", { doc: JSON.stringify(doc) }); buttons();
+}
+function buttons() { $("undo").disabled = !hist.can_undo; $("redo").disabled = !hist.can_redo; }
+function updateChips() {
+  $("cropchip").classList.toggle("on", !!doc.crop);
+  if (doc.crop) $("croptext").textContent = `Crop ${doc.crop.width} × ${doc.crop.height}`;
+}
+async function applyHistory(h) { hist = h; doc = h.doc; bake(); paint(); updateChips(); buttons(); }
+const undo = async () => { cancelText(); applyHistory(await invoke("markup_undo")); };
+const redo = async () => { cancelText(); applyHistory(await invoke("markup_redo")); };
+
+function shapeFor(t, a, b) {
+  const r = rectOf(a, b);
+  switch (t) {
+    case "arrow": return { type: "arrow", from: a, to: b, color: col(), width: Math.round(widths()) };
+    case "rect": return { type: "rect", rect: r, color: col(), width: Math.round(widths()), fill: false };
+    case "ellipse": return { type: "ellipse", rect: r, color: col(), width: Math.round(widths()) };
+    case "highlight": return { type: "highlight", rect: r, color: col(90) };
+    case "pixelate": return { type: "pixelate", rect: r, block: Math.round(9 * k) };
+    case "blur": return { type: "blur", rect: r, radius: Math.round(7 * k) };
+    case "crop": return { type: "crop", rect: r };
+  }
+}
+view.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (tool === "text") { commitText(); startText(e); return; }
+  commitText(); view.setPointerCapture(e.pointerId); const a = pt(e); drag = { tool, a, shape: null }; discardArmed = false;
+});
+view.addEventListener("pointermove", (e) => {
+  if (!drag) return; const b = pt(e);
+  const tiny = Math.hypot(b[0] - drag.a[0], b[1] - drag.a[1]) < 3;
+  drag.shape = tiny ? null : shapeFor(drag.tool, drag.a, b); paint();
+});
+view.addEventListener("pointerup", async (e) => {
+  if (!drag) return; const d = drag; drag = null;
+  const b = pt(e), s = Math.hypot(b[0] - d.a[0], b[1] - d.a[1]) < 3 ? null : shapeFor(d.tool, d.a, b);
+  if (!s) { paint(); return; }
+  if (s.type === "crop") { if (s.rect.width > 4 && s.rect.height > 4) await commit({ ...doc, crop: s.rect }); else paint(); return; }
+  await commit({ ...doc, shapes: [...doc.shapes, s] });
+});
+view.addEventListener("pointercancel", () => { drag = null; paint(); });
+
+// text: a box over the picture; Enter adds it, Shift+Enter starts a new line, Esc cancels
+const typer = $("typer");
+function startText(e) {
+  const at = pt(e); typing = { at };
+  typer.style.display = "block"; typer.value = "";
+  const px = Math.max(12, textSize() * scale * 0.9);
+  typer.style.fontSize = px + "px"; typer.style.left = at[0] * scale + "px"; typer.style.top = at[1] * scale + "px";
+  typer.style.color = COLORS[color][0] === "White" ? "#11131c" : css(col()); typer.style.width = "160px"; typer.style.height = px * 1.5 + "px";
+  setTimeout(() => typer.focus(), 0);
+}
+typer.addEventListener("input", () => { typer.style.height = "auto"; typer.style.height = typer.scrollHeight + "px"; });
+typer.addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitText(); }
+  else if (e.key === "Escape") { e.preventDefault(); cancelText(); }
+});
+typer.addEventListener("blur", () => commitText());
+function cancelText() { typing = null; typer.style.display = "none"; typer.value = ""; }
+async function commitText() {
+  if (!typing) return; const t = typer.value.replace(/\s+$/, ""), at = typing.at; cancelText();
+  if (t) await commit({ ...doc, shapes: [...doc.shapes, { type: "text", at, text: t, color: col(), size: textSize() }] });
+}
+
+// ---------- chrome
+document.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.tool)));
+function pick(t) { commitText(); tool = t; document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === t)); view.style.cursor = t === "text" ? "text" : "crosshair"; }
+COLORS.forEach(([name, c], i) => {
+  const b = document.createElement("button"); b.className = "sw"; b.style.background = `rgb(${c})`; b.title = name; b.setAttribute("aria-label", name);
+  b.setAttribute("aria-pressed", i === color); b.addEventListener("click", () => { color = i; [...$("colors").children].forEach((x, j) => x.setAttribute("aria-pressed", j === i)); });
+  $("colors").appendChild(b);
+});
+document.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => setSize(Number(b.dataset.size))));
+function setSize(n) { size = n; document.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.size) === n)); }
+$("undo").addEventListener("click", undo); $("redo").addEventListener("click", redo);
+$("uncrop").addEventListener("click", () => commit({ ...doc, crop: null }));
+$("discard").addEventListener("click", closeSelf);
+$("save").addEventListener("click", () => finish("save")); $("copy").addEventListener("click", () => finish("copy"));
+let sayTimer; function say(t) { $("say").textContent = t; $("say").classList.add("on"); clearTimeout(sayTimer); sayTimer = setTimeout(() => $("say").classList.remove("on"), 2600); }
+async function finish(action) {
+  if (busy) return; await commitText(); busy = true; $("save").disabled = $("copy").disabled = true;
+  try { await invoke("markup_finish", { action }); } catch (e) { busy = false; $("save").disabled = $("copy").disabled = false; say(String(e)); }
+}
+addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (mod && key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && key === "y") { e.preventDefault(); redo(); }
+  else if (mod && key === "s") { e.preventDefault(); finish("save"); }
+  else if (mod && key === "c") { e.preventDefault(); finish("copy"); }
+  else if (e.key === "Escape") {
+    if (typing) return cancelText();
+    if (drag) { drag = null; return paint(); }
+    if (doc.shapes.length || doc.crop) { if (!discardArmed) { discardArmed = true; say("Press Esc again to discard your changes"); return; } }
+    closeSelf();
+  } else if (!mod && !e.altKey && !typing) {
+    const t = { a: "arrow", r: "rect", o: "ellipse", t: "text", h: "highlight", p: "pixelate", b: "blur", c: "crop" }[key];
+    if (t) { e.preventDefault(); pick(t); } else if ("123".includes(key) && key.length === 1) setSize(Number(key));
+  }
+});
+addEventListener("resize", () => { if (W) fit(); });
+
+(async () => {
+  const s = await invoke("markup_state");
+  glyphs = s.glyphs; W = s.width; H = s.height; k = Math.max(1, Math.round(Math.max(W, H) / 1400));
+  $("name").textContent = s.name || "Screenshot";
+  img = new Image(); img.src = s.image; await img.decode();
+  view.width = W; view.height = H; doc = s.history.doc; hist = s.history; bake(); fit(); paint(); updateChips(); buttons();
+  view.focus();
+  window.__markupReady = true;
+})();
+</script></body></html>

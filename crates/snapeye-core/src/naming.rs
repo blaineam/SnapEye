@@ -37,6 +37,25 @@ pub fn unique_path(dir: &Path, name: &str, exists: impl Fn(&Path) -> bool) -> Pa
         .expect("unbounded range")
 }
 
+/// `Clip.mp4` + ` trimmed` becomes `Clip trimmed.mp4`, then `Clip trimmed 2.mp4`, and so on while
+/// the name is taken (`exists` says whether a file name is used). Editing a file that already ends
+/// in the suffix does not stack it (`Clip trimmed.mp4` gives `Clip trimmed 2.mp4`, not `trimmed trimmed`).
+pub fn suffixed_name(file_name: &str, suffix: &str, exists: impl Fn(&str) -> bool) -> String {
+    let (stem, ext) = match file_name.rsplit_once('.') {
+        Some((s, e)) => (s, format!(".{e}")),
+        None => (file_name, String::new()),
+    };
+    let stem = stem.strip_suffix(suffix).unwrap_or(stem);
+    let first = format!("{stem}{suffix}{ext}");
+    if !exists(&first) {
+        return first;
+    }
+    (2..)
+        .map(|n| format!("{stem}{suffix} {n}{ext}"))
+        .find(|c| !exists(c))
+        .unwrap_or(first)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

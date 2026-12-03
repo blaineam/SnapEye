@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod edit;
+#[cfg(windows)]
 mod install;
 
 #[cfg(windows)]
