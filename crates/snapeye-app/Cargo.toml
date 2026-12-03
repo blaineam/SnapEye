@@ -30,6 +30,7 @@ studio-io = { path = "../studio-io", default-features = false }
 studio-camera = { path = "../studio-camera" }
 studio-color = { path = "../studio-color" }
 studio-clean = { path = "../studio-clean", features = ["plugin"] }
+studio-vcam = { path = "../studio-vcam" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"
 serde.workspace = true
@@ -37,7 +38,6 @@ serde_json.workspace = true
 base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
-studio-vcam = { path = "../studio-vcam" }
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",

@@ -480,6 +480,197 @@ fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanSurface {
     }
 }
 
+/// The virtual camera and microphone as the page controls them. The camera runs on Windows (the
+/// Media Foundation virtual camera fed from the program); elsewhere the card says what is missing.
+struct VcamHost {
+    ctl: studio_vcam::controller::Controller,
+    #[cfg(windows)]
+    running: Option<WinVcam>,
+}
+
+/// The virtual camera is created in the multithreaded COM apartment (`VirtualCamera::start`), where
+/// its interface may be used and released from any thread; it is only ever dropped, never called.
+#[cfg(windows)]
+#[allow(dead_code)] // held only to keep the camera alive until it is dropped
+pub(crate) struct CamHandle(pub(crate) studio_vcam::platform::windows::VirtualCamera);
+#[cfg(windows)]
+// SAFETY: see above; the handle is only held to keep the camera alive and dropped once.
+unsafe impl Send for CamHandle {}
+
+#[cfg(windows)]
+struct WinVcam {
+    session: studio_vcam::session::Session,
+    cam: Option<CamHandle>,
+    ring_file: std::path::PathBuf,
+}
+
+#[cfg(windows)]
+impl Drop for WinVcam {
+    fn drop(&mut self) {
+        drop(self.cam.take());
+        let _ = studio_vcam::platform::windows::unregister_source(
+            studio_vcam::platform::windows::Scope::CurrentUser,
+        );
+        studio_vcam::platform::windows::remove_ring_dir(&self.ring_file);
+    }
+}
+
+fn this_os() -> studio_vcam::capability::Os {
+    #[cfg(windows)]
+    return studio_vcam::capability::Os::Windows {
+        build: studio_vcam::platform::windows::build_number(),
+    };
+    #[cfg(not(windows))]
+    studio_vcam::capability::Os::Linux {
+        pipewire: false,
+        v4l2loopback: false,
+    }
+}
+
+impl VcamHost {
+    fn new() -> Self {
+        VcamHost {
+            ctl: studio_vcam::controller::Controller::new(this_os()),
+            #[cfg(windows)]
+            running: None,
+        }
+    }
+
+    #[cfg(windows)]
+    fn start(&mut self) -> Result<(), String> {
+        use studio_vcam::platform::windows as w;
+        if !w::supported() {
+            return Err(studio_vcam::capability::capability(this_os()).camera_text);
+        }
+        let dll = std::env::current_exe()
+            .ok()
+            .map(|p| p.with_file_name("studio_vcam_mf.dll"))
+            .filter(|d| d.exists())
+            .ok_or("The camera component (studio_vcam_mf.dll) is not next to SnapEye.")?;
+        let pd = std::env::var_os("ProgramData")
+            .map(std::path::PathBuf::from)
+            .ok_or("ProgramData is not set")?;
+        let ring_file = studio_vcam::platform::windows_layout::ring_path(&pd, "camera");
+        w::prepare_ring_dir(&ring_file).map_err(|e| e.to_string())?;
+        let fmt = self.ctl.cfg.format;
+        let ring = studio_vcam::ring::Ring::create_file(
+            &ring_file,
+            studio_vcam::ring::DEFAULT_SLOTS,
+            studio_vcam::config::VcamFormat::MAX,
+            fmt,
+        )
+        .map_err(|e| e.to_string())?;
+        w::register_source(&dll, w::Scope::CurrentUser).map_err(|e| e.to_string())?;
+        let cam = w::VirtualCamera::start("SnapEye Camera").map_err(|e| {
+            let _ = w::unregister_source(w::Scope::CurrentUser);
+            e.to_string()
+        })?;
+        let session =
+            studio_vcam::session::Session::start(ring, self.ctl.cfg.clone(), Instant::now())
+                .map_err(|e| e.to_string())?;
+        self.running = Some(WinVcam {
+            session,
+            cam: Some(CamHandle(cam)),
+            ring_file,
+        });
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn start(&mut self) -> Result<(), String> {
+        Err("The virtual camera from Studio needs Windows for now".into())
+    }
+
+    fn stop(&mut self) {
+        #[cfg(windows)]
+        {
+            self.running = None;
+        }
+    }
+
+    fn press(&mut self, id: &str, arg: &Value) -> Result<(), PressError> {
+        use studio_vcam::controller::Effect;
+        match self.ctl.press(id, arg) {
+            Effect::CameraChanged => {
+                if self.ctl.enabled {
+                    if let Err(e) = self.start() {
+                        self.ctl.enabled = false;
+                        return Err(PressError::Refused(e));
+                    }
+                } else {
+                    self.stop();
+                }
+            }
+            Effect::ConfigChanged =>
+            {
+                #[cfg(windows)]
+                if let Some(r) = &mut self.running {
+                    let now = Instant::now();
+                    let _ = r.session.set_format(self.ctl.cfg.format, now);
+                    r.session.set_mirror(self.ctl.cfg.mirror);
+                }
+            }
+            Effect::MicChanged | Effect::None => {}
+        }
+        Ok(())
+    }
+
+    fn health(&mut self) -> studio_vcam::health::Health {
+        #[cfg(windows)]
+        if let Some(r) = &mut self.running {
+            return r.session.health(Instant::now());
+        }
+        studio_vcam::health::Health::Off
+    }
+
+    /// One program picture for the camera (only when the camera sends the program).
+    fn send(&mut self, rgba: &[u8], w: u32, h: u32) {
+        #[cfg(windows)]
+        if let Some(r) = &mut self.running {
+            let now = Instant::now();
+            if matches!(
+                self.ctl.cfg.source,
+                studio_vcam::config::VcamSource::Program
+            ) {
+                let _ = r.session.send_rgba(rgba, w, h, now);
+            }
+            let _ = r.session.tick(now);
+        }
+        #[cfg(not(windows))]
+        let _ = (rgba, w, h);
+    }
+}
+
+struct VcamSurface(Arc<Mutex<VcamHost>>);
+
+impl Surface for VcamSurface {
+    fn state(&self) -> StateView {
+        let Ok(mut h) = self.0.lock() else {
+            return StateView::default();
+        };
+        let health = h.health();
+        StateView {
+            items: vec![h.ctl.item(health, &[])],
+            ..Default::default()
+        }
+    }
+
+    fn press(&mut self, _now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        if !(id.starts_with("vcam_") || id == "vmic_on") {
+            return Err(PressError::Unknown(id.into()));
+        }
+        let null = Value::Null;
+        self.0
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?
+            .press(id, arg.unwrap_or(&null))
+    }
+
+    fn set_option(&mut self, _now: Micros, id: &str, _value: &Value) -> Result<(), PressError> {
+        Err(PressError::Unknown(id.into()))
+    }
+}
+
 /// The video engine (when the machine has a graphics adapter) with the autopilot beside it, in
 /// one lock so the tick thread and the page's requests take turns.
 pub struct Rig {
@@ -830,6 +1021,8 @@ fn start() -> Running {
         move |account: &str| lookup_store.get(account).ok().flatten(),
     )));
     let cameras = Arc::new(Mutex::new(cam_rig));
+    let vcam = Arc::new(Mutex::new(VcamHost::new()));
+    let vcam_tick = vcam.clone();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -838,6 +1031,7 @@ fn start() -> Running {
             |e: &mut AudioEngine| e.mixer(),
         ))
         .with(clean)
+        .with(VcamSurface(vcam.clone()))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
             cameras.clone(),
@@ -859,11 +1053,17 @@ fn start() -> Running {
                 std::collections::HashMap::new();
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
+                let mut live: Option<(u32, u32, Vec<u8>)> = None;
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
                     let ticked = match &mut g.video {
-                        Some(v) => v.tick(now).map(|_| ()).map_err(|e| e.to_string()),
+                        Some(v) => v
+                            .tick(now)
+                            .map(|out| {
+                                live = Some((out.live.width, out.live.height, out.live.rgba));
+                            })
+                            .map_err(|e| e.to_string()),
                         None => Ok(()),
                     };
                     if let Err(e) = ticked {
@@ -895,6 +1095,11 @@ fn start() -> Running {
                             )
                         })
                         .collect();
+                }
+                if let Some((w, h, px)) = live {
+                    if let Ok(mut v) = vcam_tick.lock() {
+                        v.send(&px, w, h);
+                    }
                 }
                 // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled
                 // when a scene goes to the program.
@@ -1200,6 +1405,40 @@ mod tests {
             &json!({"op": "press", "id": "cleanup_bypass", "arg": {"id": "mic2"}}),
         );
         assert_eq!(clean(&r, "mic2")["bypass"], true);
+    }
+
+    #[test]
+    fn the_virtual_camera_card_comes_from_the_real_controller() {
+        let s = StudioState::default();
+        let vcam = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "vcam")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(vcam(&r)["enabled"], false);
+        assert!(vcam(&r)["formats"].as_array().unwrap().len() >= 3);
+        let r = handle(&s, &json!({"op": "press", "id": "vcam_mirror"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(vcam(&r)["mirror"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "vcam_format", "arg": "1920x1080@30"}),
+        );
+        assert_eq!(vcam(&r)["format"], "1920x1080@30");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "vcam_format", "arg": "999x1@1"}),
+        );
+        assert_eq!(
+            vcam(&r)["format"],
+            "1920x1080@30",
+            "an unknown size changes nothing"
+        );
     }
 
     #[test]

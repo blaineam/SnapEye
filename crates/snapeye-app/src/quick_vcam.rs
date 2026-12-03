@@ -92,6 +92,8 @@ pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, Str
     )
     .map_err(|e| e.to_string())?;
     let stop = Arc::new(AtomicBool::new(false));
+    // The camera is dropped on the worker thread (see `studio::CamHandle` for why that is allowed).
+    let cam = crate::studio::CamHandle(cam);
     let (stop2, webcam) = (stop.clone(), settings.video.webcam.clone());
     let thread = std::thread::spawn(move || {
         run(session, &stop2, &webcam);
