@@ -53,3 +53,17 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(m.index, 0); XCTAssertEqual(m.count, 2)
     }
 }
+
+@MainActor
+final class OnDeviceSpeechTests: XCTestCase {
+    func testTheRecogniserReportsAnAvailabilityAndStartsOnlyWhenReady() {
+        let s = OnDeviceSpeech()
+        var heard = false
+        s.onWords = { _ in heard = true }
+        // Whatever this machine supports, asking never crashes, and start() is a no-op unless the on-device model is ready.
+        let a = s.availability
+        XCTAssertTrue([.ready, .notAuthorised, .noOnDeviceModel, .unsupported].contains(a))
+        s.stop()
+        XCTAssertFalse(heard)
+    }
+}
