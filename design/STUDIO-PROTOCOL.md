@@ -146,6 +146,8 @@ media_toggle:<id>
 bug_set
 bug_enable
 bug_clear
+cue_bug
+live
 media_scene
 media_set
 cue_media
@@ -211,7 +213,7 @@ alpha given.
   left out) up or down with its fade; without `on` it toggles (down if any is up). A fade that is
   interrupted turns round from where it was. `bug_clear {mark?}` takes a mark (or all) away,
   with the cue actions that named it. The key is Ctrl+B (`bug_enable`).
-- **Cue.** `{"type":"bug","mark":id?,"on":true|false}`; a cue naming an unknown mark is a project
+- **Cue.** `{"type":"bug","mark":id?,"on":true|false}`; the press `cue_bug {index, on: true|false|null, mark?}` sets cue `index`'s one bug action (`null` takes it away) and the cue's state item carries `bug: {mark, on}`; the press `live {on?}` sets or toggles the live state for a host with no stream of its own (the state's `bug_settings.live` shows it); a cue naming an unknown mark is a project
   problem.
 - **State.** One item per mark: `{"kind":"bug", id, image, anchor, margin_pct, size_pct, opacity,
   fade_in_ms, fade_out_ms, only_while_live, outputs, enabled, alpha, visible}`, and

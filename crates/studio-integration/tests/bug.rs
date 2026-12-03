@@ -482,3 +482,77 @@ fn a_recording_keeps_the_bug_changes_and_the_exports_and_edits_follow() {
         "down at the old 16 s"
     );
 }
+
+#[test]
+fn the_window_sets_a_cues_bug_action_and_the_live_state() {
+    let mut p = common::project();
+    let mut m = Mark::new("bug", "/b/logo.png");
+    m.fade_in_us = 0;
+    m.only_while_live = true;
+    m.enabled = true;
+    p.bug.marks.push(m);
+    p.rundown = Rundown {
+        cues: vec![Cue {
+            id: "c".into(),
+            name: "C".into(),
+            actions: vec![],
+            timer_us: None,
+        }],
+    };
+    let mut s = Studio::new(p);
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "cue_bug",
+        json!({"index":0,"on":false,"mark":"bug"})
+    )));
+    assert_eq!(
+        s.project().rundown.cues[0].actions,
+        vec![CueAction::Bug {
+            mark: Some("bug".into()),
+            on: false
+        }]
+    );
+    let cue = s
+        .state()
+        .items
+        .into_iter()
+        .find(|i| i["kind"] == "cue")
+        .unwrap();
+    assert_eq!(cue["bug"], json!({"mark":"bug","on":false}));
+    // one bug action per cue: setting again replaces it; null takes it away
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "cue_bug",
+        json!({"index":0,"on":true})
+    )));
+    assert_eq!(
+        s.project().rundown.cues[0].actions,
+        vec![CueAction::Bug {
+            mark: None,
+            on: true
+        }]
+    );
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "cue_bug",
+        json!({"index":0,"on":null})
+    )));
+    assert!(s.project().rundown.cues[0].actions.is_empty());
+    for bad in [
+        json!({"index":3,"on":true}),
+        json!({"index":0,"on":true,"mark":"ghost"}),
+        json!({"index":0,"on":"yes"}),
+        json!({"on":true}),
+    ] {
+        assert!(!ok(&press(&mut s, 0, "cue_bug", bad.clone())), "{bad}");
+    }
+    // live: the mark waits for it; the press sets or toggles it (a host with no stream can use it)
+    assert!(s.bug_layers(secs(1), OutputKind::Stream).is_empty());
+    assert!(ok(&press(&mut s, 0, "live", json!({"on":true}))));
+    assert!(s.live() && !s.bug_layers(secs(1), OutputKind::Stream).is_empty());
+    assert!(ok(&press(&mut s, 0, "live", json!(null))));
+    assert!(!s.live());
+}

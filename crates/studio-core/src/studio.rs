@@ -1263,7 +1263,10 @@ impl Surface for Studio {
                 }
                 _ => None,
             });
-            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i), "media": media}));
+            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i), "media": media, "bug": c.actions.iter().find_map(|a| match a {
+                CueAction::Bug { mark, on } => Some(json!({"mark": mark, "on": on})),
+                _ => None,
+            })}));
         }
         let status = if !self.message.is_empty() {
             self.message.clone()
@@ -1358,6 +1361,19 @@ impl Surface for Studio {
             | "media_set_volume" | "media_toggle" => {
                 let (clip, cmd) = self.media_press(id, arg).map_err(PressError::Refused)?;
                 self.media_command(now, &clip, &cmd)
+            }
+            "live" => {
+                self.live = match arg.and_then(|a| a.get("on").unwrap_or(a).as_bool()) {
+                    Some(on) => on,
+                    None => !self.live,
+                };
+                return Ok(());
+            }
+            "cue_bug" => {
+                let a =
+                    arg.ok_or_else(|| PressError::Refused("'cue_bug' needs its arguments".into()))?;
+                self.cue_bug(a).map_err(PressError::Refused)?;
+                return Ok(());
             }
             "bug_set" | "bug_enable" | "bug_clear" => {
                 self.bug_press(now, id, arg).map_err(PressError::Refused)?;
@@ -1631,6 +1647,40 @@ impl Studio {
             cue.actions.retain(|a| match a {
                 CueAction::Bug { mark: Some(m), .. } => have.contains(m),
                 _ => true,
+            });
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+        Ok(())
+    }
+
+    /// `cue_bug {index, on: true|false|null, mark?}`: the cue's bug action (one per cue); `null`
+    /// takes it away.
+    fn cue_bug(&mut self, a: &Value) -> Result<(), String> {
+        let index = a
+            .get("index")
+            .and_then(Value::as_u64)
+            .ok_or("'cue_bug' needs the cue's index")? as usize;
+        let mark = a.get("mark").and_then(Value::as_str);
+        if let Some(m) = mark {
+            if !self.project.bug.marks.iter().any(|x| x.id == m) {
+                return Err(StudioError::UnknownMark(m.into()).to_string());
+            }
+        }
+        let on = match a.get("on") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_bool().ok_or("'on' is true, false or null")?),
+        };
+        let mut rundown = self.runner.rundown().clone();
+        let cue = rundown
+            .cues
+            .get_mut(index)
+            .ok_or_else(|| format!("there is no cue {index}"))?;
+        cue.actions.retain(|x| !matches!(x, CueAction::Bug { .. }));
+        if let Some(on) = on {
+            cue.actions.push(CueAction::Bug {
+                mark: mark.map(String::from),
+                on,
             });
         }
         self.project.rundown = rundown.clone();
