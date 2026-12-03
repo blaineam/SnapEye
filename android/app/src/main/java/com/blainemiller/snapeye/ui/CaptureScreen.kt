@@ -39,6 +39,7 @@ fun CaptureScreen() {
     val context = LocalContext.current
     val state by CaptureService.state.collectAsState()
     var mic by remember { mutableStateOf(false) }
+    var system by remember { mutableStateOf(false) }
     var explain by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
     var askBubble by remember { mutableStateOf(false) }
@@ -49,6 +50,7 @@ fun CaptureScreen() {
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { consent.launch(CaptureService.consentIntent(context)) }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) bubble = true }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) mic = true }
+    val sysPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) system = true }
 
     if (askBubble) Rationale(
         "Show your camera on the video",
@@ -98,6 +100,14 @@ fun CaptureScreen() {
                         }, Modifier.testTag("mic"))
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Record sound from other apps")
+                        Switch(system, { on ->
+                            if (!on) system = false
+                            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) system = true
+                            else sysPerm.launch(Manifest.permission.RECORD_AUDIO)
+                        }, Modifier.testTag("system-audio"))
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Show my camera on the video")
                         Switch(bubble, { on ->
                             if (!on) bubble = false
@@ -105,14 +115,23 @@ fun CaptureScreen() {
                             else askBubble = true
                         }, Modifier.testTag("bubble"))
                     }
-                    Button({ CaptureService.record(context, mic, bubble && CameraBubble.canShow(context)) }, Modifier.fillMaxWidth().testTag("record")) { Text("Start recording") }
+                    Button({ CaptureService.record(context, mic, bubble && CameraBubble.canShow(context), system) }, Modifier.fillMaxWidth().testTag("record")) { Text("Start recording") }
                 }
                 OutlinedButton({ CaptureService.end(context) }, Modifier.testTag("end-capture")) { Text("Stop sharing the screen") }
             }
             is CaptureState.Recording -> {
                 Card {
                     Text("Recording", color = Snap.Rec, style = MaterialTheme.typography.titleMedium)
-                    Text(if (s.withMic) "Screen and microphone" else "Screen only", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when {
+                            s.withMic && s.withSystemAudio -> "Screen, microphone and sound from other apps"
+                            s.withMic -> "Screen and microphone"
+                            s.withSystemAudio -> "Screen and sound from other apps"
+                            else -> "Screen only"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    s.notice?.let { Text(it, Modifier.testTag("recording-notice"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Button({ CaptureService.stopRecording(context) }, Modifier.fillMaxWidth().testTag("stop-recording"),
                         colors = ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = androidx.compose.ui.graphics.Color.White)) { Text("Stop recording") }
                 }

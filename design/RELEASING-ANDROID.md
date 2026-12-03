@@ -27,6 +27,8 @@ build and a Play listing are made when that day comes.
 | QR code reading | JVM |
 | WebRTC end to end: a host offer code made like `phone.js`, the app's answer code, frames arrive | emulator, API 30 and 35 |
 | MediaCodec recorder: video, video + audio sync, playable file | emulator |
+| Microphone + other apps' sound mixed (two tones measured in the decoded AAC); camera bubble pixels from a display screenshot | emulator |
+| PCM mixer: sum, clipping, silent source, end of stream | JVM |
 | Gallery save, file names, no overwrite; screen frame to picture | emulator |
 | App launch | emulator |
 

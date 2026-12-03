@@ -24,7 +24,7 @@ sealed interface CaptureState {
     data object Idle : CaptureState
     /** Consent given; ready to take a screenshot or start a recording. */
     data class Ready(val message: String? = null, val lastSaved: Uri? = null) : CaptureState
-    data class Recording(val sinceMs: Long, val withMic: Boolean) : CaptureState
+    data class Recording(val sinceMs: Long, val withMic: Boolean, val withSystemAudio: Boolean = false, val notice: String? = null) : CaptureState
 }
 
 /**
@@ -50,7 +50,7 @@ class CaptureService : LifecycleService() {
         when (intent?.action) {
             ACTION_BEGIN -> begin(intent)
             ACTION_SHOT -> shot()
-            ACTION_RECORD -> startRecording(intent.getBooleanExtra(MIC, false), intent.getBooleanExtra(BUBBLE, false))
+            ACTION_RECORD -> startRecording(intent.getBooleanExtra(MIC, false), intent.getBooleanExtra(BUBBLE, false), intent.getBooleanExtra(SYSTEM, false))
             ACTION_STOP_RECORDING -> stopRecording()
             ACTION_END -> stopSelf()
         }
@@ -92,9 +92,18 @@ class CaptureService : LifecycleService() {
         _state.value = CaptureState.Ready("Saved to Pictures/SnapEye", uri)
     }
 
-    private fun startRecording(mic: Boolean, withBubble: Boolean) {
+    private fun startRecording(wantMic: Boolean, withBubble: Boolean, wantSystem: Boolean) {
         val d = display ?: return
         if (_state.value is CaptureState.Recording) return
+        // Both kinds of sound need the microphone permission; without it the video is still recorded, silently.
+        val allowed = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val mic = wantMic && allowed
+        val playback = if (wantSystem && allowed) projection?.let { PlaybackSource.create(it) } else null
+        val notice = when {
+            (wantMic || wantSystem) && !allowed -> "No sound: the microphone permission is off."
+            wantSystem && playback == null -> "Sound from other apps is not available here" + if (mic) "; recording the microphone only." else "."
+            else -> null
+        }
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (mic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         if (withBubble && CameraBubble.canShow(this)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
@@ -103,10 +112,15 @@ class CaptureService : LifecycleService() {
         val lib = Library(contentResolver)
         val p = lib.newVideo()
         pending = p
-        val rec = Mp4Recorder(w, h, 30, 8_000_000, if (mic) MicSource() else null, p.fd.fileDescriptor)
+        val rec = Mp4Recorder(w, h, 30, 8_000_000, audioFor(if (mic) MicSource() else null, playback), p.fd.fileDescriptor)
         d.surface = rec.start()
         recorder = rec
-        _state.value = CaptureState.Recording(System.currentTimeMillis(), mic)
+        _state.value = CaptureState.Recording(System.currentTimeMillis(), mic, playback != null, notice)
+    }
+
+    private fun audioFor(mic: PcmSource?, playback: PcmSource?): PcmSource? = when {
+        mic != null && playback != null -> MixedSource(listOf(mic, playback))
+        else -> mic ?: playback
     }
 
     private fun stopRecording() {
@@ -141,6 +155,7 @@ class CaptureService : LifecycleService() {
         private const val RESULT_CODE = "code"
         private const val RESULT_DATA = "data"
         private const val MIC = "mic"
+        private const val SYSTEM = "system"
         private const val BUBBLE = "bubble"
         private val _state = MutableStateFlow<CaptureState>(CaptureState.Idle)
         val state: StateFlow<CaptureState> = _state
@@ -151,8 +166,8 @@ class CaptureService : LifecycleService() {
         fun begin(context: Context, resultCode: Int, data: Intent?) = context.startForegroundService(
             Intent(context, CaptureService::class.java).setAction(ACTION_BEGIN).putExtra(RESULT_CODE, resultCode).putExtra(RESULT_DATA, data))
         fun screenshot(context: Context) = context.startService(Intent(context, CaptureService::class.java).setAction(ACTION_SHOT))
-        fun record(context: Context, mic: Boolean, bubble: Boolean = false) = context.startForegroundService(
-            Intent(context, CaptureService::class.java).setAction(ACTION_RECORD).putExtra(MIC, mic).putExtra(BUBBLE, bubble))
+        fun record(context: Context, mic: Boolean, bubble: Boolean = false, systemAudio: Boolean = false) = context.startForegroundService(
+            Intent(context, CaptureService::class.java).setAction(ACTION_RECORD).putExtra(MIC, mic).putExtra(BUBBLE, bubble).putExtra(SYSTEM, systemAudio))
         fun stopRecording(context: Context) = context.startService(Intent(context, CaptureService::class.java).setAction(ACTION_STOP_RECORDING))
         fun end(context: Context) { context.stopService(Intent(context, CaptureService::class.java)) }
     }

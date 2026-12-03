@@ -30,18 +30,18 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
 
     fun show() {
         if (view != null || !canShow(context)) return
-        val size = (context.resources.displayMetrics.density * 140).toInt()
+        val size = sizePx(context)
         val root = object : FrameLayout(context) { override fun performClick() = super.performClick() }
         root.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, o: Outline) = o.setOval(0, 0, v.width, v.height)
         }
         root.clipToOutline = true
-        root.setBackgroundColor(0xFF1B2030.toInt())
+        root.setBackgroundColor(BACKGROUND)
         root.contentDescription = "Your camera, shown on the video"
         val lp = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 240 }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = START_X; y = START_Y }
         var sx = 0f; var sy = 0f; var ox = 0; var oy = 0
         @Suppress("ClickableViewAccessibility")
         val drag = View.OnTouchListener { v, e ->
@@ -74,5 +74,12 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
         view = null
     }
 
-    companion object { fun canShow(context: Context) = Settings.canDrawOverlays(context) }
+    companion object {
+        fun canShow(context: Context) = Settings.canDrawOverlays(context)
+        /** The window colour behind the camera picture; also what shows while the camera starts. */
+        const val BACKGROUND = 0xFF1B2030.toInt()
+        const val START_X = 24
+        const val START_Y = 240
+        fun sizePx(context: Context) = (context.resources.displayMetrics.density * 140).toInt()
+    }
 }
