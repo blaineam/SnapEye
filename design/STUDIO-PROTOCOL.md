@@ -204,10 +204,20 @@ the project as `layouts`.
   reproduces the tiles at any time of a recording, with the same blend the live show used, for the
   re-render. Version 1 edit lists still load.
 - **Auto layout** (`studio_auto::AutoLayout`, driven by `Autopilot`): armed and held off like the
-  auto-director. While content plays: the playing layout (picture in picture by default); otherwise a
-  gallery sized to the feeds when there are two or more, else the idle layout; at least 3 s between
-  automatic changes; a manual `layout:` press holds it off for 15 s. The host reports `LayoutInputs
-  {content_playing, feeds}`. State: `preview.auto_layout {armed, overridden}`.
+  auto-director. It decides the layout *and* which source fills each slot. While content plays: the
+  playing layout (picture in picture by default) with the content in `content` and the first feed
+  (or the leading speaker) in `cam1`. Otherwise, with two or more feeds, a gallery sized to them
+  (`gallery-2`, 3, 4, 6, 9, 16); a guest joining or leaving changes it at once and a new guest takes
+  the next `camN` slot. More feeds than a page holds (9) rotate through pages every 8 s. With
+  `speaker_enlarge` and two to four feeds it uses `speaker-strip-N` with the person who has held the
+  floor for the dwell time (3 s) as `cam1`, so a quick interjection does not rearrange the screen.
+  Content and speaker changes wait at least 3 s between them; a manual `layout:` press holds all of
+  it off for 15 s. The host reports `LayoutInputs {content_playing, content, feeds, speaking}` each
+  frame and sets `LayoutRules` once. State: `preview.auto_layout {armed, overridden}`.
+- **Model helpers** (`studio_core::layout`): `snap(rect, grid, safe_margin)` for dragging and
+  resizing, `auto_assign(layout, content, cameras, guests)` to fill slots, `unused_slots` for slots a
+  layout has no tile for. A tile style can also carry `zoom_at [x, y]` (the zoom centre, kept inside
+  the picture) and `luma_key {threshold, softness, invert}` (a deck with its black keyed out).
 - **Editor presses** (arguments in the `arg` object): `layout_save {id?, name, tiles}` (with an `id` of
   a custom layout, update it; without, add one under a new id `custom-N`; a saved layout is always
   the last `layout` item), `layout_delete {id}` (custom only, and only if no scene or screen uses

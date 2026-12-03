@@ -176,10 +176,23 @@ impl Autopilot {
         }
         if !studio.on_standby() {
             if let Some(p) = studio.program().cloned() {
-                let cur = studio.current_layout(&p).cloned();
-                if let Some(want) = self.layout.tick(now, &self.layout_inputs, cur.as_ref()) {
-                    // A layout the scene cannot take (no slots) is skipped, not an error for the show.
-                    let _ = studio.set_layout(now, Some(&p), &want, None, Origin::Auto);
+                let cur_layout = studio.current_layout(&p).cloned();
+                let cur_slots = studio
+                    .project()
+                    .scene_layouts
+                    .get(&p)
+                    .map(|u| u.slots.clone());
+                let cur = cur_layout.as_ref().zip(cur_slots.as_ref());
+                if let Some(want) = self.layout.tick(now, &self.layout_inputs, cur) {
+                    // A scene or layout that cannot take it is skipped, not an error for the show.
+                    let _ = studio.set_layout_slots(
+                        now,
+                        &p,
+                        &want.layout,
+                        want.slots,
+                        None,
+                        Origin::Auto,
+                    );
                 }
             }
         }
@@ -612,7 +625,8 @@ mod tests {
         a.press(0, "auto_layout", None).unwrap();
         a.pilot.set_layout_inputs(LayoutInputs {
             content_playing: true,
-            feeds: 1,
+            feeds: vec!["c2".into()],
+            ..Default::default()
         });
         a.tick(secs(5)).unwrap();
         assert_eq!(
@@ -623,7 +637,8 @@ mod tests {
         a.press(secs(6), "layout:side-by-side", None).unwrap();
         a.pilot.set_layout_inputs(LayoutInputs {
             content_playing: false,
-            feeds: 1,
+            feeds: vec!["c2".into()],
+            ..Default::default()
         });
         a.tick(secs(10)).unwrap();
         assert_eq!(

@@ -289,6 +289,67 @@ impl Studio {
         Ok(())
     }
 
+    /// Switch a scene to a layout and, in the same move, change which source fills which slot (a
+    /// guest joined, a different speaker became the large tile). Tiles whose slot keeps its
+    /// source glide; others fade. Does nothing when both the layout and the slots are unchanged.
+    pub fn set_layout_slots(
+        &mut self,
+        now: Micros,
+        scene: &str,
+        layout: &str,
+        slots: BTreeMap<Id, Id>,
+        mv: Option<LayoutMove>,
+        origin: Origin,
+    ) -> Result<(), StudioError> {
+        self.has_scene(scene)?;
+        if self.project.layout(layout).is_none() {
+            return Err(StudioError::UnknownLayout(layout.into()));
+        }
+        let same_slots = self
+            .project
+            .scene_layouts
+            .get(scene)
+            .is_some_and(|u| u.slots == slots);
+        if same_slots && self.current_layout(scene).map(String::as_str) == Some(layout) {
+            return Ok(());
+        }
+        let mv = mv.unwrap_or(self.layout_move);
+        let from = self.scene_tiles(scene, now);
+        let start = self
+            .project
+            .scene_layouts
+            .get(scene)
+            .map_or_else(|| layout.to_string(), |u| u.layout.clone());
+        self.project.scene_layouts.insert(
+            scene.into(),
+            LayoutUse {
+                layout: start,
+                slots,
+            },
+        );
+        self.live_layouts.insert(
+            scene.into(),
+            LiveLayout {
+                layout: layout.into(),
+                from,
+                since: now,
+                mv,
+            },
+        );
+        if let Some(rec) = &mut self.recording {
+            let at = now.saturating_sub(rec.started_at);
+            let _ = rec.edit.record_layout(LayoutEvent {
+                at,
+                scene: scene.into(),
+                layout: layout.into(),
+                duration_us: mv.duration_us,
+                easing: mv.easing,
+                origin,
+            });
+        }
+        Ok(())
+    }
+
     /// Fill a scene's slots (and pick its starting layout) in the project.
     pub fn assign_layout(&mut self, scene: &str, use_: LayoutUse) -> Result<(), StudioError> {
         self.has_scene(scene)?;
