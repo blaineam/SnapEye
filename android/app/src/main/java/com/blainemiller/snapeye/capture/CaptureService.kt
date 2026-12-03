@@ -88,11 +88,7 @@ class CaptureService : Service() {
             _state.value = CaptureState.Ready("Nothing to capture yet. Try again in a moment.", (_state.value as? CaptureState.Ready)?.lastSaved)
             return
         }
-        val plane = img.planes[0]
-        val stride = plane.rowStride / plane.pixelStride
-        val padded = Bitmap.createBitmap(stride, img.height, Bitmap.Config.ARGB_8888)
-        padded.copyPixelsFromBuffer(plane.buffer)
-        val bmp = Bitmap.createBitmap(padded, 0, 0, img.width, img.height)
+        val bmp = Shots.bitmapFrom(img)
         val uri = Library(contentResolver).savePng(bmp)
         _state.value = CaptureState.Ready("Saved to Pictures/SnapEye", uri)
     }
