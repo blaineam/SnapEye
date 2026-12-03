@@ -663,14 +663,24 @@ impl Captions {
     }
 }
 
-fn start_media(v: &mut VideoEngine, now: Micros, dir: &std::path::Path) -> Result<(), PressError> {
+fn prepare_media(
+    v: &mut VideoEngine,
+    dir: &std::path::Path,
+) -> Result<studio_video::engine::PreparedRecording, PressError> {
     let Some(factory) = studio_video::default_sinks(true) else {
         let _ = std::fs::remove_dir(dir);
         return Err(PressError::Refused(
             "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
         ));
     };
-    v.start_recording(now, dir, factory)
+    // Media Foundation (Windows) must declare the sound's AAC stream before the first picture; the
+    // other writers mux it in at the end.
+    let audio = cfg!(windows).then_some(studio_video::record::AudioFormat {
+        rate: 48_000,
+        channels: 2,
+    });
+    // The slow part (the folder and every file) happens before the recording's clock starts.
+    v.prepare_recording(dir, factory, audio)
         .map_err(|e| PressError::Refused(e.to_string()))
 }
 
@@ -1081,6 +1091,8 @@ pub struct Rig {
     editor: SharedEditor,
     /// The real-time audio engine, for recording the program mix and the inputs.
     audio: Option<Arc<Mutex<AudioEngine>>>,
+    /// The instant the show clock counts from (recording time zero is this plus the press time).
+    clock: Instant,
     /// Where a new recording goes (from the host).
     recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
     /// The adapter in use, `None` without video; software rendering is said so.
@@ -1139,7 +1151,12 @@ impl Rig {
         let dir = (self.recordings)().map_err(refuse)?;
         std::fs::create_dir_all(&dir)
             .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
-        start_media(v, now, &dir)?;
+        let prepared = prepare_media(v, &dir)?;
+        // Time zero, taken once and given to the pictures and the sound alike.
+        let origin_instant = Instant::now();
+        let origin = self.clock.elapsed().as_micros() as u64;
+        v.begin_recording(prepared, origin)
+            .map_err(|e| PressError::Refused(e.to_string()))?;
         // Sound: the program mix always, and the input of any source that has one of its own (a
         // paired phone); cameras with their own microphone feed theirs the same way.
         if let (Some(a), Some(ra)) = (&self.audio, v.audio_sinks()) {
@@ -1150,7 +1167,7 @@ impl Rig {
                         isos.insert(id, sink);
                     }
                 }
-                a.start_audio_recording(Some(ra.program), isos);
+                a.start_audio_recording(Some(ra.program), isos, origin_instant);
             }
         }
         if let Ok(mut e) = self.editor.lock() {
@@ -1602,6 +1619,7 @@ fn start(config: &HostConfig) -> Running {
                 (None, Some(studio), None)
             }
         };
+    let phone_start = Instant::now(); // the show clock starts here
     let editor: SharedEditor = Arc::new(Mutex::new(EditorPart::default()));
     let rig = Arc::new(Mutex::new(Rig {
         video,
@@ -1612,6 +1630,7 @@ fn start(config: &HostConfig) -> Running {
         recording_dir: None,
         editor: editor.clone(),
         audio: None,
+        clock: phone_start,
         recordings: config.recordings.clone(),
         adapter,
     }));
@@ -1645,7 +1664,6 @@ fn start(config: &HostConfig) -> Running {
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
     let follow_keep = follow.clone();
     let rig_keep = rig.clone();
-    let phone_start = Instant::now();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
     let outputs = Arc::new(Outputs::default());
@@ -1716,6 +1734,7 @@ fn start(config: &HostConfig) -> Running {
         .name("studio-tick".into())
         .spawn(move || {
             let mut next = Instant::now();
+            let mut audio_done: u64 = 0;
             let mut applied: std::collections::HashMap<String, studio_color::Grade> =
                 std::collections::HashMap::new();
             // The microphone is open only while autopilot is armed.
@@ -1786,32 +1805,43 @@ fn start(config: &HostConfig) -> Running {
                 }
                 let mut levels: Vec<(String, f32)> = vec![];
                 if let Ok(mut a) = audio.lock() {
-                    // No microphones are attached yet: silence keeps the meters and ramps moving.
-                    // The levels still go to the director the way live ones will.
-                    // Sound from paired phones: one block per tick for each that has a mixer input.
-                    let mut blocks: Vec<(String, Vec<f32>)> = vec![];
-                    if let Ok(mut q) = phone_audio_tick.lock() {
-                        for (id, buf) in q.iter_mut() {
-                            if a.mixer_ref().channel_levels(id).is_none() {
-                                buf.clear(); // no mixer input for it (yet): don't let it pile up
-                                continue;
+                    // The mixer runs on the show clock: one block per 1600 frames of wall time, so
+                    // a slow picture (or a stall while a recording starts) never leaves the sound
+                    // behind the pictures. (Without microphones the blocks are silence, which keeps
+                    // the meters and ramps moving.)
+                    let target = now * 48 / 1000;
+                    let mut ran = 0;
+                    while audio_done + 1600 <= target && ran < 600 {
+                        // Sound from paired phones and fed inputs: a block for each with a mixer input.
+                        let mut blocks: Vec<(String, Vec<f32>)> = vec![];
+                        if let Ok(mut q) = phone_audio_tick.lock() {
+                            for (id, buf) in q.iter_mut() {
+                                if a.mixer_ref().channel_levels(id).is_none() {
+                                    buf.clear(); // no mixer input for it (yet): don't let it pile up
+                                    continue;
+                                }
+                                let n = buf.len().min(1600);
+                                let mut b: Vec<f32> = buf.drain(..n).collect();
+                                b.resize(1600, 0.0);
+                                blocks.push((id.clone(), b));
                             }
-                            let n = buf.len().min(1600);
-                            let mut b: Vec<f32> = buf.drain(..n).collect();
-                            b.resize(1600, 0.0);
-                            blocks.push((id.clone(), b));
                         }
+                        let inputs: Vec<(&str, &[f32])> = blocks
+                            .iter()
+                            .map(|(i, b)| (i.as_str(), b.as_slice()))
+                            .collect();
+                        let out = a.process(&inputs, 1600);
+                        if let Ok(mut v) = vcam_tick.lock() {
+                            v.send_audio(&out.program.l, &out.program.r);
+                        }
+                        if let Some(f) = &on_audio {
+                            f(&out.program.l, &out.program.r);
+                        }
+                        audio_done += 1600;
+                        ran += 1;
                     }
-                    let inputs: Vec<(&str, &[f32])> = blocks
-                        .iter()
-                        .map(|(i, b)| (i.as_str(), b.as_slice()))
-                        .collect();
-                    let out = a.process(&inputs, 1600);
-                    if let Ok(mut v) = vcam_tick.lock() {
-                        v.send_audio(&out.program.l, &out.program.r);
-                    }
-                    if let Some(f) = &on_audio {
-                        f(&out.program.l, &out.program.r);
+                    if ran == 600 {
+                        audio_done = target - target % 1600; // far behind: skip ahead rather than race
                     }
                     levels = ["mic1", "mic2"]
                         .iter()
@@ -2241,6 +2271,7 @@ mod tests {
             }
         });
         std::thread::sleep(Duration::from_millis(300));
+        let t0 = Instant::now();
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
         if r["ok"] == false {
             stop.store(true, Ordering::SeqCst);
@@ -2250,6 +2281,9 @@ mod tests {
             return;
         }
         std::thread::sleep(Duration::from_millis(2000));
+        // The recording runs from the moment Record was pressed (starting the files takes a while
+        // and the pictures and the sound both cover it).
+        let wall = t0.elapsed().as_secs_f32();
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
         stop.store(true, Ordering::SeqCst);
         let _ = feeder.join();
@@ -2280,11 +2314,15 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             return;
         };
+        // Within two frame periods: the sound is cut in whole 33 ms blocks.
         assert!(
-            (a - v).abs() < 0.04,
+            (a - v).abs() < 0.07,
             "audio {a} s and video {v} s should end together"
         );
-        assert!((1.6..2.8).contains(&a), "about 2 s of sound, got {a}");
+        assert!(
+            (a - wall).abs() < 0.25,
+            "the sound covers the time between the two presses ({wall} s), got {a}"
+        );
         let pcm = std::process::Command::new("ffmpeg")
             .args(["-v", "error", "-i"])
             .arg(&program)
