@@ -278,9 +278,7 @@ fn spawn_capture(app: &AppHandle, kind: Kind) {
         close_window(&app, "toolbar");
         let settings = state(&app).settings.lock().unwrap().clone();
         // Give the toolbar a moment to disappear, then the countdown the user chose.
-        std::thread::sleep(Duration::from_millis(
-            250 + 1000 * u64::from(settings.capture_delay_seconds),
-        ));
+        std::thread::sleep(settings.capture_wait());
         let outcome = capture(kind);
         state(&app).busy.store(false, Ordering::SeqCst);
         match outcome {

@@ -1,6 +1,6 @@
-use crate::hotkey::Hotkey;
+use crate::{game::GameModeSettings, hotkey::Hotkey, replay};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -33,6 +33,10 @@ pub struct AudioSettings {
     pub microphone: bool,
     /// With both on, keep them on separate audio tracks.
     pub separate_tracks: bool,
+    /// Record only this application's sound (a program name such as `spotify`) instead of
+    /// everything the computer plays. `None` records everything.
+    #[serde(default)]
+    pub app: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,6 +57,31 @@ pub struct VideoSettings {
     pub webcam: WebcamSettings,
     /// Prefer GPU encoders (NVENC / AMF / QSV / VAAPI); fall back to software.
     pub hardware_encode: bool,
+    /// The lowest-overhead recording set-up for use while a game runs.
+    #[serde(default)]
+    pub game_mode: GameModeSettings,
+}
+
+/// The replay buffer: the last N seconds of the screen, kept in memory and saved on demand.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ReplaySettings {
+    /// Keep the buffer running whenever SnapEye runs.
+    pub enabled: bool,
+    pub seconds: u32,
+}
+
+impl Default for ReplaySettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            seconds: replay::DEFAULT_SECONDS,
+        }
+    }
+}
+
+fn default_replay_hotkey() -> Hotkey {
+    "Ctrl+Shift+7".parse().expect("default hotkey is valid")
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,6 +90,9 @@ pub struct Hotkeys {
     pub window: Hotkey,
     pub region: Hotkey,
     pub record: Hotkey,
+    /// Save the replay buffer.
+    #[serde(default = "default_replay_hotkey")]
+    pub replay: Hotkey,
 }
 
 /// The phone remote: a page on the local network that drives the app. Off until turned on.
@@ -84,8 +116,18 @@ pub struct Settings {
     pub folder: Option<PathBuf>,
     pub image_format: ImageFormat,
     pub video: VideoSettings,
+    #[serde(default)]
+    pub replay: ReplaySettings,
     pub hotkeys: Hotkeys,
     pub remote: RemoteSettings,
+}
+
+impl Settings {
+    /// How long to wait between choosing a capture and taking it: a moment for the toolbar to
+    /// get out of the way, plus the countdown the user chose.
+    pub fn capture_wait(&self) -> Duration {
+        Duration::from_millis(250 + 1000 * u64::from(self.capture_delay_seconds.min(30)))
+    }
 }
 
 impl Default for Settings {
@@ -105,6 +147,7 @@ impl Default for Settings {
                     system_audio: true,
                     microphone: false,
                     separate_tracks: false,
+                    app: None,
                 },
                 webcam: WebcamSettings {
                     overlay: false,
@@ -113,13 +156,16 @@ impl Default for Settings {
                     save_separate_full_res: false,
                 },
                 hardware_encode: true,
+                game_mode: GameModeSettings::default(),
             },
+            replay: ReplaySettings::default(),
             // Windows/Linux analogues of Cmd+Shift+3/4/5.
             hotkeys: Hotkeys {
                 screen: hk("Ctrl+Shift+3"),
                 region: hk("Ctrl+Shift+4"),
                 window: hk("Ctrl+Shift+5"),
                 record: hk("Ctrl+Shift+6"),
+                replay: hk("Ctrl+Shift+7"),
             },
             remote: RemoteSettings {
                 enabled: false,
@@ -141,5 +187,31 @@ mod tests {
         let back: Settings = serde_json::from_str(&j).unwrap();
         assert_eq!(back.video.fps, 60);
         assert_eq!(back.hotkeys.region.to_string(), "Ctrl+Shift+4");
+        assert_eq!(back.hotkeys.replay.to_string(), "Ctrl+Shift+7");
+        assert_eq!(back.replay, ReplaySettings::default());
+        assert_eq!(back.replay.seconds, 30);
+        assert!(!back.video.game_mode.enabled && back.video.audio.app.is_none());
+    }
+
+    #[test]
+    fn settings_saved_by_an_older_version_still_load() {
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        v["video"].as_object_mut().unwrap().remove("game_mode");
+        v["video"]["audio"].as_object_mut().unwrap().remove("app");
+        v.as_object_mut().unwrap().remove("replay");
+        v["hotkeys"].as_object_mut().unwrap().remove("replay");
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert_eq!(s.replay.seconds, 30);
+        assert_eq!(s.hotkeys.replay.to_string(), "Ctrl+Shift+7");
+    }
+
+    #[test]
+    fn the_capture_countdown_adds_to_the_moment_for_the_toolbar_to_leave() {
+        let mut s = Settings::default();
+        assert_eq!(s.capture_wait(), Duration::from_millis(250));
+        s.capture_delay_seconds = 3;
+        assert_eq!(s.capture_wait(), Duration::from_millis(3250));
+        s.capture_delay_seconds = 9999;
+        assert_eq!(s.capture_wait(), Duration::from_millis(30_250), "capped at 30 s like the toolbar");
     }
 }

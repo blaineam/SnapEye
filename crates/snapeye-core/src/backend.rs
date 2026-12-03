@@ -35,6 +35,10 @@ pub struct Capabilities {
     pub system_audio: bool,
     pub microphone: bool,
     pub webcam: bool,
+    /// Can keep the last N seconds in memory and save them on demand.
+    pub replay: bool,
+    /// Can record one application's sound on its own.
+    pub app_audio: bool,
     /// Handles HDR displays (captures them tone-mapped to SDR).
     pub hdr: bool,
     /// Can register a global hotkey directly (false on Wayland without the
@@ -131,6 +135,23 @@ pub trait CaptureBackend: Send {
         Err(Error::Unsupported(
             "video recording is not available on this platform yet",
         ))
+    }
+
+    /// Start keeping the last `seconds` of the screen (and sound) in memory, ready to be saved.
+    fn start_replay(
+        &mut self,
+        _target: &CaptureTarget,
+        _options: &RecordOptions,
+        _seconds: u32,
+    ) -> Result<Box<dyn crate::replay::ReplayBuffer>> {
+        Err(Error::Unsupported(
+            "the replay buffer is not available on this platform yet",
+        ))
+    }
+
+    /// Applications that are playing sound (or have a window), for recording one app's sound.
+    fn audio_apps(&self) -> Vec<crate::recording::AudioAppInfo> {
+        Vec::new()
     }
 
     /// Cameras that can be used for the webcam overlay.

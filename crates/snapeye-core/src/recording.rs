@@ -1,8 +1,51 @@
 //! Types for screen recording. A backend turns a [`CaptureTarget`] into a video
 //! file and hands back a [`Recording`] to stop it.
 
-use crate::{camera::WebcamOptions, Error, Result};
+use crate::{camera::WebcamOptions, game::Overhead, Error, Result};
 use std::{path::PathBuf, time::Duration};
+
+/// One application whose sound is recorded on its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AudioApp {
+    /// A process id, as `snapeye audio-apps` lists.
+    Pid(u32),
+    /// A program name such as `spotify` or `spotify.exe`, matched without regard to case.
+    Name(String),
+}
+
+impl AudioApp {
+    /// `--audio-app 1234` is a process id; anything else is a name.
+    pub fn parse(s: &str) -> Option<AudioApp> {
+        let s = s.trim();
+        if s.is_empty() {
+            return None;
+        }
+        Some(match s.parse::<u32>() {
+            Ok(pid) if pid != 0 => AudioApp::Pid(pid),
+            _ => AudioApp::Name(s.to_owned()),
+        })
+    }
+
+    /// Does a program called `exe` (for example `Spotify.exe`) match this name?
+    pub fn matches_name(&self, exe: &str) -> bool {
+        let AudioApp::Name(n) = self else { return false };
+        let strip = |s: &str| {
+            let s = s.trim().to_ascii_lowercase();
+            s.strip_suffix(".exe").map(str::to_owned).unwrap_or(s)
+        };
+        strip(n) == strip(exe)
+    }
+}
+
+/// An application that is playing, or could play, sound.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioAppInfo {
+    pub pid: u32,
+    /// The program's name without `.exe`.
+    pub name: String,
+    /// It has an audio session open on the default output right now.
+    pub playing: bool,
+}
 
 #[derive(Debug, Clone)]
 pub struct RecordOptions {
@@ -28,6 +71,11 @@ pub struct RecordOptions {
     pub audio_offset_ms: i32,
     /// Overlay a webcam picture in a corner, and optionally keep its full-resolution file.
     pub webcam: Option<WebcamOptions>,
+    /// Record only this application's sound instead of everything the computer plays.
+    /// Takes the place of `system_audio`.
+    pub audio_app: Option<AudioApp>,
+    /// Game mode: the recorder backs off to cost a running game the least (see `game::apply`).
+    pub game_mode: bool,
 }
 
 impl Default for RecordOptions {
@@ -43,6 +91,8 @@ impl Default for RecordOptions {
             audio_optional: false,
             audio_offset_ms: 0,
             webcam: None,
+            audio_app: None,
+            game_mode: false,
         }
     }
 }
@@ -105,6 +155,10 @@ pub trait Recording: Send {
     fn stop(self: Box<Self>) -> Result<RecordingSummary>;
     fn elapsed(&self) -> Duration;
     fn frames_written(&self) -> u64;
+    /// What the recording has cost the machine so far, if the backend can measure it.
+    fn overhead(&self) -> Option<Overhead> {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -121,6 +175,19 @@ mod tests {
     #[test]
     fn even_rounds_down() {
         assert_eq!((even(1920), even(1081), even(1)), (1920, 1080, 0));
+    }
+
+    #[test]
+    fn audio_app_numbers_are_process_ids_and_words_are_names() {
+        assert_eq!(AudioApp::parse("1234"), Some(AudioApp::Pid(1234)));
+        assert_eq!(AudioApp::parse(" spotify "), Some(AudioApp::Name("spotify".into())));
+        assert_eq!(AudioApp::parse("0"), Some(AudioApp::Name("0".into())));
+        assert_eq!(AudioApp::parse("  "), None);
+        let n = AudioApp::parse("Spotify").unwrap();
+        assert!(n.matches_name("spotify.exe") && n.matches_name("SPOTIFY"));
+        assert!(!n.matches_name("spotify-helper.exe"));
+        assert!(AudioApp::parse("tone-a.EXE").unwrap().matches_name("tone-a"));
+        assert!(!AudioApp::Pid(5).matches_name("5"));
     }
 
     #[test]
