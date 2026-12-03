@@ -1,0 +1,18 @@
+[package]
+name = "studio-color"
+description = "SnapEye Studio: pure colour maths, white balance, statistical and chart colour matching, CDL and 3D LUT, scopes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
