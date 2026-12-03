@@ -20,8 +20,8 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 | Copy to the clipboard | yes | yes | CI reads the picture back from the clipboard |
 | Capture countdown | yes | - | add a test |
 | Preview after capture | yes | yes | |
-| Annotation (markup) of screenshots | - | - | |
-| Video trimming | - | - | |
+| Annotation (markup) of screenshots | yes | pending wave | arrow, box, ellipse, text, highlight, pixelate, blur, crop, undo/redo. Rasteriser pixel tests and document round-trip run in `snapeye-core` (14 tests, local); app drive test in `windows-app.ps1` draws, pixelates, undoes and saves, then checks the saved pixels |
+| Video trimming | yes | pending wave | planner unit tests (11); `windows-trim.ps1` records with sound, cuts by keyframe copy and by re-encode, decodes each with `probe --length` (copy cuts passed on a hosted runner; the re-encode start-at-zero fix and the app window drive await a wave). Hardware-encoder re-encode is not covered |
 | Screen video, 60 fps | yes | yes | |
 | System audio and microphone, A/V sync, separate tracks | yes | yes | |
 | Per-app audio | - | - | WASAPI process loopback |
