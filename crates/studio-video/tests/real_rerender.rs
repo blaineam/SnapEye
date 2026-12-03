@@ -198,6 +198,8 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
         rate: 48_000,
         channels: 2,
     };
+    let began = std::time::Instant::now();
+    let lap = |what: &str| eprintln!("[real_rerender delete] {what}: {:?}", began.elapsed());
     let dir = tempfile::tempdir().unwrap();
     let mut eng = Engine::new(
         Studio::new(project3()),
@@ -251,7 +253,9 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
         }
         eng.tick(now).unwrap();
     }
+    lap("ticks recorded");
     let m = eng.stop_recording(secs(4)).unwrap();
+    lap("recording stopped");
     assert!(m.problems.is_empty(), "{:?}", m.problems);
     if decode_sound(&dir.path().join("program.mp4")).is_none() {
         eprintln!("SKIPPED: the recording has no decodable sound on this machine");
@@ -278,6 +282,7 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
         platform_open(),
     );
     let st = job.wait();
+    lap("re-render finished");
     let RerenderStatus::Done { .. } = st else {
         panic!("{st:?}");
     };
@@ -309,8 +314,10 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
     assert!(!blue(px(ms(1500))));
     assert!(red(px(ms(2500))), "then red again");
 
+    lap("pictures checked");
     // Sound: the kept length, with the beep recorded at 3.2 s now at 2.2 s.
     let pcm = decode_sound(&out).expect("the result has sound");
+    lap("result sound decoded");
     let audio_s = pcm.len() as f32 / 2.0 / 48_000.0;
     assert!(
         (audio_s - 3.0).abs() < 0.12,

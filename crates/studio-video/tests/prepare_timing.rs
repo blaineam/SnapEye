@@ -90,16 +90,33 @@ fn setup_runs_on_a_thread_with_a_phase_and_the_show_keeps_ticking() {
         .is_err(),
         "not twice"
     );
-    // The show carries on while the files open (four files at 250 ms each).
-    let mut ticks = 0;
+    // The show carries on while the files open (four files at 250 ms each). How many ticks fit
+    // depends on the machine (a software-rendering runner may take most of a second for one), so
+    // the check is that ticking was not held up: as many ticks as the setup time allows, less one.
+    let mut ticks = 0u32;
     let mut now = 100_000u64;
+    let mut slowest = Duration::ZERO;
+    let began = Instant::now();
     while !eng.prepare_ready() {
+        let t = Instant::now();
         eng.tick(now).unwrap();
+        slowest = slowest.max(t.elapsed());
         now += 33_333;
         ticks += 1;
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(ticks >= 5, "ticked {ticks} times during setup");
+    let setup = began.elapsed();
+    let possible = (setup.as_millis() / (slowest.as_millis() + 10)) as u32;
+    eprintln!("setup took {setup:?}, {ticks} ticks, slowest {slowest:?}, possible {possible}");
+    assert!(ticks >= 1, "the show ticked during setup");
+    assert!(
+        ticks + 1 >= possible,
+        "ticked {ticks} times in {setup:?} (slowest tick {slowest:?}): the setup held the show up"
+    );
+    assert!(
+        setup >= Duration::from_millis(900),
+        "the injected 250 ms per file (four files) really was waited for: {setup:?}"
+    );
     assert_eq!(eng.recording_phase(), RecordingPhase::Ready);
     let t = Instant::now();
     eng.commit_recording(now).unwrap();

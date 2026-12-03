@@ -51,7 +51,7 @@ jobs:
       # Which graphics adapters work here, each tried in its own process (information for the log).
       - run: cargo run --locked -p studio-video --bin studio-gpu-smoke
       # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
-      - run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1
+      - run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
 
   studio-onnx:
     # The neural matter's real route through ONNX Runtime with a tiny hand-built model, and with the
