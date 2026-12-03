@@ -14,6 +14,9 @@ use std::time::Duration;
 pub const MIN_FPS: u32 = 24;
 pub const MAX_FPS: u32 = 120;
 pub const DEFAULT_FPS: u32 = 60;
+/// With no GPU encoder the processor does all the encoding, so game mode records at this rate or
+/// lower: half the frames is roughly half the work.
+pub const SOFTWARE_ENCODER_FPS: u32 = 30;
 
 /// Settings for game mode.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -49,6 +52,16 @@ pub fn apply(options: &mut RecordOptions, game: &GameModeSettings) {
     options.show_cursor = false;
     options.webcam = None;
     options.separate_tracks = false;
+}
+
+/// The frame rate to record at: what was asked, except that game mode with no GPU encoder (the
+/// processor would do all the encoding) goes no higher than [`SOFTWARE_ENCODER_FPS`].
+pub fn effective_fps(game_mode: bool, asked: u32, gpu_encoder: bool) -> u32 {
+    if game_mode && !gpu_encoder {
+        asked.min(SOFTWARE_ENCODER_FPS)
+    } else {
+        asked
+    }
 }
 
 /// What a recording cost the machine, as the recorder measured it about itself.
@@ -145,6 +158,14 @@ mod tests {
         assert_eq!(o.fps, 60);
         assert!(!o.show_cursor && o.webcam.is_none() && !o.separate_tracks);
         assert!(o.validate().is_ok());
+    }
+
+    #[test]
+    fn game_mode_without_a_gpu_encoder_halves_the_rate_and_otherwise_leaves_it() {
+        assert_eq!(effective_fps(true, 60, false), 30);
+        assert_eq!(effective_fps(true, 24, false), 24);
+        assert_eq!(effective_fps(true, 60, true), 60);
+        assert_eq!(effective_fps(false, 60, false), 60);
     }
 
     #[test]

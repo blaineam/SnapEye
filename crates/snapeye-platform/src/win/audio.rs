@@ -170,6 +170,8 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
             Error::Backend("Windows did not answer the request for that application's sound".into())
         })?;
         trace("answered");
+        // The handler and the operation stay alive for the rest of the process: they are tiny and
+        // there is one pair per recording. (Releasing them early crashed with a corrupted heap.)
         let (mut hr, mut unknown) = (HRESULT(0), None);
         op.GetActivateResult(&mut hr, &mut unknown).map_err(be)?;
         hr.ok().map_err(|e| {
@@ -177,10 +179,16 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
                 "Windows would not give that application's sound (is it still running?): {e}"
             ))
         })?;
-        unknown
-            .ok_or_else(|| Error::Backend("no audio interface came back".into()))?
-            .cast::<IAudioClient>()
-            .map_err(be)
+        trace("got the result");
+        std::mem::forget(op);
+        std::mem::forget(handler);
+        let unknown =
+            unknown.ok_or_else(|| Error::Backend("no audio interface came back".into()))?;
+        trace("casting to an audio client");
+        let client = unknown.cast::<IAudioClient>().map_err(be);
+        std::mem::forget(unknown);
+        trace("cast done");
+        client
     }
 }
 

@@ -576,6 +576,12 @@ impl EncoderProbe for Probe<'_> {
     }
 }
 
+/// The frame rate to record at. Game mode with no GPU encoder (the processor would do all the
+/// encoding) records at half the rate at most: it is the cheapest thing left to give a game.
+pub(super) fn effective_fps(options: &RecordOptions, gpu_encoder: bool) -> u32 {
+    snapeye_core::game::effective_fps(options.game_mode, options.fps, gpu_encoder)
+}
+
 /// What `choose_encoder` decided.
 pub(super) struct Chosen {
     pub hardware: bool,
@@ -1201,6 +1207,16 @@ fn record(
     // Decide GPU or software encoding up front, with a note if a GPU encoder was wanted and broke.
     let chosen = choose_encoder(&device, &spec, options.hardware_encode)?;
     warnings.extend(chosen.warning.clone());
+    let fps = effective_fps(options, chosen.hardware);
+    if fps != options.fps {
+        warnings.push(format!(
+            "game mode: no GPU encoder is available, so recording at {fps} fps to spare the processor"
+        ));
+    }
+    let kbps = options
+        .bitrate_kbps
+        .unwrap_or_else(|| auto_bitrate_kbps(w, h, fps));
+    let spec = WriterSpec { fps, kbps, ..spec };
     let make = |tracks: usize| {
         create_writer(
             &device,
@@ -1250,7 +1266,7 @@ fn record(
     // Recording has begun.
     let _ = ready.send(Ok(()));
 
-    let pace = Pace::new(options.fps, !options.game_mode);
+    let pace = Pace::new(fps, !options.game_mode);
     let start_100ns = audio::now_100ns();
     webcam_start.store(start_100ns, Ordering::SeqCst);
     let (track_plan, track_names) = plan_tracks(&kinds, tracks_wanted);
@@ -1355,7 +1371,7 @@ fn record(
         path: path.to_path_buf(),
         width: w,
         height: h,
-        fps: options.fps,
+        fps,
         duration: Duration::from_nanos(pace.tick.as_nanos() as u64 * (written + dropped)),
         frames: written,
         dropped,

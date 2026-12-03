@@ -66,6 +66,7 @@ $slowMode = [math]::Max($mMode, $pMode)
 
 Check ($normal.Said -match 'recorded') 'the normal recording finished' "the normal recording did not finish: $($normal.Said)"
 Check ($mode.Said -match 'recorded' -and $mode.Said -match 'game mode:') 'the game-mode recording finished and said it was in game mode' "game mode did not report: $($mode.Said)"
+if ($mode.Said -match 'software') { Check ($mode.Said -match 'at 30 fps') 'with no GPU encoder, game mode records at 30 fps to spare the processor' "game mode did not drop to 30 fps with the software encoder: $($mode.Said)" }
 Check ($mode.Said -match 'overhead: recorder used ([\d.]+)% of one processor core') 'game mode reports its own overhead' "no overhead was reported: $($mode.Said)"
 if ($mode.Said -match 'overhead: recorder used ([\d.]+)%') { Write-Host "    game-mode recorder: $($Matches[1])% of one core" }
 if ($normal.Said -match 'overhead: recorder used ([\d.]+)%') { Write-Host "    normal recorder:    $($Matches[1])% of one core" }

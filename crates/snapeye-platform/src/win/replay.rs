@@ -9,9 +9,10 @@
 use super::{
     audio,
     record::{
-        add_audio_streams, be, choose_encoder, create_protected_device, create_writer, open_audio,
-        plan_tracks, recorded_size, resolve, run_paced, with_media_foundation, write_frame,
-        AudioSetup, CaptureRig, Pace, PriorityGuard, Setup, Shared, Target, Writer, WriterSpec,
+        add_audio_streams, be, choose_encoder, create_protected_device, create_writer,
+        effective_fps, open_audio, plan_tracks, recorded_size, resolve, run_paced,
+        with_media_foundation, write_frame, AudioSetup, CaptureRig, Pace, PriorityGuard, Setup,
+        Shared, Target, Writer, WriterSpec,
     },
 };
 use snapeye_core::{
@@ -357,6 +358,19 @@ fn capture(
         state.note(note);
     }
     spec.hardware = chosen.hardware;
+    let fps = effective_fps(options, chosen.hardware);
+    if fps != options.fps {
+        state.note(format!(
+            "game mode: no GPU encoder is available, so keeping {fps} fps to spare the processor"
+        ));
+        spec.fps = fps;
+        spec.kbps = options
+            .bitrate_kbps
+            .unwrap_or_else(|| auto_bitrate_kbps(w, h, fps));
+        if let Ok(mut sz) = state.size.lock() {
+            sz.2 = fps;
+        }
+    }
     let make = || create_writer(&device, Target::Memory, &spec);
 
     let rig = CaptureRig::start(&device, &context, &setup, options, (w, h))?;
@@ -367,7 +381,7 @@ fn capture(
     };
     let _ = ready.send(Ok(()));
 
-    let pace = Pace::new(options.fps, !options.game_mode);
+    let pace = Pace::new(fps, !options.game_mode);
     let start_100ns = audio::now_100ns();
     let mut engine = None;
     if !sources.is_empty() {
@@ -391,7 +405,7 @@ fn capture(
         ));
     }
 
-    let seg_ticks = replay::segment_ticks(options.fps);
+    let seg_ticks = replay::segment_ticks(fps);
     let dev = Shared(device.clone());
     let mut next: Option<mpsc::Receiver<Result<Shared<Writer>>>> = None;
     let mut pending: Vec<Flush> = Vec::new();
@@ -402,7 +416,7 @@ fn capture(
             pending.push(f);
         }
         // Start building the next piece's encoder a little before it is needed.
-        if next.is_none() && n + u64::from(options.fps) / 2 >= cur.origin_n + seg_ticks {
+        if next.is_none() && n + u64::from(fps) / 2 >= cur.origin_n + seg_ticks {
             next = Some(spawn_writer(Shared(dev.0.clone()), spec));
         }
         let due = n >= cur.origin_n + seg_ticks;
