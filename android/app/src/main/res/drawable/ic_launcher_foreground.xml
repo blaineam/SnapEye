@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/assets/icon.svg: corner marks around an eye. Drawn on its 1024 grid and scaled to the safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="1.18" android:scaleY="1.18">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M250,380V300a50,50 0 0 1 50,-50h80" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M644,250h80a50,50 0 0 1 50,50v80" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M774,644v80a50,50 0 0 1 -50,50h-80" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M380,774h-80a50,50 0 0 1 -50,-50v-80" />
+        <path android:fillColor="#29FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="40" android:strokeLineJoin="round"
+            android:pathData="M232,512C320,392 420,348 512,348s192,44 280,164c-88,120 -188,164 -280,164S320,632 232,512Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M512,512m-92,0a92,92 0 1,1 184,0a92,92 0 1,1 -184,0" />
+    </group>
+</vector>

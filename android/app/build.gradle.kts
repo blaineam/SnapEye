@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.blainemiller.snapeye"
-        minSdk = 29
+        minSdk = 30
         targetSdk = 36
         versionCode = providers.gradleProperty("snapeyeVersionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("snapeyeVersionName").orNull ?: "1.0.0"
@@ -73,6 +73,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.camera:camera-camera2:1.4.0")
+    implementation("androidx.camera:camera-lifecycle:1.4.0")
+    implementation("androidx.camera:camera-view:1.4.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // Phone camera: CameraX would feed Camera2 frames; WebRTC's own Camera2 capturer does the same
     // job with fewer copies, so the picture goes straight to the encoder. libwebrtc is BSD-3-Clause.
@@ -107,6 +111,7 @@ val syncRobolectric = tasks.register<Copy>("syncRobolectricJars") {
 }
 tasks.withType<Test>().configureEach {
     dependsOn(syncRobolectric)
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed") }
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
 }
