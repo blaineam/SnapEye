@@ -694,13 +694,14 @@ impl ClipAudioSource for ClipAudio {
         }
         // Throw away what is behind the position (keeping a little for a small step back).
         let drop_to = start_frame.saturating_sub(AUDIO_BEHIND as u64).max(st.base);
-        let drop_frames = (drop_to - st.base) as usize;
+        // (The decoder may not have produced up to the position yet: drop only what there is.)
+        let drop_frames = ((drop_to - st.base) as usize).min(st.samples.len() / 2);
         if drop_frames > 0 {
             st.samples.drain(..drop_frames * 2);
-            st.base = drop_to;
+            st.base += drop_frames as u64;
             cv.notify_all(); // room for the decoder
         }
-        let skip = (start_frame - st.base) as usize;
+        let skip = start_frame.saturating_sub(st.base) as usize;
         let avail = (st.samples.len() / 2).saturating_sub(skip);
         let n = avail.min(want);
         for (i, v) in st.samples.iter().skip(skip * 2).take(n * 2).enumerate() {

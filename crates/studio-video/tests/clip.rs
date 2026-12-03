@@ -379,3 +379,38 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         "{short_reads} short sound reads over {reads}"
     );
 }
+
+#[test]
+fn a_read_ahead_of_what_is_decoded_does_not_panic() {
+    use studio_video::clip::AudioDecoder;
+    // A decoder that is slow, so the window is shorter than the position asked for.
+    struct Slow(u64);
+    impl AudioDecoder for Slow {
+        fn seek(&mut self, frame: u64) {
+            self.0 = frame;
+        }
+        fn next(&mut self) -> Option<Vec<f32>> {
+            std::thread::sleep(Duration::from_millis(5));
+            self.0 += 480;
+            Some(vec![0.25; 960])
+        }
+    }
+    let mut a = ClipAudio::new(Box::new(Slow(0)), 480_000);
+    std::thread::sleep(Duration::from_millis(30));
+    let mut b = vec![0f32; 960];
+    // 20_000 is inside "have_to + 24000" but far past the little that is decoded.
+    for _ in 0..20 {
+        let _ = a.read(20_000, &mut b);
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    // And the window stays usable: a later read still works once the decoder catches up.
+    let mut got = 0;
+    for _ in 0..400 {
+        got = a.read(20_000, &mut b);
+        if got == 480 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(got, 480);
+}
