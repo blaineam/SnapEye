@@ -3279,6 +3279,68 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A picture source that takes half a second to answer, standing in for a slow render.
+    struct SlowSource;
+    impl studio_video::sources::VideoSource for SlowSource {
+        fn poll(&mut self, _now: Micros) -> Option<studio_video::frame::Frame> {
+            std::thread::sleep(Duration::from_millis(500));
+            None
+        }
+        fn size(&self) -> Option<(u32, u32)> {
+            None
+        }
+        fn describe(&self) -> String {
+            "slow".into()
+        }
+    }
+
+    #[test]
+    #[ignore = "known bug: a press waits for the whole tick (measured 483 ms with a 500 ms tick) because the \
+        tick thread renders while holding the rig lock; needs studio-video to split a tick into prepare, \
+        render and finish so the render can run outside the lock. Run with --ignored to see it."]
+    fn a_press_does_not_wait_for_a_slow_tick() {
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        {
+            let g = s.running.lock().unwrap();
+            let rig = g.as_ref().unwrap().rig.clone();
+            drop(g);
+            let mut rig = rig.lock().unwrap();
+            rig.video
+                .as_mut()
+                .unwrap()
+                .add_source("slow", Box::new(SlowSource));
+        }
+        // Every tick now takes half a second. A press must still answer quickly.
+        std::thread::sleep(Duration::from_millis(300));
+        let scenes: Vec<String> = st["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["kind"] == "scene")
+            .filter_map(|i| i["id"].as_str().map(String::from))
+            .collect();
+        let mut worst = Duration::ZERO;
+        for i in 0..12 {
+            let t = Instant::now();
+            let r = handle(
+                &s,
+                &json!({"op": "press", "id": format!("preview:{}", scenes[i % scenes.len()])}),
+            );
+            worst = worst.max(t.elapsed());
+            assert_eq!(r["ok"], true, "{r}");
+            std::thread::sleep(Duration::from_millis(70));
+        }
+        assert!(
+            worst < Duration::from_millis(100),
+            "a press took {worst:?} while a tick was rendering"
+        );
+    }
+
     #[test]
     fn keys_press_controls_and_can_be_rebound() {
         let s = StudioState::default();
