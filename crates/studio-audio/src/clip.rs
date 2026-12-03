@@ -7,16 +7,7 @@
 //! Pauses, resumes, seeks and loop points are smoothed over a few milliseconds so none of them
 //! clicks.
 
-/// Decoded audio of a clip: 48 kHz stereo, interleaved `f32` (L, R, L, R, ...).
-pub trait ClipAudioSource: Send {
-    /// Fill `out` (a whole number of stereo frames) with the audio starting `start_frame` frames
-    /// into the clip. Returns the frames written; fewer than asked only at the end of the clip or
-    /// when decoding is behind (the player fills silence and counts an underrun). Called from the
-    /// audio thread: it must not block.
-    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize;
-    /// Length of the clip's audio in frames.
-    fn duration_frames(&self) -> u64;
-}
+pub use studio_core::audio_track::ClipAudioSource;
 
 /// Where a clip is and what it is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
