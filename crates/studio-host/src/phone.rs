@@ -91,7 +91,13 @@ impl SourceSink for HostSink {
     fn audio(&self, id: &str, stereo: &[f32]) {
         if let Ok(mut a) = self.audio.lock() {
             let q = a.entry(id.to_string()).or_default();
-            q.extend(stereo.chunks_exact(2).map(|p| (p[0] + p[1]) * 0.5));
+            q.extend(
+                stereo
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|p| (p[0] + p[1]) * 0.5),
+            );
             let cap = 48_000; // never more than a second behind
             while q.len() > cap {
                 q.pop_front();
