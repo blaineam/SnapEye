@@ -42,6 +42,7 @@ cp -a @ROOT@/. %{buildroot}/
 %files
 /usr/bin/snapeye
 /usr/bin/snapeye-cli
+/usr/bin/snapeye-gst-record
 /usr/share/applications/io.github.blaineam.SnapEye.desktop
 /usr/share/icons/hicolor/*/apps/io.github.blaineam.SnapEye.png
 /usr/share/metainfo/io.github.blaineam.SnapEye.metainfo.xml

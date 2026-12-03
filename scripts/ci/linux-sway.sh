@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A headless Sway compositor with a solid red background, then the real command-line tool.
 set -euo pipefail
-cargo build --locked -p snapeye-cli
+cargo build --locked -p snapeye-cli -p snapeye-gst-record
 cli=$PWD/target/debug/snapeye-cli
 out=$(mktemp -d)
 

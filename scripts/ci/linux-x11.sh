@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside xvfb-run: drives the real command-line tool the way a user would.
 set -euo pipefail
-cargo build --locked -p snapeye-cli
+cargo build --locked -p snapeye-cli -p snapeye-gst-record
 cli=target/debug/snapeye-cli
 out=$(mktemp -d)
 

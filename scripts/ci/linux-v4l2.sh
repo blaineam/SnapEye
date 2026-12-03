@@ -7,7 +7,7 @@ for _ in $(seq 1 25); do [ -e /dev/video10 ] && break; sleep 0.2; done
 sudo udevadm settle || true
 sudo chmod 666 /dev/video10 || { ls -l /dev/video* || true; dmesg 2>/dev/null | tail -n 20 || true; exit 1; }
 
-cargo build --locked -p snapeye-cli
+cargo build --locked -p snapeye-cli -p snapeye-gst-record
 cli=$PWD/target/debug/snapeye-cli
 out=$(mktemp -d)
 gst-launch-1.0 -q videotestsrc is-live=true pattern=smpte ! video/x-raw,width=640,height=480,framerate=30/1 ! v4l2sink device=/dev/video10 > /dev/null 2>&1 &

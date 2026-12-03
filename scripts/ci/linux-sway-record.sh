@@ -2,7 +2,7 @@
 # Screen recording on Wayland, the way a user gets it: headless Sway, PipeWire, xdg-desktop-portal
 # with the wlroots backend (which shares the screen without asking), then the real command-line tool.
 set -euo pipefail
-cargo build --locked -p snapeye-cli
+cargo build --locked -p snapeye-cli -p snapeye-gst-record
 cli=$PWD/target/debug/snapeye-cli
 out=$(mktemp -d)
 export out
@@ -78,10 +78,10 @@ if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4" | tee "$ou
 fi
 took=$(python3 -c "import time,sys; print(round(time.time() - float(sys.argv[1]), 1))" "$t0")
 echo "a 4 s recording of a still desktop took $took s in all"
-if grep "stopped by force" "$out/wl.txt"; then
+if grep -e "stopped by force" -e "no end of stream" "$out/wl.txt"; then
   echo "FAIL: the recorder had to be killed on Stop"; exit 1
 fi
-if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 12 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
+if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 10 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
 python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720
 ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -
 y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)

@@ -172,6 +172,36 @@ fn move_file(from: &Path, to: &Path) -> Result<()> {
         .map_err(|e| Error::Backend(format!("could not save {}: {e}", to.display())))
 }
 
+/// The recorder: our own helper when it is installed (it finishes a recording even when the
+/// screen source has gone quiet), else plain `gst-launch-1.0 -e`.
+fn recorder_command() -> Command {
+    let name = "snapeye-gst-record";
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(p) = std::env::var_os("SNAPEYE_GST_RECORD") {
+        candidates.push(p.into());
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.to_path_buf()))
+    {
+        candidates.push(dir.join(name));
+    }
+    candidates.push(Path::new("/usr/libexec/snapeye").join(name));
+    candidates.push(Path::new("/usr/lib/snapeye").join(name));
+    candidates.push(Path::new("/app/libexec").join(name));
+    if let Some(path) = std::env::var_os("PATH") {
+        candidates.extend(std::env::split_paths(&path).map(|d| d.join(name)));
+    }
+    match candidates.into_iter().find(|c| c.is_file()) {
+        Some(helper) => Command::new(helper),
+        None => {
+            let mut c = Command::new("gst-launch-1.0");
+            c.arg("-e");
+            c
+        }
+    }
+}
+
 impl Recording for LinuxRecording {
     fn stop(mut self: Box<Self>) -> Result<RecordingSummary> {
         // The cleaned microphone stops first and closes the recorder's input, so it reads a clean
@@ -525,8 +555,7 @@ pub fn start(
     let log = temp_file("log");
     let log_file = std::fs::File::create(&log)
         .map_err(|e| Error::Backend(format!("cannot write {}: {e}", log.display())))?;
-    let mut child = Command::new("gst-launch-1.0")
-        .arg("-e")
+    let mut child = recorder_command()
         .args(description.split_whitespace())
         .stdin(if clean_mic {
             Stdio::piped()

@@ -212,8 +212,9 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            let mut s =
-                format!("pipewiresrc fd={fd} path={node} do-timestamp=true ! queue ! videoconvert");
+            let mut s = format!(
+                "pipewiresrc name=pw fd={fd} path={node} do-timestamp=true ! queue ! videoconvert"
+            );
             if let Some(c) = crop {
                 s += &format!(
                     " ! videocrop left={} top={} right={} bottom={}",
@@ -458,7 +459,7 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.contains("pipewiresrc fd=7 path=42 do-timestamp=true ! queue"));
+        assert!(s.contains("pipewiresrc name=pw fd=7 path=42 do-timestamp=true ! queue"));
         assert!(
             !s.contains("keepalive"),
             "the keepalive timer stops EOS from finishing"

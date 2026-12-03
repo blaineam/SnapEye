@@ -1,0 +1,18 @@
+[package]
+name = "snapeye-gst-record"
+description = "Runs a GStreamer recording pipeline and finishes it properly when asked (SIGINT), even when a live source sends nothing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "snapeye-gst-record"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+[lints]
+workspace = true

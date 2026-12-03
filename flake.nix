@@ -22,7 +22,7 @@
             version = "0.1.0";
             src = self;
             cargoLock.lockFile = ./Cargo.lock;
-            cargoBuildFlags = [ "-p" "snapeye-app" "-p" "snapeye-cli" ];
+            cargoBuildFlags = [ "-p" "snapeye-app" "-p" "snapeye-cli" "-p" "snapeye-gst-record" ];
             doCheck = false; # CI runs the test suites on real sessions (design/TESTING.md)
 
             nativeBuildInputs = [ pkgs.pkg-config pkgs.wrapGAppsHook3 ];

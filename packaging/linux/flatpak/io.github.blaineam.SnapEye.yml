@@ -49,9 +49,10 @@ modules:
   - name: snapeye
     buildsystem: simple
     build-commands:
-      - cargo --offline build --release --locked -p snapeye-app -p snapeye-cli
+      - cargo --offline build --release --locked -p snapeye-app -p snapeye-cli -p snapeye-gst-record
       - install -Dm755 target/release/SnapEye /app/bin/snapeye
       - install -Dm755 target/release/snapeye-cli /app/bin/snapeye-cli
+      - install -Dm755 target/release/snapeye-gst-record /app/bin/snapeye-gst-record
       - install -Dm644 packaging/linux/io.github.blaineam.SnapEye.desktop /app/share/applications/io.github.blaineam.SnapEye.desktop
       - install -Dm644 packaging/linux/io.github.blaineam.SnapEye.metainfo.xml /app/share/metainfo/io.github.blaineam.SnapEye.metainfo.xml
       - for s in 32 128 256; do install -Dm644 crates/snapeye-app/icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.blaineam.SnapEye.png; done

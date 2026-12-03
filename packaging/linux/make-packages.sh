@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Package the release binaries (target/release/SnapEye, target/release/snapeye-cli) as .deb, .rpm,
 # a slim AppImage and a tarball, into dist/. Run from the repository root after
-#   cargo build --release -p snapeye-app -p snapeye-cli
+#   cargo build --release -p snapeye-app -p snapeye-cli -p snapeye-gst-record
 # usage: make-packages.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -20,13 +20,14 @@ id=io.github.blaineam.SnapEye
 # The files, laid out as they are installed.
 install -Dm755 target/release/SnapEye "$root/usr/bin/snapeye"
 install -Dm755 target/release/snapeye-cli "$root/usr/bin/snapeye-cli"
+install -Dm755 target/release/snapeye-gst-record "$root/usr/bin/snapeye-gst-record"
 install -Dm644 $here/$id.desktop "$root/usr/share/applications/$id.desktop"
 install -Dm644 $here/$id.metainfo.xml "$root/usr/share/metainfo/$id.metainfo.xml"
 for size in 32 128 256; do
   install -Dm644 crates/snapeye-app/icons/${size}x${size}.png "$root/usr/share/icons/hicolor/${size}x${size}/apps/$id.png"
 done
 install -Dm644 LICENSE "$root/usr/share/licenses/snapeye/LICENSE"
-strip --strip-unneeded "$root/usr/bin/snapeye" "$root/usr/bin/snapeye-cli" || true
+strip --strip-unneeded "$root/usr/bin/snapeye" "$root/usr/bin/snapeye-cli" "$root/usr/bin/snapeye-gst-record" || true
 
 # .deb
 deb=$(mktemp -d)
