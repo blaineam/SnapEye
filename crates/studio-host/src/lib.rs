@@ -2340,10 +2340,9 @@ mod tests {
             "the video is as long as the manifest says ({length} s), got {v}"
         );
         assert!(
-            // Measured over 90 runs: usually within 90 ms of the stopwatch, with occasional
-            // outliers up to ~180 ms (the press returns a little after the origin is taken).
-            // 0.25 s + a frame is what does not flake; the goal of 50 ms is not met yet.
-            (length - wall).abs() <= 0.25 + frame,
+            // The press returns a little after the origin is taken (the reply carries the full
+            // state, about 10 ms); the rest is scheduling.
+            (length - wall).abs() <= 0.1 + frame,
             "the recording is as long as the user saw it run ({wall} s), manifest {length}"
         );
         let pcm = std::process::Command::new("ffmpeg")
