@@ -1054,10 +1054,10 @@ impl Ctx {
 
 /// A decoded picture: straight RGBA.
 #[derive(Debug)]
-struct Img {
-    w: u32,
-    h: u32,
-    rgba: Vec<u8>,
+pub(crate) struct Img {
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+    pub(crate) rgba: Vec<u8>,
 }
 
 fn base64_decode(s: &str) -> Option<Vec<u8>> {
@@ -1129,7 +1129,11 @@ fn sniff(b: &[u8]) -> Format {
 }
 
 /// A picture, at its own size (an SVG at the size it declares, or `size` when given).
-fn load_image(src: &str, base: Option<&std::path::Path>, size: Option<(u32, u32)>) -> Option<Img> {
+pub(crate) fn load_image(
+    src: &str,
+    base: Option<&std::path::Path>,
+    size: Option<(u32, u32)>,
+) -> Option<Img> {
     let bytes = source_bytes(src, base)?;
     match sniff(&bytes) {
         Format::Png => decode_png(bytes),
@@ -1147,7 +1151,7 @@ fn load_image(src: &str, base: Option<&std::path::Path>, size: Option<(u32, u32)
 }
 
 /// An SVG drawn at `size` (or the size it declares, at most 4096 on a side).
-fn rasterize_svg(bytes: &[u8], size: Option<(u32, u32)>) -> Option<Img> {
+pub(crate) fn rasterize_svg(bytes: &[u8], size: Option<(u32, u32)>) -> Option<Img> {
     use resvg::{tiny_skia, usvg};
     let tree = usvg::Tree::from_data(bytes, &usvg::Options::default()).ok()?;
     let nat = tree.size();

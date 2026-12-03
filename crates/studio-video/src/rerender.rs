@@ -212,6 +212,48 @@ pub fn source_time(kept: &[(Micros, Micros)], program: Micros) -> Micros {
     kept.last().map_or(program, |&(_, to)| to)
 }
 
+/// The marks to draw into a re-render at program time `t`: the ones up in the edit list that are
+/// on the recording output, with the opacity their fades give (ramped from the time of the last
+/// up/down event, since the list keeps no per-frame alpha).
+pub fn bug_draws_at(
+    edit: &EditList,
+    t: Micros,
+    safe_area: studio_core::bug::SafeArea,
+) -> Vec<studio_core::bug::BugDraw> {
+    use studio_core::edit::BugOp;
+    edit.bug_at(t)
+        .into_iter()
+        .filter(|m| m.outputs.recording)
+        .filter_map(|m| {
+            let since = edit
+                .bug_events
+                .iter()
+                .filter(|e| e.mark == m.id && e.at <= t)
+                .filter(|e| matches!(e.op, BugOp::Enable | BugOp::Disable | BugOp::Set { .. }))
+                .map(|e| e.at)
+                .max();
+            let ramp = |dur: Micros| match since {
+                Some(at) if dur > 0 => ((t - at) as f32 / dur as f32).min(1.0),
+                _ => 1.0,
+            };
+            let alpha = if m.enabled {
+                m.opacity * ramp(m.fade_in_us)
+            } else {
+                // Down: fading out only if it had been up (an event says when it went down).
+                match since {
+                    Some(_) => m.opacity * (1.0 - ramp(m.fade_out_us)),
+                    None => 0.0,
+                }
+            };
+            (alpha > 0.0).then_some(studio_core::bug::BugDraw {
+                alpha,
+                mark: m,
+                safe_area,
+            })
+        })
+        .collect()
+}
+
 /// As [`render_progress`], reading the recorded pictures through `kept` (the stretches of the
 /// recording the program is made from, in order, as after a ripple delete): program time `t`
 /// shows what was recorded at `source_time(kept, t)`, while the edit list, titles and layouts are
@@ -232,6 +274,7 @@ pub fn render_kept(
 ) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
     let mut edit_titles = EditTitles::new(edit);
+    let mut bug = crate::bug::BugPainter::new();
     for n in 0..total {
         let t = fps.time_of(n);
         let src_t = kept.map_or(t, |k| source_time(k, t));
@@ -270,7 +313,12 @@ pub fn render_kept(
             .as_ref()
             .and_then(|tf| tf.stinger)
             .and_then(|s| stinger?.frame_at(s.position_us));
-        let frame = program.render(project, &plan, &SceneFx::default(), st, t);
+        let mut frame = program.render(project, &plan, &SceneFx::default(), st, t);
+        // The bug goes on last, as it did live (when the recording output carried it).
+        let marks = bug_draws_at(edit, t, project.bug.safe_area);
+        if !marks.is_empty() {
+            bug.paint(&mut frame, &marks);
+        }
         sink.write(&frame)?;
         if !progress(n + 1, total) {
             return Ok(RenderSummary {

@@ -77,6 +77,20 @@ pub struct TickOutput {
     /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
     /// no delay is set (then `live` is what goes out).
     pub delayed: Option<Frame>,
+    /// What the stream gets when a bug (corner mark) is on for it: the stream's picture (`delayed`,
+    /// or `live` when there is no delay) with the mark drawn in. `None` when no mark applies; the
+    /// stream then gets `delayed` or `live` as they are (see [`TickOutput::for_stream`]).
+    pub stream_bugged: Option<Frame>,
+}
+
+impl TickOutput {
+    /// The picture to send to the stream.
+    pub fn for_stream(&self) -> &Frame {
+        self.stream_bugged
+            .as_ref()
+            .or(self.delayed.as_ref())
+            .unwrap_or(&self.live)
+    }
 }
 
 pub struct Engine {
@@ -96,6 +110,7 @@ pub struct Engine {
     grades: BTreeMap<String, studio_color::Grade>,
     stinger: Option<crate::stinger::Stinger>,
     sanctuary_scene: Option<String>,
+    bug: crate::bug::BugPainter,
 }
 
 impl Engine {
@@ -115,6 +130,7 @@ impl Engine {
             external: None,
             last: BTreeMap::new(),
             stream_captions: None,
+            bug: crate::bug::BugPainter::new(),
             grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
@@ -586,7 +602,14 @@ impl Engine {
             .program
             .render(self.studio.project(), &plan, &fx, stinger_frame, now);
         if let Some(iso) = &mut self.iso {
-            iso.program_frame(&live)?;
+            // The recording carries the bug only when the mark's switches say so.
+            let marks = self
+                .studio
+                .bug_layers(now, studio_core::bug::OutputKind::Recording);
+            match self.bug.painted(&live, &marks) {
+                Some(f) => iso.program_frame(&f)?,
+                None => iso.program_frame(&live)?,
+            }
             iso.tick_audio(now)?;
         }
         let delayed = match &mut self.delay {
@@ -600,7 +623,28 @@ impl Engine {
             (Some(f), Some(l)) => Some(self.program.burn_captions(&f, l, now)),
             (d, _) => d,
         };
-        Ok(TickOutput { live, delayed })
+        let marks = self
+            .studio
+            .bug_layers(now, studio_core::bug::OutputKind::Stream);
+        let stream_bugged = self.bug.painted(delayed.as_ref().unwrap_or(&live), &marks);
+        Ok(TickOutput {
+            live,
+            delayed,
+            stream_bugged,
+        })
+    }
+
+    /// `frame` (the program) with the marks that apply to `output` drawn in, or `None` when none
+    /// do (send `frame` as it is). For the virtual camera, NDI, SRT and the operator's preview;
+    /// the stream is [`TickOutput::for_stream`] and the recording is done inside the tick.
+    pub fn frame_for(
+        &mut self,
+        output: studio_core::bug::OutputKind,
+        frame: &Frame,
+        now: Micros,
+    ) -> Option<Frame> {
+        let marks = self.studio.bug_layers(now, output);
+        self.bug.painted(frame, &marks)
     }
 }
 
