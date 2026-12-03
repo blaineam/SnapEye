@@ -31,7 +31,9 @@ const browser = await launch();
   check(await page.locator('meta[name="theme-color"]').count() === 1, "the page sets a theme colour", "no theme-color meta");
   if (engineName === "chromium") {
     const cdp = await page.context().newCDPSession(page);
-    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    const all = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors;
+    // Playwright contexts are incognito, so Chromium always adds "in-incognito"; it says nothing about the manifest, icons or service worker.
+    const installabilityErrors = all.filter((e) => e.errorId !== "in-incognito");
     check(installabilityErrors.length === 0, "Chromium finds no reason it can't be installed", `installability: ${JSON.stringify(installabilityErrors)}`);
   } else r.info("installability is Chromium's own check; here the manifest fields above are what can be tested");
   await page.context().close();
