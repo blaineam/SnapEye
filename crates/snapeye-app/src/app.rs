@@ -337,6 +337,8 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
         },
     )?;
     entries.push(Box::new(replay_toggle.clone()));
+    #[cfg(windows)]
+    entries.push(Box::new(item("vcam", crate::quick_vcam::menu_text())?));
     entries.push(Box::new(item("toolbar", "Show toolbar")?));
     entries.push(Box::new(item("markup", "Mark up last screenshot")?));
     entries.push(Box::new(item("trim", "Trim last recording")?));
@@ -445,6 +447,23 @@ fn handle_action(app: &AppHandle, name: &str) {
             let app = app.clone();
             std::thread::spawn(move || toggle_replay(&app));
         }
+        #[cfg(windows)]
+        "vcam" => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let settings = state(&app).settings.lock().unwrap().clone();
+                match crate::quick_vcam::toggle(&settings) {
+                    Ok(msg) => toast_with(&app, "Virtual camera", &msg, "video"),
+                    Err(e) => toast_with(&app, "Virtual camera", &e, "error"),
+                }
+                if let (Some(tray), Ok(menu)) = (
+                    app.tray_by_id("main"),
+                    tray_menu(&app, state(&app).vr_ready.lock().unwrap().as_deref()),
+                ) {
+                    let _ = tray.set_menu(Some(menu));
+                }
+            });
+        }
         "toolbar" => open_toolbar(app),
         "markup" => crate::edit::open_markup_last(app),
         "trim" => crate::edit::open_trim_last(app),
@@ -453,6 +472,8 @@ fn handle_action(app: &AppHandle, name: &str) {
             let app = app.clone();
             std::thread::spawn(move || {
                 stop_replay(&app);
+                #[cfg(windows)]
+                crate::quick_vcam::stop();
                 finish_recording(&app);
                 app.exit(0);
             });

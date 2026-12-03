@@ -8,6 +8,7 @@
 pub mod cable;
 pub mod capability;
 pub mod card;
+pub mod compose;
 pub mod config;
 pub mod health;
 pub mod platform;

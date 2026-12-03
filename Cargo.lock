@@ -5310,6 +5310,7 @@ dependencies = [
  "studio-clean",
  "studio-core",
  "studio-io",
+ "studio-vcam",
  "studio-video",
  "tauri",
  "tauri-build",
