@@ -109,6 +109,8 @@ fn slide(
                                 underline: r.underline,
                                 color: col(r.color),
                                 font: r.font.clone(),
+                                outline: None,
+                                shadow: None,
                             })
                             .collect(),
                         ..Default::default()
