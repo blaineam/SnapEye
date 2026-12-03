@@ -13,6 +13,7 @@ use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 use thiserror::Error;
 
 /// Where users get the runtime.
@@ -618,6 +619,88 @@ impl Drop for NdiSender {
         unsafe {
             let f: unsafe extern "C" fn(Ptr) = self.rt.slot(S_SEND_DESTROY);
             f(self.h);
+        }
+    }
+}
+
+/// What an [`NdiInput`] hands to the engine.
+pub enum NdiEvent {
+    Video(VideoFrame),
+    Audio(AudioFrame),
+    /// The source is not on the network (yet, or any more); the input keeps looking.
+    Lost,
+    /// Found again and connected.
+    Connected,
+}
+
+/// A Studio source fed by an NDI sender: a thread that finds the named source, receives from it,
+/// and reconnects when it disappears and comes back (a camera rebooting must not need a click).
+pub struct NdiInput {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl NdiInput {
+    /// `source_name` is matched exactly against the NDI names on the network.
+    pub fn start(
+        rt: NdiRuntime,
+        source_name: &str,
+        mut on_event: impl FnMut(NdiEvent) + Send + 'static,
+    ) -> Self {
+        use std::sync::atomic::Ordering;
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (s2, name) = (stop.clone(), source_name.to_owned());
+        let thread = std::thread::spawn(move || {
+            while !s2.load(Ordering::Relaxed) {
+                let found = rt
+                    .find_sources(500)
+                    .ok()
+                    .and_then(|v| v.into_iter().find(|s| s.name == name));
+                let Some(src) = found else {
+                    on_event(NdiEvent::Lost);
+                    std::thread::sleep(Duration::from_millis(500));
+                    continue;
+                };
+                let Ok(mut rx) = rt.receiver(&src, "SnapEye Studio") else {
+                    std::thread::sleep(Duration::from_millis(500));
+                    continue;
+                };
+                on_event(NdiEvent::Connected);
+                let mut quiet = 0;
+                while !s2.load(Ordering::Relaxed) {
+                    match rx.capture(100) {
+                        Received::Video(v) => {
+                            quiet = 0;
+                            on_event(NdiEvent::Video(v));
+                        }
+                        Received::Audio(a) => {
+                            quiet = 0;
+                            on_event(NdiEvent::Audio(a));
+                        }
+                        Received::Nothing => {
+                            quiet += 1;
+                            // Two seconds of nothing: look again (the sender may have gone).
+                            if quiet > 20 {
+                                break;
+                            }
+                        }
+                    }
+                }
+                on_event(NdiEvent::Lost);
+            }
+        });
+        Self {
+            stop,
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for NdiInput {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
         }
     }
 }

@@ -5199,6 +5199,7 @@ dependencies = [
  "rtc",
  "rustls",
  "rustls-native-certs",
+ "security-framework",
  "serde",
  "serde_json",
  "snapeye-core",

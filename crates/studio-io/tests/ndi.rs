@@ -131,3 +131,57 @@ fn a_runtime_that_fails_to_start_is_reported() {
         .unwrap();
     assert!(st.success());
 }
+
+#[test]
+fn the_input_thread_finds_the_source_delivers_frames_and_stops_cleanly() {
+    use std::sync::{Arc, Mutex};
+    let rt = NdiRuntime::load_from(support::fake_ndi()).unwrap();
+    let events: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+    let e2 = events.clone();
+    let input = NdiInput::start(rt.clone(), "FAKE-PC (Pattern B)", move |ev| {
+        e2.lock().unwrap().push(match ev {
+            NdiEvent::Video(v) => {
+                assert_eq!((v.width, v.height), (64, 36));
+                "video"
+            }
+            NdiEvent::Audio(_) => "audio",
+            NdiEvent::Connected => "connected",
+            NdiEvent::Lost => "lost",
+        });
+    });
+    let t = std::time::Instant::now();
+    while events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|e| **e == "video")
+        .count()
+        < 3
+    {
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(10),
+            "{:?}",
+            events.lock().unwrap()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    drop(input); // joins the thread
+    let ev = events.lock().unwrap().clone();
+    assert_eq!(ev[0], "connected");
+    assert!(ev.contains(&"audio"));
+
+    // A source that is not on the network is reported as lost, and the thread still stops.
+    let lost: Arc<Mutex<u32>> = Arc::default();
+    let l2 = lost.clone();
+    let input = NdiInput::start(rt, "NOT-THERE (Nothing)", move |ev| {
+        if matches!(ev, NdiEvent::Lost) {
+            *l2.lock().unwrap() += 1;
+        }
+    });
+    let t = std::time::Instant::now();
+    while *lost.lock().unwrap() == 0 {
+        assert!(t.elapsed() < std::time::Duration::from_secs(5));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    drop(input);
+}

@@ -60,7 +60,11 @@ pub fn default_store() -> Box<dyn SecretStore> {
     {
         Box::new(WindowsStore::new("SnapEye Studio"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(KeychainStore::new("SnapEye Studio"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Box::new(NoStore)
     }
@@ -68,6 +72,54 @@ pub fn default_store() -> Box<dyn SecretStore> {
 
 #[cfg(windows)]
 pub use win::WindowsStore;
+
+#[cfg(target_os = "macos")]
+pub use mac::KeychainStore;
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::{SecretError, SecretStore};
+    use security_framework::passwords::{
+        delete_generic_password, get_generic_password, set_generic_password,
+    };
+
+    /// The macOS login keychain, as generic passwords under a service name.
+    pub struct KeychainStore {
+        service: String,
+    }
+
+    impl KeychainStore {
+        pub fn new(service: &str) -> Self {
+            Self {
+                service: service.into(),
+            }
+        }
+    }
+
+    /// errSecItemNotFound
+    const NOT_FOUND: i32 = -25300;
+
+    impl SecretStore for KeychainStore {
+        fn set(&self, account: &str, secret: &str) -> Result<(), SecretError> {
+            set_generic_password(&self.service, account, secret.as_bytes())
+                .map_err(|e| SecretError::Store(e.to_string()))
+        }
+        fn get(&self, account: &str) -> Result<Option<String>, SecretError> {
+            match get_generic_password(&self.service, account) {
+                Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+                Err(e) if e.code() == NOT_FOUND => Ok(None),
+                Err(e) => Err(SecretError::Store(e.to_string())),
+            }
+        }
+        fn delete(&self, account: &str) -> Result<(), SecretError> {
+            match delete_generic_password(&self.service, account) {
+                Ok(()) => Ok(()),
+                Err(e) if e.code() == NOT_FOUND => Ok(()),
+                Err(e) => Err(SecretError::Store(e.to_string())),
+            }
+        }
+    }
+}
 
 #[cfg(windows)]
 mod win {
@@ -257,6 +309,22 @@ mod tests {
     fn platforms_without_a_store_say_so() {
         let e = NoStore.set("a", "b").unwrap_err().to_string();
         assert!(e.contains("Type it in each time"));
+    }
+
+    /// The real login keychain round trip (runs on the macOS CI runner and on a Mac).
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_keychain_round_trip() {
+        let s = KeychainStore::new("SnapEye Studio Test");
+        let acct = format!("test-{}", std::process::id());
+        assert_eq!(s.get(&acct).unwrap(), None);
+        s.set(&acct, "k-é-123").unwrap();
+        assert_eq!(s.get(&acct).unwrap().as_deref(), Some("k-é-123"));
+        s.set(&acct, "replaced").unwrap();
+        assert_eq!(s.get(&acct).unwrap().as_deref(), Some("replaced"));
+        s.delete(&acct).unwrap();
+        assert_eq!(s.get(&acct).unwrap(), None);
+        s.delete(&acct).unwrap();
     }
 
     /// The real Credential Manager round trip (runs on the Windows CI runner).
