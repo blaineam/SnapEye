@@ -80,29 +80,114 @@ pub struct Mp4Sinks {
     pub hardware: bool,
 }
 
+/// What the writer thread is told to do.
+enum Cmd {
+    Picture { bgra: Vec<u8>, pts_100ns: i64 },
+    Sound(Vec<f32>),
+}
+
+/// An MP4 writer on its own thread behind a bounded queue, so the engine's tick never waits for
+/// the encoder (a software H.264 encode of a 720p picture takes a good part of a frame time, and
+/// the first write can take far longer while the transform starts up). The sound is trimmed the
+/// way the GStreamer writer does it: the first 1024 frames dropped (the AAC encoder's delay puts
+/// the rest back in place) and the last 1024 held back (its padding brings the length back to the
+/// true one). Whether Media Foundation's MP4 sink already hides that delay is measured by the
+/// strict sync test on a Windows runner, not assumed.
 struct Mp4Sink {
-    writer: w::Mp4Writer,
+    tx: Option<std::sync::mpsc::SyncSender<Cmd>>,
+    thread: Option<std::thread::JoinHandle<Result<u64, String>>>,
     width: u32,
+    audio: bool,
+    channels: u8,
+    audio_skip: usize,
+    audio_hold: Vec<f32>,
+}
+
+const AAC_DELAY: usize = 1024;
+
+impl Mp4Sink {
+    fn new(writer: w::Mp4Writer, width: u32, audio: Option<(u32, u8)>) -> Self {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Cmd>(24);
+        let thread = std::thread::Builder::new()
+            .name("studio-mp4-writer".into())
+            .spawn(move || -> Result<u64, String> {
+                let mut writer = writer;
+                let mut failed: Option<String> = None;
+                for cmd in rx {
+                    if failed.is_some() {
+                        continue; // keep draining so the sender is never stuck
+                    }
+                    let r = match cmd {
+                        Cmd::Picture { bgra, pts_100ns } => {
+                            writer.write_bgra(&bgra, width, pts_100ns)
+                        }
+                        Cmd::Sound(s) => writer.write_audio_f32(&s),
+                    };
+                    if let Err(e) = r {
+                        failed = Some(e.to_string());
+                    }
+                }
+                match failed {
+                    Some(e) => Err(e),
+                    None => writer.finish().map_err(|e| e.to_string()),
+                }
+            })
+            .expect("a thread can be spawned");
+        Mp4Sink {
+            tx: Some(tx),
+            thread: Some(thread),
+            width,
+            audio: audio.is_some(),
+            channels: audio.map_or(2, |a| a.1),
+            audio_skip: AAC_DELAY * usize::from(audio.map_or(2, |a| a.1)),
+            audio_hold: Vec::new(),
+        }
+    }
+
+    fn send(&self, c: Cmd) -> Result<(), RecordError> {
+        self.tx
+            .as_ref()
+            .ok_or_else(|| RecordError::Sink("the file is already finished".into()))?
+            .send(c)
+            .map_err(|_| RecordError::Sink("the MP4 writer stopped".into()))
+    }
 }
 
 impl FrameSink for Mp4Sink {
     fn write_audio(&mut self, b: &studio_core::audio_track::AudioBlock) -> Result<(), RecordError> {
-        self.writer
-            .write_audio_f32(&b.samples)
-            .map_err(|e| RecordError::Sink(e.to_string()))
+        if !self.audio {
+            return Ok(());
+        }
+        let cut = self.audio_skip.min(b.samples.len());
+        self.audio_skip -= cut;
+        self.audio_hold.extend_from_slice(&b.samples[cut..]);
+        let hold = AAC_DELAY * usize::from(self.channels);
+        if self.audio_hold.len() > hold {
+            let out = self.audio_hold.len() - hold;
+            let chunk: Vec<f32> = self.audio_hold.drain(..out).collect();
+            self.send(Cmd::Sound(chunk))?;
+        }
+        Ok(())
     }
     fn carries_audio(&self) -> bool {
-        self.writer.has_audio()
+        self.audio
     }
     fn write(&mut self, f: &Frame) -> Result<(), RecordError> {
-        self.writer
-            .write_bgra(&f.to_bgra(), self.width, (f.pts * 10) as i64)
-            .map_err(|e| RecordError::Sink(e.to_string()))
+        let _ = self.width;
+        self.send(Cmd::Picture {
+            bgra: f.to_bgra(),
+            pts_100ns: (f.pts * 10) as i64,
+        })
     }
-    fn finish(self: Box<Self>) -> Result<u64, RecordError> {
-        self.writer
-            .finish()
-            .map_err(|e| RecordError::Sink(e.to_string()))
+    fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
+        drop(self.tx.take()); // the thread drains its queue, then finishes the file
+        match self.thread.take() {
+            Some(t) => t
+                .join()
+                .map_err(|_| RecordError::Sink("the MP4 writer thread stopped".into()))?
+                .map_err(RecordError::Sink),
+            None => Err(RecordError::Sink("the file is already finished".into())),
+        }
     }
 }
 
@@ -124,7 +209,11 @@ impl SinkFactory for Mp4Sinks {
             audio.map(|a| (a.rate, a.channels)),
         )
         .map_err(|e| RecordError::Sink(e.to_string()))?;
-        Ok(Box::new(Mp4Sink { writer, width }))
+        Ok(Box::new(Mp4Sink::new(
+            writer,
+            width,
+            audio.map(|a| (a.rate, a.channels)),
+        )))
     }
 
     fn create(
@@ -136,7 +225,7 @@ impl SinkFactory for Mp4Sinks {
     ) -> Result<Box<dyn FrameSink>, RecordError> {
         let writer = w::Mp4Writer::create(path, width, height, fps.nominal(), self.hardware)
             .map_err(|e| RecordError::Sink(e.to_string()))?;
-        Ok(Box::new(Mp4Sink { writer, width }))
+        Ok(Box::new(Mp4Sink::new(writer, width, None)))
     }
 }
 
