@@ -5,6 +5,7 @@ import { pickEngine } from "./transports.js";
 import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive } from "./views.js";
 import { esc } from "./ui-lib.js";
+import { chordOf, bound, what } from "./keys.js";
 
 const params = new URLSearchParams(location.search);
 const remote = params.has("remote");
@@ -113,11 +114,16 @@ document.addEventListener("keydown", (e) => {
     tabTo(tabs[(i + tabs.length) % tabs.length][0]); $("#tabs [aria-selected=true]").focus(); return;
   }
   if (e.altKey && /^[1-9]$/.test(e.key) && tabs[+e.key - 1]) { e.preventDefault(); tabTo(tabs[+e.key - 1][0]); return; }
+  if (last?.keys && !ui.capturing && !e.target.closest("input, select, textarea, dialog")) {
+    const chord = chordOf(e), b = chord && bound(last.keys, chord);
+    if (b && !(e.target.closest("button, a, [role=button]") && (chord === "Enter" || chord === "Space"))) { e.preventDefault(); send("key", chord); return; }
+  }
   if (e.target.closest("input, select, textarea, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
   const s = last; if (!s) return;
   const k = e.key;
   if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && s.layouts?.[+e.code.slice(5) - 1]) { send("layout:" + s.layouts[+e.code.slice(5) - 1].id); return; }
   if (k === "?") { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); return; }
+  if (s.keys) return; // the engine's key map is in charge; keys it doesn't bind do nothing
   if (k === "Enter" && !e.target.closest("button, a, [role=button]")) send("take");
   else if (k === "c" || k === "C") send("cut");
   else if (/^[1-9]$/.test(k) && s.scenes[+k - 1]) send("set_preview", s.scenes[+k - 1].id);
@@ -126,7 +132,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "S") send("standby_now");
   else if (k === "R" && e.shiftKey) send("record");
 });
-const helpHtml = () => `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Switch section</td></tr></table><p class="muted small">Change these in Setup.</p>` : `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#main").contains(e.relatedTarget)) setTimeout(() => render(), 0); });

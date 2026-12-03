@@ -90,6 +90,11 @@ const STUDIO_FILES: &[(&str, &str, &str)] = &[
         include_str!("../../snapeye-app/ui/studio/protocol.js"),
     ),
     (
+        "keys.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/keys.js"),
+    ),
+    (
         "fake-engine.js",
         "text/javascript; charset=utf-8",
         include_str!("../../snapeye-app/ui/studio/fake-engine.js"),

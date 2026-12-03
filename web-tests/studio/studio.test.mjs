@@ -944,9 +944,56 @@ const tid = (page, id) => page.getByTestId(id);
     await full.getByTestId("captions-toggle").click();
     await full.locator("[data-say]").fill("Hello from the wire"); await full.waitForTimeout(700); await full.locator("[data-say]").press("Enter");
     await full.getByRole("radio", { name: "top" }).click();
+    for (let i = 0; i < 40 && !mock.presses.some((p) => p.id === "caption_position"); i++) await full.waitForTimeout(100);
     check(mock.presses.some((p) => p.id === "captions_on") && mock.presses.some((p) => p.id === "caption_say" && p.arg === "Hello from the wire") && mock.presses.some((p) => p.id === "caption_position" && p.arg === "top"), "wire format: caption controls send captions_on, caption_say and caption_position", JSON.stringify(mock.presses.slice(-3)));
     await full.context().close();
   }
+  await page.context().close();
+}
+
+// ---- keyboard cue input: the engine's key map, rebinding in Setup
+{
+  const page = await open("&keys=1");
+  const keys = (await state(page)).keys;
+  check(keys.bindings.some((b) => b.chord === "Space" && b.press === "take") && keys.bindings.some((b) => b.chord === "1" && b.press === "preview:wide"), "the usual keys are there: Space takes, 1-9 choose the preview", JSON.stringify(keys.bindings.slice(0, 3)));
+  await page.keyboard.press("2");
+  check((await state(page)).preview === "pulpit", "a number key puts that scene in preview", "preview not changed");
+  await page.keyboard.press("Space");
+  check((await state(page)).program === "pulpit", "Space takes", `program ${(await state(page)).program}`);
+  await page.keyboard.press("Enter");
+  check((await state(page)).cueIndex === 0, "Enter goes to the next cue", `cue ${(await state(page)).cueIndex}`);
+  await page.keyboard.press("Control+R");
+  check((await state(page)).recording.on, "Ctrl+R starts recording", "not recording");
+  await page.keyboard.press("Control+R");
+  await tab(page, "Setup");
+  check(await tid(page, "keys-card").count() === 1 && await page.locator("[data-rebind]").count() === keys.bindings.length, "Setup lists every key", "keys card");
+  // rebind Space to something else, then it no longer takes
+  await page.locator('[data-rebind="0"]').click();
+  await page.keyboard.press("T");
+  await page.waitForFunction(() => window.studioTest.engine.state().keys.bindings[0].chord === "T");
+  check(true, "a key can be changed by pressing the new one", "");
+  const before = (await state(page)).program;
+  await page.keyboard.press("T");
+  await tab(page, "Switcher"); await page.keyboard.press("3"); await page.keyboard.press("T");
+  check((await state(page)).program === "choir" && before !== "choir", "the new key works", `T did not take ${before} ${JSON.stringify((await state(page)).keys.bindings.slice(0,2))}`);
+  await tab(page, "Setup");
+  // two controls on one key are refused in plain words
+  await page.locator('[data-rebind="1"]').click();
+  await page.keyboard.press("T");
+  await page.waitForSelector("#notices .notice, #notices [role=alert], #notices div");
+  check((await state(page)).keys.bindings[1].chord === "Enter", "a key already used is refused", "duplicate accepted");
+  await page.keyboard.press("Escape");
+  // add a key for Cut, then remove it
+  await page.locator("[data-addpress]").selectOption("cut");
+  await tid(page, "key-add").click();
+  await page.keyboard.press("X");
+  await page.waitForFunction(() => window.studioTest.engine.state().keys.bindings.some((b) => b.chord === "X" && b.press === "cut"));
+  check(true, "a key can be added for another control", "");
+  await tid(page, "keys-reset").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().keys.bindings[0].chord === "Space");
+  check((await state(page)).keys.bindings.every((b) => b.chord !== "X"), "Back to the usual keys resets everything", "not reset");
+  await page.keyboard.press("?");
+  check((await page.locator("#help").innerText()).includes("Space"), "the help lists the real keys", "help");
   await page.context().close();
 }
 

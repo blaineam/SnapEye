@@ -42,12 +42,116 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 #[derive(Default)]
 pub struct CompositeSurface {
     parts: Vec<Box<dyn Surface + Send>>,
+    /// Keyboard cue input: chords to control ids, kept in a file so rebinding lasts.
+    keys: Option<(studio_core::keys::KeyMap, Option<std::path::PathBuf>)>,
+}
+
+/// Where the key map is kept, next to the app's settings.
+fn keys_path() -> Option<std::path::PathBuf> {
+    if cfg!(test) {
+        return None; // tests never touch the real settings folder
+    }
+    snapeye_output::settings_path()
+        .ok()
+        .map(|p| p.with_file_name("studio-keys.json"))
+}
+
+/// The control a bound key presses, by the id this engine offers.
+fn key_target(press: &str) -> &str {
+    match press {
+        "hide_titles" => "title_off",
+        p => p,
+    }
 }
 
 impl CompositeSurface {
     fn with(mut self, part: impl Surface + Send + 'static) -> Self {
         self.parts.push(Box::new(part));
         self
+    }
+
+    /// Turn keyboard cue input on: the saved map when there is a readable one, else the usual keys
+    /// for these scenes.
+    fn with_keys(mut self, scene_ids: &[String], path: Option<std::path::PathBuf>) -> Self {
+        let saved = path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| studio_core::keys::KeyMap::from_json(&t).ok());
+        self.keys = Some((
+            saved.unwrap_or_else(|| studio_core::keys::KeyMap::defaults(scene_ids)),
+            path,
+        ));
+        self
+    }
+
+    fn press_keys(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Option<Result<(), PressError>> {
+        let refuse = |m: String| Err(PressError::Refused(m));
+        let map = self.keys.as_ref()?.0.clone();
+        Some(match id {
+            "key" => {
+                let chord = arg
+                    .and_then(|a| a.get("chord").unwrap_or(a).as_str())
+                    .unwrap_or("");
+                match map.lookup(chord).cloned() {
+                    None => Ok(()),
+                    Some(b) if b.press == "key" => refuse("A key cannot press itself".into()),
+                    Some(b) => match self.press(now, key_target(&b.press), b.arg.as_ref()) {
+                        Err(PressError::Unknown(_)) => {
+                            refuse("That key's control isn't available here".into())
+                        }
+                        other => other,
+                    },
+                }
+            }
+            "keys_set" => {
+                let list = arg
+                    .and_then(|a| a.get("bindings"))
+                    .cloned()
+                    .unwrap_or_default();
+                match serde_json::from_value::<Vec<studio_core::keys::KeyBinding>>(list)
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| studio_core::keys::KeyMap::new(b).map_err(|e| e.to_string()))
+                {
+                    Err(e) => refuse(e),
+                    Ok(new) => {
+                        self.save_keys(new);
+                        Ok(())
+                    }
+                }
+            }
+            "keys_reset" => {
+                let scenes = self.scene_ids();
+                self.save_keys(studio_core::keys::KeyMap::defaults(&scenes));
+                Ok(())
+            }
+            _ => return None,
+        })
+    }
+
+    fn scene_ids(&self) -> Vec<String> {
+        self.parts
+            .iter()
+            .flat_map(|p| p.state().items)
+            .filter(|i| i["kind"] == "scene")
+            .filter_map(|i| i["id"].as_str().map(String::from))
+            .collect()
+    }
+
+    fn save_keys(&mut self, map: studio_core::keys::KeyMap) {
+        if let Some((m, path)) = &mut self.keys {
+            if let Some(p) = path {
+                if let Some(dir) = p.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::write(p, map.to_json());
+            }
+            *m = map;
+        }
     }
 }
 
@@ -66,10 +170,26 @@ impl Surface for CompositeSurface {
             out.options.extend(s.options);
             out.items.extend(s.items);
         }
+        if let Some((map, _)) = &self.keys {
+            let offered: Vec<String> = out.controls.iter().map(|c| c.id.clone()).collect();
+            let unknown: Vec<&String> = map
+                .bindings
+                .iter()
+                .map(|b| &b.press)
+                .filter(|p| !offered.iter().any(|o| o == key_target(p)))
+                .collect();
+            out.items.push(serde_json::json!({
+                "kind": "keys", "id": "keys", "bindings": map.bindings,
+                "offered": offered, "unknown": unknown,
+            }));
+        }
         out
     }
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        if let Some(r) = self.press_keys(now, id, arg) {
+            return r;
+        }
         for p in &mut self.parts {
             match p.press(now, id, arg) {
                 Err(PressError::Unknown(_)) => continue,
@@ -1000,6 +1120,8 @@ fn start() -> Running {
         ))
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
         .with(CameraManager::new(store));
+    let scene_ids = surface.scene_ids();
+    let surface = surface.with_keys(&scene_ids, keys_path());
 
     let start = Instant::now();
     let stop = Arc::new(AtomicBool::new(false));
@@ -1373,6 +1495,64 @@ mod tests {
             handle(&s, &json!({"op": "press", "id": "standby_heard"}))["ok"],
             false
         );
+    }
+
+    #[test]
+    fn keys_press_controls_and_can_be_rebound() {
+        let s = StudioState::default();
+        let keys = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "keys")
+                .unwrap()
+                .clone()
+        };
+        let r = handle(&s, &json!({"op": "state"}));
+        let k = keys(&r);
+        assert!(k["bindings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["chord"] == "Space" && b["press"] == "take"));
+        let pv = r["state"]["preview"]["preview"].clone();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "Space"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(
+            r["state"]["preview"]["program"], pv,
+            "Space took the preview to air"
+        );
+        // a key nothing is bound to does nothing and is not an error
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "F12"}}),
+        );
+        assert_eq!(r["ok"], true);
+        // rebinding: two controls on one key is refused in words, a good map is kept
+        let bad =
+            json!({"bindings": [{"chord": "T", "press": "take"}, {"chord": "t", "press": "cut"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": bad}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("bound twice"), "{r}");
+        let good = json!({"bindings": [{"chord": "T", "press": "cut"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": good}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(keys(&r)["bindings"].as_array().unwrap().len(), 1);
+        let r = handle(&s, &json!({"op": "press", "id": "keys_reset"}));
+        assert!(keys(&r)["bindings"].as_array().unwrap().len() > 3);
+        // a key whose control this engine does not offer is listed, not silently dead
+        let none = json!({"bindings": [{"chord": "T", "press": "no_such_control"}]});
+        let r = handle(&s, &json!({"op": "press", "id": "keys_set", "arg": none}));
+        assert_eq!(keys(&r)["unknown"], json!(["no_such_control"]));
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "key", "arg": {"chord": "T"}}),
+        );
+        assert_eq!(r["ok"], false);
     }
 
     #[test]

@@ -33,6 +33,7 @@ export function toSnapshot(sv, ctx = {}) {
   const now = ctx.now ?? 0;
   return {
     clock: now,
+    keys: items.find((i) => i.kind === "keys") ?? null,
     keyers,
     cleanup,
     cameras,
@@ -73,6 +74,8 @@ export function toRequest(id, arg, snap) {
   switch (id) {
     case "set_preview": return press("preview:" + arg);
     case "take": case "cut": case "record": return press(id);
+    case "key": return press("key", { chord: arg });
+    case "keys_set": case "keys_reset": return press(id, arg);
     case "cue_go": return press("go"); case "cue_back": return press("back");
     case "cue_goto": return press("cue:" + snap.cues[+arg]?.id);
     case "set_transition": return { op: "set_option", id: "transition", value: arg };

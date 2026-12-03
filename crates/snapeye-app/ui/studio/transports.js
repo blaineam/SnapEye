@@ -47,7 +47,7 @@ function remoteLike(call) {
 
 /** The fake engine; with ?clock=manual the test advances time, otherwise it runs in real time. */
 export function fakeEngine(params) {
-  const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done" });
+  const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done", keys: params.has("keys") });
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };

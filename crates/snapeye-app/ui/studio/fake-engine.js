@@ -1,3 +1,4 @@
+import { normalise as normaliseChord } from "./keys.js";
 // A deterministic stand-in for the Studio engine, speaking the state/press/setOption shape of
 // design/STUDIO-PROTOCOL.md. The UI is built and tested against this; the real engine replaces it
 // behind the same four calls (state, press, setOption, subscribe). Time only moves when tick() is
@@ -204,6 +205,10 @@ export function createFakeEngine(opts = {}) {
   const cueList = () => SPEECH.filter(([, , b]) => b <= now).map(([id, a, b, text]) => ({ id, start: a, end: b, text: s.captions.fixes[id] ?? text, fixed: id in s.captions.fixes }));
   const lvl = (t, i) => -48 + 40 * Math.abs(Math.sin(t / 700 + i * 1.7)) * (speakingAt(t)[MICS[i]] ? 1 : 0.15);
 
+  const keyDefaults = () => [["Space", "take"], ["Enter", "go"], ["Backspace", "back"], ["Escape", "hide_titles"], ["Ctrl+R", "record"], ...s.scenes.slice(0, 9).map((x, i) => [String(i + 1), "preview:" + x.id])].map(([chord, press]) => ({ chord, press }));
+  const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...s.scenes.map((x) => "preview:" + x.id)];
+  s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
+  const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -248,6 +253,17 @@ export function createFakeEngine(opts = {}) {
     async setOption(id, v) { return api.press("opt:" + id, v); },
     async press(id, arg) {
       switch (id) {
+        case "key": {
+          const c = normaliseChord(arg?.chord ?? arg), b = s.keys.bindings.find((x) => x.chord === c);
+          if (!b) return;
+          return api.press(b.press.startsWith("preview:") ? "set_preview" : KEYACT[b.press] ?? (() => { throw new Error("That key's control isn't available"); })(), b.press.startsWith("preview:") ? b.press.slice(8) : b.arg);
+        }
+        case "keys_set": {
+          const seen = new Set(), out = [];
+          for (const b of arg.bindings) { const c = normaliseChord(b.chord); if (!c) throw new Error(`'${b.chord}' is not a key chord`); if (seen.has(c)) throw new Error(`'${c}' is bound twice`); seen.add(c); out.push({ ...b, chord: c }); }
+          s.keys.bindings = out; break;
+        }
+        case "keys_reset": if (!s.keys) throw new Error("This engine has no key map"); s.keys.bindings = keyDefaults(); break;
         case "set_preview": if (!sceneOf(arg)) throw new Error(`no scene '${arg}'`); s.preview = arg; break;
         case "take": {
           const was = s.program; airScene(s.preview, "manual"); s.preview = was; s.director.holdMs = s.director.on ? s.director.holdTotal : 0; break;

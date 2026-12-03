@@ -1,3 +1,4 @@
+import { keysCard, mountKeys } from "./keys.js";
 import { TRANSITIONS, CLEANUP_FEATURES } from "./fake-engine.js";
 import { esc, colorOf, srcName, sceneName, fmtTime, fmtSec, fmtBytes, sel, monitor, lyr, lowerThird, originLine } from "./ui-lib.js";
 
@@ -41,9 +42,10 @@ views.setup = {
       <label class="row" data-testid="pres-opt"><input type="checkbox" data-presenable ${s.presentation?.enabled ? "checked" : ""} ${s.presentation?.available ? "" : "disabled"}> <b>Also run slides, songs and screens</b> <span class="muted small">${s.presentation?.available ? "for a church or event; adds a Presentation tab. Leave it off if you only want cameras" : "not in this engine yet"}</span></label>
       <label class="row" data-login hidden><input type="checkbox" data-studiologin> <b>Open Studio when I sign in to this computer</b> <span class="muted small">for a broadcast computer that runs the show</span></label>
       <p class="muted small">Nothing else to configure first: scenes, a standby card and the local backup are made for you. Change anything later in Scenes.</p>
-    </div></div>`;
+    </div>${keysCard(s)}</div>`;
   },
   mount(main, s, ctx) {
+    mountKeys(main, s, ctx);
     main.querySelector("[data-presenable]")?.addEventListener("change", (e) => ctx.send("pres_enable", e.target.checked));
     const lg = ctx.engine.login, box = main.querySelector("[data-studiologin]");
     if (lg && box) Promise.resolve(lg.get()).then((v) => { if (v === null || v === undefined) return; box.checked = !!v; main.querySelector("[data-login]").hidden = false; }).catch(() => {});
