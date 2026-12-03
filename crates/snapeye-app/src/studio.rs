@@ -725,6 +725,13 @@ impl Rig {
                 "Saved {} camera files and the program to {place}",
                 m.sources.len()
             );
+            if !m.problems.is_empty() {
+                self.note.push_str(&format!(
+                    ". {} problems: {}",
+                    m.problems.len(),
+                    m.problems.join("; ")
+                ));
+            }
             return Ok(());
         }
         let settings = snapeye_output::load_settings();

@@ -422,7 +422,8 @@ if ($up) {
         Check ($r1.ok -and $r1.state.live) 'Record from Studio starts' "record gave $($r1 | ConvertTo-Json -Compress -Depth 6)"
         Start-Sleep -Seconds 3
         $r2 = Studio '{"op":"press","id":"record"}'
-        Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave $($r2 | ConvertTo-Json -Compress -Depth 6)"
+        Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave status [$($r2.state.status)] error [$($r2.error)] $($r2 | ConvertTo-Json -Compress -Depth 6)"
+        Write-Host "    (info) after stopping: $($r2.state.status)"
         $rdir = Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Select-Object -First 1
         $mp4s = @(Get-ChildItem $rdir.FullName -Filter *.mp4 -ErrorAction SilentlyContinue | Where-Object Length -gt 1000)
         $sizes = (@(Get-ChildItem $rdir.FullName -ErrorAction SilentlyContinue) | ForEach-Object { "$($_.Name)=$($_.Length)" }) -join ', '
