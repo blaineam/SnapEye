@@ -426,11 +426,15 @@ impl SpeechFollower {
                 } else {
                     0.0
                 };
-                let emb = match (&wemb, &s.emb) {
-                    (Some(w), Some(e)) => cosine(w, e).max(0.0),
-                    _ => lex,
-                };
-                0.5 * lex + 0.3 * phrase.min(1.0) + 0.3 * emb
+                match (&wemb, &s.emb) {
+                    // A model's cosine for unrelated sentences sits well above zero: take the
+                    // baseline off so only real closeness counts.
+                    (Some(w), Some(e)) if !w.is_empty() && !e.is_empty() => {
+                        let emb = ((cosine(w, e) - 0.15) / 0.85).max(0.0);
+                        0.35 * lex + 0.2 * phrase.min(1.0) + 0.6 * emb
+                    }
+                    _ => 0.5 * lex + 0.3 * phrase.min(1.0) + 0.3 * lex,
+                }
             })
             .collect()
     }

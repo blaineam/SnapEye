@@ -45,6 +45,7 @@ jobs:
       - run: cargo fmt -p studio-follow --check
       - run: cargo clippy --locked -p studio-follow --all-targets -- -D warnings
       - run: cargo test --locked -p studio-follow -- --nocapture
+      - run: cargo clippy --locked -p studio-follow --all-targets --features onnx -- -D warnings
       - name: Other targets (browser, iPhone and Android builds)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -90,3 +91,33 @@ jobs:
           name: follow-e2e-report
           path: report
           retention-days: 14
+
+  follow-onnx:
+    # The real sentence-embedding model: all-MiniLM-L6-v2 (Apache-2.0) through ONNX Runtime (MIT),
+    # both downloaded here and checked against pinned sums; neither is shipped with SnapEye.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Fetch ONNX Runtime and the model
+        run: |
+          w="$RUNNER_TEMP/onnx"; mkdir -p "$w"
+          curl -fsSL "https://files.pythonhosted.org/packages/8c/60/16d219b8868cc8e8e51a68519873bdb9f5f24af080b62e917a13fff9989b/onnxruntime-1.22.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" -o "$w/ort.whl"
+          echo "6964a975731afc19dc3418fad8d4e08c48920144ff590149429a5ebe0d15fb3c  $w/ort.whl" | sha256sum -c -
+          unzip -q "$w/ort.whl" -d "$w/ort"
+          curl -fsSL https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/onnx/model.onnx -o "$w/model.onnx"
+          echo "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452  $w/model.onnx" | sha256sum -c -
+          curl -fsSL https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/vocab.txt -o "$w/vocab.txt"
+          test "$(git hash-object "$w/vocab.txt")" = fb140275c155a9c7c5a3b3e0e77a9e839594a938
+          {
+            echo "STUDIO_ORT_LIB=$(ls "$w"/ort/onnxruntime/capi/libonnxruntime.so.*)"
+            echo "STUDIO_MINILM_MODEL=$w/model.onnx"
+            echo "STUDIO_MINILM_VOCAB=$w/vocab.txt"
+            echo "STUDIO_REQUIRE_ONNX=1"
+          } >> "$GITHUB_ENV"
+      - run: cargo test --locked -p studio-follow --features onnx --test onnx_real -- --nocapture

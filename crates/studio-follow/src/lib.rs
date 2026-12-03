@@ -7,6 +7,8 @@ pub mod embed;
 pub mod follower;
 pub mod lead;
 pub mod model;
+#[cfg(feature = "onnx")]
+pub mod onnx;
 pub mod partial;
 pub mod replay;
 pub mod scripture;
@@ -15,6 +17,7 @@ pub mod song;
 pub mod speech;
 pub mod teleprompter;
 pub mod text;
+pub mod wordpiece;
 
 pub use follower::Follower;
 pub use model::*;

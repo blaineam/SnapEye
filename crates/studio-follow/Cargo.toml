@@ -8,12 +8,18 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std"], optional = true }
 serde.workspace = true
 studio-captions = { path = "../studio-captions" }
 
 [dev-dependencies]
 serde_json.workspace = true
 studio-speech = { path = "../studio-speech" }
+
+[features]
+# A real sentence-embedding model through ONNX Runtime, loaded at run time from a library and model
+# the user downloads (nothing is bundled). Off by default.
+onnx = ["dep:ort"]
 
 [lints]
 workspace = true

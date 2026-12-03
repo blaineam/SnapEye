@@ -5688,6 +5688,7 @@ dependencies = [
 name = "studio-follow"
 version = "0.1.0"
 dependencies = [
+ "ort",
  "serde",
  "serde_json",
  "studio-captions",
