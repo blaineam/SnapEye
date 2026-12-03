@@ -1,0 +1,64 @@
+# Releasing SnapEye for Android
+
+Nothing here publishes anything. The owner decides when (see `RELEASE-GATE.md`); this is how a signed
+build and a Play listing are made when that day comes.
+
+## The app
+
+- Kotlin and Jetpack Compose (Material 3, SnapEye's indigo and teal; dynamic colour is off on purpose),
+  in `android/`. Application id `com.blainemiller.snapeye`, minSdk 30, targetSdk 36.
+- Phone camera: Google's libwebrtc (`io.github.webrtc-sdk:android`, a maintained build of the BSD-3-Clause
+  WebRTC code) with its own Camera2 capturer, so frames go from the camera to the encoder without a
+  copy through CameraX. CameraX is used for scanning QR codes (with ZXing, Apache-2.0).
+- Remote: plain Kotlin against `crates/snapeye-remote` (`GET /api/state`, `POST /api/press` with
+  `X-SnapEye: 1`, the `snapeye_remote` cookie from the `?t=` link).
+- Screen capture: MediaProjection, a MediaCodec H.264 + AAC pipeline into MediaMuxer (no MediaRecorder),
+  screenshots from an ImageReader; everything is saved to the gallery (Pictures/SnapEye, Movies/SnapEye).
+- The Rust core is not linked: nothing in this app needs it yet (naming and the code format are small
+  and tested against shared fixtures instead). Revisit when Studio logic is wanted on the phone.
+
+## Tests (all in CI, `.github/workflows/android.yml`)
+
+| Test | Where |
+|---|---|
+| Code format against `web-tests/fixtures/codes.json`, both directions with the browser client | JVM + Node |
+| Remote client against a fake host, remote model, Compose UI of the remote | JVM (Robolectric) |
+| Tabs, rationale screens before each permission, privacy text | JVM (Robolectric) |
+| QR code reading | JVM |
+| WebRTC end to end: a host offer code made like `phone.js`, the app's answer code, frames arrive | emulator, API 30 and 35 |
+| MediaCodec recorder: video, video + audio sync, playable file | emulator |
+| Gallery save, file names, no overwrite; screen frame to picture | emulator |
+| App launch | emulator |
+
+Manual, because no free CI can do it: the system's screen-capture consent dialog (Android shows it
+every time and it cannot be pressed from a test on every version), a real camera and microphone
+(the tests use generated pictures and a tone), the foreground service surviving a locked screen on a
+real phone, and the Play Console steps below.
+
+## Signing
+
+One key, made once, kept off the repository:
+
+```bash
+android/tools/setup-signing.sh
+```
+
+It creates `~/.android-keys/snapeye`, records the certificate fingerprint in
+`android/signing-cert.sha256` (commit that file), and stores four Actions secrets:
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+Back the folder up; every update must be signed with the same key. (With Play App Signing the key
+is the upload key.) The workflow's `release` job (manual dispatch only, never on pull requests)
+builds a signed APK and AAB, checks the signature against the recorded fingerprint, and keeps them
+as workflow artifacts. It does not create a tag, a GitHub release or a Play upload.
+
+## Play listing
+
+- Data safety: collects nothing, shares nothing, no data leaves the device. The same sentence as the
+  About screen (`PRIVACY` in `ui/AboutScreen.kt`): "SnapEye does not upload anything." Keep them equal.
+- Permissions the Play review will ask about: `CAMERA` and `RECORD_AUDIO` (phone camera, scanning,
+  screen video with sound); `FOREGROUND_SERVICE_CAMERA`, `_MICROPHONE`, `_MEDIA_PROJECTION` (streaming
+  and capture with the screen off, each with its notification); `POST_NOTIFICATIONS`; `WAKE_LOCK`
+  (keep the network up while streaming). Every one has an explanation screen before the system prompt.
+- Cleartext HTTP is allowed because the remote talks to a computer on the home network
+  (`192.168.x.x`); the app refuses to pair with any other address.
+- Screenshots come from the emulator tests' device frames; add the listing images by hand.
