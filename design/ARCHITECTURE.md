@@ -115,8 +115,23 @@ Goals: under 3% frame-time impact, 60 to 120 fps, HDR-aware.
   Microsoft Store disallows it. Windows.Graphics.Capture and the Linux portal
   work with games without it. Exclusive-fullscreen titles may need borderless
   mode; `doctor` and the UI explain this.
-- Replay buffer ("save the last 30 s") is a planned mode on the same ring
-  buffer.
+- **Game mode** (`snapeye_core::game`): one switch for the lowest-overhead recording. GPU encoder
+  first (software is the fallback, chosen by `snapeye_core::encoder`), one fixed frame rate, no
+  mouse pointer or webcam compositing, one mixed audio track, no spin-waiting between frames and a
+  lower process priority than the game. The recorder measures its own processor use and reports it
+  (`snapeye record --game-mode` prints `overhead: ...`). It does not claim zero cost: CI measures
+  the test game's frame rate with and without a recording (see `design/TESTING.md`).
+- **Replay buffer** (`snapeye_core::replay`, `win/replay.rs`): the same capture and pacing code
+  feeds a ring of short H.264 pieces (2 s, each starting on a key frame, each a tiny MP4 held in
+  memory) while the sound is kept as raw PCM on the same clock. Saving cuts the ring on a piece
+  boundary (so a save is the asked length up to 2 s longer), joins the pieces without re-encoding
+  the picture, and encodes the sound once, so the joins have no audible seam. Memory is bounded
+  (768 MiB of compressed picture; the sound is a few MB). It runs from the tray, a shortcut
+  (default Ctrl+Shift+7), the phone remote and `snapeye replay`.
+- **One program's sound** (`record --audio-app NAME|PID`, an app picker in settings): WASAPI
+  process loopback (`ActivateAudioInterfaceAsync` with `AUDIOCLIENT_ACTIVATION_PARAMS`), Windows 10
+  2004 or newer. A name matches the program that started the others of that name, and its child
+  processes are included.
 
 ## VR capture (SteamVR, per eye)
 

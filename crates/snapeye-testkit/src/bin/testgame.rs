@@ -10,9 +10,13 @@
 //! --animate draws a dark screen with a white bar sweeping left to right at 300 px/s instead
 //! of the patches, so video recordings can be checked for motion and timing.
 //!
-//! --uncapped draws as fast as it can instead of waiting for the screen, so how many frames it
-//! manages shows what else running on the machine costs it. --frame-log FILE writes how long the
-//! frames took (after --warmup SECONDS) when the game ends, as one line of `key=value`.
+//! --work does a fixed amount of processor work every frame, the way a game runs its logic, and
+//! times just that part. If something else on the machine competes for the processor, the same
+//! work takes longer: that is the cost to the game, and it does not depend on how the screen is
+//! paced. (How fast frames are presented is not a fair measure: the system changes how it
+//! presents while a screen recording is running.) --uncapped draws without waiting for the
+//! screen. --frame-log FILE writes the frame and work times (after --warmup SECONDS) when the
+//! game ends, as one line of `key=value`.
 //!
 //! borderless        a screen-sized window, flip-model swap chain (what most modern games use)
 //! exclusive         flip-model swap chain, then SetFullscreenState(true)
@@ -107,7 +111,9 @@ mod win {
         let uncapped = std::env::args().any(|a| a == "--uncapped");
         let frame_log = arg("--frame-log").map(std::path::PathBuf::from);
         let warmup: f64 = arg("--warmup").and_then(|s| s.parse().ok()).unwrap_or(2.0);
+        let work = std::env::args().any(|a| a == "--work");
         let mut frame_times_ms: Vec<f64> = Vec::new();
+        let mut work_times_ms: Vec<f64> = Vec::new();
         let mut last_frame = Instant::now();
 
         // SAFETY: the whole body is Win32/D3D calls on this thread with objects we own.
@@ -258,6 +264,18 @@ mod win {
                         tone_started = false;
                     }
                 }
+                let work_started = Instant::now();
+                if work {
+                    // A fixed chain of arithmetic, about a millisecond on a free core.
+                    let mut x = 1.0f64;
+                    for i in 0..600_000u32 {
+                        x = x * 1.000_000_1 + f64::from(i & 7).sqrt();
+                    }
+                    std::hint::black_box(x);
+                }
+                if start.elapsed().as_secs_f64() > warmup && work {
+                    work_times_ms.push(work_started.elapsed().as_secs_f64() * 1000.0);
+                }
                 let flashing = armed_at.is_some_and(|t| {
                     let e = t.elapsed().as_secs_f32();
                     (1.5..2.0).contains(&e)
@@ -316,6 +334,13 @@ mod win {
                         p.max_ms
                     ),
                     None => "frames=0".to_owned(),
+                };
+                let line = match snapeye_core::game::Pacing::from_frame_times_ms(&work_times_ms) {
+                    Some(w) => format!(
+                        "{line} work_frames={} work_mean_ms={:.4} work_p95_ms={:.4} work_p99_ms={:.4}",
+                        w.frames, w.mean_ms, w.p95_ms, w.p99_ms
+                    ),
+                    None => line,
                 };
                 println!("pacing {line}");
                 let _ = std::fs::write(path, line);

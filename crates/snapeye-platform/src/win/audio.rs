@@ -117,6 +117,13 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
     }
 }
 
+/// Breadcrumbs for finding out where a one-app recording stops, when `SNAPEYE_TRACE` is set.
+fn trace(what: &str) {
+    if std::env::var_os("SNAPEYE_TRACE").is_some() {
+        eprintln!("trace: {what}");
+    }
+}
+
 /// How the one-app stream is asked for.
 struct AppFormat {
     int16: bool,
@@ -144,6 +151,7 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
             inner.Anonymous.blob.pBlobData =
                 (&mut params as *mut AUDIOCLIENT_ACTIVATION_PARAMS).cast();
         }
+        trace("asking Windows for the application's sound");
         let (tx, rx) = std::sync::mpsc::channel();
         let handler: IActivateAudioInterfaceCompletionHandler = Activated(tx).into();
         let op = ActivateAudioInterfaceAsync(
@@ -157,9 +165,11 @@ fn activate_app_client(pid: u32) -> Result<IAudioClient> {
                 "recording one application's sound needs Windows 10 version 2004 or newer ({e})"
             ))
         })?;
+        trace("waiting for Windows to answer");
         rx.recv_timeout(Duration::from_secs(10)).map_err(|_| {
             Error::Backend("Windows did not answer the request for that application's sound".into())
         })?;
+        trace("answered");
         let (mut hr, mut unknown) = (HRESULT(0), None);
         op.GetActivateResult(&mut hr, &mut unknown).map_err(be)?;
         hr.ok().map_err(|e| {
@@ -334,6 +344,10 @@ impl Source {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             for (fmt, wave) in attempts {
                 let client = activate_app_client(pid)?;
+                trace(&format!(
+                    "initialising (int16 {}, flags {:#x})",
+                    fmt.int16, fmt.flags
+                ));
                 if let Err(e) = client.Initialize(
                     AUDCLNT_SHAREMODE_SHARED,
                     fmt.flags,
@@ -342,9 +356,11 @@ impl Source {
                     &wave,
                     None,
                 ) {
+                    trace(&format!("refused: {e}"));
                     last = Some(e);
                     continue;
                 }
+                trace("accepted");
                 let event = CreateEventW(None, false, false, None).map_err(be)?;
                 let capture = client.GetService::<IAudioCaptureClient>();
                 let (capture, set) = match capture {

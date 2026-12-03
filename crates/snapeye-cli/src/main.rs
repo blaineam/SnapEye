@@ -150,6 +150,9 @@ struct ReplayArgs {
     /// Leave the mouse pointer out of the video.
     #[arg(long)]
     no_cursor: bool,
+    /// With `--audio both`, keep the two on separate tracks instead of mixing them.
+    #[arg(long)]
+    separate_tracks: bool,
     /// Use the software encoder even if a GPU encoder exists.
     #[arg(long)]
     software: bool,
@@ -775,6 +778,7 @@ fn replay(a: ReplayArgs) -> Res {
             ),
         microphone: matches!(a.audio, Some(AudioKind::Mic | AudioKind::Both)),
         audio_optional: a.audio.is_none() && a.audio_app.is_none(),
+        separate_tracks: a.separate_tracks,
         ..Default::default()
     };
     if a.game_mode {

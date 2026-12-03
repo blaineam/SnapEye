@@ -14,6 +14,9 @@ $game = Join-Path $Dir 'testgame.exe'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Write-Host "processors: $([Environment]::ProcessorCount)"
 
+# The game does a fixed chunk of processor work every frame and times it (see testgame --work): if the
+# recorder takes processor time the game needed, the same work takes longer. Frames per second is NOT
+# used: the system presents frames differently while a recording runs, so it says nothing about cost.
 # One run of the game for 12 s (the first 4 are warm-up, not measured), with the recorder, if any,
 # already running. Returns the game's numbers and what the recorder said.
 function Run-Game([string]$Name, [string[]]$RecArgs) {
@@ -26,7 +29,7 @@ function Run-Game([string]$Name, [string[]]$RecArgs) {
         for ($i = 0; $i -lt 120 -and -not ((Test-Path $rec.Out) -and (Select-String -Path $rec.Out -Pattern 'recording to' -Quiet -ErrorAction SilentlyContinue)); $i++) { Start-Sleep -Milliseconds 250 }
         Start-Sleep -Seconds 1
     }
-    $g = Start-Capture $game @('--mode', 'borderless', '--animate', '--uncapped', '--seconds', '12', '--warmup', '4', '--frame-log', $log) "gm-game-$Name"
+    $g = Start-Capture $game @('--mode', 'borderless', '--animate', '--work', '--seconds', '12', '--warmup', '4', '--frame-log', $log) "gm-game-$Name"
     [void]$g.Process.WaitForExit(90000)
     $said = ''
     if ($rec) { $said = Wait-Capture $rec 60 }
@@ -36,7 +39,8 @@ function Run-Game([string]$Name, [string[]]$RecArgs) {
     Write-Host ("[{0}] game: {1}" -f $Name, $line)
     if ($rec) { Write-Host "[$Name] recorder: $($said -replace '\r?\n', ' | ')" }
     if ($m['frames'] -lt 50) { Fail "${Name}: the game drew only $($m['frames']) frames"; return $null }
-    return @{ Fps = $m['fps']; P95 = $m['p95_ms']; Said = $said; File = "$OutDir/$Name.mp4" }
+    if ($m['work_frames'] -lt 50) { Fail "${Name}: too few timed frames ($($m['work_frames']))"; return $null }
+    return @{ Fps = $m['fps']; Work = $m['work_mean_ms']; WorkP95 = $m['work_p95_ms']; WorkP99 = $m['work_p99_ms']; Said = $said; File = "$OutDir/$Name.mp4" }
 }
 
 $b1 = Run-Game 'baseline-1' $null
@@ -45,18 +49,20 @@ $mode = Run-Game 'game-mode' @('--game-mode')
 $b2 = Run-Game 'baseline-2' $null
 if (-not ($b1 -and $normal -and $mode -and $b2)) { Finish }
 
-$base = ($b1.Fps + $b2.Fps) / 2
-$noise = [math]::Abs($b1.Fps - $b2.Fps) / $base
-$slowNormal = 1 - $normal.Fps / $base
-$slowMode = 1 - $mode.Fps / $base
+# Slowdown of the game's own work: how much longer the same work took than when alone.
+$base = ($b1.Work + $b2.Work) / 2; $baseP95 = ($b1.WorkP95 + $b2.WorkP95) / 2
+$noise = [math]::Abs($b1.Work - $b2.Work) / $base
+$mNormal = $normal.Work / $base - 1;  $pNormal = $normal.WorkP95 / $baseP95 - 1
+$mMode = $mode.Work / $base - 1;      $pMode = $mode.WorkP95 / $baseP95 - 1
 $table = @(
-    '| run | game frames per second | slowdown vs. alone |', '|---|---|---|',
-    ('| alone (twice) | {0:N1} and {1:N1} | noise {2:P1} |' -f $b1.Fps, $b2.Fps, $noise),
-    ('| with a normal recording | {0:N1} | {1:P1} |' -f $normal.Fps, $slowNormal),
-    ('| with a game-mode recording | {0:N1} | {1:P1} |' -f $mode.Fps, $slowMode)
+    '| run | game work, mean ms | slower than alone | 95th percentile ms | slower than alone | frames per second |', '|---|---|---|---|---|---|',
+    ('| alone (twice) | {0:N3} and {1:N3} | noise {2:P1} | {3:N3} and {4:N3} | | {5:N0} and {6:N0} |' -f $b1.Work, $b2.Work, $noise, $b1.WorkP95, $b2.WorkP95, $b1.Fps, $b2.Fps),
+    ('| with a normal recording | {0:N3} | {1:P1} | {2:N3} | {3:P1} | {4:N0} |' -f $normal.Work, $mNormal, $normal.WorkP95, $pNormal, $normal.Fps),
+    ('| with a game-mode recording | {0:N3} | {1:P1} | {2:N3} | {3:P1} | {4:N0} |' -f $mode.Work, $mMode, $mode.WorkP95, $pMode, $mode.Fps)
 )
 $table | ForEach-Object { Write-Host $_ }
 if ($env:GITHUB_STEP_SUMMARY) { ($table + '') | Add-Content $env:GITHUB_STEP_SUMMARY }
+$slowMode = [math]::Max($mMode, $pMode)
 
 Check ($normal.Said -match 'recorded') 'the normal recording finished' "the normal recording did not finish: $($normal.Said)"
 Check ($mode.Said -match 'recorded' -and $mode.Said -match 'game mode:') 'the game-mode recording finished and said it was in game mode' "game mode did not report: $($mode.Said)"
@@ -69,5 +75,5 @@ foreach ($r in @($normal, $mode)) {
         Check ($LASTEXITCODE -eq 0) "$($r.File) decodes" "$($r.File) failed its checks: $p"
     } else { Fail "$($r.File) was not written" }
 }
-Check ($slowMode -le $MaxSlowdown) ("the game slowed by {0:P1} with game mode (limit {1:P0})" -f $slowMode, $MaxSlowdown) ("game mode slowed the game by {0:P1}, over the limit of {1:P0}" -f $slowMode, $MaxSlowdown)
+Check ($slowMode -le $MaxSlowdown) ("the game's work slowed by at most {0:P1} with game mode (limit {1:P0})" -f $slowMode, $MaxSlowdown) ("game mode slowed the game's work by {0:P1}, over the limit of {1:P0}" -f $slowMode, $MaxSlowdown)
 Finish

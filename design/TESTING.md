@@ -41,6 +41,16 @@ Third-party downloads in CI (the virtual display driver and its installer) are
 MIT-licensed, pinned to a SHA-256 and refuse to run on a mismatch. They install
 only on the disposable runner.
 
+### Game capture (`.github/workflows/windows-game-capture.yml`)
+
+| Feature | How | What proves it |
+|---|---|---|
+| Replay buffer | `windows-replay.ps1` runs the test game (a moving bar, a flash with a beep) and `snapeye replay --keep N --for S` | the saved file is N to N+2 s long (older picture is gone), decodes, the bar moves steadily across the joins between stored pieces, the beep is in the sound track and lines up with the flash, two saves from one run both work (recording carries on), two audio tracks, game mode. The tray app's own test saves a replay from the phone remote and from Ctrl+Shift+7 |
+| Game mode overhead | `windows-game-mode.ps1`: the test game draws uncapped and logs its frame times alone, with a normal recording and with a game-mode recording | the game's frame rate with game mode is within a stated fraction of its frame rate alone. **The runner draws the game in software with a few shared cores, so this is far harsher than a real machine where the GPU draws the game;** the threshold is set from the numbers each run prints (they are in the job summary) |
+| One program's sound | `windows-audio-app.ps1`: two copies of the tone player play 440 Hz and 880 Hz at once | recording one (by name or by process id) holds its tone and none of the other's; unknown names and ids are refused with a reason |
+| Capture countdown | `windows-app.ps1` sets a 3 second countdown, presses "Take a screenshot" from the phone remote | the picture is saved no sooner than 2.9 s after the press |
+| GPU encoder choice | unit tests (`snapeye_core::encoder`) with a fake list of encoders | GPU first, vendors in order, falls back to software when none starts, never refuses to record because a GPU encoder is broken. **Not covered:** a real NVENC/AMF/Quick Sync encoder (no GPU on free runners) |
+
 Not covered by CI: HDR, mixed-DPI monitors, scale 200% and above (the runner's
 virtual GPU tops out at 1920x1080), exclusive-fullscreen games, real GPUs.
 

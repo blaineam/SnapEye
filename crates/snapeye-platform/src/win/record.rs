@@ -593,12 +593,21 @@ pub(super) fn choose_encoder(
         spec: *spec,
         failed: HashMap::new(),
     };
-    let s = encoder::select(&mut probe, prefer_hardware)?;
-    Ok(Chosen {
-        hardware: s.chosen.hardware,
-        label: s.label(),
-        warning: s.warning(),
-    })
+    match encoder::select(&mut probe, prefer_hardware) {
+        Ok(s) => Ok(Chosen {
+            hardware: s.chosen.hardware,
+            label: s.label(),
+            warning: s.warning(),
+        }),
+        // The trial itself failing must never stop a recording that would work: leave the choice
+        // to Media Foundation as before; if recording really cannot start, creating the real
+        // writer says why.
+        Err(e) => Ok(Chosen {
+            hardware: prefer_hardware,
+            label: "H.264 (encoder chosen by Windows)".into(),
+            warning: Some(format!("could not test the video encoders first: {e}")),
+        }),
+    }
 }
 
 // ---------------------------------------------------------------- game mode

@@ -34,6 +34,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   (`web-tests/studio`) and against the real engine on Windows (`windows-app.ps1`). A Captions
   panel controls live captions (burn-in, position, size, delay, caption file, stream data, hide now,
   correct a line).
+- Windows: replay buffer (keep the last 5 s to 10 min of screen and sound in memory; save with
+  Ctrl+Shift+7, the tray, the phone remote or `snapeye replay`), game mode (`record --game-mode` and a
+  setting: GPU encoder first, one fixed frame rate, no pointer or webcam, low priority, and a printed
+  measure of what the recorder used), recording one program's sound (`--audio-app NAME|PID`, an app
+  picker in settings, `snapeye audio-apps`) and a tested GPU-encoder choice with software fallback.
+  CI: `.github/workflows/windows-game-capture.yml`.
 - Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
   window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a
   printed "bind this command" hint), video recording through GStreamer with system sound,

@@ -23,9 +23,10 @@ function Stop-Tones($procs) { foreach ($p in $procs) { if (-not $p.HasExited) { 
 function Case([string]$Name, [string]$App, [double]$Want, [double]$Other, $procs) {
     $file = "$OutDir/$Name.mp4"
     Remove-Item $file -ErrorAction SilentlyContinue
+    $env:SNAPEYE_TRACE = '1'
     $c = Start-Capture $snapeye @('record', '--display', '0', '--fps', '30', '--no-cursor', '--seconds', '5', '--audio-app', $App, '-o', $file) "app-$Name"
     $said = Wait-Capture $c 60
-    Write-Host "[$Name] $($said -replace '\r?\n', ' | ')"
+    Write-Host "[$Name] exit code $($c.Process.ExitCode): $($said -replace '\r?\n', ' | ')"
     Check (($c.Process.ExitCode -eq 0) -and ($said -match 'audio: 1 track \(application\)')) "${Name}: recorded one application track" "${Name}: recording failed: $said"
     if (-not (Test-Path $file)) { Fail "${Name}: no file was written"; return }
     $p = (& $probe $file '--fps' '30' '--audio-streams' '1' '--tone' "$Want" '--no-tone' "$Other" 2>&1 | Out-String).Trim()
