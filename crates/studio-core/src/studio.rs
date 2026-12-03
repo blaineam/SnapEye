@@ -10,7 +10,7 @@ use crate::edit::{EditEvent, EditList, LayoutEvent, Origin, SpeakingEvent};
 use crate::layout::{self, LayoutMove, LayoutUse, TileLayer};
 use crate::project::Project;
 use crate::rundown::{CueAction, Fired, Runner};
-use crate::scene::Id;
+use crate::scene::{Id, Layer, Scene, Source};
 use crate::time::Micros;
 use crate::title::{TitleLook, TitlePlayer};
 use crate::transition::{Direction, Transition, TransitionFrame};
@@ -28,6 +28,12 @@ pub enum StudioError {
     UnknownLayout(String),
     #[error("scene '{0}' has no slots filled in, so it cannot take a layout")]
     NoSlots(String),
+    #[error("a source called '{0}' already exists")]
+    DuplicateSource(String),
+    #[error("no source called '{0}'")]
+    UnknownSource(String),
+    #[error("source '{0}' is on air or in preview, or another scene uses it")]
+    SourceInUse(String),
     #[error("already on standby")]
     AlreadyStandby,
     #[error("not on standby")]
@@ -145,6 +151,73 @@ impl Studio {
     pub fn preview(&self) -> Option<&Id> {
         self.preview.as_ref()
     }
+    /// Add a source that arrived while the show runs (a phone or iPad camera, a window) together
+    /// with a full-canvas scene over it, and return the scene's id (the source id, made unique
+    /// among scene ids). The scene shows up in the state like any other.
+    pub fn add_source_scene(
+        &mut self,
+        source: Source,
+        scene_name: &str,
+    ) -> Result<Id, StudioError> {
+        if self.project.sources.iter().any(|s| s.id == source.id) {
+            return Err(StudioError::DuplicateSource(source.id));
+        }
+        let mut id = source.id.clone();
+        let mut n = 2;
+        while self.project.scenes.iter().any(|s| s.id == id) {
+            id = format!("{}-{n}", source.id);
+            n += 1;
+        }
+        self.project.scenes.push(Scene {
+            id: id.clone(),
+            name: scene_name.into(),
+            layers: vec![Layer::full(&source.id)],
+        });
+        self.project.sources.push(source);
+        Ok(id)
+    }
+
+    /// Remove a source added with [`Studio::add_source_scene`] and the scenes that show only it.
+    /// Refused while any of those scenes is on program, in preview, mid-transition or the
+    /// standby return, or while a scene that shows other things also uses the source.
+    pub fn remove_source(&mut self, source: &str) -> Result<(), StudioError> {
+        if !self.project.sources.iter().any(|s| s.id == source) {
+            return Err(StudioError::UnknownSource(source.into()));
+        }
+        let only_it = |sc: &Scene| sc.layers.len() == 1 && sc.layers[0].source == source;
+        let mine: Vec<Id> = self
+            .project
+            .scenes
+            .iter()
+            .filter(|s| only_it(s))
+            .map(|s| s.id.clone())
+            .collect();
+        let shared = self
+            .project
+            .scenes
+            .iter()
+            .any(|s| !only_it(s) && s.layers.iter().any(|l| l.source == source));
+        let live = |o: &Option<Id>| o.as_ref().is_some_and(|i| mine.contains(i));
+        let moving = self.active.as_ref().is_some_and(|a| {
+            mine.contains(&a.to) || a.from.as_ref().is_some_and(|f| mine.contains(f))
+        });
+        if shared
+            || live(&self.program)
+            || live(&self.preview)
+            || live(&self.standby_return)
+            || moving
+        {
+            return Err(StudioError::SourceInUse(source.into()));
+        }
+        self.project.scenes.retain(|s| !mine.contains(&s.id));
+        self.project.sources.retain(|s| s.id != source);
+        for id in &mine {
+            self.project.scene_layouts.remove(id);
+            self.live_layouts.remove(id);
+        }
+        Ok(())
+    }
+
     pub fn on_standby(&self) -> bool {
         self.on_standby
     }
@@ -1257,6 +1330,59 @@ mod tests {
         assert!(looks[0].0.contains("Ann"));
         s.hide_titles(secs(5));
         assert!(s.title_looks(secs(7)).is_empty());
+    }
+
+    #[test]
+    fn a_pushed_source_gets_a_scene_and_goes_again_when_off_air() {
+        use crate::scene::SourceKind;
+        let mut s = Studio::new(project());
+        let n = s.project().scenes.len();
+        let src = Source {
+            id: "phone1".into(),
+            name: "Ann's phone".into(),
+            kind: SourceKind::Phone { peer: "p1".into() },
+        };
+        let id = s.add_source_scene(src.clone(), "Ann's phone").unwrap();
+        assert_eq!(id, "phone1");
+        assert_eq!(s.project().scenes.len(), n + 1);
+        assert!(s.state().controls.iter().any(|c| c.id == "preview:phone1"));
+        assert!(matches!(
+            s.add_source_scene(src, "again"),
+            Err(StudioError::DuplicateSource(_))
+        ));
+        // a scene id already taken is made unique
+        s.project.scenes.push(Scene {
+            id: "phone2".into(),
+            name: "x".into(),
+            layers: vec![],
+        });
+        let two = Source {
+            id: "phone2".into(),
+            name: "p2".into(),
+            kind: SourceKind::Phone { peer: "p2".into() },
+        };
+        assert_eq!(s.add_source_scene(two, "p2").unwrap(), "phone2-2");
+        // on air it cannot go; once something else is on, it can
+        s.switch(0, "phone1", None, Origin::Manual).unwrap();
+        assert!(matches!(
+            s.remove_source("phone1"),
+            Err(StudioError::SourceInUse(_))
+        ));
+        s.switch(secs(1), "wide", None, Origin::Manual).unwrap();
+        // still fading away from it: not yet
+        s.tick(secs(10)).unwrap();
+        s.remove_source("phone1").unwrap();
+        assert!(s.project().scene("phone1").is_none());
+        assert!(s.project().sources.iter().all(|x| x.id != "phone1"));
+        assert!(matches!(
+            s.remove_source("phone1"),
+            Err(StudioError::UnknownSource(_))
+        ));
+        assert!(
+            s.project().problems().len() <= 1,
+            "{:?}",
+            s.project().problems()
+        );
     }
 
     #[test]
