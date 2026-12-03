@@ -1130,48 +1130,34 @@ impl Rig {
         Ok(())
     }
 
-    /// A picture source fed from outside (a phone or iPad camera): add it with a scene that shows
-    /// it, or take both away again.
-    fn press_source(&mut self, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
-        let refuse = |m: String| PressError::Refused(m);
-        let a = arg.ok_or_else(|| refuse("Say which source".into()))?;
-        let sid = a
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        if sid.is_empty() {
-            return Err(refuse("A source needs an id".into()));
-        }
-        let Some(v) = &mut self.video else {
-            return Err(refuse("There is no video engine for pictures".into()));
+    /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
+    /// presses), keep the picture engine in step: a phone-style source gets a push source that
+    /// pictures are fed into, and a removed source loses its handle.
+    fn sync_source(&mut self, id: &str, arg: Option<&Value>) {
+        let sid = match arg {
+            Some(Value::String(s)) => s.clone(),
+            Some(a) => a
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            None => String::new(),
         };
+        let Some(v) = &mut self.video else { return };
         if id == "source_remove" {
-            v.studio
-                .remove_source(&sid)
-                .map_err(|e| refuse(e.to_string()))?;
             v.remove_source(&sid);
-            return Ok(());
+            return;
         }
-        let kind = a.get("kind").and_then(Value::as_str).unwrap_or("external");
-        if kind != "external" {
-            return Err(refuse("Only external sources can be added here".into()));
+        let name = v
+            .studio
+            .project()
+            .sources
+            .iter()
+            .find(|s| s.id == sid)
+            .map(|s| (s.name.clone(), matches!(s.kind, SourceKind::Phone { .. })));
+        if let Some((name, true)) = name {
+            let _ = v.add_push_source(&sid, &name);
         }
-        let name = a
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or(&sid)
-            .to_string();
-        let source = Source {
-            id: sid.clone(),
-            name: name.clone(),
-            kind: SourceKind::Phone { peer: sid.clone() },
-        };
-        v.studio
-            .add_source_scene(source, &name)
-            .map_err(|e| refuse(e.to_string()))?;
-        let _ = v.add_push_source(&sid, &name);
-        Ok(())
     }
 
     fn refresh_captions(&mut self) {
@@ -1335,9 +1321,6 @@ impl Surface for RigSurface {
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
         }
-        if id == "source_add" || id == "source_remove" {
-            return g.press_source(id, arg);
-        }
         if id == "record" && g.video.is_some() {
             return g.press_record(now);
         }
@@ -1363,8 +1346,26 @@ impl Surface for RigSurface {
             );
             return Ok(());
         }
+        // The apps say `kind: "external"` for a camera pushed in from outside: that is a phone-style
+        // source to the studio.
+        let rewritten = match (id, arg) {
+            ("source_add", Some(a))
+                if a.get("kind").and_then(Value::as_str) == Some("external") =>
+            {
+                let mut a = a.clone();
+                let peer = a.get("id").cloned().unwrap_or(Value::Null);
+                a["kind"] = serde_json::json!({"type": "phone", "peer": peer});
+                Some(a)
+            }
+            _ => None,
+        };
+        let arg = rewritten.as_ref().or(arg);
         let (pilot, studio) = g.parts();
-        pilot.press(studio, now, id, arg)
+        let r = pilot.press(studio, now, id, arg);
+        if r.is_ok() && (id == "source_add" || id == "source_remove") {
+            g.sync_source(id, arg);
+        }
+        r
     }
 
     fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
