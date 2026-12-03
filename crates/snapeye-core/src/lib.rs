@@ -1,6 +1,7 @@
 //! Platform-neutral model for SnapEye: what can be captured, how it is
 //! configured, and the traits each OS backend implements.
 
+pub mod annotate;
 pub mod audio;
 pub mod backend;
 pub mod camera;
