@@ -32,7 +32,6 @@ use studio_io::cameras::CameraManager;
 use studio_io::secrets::{default_store, SecretStore};
 use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
 use studio_video::engine::Engine as VideoEngine;
-use studio_video::program::Program;
 use studio_video::sources::ColorSource;
 use studio_video::{Gpu, Prefer};
 
@@ -1378,10 +1377,16 @@ fn start(config: &HostConfig) -> Running {
         match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
             Ok(gpu) => {
                 let adapter = Some((gpu.adapter_name.clone(), gpu.software));
-                let mut engine = VideoEngine::new(studio, Program::new(gpu, SIZE.0, SIZE.1));
+                // The program renders at the project's canvas size (what the recording is made
+                // at); the page and the previews get a smaller copy, see SIZE.
+                let mut engine = VideoEngine::at_canvas_size(studio, gpu);
+                let (cw, ch) = {
+                    let c = &engine.studio.project().canvas;
+                    (c.width, c.height)
+                };
                 for s in &sources {
                     if let SourceKind::Color { rgba } = &s.kind {
-                        engine.add_source(&s.id, Box::new(ColorSource::new(SIZE.0, SIZE.1, *rgba)));
+                        engine.add_source(&s.id, Box::new(ColorSource::new(cw, ch, *rgba)));
                     }
                 }
                 (Some(engine), None, adapter)
@@ -1531,7 +1536,8 @@ fn start(config: &HostConfig) -> Running {
                         Some(v) => v
                             .tick(now)
                             .map(|out| {
-                                live = Some((out.live.width, out.live.height, out.live.rgba));
+                                let f = out.live.scaled(SIZE.0, SIZE.1);
+                                live = Some((f.width, f.height, f.rgba));
                             })
                             .map_err(|e| e.to_string()),
                         None => Ok(()),
@@ -1544,7 +1550,10 @@ fn start(config: &HostConfig) -> Running {
                             CamWant::Preview => v.render_preview(),
                             CamWant::Scene(k) => v.render_scene_frame(k),
                         };
-                        preview = f.map(|f| (f.width, f.height, f.rgba));
+                        preview = f.map(|f| {
+                            let f = f.scaled(SIZE.0, SIZE.1);
+                            (f.width, f.height, f.rgba)
+                        });
                     }
                     g.captions.now = now;
                     g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
@@ -1973,6 +1982,48 @@ mod tests {
         assert!(surface
             .press(0, "edit_export", Some(&json!("zip")))
             .is_err());
+    }
+
+    #[test]
+    fn recording_through_the_host_is_made_at_the_canvas_size() {
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-host-rec-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let d2 = dir.clone();
+        let s = StudioState::new(HostConfig {
+            recordings: Arc::new(move || Ok(d2.clone())),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        if r["ok"] == false {
+            // No H.264 encoder installed here (CI images differ): the refusal must be in words.
+            assert!(r["error"].as_str().unwrap().contains("encoder"), "{r}");
+            eprintln!("skipped: {}", r["error"]);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(700));
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let manifest: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("iso.json")).unwrap()).unwrap();
+        assert_eq!(
+            (
+                manifest["canvas_width"].clone(),
+                manifest["canvas_height"].clone()
+            ),
+            (1920.into(), 1080.into()),
+            "the program is made at the project canvas size, not the page's preview size"
+        );
+        assert!(dir.join("edit-list.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
