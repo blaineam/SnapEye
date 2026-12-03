@@ -1,4 +1,5 @@
 import XCTest
+import SnapEyeKit
 @testable import SnapEye
 
 /// The Studio engine (Rust) through the C interface and the Swift wrapper, with the wire format of
@@ -75,5 +76,29 @@ final class StudioHostTests: XCTestCase {
         let items = ((s["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         XCTAssertTrue(items.contains { $0["id"] as? String == "cam9" }, "its scene is in the state")
         XCTAssertTrue(host.removeSource(id: "cam9"))
+    }
+
+    /// Records two seconds through the real engine; AVAssetWriter writes the file (no GStreamer needed) and
+    /// AVAssetReader reads it back.
+    func testRecordingTwoSecondsThroughTheRealEngineMakesAPlayableFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let host = StudioHost(recordingsDirectory: dir, keysFile: nil)
+        try XCTSkipIf(host.frame() == nil && { Thread.sleep(forTimeInterval: 1); return host.frame() == nil }(), "the video engine did not start (no graphics adapter)")
+        let started = try XCTUnwrap(host.dispatch(["op": "press", "id": "record"]))
+        XCTAssertEqual(started["ok"] as? Bool, true, "\(started)")
+        Thread.sleep(forTimeInterval: 2.2)
+        let stopped = try XCTUnwrap(host.dispatch(["op": "press", "id": "record"]))
+        XCTAssertEqual(stopped["ok"] as? Bool, true, "\(stopped)")
+        Thread.sleep(forTimeInterval: 0.5)
+        let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
+        let program = try XCTUnwrap(files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
+        let r = try MP4Reader(url: program)
+        var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
+        var n = 0; var last: Int64 = 0
+        while let t = buf.withUnsafeMutableBufferPointer({ r.next(into: $0.baseAddress!) }) { n += 1; last = t }
+        XCTAssertGreaterThan(n, 10, "pictures were recorded")
+        XCTAssertEqual(Double(last) / 1_000_000, 2.0, accuracy: 1.0, "about two seconds long")
     }
 }

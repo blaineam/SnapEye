@@ -7,6 +7,7 @@ final class StudioHost: @unchecked Sendable {
     private let lock = NSLock()
 
     init(recordingsDirectory: URL?, keysFile: URL?) {
+        VideoFileBridge.register()   // recordings go through AVAssetWriter, not GStreamer
         handle = snapeye_studio_new(recordingsDirectory?.path, keysFile?.path)
     }
     deinit { snapeye_studio_free(handle) }

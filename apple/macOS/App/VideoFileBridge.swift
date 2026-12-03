@@ -1,0 +1,44 @@
+import Foundation
+import SnapEyeKit
+
+/// Hands the engine our MP4 writer and reader (AVAssetWriter / AVAssetReader through SnapEyeKit's `MP4Writer` and
+/// `MP4Reader`), so recordings and re-renders work where the engine has no video encoder of its own (iOS).
+enum VideoFileBridge {
+    private static var registered = false
+
+    static func register() {
+        guard !registered else { return }
+        registered = true
+        snapeye_studio_set_sink_callbacks(nil, { _, path, w, h, num, den in
+            guard let path else { return nil }
+            let fps = den == 0 ? 30 : Double(num) / Double(den)
+            guard let writer = try? MP4Writer(url: URL(fileURLWithPath: String(cString: path)), width: Int(w), height: Int(h), fps: fps) else { return nil }
+            return Unmanaged.passRetained(writer).toOpaque()
+        }, { _, handle, bgra, w, h, stride, pts in
+            guard let handle, let bgra else { return -1 }
+            let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeUnretainedValue()
+            return writer.append(bgra: bgra, width: Int(w), height: Int(h), stride: Int(stride), ptsMicros: Int64(pts)) ? 0 : -1
+        }, { _, handle in
+            guard let handle else { return -1 }
+            let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeRetainedValue()
+            return Int64((try? writer.finish()) ?? -1)
+        })
+        snapeye_studio_set_reader_callbacks(nil, { _, path, w, h in
+            guard let path, let w, let h,
+                  let reader = try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) else { return nil }
+            w.pointee = UInt32(reader.width); h.pointee = UInt32(reader.height)
+            return Unmanaged.passRetained(reader).toOpaque()
+        }, { _, handle, rgba, capacity, pts in
+            guard let handle, let rgba, let pts else { return -1 }
+            let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
+            guard Int(capacity) >= reader.width * reader.height * 4 else { return -1 }
+            guard let t = reader.next(into: rgba) else { return 0 }
+            pts.pointee = UInt64(max(0, t)); return 1
+        }, { _, handle in
+            guard let handle else { return -1 }
+            return (try? Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().rewind()) != nil ? 0 : -1
+        }, { _, handle in
+            if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release() }
+        })
+    }
+}
