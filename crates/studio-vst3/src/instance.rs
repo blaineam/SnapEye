@@ -93,7 +93,7 @@ impl Instance {
             if controller.is_none() {
                 let mut cid: TUID = [0; 16];
                 if ok(component.getControllerClassId(&mut cid)) {
-                    let bytes: [u8; 16] = std::mem::transmute(cid);
+                    let bytes: [u8; 16] = cid.map(|c| c as u8);
                     if let Some(c) = module.create::<IEditController>(&bytes) {
                         if ok(c.initialize(module.host.as_ptr())) {
                             own_controller = true;
