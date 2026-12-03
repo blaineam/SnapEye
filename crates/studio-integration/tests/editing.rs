@@ -237,6 +237,7 @@ enum Op {
     AddTitle(u64, u64),
     MoveTitle(usize, u64),
     DeleteTitle(usize),
+    DeleteRange(u64, u64),
     Undo,
     Redo,
 }
@@ -250,8 +251,9 @@ fn op() -> impl Strategy<Value = Op> {
         (0usize..6).prop_map(Op::Delete),
         (t.clone(), 0usize..4).prop_map(|(a, s)| Op::Add(a, s)),
         (t.clone(), t.clone()).prop_map(|(a, b)| Op::AddTitle(a, b)),
-        (0usize..4, t).prop_map(|(i, a)| Op::MoveTitle(i, a)),
+        (0usize..4, t.clone()).prop_map(|(i, a)| Op::MoveTitle(i, a)),
         (0usize..4).prop_map(Op::DeleteTitle),
+        (t.clone(), t.clone()).prop_map(|(a, b)| Op::DeleteRange(a, b)),
         Just(Op::Undo),
         Just(Op::Redo),
     ]
@@ -277,6 +279,7 @@ proptest! {
                 Op::AddTitle(a, b) => s.add_title("title", BTreeMap::new(), a, b),
                 Op::MoveTitle(i, a) => s.move_title(i, a, None),
                 Op::DeleteTitle(i) => s.delete_title(i),
+                Op::DeleteRange(a, b) => s.delete_range(a, b),
                 Op::Undo => s.undo(),
                 Op::Redo => s.redo(),
             };
@@ -284,6 +287,12 @@ proptest! {
                 prop_assert_eq!((s.list().clone(), s.end()), before);
             }
             prop_assert!(s.problems().is_empty(), "{:?}", s.problems());
+            let kept = s.kept_ranges();
+            let total: Micros = kept.iter().map(|r| r.to_us - r.from_us).sum();
+            prop_assert_eq!(total, s.end());
+            for w in kept.windows(2) {
+                prop_assert!(w[0].to_us < w[1].from_us);
+            }
             let spans = s.title_spans();
             for sp in &spans {
                 prop_assert!(sp.start < sp.end && sp.end <= s.end());
@@ -321,7 +330,7 @@ fn the_documented_edit_ids_are_the_editors() {
             "{id} is documented but not understood"
         );
     }
-    assert!(ids.len() >= 13);
+    assert!(ids.len() >= 14);
     for c in s.state().controls {
         assert!(
             ids.contains(&c.id.as_str()),
@@ -329,4 +338,108 @@ fn the_documented_edit_ids_are_the_editors() {
             c.id
         );
     }
+}
+
+/// The recording above: wide 0-2 s, cam1 2-7 s, cam2 7-11 s, wide 11-15 s (program time, the
+/// recording started at 1 s); title up 3 s to 8 s.
+#[test]
+fn deleting_the_middle_shifts_what_follows_and_reports_the_kept_stretches() {
+    let (mut s, len) = recorded();
+    let before = s.list().events.clone();
+    let n = before.len();
+    assert_eq!(s.kept_ranges().len(), 1);
+    let r = press(
+        &mut s,
+        "edit:delete_range",
+        json!({"from_us": secs(4), "to_us": secs(9)}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(s.end(), len - secs(5));
+    // the cut at 7 s was inside the range; the cam2 shot that was in force at 9 s starts at 4 s
+    let ev = &s.list().events;
+    assert!(ev.iter().all(|e| e.at < s.end()));
+    assert_eq!(ev.len(), n);
+    let at4 = ev.iter().find(|e| e.at == secs(4)).expect("a cut at 4 s");
+    assert_eq!(at4.scene, "cam2");
+    // the later wide cut moved earlier by 5 s
+    assert!(ev
+        .iter()
+        .any(|e| e.scene == "wide" && e.at == before[n - 1].at - secs(5)));
+    // the title (3 s..8 s) lost the part inside the range: 3 s..4 s
+    let spans = s.title_spans();
+    assert_eq!(spans.len(), 1);
+    assert_eq!((spans[0].start, spans[0].end), (secs(3), secs(4)));
+    // the stretches kept: 0..4 s and 9 s to the end of the recording
+    let k = s.kept_ranges();
+    assert_eq!(k.len(), 2);
+    assert_eq!((k[0].from_us, k[0].to_us), (0, secs(4)));
+    assert_eq!((k[1].from_us, k[1].to_us), (secs(9), len));
+    assert!(s.problems().is_empty(), "{:?}", s.problems());
+    exports_are_sound(&s);
+
+    // a second delete across the join is recorded on the recording clock and merged
+    assert_eq!(
+        press(
+            &mut s,
+            "edit:delete_range",
+            json!({"from_us": secs(2), "to_us": secs(6)})
+        )["ok"],
+        true
+    );
+    let k = s.kept_ranges();
+    assert_eq!(k.len(), 2);
+    assert_eq!((k[0].from_us, k[0].to_us), (0, secs(2)));
+    assert_eq!(k[1].to_us, len);
+    let total: Micros = k.iter().map(|r| r.to_us - r.from_us).sum();
+    assert_eq!(total, s.end());
+
+    // undo twice is the recording again, with its length and no deletes
+    s.undo().unwrap();
+    s.undo().unwrap();
+    assert_eq!(s.end(), len);
+    assert_eq!(s.list().events, before);
+    assert!(s.list().removed.is_empty());
+    s.redo().unwrap();
+    assert_eq!(s.end(), len - secs(5));
+}
+
+#[test]
+fn a_title_spanning_the_range_stays_one_shorter_span_and_refusals_change_nothing() {
+    let (mut s, len) = recorded();
+    // the title runs 3 s to 8 s; delete 5 s..6 s inside it
+    s.delete_range(secs(5), secs(6)).unwrap();
+    let spans = s.title_spans();
+    assert_eq!((spans[0].start, spans[0].end), (secs(3), secs(7)));
+    // delete the tail: nothing carries past the end
+    let end = s.end();
+    s.delete_range(end - secs(2), end).unwrap();
+    assert_eq!(s.end(), len - secs(3));
+    assert!(s.problems().is_empty());
+    // a title wholly inside goes
+    s.delete_range(secs(2), secs(9)).unwrap();
+    assert!(s.title_spans().iter().all(|t| t.end <= s.end()));
+
+    let (mut s, len) = recorded();
+    let before = (s.list().clone(), s.end());
+    for (a, b) in [
+        (secs(5), secs(5)),
+        (secs(6), secs(5)),
+        (secs(1), len + secs(1)),
+        (0, len),
+    ] {
+        assert!(s.delete_range(a, b).is_err(), "{a}..{b}");
+        assert_eq!((s.list().clone(), s.end()), before);
+    }
+    assert!(!s.can_undo());
+}
+
+#[test]
+fn delete_cut_loses_no_time_but_delete_range_does() {
+    let (mut s, len) = recorded();
+    s.delete_cut(1).unwrap();
+    assert_eq!(s.end(), len);
+    assert!(s.list().removed.is_empty());
+    s.delete_range(secs(1), secs(2)).unwrap();
+    assert_eq!(s.end(), len - secs(1));
+    assert_eq!(s.list().removed.len(), 1);
 }

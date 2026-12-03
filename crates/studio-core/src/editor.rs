@@ -34,6 +34,8 @@ pub enum EditorError {
     TitleOverlap(String),
     #[error("a span must end after it starts")]
     EmptySpan,
+    #[error("that would delete the whole program")]
+    WholeProgram,
     #[error("nothing to undo")]
     NothingToUndo,
     #[error("nothing to redo")]
@@ -53,6 +55,7 @@ pub struct TitleSpan {
 struct Snapshot {
     list: EditList,
     end: Micros,
+    max_end: Micros,
 }
 
 pub struct EditSession {
@@ -60,6 +63,9 @@ pub struct EditSession {
     end: Micros,
     /// The recorded length: the end can be trimmed back but not stretched past the material.
     max_end: Micros,
+    /// The length of the recording on the recording clock (program length plus what ripple
+    /// deletes took out). Never changes.
+    source_end: Micros,
     sources: BTreeMap<Id, Option<Id>>,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
@@ -74,10 +80,16 @@ impl EditSession {
             .iter()
             .map(|s| (s.id.clone(), s.primary_source().cloned()))
             .collect();
+        let removed = list
+            .removed
+            .iter()
+            .map(|r| r.to_us - r.from_us)
+            .sum::<Micros>();
         EditSession {
             list,
             end,
             max_end: end,
+            source_end: end + removed,
             sources,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -108,6 +120,7 @@ impl EditSession {
         let before = Snapshot {
             list: self.list.clone(),
             end: self.end,
+            max_end: self.max_end,
         };
         match f(self) {
             Ok(()) => {
@@ -118,6 +131,7 @@ impl EditSession {
             Err(e) => {
                 self.list = before.list;
                 self.end = before.end;
+                self.max_end = before.max_end;
                 Err(e)
             }
         }
@@ -136,6 +150,7 @@ impl EditSession {
         self.redo.push(Snapshot {
             list: std::mem::replace(&mut self.list, prev.list),
             end: std::mem::replace(&mut self.end, prev.end),
+            max_end: std::mem::replace(&mut self.max_end, prev.max_end),
         });
         Ok(())
     }
@@ -145,6 +160,7 @@ impl EditSession {
         self.undo.push(Snapshot {
             list: std::mem::replace(&mut self.list, next.list),
             end: std::mem::replace(&mut self.end, next.end),
+            max_end: std::mem::replace(&mut self.max_end, next.max_end),
         });
         Ok(())
     }
@@ -222,6 +238,65 @@ impl EditSession {
             s.merge_same_scene();
             Ok(())
         })
+    }
+
+    /// Ripple delete: take program time `from_us` up to `to_us` out of the middle and close the
+    /// gap. Later cuts, layout changes, speaking changes and titles move earlier by its length;
+    /// the program gets that much shorter. Cuts inside the stretch go, and the shot in force at
+    /// its end carries on from where it began; a title that overlaps it is shortened to what
+    /// is left (one that spans it stays one span, one inside it goes). Times snap to frames. The
+    /// whole program cannot be deleted. See [`EditSession::kept_ranges`].
+    pub fn delete_range(&mut self, from_us: Micros, to_us: Micros) -> Result<(), EditorError> {
+        self.edit(|s| {
+            let (f, t) = (s.snap(from_us), s.snap(to_us));
+            if f >= t || t > s.end {
+                return Err(EditorError::OutOfRange(t, f, s.end));
+            }
+            if f == 0 && t == s.end {
+                return Err(EditorError::WholeProgram);
+            }
+            let d = t - f;
+            let mut spans = Vec::new();
+            for sp in s.title_spans() {
+                let (a, b) = (sp.start, sp.end);
+                let shift = |x: Micros| if x >= t { x - d } else { x.min(f) };
+                let (na, nb) = (shift(a), shift(b));
+                if nb > na {
+                    spans.push(TitleSpan {
+                        start: na,
+                        end: nb,
+                        ..sp
+                    });
+                }
+            }
+            let (end, source_end) = (s.end, s.source_end);
+            s.list.ripple_delete(f, t, end, source_end);
+            s.end -= d;
+            s.max_end -= d;
+            s.set_spans(spans);
+            s.merge_same_scene();
+            Ok(())
+        })
+    }
+
+    /// The stretches of the recording (on the recording clock) the program is made from, in
+    /// program order: playing them one after another is the edited program, `end()` long. The
+    /// re-render reads media through this.
+    pub fn kept_ranges(&self) -> Vec<crate::edit::SourceRange> {
+        let mut left = self.end;
+        let mut out = Vec::new();
+        for r in self.list.kept_ranges(self.source_end) {
+            if left == 0 {
+                break;
+            }
+            let len = (r.to_us - r.from_us).min(left);
+            out.push(crate::edit::SourceRange {
+                from_us: r.from_us,
+                to_us: r.from_us + len,
+            });
+            left -= len;
+        }
+        out
     }
 
     /// Cut to `scene` at `at`, inside an existing shot.
@@ -538,6 +613,12 @@ fn cut() -> Transition {
 }
 
 #[derive(Deserialize)]
+struct Range {
+    from_us: Micros,
+    to_us: Micros,
+}
+
+#[derive(Deserialize)]
 struct SetShot {
     index: usize,
     scene: String,
@@ -622,6 +703,10 @@ impl Surface for EditSession {
             "edit:delete_cut" => {
                 let v: Index = arg(a)?;
                 self.delete_cut(v.index).map_err(refuse)
+            }
+            "edit:delete_range" => {
+                let v: Range = arg(a)?;
+                self.delete_range(v.from_us, v.to_us).map_err(refuse)
             }
             "edit:add_cut" => {
                 let v: AddCut = arg(a)?;

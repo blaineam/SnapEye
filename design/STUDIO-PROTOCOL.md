@@ -346,6 +346,7 @@ edit:move_cut
 edit:trim_in
 edit:trim_out
 edit:delete_cut
+edit:delete_range
 edit:add_cut
 edit:set_shot
 edit:swap_scene
@@ -361,6 +362,7 @@ edit:delete_title
 | `edit:trim_in` | `{"segment": n, "at": us}` the same as moving the cut that starts shot n |
 | `edit:trim_out` | `{"segment": n, "at": us}` moves the next cut; for the last shot, the end of the program (back from the recorded end, never past it) |
 | `edit:delete_cut` | `{"index": n}` the shot before runs on; deleting cut 0 starts the next shot at the program start; the last cut cannot go |
+| `edit:delete_range` | `{"from_us": us, "to_us": us}` ripple delete: takes that stretch of program time out of the middle and closes the gap (see below) |
 | `edit:add_cut` | `{"at": us, "scene": id, "transition": {...}?}` cut to a scene inside an existing shot |
 | `edit:set_shot` | `{"index": n, "scene": id}` shows another scene in shot n (same scene as a neighbour merges the shots) |
 | `edit:swap_scene` | the same press as `edit:set_shot`, under the name the editor UI uses |
@@ -370,8 +372,22 @@ edit:delete_title
 | `edit:delete_title` | `{"index": n}` |
 | `edit:undo`, `edit:redo` | none |
 
+**Ripple delete.** `edit:delete_range` removes program time `[from_us, to_us)` (snapped to frames;
+`from < to <= end`; the whole program cannot go). The program gets that much shorter. Cuts, layout
+changes, speaking changes and titles after the range move earlier by its length; cuts inside it go
+and the shot in force where it ends carries on from where the range began (so a range ending
+inside a shot leaves that shot's tail, a range covering whole shots leaves none of them); neighbours
+on one scene merge. A title overlapping the range is shortened to what is left: one that spans the
+range stays one span, one inside it goes, one half in loses that half. Undo restores everything,
+including the program length. The deleted stretch is recorded in the list as `removed` (recording
+clock, sorted, apart), and `EditSession::kept_ranges()` (or `EditList::kept_ranges(source_end)`)
+returns what is left: `[{from_us, to_us}, ...]` on the recording clock, in order, adding up to
+`end()`. Playing those stretches one after another is the edited program, so the re-render reads
+the ISO files, audio and cue times through them. `edit:delete_cut` is different: it removes a cut
+and lets the shot before run on through it, so no time is lost and `removed` is untouched.
+
 Export is a call, not a press (a press returns no data): `EditSession::to_edl(&EdlOptions)` and `to_fcpxml(&FcpxmlOptions)`. The exports (`to_cmx3600`, `to_fcpxml`) and the re-render read the same list, so they follow every
-edit. Layout and speaking events are time-based and are left as recorded.
+edit. Layout and speaking events are time-based and are left as recorded (a ripple delete shifts them with the cuts).
 
 ## Exports
 

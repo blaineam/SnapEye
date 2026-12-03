@@ -65,6 +65,14 @@ pub struct TitleEvent {
     pub shown: bool,
 }
 
+/// A stretch of the recorded material, `from_us` up to (not including) `to_us`, on the
+/// recording clock (the one the ISO files use, before any ripple delete).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceRange {
+    pub from_us: Micros,
+    pub to_us: Micros,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditList {
     pub version: u32,
@@ -79,6 +87,11 @@ pub struct EditList {
     /// Titles shown and hidden (older version 2 files have none).
     #[serde(default)]
     pub title_events: Vec<TitleEvent>,
+    /// Stretches of the recording taken out of the program by ripple deletes, on the recording
+    /// clock, sorted, apart and not touching. Every time in the other lists is program time
+    /// (after these were taken out). Empty for a list nothing was deleted from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<SourceRange>,
 }
 
 /// A stretch of program between two switches.
@@ -111,7 +124,151 @@ impl EditList {
             layout_events: Vec::new(),
             speaking_events: Vec::new(),
             title_events: Vec::new(),
+            removed: Vec::new(),
         }
+    }
+
+    /// The stretches of the recording the program is made from, in order, on the recording
+    /// clock: everything from 0 to `source_end` except the ripple-deleted stretches.
+    pub fn kept_ranges(&self, source_end: Micros) -> Vec<SourceRange> {
+        let mut out = Vec::new();
+        let mut at = 0;
+        for r in &self.removed {
+            let from = r.from_us.min(source_end);
+            if from > at {
+                out.push(SourceRange {
+                    from_us: at,
+                    to_us: from,
+                });
+            }
+            at = at.max(r.to_us);
+        }
+        if source_end > at {
+            out.push(SourceRange {
+                from_us: at,
+                to_us: source_end,
+            });
+        }
+        out
+    }
+
+    /// Where program time `p` falls on the recording clock. At the join of two kept stretches
+    /// `later` picks the start of the second, otherwise the end of the first.
+    fn source_time(&self, p: Micros, source_end: Micros, later: bool) -> Micros {
+        let mut acc = 0;
+        for r in self.kept_ranges(source_end) {
+            let len = r.to_us - r.from_us;
+            if p < acc + len || (!later && p == acc + len) {
+                return r.from_us + (p - acc);
+            }
+            acc += len;
+        }
+        source_end
+    }
+
+    /// Take program time `from` up to `to` out and close the gap: cuts, layout changes and
+    /// speaking changes after it move earlier by its length; those inside it are dropped, except
+    /// that the state in force where it ends (the shot, each scene's layout, who speaks) carries
+    /// on from `from`. `end` is the program length before the delete, `source_end` the length of
+    /// the recording. The caller has checked `0 <= from < to <= end` on frames; titles are the
+    /// caller's (see the editor). The deleted stretch is added to [`EditList::removed`].
+    pub fn ripple_delete(&mut self, from: Micros, to: Micros, end: Micros, source_end: Micros) {
+        let d = to - from;
+        let sf = self.source_time(from, source_end, false);
+        let st = self.source_time(to, source_end, true);
+        // cuts
+        let mut kept: Vec<EditEvent> = Vec::new();
+        let mut carry: Option<EditEvent> = None;
+        let mut after: Vec<EditEvent> = Vec::new();
+        for e in std::mem::take(&mut self.events) {
+            if e.at < from {
+                kept.push(e);
+            } else if e.at <= to {
+                carry = Some(e); // the last one up to `to` is the shot in force there
+            } else {
+                after.push(e);
+            }
+        }
+        // an event at `from` that is not the shot in force at `to` has no length left
+        if to < end {
+            if let Some(mut c) = carry {
+                c.at = from;
+                kept.push(c);
+            }
+        }
+        for mut e in after {
+            e.at -= d;
+            kept.push(e);
+        }
+        self.events = kept;
+        // layout changes: the last per scene up to `to` carries on from `from`
+        let mut keep_l: Vec<LayoutEvent> = Vec::new();
+        let mut carry_l: Vec<LayoutEvent> = Vec::new();
+        let mut after_l: Vec<LayoutEvent> = Vec::new();
+        for e in std::mem::take(&mut self.layout_events) {
+            if e.at <= from {
+                keep_l.push(e);
+            } else if e.at <= to {
+                carry_l.retain(|c| c.scene != e.scene);
+                carry_l.push(e);
+            } else {
+                after_l.push(e);
+            }
+        }
+        if to < end {
+            for mut c in carry_l {
+                keep_l.retain(|k| !(k.scene == c.scene && k.at == from));
+                c.at = from;
+                keep_l.push(c);
+            }
+        }
+        for mut e in after_l {
+            e.at -= d;
+            keep_l.push(e);
+        }
+        keep_l.sort_by_key(|e| e.at); // stable: equal times keep their order
+        self.layout_events = keep_l;
+        // speaking changes: the last per slot up to `to` carries on from `from`
+        let mut keep_s: Vec<SpeakingEvent> = Vec::new();
+        let mut carry_s: Vec<SpeakingEvent> = Vec::new();
+        let mut after_s: Vec<SpeakingEvent> = Vec::new();
+        for e in std::mem::take(&mut self.speaking_events) {
+            if e.at <= from {
+                keep_s.push(e);
+            } else if e.at <= to {
+                carry_s.retain(|c| c.slot != e.slot);
+                carry_s.push(e);
+            } else {
+                after_s.push(e);
+            }
+        }
+        if to < end {
+            for mut c in carry_s {
+                keep_s.retain(|k| !(k.slot == c.slot && k.at == from));
+                c.at = from;
+                keep_s.push(c);
+            }
+        }
+        for mut e in after_s {
+            e.at -= d;
+            keep_s.push(e);
+        }
+        keep_s.sort_by_key(|e| e.at);
+        self.speaking_events = keep_s;
+        // the recording clock
+        self.removed.push(SourceRange {
+            from_us: sf,
+            to_us: st,
+        });
+        self.removed.sort_by_key(|r| r.from_us);
+        let mut merged: Vec<SourceRange> = Vec::new();
+        for r in std::mem::take(&mut self.removed) {
+            match merged.last_mut() {
+                Some(l) if r.from_us <= l.to_us => l.to_us = l.to_us.max(r.to_us),
+                _ => merged.push(r),
+            }
+        }
+        self.removed = merged;
     }
 
     /// Note a title going up or coming down.

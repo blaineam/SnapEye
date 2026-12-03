@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio editor: ripple delete (`edit:delete_range {from_us, to_us}`, `EditSession::delete_range`). Takes a stretch of program time out of the middle: later cuts, layout/speaking changes and titles move earlier, titles overlapping it are shortened, undo restores the length. The list records the stretches in `removed`, and `EditSession::kept_ranges()` / `EditList::kept_ranges(source_end)` gives the kept stretches of the recording for the re-render. Covered by editing tests incl. random sequences; pending wave.
 - Release pipeline: the draft release and candidate assembly are scripts with tests against a fake `gh` (publishing is impossible from them); App Store Connect steps are pinned to the SnapEye Studio record and add builds to the internal TestFlight groups; every store job now also checks that the run is live.
 
 ### Changed
