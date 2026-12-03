@@ -363,7 +363,7 @@ if ($up) {
         Check ($LASTEXITCODE -eq 0) 'the shortcut replay is about 6 seconds and decodes' 'the shortcut replay failed its checks'
     }
     # ---- Studio mode: idle until opened, then the real engine behind the Studio window and the phone page
-    function Studio([string]$json) { $r = Req POST '/api/studio' $token $json; if ($r.StatusCode -eq 200) { $r.Content | ConvertFrom-Json } else { $null } }
+    function Studio([string]$json) { $r = Req POST '/api/studio' $token $json; if ($r.StatusCode -in 200, 422) { $r.Content | ConvertFrom-Json } else { $null } }  # 422 is a refusal in plain words: still a reply
     Check ((Find 'SnapEye Studio') -eq [IntPtr]::Zero) 'quick mode has no Studio window' 'a Studio window is open before it was asked for'
     $idle = Studio '{"op":"state"}'
     Check ($null -ne $idle -and -not $idle.ok -and $idle.error -like '*isn''t open*') 'the Studio engine has not started: the remote is told to open Studio first' "the engine answered before Studio was opened: $($idle | ConvertTo-Json -Compress)"
@@ -372,10 +372,15 @@ if ($up) {
     $studio = Wait-Window 'SnapEye Studio' 30
     Check ($studio -ne [IntPtr]::Zero) '--studio opens the Studio window' 'SnapEye.exe --studio opened no Studio window'
     if ($studio -ne [IntPtr]::Zero) {
-        Start-Sleep -Seconds 3
-        Snap $studio 'app-studio'
-        $bmp = [System.Drawing.Bitmap]::new("$OutDir/app-studio.png"); $seen = @{}; for ($x = 0; $x -lt $bmp.Width; $x += 17) { for ($y = 0; $y -lt $bmp.Height; $y += 17) { $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }; $bmp.Dispose()
-        Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" 'the Studio window is blank'
+        # the web view paints a moment after the window opens: look for up to 30 s
+        $seen = @{}
+        for ($try = 0; $try -lt 10 -and $seen.Count -le 25; $try++) {
+            Start-Sleep -Seconds 3
+            Snap $studio 'app-studio'
+            $seen = @{}
+            try { $bmp = [System.Drawing.Bitmap]::new("$OutDir/app-studio.png"); for ($x = 0; $x -lt $bmp.Width; $x += 17) { for ($y = 0; $y -lt $bmp.Height; $y += 17) { $seen[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }; $bmp.Dispose() } catch { }
+        }
+        Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" "the Studio window is blank ($($seen.Count) colours after 30 s)"
         $sp = Req GET '/studio/' $token
         Check ($sp.StatusCode -eq 200 -and $sp.Content -like '*SnapEye Studio*') 'the same Studio page is served to a paired phone' "the Studio page gave $($sp.StatusCode)"
         Check ((Req GET '/studio/studio.js' $token).StatusCode -eq 200) 'with its scripts' 'a Studio script was not served'
@@ -420,7 +425,8 @@ if ($up) {
         Check ($r2.ok -and -not $r2.state.live -and $r2.state.status -like 'Saved*') "and stops with a saved message ($($r2.state.status))" "stop gave $($r2 | ConvertTo-Json -Compress -Depth 6)"
         $rdir = Get-ChildItem $desktop -Directory -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Select-Object -First 1
         $mp4s = @(Get-ChildItem $rdir.FullName -Filter *.mp4 -ErrorAction SilentlyContinue | Where-Object Length -gt 1000)
-        Check ($rdir -and (Test-Path (Join-Path $rdir.FullName 'iso.json')) -and (Test-Path (Join-Path $rdir.FullName 'edit-list.json')) -and $mp4s.Count -ge 3) "the recording folder holds the manifest, the edit list and $($mp4s.Count) video files" "the recording folder is missing files: $($rdir.FullName) $(@(Get-ChildItem $rdir.FullName -ErrorAction SilentlyContinue).Name -join ', ')"
+        $sizes = (@(Get-ChildItem $rdir.FullName -ErrorAction SilentlyContinue) | ForEach-Object { "$($_.Name)=$($_.Length)" }) -join ', '
+        Check ($rdir -and (Test-Path (Join-Path $rdir.FullName 'iso.json')) -and (Test-Path (Join-Path $rdir.FullName 'edit-list.json')) -and $mp4s.Count -ge 3) "the recording folder holds the manifest, the edit list and $($mp4s.Count) video files" "the recording folder is missing files: $($rdir.FullName) $sizes"
         if ($rdir) { Copy-Item $rdir.FullName "$OutDir/app-studio-recording" -Recurse -ErrorAction SilentlyContinue }
         Close-Window $studio
         Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
