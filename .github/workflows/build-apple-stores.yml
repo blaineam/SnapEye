@@ -49,6 +49,9 @@ jobs:
           version: ${{ inputs.version }}
       - name: Tools
         run: brew install xcodegen
+      - name: Build the microphone clean-up library (Rust)
+        if: ${{ matrix.platform == 'macos' }}
+        run: apple/macOS/scripts/build-clean-lib.sh
       - name: Archive (signed when the App Store Connect key exists)
         env:
           PLATFORM: ${{ matrix.platform }}

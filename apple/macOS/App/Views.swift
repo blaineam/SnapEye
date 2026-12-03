@@ -85,6 +85,9 @@ struct SettingsView: View {
                 Toggle("Show cursor", isOn: $m.settings.video.showCursor)
                 Toggle("System audio", isOn: $m.settings.video.audio.systemAudio)
                 Toggle("Microphone", isOn: $m.settings.video.audio.microphone)
+                if MicCleanup.isAvailable {
+                    Toggle("Clean up microphone (hum, hiss, a gentle gate, steadier level)", isOn: $m.settings.video.audio.cleanMicrophone)
+                }
                 Toggle("Keep system audio and microphone on separate tracks", isOn: $m.settings.video.audio.separateTracks)
                 Toggle("Live captions (uses the microphone; saves .srt and .vtt)", isOn: $m.settings.captions)
                 Toggle("Webcam overlay", isOn: $m.settings.video.webcam.overlay)

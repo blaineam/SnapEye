@@ -12,8 +12,8 @@ public enum Corner: String, Codable { case topLeft = "top_left", topRight = "top
 public struct AudioSettings: Codable, Equatable {
     public var systemAudio = true, microphone = false, separateTracks = false
     public var app: String?
-    /// Quick-mode microphone clean-up (Rust `clean_microphone`). Stored and round-tripped; the Swift app has no
-    /// binding for the Studio engine yet, so it does not act on it.
+    /// Quick-mode microphone clean-up (Rust `clean_microphone`): `MicCleanup` runs the Rust engine on the
+    /// microphone while recording, when the static library was built (scripts/build-clean-lib.sh).
     public var cleanMicrophone = false
     enum CodingKeys: String, CodingKey {
         case systemAudio = "system_audio", microphone, separateTracks = "separate_tracks", app

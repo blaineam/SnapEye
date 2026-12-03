@@ -28,10 +28,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build the microphone clean-up library (Rust)
+        run: apple/macOS/scripts/build-clean-lib.sh
       - name: Swift package tests, including live ScreenCaptureKit stills and recording
         working-directory: apple/macOS
         env:
           SNAPEYE_LIVE_CAPTURE: '1'
+          SNAPEYE_REQUIRE_CLEAN: '1'
         run: swift test
       - name: Rust side of the golden file
         run: cargo test -p snapeye-core --test golden
@@ -43,6 +46,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build the microphone clean-up library (Rust)
+        run: apple/macOS/scripts/build-clean-lib.sh
       - name: Generate the Xcode project
         working-directory: apple/macOS
         run: |

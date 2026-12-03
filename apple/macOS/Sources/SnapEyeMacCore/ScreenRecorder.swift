@@ -19,6 +19,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
     private var settings = Settings()
     private var micTrack = 0
     private var mixer: AudioMixer?
+    private var micCleanup: MicCleanup?
     public private(set) var captioner: LiveCaptioner?
     /// The floating caption text, when captions are on.
     public var onCaption: ((String) -> Void)?
@@ -51,6 +52,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
 
         let both = v.audio.systemAudio && v.audio.microphone
         mixer = both && !v.audio.separateTracks ? AudioMixer(sources: 2) : nil
+        micCleanup = v.audio.microphone && v.audio.cleanMicrophone ? MicCleanup() : nil
         let tracks = mixer != nil ? 1 : (v.audio.systemAudio ? 1 : 0) + (v.audio.microphone ? 1 : 0)
         micTrack = v.audio.systemAudio ? 1 : 0
         writer = try VideoFileWriter(url: url, options: .init(width: w, height: h, fps: v.fps, hevc: v.hardwareEncode, audioTracks: tracks))
@@ -135,7 +137,14 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
 
     // MARK: AVCapture (camera frames, microphone)
     public func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
-        if output is AVCaptureAudioDataOutput { captioner?.append(sb); if let m = mixer { m.add(source: 1, sb) } else { writer?.appendAudio(track: micTrack, sb) }; return }
+        if output is AVCaptureAudioDataOutput {
+            captioner?.append(sb)
+            // the clean-up (when on) works on the sound that is recorded, not on what the captions hear
+            let heard: CMSampleBuffer
+            if let c = micCleanup { guard let cleaned = c.clean(sb) else { return }; heard = cleaned } else { heard = sb }
+            if let m = mixer { m.add(source: 1, heard) } else { writer?.appendAudio(track: micTrack, heard) }
+            return
+        }
         guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
         lock.lock(); latestCamera = pb; lock.unlock()
         if settings.video.webcam.saveSeparateFullRes, let u = cameraURL {

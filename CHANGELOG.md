@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Quick-mode "Clean up microphone" now exists on Linux (capture process, clean-up thread, `fdsrc` into the recorder; `snapeye-cli record --clean-mic`) and macOS (the Swift recorder links the Rust engine through `snapeye-micclean-ffi`), with a hissy-microphone check in the Linux recording job and Swift tests.
 - Studio audio: streaming 24-bit FLAC multitrack recording (`Format::Flac24`), engine input taps, live spoken standby from a microphone (`LiveStandby`) and live voice activity for the auto-director (`LiveActivity`); `[unk]` noise marks around a spoken phrase no longer block it, and look-alike phrases in the standby grammar catch near misses.
 - Studio clean-up: the app drives the real chains through the shared `CleanRig` surface (stereo master clean-up), a closed acoustic-loop test for the feedback guard, and the quick-mode "Clean up microphone" toolbar option is shown only where the recorder supports it (Windows).
 - Studio I/O gaps closed: a fragmented-MP4 backup writer with recovery of a torn file (`studio-io::mp4`), Stream Deck key labels, ONVIF HTTP Digest sign-in, and a Linux Secret Service store through `secret-tool`; all tested locally, CI wave pending.

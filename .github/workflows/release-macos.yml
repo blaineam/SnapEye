@@ -55,6 +55,8 @@ jobs:
           version: ${{ inputs.version }}
       - name: Tools
         run: brew install xcodegen
+      - name: Build the microphone clean-up library (Rust)
+        run: apple/macOS/scripts/build-clean-lib.sh
       - name: Dry run (ad hoc signed)
         if: ${{ inputs.dry_run }}
         run: |

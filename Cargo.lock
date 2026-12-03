@@ -5359,6 +5359,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "snapeye-micclean-ffi"
+version = "0.1.0"
+dependencies = [
+ "snapeye-core",
+]
+
+[[package]]
 name = "snapeye-output"
 version = "0.1.0"
 dependencies = [
