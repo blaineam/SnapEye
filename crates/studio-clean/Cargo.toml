@@ -1,0 +1,28 @@
+[package]
+name = "studio-clean"
+description = "SnapEye Studio: self-tuning audio clean-up (own adaptive DSP, pure Rust, no OS code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+studio-audio = { path = "../studio-audio", optional = true }
+
+[features]
+# Host the clean-up as a built-in plug-in in a Studio audio chain (`builtin:` ids).
+plugin = ["dep:studio-audio", "dep:serde_json"]
+
+[dev-dependencies]
+serde_json.workspace = true
+studio-clean-metrics = { path = "../studio-clean-metrics" }
+ebur128 = "0.1"
+studio-audio-rt = { path = "../studio-audio-rt" }
+studio-audio = { path = "../studio-audio" }
+studio-core = { path = "../studio-core" }
+
+[lints]
+workspace = true

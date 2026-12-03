@@ -62,6 +62,8 @@ pub struct RecordOptions {
     pub system_audio: bool,
     /// Record the default microphone.
     pub microphone: bool,
+    /// Run the microphone through the self-tuning clean-up (`snapeye_core::micclean`).
+    pub clean_microphone: bool,
     /// With both sources on, keep them on separate audio tracks instead of mixing them.
     /// Falls back to one mixed track if the file format won't take two.
     pub separate_tracks: bool,
@@ -89,6 +91,7 @@ impl Default for RecordOptions {
             hardware_encode: true,
             system_audio: false,
             microphone: false,
+            clean_microphone: false,
             separate_tracks: false,
             audio_optional: false,
             audio_offset_ms: 0,

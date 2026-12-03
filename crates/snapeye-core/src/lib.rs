@@ -10,6 +10,7 @@ pub mod frame_ops;
 pub mod game;
 pub mod hdr;
 pub mod hotkey;
+pub mod micclean;
 pub mod naming;
 pub mod recording;
 pub mod replay;

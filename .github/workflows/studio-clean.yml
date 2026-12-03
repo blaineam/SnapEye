@@ -1,0 +1,54 @@
+name: Studio clean-up
+# The self-tuning audio clean-up (`studio-clean`): its objective tests in release mode (so the
+# ten-minute cost ratio is measured on optimised code), the engine hosting, and the quick-mode
+# microphone path. The Vosk intelligibility check lives in `studio-speech.yml`.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/studio-clean/**"
+      - "crates/studio-clean-metrics/**"
+      - "crates/snapeye-core/src/micclean.rs"
+      - "crates/snapeye-core/tests/micclean.rs"
+      - ".github/workflows/studio-clean.yml"
+  pull_request:
+    paths:
+      - "crates/studio-clean/**"
+      - "crates/studio-clean-metrics/**"
+      - "crates/snapeye-core/src/micclean.rs"
+      - ".github/workflows/studio-clean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
+  # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  clean:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Release mode: the allocation, latency, live == offline, quality and ten-minute cost tests
+      # all run on the optimised code that ships. `--test-threads 1` keeps the cost ratio honest
+      # (no other test competes for the core).
+      - run: cargo test --locked --release -p studio-clean --features plugin -- --test-threads 1 --nocapture
+      - run: cargo test --locked --release -p snapeye-core --test micclean -- --nocapture

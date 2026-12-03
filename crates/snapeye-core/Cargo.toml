@@ -9,11 +9,13 @@ publish.workspace = true
 
 [dependencies]
 thiserror.workspace = true
+studio-clean = { path = "../studio-clean" }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+studio-clean-metrics = { path = "../studio-clean-metrics" }
 
 [lints]
 workspace = true

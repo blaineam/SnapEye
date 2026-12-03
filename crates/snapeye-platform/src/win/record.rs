@@ -1001,6 +1001,11 @@ pub(super) fn open_audio(options: &RecordOptions) -> Result<AudioSetup> {
         };
         match opened {
             Ok(s) => {
+                let s = if kind == Kind::Microphone && options.clean_microphone {
+                    s.with_cleanup()
+                } else {
+                    s
+                };
                 a.sources.push(s);
                 a.kinds.push(kind);
             }

@@ -31,6 +31,10 @@ pub enum Corner {
 pub struct AudioSettings {
     pub system_audio: bool,
     pub microphone: bool,
+    /// Clean up the microphone while recording (noise, hum, level), with the same self-tuning
+    /// engine Studio uses. Off by default: the recording is the sound as the device heard it.
+    #[serde(default)]
+    pub clean_microphone: bool,
     /// With both on, keep them on separate audio tracks.
     pub separate_tracks: bool,
     /// Record only this application's sound (a program name such as `spotify`) instead of
@@ -146,6 +150,7 @@ impl Default for Settings {
                 audio: AudioSettings {
                     system_audio: true,
                     microphone: false,
+                    clean_microphone: false,
                     separate_tracks: false,
                     app: None,
                 },

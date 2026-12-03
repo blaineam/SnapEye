@@ -635,6 +635,7 @@ fn record_options(settings: &Settings, with_webcam: bool, path: &Path) -> Record
         system_audio: v.audio.system_audio && audio_app.is_none(),
         audio_app,
         microphone: v.audio.microphone,
+        clean_microphone: v.audio.clean_microphone,
         separate_tracks: v.audio.separate_tracks,
         // Sound and camera are on by default in settings, not asked for by name each time: a
         // missing microphone or webcam is a note, not a failed recording.
@@ -1063,6 +1064,7 @@ fn set_option(app: AppHandle, key: String, value: serde_json::Value) -> Result<(
             }
         }
         "microphone" => settings.video.audio.microphone = on,
+        "clean_microphone" => settings.video.audio.clean_microphone = on,
         "system_audio" => settings.video.audio.system_audio = on,
         "webcam" => settings.video.webcam.overlay = on,
         "show_cursor" => settings.video.show_cursor = on,

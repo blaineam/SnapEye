@@ -9,6 +9,8 @@ on:
       - "crates/studio-speech/**"
       - "crates/studio-auto/**"
       - "crates/studio-captions/**"
+      - "crates/studio-clean/**"
+      - "crates/studio-clean-metrics/**"
       - "scripts/ci/speech-clips.*"
       - ".github/workflows/studio-speech.yml"
   pull_request:
@@ -16,6 +18,8 @@ on:
       - "crates/studio-speech/**"
       - "crates/studio-auto/**"
       - "crates/studio-captions/**"
+      - "crates/studio-clean/**"
+      - "crates/studio-clean-metrics/**"
       - "scripts/ci/speech-clips.*"
       - ".github/workflows/studio-speech.yml"
   workflow_dispatch:

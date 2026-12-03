@@ -70,9 +70,9 @@ jobs:
           toolchain: stable
           targets: wasm32-unknown-unknown,aarch64-apple-ios,aarch64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color --target wasm32-unknown-unknown
-      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color --target aarch64-apple-ios
-      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color --target aarch64-linux-android
+      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color -p studio-clean --target wasm32-unknown-unknown
+      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color -p studio-clean --target aarch64-apple-ios
+      - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio -p studio-color -p studio-clean --target aarch64-linux-android
 
   studio-io-devices:
     # Studio's real MIDI (midir) and Stream Deck (hidapi) back ends, which the default build leaves

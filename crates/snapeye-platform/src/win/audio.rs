@@ -3,6 +3,7 @@
 
 use snapeye_core::{
     audio::{mix, to_pcm16, Converter, Timeline, CHANNELS, RATE},
+    micclean::MicCleaner,
     Error, Result,
 };
 use std::{
@@ -84,6 +85,8 @@ pub struct Source {
     capture: IAudioCaptureClient,
     converter: Option<Converter>,
     timeline: Timeline,
+    /// The microphone clean-up, when it is switched on (microphone sources only).
+    cleaner: Option<MicCleaner>,
     /// The device hands out 16-bit samples instead of 32-bit float (only the one-app source).
     int16: bool,
     /// Event the one-app source must be given before it can start; closed when the source ends.
@@ -207,6 +210,12 @@ pub fn now_100ns() -> i64 {
 }
 
 impl Source {
+    /// Run this source through the self-tuning microphone clean-up.
+    pub fn with_cleanup(mut self) -> Source {
+        self.cleaner = Some(MicCleaner::new());
+        self
+    }
+
     pub fn open(kind: Kind) -> Result<Source> {
         // SAFETY: COM calls with valid arguments; every out-pointer is checked.
         unsafe {
@@ -275,6 +284,7 @@ impl Source {
                     capture,
                     converter,
                     timeline: Timeline::new(),
+                    cleaner: None,
                     int16: false,
                     event: None,
                 });
@@ -285,6 +295,7 @@ impl Source {
                 capture,
                 converter,
                 timeline: Timeline::new(),
+                cleaner: None,
                 int16: false,
                 event: None,
             })
@@ -387,6 +398,7 @@ impl Source {
                     capture,
                     converter: None,
                     timeline: Timeline::new(),
+                    cleaner: None,
                     int16: fmt.int16,
                     event: Some(event),
                 });
@@ -454,6 +466,12 @@ impl Source {
                 // Some streams give no timestamp; the packet is then as new as this moment.
                 let qpc = if qpc == 0 { now_100ns() } else { qpc as i64 };
                 let pos = (qpc - start_100ns) * i64::from(RATE) / 10_000_000;
+                let pos = match self.cleaner.as_mut() {
+                    // The cleaned sound is a few milliseconds late; it goes back onto the
+                    // timeline where it belongs.
+                    Some(c) => c.process(pos, &mut samples),
+                    None => pos,
+                };
                 self.timeline.push(pos, &samples);
             }
         }

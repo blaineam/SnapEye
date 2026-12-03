@@ -27,6 +27,8 @@ required-features = ["device"]
 
 [dev-dependencies]
 studio-audio = { path = "../studio-audio" }
+studio-clean = { path = "../studio-clean" }
+studio-clean-metrics = { path = "../studio-clean-metrics" }
 
 [lints]
 workspace = true
