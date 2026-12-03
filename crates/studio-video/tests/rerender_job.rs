@@ -357,7 +357,7 @@ fn record_counting() -> Option<Recorded> {
             _ => Some("pastor"),
         };
         if let Some(s) = scene {
-            if now % 1_000_000 == 0 {
+            if now.is_multiple_of(1_000_000) {
                 eng.studio
                     .switch(
                         now,
