@@ -16,7 +16,7 @@ use studio_io::surface::CompositeSurface;
 
 /// The ids the document lists in its machine-checked `ids` block.
 fn documented_ids() -> BTreeSet<String> {
-    let doc = include_str!("../../../design/STUDIO-PROTOCOL.md");
+    let doc = include_str!("../../../design/STUDIO-PROTOCOL.md").replace("\r\n", "\n");
     let block = doc
         .split("```ids\n")
         .nth(1)
