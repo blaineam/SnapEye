@@ -221,6 +221,7 @@ impl Studio {
             mine.contains(&a.to) || a.from.as_ref().is_some_and(|f| mine.contains(f))
         });
         if shared
+            || in_slot
             || live(&self.program)
             || live(&self.preview)
             || live(&self.standby_return)

@@ -152,3 +152,23 @@ fn a_source_without_a_scene_and_a_source_in_use_elsewhere() {
     );
     assert!(!scenes(&s).contains(&"cam1".to_string()));
 }
+
+#[test]
+fn a_source_filling_another_scenes_layout_slot_is_not_removed() {
+    use studio_core::layout::LayoutUse;
+    let mut project = common::project();
+    project.scene_layouts.insert(
+        "wide".into(),
+        LayoutUse {
+            layout: "pip-br".into(),
+            slots: BTreeMap::from([("cam1".to_string(), "c2".to_string())]),
+        },
+    );
+    let mut s = Studio::new(project);
+    let before = scenes(&s);
+    assert_eq!(
+        press(&mut s, 0, "source_remove", json!({"id":"c2"}))["ok"],
+        false
+    );
+    assert_eq!(scenes(&s), before);
+}
