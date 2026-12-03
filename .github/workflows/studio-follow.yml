@@ -38,8 +38,8 @@ jobs:
           targets: ${{ matrix.os == 'ubuntu-latest' && 'wasm32-unknown-unknown,aarch64-apple-ios,aarch64-linux-android' || '' }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt -p studio-follow --check
-      - run: cargo clippy --locked -p studio-follow --all-targets -- -D warnings
-      - run: cargo test --locked -p studio-follow -- --nocapture
+      - run: cargo clippy --locked -p studio-follow -p studio-pilot --all-targets -- -D warnings
+      - run: cargo test --locked -p studio-follow -p studio-pilot -- --nocapture
       - run: cargo clippy --locked -p studio-follow --all-targets --features onnx -- -D warnings
       - name: Other targets (browser, iPhone and Android builds)
         if: matrix.os == 'ubuntu-latest'
@@ -75,6 +75,8 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
           ./scripts/ci/follow-clips.sh crates/studio-follow/tests/data "$STUDIO_FOLLOW_CLIPS"
       - run: cargo test --locked -p studio-follow --test audio_e2e -- --nocapture --test-threads=1
+      # The live loop on recorded audio: the same recogniser inside the Studio host, slides must advance.
+      - run: cargo test --locked -p studio-pilot --test live_loop -- --nocapture --test-threads=1
       - name: Keep the accuracy report
         if: always()
         run: |

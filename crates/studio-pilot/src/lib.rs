@@ -6,6 +6,9 @@
 //! What it follows comes only from the user's own deck: song lines from the slides' text, scripture
 //! references and key points from slide text and notes, verse text from a Bible file the user added.
 
+pub mod host;
+pub mod surface;
+
 use studio_follow::controller::{Advance, Autopilot, AutopilotConfig, Status};
 use studio_follow::scripture::find_references;
 use studio_follow::song::{SongTracker, TrackerConfig};
@@ -32,6 +35,7 @@ enum Inner {
 
 pub struct ShowPilot {
     pub show: Show,
+    synced: bool,
     inner: Inner,
     /// Follower index -> cue (slide) index.
     map: Vec<usize>,
@@ -132,6 +136,7 @@ impl ShowPilot {
             show,
             inner,
             map,
+            synced: false,
             clock_us: 0,
             prompter: None,
             last_event_refusals: 0,
@@ -248,6 +253,23 @@ impl ShowPilot {
         self.perform(moves)
     }
 
+    /// Move the pilot's clock to `now_us` (the show clock the words are stamped on): the first call
+    /// only sets it, later calls tick the show and the autopilot forward by the difference.
+    pub fn sync(&mut self, now_us: Micros) -> Vec<Advance> {
+        if now_us <= self.clock_us && self.synced {
+            return vec![];
+        }
+        if !self.synced {
+            self.synced = true;
+            self.clock_us = now_us;
+            return vec![];
+        }
+        let dt = ((now_us - self.clock_us) / 1000) as i64;
+        let moved = self.tick(dt);
+        self.clock_us = self.clock_us.max(now_us);
+        moved
+    }
+
     /// Time passes: the show's lead timer and countdowns, and the autopilot's own waiting.
     pub fn tick(&mut self, dt_ms: i64) -> Vec<Advance> {
         self.clock_us += dt_ms.max(0) as u64 * 1000;
@@ -318,9 +340,15 @@ impl ShowPilot {
 
 /// Convenience: a slide with text lines, for tests and tools.
 pub fn text_slide(id: &str, group: &str, lines: &[&str]) -> Slide {
+    text_slide_notes(id, group, lines, "")
+}
+
+/// A slide with text lines and speaker notes.
+pub fn text_slide_notes(id: &str, group: &str, lines: &[&str], notes: &str) -> Slide {
     use studio_slides::{Element, Paragraph, Rect, Run, TextBox};
     let mut s = Slide::new(id);
     s.group = group.into();
+    s.notes = notes.into();
     let paras = lines
         .iter()
         .map(|l| Paragraph {

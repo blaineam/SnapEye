@@ -172,3 +172,24 @@ JSON (`arm`, `disarm`, `sensitivity`, `undo`) and reads the status back. Tested 
 singing and speech through a real `Show` (`crates/studio-pilot/tests/pilot.rs`). Still to do in
 the Studio window itself (owned by `se-studio-ui`): the arm switch, position and confidence display,
 undo button and sensitivity control, calling these functions.
+
+### The engine host and the protocol
+
+`PilotHost` (in `studio-pilot`) is what the Studio engine owns: the loaded slides (a long-running
+`Show`), the autopilot and a recogniser that exists only while autopilot is armed. Arming starts the
+recogniser (and, on Windows, opens the microphone from the engine's tick thread); disarming stops both,
+so nothing is listened to while it is off. `PilotSurface` puts it on the Studio protocol, so the window
+and the phone remote drive it:
+
+| Press id | Argument | What it does |
+|---|---|---|
+| `follow_load` | `{mode: "songs"|"speech", slides: [{id, group, lines[], notes}], bible?, lead_ms?, script?}` | load the slides to follow |
+| `follow_arm` | `true`, `false` or none (toggle) | start/stop listening and following; refused with a reason when no slides or no speech model |
+| `follow_undo` | none | take back the last automatic move |
+| `follow_sensitivity` | 0..1 (also `set_option`) | move sooner or wait for more certainty |
+| `slides_next`, `slides_prev`, `slides_action` | a slides `Action` | operator triggers; autopilot pauses and resumes |
+
+State: one item `{kind: "follow", state: off|armed|paused, listening, shown, stage, audienceInMs, believed, confidence, sensitivity, undoUntilMs, lastMove, refusal, heardWords, error}`.
+The speech model is set with `SNAPEYE_VOSK_LIB` and `SNAPEYE_VOSK_MODEL` for now; installing one from the window is not built.
+Tested: scripted-listener tests through the protocol (everywhere), and recorded WAV clips through the real Vosk model inside the host (`studio-pilot/tests/live_loop.rs`, in the audio CI job).
+Not built: Linux microphone capture in the app (needs ALSA headers on the Linux job); a model installer; the window controls.

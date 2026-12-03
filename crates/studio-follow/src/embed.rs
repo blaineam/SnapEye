@@ -2,7 +2,7 @@
 //! run through ONNX Runtime, downloaded by the user, never bundled) plugs in behind [`Embedder`];
 //! the deterministic [`HashEmbedder`] is what tests and the no-model default use.
 
-pub trait Embedder {
+pub trait Embedder: Send {
     /// An L2-normalised vector for `text`.
     fn embed(&self, text: &str) -> Vec<f32>;
 }

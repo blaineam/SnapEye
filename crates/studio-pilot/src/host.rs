@@ -1,0 +1,300 @@
+//! The long-running host: one [`ShowPilot`] with its slides, a recogniser that listens only while
+//! autopilot is armed, and the audio clock that ties them together. The Studio engine owns one of
+//! these behind a lock; the microphone thread calls [`PilotHost::feed`], the tick thread
+//! [`PilotHost::tick`], and the protocol surface (see `surface.rs`) calls the rest.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde::Deserialize;
+use studio_follow::controller::AutopilotConfig;
+use studio_follow::partial::PartialFeeder;
+use studio_follow::{Micros, TimedWord};
+use studio_slides::show::{Action, Event, Show};
+use studio_speech::audio::to_16k_i16;
+use studio_speech::vosk::{CaptionRecogniser, Heard, Model, Vosk};
+
+use crate::{text_slide_notes, Mode, ShowPilot};
+
+/// Turns audio into timed words. One per armed session.
+pub trait Listener: Send {
+    /// Mono 16 kHz audio whose first sample is at show time `at`.
+    fn accept(&mut self, at: Micros, pcm: &[i16]) -> Vec<TimedWord>;
+    /// The speaker stopped: whatever is left.
+    fn finish(&mut self) -> Vec<TimedWord>;
+}
+
+/// Makes a fresh [`Listener`] each time autopilot is armed (so nothing heard before carries over),
+/// or says why it cannot (no speech model installed).
+pub type Factory = Box<dyn Fn() -> Result<Box<dyn Listener>, String> + Send>;
+
+/// Vosk, loaded at run time from a library and model the user installed; nothing is bundled.
+pub struct VoskListener {
+    rec: CaptionRecogniser,
+    feeder: PartialFeeder,
+}
+
+impl Listener for VoskListener {
+    fn accept(&mut self, at: Micros, pcm: &[i16]) -> Vec<TimedWord> {
+        let h = self.rec.accept(at, pcm);
+        self.words(h)
+    }
+    fn finish(&mut self) -> Vec<TimedWord> {
+        let h = self.rec.finish();
+        self.words(h)
+    }
+}
+
+impl VoskListener {
+    fn words(&mut self, heard: Vec<Heard>) -> Vec<TimedWord> {
+        let mut out = vec![];
+        for h in heard {
+            match h {
+                Heard::Partial { at, text } => out.extend(self.feeder.partial(at, &text)),
+                Heard::Final { words } => {
+                    let tw: Vec<TimedWord> = words.iter().map(TimedWord::from).collect();
+                    out.extend(self.feeder.finished(&tw));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// A factory over a Vosk library and model folder (loaded once, a recogniser per arming).
+pub fn vosk_factory(lib: &Path, model: &Path) -> Result<Factory, String> {
+    let vosk = Vosk::load(lib).map_err(|e| e.to_string())?;
+    let model: Arc<Model> = Arc::new(vosk.model(model).map_err(|e| e.to_string())?);
+    // The library must outlive the model: keep it with the factory.
+    let keep = Arc::new(vosk);
+    Ok(Box::new(move || {
+        let _ = &keep;
+        let rec = CaptionRecogniser::new(model.clone(), 16_000).map_err(|e| e.to_string())?;
+        Ok(Box::new(VoskListener {
+            rec,
+            feeder: PartialFeeder::new(),
+        }) as Box<dyn Listener>)
+    }))
+}
+
+/// What the operator loads: the slides to follow, as text.
+#[derive(Clone, Debug, Deserialize)]
+pub struct LoadSpec {
+    pub mode: String,
+    pub slides: Vec<SlideSpec>,
+    /// The user's own Bible text, one verse a line (speech only).
+    #[serde(default)]
+    pub bible: Option<String>,
+    /// The stage shows a slide this many ms before the audience.
+    #[serde(default)]
+    pub lead_ms: u32,
+    /// Sermon notes for the teleprompter.
+    #[serde(default)]
+    pub script: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct SlideSpec {
+    pub id: String,
+    #[serde(default)]
+    pub group: String,
+    pub lines: Vec<String>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+pub struct PilotHost {
+    pilot: Option<ShowPilot>,
+    mode: Mode,
+    factory: Option<Factory>,
+    listener: Option<Box<dyn Listener>>,
+    /// Show time of the next audio sample.
+    audio_at: Micros,
+    now: Micros,
+    sensitivity: f32,
+    pub error: String,
+    pub heard_words: usize,
+}
+
+impl Default for PilotHost {
+    fn default() -> Self {
+        PilotHost {
+            pilot: None,
+            mode: Mode::Songs,
+            factory: None,
+            listener: None,
+            audio_at: 0,
+            now: 0,
+            sensitivity: 0.5,
+            error: String::new(),
+            heard_words: 0,
+        }
+    }
+}
+
+impl PilotHost {
+    pub fn set_factory(&mut self, f: Factory) {
+        self.factory = Some(f);
+    }
+
+    pub fn has_model(&self) -> bool {
+        self.factory.is_some()
+    }
+
+    pub fn load(&mut self, spec: &LoadSpec) -> Result<(), String> {
+        let mode = match spec.mode.as_str() {
+            "songs" => Mode::Songs,
+            "speech" => Mode::Speech,
+            other => return Err(format!("Follow 'songs' or 'speech', not '{other}'")),
+        };
+        if spec.slides.is_empty() {
+            return Err("Add some slides to follow".into());
+        }
+        let slides = spec
+            .slides
+            .iter()
+            .map(|s| {
+                let lines: Vec<&str> = s.lines.iter().map(String::as_str).collect();
+                text_slide_notes(&s.id, &s.group, &lines, &s.notes)
+            })
+            .collect();
+        let mut p = ShowPilot::new(
+            Show::from_slides(slides),
+            mode,
+            spec.bible.as_deref(),
+            AutopilotConfig {
+                sensitivity: self.sensitivity,
+                ..AutopilotConfig::default()
+            },
+        );
+        p.apply(&Action::SetLead { ms: spec.lead_ms });
+        if let Some(sc) = &spec.script {
+            p.set_script(sc);
+        }
+        p.sync(self.now);
+        self.stop_listening();
+        self.pilot = Some(p);
+        self.mode = mode;
+        Ok(())
+    }
+
+    pub fn loaded(&self) -> bool {
+        self.pilot.is_some()
+    }
+
+    pub fn pilot(&self) -> Option<&ShowPilot> {
+        self.pilot.as_ref()
+    }
+
+    pub fn pilot_mut(&mut self) -> Option<&mut ShowPilot> {
+        self.pilot.as_mut()
+    }
+
+    pub fn listening(&self) -> bool {
+        self.listener.is_some()
+    }
+
+    pub fn armed(&self) -> bool {
+        self.pilot.as_ref().is_some_and(|p| {
+            !matches!(p.status().state, studio_follow::controller::State::Disarmed)
+        })
+    }
+
+    /// Arm: the recogniser starts, autopilot follows from the slide on air.
+    pub fn arm(&mut self) -> Result<(), String> {
+        let Some(p) = self.pilot.as_mut() else {
+            return Err("Load the slides to follow first".into());
+        };
+        let Some(f) = &self.factory else {
+            return Err(
+                "Install a speech model first: autopilot needs one to hear the room".into(),
+            );
+        };
+        let l = f()?;
+        self.error.clear();
+        p.arm();
+        self.audio_at = self.now;
+        self.listener = Some(l);
+        Ok(())
+    }
+
+    /// Disarm: the recogniser stops (nothing is listened to while off).
+    pub fn disarm(&mut self) {
+        if let Some(p) = &mut self.pilot {
+            p.disarm();
+        }
+        self.stop_listening();
+    }
+
+    fn stop_listening(&mut self) {
+        if let Some(mut l) = self.listener.take() {
+            let last = l.finish();
+            if let Some(p) = &mut self.pilot {
+                p.on_words(&last);
+            }
+        }
+    }
+
+    pub fn set_sensitivity(&mut self, s: f32) {
+        self.sensitivity = s.clamp(0.0, 1.0);
+        if let Some(p) = &mut self.pilot {
+            p.set_sensitivity(self.sensitivity);
+        }
+    }
+
+    pub fn sensitivity(&self) -> f32 {
+        self.sensitivity
+    }
+
+    /// The operator does something to the show (key, clicker, remote): autopilot steps aside.
+    pub fn apply(&mut self, a: &Action) -> Result<Vec<Event>, String> {
+        let p = self.pilot.as_mut().ok_or("Load the slides first")?;
+        Ok(p.apply(a))
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.pilot.as_mut().is_some_and(|p| p.undo())
+    }
+
+    /// Wall time passes (the engine's tick).
+    pub fn tick(&mut self, now: Micros) {
+        self.now = self.now.max(now);
+        if let Some(p) = &mut self.pilot {
+            p.sync(self.now);
+        }
+    }
+
+    /// A block of microphone audio (mono, any rate). Ignored unless armed.
+    pub fn feed(&mut self, mono: &[f32], rate: u32) {
+        let Some(l) = self.listener.as_mut() else {
+            return;
+        };
+        let pcm = to_16k_i16(mono, rate);
+        let words = l.accept(self.audio_at, &pcm);
+        self.audio_at += pcm.len() as u64 * 1_000_000 / 16_000;
+        self.now = self.now.max(self.audio_at);
+        self.heard_words += words.len();
+        if let Some(p) = &mut self.pilot {
+            p.sync(self.audio_at.saturating_sub(1));
+            p.on_words(&words);
+            p.sync(self.audio_at);
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+}
+
+/// Listen to the default microphone and feed the host. Dropping the returned capture stops it.
+#[cfg(feature = "mic")]
+pub fn start_mic(
+    host: Arc<std::sync::Mutex<PilotHost>>,
+) -> Result<studio_audio_rt::device::Capture, String> {
+    studio_audio_rt::device::capture_mic(move |mono, rate| {
+        if let Ok(mut h) = host.lock() {
+            h.feed(mono, rate);
+        }
+    })
+    .map_err(|e| e.to_string())
+}

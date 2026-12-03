@@ -31,6 +31,7 @@ studio-camera = { path = "../studio-camera" }
 studio-color = { path = "../studio-color" }
 studio-clean = { path = "../studio-clean", features = ["surface"] }
 studio-vcam = { path = "../studio-vcam" }
+studio-pilot = { path = "../studio-pilot" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"
 serde.workspace = true
@@ -39,6 +40,8 @@ base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
+# Microphone capture for the autopilot (WASAPI; Linux needs ALSA headers, so it is added there later).
+studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",

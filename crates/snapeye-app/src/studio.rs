@@ -963,6 +963,25 @@ fn start() -> Running {
     let cameras = Arc::new(Mutex::new(cam_rig));
     let vcam = Arc::new(Mutex::new(VcamHost::new()));
     let vcam_tick = vcam.clone();
+    // The slides and the autopilot that follows singers and speakers (listens only while armed).
+    let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
+    if let (Some(lib), Some(model)) = (
+        std::env::var_os("SNAPEYE_VOSK_LIB"),
+        std::env::var_os("SNAPEYE_VOSK_MODEL"),
+    ) {
+        match studio_pilot::host::vosk_factory(
+            std::path::Path::new(&lib),
+            std::path::Path::new(&model),
+        ) {
+            Ok(f) => {
+                if let Ok(mut h) = follow.lock() {
+                    h.set_factory(f);
+                }
+            }
+            Err(e) => crate::app::log_line(&format!("autopilot speech model: {e}")),
+        }
+    }
+    let follow_tick = follow.clone();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -971,6 +990,7 @@ fn start() -> Running {
             |e: &mut AudioEngine| e.mixer(),
         ))
         .with(clean)
+        .with(studio_pilot::surface::PilotSurface(follow.clone()))
         .with(VcamSurface(vcam.clone()))
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
@@ -991,8 +1011,41 @@ fn start() -> Running {
             let mut next = Instant::now();
             let mut applied: std::collections::HashMap<String, studio_color::Grade> =
                 std::collections::HashMap::new();
+            // The microphone is open only while autopilot is armed.
+            #[cfg(windows)]
+            let mut mic: Option<studio_audio_rt::device::Capture> = None;
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
+                let listening = match follow_tick.lock() {
+                    Ok(mut h) => {
+                        h.tick(now);
+                        h.listening()
+                    }
+                    Err(_) => false,
+                };
+                #[cfg(windows)]
+                if listening && mic.is_none() {
+                    match studio_pilot::host::start_mic(follow_tick.clone()) {
+                        Ok(c) => mic = Some(c),
+                        Err(e) => {
+                            if let Ok(mut h) = follow_tick.lock() {
+                                h.disarm();
+                                h.error = format!("The microphone could not be opened: {e}");
+                            }
+                        }
+                    }
+                } else if !listening {
+                    mic = None;
+                }
+                #[cfg(not(windows))]
+                if listening {
+                    if let Ok(mut h) = follow_tick.lock() {
+                        h.disarm();
+                        h.error =
+                            "Listening through the microphone is not built into this platform yet"
+                                .into();
+                    }
+                }
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
                 let mut preview: Option<(u32, u32, Vec<u8>)> = None;
                 let want = vcam_tick.lock().ok().and_then(|v| v.wanted());
@@ -1214,6 +1267,32 @@ mod tests {
             handle(&s, &json!({"op": "press", "id": "nope"}))["ok"],
             false
         );
+    }
+
+    #[test]
+    fn the_autopilot_and_slides_answer_the_protocol_and_refuse_to_listen_without_a_model() {
+        let s = StudioState::default();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "follow_load", "arg": {"mode": "songs", "slides": [
+                {"id": "a", "group": "Verse 1", "lines": ["Amazing grace how sweet the sound"]},
+                {"id": "b", "group": "Chorus", "lines": ["My chains are gone I have been set free"]}
+            ]}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let item = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .and_then(|a| a.iter().find(|i| i["kind"] == "follow").cloned())
+                .expect("the follow item")
+        };
+        assert_eq!(item(&r)["loaded"], true);
+        let r = handle(&s, &json!({"op": "press", "id": "slides_next"}));
+        assert_eq!(item(&r)["shown"], 0);
+        // Without a speech model installed, arming is refused with the reason, and nothing listens.
+        let r = handle(&s, &json!({"op": "press", "id": "follow_arm", "arg": true}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("speech model"), "{r}");
     }
 
     #[test]

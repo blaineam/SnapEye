@@ -5308,6 +5308,7 @@ dependencies = [
  "studio-color",
  "studio-core",
  "studio-io",
+ "studio-pilot",
  "studio-vcam",
  "studio-video",
  "tauri",
@@ -5770,8 +5771,11 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "studio-audio-rt",
+ "studio-core",
  "studio-follow",
  "studio-slides",
+ "studio-speech",
 ]
 
 [[package]]
