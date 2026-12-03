@@ -61,14 +61,19 @@ pub type GetStringProperty = unsafe extern "C" fn(
 mod tests {
     use super::*;
 
-    const HEADER: &str = include_str!("../../snapeye-testkit/vendor/openvr/openvr_capi.h");
+    const RAW_HEADER: &str = include_str!("../../snapeye-testkit/vendor/openvr/openvr_capi.h");
+
+    /// The header with CRLF folded to LF (a Windows checkout may convert it).
+    static HEADER: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| RAW_HEADER.replace("\r\n", "\n"));
 
     /// Function names in a `struct VR_<name>_FnTable { ... };` block, in order.
     fn table(name: &str) -> Vec<String> {
         let start = HEADER
+            .as_str()
             .find(&format!("struct VR_{name}_FnTable\n"))
             .unwrap_or_else(|| panic!("no table {name}"));
-        let body = &HEADER[start..];
+        let body = &HEADER.as_str()[start..];
         let body = &body[..body.find("};").unwrap()];
         body.lines()
             .filter_map(|l| {
@@ -82,15 +87,19 @@ mod tests {
 
     fn version(name: &str) -> String {
         let key = format!("{name}_Version = \"");
-        let i = HEADER.find(&key).expect("version string") + key.len();
-        HEADER[i..i + HEADER[i..].find('"').unwrap()].to_string()
+        let i = HEADER.as_str().find(&key).expect("version string") + key.len();
+        HEADER.as_str()[i..i + HEADER.as_str()[i..].find('"').unwrap()].to_string()
     }
 
     fn enum_value(name: &str) -> i32 {
         let key = format!("{name} = ");
-        let i = HEADER.find(&key).unwrap_or_else(|| panic!("no {name}")) + key.len();
-        let end = HEADER[i..].find([',', '\n']).unwrap();
-        HEADER[i..i + end].trim().parse().unwrap()
+        let i = HEADER
+            .as_str()
+            .find(&key)
+            .unwrap_or_else(|| panic!("no {name}"))
+            + key.len();
+        let end = HEADER.as_str()[i..].find([',', '\n']).unwrap();
+        HEADER.as_str()[i..i + end].trim().parse().unwrap()
     }
 
     #[test]
@@ -155,13 +164,13 @@ mod tests {
     #[test]
     fn the_functions_we_call_have_the_signatures_we_assume() {
         // The two mirror-texture functions, as the header declares them.
-        assert!(HEADER.contains(
+        assert!(HEADER.as_str().contains(
             "EVRCompositorError (OPENVR_FNTABLE_CALLTYPE *GetMirrorTextureD3D11)(EVREye eEye, void * pD3D11DeviceOrResource, void ** ppD3D11ShaderResourceView);"
         ));
-        assert!(HEADER.contains(
+        assert!(HEADER.as_str().contains(
             "void (OPENVR_FNTABLE_CALLTYPE *ReleaseMirrorTextureD3D11)(void * pD3D11ShaderResourceView);"
         ));
-        assert!(HEADER.contains("EVREye_Eye_Left = 0"));
-        assert!(HEADER.contains("EVREye_Eye_Right = 1"));
+        assert!(HEADER.as_str().contains("EVREye_Eye_Left = 0"));
+        assert!(HEADER.as_str().contains("EVREye_Eye_Right = 1"));
     }
 }
