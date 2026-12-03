@@ -77,3 +77,115 @@ fn models_are_only_described_never_bundled_and_hashes_are_checked() {
     assert!(file_sha256_matches(&p, abc).unwrap());
     assert!(!file_sha256_matches(&p, "00").unwrap());
 }
+
+mod store {
+    use std::cell::Cell;
+    use std::path::Path;
+
+    use studio_video::neural::{Fetch, ModelError, ModelSpec, ModelStore, MODELS};
+
+    struct Fake<'a> {
+        body: &'a [u8],
+        calls: Cell<u32>,
+    }
+    impl Fetch for Fake<'_> {
+        fn fetch(&self, _url: &str, to: &Path) -> Result<(), String> {
+            self.calls.set(self.calls.get() + 1);
+            std::fs::write(to, self.body).map_err(|e| e.to_string())
+        }
+    }
+
+    const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    fn spec(sha: Option<&'static str>, url: Option<&'static str>) -> ModelSpec {
+        ModelSpec {
+            name: "test model",
+            licence: "MIT",
+            source: "https://example.com",
+            note: "",
+            url,
+            size_bytes: 3,
+            expected_sha256: sha,
+            file_name: "m.onnx",
+        }
+    }
+
+    #[test]
+    fn a_pinned_model_is_downloaded_once_checked_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore {
+            dir: dir.path().join("models"),
+        };
+        let s = spec(Some(ABC), Some("https://example.com/m.onnx"));
+        let f = Fake {
+            body: b"abc",
+            calls: Cell::new(0),
+        };
+        assert!(!store.is_ready(&s));
+        let p = store.ensure(&s, &f).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"abc");
+        assert!(store.is_ready(&s));
+        store.ensure(&s, &f).unwrap();
+        assert_eq!(f.calls.get(), 1, "a good file is not fetched again");
+        assert!(!p.with_extension("part").exists());
+    }
+
+    #[test]
+    fn a_file_that_is_not_the_pinned_one_is_deleted_and_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore {
+            dir: dir.path().to_path_buf(),
+        };
+        let s = spec(Some(ABC), Some("https://example.com/m.onnx"));
+        let f = Fake {
+            body: b"xyz",
+            calls: Cell::new(0),
+        };
+        match store.ensure(&s, &f) {
+            Err(ModelError::Mismatch { size, .. }) => assert_eq!(size, 3),
+            other => panic!("{other:?}"),
+        }
+        assert!(!store.path_of(&s).exists());
+        assert!(!store.path_of(&s).with_extension("part").exists());
+        // A damaged copy already in place is replaced, not trusted.
+        std::fs::write(store.path_of(&s), b"zzz").unwrap();
+        let good = Fake {
+            body: b"abc",
+            calls: Cell::new(0),
+        };
+        store.ensure(&s, &good).unwrap();
+        assert_eq!(std::fs::read(store.path_of(&s)).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn an_unpinned_model_is_never_fetched() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ModelStore {
+            dir: dir.path().to_path_buf(),
+        };
+        let f = Fake {
+            body: b"abc",
+            calls: Cell::new(0),
+        };
+        for s in [
+            spec(None, Some("https://example.com/m")),
+            spec(Some(ABC), None),
+        ] {
+            assert!(matches!(store.ensure(&s, &f), Err(ModelError::Unpinned(_))));
+        }
+        assert_eq!(f.calls.get(), 0);
+    }
+
+    #[test]
+    fn the_listed_model_is_pinned_to_a_commit_with_a_hash() {
+        let m = &MODELS[0];
+        let url = m.url.expect("a url");
+        assert!(url.starts_with("https://huggingface.co/"));
+        assert!(!url.contains("/main/"), "pinned to a commit, not a branch");
+        let sha = m.expected_sha256.expect("a hash");
+        assert_eq!(sha.len(), 64);
+        assert!(sha.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(m.licence.contains("Apache-2.0"));
+        assert!(m.size_bytes > 1_000_000);
+    }
+}

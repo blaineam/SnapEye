@@ -139,7 +139,8 @@ pub fn apply_matte(f: &Frame, matte: &[f32], mw: u32, mh: u32) -> Frame {
 }
 
 /// Where to get a model and what its terms are, shown to the user before they download it. The
-/// app never downloads or bundles weights itself.
+/// app never bundles weights; with the user's say-so it downloads the pinned file below, checks
+/// its size and SHA-256, and only then keeps it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelSpec {
     pub name: &'static str,
@@ -147,19 +148,132 @@ pub struct ModelSpec {
     pub source: &'static str,
     /// What to check before use: the licence of the pinned commit and of the weights.
     pub note: &'static str,
+    /// The exact file (pinned to a commit, never a moving branch).
+    pub url: Option<&'static str>,
+    pub size_bytes: u64,
     pub expected_sha256: Option<&'static str>,
+    /// The file name it is kept under in the model folder.
+    pub file_name: &'static str,
 }
 
 /// The candidates, none bundled. See the notes at the top of this file.
-pub const MODELS: &[ModelSpec] = &[
-    ModelSpec {
-        name: "MODNet (portrait matting, ONNX)",
-        licence: "Apache-2.0 per the project's current README",
-        source: "https://github.com/ZHKKKe/MODNet",
-        note: "Older snapshots said CC BY-NC-SA 4.0: read the LICENSE of the commit your weights come from, and the weights' own terms.",
-        expected_sha256: None,
-    },
-];
+///
+/// MODNet's licence was checked on 2026-12-03: the upstream repository's LICENSE is the Apache
+/// License 2.0 and its README says "The code, models, and demos in this repository ... are
+/// released under the Apache License 2.0". The ONNX export below is the Hugging Face repository
+/// `Xenova/modnet`, tagged apache-2.0, pinned to commit fa2fa546; the same file (same SHA-256)
+/// is published by `onnx-community/modnet-webnn` and `webnn/modnet`. The ONNX file is a
+/// third-party conversion of the official weights, so the conversion's own tag is the one
+/// recorded here, and the pinned hash is what makes it reproducible.
+pub const MODELS: &[ModelSpec] = &[ModelSpec {
+    name: "MODNet (portrait matting, ONNX)",
+    licence: "Apache-2.0 (upstream LICENSE and README; the ONNX conversion is tagged apache-2.0)",
+    source: "https://github.com/ZHKKKe/MODNet",
+    note: "Trimap-free portrait matting, 512 px class input. Older MODNet snapshots said CC BY-NC-SA 4.0; this entry is pinned to the current Apache-2.0 terms.",
+    url: Some("https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx"),
+    size_bytes: 25_888_640,
+    expected_sha256: Some("07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9"),
+    file_name: "modnet-photographic-portrait-matting.onnx",
+}];
+
+#[derive(Debug, thiserror::Error)]
+pub enum ModelError {
+    #[error("{0} has no pinned download (url and SHA-256), so it will not be fetched")]
+    Unpinned(String),
+    #[error("could not download the model: {0}")]
+    Download(String),
+    #[error("the downloaded file is not the pinned one (size {size} bytes, SHA-256 {sha}); it was deleted")]
+    Mismatch { size: u64, sha: String },
+    #[error("could not write the model folder: {0}")]
+    Io(String),
+}
+
+/// Fetches a URL to a file. `CurlFetch` is the real one; tests use a fake.
+pub trait Fetch {
+    fn fetch(&self, url: &str, to: &std::path::Path) -> Result<(), String>;
+}
+
+/// `curl` (on macOS, Linux and Windows 10+), HTTPS only, following redirects.
+pub struct CurlFetch;
+
+impl Fetch for CurlFetch {
+    fn fetch(&self, url: &str, to: &std::path::Path) -> Result<(), String> {
+        let out = std::process::Command::new("curl")
+            .args([
+                "-fsSL",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                "--retry",
+                "3",
+                "-o",
+            ])
+            .arg(to)
+            .arg(url)
+            .output()
+            .map_err(|e| format!("could not run curl: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    }
+}
+
+/// The folder user-downloaded models live in.
+pub struct ModelStore {
+    pub dir: std::path::PathBuf,
+}
+
+fn sha256_hex(path: &std::path::Path) -> std::io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let got = Sha256::digest(std::fs::read(path)?);
+    Ok(got.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+impl ModelStore {
+    pub fn path_of(&self, spec: &ModelSpec) -> std::path::PathBuf {
+        self.dir.join(spec.file_name)
+    }
+
+    /// Is the pinned file already here, whole and unchanged?
+    pub fn is_ready(&self, spec: &ModelSpec) -> bool {
+        let p = self.path_of(spec);
+        let Some(want) = spec.expected_sha256 else {
+            return false;
+        };
+        std::fs::metadata(&p).is_ok_and(|m| m.len() == spec.size_bytes)
+            && file_sha256_matches(&p, want).unwrap_or(false)
+    }
+
+    /// The model's path, downloading it first if it is not here. Only a pinned model is ever
+    /// fetched, and a file that does not match is deleted rather than kept.
+    pub fn ensure(
+        &self,
+        spec: &ModelSpec,
+        fetch: &dyn Fetch,
+    ) -> Result<std::path::PathBuf, ModelError> {
+        let (Some(url), Some(want)) = (spec.url, spec.expected_sha256) else {
+            return Err(ModelError::Unpinned(spec.name.into()));
+        };
+        let path = self.path_of(spec);
+        if self.is_ready(spec) {
+            return Ok(path);
+        }
+        std::fs::create_dir_all(&self.dir).map_err(|e| ModelError::Io(e.to_string()))?;
+        let part = path.with_extension("part");
+        let _ = std::fs::remove_file(&part);
+        fetch.fetch(url, &part).map_err(ModelError::Download)?;
+        let size = std::fs::metadata(&part).map_or(0, |m| m.len());
+        let sha = sha256_hex(&part).map_err(|e| ModelError::Io(e.to_string()))?;
+        if size != spec.size_bytes || !sha.eq_ignore_ascii_case(want) {
+            let _ = std::fs::remove_file(&part);
+            return Err(ModelError::Mismatch { size, sha });
+        }
+        std::fs::rename(&part, &path).map_err(|e| ModelError::Io(e.to_string()))?;
+        Ok(path)
+    }
+}
 
 /// Does the file at `path` have this SHA-256 (hex)? Used when a spec carries a hash.
 pub fn file_sha256_matches(path: &std::path::Path, expected_hex: &str) -> std::io::Result<bool> {

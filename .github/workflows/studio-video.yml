@@ -52,8 +52,8 @@ jobs:
       - run: cargo test --locked -p studio-video -- --test-threads=1
 
   studio-onnx:
-    # The neural matter's real route through ONNX Runtime with a tiny hand-built model (no real
-    # network, no weights): the runtime library comes from the onnxruntime wheel and is loaded at
+    # The neural matter's real route through ONNX Runtime with a tiny hand-built model, and with the
+    # real MODNet file downloaded from its pinned URL: the runtime library comes from the onnxruntime wheel and is loaded at
     # run time, exactly as it would be from a user's install.
     runs-on: ubuntu-latest
     env:
@@ -76,4 +76,8 @@ jobs:
           PY
           )
           echo "ORT_DYLIB_PATH=$lib" >> "$GITHUB_ENV"
-      - run: cargo test --locked -p studio-video --features onnx --test onnx --test neural
+      # The real MODNet file (pinned URL and SHA-256 in neural.rs, never bundled) is fetched by
+      # the test, which checks the hash itself.
+      - run: cargo test --locked -p studio-video --features onnx --test onnx --test neural --test onnx_real
+        env:
+          STUDIO_MODEL_DIR: ${{ runner.temp }}/studio-models
