@@ -176,20 +176,11 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           LIVE: ${{ needs.plan.outputs.live }}
         run: |
-          mkdir -p release
-          # Everything users download. The Store bundle, the AAB and the App Store archives are not attached.
-          find parts -type f \( -name '*.zip' -o -name 'SnapEye-Setup-*.exe' -o -name '*.dmg' -o -name '*.apk' \
-            -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.flatpak' \) -exec cp {} release/ \;
-          ls -la release
-          # every platform must be there, or the candidate is not a release candidate
-          for pat in '*-windows-x64.zip' '*-windows-arm64.zip' 'SnapEye-Setup-*.exe' '*.dmg' '*.apk' '*.deb' '*.rpm' '*.AppImage' '*.flatpak'; do
-            ls release/$pat >/dev/null 2>&1 || { echo "::error::the release candidate has no $pat"; exit 1; }
-          done
-          if [ "$LIVE" = true ]; then
-            bad=$(ls release | grep -E 'adhoc|debugsigned' || true)
-            [ -z "$bad" ] || { echo "::error::unsigned dry-run files in a live release: $bad (set the signing secrets)"; exit 1; }
-          fi
-          python3 -I scripts/release/downstream.py notes CHANGELOG.md "$(echo "$VERSION" | sed 's/-beta.*//')" > notes.md
+          # Everything users download; every platform must be there or this is not a release candidate, and a live
+          # release refuses ad hoc and debug-signed files (scripts/release/candidate.py, tested)
+          live=(); [ "$LIVE" = true ] && live=(--live)
+          python3 -I scripts/release/candidate.py assemble --parts parts --out release "${live[@]}"
+          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${VERSION%%-beta*}" > notes.md
           python3 -I scripts/release/downstream.py checksums release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -206,10 +197,8 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           PRE: ${{ needs.plan.outputs.prerelease }}
         run: |
-          flags=(--draft --verify-tag --title "SnapEye $VERSION" --notes-file notes.md)
-          [ "$PRE" = true ] && flags+=(--prerelease)
-          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes   # a draft from an earlier attempt
-          gh release create "$TAG" release/* "${flags[@]}"
+          pre=(); [ "$PRE" = true ] && pre=(--prerelease)
+          python3 -I scripts/release/candidate.py draft --tag "$TAG" --title "SnapEye $VERSION" --notes notes.md --dir release "${pre[@]}"
           echo "Draft release: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare the site links on a branch, not merged (live, final releases only)
         if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
@@ -287,7 +276,7 @@ jobs:
         run: |
           if [ "$PRE" = true ]; then gh release edit "$TAG" --draft=false --prerelease; else gh release edit "$TAG" --draft=false --latest; fi
       - name: Merge the site download links into main (final releases only)
-        if: needs.plan.outputs.prerelease != 'true'
+        if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
@@ -297,7 +286,7 @@ jobs:
           python3 -I scripts/set-download-links.py
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qam "site: download links for $TAG [ci skip]" || { echo "links already current"; exit 0; }
-          for i in 1 2 3; do
+          for _ in 1 2 3; do
             git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" main
             git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:main && exit 0
             sleep 5
@@ -313,7 +302,7 @@ jobs:
   downstream:
     name: Homebrew cask and AUR
     needs: [plan, publish]
-    if: needs.plan.outputs.prerelease != 'true'
+    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     environment: release
     steps:
@@ -389,8 +378,8 @@ jobs:
           if [ ${#apply[@]} -eq 0 ]; then echo "::notice title=Dry run::no App Store Connect key, nothing is uploaded"; fi
           build="$(scripts/version.sh code).$RUN"
           if [ ${#apply[@]} -gt 0 ]; then
-            mkdir -p ~/.private_keys; (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.private_keys/AuthKey_$ASC_KEY_ID.p8)
-            export ASC_KEY_P8; ASC_KEY_P8=$(cat ~/.private_keys/AuthKey_$ASC_KEY_ID.p8)
+            mkdir -p ~/.private_keys; (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.private_keys/"AuthKey_$ASC_KEY_ID.p8")
+            export ASC_KEY_P8; ASC_KEY_P8=$(cat ~/.private_keys/"AuthKey_$ASC_KEY_ID.p8")
             trap 'rm -f ~/.private_keys/AuthKey_*.p8' EXIT
             xcrun altool --upload-app -f apple-out/store-apple-ios/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
             xcrun altool --upload-app -f apple-out/store-apple-macos/*.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
@@ -427,7 +416,7 @@ jobs:
   ms-store:
     name: Microsoft Store submission
     needs: [plan, publish]
-    if: needs.plan.outputs.prerelease != 'true'
+    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -454,7 +443,7 @@ jobs:
   play-production:
     name: Google Play production
     needs: [plan, play-beta, publish]
-    if: needs.plan.outputs.prerelease != 'true'
+    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -473,7 +462,7 @@ jobs:
   app-store-review:
     name: App Review submission (iOS and Mac App Store)
     needs: [plan, testflight, publish]
-    if: needs.plan.outputs.prerelease != 'true'
+    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -496,7 +485,7 @@ jobs:
   flathub:
     name: Flathub pull request
     needs: [plan, publish]
-    if: needs.plan.outputs.prerelease != 'true'
+    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:

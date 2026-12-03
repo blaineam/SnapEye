@@ -121,10 +121,10 @@ class Asc(unittest.TestCase):
         os.environ.update(ASC_KEY_P8=pem, ASC_KEY_ID="K", ASC_ISSUER_ID="I")
 
     def server(self, extra=None):
-        a = {("GET", "/v1/apps?"): (200, {"data": [{"id": "APP"}]}),
+        a = {("GET", "/v1/apps/6842521947"): (200, {"data": {"id": "6842521947", "attributes": {"bundleId": "com.blainemiller.snapeye"}}}),
              ("GET", "/v1/builds"): (200, {"data": [{"id": "B1", "attributes": {"processingState": "VALID"}}]}),
-             ("GET", "betaGroups"): (200, {"data": [{"id": "G1"}]}),
-             ("GET", "appStoreVersions?"): (200, {"data": []}),
+             ("GET", "betaGroups"): (200, {"data": [{"id": "G1"}, {"id": "G2"}]}),
+             ("GET", "/v1/apps/6842521947/appStoreVersions?"): (200, {"data": []}),
              ("POST", "/v1/appStoreVersions"): (201, {"data": {"id": "V1"}}),
              ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "S1"}})}
         a.update(extra or {})
@@ -133,10 +133,22 @@ class Asc(unittest.TestCase):
     def test_testflight_adds_the_processed_build_to_the_group(self):
         rec = self.server()
         asc.main(["--apply", "testflight", "--platform", "ios", "--build", "10099.5"], client=common.Client(True, transport=rec))
-        post = [s for s in rec.seen if s[0] == "POST"][0]
-        self.assertTrue(post[1].endswith("/v1/betaGroups/G1/relationships/builds"))
-        self.assertEqual(post[2], {"data": [{"type": "builds", "id": "B1"}]})
-        self.assertIn("filter%5Bversion%5D" if "%5B" in rec.seen[1][1] else "filter[version]=10099.5", rec.seen[1][1])
+        posts = [s for s in rec.seen if s[0] == "POST"]
+        self.assertEqual([p[1].rsplit("/v1/", 1)[-1] for p in posts], ["betaGroups/G1/relationships/builds", "betaGroups/G2/relationships/builds"])
+        self.assertEqual(posts[0][2], {"data": [{"type": "builds", "id": "B1"}]})
+        self.assertTrue(any("filter[isInternalGroup]=true" in u for _, u, _ in rec.seen), "default targets the internal groups")
+        self.assertTrue(any("filter[version]=10099.5" in u for _, u, _ in rec.seen))
+
+    def test_the_pinned_record_must_be_the_snapeye_bundle(self):
+        rec = self.server({("GET", "/v1/apps/6842521947"): (200, {"data": {"id": "6842521947", "attributes": {"bundleId": "com.example.other"}}})})
+        with self.assertRaises(SystemExit):
+            asc.main(["--apply", "testflight", "--platform", "ios", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertEqual([m for m, _, _ in rec.seen], ["GET"], "nothing is attached to a wrong app")
+
+    def test_named_groups_override_the_internal_default(self):
+        rec = self.server({("GET", "betaGroups"): (200, {"data": [{"id": "GX"}]})})
+        asc.main(["--apply", "testflight", "--platform", "macos", "--build", "1.1", "--group", "Close"], client=common.Client(True, transport=rec))
+        self.assertTrue(any("filter[name]=Close" in u for _, u, _ in rec.seen))
 
     def test_review_submits_in_order_and_never_touches_listing_text(self):
         rec = self.server()
@@ -149,7 +161,7 @@ class Asc(unittest.TestCase):
         self.assertEqual(rec.seen[-1][2]["data"]["attributes"], {"submitted": True})
 
     def test_missing_app_record_is_a_clear_error(self):
-        rec = self.server({("GET", "/v1/apps?"): (200, {"data": []})})
+        rec = self.server({("GET", "/v1/apps/6842521947"): (404, {"errors": [{"title": "not found"}]})})
         with self.assertRaises(SystemExit):
             asc.main(["--apply", "testflight", "--platform", "ios", "--build", "1.1"], client=common.Client(True, transport=rec))
 

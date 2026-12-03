@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Release pipeline: the draft release and candidate assembly are scripts with tests against a fake `gh` (publishing is impossible from them); App Store Connect steps are pinned to the SnapEye Studio record and add builds to the internal TestFlight groups; every store job now also checks that the run is live.
+
 ### Changed
 - Licence is now AGPL-3.0-or-later (was GPL-3.0-or-later), matching the owner's other open-source
   projects. Contributions come with a grant so the owner can also distribute on app stores.

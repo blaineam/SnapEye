@@ -220,6 +220,22 @@ links commit) or merge branch `release/site-links-vX.Y.Z` by hand.
 - Nothing has run in GitHub Actions: per-push CI is off, so the coordinator's wave covers `release-tools`; the first
   full dry run is `gh workflow run release.yml` (default inputs) or the first release PR.
 - The App Store Connect, Play and Microsoft Store calls are unit-tested against fake servers and print their requests in
-  dry-run, but have never met the real services (the ASC record, and the first Store submission, do not exist yet).
+  dry-run, but have never met the real services (the App Store Connect record now exists, SnapEye Studio, Apple ID 6842521947, one universal iOS and macOS record, and `asc.py` is pinned to it and refuses any app whose bundle id is not `com.blainemiller.snapeye`; the Microsoft Store product does not exist yet).
 - Cloud-managed signing of the Mac App Store pkg and the Apple Distribution export, and `altool` upload, are untested.
 - The Inno installer, signing, and the Windows smoke test run only on a Windows runner.
+
+## Draft release and release candidate, tested without publishing
+
+`scripts/release/candidate.py` holds the two steps that make a release candidate: `assemble` (gathers every download, fails
+when any platform is missing, refuses ad hoc or debug-signed files when live) and `draft` (creates a DRAFT release with
+`--verify-tag`, so it never makes a tag; replaces an earlier *draft* of the same tag; refuses to touch a published release).
+`tests/test_candidate.py` runs both against a fake `gh`: each missing platform, unsigned files live and in a dry run, the exact
+`gh` calls (draft yes, publish never, prerelease for betas), and the shape of `release.yml` (only `publish` can use
+`--draft=false`, behind the `release` environment; every store job is live-only and behind an environment; no job makes a tag).
+The same two steps run for real in every dry run, on the files the wave built.
+
+## App Store Connect
+
+`asc.py testflight` adds the processed build to every *internal* TestFlight group of the pinned app (or to groups named with
+`--group`, repeatable). The `testflight` job (environment `release`) uploads both archives with `altool`, then calls it;
+without the three ASC secrets it only prints what it would do.

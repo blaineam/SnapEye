@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """App Store Connect API steps that follow the upload (the upload itself is `xcrun altool` in release.yml).
 
-  asc.py [--apply] testflight --platform ios|macos --build N.RUN --group "Name"   wait for the build, add it to a beta group
+  asc.py [--apply] testflight --platform ios|macos --build N.RUN --group "Name"   wait for the build, add it to a beta group(s)
   asc.py [--apply] review     --platform ios|macos --version X.Y.Z --build N.RUN  attach the build and submit for App Review
 
 Dry run unless --apply. Credentials: ASC_KEY_P8 (the .p8 text), ASC_KEY_ID, ASC_ISSUER_ID in the environment.
-Bundle id com.blainemiller.snapeye. Not exercised against the live API yet (the App Store Connect record did not
-exist when this was written): the request shapes follow Apple's documentation and the owner's rocket tool, and are
+Bundle id com.blainemiller.snapeye. The record exists ("SnapEye Studio", Apple ID 6842521947, one universal record for
+iOS and macOS); ASC_APP_ID overrides it. Never exercised against the live API (needs the owner's key): the request shapes follow Apple's documentation and the owner's rocket tool, and are
 unit-tested against a fake server only. Store listing text and screenshots are never touched here (owner decision).
 """
 import argparse
@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import Client, die, jwt, poll  # noqa: E402
 
 BUNDLE_ID = "com.blainemiller.snapeye"
+APP_ID = "6842521947"  # SnapEye Studio, universal iOS + macOS record
 BASE = "https://api.appstoreconnect.apple.com"
 PLATFORM = {"ios": "IOS", "macos": "MAC_OS"}
 
@@ -38,10 +39,13 @@ def get(client, h, path):
 
 
 def app_id(client, h):
-    d = get(client, h, f"/v1/apps?filter[bundleId]={BUNDLE_ID}")["data"]
-    if not d:
-        die(f"no App Store Connect app with bundle id {BUNDLE_ID}: create the record first")
-    return d[0]["id"]
+    """The pinned record, checked to be the SnapEye bundle id so a wrong id fails before anything is uploaded or attached."""
+    want = os.environ.get("ASC_APP_ID") or APP_ID
+    d = client.call("GET", f"{BASE}/v1/apps/{want}", h, placeholder={"data": {"id": want, "attributes": {"bundleId": BUNDLE_ID}}})["data"]
+    got = d["attributes"].get("bundleId")
+    if got != BUNDLE_ID:
+        die(f"App Store Connect app {want} has bundle id {got!r}, expected {BUNDLE_ID}")
+    return d["id"]
 
 
 def find_build(client, h, app, platform, build, wait):
@@ -61,11 +65,21 @@ def testflight(client, a, wait=2400):
     h = auth(client)
     app = app_id(client, h)
     build = find_build(client, h, app, a.platform, a.build, wait)
-    groups = get(client, h, f"/v1/betaGroups?filter[app]={app}&filter[name]={a.group}")["data"]
-    if not groups:
-        die(f"no TestFlight group named {a.group!r}: create it in App Store Connect (owner's testers)")
-    client.call("POST", f"{BASE}/v1/betaGroups/{groups[0]['id']}/relationships/builds", h,
-                {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
+    # No --group: every internal group of the app (internal testers need no beta review). With --group: those names.
+    if a.group:
+        groups = []
+        for name in a.group:
+            found = get(client, h, f"/v1/betaGroups?filter[app]={app}&filter[name]={name}")["data"]
+            if not found:
+                die(f"no TestFlight group named {name!r}: create it in App Store Connect (owner's testers)")
+            groups.append(found[0])
+    else:
+        groups = get(client, h, f"/v1/betaGroups?filter[app]={app}&filter[isInternalGroup]=true&limit=50")["data"]
+        if not groups:
+            die("this app has no internal TestFlight group: create one in App Store Connect")
+    for g in groups:
+        client.call("POST", f"{BASE}/v1/betaGroups/{g['id']}/relationships/builds", h,
+                    {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
 
 
 def review(client, a, wait=2400):
@@ -98,7 +112,7 @@ def main(argv, client=None):
     for s in (t, r):
         s.add_argument("--platform", choices=list(PLATFORM), required=True)
         s.add_argument("--build", required=True)
-    t.add_argument("--group", default="SnapEye Beta")
+    t.add_argument("--group", action="append", help="group name, repeatable; default: all internal groups")
     r.add_argument("--version", required=True)
     a = ap.parse_args(argv)
     client = client or Client(a.apply)
