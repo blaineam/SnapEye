@@ -20,13 +20,15 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
     private var micTrack = 0
     private var mixer: AudioMixer?
     private var cameraURL: URL?
+    private var deviceCamera = true
     private let queue = DispatchQueue(label: "snapeye.record", qos: .userInitiated)
     public private(set) var url: URL?
     public var onError: ((Error) -> Void)?
 
-    public func start(display: UInt32, settings: Settings, to url: URL, cameraURL: URL?) async throws {
+    /// `useDeviceCamera: false` leaves the camera to `submitExternalCamera` (the phone, or a test).
+    public func start(display: UInt32, settings: Settings, to url: URL, cameraURL: URL?, useDeviceCamera: Bool = true) async throws {
         guard CGPreflightScreenCaptureAccess() else { throw CaptureError.permissionDenied }
-        self.settings = settings; self.url = url; self.cameraURL = cameraURL
+        self.settings = settings; self.url = url; self.cameraURL = cameraURL; self.deviceCamera = useDeviceCamera
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let d = content.displays.first(where: { $0.displayID == display }) ?? content.displays.first else { throw CaptureError.noSuchTarget }
         let filter = SCContentFilter(display: d, excludingApplications: [], exceptingWindows: [])
@@ -49,7 +51,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
         let tracks = mixer != nil ? 1 : (v.audio.systemAudio ? 1 : 0) + (v.audio.microphone ? 1 : 0)
         micTrack = v.audio.systemAudio ? 1 : 0
         writer = try VideoFileWriter(url: url, options: .init(width: w, height: h, fps: v.fps, hevc: v.hardwareEncode, audioTracks: tracks))
-        if v.webcam.overlay || v.webcam.saveSeparateFullRes || v.audio.microphone { try await startCapture() }
+        if (deviceCamera && (v.webcam.overlay || v.webcam.saveSeparateFullRes)) || v.audio.microphone { try await startCapture() }
 
         let s = SCStream(filter: filter, configuration: cfg, delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -60,7 +62,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, A
 
     private func startCapture() async throws {
         let session = AVCaptureSession()
-        if settings.video.webcam.overlay || settings.video.webcam.saveSeparateFullRes {
+        if deviceCamera && (settings.video.webcam.overlay || settings.video.webcam.saveSeparateFullRes) {
             let ok = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
             let granted = ok ? true : await AVCaptureDevice.requestAccess(for: .video)
             guard granted, let cam = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: cam), session.canAddInput(input) else { throw CaptureError.failed("camera unavailable") }

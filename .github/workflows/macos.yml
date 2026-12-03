@@ -10,11 +10,13 @@ on:
       - 'apple/macOS/**'
       - 'crates/snapeye-core/**'
       - '.github/workflows/macos.yml'
+      - '.github/workflows/release-macos.yml'
   pull_request:
     paths:
       - 'apple/macOS/**'
       - 'crates/snapeye-core/**'
       - '.github/workflows/macos.yml'
+      - '.github/workflows/release-macos.yml'
   workflow_dispatch: {}
 
 permissions:
@@ -62,6 +64,12 @@ jobs:
           for k in app-sandbox device.camera device.audio-input network.server; do
             echo "$ent" | grep -q "com.apple.security.$k" || { echo "missing entitlement $k"; exit 1; }
           done
+      - name: Mac App Store static checks (entitlements, Info.plist, privacy manifest, arm64, signature)
+        run: apple/macOS/scripts/check-mas.sh apple/macOS/build/Build/Products/Release/SnapEye.app
+      - name: Direct build DMG dry run (ad hoc signed, no secrets) and verify what a user would see
+        run: |
+          apple/macOS/scripts/make-dmg.sh "$RUNNER_TEMP/dmg"
+          apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/dmg/SnapEye.dmg"
       - name: UI tests against the real app with a fake capture source
         working-directory: apple/macOS
         run: |

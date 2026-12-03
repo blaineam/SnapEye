@@ -1,0 +1,16 @@
+#!/bin/zsh
+# Mounts the DMG and checks what a user would see; with SNAPEYE_EXPECT_NOTARIZED=1 also the notarisation ticket.
+set -euo pipefail
+dmg="$1"; mnt=$(mktemp -d)
+hdiutil attach "$dmg" -mountpoint "$mnt" -nobrowse -readonly >/dev/null
+trap 'hdiutil detach "$mnt" >/dev/null 2>&1 || true' EXIT
+app="$mnt/SnapEye.app"
+[ -d "$app" ] && [ -L "$mnt/Applications" ] || { echo "FAIL: DMG layout"; exit 1; }
+codesign --verify --strict --deep "$app"
+ent=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - -)
+echo "$ent" | grep -q "com.apple.security.app-sandbox" && { echo "FAIL: direct build must not be sandboxed"; exit 1; }
+echo "$ent" | grep -q "com.apple.security.device.camera" || { echo "FAIL: camera entitlement"; exit 1; }
+codesign -dv "$app" 2>&1 | grep -q "flags=.*runtime" || { echo "FAIL: hardened runtime off"; exit 1; }
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = com.wemiller.snapeye ] || { echo "FAIL: bundle id"; exit 1; }
+if [ "${SNAPEYE_EXPECT_NOTARIZED:-0}" = 1 ]; then xcrun stapler validate "$dmg"; spctl -a -t open --context context:primary-signature -v "$dmg"; fi
+echo "DMG ok"
