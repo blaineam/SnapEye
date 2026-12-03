@@ -3,6 +3,7 @@ name: Studio clean-up
 # ten-minute cost ratio is measured on optimised code), the engine hosting, and the quick-mode
 # microphone path. The Vosk intelligibility check lives in `studio-speech.yml`.
 on:
+  workflow_call:
   pull_request:
     paths:
       - "crates/studio-clean/**"
@@ -20,7 +21,7 @@ env:
 concurrency:
   # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
   # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: studio-clean-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

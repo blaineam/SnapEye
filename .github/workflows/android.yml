@@ -4,6 +4,7 @@
 name: Android
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'android/**'

@@ -5,6 +5,7 @@ name: Studio follow
 # sums, and used only by this test; SnapEye ships neither. Test audio comes from espeak-ng (GPL-3.0)
 # running as a separate program on the runner.
 on:
+  workflow_call:
   # Run in waves (design/CI-WAVES.md): dispatched by scripts/ci/wave.sh.
   workflow_dispatch:
 
@@ -16,7 +17,7 @@ env:
   MODEL_SHA: 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: studio-follow-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

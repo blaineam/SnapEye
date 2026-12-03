@@ -2,6 +2,7 @@ name: Studio ProPresenter import
 # The ProPresenter library importer (pure Rust, no devices): field mapping on synthetic fixtures,
 # the malformed-input corpus and mutation fuzzing, on all three desktop systems, plus clippy.
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +12,7 @@ env:
   RUSTFLAGS: -D warnings
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: studio-propresenter-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

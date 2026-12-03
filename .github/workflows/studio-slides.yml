@@ -2,6 +2,7 @@ name: Studio slides
 # Presentation mode: the slide engine, importers (fixture decks generated with python-pptx, a real
 # LibreOffice flatten), scripture, outputs and the simulated Cast receiver.
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

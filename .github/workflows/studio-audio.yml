@@ -2,6 +2,7 @@ name: Studio audio
 # The Studio audio engine on a real Windows audio stack (WASAPI), using a virtual speaker and
 # microphone since hosted runners have no sound hardware.
 on:
+  workflow_call:
   pull_request:
     paths:
       - "crates/studio-audio-rt/**"
@@ -18,7 +19,7 @@ env:
 concurrency:
   # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
   # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: studio-audio-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

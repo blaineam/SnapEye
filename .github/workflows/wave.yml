@@ -1,0 +1,44 @@
+name: Wave
+# One run that calls every build and test workflow, so a CI wave is a single run (one result, one email on
+# failure) instead of a dozen. Start it with scripts/ci/wave.sh start; see design/CI-WAVES.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  windows-displays:
+    uses: ./.github/workflows/windows-displays.yml
+  windows-game-capture:
+    uses: ./.github/workflows/windows-game-capture.yml
+  linux:
+    uses: ./.github/workflows/linux.yml
+  linux-packages:
+    uses: ./.github/workflows/linux-packages.yml
+  studio-audio:
+    uses: ./.github/workflows/studio-audio.yml
+  studio-speech:
+    uses: ./.github/workflows/studio-speech.yml
+  studio-clean:
+    uses: ./.github/workflows/studio-clean.yml
+  studio-video:
+    uses: ./.github/workflows/studio-video.yml
+  studio-camera:
+    uses: ./.github/workflows/studio-camera.yml
+  studio-propresenter:
+    uses: ./.github/workflows/studio-propresenter.yml
+  vcam:
+    uses: ./.github/workflows/vcam.yml
+  studio-slides:
+    uses: ./.github/workflows/studio-slides.yml
+  studio-follow:
+    uses: ./.github/workflows/studio-follow.yml
+  android:
+    uses: ./.github/workflows/android.yml
+  apple:
+    uses: ./.github/workflows/apple.yml
+  macos:
+    uses: ./.github/workflows/macos.yml

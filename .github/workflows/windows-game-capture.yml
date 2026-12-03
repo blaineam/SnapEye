@@ -3,6 +3,7 @@ name: Windows game capture
 # sound, each on a real Windows desktop. Hosted runners have no GPU and no sound hardware: the game is
 # drawn in software and a virtual speaker and microphone are installed (see docs in design/TESTING.md).
 on:
+  workflow_call:
   pull_request:
   workflow_dispatch:
 
@@ -15,7 +16,7 @@ env:
 concurrency:
   # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
   # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: windows-game-capture-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

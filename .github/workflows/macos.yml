@@ -4,6 +4,7 @@
 name: macOS
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'apple/macOS/**'

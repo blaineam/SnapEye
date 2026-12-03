@@ -2,6 +2,7 @@ name: Studio video
 # The video engine's own workflow, so its runs are not cancelled by the many pushes to main that
 # cancel the shared CI workflow, and it only runs when it could have changed.
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

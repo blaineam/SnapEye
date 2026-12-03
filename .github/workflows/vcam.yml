@@ -4,6 +4,7 @@ name: Virtual camera and microphone
 # virtual microphone round trip, and install/uninstall leaving nothing behind. Its own workflow so
 # its runs are not cancelled by other workflows. Started by hand as part of a CI wave (design/CI-WAVES.md).
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_call:
   pull_request:
   workflow_dispatch: # also started by the Dependabot auto-merge workflow after a merge
 
@@ -12,7 +13,7 @@ env:
 concurrency:
   # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
   # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

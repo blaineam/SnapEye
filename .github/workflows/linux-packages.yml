@@ -3,6 +3,7 @@ name: Linux packages
 # installs each package in a clean container of the matching distribution and runs the command-line
 # tool and the tray app there. Also builds the Arch package, the Nix flake and the Flatpak.
 on:
+  workflow_call:
   pull_request:
     paths:
       - "packaging/linux/**"
@@ -19,7 +20,7 @@ env:
 concurrency:
   # One run at a time per workflow and branch, with at most one waiting: a newer push replaces older
   # waiting runs instead of queueing behind them (the newest run covers all earlier commits).
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: linux-packages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI "waves": build and test workflows no longer run on every push. Start one after a batch of work:
-#   scripts/ci/wave.sh start [ref]     dispatch every build/test workflow on a ref (default: main)
+#   scripts/ci/wave.sh start [ref]     dispatch wave.yml (one run that calls every build/test workflow)
 #   scripts/ci/wave.sh report          one table of the newest dispatched run per workflow
 # Waves use the GitHub API sparingly: one dispatch per workflow, one list call per workflow for the report.
 set -euo pipefail
@@ -15,21 +15,17 @@ case "${1:-}" in
     sha=$(git rev-parse "origin/$REF" 2>/dev/null || git rev-parse "$REF")
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     printf '{"sha":"%s","ref":"%s","started":"%s"}\n' "$sha" "$REF" "$now" > "$STATE"
-    for w in "${WORKFLOWS[@]}"; do
-      if [ -f ".github/workflows/$w" ]; then
-        gh workflow run "$w" --ref "$REF" >/dev/null && echo "dispatched $w" || echo "FAILED to dispatch $w"
-        sleep 2
-      fi
-    done
+    gh workflow run wave.yml --ref "$REF" >/dev/null && echo "dispatched wave.yml (all workflows in one run)" || { echo "FAILED to dispatch wave.yml"; exit 1; }
     echo "wave started on ${sha:0:9} at $now; read it with: scripts/ci/wave.sh report" ;;
   report)
-    started=$(python3 -c "import json,sys;print(json.load(open('$STATE'))['started'])")
+    started=$(python3 -c "import json;print(json.load(open('$STATE'))['started'])")
     sha=$(python3 -c "import json;print(json.load(open('$STATE'))['sha'])")
     echo "wave on ${sha:0:9}, started $started"
-    for w in "${WORKFLOWS[@]}"; do
-      [ -f ".github/workflows/$w" ] || continue
-      gh run list --workflow "$w" --event workflow_dispatch --limit 3 --json databaseId,status,conclusion,createdAt,headSha \
-        --jq "[.[]|select(.createdAt >= \"$started\")][0] | \"$w: \" + (if . == null then \"not started\" else (.status + \" \" + (.conclusion // \"-\") + \" run \" + (.databaseId|tostring)) end)"
-    done ;;
+    id=$(gh run list --workflow wave.yml --event workflow_dispatch --limit 3 --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$started\")][0].databaseId")
+    [ -n "$id" ] && [ "$id" != null ] || { echo "wave run not started yet"; exit 0; }
+    gh run view "$id" --json status,conclusion,jobs --jq '"run '"$id"': " + .status + " " + (.conclusion // "-"),
+      (.jobs | group_by(.conclusion // .status) | map("  " + (.[0].conclusion // .[0].status) + ": " + (length|tostring)) | .[]),
+      "--- failed jobs",
+      (.jobs[] | select(.conclusion=="failure") | "  " + .name)' ;;
   *) sed -n '2,7p' "$0"; exit 2 ;;
 esac
