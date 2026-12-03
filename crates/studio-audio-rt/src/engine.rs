@@ -437,7 +437,17 @@ impl Engine {
         let Some(a) = self.audio.take() else {
             return Ok(BTreeMap::new());
         };
-        let end_us = a.base_us + a.frames * 1_000_000 / self.rate.max(1) as u64;
+        // The files end where the recording ends: now, which the video's stop also is. A quiet
+        // end (no blocks for a while) is padded with silence; the audio never ends later.
+        let wall = (self.audio_clock)()
+            .saturating_duration_since(a.origin)
+            .as_micros() as u64;
+        let by_samples = a.base_us + a.frames * 1_000_000 / self.rate.max(1) as u64;
+        let end_us = if a.started {
+            wall.max(by_samples.min(wall + STALL_TOLERANCE_US))
+        } else {
+            wall
+        };
         let mut out = BTreeMap::new();
         if let Some(p) = a.program {
             out.insert("program".to_string(), p.finish(end_us)?);
@@ -492,6 +502,7 @@ impl Engine {
     ) -> Output {
         let rate = self.rate.max(1) as u64;
         let now = (self.audio_clock)();
+        let mut skip_recording = false;
         let block_us = match &mut self.audio {
             None => 0,
             Some(a) => {
@@ -516,15 +527,23 @@ impl Engine {
                         // the device stalled: the samples resume at the wall clock
                         a.base_us = wall;
                         a.frames = 0;
+                    } else if by_samples > wall + STALL_TOLERANCE_US {
+                        // blocks are arriving faster than real time (a host catching up on a
+                        // backlog): this one is stale audio from before its time slot. Keep it
+                        // out of the files; otherwise the sound would run ahead of the picture
+                        // for good.
+                        skip_recording = true;
                     }
                 }
                 let t = a.base_us + a.frames * 1_000_000 / rate;
-                a.frames += frames as u64;
+                if !skip_recording {
+                    a.frames += frames as u64;
+                }
                 t
             }
         };
         self.clock_frames += frames as u64;
-        if let Some(a) = &mut self.audio {
+        if let Some(a) = self.audio.as_mut().filter(|_| !skip_recording) {
             for (id, x) in inputs {
                 if let Some(f) = a.isos.get_mut(*id) {
                     let mut b = vec![0.0f32; frames];
@@ -603,7 +622,12 @@ impl Engine {
             }
         }
         let mut program = buses.remove(&self.program_bus).unwrap_or_default();
-        if let Some(f) = self.audio.as_mut().and_then(|a| a.program.as_mut()) {
+        if let Some(f) = self
+            .audio
+            .as_mut()
+            .filter(|_| !skip_recording)
+            .and_then(|a| a.program.as_mut())
+        {
             // before the delay: this is the sound that goes with the live picture
             let mut lr = Vec::with_capacity(frames * 2);
             for (l, r) in program.l.iter().zip(&program.r) {

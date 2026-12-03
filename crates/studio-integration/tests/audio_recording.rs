@@ -214,6 +214,72 @@ fn an_explicit_clock_time_places_a_block_exactly() {
         .all(|v| *v == 0.0));
 }
 
+/// The host runs the mixer on its show clock, 1600 frames at a time, at most three blocks per
+/// tick, so after a backlog (the engine started before the recording) it processes blocks faster
+/// than real time for a while. The sound must not end up longer than the picture.
+#[test]
+fn a_host_catching_up_on_a_backlog_does_not_make_the_sound_longer_than_the_recording() {
+    let mut e = engine();
+    let clock = Clock::new();
+    clock.install(&mut e);
+    let (program, iso, p, isos) = sinks();
+    e.start_audio_recording(Some(p), isos, clock.base);
+    let tick_ms = 33u64;
+    let mut audio_done: u64 = 0; // frames the host has run
+    let mut wall_ms = 0u64;
+    // the host's audio is 300 ms behind its show clock when recording starts
+    audio_done = audio_done.saturating_sub(0);
+    let behind_frames = 14_400u64;
+    let mut target_frames = behind_frames;
+    for _ in 0..61 {
+        // one tick of the host loop
+        target_frames += tick_ms * 48;
+        let mut ran = 0;
+        while audio_done + 1600 <= target_frames && ran < 3 {
+            let x = tone((audio_done / 1600) as usize, 0);
+            let mut b = x.clone();
+            b.resize(1600, 0.0);
+            e.process(&[("mic1", &b)], 1600);
+            audio_done += 1600;
+            ran += 1;
+        }
+        wall_ms += tick_ms;
+        clock.advance(Duration::from_millis(tick_ms));
+    }
+    let frames = e.stop_audio_recording().unwrap();
+    let wall_frames = wall_ms * 48;
+    let diff = frames["mic1"] as i64 - wall_frames as i64;
+    assert!(
+        diff.abs() <= 48 * 45,
+        "the sound is {} ms off the recording length ({} vs {} frames)",
+        diff / 48,
+        frames["mic1"],
+        wall_frames
+    );
+    assert_eq!(frames["program"], frames["mic1"], "files agree");
+    assert_eq!(program.samples().len(), 2 * iso.samples().len());
+}
+
+#[test]
+fn the_files_end_when_the_recording_does_even_if_the_last_blocks_were_quiet() {
+    let mut e = engine();
+    let clock = Clock::new();
+    clock.install(&mut e);
+    let (_, iso, p, isos) = sinks();
+    e.start_audio_recording(Some(p), isos, clock.base);
+    for b in 0..100 {
+        e.process(&[("mic1", &tone(b, 0))], BLOCK); // one second of sound
+        clock.advance(Duration::from_millis(10));
+    }
+    clock.advance(Duration::from_millis(500)); // then nothing arrives for half a second
+    let frames = e.stop_audio_recording().unwrap();
+    assert_eq!(
+        frames["mic1"], 72_000,
+        "padded with silence to the stop instant"
+    );
+    assert!(iso.samples()[48_000..].iter().all(|v| *v == 0.0));
+}
+
 #[test]
 fn not_recording_costs_nothing_and_stopping_twice_is_harmless() {
     let mut e = engine();
