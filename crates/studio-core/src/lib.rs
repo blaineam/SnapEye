@@ -12,6 +12,7 @@ pub mod fcpxml;
 pub mod keys;
 pub mod layout;
 pub mod luma;
+pub mod media;
 pub mod project;
 pub mod rundown;
 pub mod scene;

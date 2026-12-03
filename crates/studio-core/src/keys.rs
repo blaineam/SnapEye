@@ -105,6 +105,9 @@ impl KeyMap {
             ("Backspace", "back"),
             ("Escape", "hide_titles"),
             ("Ctrl+R", "record"),
+            ("Ctrl+P", "media_toggle"),
+            ("Ctrl+Shift+P", "media_restart"),
+            ("Ctrl+.", "media_stop"),
         ]
         .into_iter()
         .map(|(c, p)| KeyBinding {

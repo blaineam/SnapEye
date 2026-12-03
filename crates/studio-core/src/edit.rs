@@ -65,6 +65,56 @@ pub struct TitleEvent {
     pub shown: bool,
 }
 
+/// What happened to a media clip (a video file with its sound) on the program.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum MediaOp {
+    /// Playing from `position_us` of the clip (from here on, the clip advances with the show).
+    Play {
+        position_us: Micros,
+    },
+    Pause {
+        position_us: Micros,
+    },
+    Stop,
+    /// Jumped to `position_us`, in whatever state it was.
+    Seek {
+        position_us: Micros,
+    },
+    Volume {
+        volume: f32,
+    },
+    /// Reached its end at `position_us` (the end of its range).
+    Ended {
+        position_us: Micros,
+    },
+}
+
+/// A media clip started, paused, jumped, changed volume or ended, on the program clock. A
+/// re-render replays the clip's picture and sound from these.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MediaEvent {
+    pub at: Micros,
+    pub clip: Id,
+    #[serde(flatten)]
+    pub op: MediaOp,
+}
+
+impl MediaEvent {
+    /// A line for exports ("CLIP bumper PLAY FROM 0 us").
+    pub fn describe(&self) -> String {
+        let what = match &self.op {
+            MediaOp::Play { position_us } => format!("PLAY FROM {position_us} us"),
+            MediaOp::Pause { position_us } => format!("PAUSE AT {position_us} us"),
+            MediaOp::Stop => "STOP".to_string(),
+            MediaOp::Seek { position_us } => format!("SEEK TO {position_us} us"),
+            MediaOp::Volume { volume } => format!("VOLUME {volume:.2}"),
+            MediaOp::Ended { position_us } => format!("ENDED AT {position_us} us"),
+        };
+        format!("CLIP {} {what}", self.clip)
+    }
+}
+
 /// A stretch of the recorded material, `from_us` up to (not including) `to_us`, on the
 /// recording clock (the one the ISO files use, before any ripple delete).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +137,9 @@ pub struct EditList {
     /// Titles shown and hidden (older version 2 files have none).
     #[serde(default)]
     pub title_events: Vec<TitleEvent>,
+    /// Media clips started, paused, seeked, changed and ended (older files have none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_events: Vec<MediaEvent>,
     /// Stretches of the recording taken out of the program by ripple deletes, on the recording
     /// clock, sorted, apart and not touching. Every time in the other lists is program time
     /// (after these were taken out). Empty for a list nothing was deleted from.
@@ -124,6 +177,7 @@ impl EditList {
             layout_events: Vec::new(),
             speaking_events: Vec::new(),
             title_events: Vec::new(),
+            media_events: Vec::new(),
             removed: Vec::new(),
         }
     }
@@ -255,6 +309,56 @@ impl EditList {
         }
         keep_s.sort_by_key(|e| e.at);
         self.speaking_events = keep_s;
+        // media clips: what each was doing where the range ends carries on from `from`, with the
+        // position it had there
+        let mut clips: Vec<Id> = Vec::new();
+        for e in &self.media_events {
+            if !clips.contains(&e.clip) {
+                clips.push(e.clip.clone());
+            }
+        }
+        let mut media: Vec<MediaEvent> = Vec::new();
+        for clip in &clips {
+            for e in self.media_events.iter().filter(|e| &e.clip == clip) {
+                if e.at <= from {
+                    media.push(e.clone());
+                } else if e.at > to {
+                    media.push(MediaEvent {
+                        at: e.at - d,
+                        ..e.clone()
+                    });
+                }
+            }
+            if to < end
+                && self
+                    .media_events
+                    .iter()
+                    .any(|e| &e.clip == clip && e.at > from && e.at <= to)
+            {
+                if let Some((state, pos, vol)) = self.media_at(clip, to) {
+                    let op = match state {
+                        "playing" => MediaOp::Play { position_us: pos },
+                        "paused" => MediaOp::Pause { position_us: pos },
+                        "ended" => MediaOp::Ended { position_us: pos },
+                        _ => MediaOp::Stop,
+                    };
+                    media.push(MediaEvent {
+                        at: from,
+                        clip: clip.clone(),
+                        op,
+                    });
+                    if let Some(volume) = vol {
+                        media.push(MediaEvent {
+                            at: from,
+                            clip: clip.clone(),
+                            op: MediaOp::Volume { volume },
+                        });
+                    }
+                }
+            }
+        }
+        media.sort_by_key(|e| e.at);
+        self.media_events = media;
         // the recording clock
         self.removed.push(SourceRange {
             from_us: sf,
@@ -269,6 +373,51 @@ impl EditList {
             }
         }
         self.removed = merged;
+    }
+
+    pub fn record_media(&mut self, ev: MediaEvent) {
+        self.media_events.push(ev);
+    }
+
+    /// Where `clip` is at `t`: `(state, position_us, volume)` with state `playing`, `paused`,
+    /// `idle` or `ended`, the position it would show (not wrapped for a looping clip). `None`
+    /// when nothing happened to the clip up to `t`.
+    pub fn media_at(&self, clip: &str, t: Micros) -> Option<(&'static str, Micros, Option<f32>)> {
+        let mut st: Option<(&'static str, Micros, Micros)> = None; // state, base position, base time
+        let mut vol = None;
+        for e in self
+            .media_events
+            .iter()
+            .filter(|e| e.clip == clip && e.at <= t)
+        {
+            match &e.op {
+                MediaOp::Play { position_us } => st = Some(("playing", *position_us, e.at)),
+                MediaOp::Pause { position_us } => st = Some(("paused", *position_us, e.at)),
+                MediaOp::Stop => st = Some(("idle", 0, e.at)),
+                MediaOp::Ended { position_us } => st = Some(("ended", *position_us, e.at)),
+                MediaOp::Seek { position_us } => {
+                    let state = st.map_or("paused", |s| s.0);
+                    st = Some((
+                        if state == "idle" || state == "ended" {
+                            "paused"
+                        } else {
+                            state
+                        },
+                        *position_us,
+                        e.at,
+                    ));
+                }
+                MediaOp::Volume { volume } => vol = Some(*volume),
+            }
+        }
+        st.map(|(state, pos, at)| {
+            let p = if state == "playing" {
+                pos + (t - at)
+            } else {
+                pos
+            };
+            (state, p, vol)
+        })
     }
 
     /// Note a title going up or coming down.

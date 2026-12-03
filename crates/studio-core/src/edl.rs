@@ -181,6 +181,13 @@ pub fn to_cmx3600(list: &EditList, end: Micros, opts: &EdlOptions) -> String {
             };
             out.push_str(&format!("* {what} AT {}\n", tc(te.at, true)));
         }
+        for me in list
+            .media_events
+            .iter()
+            .filter(|e| e.at >= s.start && e.at < s.end)
+        {
+            out.push_str(&format!("* {} AT {}\n", me.describe(), tc(me.at, true)));
+        }
         match &s.transition_in {
             Transition::Dip { color, .. } if n > 1 => out.push_str(&format!(
                 "* DIP THROUGH #{:02X}{:02X}{:02X}\n",

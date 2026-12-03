@@ -35,6 +35,9 @@ pub struct Project {
     pub titles: Vec<TitleTemplate>,
     #[serde(default)]
     pub rundown: Rundown,
+    /// The media pool: files clips can play (additive).
+    #[serde(default)]
+    pub media: Vec<crate::media::MediaItem>,
     /// Custom multi-view layouts (additive; the built-in presets need not be saved).
     #[serde(default)]
     pub layouts: Vec<Layout>,
@@ -76,6 +79,7 @@ impl Project {
             scenes: vec![],
             titles: builtin_templates(),
             rundown: Rundown::default(),
+            media: vec![],
             layouts: vec![],
             scene_layouts: BTreeMap::new(),
             default_transition: default_transition(),
@@ -157,6 +161,14 @@ impl Project {
                             ));
                         }
                     }
+                    crate::rundown::CueAction::Media { clip, .. }
+                        if !self.sources.iter().any(|s| {
+                            &s.id == clip
+                                && matches!(s.kind, crate::scene::SourceKind::Media { .. })
+                        }) =>
+                    {
+                        out.push(format!("cue '{}' controls unknown clip '{clip}'", c.id))
+                    }
                     crate::rundown::CueAction::Title { template, .. }
                         if !self.titles.iter().any(|t| &t.id == template) =>
                     {
@@ -197,6 +209,27 @@ impl Project {
                 }
             }
         }
+        for src in &self.sources {
+            if let crate::scene::SourceKind::Media {
+                start_at_us,
+                end_at_us,
+                volume,
+                ..
+            } = &src.kind
+            {
+                if end_at_us.is_some_and(|e| e <= *start_at_us) {
+                    out.push(format!("clip '{}' ends before it starts", src.id));
+                }
+                if !(0.0..=1.0).contains(volume) {
+                    out.push(format!("clip '{}' has a volume outside 0..1", src.id));
+                }
+            }
+        }
+        dup(
+            self.media.iter().map(|m| &m.id).collect(),
+            "media files",
+            &mut out,
+        );
         for t in &self.titles {
             if let Err(e) = t.validate() {
                 out.push(format!("title '{}': {e}", t.id));

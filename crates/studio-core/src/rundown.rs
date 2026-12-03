@@ -45,6 +45,11 @@ pub enum CueAction {
         source: Id,
         on: bool,
     },
+    /// Control a media clip (a source of kind `media`): play, pause, stop, restart, seek, volume.
+    Media {
+        clip: Id,
+        command: crate::media::MediaCommand,
+    },
     /// A note for the operator; does nothing on air.
     Note {
         text: String,

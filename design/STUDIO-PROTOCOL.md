@@ -132,6 +132,16 @@ layout_easing
 layout_save
 source_add
 source_remove
+media_import
+media_remove
+media_clip_add
+media_play
+media_pause
+media_stop
+media_restart
+media_seek
+media_set_volume
+media_toggle
 layout_delete
 layout_assign
 layout_clear
@@ -165,6 +175,47 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## Media clips
+
+A clip plays a video file with its sound. The engine owns the pool, the clip clock and the rules;
+the video engine decodes the picture (`Studio::clip_view`: file path, state, position, length,
+black) and the audio engine mixes the sound (`Studio::clip_audio`: one mixer input per clip, named
+with the clip's id, with position, playing and volume). Positions are microseconds into the file.
+
+- **Pool.** `media_import {id, path, name?, duration_us, size_bytes?, has_audio?, width?, height?,
+  thumbnail?}` (the host probes the file; length must be above zero, ids and paths are unique),
+  `media_remove {id}` (refused while a clip uses the file). State items `{"kind":"media_item", id,
+  name, path, duration_us, size_bytes, has_audio, width, height, thumbnail, in_use}`.
+- **Clips.** A source of kind `media`: `{"type":"media","path","loop","start_at_us","end_at_us",
+  "volume","audio","on_end":"hold|black|previous|next_cue","play_on_take"}` (older `looped` still
+  reads). `media_clip_add {id, media, name?, loop?, start_at_us?, end_at_us?, volume?, audio?,
+  on_end?, play_on_take?, scene?, scene_name?}` makes one from a pool file, with a full-canvas
+  scene over it (`scene: false` for none); `source_add` takes the same kind. A clip with no known
+  length (file not in the pool, no `end_at_us`) cannot play.
+- **Play on take.** Taking a scene that shows a clip (a visible layer or a layout slot) starts the
+  clip from its start. The scene leaving the program stops it (after the fade, for a fade).
+  `play_on_take: false` leaves it to a press or cue.
+- **Presses**, each taking `{"clip": id}` (left out: the clip on the program, else the only clip):
+  `media_play` (from where it is, from the start when idle or ended), `media_pause` (refused when
+  not playing), `media_stop` (back to the start, idle), `media_restart`, `media_toggle` (what the
+  keys use), `media_seek {position_us}` (inside the clip's range, keeps playing or pauses),
+  `media_set_volume {volume}` (0 to 1). The cue action is `{"type":"media","clip":id,
+  "command":{"type":"play|pause|stop|restart|seek|volume", ...}}`.
+- **State.** Items `{"kind":"media", id, name, state: idle|playing|paused|ended, position_us,
+  duration_us, volume, loop, on_end, audio, black}`.
+- **The end.** A clip that does not loop reaches the end of its range once: state `ended`, a clip
+  event `Ended` stamped when it got there (`Studio::take_clip_events`, also started, paused,
+  stopped, sought), then `on_end`: `hold` keeps the last frame, `black` sets `black`, `previous`
+  returns to the scene that was on air before the clip's scene was taken (only if the clip is
+  still on air), `next_cue` advances the rundown, so a cue list chains bumper, clip, bumper.
+  A looping clip never ends.
+- **Recording.** The clip's scene cuts are shots credited to the clip's source id. Its plays,
+  pauses, seeks, volume changes and ends are `media_events` in the edit list (program time; the
+  position says where in the file), kept by ripple delete, written to the EDL as `* CLIP <id> ...`
+  comments and to FCPXML as markers. `EditList::media_at(clip, t)` says where a clip was. The
+  clip's sound is the audio engine's to record as an ordinary input.
+- **Keys.** Ctrl+P `media_toggle`, Ctrl+Shift+P `media_restart`, Ctrl+. `media_stop`.
 
 ## Sharing an engine between parts
 

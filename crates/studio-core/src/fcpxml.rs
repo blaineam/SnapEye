@@ -129,6 +129,12 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
                     (e.at, what)
                 }),
         );
+        notes.extend(
+            list.media_events
+                .iter()
+                .filter(|e| e.at >= s.start && e.at < s.end)
+                .map(|e| (e.at, esc(&e.describe()))),
+        );
         notes.sort_by_key(|n| n.0);
         let markers: String = notes
             .iter()

@@ -1,0 +1,550 @@
+//! Media clips through the protocol: a video file with its sound played on a cue. Play on take,
+//! pause and seek, loops, what happens at the end, chained cues, a recording with a clip in it,
+//! and refusals.
+
+mod common;
+
+use serde_json::{json, Value};
+use studio_core::edit::{MediaOp, Origin};
+use studio_core::edl::{to_cmx3600, EdlOptions};
+use studio_core::keys::KeyMap;
+use studio_core::media::{ClipEventKind, ClipState, MediaCommand};
+use studio_core::rundown::{Cue, CueAction, Rundown};
+use studio_core::studio::Studio;
+use studio_core::time::secs;
+use studio_core::transition::Transition;
+use studio_core::ui::{dispatch, Surface};
+
+fn press(s: &mut Studio, now: u64, id: &str, arg: Value) -> Value {
+    dispatch(s, now, &json!({"op":"press","id":id,"arg":arg}))
+}
+
+fn ok(v: &Value) -> bool {
+    v["ok"] == true
+}
+
+/// A show on the wide shot with a 10 s file in the pool and a clip "bumper" over it.
+fn show(extra: Value) -> Studio {
+    let mut p = common::project();
+    p.default_transition = Transition::Cut;
+    let mut s = Studio::new(p);
+    s.switch(0, "wide", None, Origin::Manual).unwrap();
+    let r = press(
+        &mut s,
+        0,
+        "media_import",
+        json!({"id":"intro","path":"/media/intro.mp4","name":"Intro","duration_us":secs(10),
+               "size_bytes":123456,"has_audio":true,"width":1920,"height":1080,"thumbnail":"t.png"}),
+    );
+    assert!(ok(&r), "{r}");
+    let mut arg = json!({"id":"bumper","media":"intro","name":"Bumper"});
+    for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+        arg[k] = v;
+    }
+    let r = press(&mut s, 0, "media_clip_add", arg);
+    assert!(ok(&r), "{r}");
+    s
+}
+
+fn item(s: &Studio, kind: &str, id: &str) -> Value {
+    s.state()
+        .items
+        .iter()
+        .find(|i| i["kind"] == kind && i["id"] == id)
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+#[test]
+fn the_pool_lists_imports_and_refuses_what_is_wrong() {
+    let mut s = show(json!({}));
+    let m = item(&s, "media_item", "intro");
+    assert_eq!(m["duration_us"], secs(10));
+    assert_eq!(m["has_audio"], true);
+    assert_eq!(m["size_bytes"], 123456);
+    assert_eq!(m["thumbnail"], "t.png");
+    assert_eq!(m["in_use"], true);
+    // duplicates, empty files and zero lengths are refused
+    for arg in [
+        json!({"id":"intro","path":"/other.mp4","duration_us":1}),
+        json!({"id":"other","path":"/media/intro.mp4","duration_us":1}),
+        json!({"id":"zero","path":"/z.mp4","duration_us":0}),
+        json!({"id":"nopath","duration_us":5}),
+    ] {
+        assert!(!ok(&press(&mut s, 0, "media_import", arg.clone())), "{arg}");
+    }
+    assert_eq!(s.project().media.len(), 1);
+    // a file a clip plays cannot be removed; an unused one can
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "media_remove",
+        json!({"id":"intro"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "media_import",
+        json!({"id":"spare","path":"/media/spare.mp4","duration_us":secs(3)})
+    )));
+    assert!(ok(&press(&mut s, 0, "media_remove", json!({"id":"spare"}))));
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "media_remove",
+        json!({"id":"spare"})
+    )));
+    // a clip needs a pool file
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "media_clip_add",
+        json!({"id":"x","media":"ghost"})
+    )));
+}
+
+#[test]
+fn a_clip_plays_when_its_scene_is_taken_and_pauses_and_seeks() {
+    let mut s = show(json!({}));
+    assert_eq!(item(&s, "media", "bumper")["state"], "idle");
+    assert_eq!(s.clip_view("bumper", 0).unwrap().state, ClipState::Idle);
+    // take it: it starts at its beginning
+    assert!(ok(&press(&mut s, secs(1), "preview:bumper", json!(null))));
+    assert!(ok(&press(&mut s, secs(1), "take", json!(null))));
+    s.tick(secs(3)).unwrap();
+    let v = s.clip_view("bumper", secs(3)).unwrap();
+    assert_eq!((v.state, v.position_us), (ClipState::Playing, secs(2)));
+    assert_eq!(v.duration_us, secs(10));
+    // its sound is a mixer input with the clip's id
+    let a = s.clip_audio(secs(3));
+    assert_eq!(a.len(), 1);
+    assert_eq!(
+        (a[0].clip.as_str(), a[0].playing, a[0].volume),
+        ("bumper", true, 1.0)
+    );
+    // pause holds the position
+    assert!(ok(&press(
+        &mut s,
+        secs(3),
+        "media_pause",
+        json!({"clip":"bumper"})
+    )));
+    assert_eq!(s.clip_view("bumper", secs(7)).unwrap().position_us, secs(2));
+    assert_eq!(item(&s, "media", "bumper")["state"], "paused");
+    // seek while paused, then play from there
+    assert!(ok(&press(
+        &mut s,
+        secs(7),
+        "media_seek",
+        json!({"position_us":secs(8)})
+    )));
+    assert_eq!(s.clip_view("bumper", secs(7)).unwrap().position_us, secs(8));
+    assert!(ok(&press(&mut s, secs(7), "media_play", json!(null))));
+    assert_eq!(s.clip_view("bumper", secs(8)).unwrap().position_us, secs(9));
+    // volume
+    assert!(ok(&press(
+        &mut s,
+        secs(8),
+        "media_set_volume",
+        json!({"volume":0.4})
+    )));
+    assert!((s.clip_audio(secs(8))[0].volume - 0.4).abs() < 1e-6);
+    // stop goes back to the start, idle, and takes its sound off the mixer
+    assert!(ok(&press(&mut s, secs(8), "media_stop", json!(null))));
+    assert_eq!(s.clip_view("bumper", secs(8)).unwrap().position_us, 0);
+    assert!(s.clip_audio(secs(8)).is_empty());
+    // restart starts again from the beginning
+    assert!(ok(&press(&mut s, secs(9), "media_restart", json!(null))));
+    assert_eq!(
+        s.clip_view("bumper", secs(10)).unwrap().position_us,
+        secs(1)
+    );
+    let kinds: Vec<_> = s.take_clip_events().into_iter().map(|e| e.kind).collect();
+    assert!(kinds.contains(&ClipEventKind::Started));
+    assert!(kinds.contains(&ClipEventKind::Paused));
+    assert!(kinds.contains(&ClipEventKind::Sought));
+    assert!(kinds.contains(&ClipEventKind::Stopped));
+}
+
+#[test]
+fn a_clip_that_does_not_play_on_take_waits_for_its_cue() {
+    let mut s = show(json!({"play_on_take": false}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    s.tick(secs(2)).unwrap();
+    assert_eq!(
+        s.clip_view("bumper", secs(2)).unwrap().state,
+        ClipState::Idle
+    );
+    s.apply(
+        secs(2),
+        &CueAction::Media {
+            clip: "bumper".into(),
+            command: MediaCommand::Play,
+        },
+        Origin::Cue,
+    )
+    .unwrap();
+    assert_eq!(s.clip_view("bumper", secs(3)).unwrap().position_us, secs(1));
+}
+
+#[test]
+fn a_range_loops_and_never_ends() {
+    let mut s = show(json!({"loop": true, "start_at_us": secs(2), "end_at_us": secs(6)}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    // range is 2..6 s: after 1 s of play it is at 3 s, after 5 s at 3 s again (4 s lap)
+    assert_eq!(s.clip_view("bumper", secs(2)).unwrap().position_us, secs(3));
+    assert_eq!(s.clip_view("bumper", secs(5)).unwrap().position_us, secs(2));
+    for t in 2..40 {
+        s.tick(secs(t)).unwrap();
+    }
+    assert_eq!(
+        s.clip_view("bumper", secs(39)).unwrap().state,
+        ClipState::Playing
+    );
+    assert!(s
+        .take_clip_events()
+        .iter()
+        .all(|e| e.kind != ClipEventKind::Ended));
+}
+
+#[test]
+fn hold_and_black_end_the_clip_and_say_so() {
+    for (on_end, black) in [("hold", false), ("black", true)] {
+        let mut s = show(json!({"end_at_us": secs(4), "on_end": on_end}));
+        s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+        s.tick(secs(4)).unwrap();
+        assert_eq!(
+            s.clip_view("bumper", secs(4)).unwrap().state,
+            ClipState::Playing
+        );
+        s.tick(secs(6)).unwrap();
+        let v = s.clip_view("bumper", secs(6)).unwrap();
+        assert_eq!(
+            (v.state, v.position_us, v.black),
+            (ClipState::Ended, secs(4), black)
+        );
+        assert_eq!(
+            s.program().map(String::as_str),
+            Some("bumper"),
+            "{on_end} stays on air"
+        );
+        let ended: Vec<_> = s
+            .take_clip_events()
+            .into_iter()
+            .filter(|e| e.kind == ClipEventKind::Ended)
+            .collect();
+        assert_eq!(ended.len(), 1);
+        // the end is stamped when the clip reached it, not when the tick came
+        assert_eq!(ended[0].at, secs(5));
+        s.tick(secs(9)).unwrap();
+        assert!(s.take_clip_events().is_empty(), "it ends once");
+        // playing an ended clip starts it over
+        s.media_command(secs(9), "bumper", &MediaCommand::Play)
+            .unwrap();
+        assert_eq!(s.clip_view("bumper", secs(9)).unwrap().position_us, 0);
+    }
+}
+
+#[test]
+fn previous_returns_to_the_scene_before_and_only_while_the_clip_is_on_air() {
+    let mut s = show(json!({"end_at_us": secs(3), "on_end": "previous"}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    s.tick(secs(3)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("bumper"));
+    s.tick(secs(4)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("wide"));
+    // leaving the clip's scene stops it, as for any play-on-take clip; the end was reported
+    assert_eq!(
+        s.clip_view("bumper", secs(4)).unwrap().state,
+        ClipState::Idle
+    );
+    assert!(s
+        .take_clip_events()
+        .iter()
+        .any(|e| e.kind == ClipEventKind::Ended));
+
+    // the operator moved on before it ended: the end does not yank the show back
+    let mut s = show(json!({"end_at_us": secs(3), "on_end": "previous", "play_on_take": false}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    s.media_command(secs(1), "bumper", &MediaCommand::Play)
+        .unwrap();
+    s.switch(secs(2), "cam1", None, Origin::Manual).unwrap();
+    s.tick(secs(9)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("cam1"));
+}
+
+#[test]
+fn next_cue_chains_the_rundown_from_one_clip_to_the_next() {
+    let mut s = show(json!({"end_at_us": secs(3), "on_end": "next_cue"}));
+    let mut project = s.project().clone();
+    project.rundown = Rundown {
+        cues: vec![
+            Cue {
+                id: "bump".into(),
+                name: "Bumper".into(),
+                actions: vec![CueAction::Scene {
+                    scene: "bumper".into(),
+                    transition: None,
+                }],
+                timer_us: None,
+            },
+            Cue {
+                id: "after".into(),
+                name: "After".into(),
+                actions: vec![
+                    CueAction::Scene {
+                        scene: "cam1".into(),
+                        transition: None,
+                    },
+                    CueAction::Title {
+                        template: "lower-third".into(),
+                        values: [("name".to_string(), "Ann".to_string())].into(),
+                    },
+                ],
+                timer_us: None,
+            },
+        ],
+    };
+    assert!(project.problems().is_empty(), "{:?}", project.problems());
+    let mut s2 = Studio::new(project);
+    std::mem::swap(&mut s, &mut s2);
+    s.switch(0, "wide", None, Origin::Manual).unwrap();
+    s.go(secs(1)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("bumper"));
+    s.tick(secs(3)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("bumper"));
+    s.tick(secs(5)).unwrap();
+    assert_eq!(
+        s.program().map(String::as_str),
+        Some("cam1"),
+        "the clip's end fired the next cue"
+    );
+    assert!(!s.title_looks(secs(6)).is_empty());
+}
+
+#[test]
+fn a_fade_stops_the_old_clip_when_the_fade_is_over() {
+    let mut s = show(json!({}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    s.switch(
+        secs(3),
+        "cam1",
+        Some(Transition::Fade {
+            duration_us: secs(1),
+        }),
+        Origin::Manual,
+    )
+    .unwrap();
+    s.tick(secs(3) + 500_000).unwrap();
+    assert_eq!(
+        s.clip_view("bumper", secs(4)).unwrap().state,
+        ClipState::Playing,
+        "still fading"
+    );
+    s.tick(secs(4)).unwrap();
+    assert_eq!(
+        s.clip_view("bumper", secs(4)).unwrap().state,
+        ClipState::Idle
+    );
+    // taking it again starts it over
+    s.switch(secs(5), "bumper", None, Origin::Manual).unwrap();
+    assert_eq!(s.clip_view("bumper", secs(6)).unwrap().position_us, secs(1));
+}
+
+#[test]
+fn a_recording_keeps_the_clip_cuts_and_its_playback_and_the_exports_follow() {
+    let mut s = show(json!({"end_at_us": secs(5)}));
+    s.start_recording(secs(10)).unwrap();
+    s.switch(secs(12), "bumper", None, Origin::Cue).unwrap();
+    s.media_command(secs(13), "bumper", &MediaCommand::Pause)
+        .unwrap();
+    s.media_command(
+        secs(14),
+        "bumper",
+        &MediaCommand::Seek {
+            position_us: secs(1),
+        },
+    )
+    .unwrap();
+    s.media_command(secs(14), "bumper", &MediaCommand::Play)
+        .unwrap();
+    s.tick(secs(20)).unwrap(); // ended at 14 + (5 - 1) = 18 s
+    s.switch(secs(21), "wide", None, Origin::Manual).unwrap();
+    let (list, len) = s.stop_recording(secs(25)).unwrap();
+    let segs = list.segments(len);
+    let clip_shot = segs
+        .iter()
+        .find(|g| g.scene == "bumper")
+        .expect("the clip's scene is a shot");
+    assert_eq!(clip_shot.source.as_deref(), Some("bumper"));
+    assert_eq!((clip_shot.start, clip_shot.end), (secs(2), secs(11)));
+    let ops: Vec<&MediaOp> = list.media_events.iter().map(|e| &e.op).collect();
+    assert!(
+        matches!(ops[0], MediaOp::Play { position_us: 0 }),
+        "{ops:?}"
+    );
+    assert!(ops.iter().any(|o| matches!(o, MediaOp::Pause { .. })));
+    assert!(ops.iter().any(|o| matches!(o, MediaOp::Seek { .. })));
+    assert!(ops.iter().any(|o| matches!(o, MediaOp::Ended { .. })));
+    // where the clip was at any time in the recording
+    let at = |t| list.media_at("bumper", t).map(|(st, pos, _)| (st, pos));
+    assert_eq!(at(secs(2) + 500_000), Some(("playing", 500_000)));
+    assert_eq!(at(secs(3) + 500_000), Some(("paused", secs(1))));
+    assert_eq!(at(secs(5)), Some(("playing", secs(2))));
+    assert_eq!(at(secs(9)).map(|a| a.0), Some("ended"));
+    // exports carry them
+    let edl = to_cmx3600(&list, len, &EdlOptions::default());
+    assert!(edl.contains("CLIP bumper PLAY FROM 0 us"), "{edl}");
+    let xml = studio_core::fcpxml::to_fcpxml(
+        &list,
+        len,
+        &studio_core::fcpxml::FcpxmlOptions {
+            name: "T".into(),
+            width: 160,
+            height: 90,
+            media: Default::default(),
+        },
+    );
+    assert!(xml.contains("CLIP bumper PLAY FROM 0 us"));
+    // the list survives JSON
+    let back = studio_core::edit::EditList::from_json(&list.to_json()).unwrap();
+    assert_eq!(back, list);
+
+    // a ripple delete across the pause keeps the clip's state right afterwards
+    let mut ed = studio_core::editor::EditSession::new(list, len, &common::project());
+    ed.delete_range(secs(2), secs(5)).unwrap();
+    let l = ed.list();
+    assert!(l.media_events.iter().all(|e| e.at < ed.end()));
+    // at the old 5 s it was playing at 2 s of the file; that is where the shortened show is
+    let (state, pos, _) = l.media_at("bumper", secs(2)).unwrap();
+    assert_eq!((state, pos), ("playing", secs(2)));
+    assert_eq!(l.media_at("bumper", secs(3)).unwrap().1, secs(3));
+}
+
+#[test]
+fn what_cannot_be_done_is_refused_and_changes_nothing() {
+    let mut s = show(json!({}));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    for (id, arg) in [
+        ("media_play", json!({"clip":"ghost"})),
+        ("media_play", json!({"clip":"cam1"})), // a camera is not a clip
+        ("media_seek", json!({"position_us":secs(11)})),
+        ("media_seek", json!({})),
+        ("media_set_volume", json!({"volume":1.5})),
+        ("media_set_volume", json!({"volume":-0.1})),
+    ] {
+        let r = press(&mut s, secs(2), id, arg.clone());
+        assert!(!ok(&r), "{id} {arg}: {r}");
+    }
+    assert_eq!(s.clip_view("bumper", secs(2)).unwrap().position_us, secs(1));
+    // pause only a playing clip
+    s.media_command(secs(2), "bumper", &MediaCommand::Stop)
+        .unwrap();
+    assert!(!ok(&press(&mut s, secs(2), "media_pause", json!(null))));
+    // bad clip definitions
+    for kind in [
+        json!({"type":"media","path":"/a.mp4","start_at_us":5,"end_at_us":5}),
+        json!({"type":"media","path":"","end_at_us":5}),
+        json!({"type":"media","path":"/a.mp4","volume":2.0}),
+    ] {
+        assert!(
+            !ok(&press(
+                &mut s,
+                0,
+                "source_add",
+                json!({"id":"bad","kind":kind})
+            )),
+            "{kind}"
+        );
+    }
+    // a clip with no known length (not in the pool, no end) cannot play
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "source_add",
+        json!({"id":"loose","kind":{"type":"media","path":"/loose.mp4"}})
+    )));
+    let r = press(&mut s, secs(3), "media_play", json!({"clip":"loose"}));
+    assert!(!ok(&r), "{r}");
+    // with two clips a press must say which
+    let r = press(&mut s, secs(3), "media_seek", json!({"position_us":0}));
+    assert!(ok(&r), "the clip on the program is the default: {r}");
+    s.switch(secs(4), "wide", None, Origin::Manual).unwrap();
+    assert!(!ok(&press(&mut s, secs(4), "media_play", json!(null))));
+    // removing a clip takes its cue actions with it and refuses while it is on air
+    s.switch(secs(5), "bumper", None, Origin::Manual).unwrap();
+    assert!(!ok(&press(
+        &mut s,
+        secs(5),
+        "source_remove",
+        json!({"id":"bumper"})
+    )));
+    s.switch(secs(6), "wide", None, Origin::Manual).unwrap();
+    assert!(ok(&press(
+        &mut s,
+        secs(6),
+        "source_remove",
+        json!({"id":"bumper"})
+    )));
+    assert!(s.clip_view("bumper", secs(6)).is_none());
+    assert!(ok(&press(
+        &mut s,
+        secs(6),
+        "media_remove",
+        json!({"id":"intro"})
+    )));
+}
+
+#[test]
+fn keys_play_pause_restart_and_stop_the_clip_on_air() {
+    let mut s = show(json!({}));
+    let ids: Vec<String> = s.project().scenes.iter().map(|x| x.id.clone()).collect();
+    let keys = KeyMap::defaults(&ids);
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    assert!(keys.handle(&mut s, secs(3), "Ctrl+P").unwrap());
+    assert_eq!(
+        s.clip_view("bumper", secs(3)).unwrap().state,
+        ClipState::Paused
+    );
+    assert!(keys.handle(&mut s, secs(4), "Ctrl+P").unwrap());
+    assert_eq!(
+        s.clip_view("bumper", secs(4)).unwrap().state,
+        ClipState::Playing
+    );
+    assert!(keys.handle(&mut s, secs(5), "ctrl+shift+p").unwrap());
+    assert_eq!(s.clip_view("bumper", secs(6)).unwrap().position_us, secs(1));
+    assert!(keys.handle(&mut s, secs(6), "Ctrl+.").unwrap());
+    assert_eq!(
+        s.clip_view("bumper", secs(6)).unwrap().state,
+        ClipState::Idle
+    );
+}
+
+#[test]
+fn a_cue_json_with_a_media_action_round_trips_and_a_bad_clip_is_a_project_problem() {
+    let a: CueAction = serde_json::from_value(json!({
+        "type":"media","clip":"bumper","command":{"type":"seek","position_us":5}
+    }))
+    .unwrap();
+    assert_eq!(
+        a,
+        CueAction::Media {
+            clip: "bumper".into(),
+            command: MediaCommand::Seek { position_us: 5 }
+        }
+    );
+    let mut p = common::project();
+    p.rundown.cues.push(Cue {
+        id: "c".into(),
+        name: "c".into(),
+        actions: vec![a],
+        timer_us: None,
+    });
+    assert_eq!(p.problems().len(), 1, "{:?}", p.problems());
+    // an older project with `looped` still reads
+    let k: studio_core::scene::SourceKind =
+        serde_json::from_value(json!({"type":"media","path":"/a.mp4","looped":true})).unwrap();
+    assert!(
+        matches!(k, studio_core::scene::SourceKind::Media { looped: true, volume, .. } if volume == 1.0)
+    );
+}

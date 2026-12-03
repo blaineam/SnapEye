@@ -28,10 +28,26 @@ pub enum SourceKind {
     Image {
         path: String,
     },
+    /// A video file with its sound, played on a cue (see `crate::media`). The range is
+    /// `start_at_us` up to `end_at_us` (the end of the file when absent).
     Media {
         path: String,
-        #[serde(default)]
+        #[serde(default, rename = "loop", alias = "looped")]
         looped: bool,
+        #[serde(default)]
+        start_at_us: crate::time::Micros,
+        #[serde(default)]
+        end_at_us: Option<crate::time::Micros>,
+        #[serde(default = "one")]
+        volume: f32,
+        /// Play the file's sound.
+        #[serde(default = "yes")]
+        audio: bool,
+        #[serde(default)]
+        on_end: crate::media::OnEnd,
+        /// Start the clip each time a scene that shows it is taken to the program.
+        #[serde(default = "yes")]
+        play_on_take: bool,
     },
     Text {
         text: String,
