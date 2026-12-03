@@ -213,6 +213,10 @@ mod gui_mac {
 
     /// A red subview of the host's `NSView` (a layer with a background colour).
     pub unsafe fn create_child(parent: *mut c_void, w: f64, h: f64) -> isize {
+        // small numbers are the host tests' stand-in handles, not pointers
+        if (parent as usize) < 0x10000 {
+            return 0;
+        }
         let Some(mtm) = MainThreadMarker::new() else {
             return 0;
         };
