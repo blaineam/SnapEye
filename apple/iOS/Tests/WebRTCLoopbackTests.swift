@@ -11,10 +11,12 @@ final class WebRTCLoopbackTests: XCTestCase {
     final class Host: NSObject, RTCPeerConnectionDelegate, RTCVideoRenderer {
         var connected = XCTestExpectation(description: "ice connected")
         var frames = 0
+        var iceState = "new"
         var track: RTCVideoTrack?
         func setSize(_ size: CGSize) {}
         func renderFrame(_ frame: RTCVideoFrame?) { if frame != nil { frames += 1 } }
         func peerConnection(_ pc: RTCPeerConnection, didChange s: RTCIceConnectionState) {
+            iceState = "\(s.rawValue)"
             if s == .connected || s == .completed { connected.fulfill() }
         }
         func peerConnection(_ pc: RTCPeerConnection, didStartReceivingOn t: RTCRtpTransceiver) {
@@ -62,8 +64,10 @@ final class WebRTCLoopbackTests: XCTestCase {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             hostPC.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: back.sdp)) { e in e == nil ? c.resume() : c.resume(throwing: e!) } }
 
-        await fulfillment(of: [host.connected], timeout: 20)
-        for _ in 0..<100 where host.frames < 10 { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertGreaterThanOrEqual(host.frames, 10, "video frames reached the computer's side")
+        // Shared CI simulators can be very slow (the iPad run took ten minutes overall), so wait generously.
+        await fulfillment(of: [host.connected], timeout: 90)
+        let deadline = Date().addingTimeInterval(60)
+        while host.frames < 10 && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertGreaterThanOrEqual(host.frames, 10, "video frames reached the computer's side (ice state \(host.iceState), frames \(host.frames))")
     }
 }
