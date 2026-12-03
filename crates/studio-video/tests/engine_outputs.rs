@@ -205,3 +205,82 @@ fn program_preview_and_sanctuary_show_different_things() {
     eng.present(&mut set, &out);
     assert_eq!(sanct.frames.lock().unwrap()[1].pixel(80, 45), RED);
 }
+
+#[test]
+fn titles_that_were_on_air_come_back_in_the_re_render() {
+    use std::collections::BTreeMap;
+    use studio_video::record::{Manifest, TITLES_NAME};
+    let Some(mut eng) = engine() else { return };
+    let gpu = gpu_for_tests().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    eng.tick(0).unwrap();
+    eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    let mut live = Vec::new();
+    for n in 0..75u64 {
+        let now = Fps::F25.time_of(n);
+        if n == 25 {
+            let mut v = BTreeMap::new();
+            v.insert("name".to_string(), "Pastor José".to_string());
+            v.insert("role".to_string(), "Teaching".to_string());
+            eng.studio.show_title(now, "lower-third", v).unwrap();
+        }
+        if n == 55 {
+            eng.studio.hide_titles(now);
+        }
+        live.push(eng.tick(now).unwrap().live);
+    }
+    let m = eng.stop_recording(secs(3)).unwrap();
+    assert!(dir.path().join(TITLES_NAME).exists());
+    let track = Manifest::read(dir.path())
+        .unwrap()
+        .read_titles(dir.path())
+        .unwrap()
+        .expect("titles recorded");
+    assert!(
+        track.frames.len() > 20 && track.frames.len() < 40,
+        "only frames with a title: {}",
+        track.frames.len()
+    );
+    let edit =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    let go = |with_titles: bool| {
+        let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+        for s in &m.sources {
+            readers.insert(
+                s.source.clone(),
+                Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+            );
+        }
+        let mut program = Program::new(gpu.clone(), W, H);
+        let out = MemoryStore::default();
+        let mut f = MemoryFactory(out.clone());
+        let path = dir.path().join("final.mp4");
+        let mut sink = f.create(&path, W, H, m.fps).unwrap();
+        rerender::render_full(
+            &project(),
+            &edit,
+            &mut readers,
+            &mut program,
+            None,
+            with_titles.then_some(&track),
+            m.fps,
+            m.length_us,
+            sink.as_mut(),
+        )
+        .unwrap();
+        out.frames(&path)
+    };
+    let with = go(true);
+    for (i, (a, b)) in with.iter().zip(&live).enumerate() {
+        assert_eq!(a.rgba, b.rgba, "frame {i}");
+    }
+    let without = go(false);
+    assert_ne!(
+        without[40].rgba, live[40].rgba,
+        "without the track the title is missing"
+    );
+    assert_eq!(without[10].rgba, live[10].rgba);
+}

@@ -231,3 +231,18 @@ fn scripted_sources_release_frames_on_the_clock() {
     let mut col = ColorSource::new(2, 2, [1, 2, 3, 255]);
     assert_eq!(col.poll(7).unwrap().pixel(0, 0), [1, 2, 3, 255]);
 }
+
+#[test]
+fn accented_and_greek_letters_have_their_own_glyphs() {
+    use studio_video::titleraster::glyph;
+    let q = glyph('?');
+    for ch in ['é', 'ñ', 'ü', 'ç', 'Ω', 'あ'] {
+        assert_ne!(glyph(ch), q, "{ch} falls back to ?");
+    }
+    assert_ne!(glyph('é'), glyph('e'));
+    assert_eq!(
+        glyph('\u{1F600}'),
+        q,
+        "unknown characters show a question mark"
+    );
+}

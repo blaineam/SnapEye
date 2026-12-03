@@ -74,6 +74,24 @@ pub fn render_with_stinger(
     length_us: Micros,
     sink: &mut dyn FrameSink,
 ) -> Result<RenderSummary, RecordError> {
+    render_full(
+        project, edit, readers, program, stinger, None, fps, length_us, sink,
+    )
+}
+
+/// The full re-render: stinger animation and the titles that were on air.
+#[allow(clippy::too_many_arguments)]
+pub fn render_full(
+    project: &Project,
+    edit: &EditList,
+    readers: &mut HashMap<String, Box<dyn IsoReader>>,
+    program: &mut Program,
+    stinger: Option<&crate::stinger::Stinger>,
+    titles: Option<&crate::record::TitleTrack>,
+    fps: Fps,
+    length_us: Micros,
+    sink: &mut dyn FrameSink,
+) -> Result<RenderSummary, RecordError> {
     let total = fps.frame_at(length_us);
     for n in 0..total {
         let t = fps.time_of(n);
@@ -85,7 +103,10 @@ pub fn render_with_stinger(
                 }
             }
         }
-        let plan = Plan::from_edit_list(edit, t);
+        let mut plan = Plan::from_edit_list(edit, t);
+        if let Some(track) = titles {
+            plan.titles = track.at(t, fps.time_of(1).max(1));
+        }
         let st = plan
             .transition
             .as_ref()

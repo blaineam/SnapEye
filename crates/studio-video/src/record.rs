@@ -126,6 +126,9 @@ pub struct Manifest {
     /// The caption track burned into the program, on the recording's clock (`captions.json`).
     #[serde(default)]
     pub captions: Option<String>,
+    /// The titles that were on air, frame by frame (`titles.json`), so a re-render can show them.
+    #[serde(default)]
+    pub titles: Option<String>,
     /// Length of the recording on the show clock.
     pub length_us: Micros,
 }
@@ -133,8 +136,79 @@ pub struct Manifest {
 pub const MANIFEST_NAME: &str = "iso.json";
 pub const EDIT_LIST_NAME: &str = "edit-list.json";
 pub const CAPTIONS_NAME: &str = "captions.json";
+pub const TITLES_NAME: &str = "titles.json";
+
+/// One title on air at one frame: its rendered HTML and animation state.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TitleEntry {
+    pub html: String,
+    pub alpha: f32,
+    pub dx: f32,
+    pub dy: f32,
+}
+
+/// The titles on air at the frames that had any (times on the recording's clock).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TitleTrack {
+    pub frames: Vec<(Micros, Vec<TitleEntry>)>,
+}
+
+impl TitleTrack {
+    pub fn push(&mut self, t: Micros, titles: &[(String, studio_core::title::TitleLook)]) {
+        if titles.is_empty() {
+            return;
+        }
+        let entries = titles
+            .iter()
+            .map(|(html, l)| TitleEntry {
+                html: html.clone(),
+                alpha: l.alpha,
+                dx: l.dx,
+                dy: l.dy,
+            })
+            .collect();
+        self.frames.push((t, entries));
+    }
+
+    /// The titles on air at `t`: the recorded frame within `window` before it, if any.
+    pub fn at(&self, t: Micros, window: Micros) -> Vec<(String, studio_core::title::TitleLook)> {
+        let i = self.frames.partition_point(|(ft, _)| *ft <= t);
+        let Some((ft, entries)) = i.checked_sub(1).and_then(|i| self.frames.get(i)) else {
+            return vec![];
+        };
+        if t - ft >= window {
+            return vec![];
+        }
+        entries
+            .iter()
+            .map(|e| {
+                (
+                    e.html.clone(),
+                    studio_core::title::TitleLook {
+                        visible: true,
+                        alpha: e.alpha,
+                        dx: e.dx,
+                        dy: e.dy,
+                    },
+                )
+            })
+            .collect()
+    }
+}
 
 impl Manifest {
+    /// The titles recorded with the program, if any.
+    pub fn read_titles(&self, dir: &Path) -> Result<Option<TitleTrack>, RecordError> {
+        let Some(name) = &self.titles else {
+            return Ok(None);
+        };
+        let text = std::fs::read_to_string(dir.join(name))
+            .map_err(|e| RecordError::Manifest(format!("{name}: {e}")))?;
+        serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|e| RecordError::Manifest(e.to_string()))
+    }
+
     /// The caption track recorded with the program, on the recording's clock.
     pub fn read_captions(
         &self,
@@ -176,6 +250,7 @@ pub struct IsoRecorder {
     tracks: Vec<Track>,
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
+    titles: TitleTrack,
 }
 
 fn file_name(source: &str) -> String {
@@ -219,6 +294,7 @@ impl IsoRecorder {
             tracks: Vec::new(),
             program,
             frames_written: BTreeMap::new(),
+            titles: TitleTrack::default(),
         })
     }
 
@@ -267,6 +343,12 @@ impl IsoRecorder {
         Ok(())
     }
 
+    /// Note the titles on air in the frame at `now` (show clock).
+    pub fn title_frame(&mut self, now: Micros, titles: &[(String, studio_core::title::TitleLook)]) {
+        let rel = self.rel(now);
+        self.titles.push(rel, titles);
+    }
+
     pub fn frames_written(&self, source: &str) -> u64 {
         self.frames_written.get(source).copied().unwrap_or(0)
     }
@@ -304,6 +386,7 @@ impl IsoRecorder {
             sources,
             edit_list: EDIT_LIST_NAME.into(),
             captions: captions.map(|_| CAPTIONS_NAME.into()),
+            titles: (!self.titles.frames.is_empty()).then(|| TITLES_NAME.into()),
             length_us,
         };
         let w = |name: &str, text: String| {
@@ -311,6 +394,12 @@ impl IsoRecorder {
                 .map_err(|e| RecordError::Io(name.into(), e.to_string()))
         };
         w(EDIT_LIST_NAME, edit.to_json())?;
+        if !self.titles.frames.is_empty() {
+            w(
+                TITLES_NAME,
+                serde_json::to_string(&self.titles).expect("titles serialise"),
+            )?;
+        }
         if let Some(c) = captions {
             let rebased = c.rebased(self.started_at);
             w(

@@ -58,6 +58,21 @@ fn unescape(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
+/// The 8x8 bitmap for a character: Basic Latin, Latin-1 and extensions (accents), Greek,
+/// Hiragana, box and block drawing, misc symbols; `?` for anything else.
+pub fn glyph(ch: char) -> [u8; 8] {
+    font8x8::BASIC_FONTS
+        .get(ch)
+        .or_else(|| font8x8::LATIN_FONTS.get(ch))
+        .or_else(|| font8x8::GREEK_FONTS.get(ch))
+        .or_else(|| font8x8::HIRAGANA_FONTS.get(ch))
+        .or_else(|| font8x8::BOX_FONTS.get(ch))
+        .or_else(|| font8x8::BLOCK_FONTS.get(ch))
+        .or_else(|| font8x8::MISC_FONTS.get(ch))
+        .or_else(|| font8x8::BASIC_FONTS.get('?'))
+        .expect("? exists")
+}
+
 pub(crate) fn blit_text(
     f: &mut Frame,
     text: &str,
@@ -68,9 +83,7 @@ pub(crate) fn blit_text(
 ) -> u32 {
     let mut cx = x;
     for ch in text.chars() {
-        let g = font8x8::BASIC_FONTS
-            .get(ch)
-            .unwrap_or_else(|| font8x8::BASIC_FONTS.get('?').expect("? exists"));
+        let g = glyph(ch);
         for (row, bits) in g.iter().enumerate() {
             for col in 0..8u32 {
                 if (bits >> col) & 1 == 1 {

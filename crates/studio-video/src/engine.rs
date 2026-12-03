@@ -270,6 +270,9 @@ impl Engine {
             }
         }
         let plan = Plan::from_studio(&mut self.studio, now);
+        if let Some(iso) = &mut self.iso {
+            iso.title_frame(now, &plan.titles);
+        }
         let fx = self.effective_fx();
         let stinger_frame = plan
             .transition
