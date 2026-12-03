@@ -35,5 +35,4 @@ then an iPad Studio. See [STUDIO.md](STUDIO.md).
 The native apps are the product; the browser is a second client (see `ARCHITECTURE.md`, Native first).
 Order: the Windows release, then the iOS and Android apps (SwiftUI and Compose over the shared Rust
 core), macOS, Linux, with the web client following each feature where a browser can do it. The
-Windows tray app currently draws its windows with a web view (Tauri); replacing that with native
-windows is the next architectural decision.
+Windows (and Linux) keep the Tauri shell; the phones are Swift/SwiftUI and Kotlin/Compose, not Flutter.

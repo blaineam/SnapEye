@@ -191,9 +191,11 @@ Consequences:
 - A feature is designed and built native first. The web client follows where the browser can do it.
 - The web client is a real app shell (installable, offline, full window), not a web page, but it
   stays a thin client of the same interface.
-- Native UI per platform: SwiftUI (Apple), Jetpack Compose (Android), and a native desktop UI for
-  Windows and Linux. The current Windows tray app uses Tauri, which draws its windows with a web view;
-  that is interim and to be replaced by native windows (decision pending: see ROADMAP).
+- UI per platform: Swift and SwiftUI on iPhone, iPad and Mac; Kotlin and Jetpack Compose on Android
+  (Android's own toolkit, which Blip already uses). Not Flutter or any cross-platform UI layer on the
+  phones: the point is the platform's own controls, camera and background APIs, and Flutter would add
+  a second runtime and a bridge to the Rust core for no gain. Windows (and Linux) stay on the Tauri
+  shell (owner decision, 2026-12-02): it is a desktop utility shell, not a phone app.
 - Feature priority follows this order: Windows native, then Apple and Android native, then Linux
   native, with the web client filling in beside each.
 
