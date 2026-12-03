@@ -64,3 +64,15 @@ tested instead.
 ## macOS
 
 Same idea when that backend lands: a headless session and `selftest` as the oracle.
+
+## Studio video (`studio-video`)
+
+The compositor is tested on whatever adapter the runner has: lavapipe (software Vulkan, installed
+with `mesa-vulkan-drivers`) on Linux, WARP on Windows, Metal on macOS (`STUDIO_REQUIRE_GPU=1` in the
+`studio-video` CI job makes a runner without an adapter fail instead of skip). Tests draw flat
+colours and compute the expected pixels from `studio-core`'s own transition and key functions, so
+the GPU is checked against the model, not against a picture of itself. Re-render is proven equal to
+the live render frame for frame with lossless in-memory sinks; on Windows the same run goes through
+real H.264 MP4 files and is compared by PSNR. The delay buffer is checked for exact timing and for
+staying inside its byte budget. Not covered by CI: real cameras, capture cards and multi-monitor
+output windows.

@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio video engine (`studio-video`, not released): a GPU compositor on wgpu (Metal, Vulkan, Direct3D 12 from one shader) with layers, crops, rotation, opacity, luma and chroma key and cut, fade, dip, slide, wipe and stinger transitions; the program renderer shared by the live show and the re-render; sources (test pattern, colour, images, screens and windows, Windows cameras and capture cards); the 5 to 30 s program delay buffer with a memory bound; ISO and program recording with the edit list, and re-rendering a mix from it; output windows. Tested on software GPU adapters in CI.
 - Studio audio: a real-time engine (plugin chains per input and per bus, mixer, program delay up to 30 s, multitrack recorder with overdub alignment), a VST3 plugin host that runs each plugin in its own process so a crashing plugin is bypassed and the stream carries on, and spoken standby and resume through Vosk loaded at run time with a model you download. Not released.
 - Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
   window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a
