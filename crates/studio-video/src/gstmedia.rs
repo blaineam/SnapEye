@@ -307,6 +307,9 @@ impl SinkFactory for GstSinks {
             path: path.to_path_buf(),
             aac: self.aac,
             audio: None,
+            audio_skip: 0,
+            audio_hold: Vec::new(),
+            audio_written: 0,
         }))
     }
 }
@@ -326,7 +329,20 @@ struct GstSink {
     aac: Option<&'static str>,
     /// The raw PCM written so far: (file, writer, rate, channels).
     audio: Option<(PathBuf, std::io::BufWriter<std::fs::File>, u32, u8)>,
+    /// Bytes of the sound's start still to throw away (the encoder's delay, see `AAC_DELAY`).
+    audio_skip: usize,
+    /// The last stretch of sound, held back so the file can end 1024 frames early.
+    audio_hold: Vec<u8>,
+    /// Bytes of sound written to the file.
+    audio_written: u64,
 }
+
+/// An AAC encoder delays the sound by one 1024-frame block and pads the end by about as much, so a
+/// file's audio would start about 21 ms late and run about 43 ms long. The writer drops the first
+/// 1024 frames before encoding (the delay then puts the rest back where it belongs) and keeps the
+/// last 1536 frames out (the padding then brings the length back to within a packet of the true
+/// one; about 30 ms of the very end of the sound is the price).
+pub const AAC_DELAY: usize = 1024;
 
 impl GstSink {
     fn put(&mut self, bgra: &[u8]) -> Result<(), RecordError> {
@@ -380,6 +396,7 @@ impl FrameSink for GstSink {
             let f = std::fs::File::create(&p)
                 .map_err(|e| RecordError::Io(p.display().to_string(), e.to_string()))?;
             self.audio = Some((p, std::io::BufWriter::new(f), b.rate, b.channels));
+            self.audio_skip = AAC_DELAY * usize::from(b.channels) * 4;
         }
         let (p, w, rate, ch) = self.audio.as_mut().expect("just made");
         if (*rate, *ch) != (b.rate, b.channels) {
@@ -387,9 +404,20 @@ impl FrameSink for GstSink {
                 "the audio format changed mid-file".into(),
             ));
         }
+        let hold = (AAC_DELAY + AAC_DELAY / 2) * usize::from(*ch) * 4;
+        let mut bytes: Vec<u8> = Vec::with_capacity(b.samples.len() * 4);
         for s in &b.samples {
-            w.write_all(&s.to_le_bytes())
+            bytes.extend_from_slice(&s.to_le_bytes());
+        }
+        let cut = self.audio_skip.min(bytes.len());
+        self.audio_skip -= cut;
+        self.audio_hold.extend_from_slice(&bytes[cut..]);
+        if self.audio_hold.len() > hold {
+            let out = self.audio_hold.len() - hold;
+            w.write_all(&self.audio_hold[..out])
                 .map_err(|e| RecordError::Io(p.display().to_string(), e.to_string()))?;
+            self.audio_written += out as u64;
+            self.audio_hold.drain(..out);
         }
         Ok(())
     }
@@ -419,6 +447,11 @@ impl FrameSink for GstSink {
             w.flush()
                 .map_err(|e| RecordError::Io(raw.display().to_string(), e.to_string()))?;
             drop(w);
+            if self.audio_written == 0 {
+                // Less sound than the encoder's own delay: there is nothing worth muxing.
+                let _ = std::fs::remove_file(&raw);
+                return Ok(self.next);
+            }
             let video = self.path.with_extension("video.mp4");
             std::fs::rename(&self.path, &video)
                 .map_err(|e| RecordError::Io(self.path.display().to_string(), e.to_string()))?;

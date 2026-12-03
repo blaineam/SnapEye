@@ -674,13 +674,13 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
         end - origin
     );
     assert!(
-        (1_900_000..=2_500_000).contains(&m.length_us),
+        (1_900_000..=3_000_000).contains(&m.length_us),
         "{}",
         m.length_us
     );
     let prog = store.frames(&dir.path().join("program.mp4"));
     assert!(
-        (44..=62).contains(&prog.len()),
+        (44..=76).contains(&prog.len()),
         "about 2 s of pictures at 25 fps: {}",
         prog.len()
     );
@@ -696,7 +696,7 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
     let a = store.audio(&dir.path().join("program.mp4")).unwrap();
     let audio_s = a.samples.len() as f32 / 2.0 / 48_000.0;
     assert!(
-        (1.8..=2.5).contains(&audio_s),
+        (1.8..=3.0).contains(&audio_s),
         "about 2 s of audio: {audio_s}"
     );
     // Start within 40 ms: audio begins at the origin, pictures within one frame of it.

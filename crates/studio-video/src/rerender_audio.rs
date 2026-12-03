@@ -20,11 +20,6 @@ pub struct DecodedAudio {
 /// Reads the audio track of a recorded file; `None` when it has none or cannot be decoded here.
 pub type OpenAudio = Box<dyn Fn(&Path) -> Option<DecodedAudio> + Send + Sync>;
 
-/// An AAC encoder delays the sound by one frame of 1024 samples, and a decoder hands that delay
-/// back as leading samples. Taking it off after decoding keeps the sound where the picture is,
-/// so decoding and encoding again does not slide it a little further each time.
-pub const AAC_PRIMING_FRAMES: usize = 1024;
-
 /// The platform's own decoder: Media Foundation on Windows, GStreamer elsewhere.
 pub fn platform_audio() -> OpenAudio {
     Box::new(|path| {
@@ -51,9 +46,9 @@ pub fn platform_audio() -> OpenAudio {
                 return None;
             }
             let (rate, channels) = (48_000u32, 2u8);
-            let mut samples = crate::gstmedia::decode_audio(path, rate, channels)?;
-            let drop = (AAC_PRIMING_FRAMES * usize::from(channels)).min(samples.len());
-            samples.drain(..drop);
+            // Files this engine wrote already have the encoder's delay taken out (see
+            // `gstmedia::AAC_DELAY`), so the decoded sound starts where the picture does.
+            let samples = crate::gstmedia::decode_audio(path, rate, channels)?;
             Some(DecodedAudio {
                 rate,
                 channels,
