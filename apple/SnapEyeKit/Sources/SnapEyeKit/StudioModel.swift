@@ -21,6 +21,24 @@ public final class StudioModel: ObservableObject {
     public func set(_ id: String, _ value: Double) async { let client = client; await run { try client.set(option: id, value: value) } }
     public func set(_ id: String, _ value: String) async { let client = client; await run { try client.set(option: id, value: value) } }
 
+    /// Tell the engine the host does the listening (Apple's on-device speech), so no speech engine is installed.
+    /// Returns false (and shows nothing) when the engine does not know this mode.
+    @discardableResult
+    public func useExternalSpeech(_ on: Bool = true) async -> Bool {
+        let client = client
+        let result: StudioState? = await Task.detached { try? client.press("follow_external_speech", arg: ["on": on]) }.value
+        if let result { state = result; connected = true }
+        return result != nil
+    }
+
+    /// Words a recogniser heard, for the autopilot. Partial results (`final == false`) may be revised.
+    public func hear(_ words: [SpokenWord]) async {
+        guard !words.isEmpty else { return }
+        let client = client
+        let payload = UncheckedBox(["words": words.map { $0.json }] as [String: Any])
+        await run { try client.press("follow_words", arg: payload.value) }
+    }
+
     /// Keep the state fresh (meters, program and preview, the autopilot's position).
     public func startPolling(every interval: Duration = .milliseconds(400)) {
         poll?.cancel()

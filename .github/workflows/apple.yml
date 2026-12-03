@@ -71,13 +71,23 @@ jobs:
           c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
           print(c[-1]['udid'])")
           echo "udid=$id" >> "$GITHUB_OUTPUT"
-      - name: Build the app and the broadcast extension, run the UI tests on the simulator
+      - name: Unit tests on the simulator (the app hosts them)
         working-directory: apple/iOS
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           set -o pipefail
           xcodebuild test -project SnapEye.xcodeproj -scheme SnapEye \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
+            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60
+      - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodebuild test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
             CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60

@@ -17,7 +17,7 @@ final class AppStoreBasicsTests: XCTestCase {
 
     func testUsageStringsAreWrittenForPeople() throws {
         let info = try plist("apple/iOS/Resources/Info.plist")
-        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSLocalNetworkUsageDescription"] {
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSLocalNetworkUsageDescription", "NSSpeechRecognitionUsageDescription"] {
             let s = try XCTUnwrap(info[key] as? String, "\(key) is missing")
             XCTAssertGreaterThan(s.count, 30, "\(key) should explain why, in a sentence")
             XCTAssertTrue(s.hasPrefix("SnapEye"), key)

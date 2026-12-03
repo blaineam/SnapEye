@@ -32,6 +32,8 @@
 	<string>SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>SnapEye saves your screenshots and screen recordings to Photos.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>SnapEye turns what you say into words on this device, so the autopilot can follow your slides. Nothing is uploaded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

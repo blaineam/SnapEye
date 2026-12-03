@@ -230,13 +230,14 @@ public struct StudioView: View {
                 let state = f.raw["state"]?.string ?? "off"
                 let armed = state != "off"
                 Toggle("Follow the singers and speaker", isOn: Binding(get: { armed }, set: { v in Task { await model.press("follow_arm", arg: v) } }))
-                    .disabled(!(f.raw["hasModel"]?.bool ?? false))
+                    .disabled(!ready(f))
                     .accessibilityIdentifier("studio-follow-arm")
                 Text(["off": "Off", "armed": "Armed: following", "paused": "Paused: you took over"][state] ?? state)
                     .foregroundStyle(SE.muted).accessibilityIdentifier("studio-follow-state")
                 if let e = f.raw["refusal"]?.string, !e.isEmpty { Text(e).font(.footnote).foregroundStyle(SE.rec) }
                 if let e = f.raw["error"]?.string, !e.isEmpty { Text(e).font(.footnote).foregroundStyle(SE.rec) }
-                if !(f.raw["hasModel"]?.bool ?? false) { installCard(f) }
+                if !ready(f), f.raw["canInstall"]?.bool != false { installCard(f) }
+                else if !ready(f) { Text("Speech recognition is not available on this device.").font(.footnote).foregroundStyle(SE.muted) }
                 if f.raw["loaded"]?.bool ?? false {
                     let believed = Int(f.raw["believed"]?.double ?? 0), total = Int(f.raw["total"]?.double ?? 0)
                     Text("Slide \(believed + 1) of \(total)").font(.headline).accessibilityIdentifier("studio-follow-position")
@@ -273,6 +274,9 @@ public struct StudioView: View {
             } else { Text("Autopilot is not available.").foregroundStyle(SE.muted) }
         }
     }
+
+    /// Whether the autopilot has something to listen with: an installed engine, or the host's own recogniser.
+    private func ready(_ f: StudioItem) -> Bool { (f.raw["hasModel"]?.bool ?? false) || f.raw["speech"]?.string == "external" }
 
     private func installCard(_ f: StudioItem) -> some View {
         let i = f.raw["install"]

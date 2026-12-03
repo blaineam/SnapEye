@@ -29,7 +29,9 @@ platform; see `RELEASE-GATE.md`). This file is how it will be done when that day
 ```bash
 cd apple/iOS && xcodegen generate
 xcodebuild test -project SnapEye.xcodeproj -scheme SnapEye \
-  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
+  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO     # unit tests
+xcodebuild test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO     # UI tests, a separate run
 cd ../SnapEyeKit && swift test
 ```
 

@@ -64,3 +64,26 @@ final class StudioClientTests: XCTestCase {
         XCTAssertEqual(m.state.title, "My show"); XCTAssertEqual(m.message, "Cannot do that.")
     }
 }
+
+@MainActor
+final class SpokenWordsTests: XCTestCase {
+    func testWordsGoToTheEngineAsFollowWords() async throws {
+        let t = FakeStudio([sampleState])
+        let m = StudioModel(transport: t)
+        await m.hear([SpokenWord(text: "grace", startMs: 100, endMs: 400, confidence: 0.8, final: false)])
+        let r = try JSONSerialization.jsonObject(with: Data(t.requests[0].utf8)) as! [String: Any]
+        XCTAssertEqual(r["id"] as? String, "follow_words")
+        let w = ((r["arg"] as! [String: Any])["words"] as! [[String: Any]])[0]
+        XCTAssertEqual(w["text"] as? String, "grace"); XCTAssertEqual(w["start_ms"] as? Int, 100)
+        XCTAssertEqual(w["final"] as? Bool, false)
+    }
+    func testNothingIsSentForNoWordsAndExternalSpeechIsAnnounced() async throws {
+        let t = FakeStudio([sampleState])
+        let m = StudioModel(transport: t)
+        await m.hear([]); XCTAssertTrue(t.requests.isEmpty)
+        await m.useExternalSpeech()
+        let r = try JSONSerialization.jsonObject(with: Data(t.requests[0].utf8)) as! [String: Any]
+        XCTAssertEqual(r["id"] as? String, "follow_external_speech")
+        XCTAssertEqual((r["arg"] as? [String: Bool])?["on"], true)
+    }
+}

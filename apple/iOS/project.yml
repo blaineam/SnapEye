@@ -21,6 +21,26 @@ packages:
     url: https://github.com/stasel/WebRTC
     exactVersion: 158.0.0
 
+# Two schemes, run as two xcodebuild invocations: unit tests are hosted inside the app, and starting a UI test
+# in the same run raced with that already-running host ("Application ... does not have a process ID").
+schemes:
+  SnapEye:
+    build:
+      targets:
+        SnapEye: all
+    test:
+      targets:
+        - name: SnapEyeTests
+          parallelizable: false
+  SnapEyeUI:
+    build:
+      targets:
+        SnapEye: all
+    test:
+      targets:
+        - name: SnapEyeUITests
+          parallelizable: false
+
 targets:
   SnapEye:
     type: application
@@ -45,6 +65,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "SnapEye uses the camera to send your phone's picture to your computer, to scan pairing codes, and to show your face over a screen recording. Nothing is uploaded."
         NSMicrophoneUsageDescription: "SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded."
+        NSSpeechRecognitionUsageDescription: "SnapEye turns what you say into words on this device, so the autopilot can follow your slides. Nothing is uploaded."
         NSPhotoLibraryAddUsageDescription: "SnapEye saves your screenshots and screen recordings to Photos."
         NSLocalNetworkUsageDescription: "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and to press the remote's buttons."
         NSBonjourServices: []
@@ -69,8 +90,6 @@ targets:
         embed: false
       - target: SnapEyeBroadcast
         embed: true
-    scheme:
-      testTargets: [SnapEyeTests, SnapEyeUITests]
 
   SnapEyeBroadcast:
     type: app-extension
