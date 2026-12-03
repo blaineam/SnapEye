@@ -62,8 +62,8 @@ jobs:
         run: apple/macOS/scripts/check-mas.sh apple/macOS/build/Build/Products/Release/SnapEye.app
       - name: Direct build DMG dry run (ad hoc signed, no secrets) and verify what a user would see
         run: |
-          apple/macOS/scripts/make-dmg.sh "$RUNNER_TEMP/dmg"
-          apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/dmg/SnapEye.dmg"
+          apple/macOS/scripts/build-dmg.sh --skip-notarize --out "$RUNNER_TEMP/dmg"
+          apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/dmg/SnapEye-adhoc.dmg"
       - name: UI tests against the real app with a fake capture source
         working-directory: apple/macOS
         run: |

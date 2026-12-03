@@ -21,7 +21,7 @@ C header).
 - The host app needs the `com.apple.developer.system-extension.install` entitlement (a restricted
   entitlement: it has to be in the provisioning profile) and the extension must be sandboxed with the
   same app group as the app. The app group id must start with the Team ID on macOS
-  (`$(TeamIdentifierPrefix)com.wemiller.snapeye`); the extension's Mach service name must start with
+  (`$(TeamIdentifierPrefix)com.blainemiller.snapeye`); the extension's Mach service name must start with
   that group id. Both are already in `Info.plist` and the entitlements here.
 - Developer ID (notarised DMG): fine; this is the normal route for camera extensions.
 - Mac App Store: camera extensions are supported for sandboxed apps with the above entitlements, but

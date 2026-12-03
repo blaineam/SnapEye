@@ -2,7 +2,7 @@
 # activating it is described in README.md; the signed build is the app's job.
 name: SnapEyeCamera
 options:
-  bundleIdPrefix: com.wemiller
+  bundleIdPrefix: com.blainemiller
   deploymentTarget: { macOS: "14.0" }
 configs: { Debug: debug, Release: release }
 settings:
@@ -29,7 +29,7 @@ targets:
           cargo build --release --locked -p studio-vcam-ffi --target aarch64-apple-darwin
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.wemiller.snapeye.camera
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye.camera
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: SnapEyeCamera.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: SnapEyeCamera-Bridging-Header.h

@@ -26,8 +26,8 @@ jobs:
       - name: Dry run (ad hoc signed)
         if: ${{ inputs.dry_run }}
         run: |
-          apple/macOS/scripts/make-dmg.sh "$RUNNER_TEMP/out"
-          apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/out/SnapEye.dmg"
+          apple/macOS/scripts/build-dmg.sh --skip-notarize --out "$RUNNER_TEMP/out"
+          apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/out/SnapEye-adhoc.dmg"
       - name: Import the Developer ID certificate
         if: ${{ !inputs.dry_run }}
         env:
@@ -51,7 +51,7 @@ jobs:
           NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
           NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_APP_PASSWORD }}
         run: |
-          apple/macOS/scripts/make-dmg.sh "$RUNNER_TEMP/out"
+          apple/macOS/scripts/build-dmg.sh --skip-notarize --out "$RUNNER_TEMP/out"
           xcrun notarytool submit "$RUNNER_TEMP/out/SnapEye.dmg" --apple-id "$NOTARY_APPLE_ID" \
             --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
           xcrun stapler staple "$RUNNER_TEMP/out/SnapEye.dmg"

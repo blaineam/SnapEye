@@ -1,6 +1,6 @@
 name: SnapEye
 options:
-  bundleIdPrefix: com.wemiller
+  bundleIdPrefix: com.blainemiller
   deploymentTarget: { macOS: "14.0" }
   createIntermediateGroups: true
 packages:
@@ -41,7 +41,7 @@ targets:
         NSHumanReadableCopyright: "Copyright © Blaine Miller. AGPL-3.0-or-later."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.wemiller.snapeye
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: App/Resources/SnapEye.entitlements
@@ -62,7 +62,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.wemiller.snapeye.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye.uitests
         CODE_SIGN_IDENTITY: "-"
 schemes:
   SnapEye:

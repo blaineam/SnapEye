@@ -63,7 +63,7 @@ final class SnapEyeStreamSource: NSObject, CMIOExtensionStreamSource {
     private(set) var stream: CMIOExtensionStream!
     private let device: CMIOExtensionDevice
     private var timer: DispatchSourceTimer?
-    private let queue = DispatchQueue(label: "com.wemiller.snapeye.camera.frames")
+    private let queue = DispatchQueue(label: "com.blainemiller.snapeye.camera.frames")
     private var reader: OpaquePointer?
     private var clients = 0
     private var current = snapeyeModes[0]

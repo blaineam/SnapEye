@@ -10,7 +10,9 @@ codesign --verify --strict --deep "$app"
 ent=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - -)
 echo "$ent" | grep -q "com.apple.security.app-sandbox" && { echo "FAIL: direct build must not be sandboxed"; exit 1; }
 echo "$ent" | grep -q "com.apple.security.device.camera" || { echo "FAIL: camera entitlement"; exit 1; }
-codesign -dv "$app" 2>&1 | grep -q "flags=.*runtime" || { echo "FAIL: hardened runtime off"; exit 1; }
-[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = com.wemiller.snapeye ] || { echo "FAIL: bundle id"; exit 1; }
+info=$(codesign -dv "$app" 2>&1); echo "$info" | grep -q "flags=.*runtime" || { echo "FAIL: hardened runtime off"; exit 1; }
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = com.blainemiller.snapeye ] || { echo "FAIL: bundle id"; exit 1; }
 if [ "${SNAPEYE_EXPECT_NOTARIZED:-0}" = 1 ]; then xcrun stapler validate "$dmg"; spctl -a -t open --context context:primary-signature -v "$dmg"; fi
+[ -f "$mnt/.background/background.png" ] || echo "NOTE: no styled background (Finder layout needs a GUI session)"
+[ -f "$mnt/.DS_Store" ] || echo "NOTE: no .DS_Store layout in this DMG"
 echo "DMG ok"

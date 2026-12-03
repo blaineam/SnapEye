@@ -14,7 +14,7 @@ is green. The app lives in `apple/macOS` (Swift, SwiftUI, AppKit; project genera
 | Default save folder | the real Desktop | `~/Pictures/SnapEye` (the sandbox cannot reach the Desktop; the user can pick any folder in Settings, kept as a security-scoped bookmark) |
 | Updates | Homebrew cask, GitHub releases | the App Store |
 
-Both builds use the same bundle id family (`com.wemiller.snapeye`) and the same code. The licence stays
+Both builds use the same bundle id family (`com.blainemiller.snapeye`, the same id as iOS, so universal purchase works) and the same code. The licence stays
 AGPL-3.0-or-later; the owner holds the copyright and dual-distributes (see `CONTRIBUTING.md`).
 
 ## Entitlements, one line each
@@ -35,14 +35,34 @@ AGPL-3.0-or-later; the owner holds the copyright and dual-distributes (see `CONT
 ## Direct build: notarised DMG
 
 ```bash
-cd apple/macOS && xcodegen generate
-xcodebuild -project SnapEye.xcodeproj -scheme SnapEye -configuration ReleaseDirect \
-  -archivePath build/SnapEye.xcarchive archive
-# export with a Developer ID export-options plist, then:
-hdiutil create -volname SnapEye -srcfolder export/SnapEye.app -ov -format UDZO SnapEye.dmg
-xcrun notarytool submit SnapEye.dmg --keychain-profile <profile> --wait
-xcrun stapler staple SnapEye.dmg
+apple/macOS/scripts/build-dmg.sh                  # build, sign (Developer ID auto-detected), notarise if a profile exists
+apple/macOS/scripts/build-dmg.sh --skip-notarize  # build + sign only
+apple/macOS/scripts/build-dmg.sh --setup          # store the notarytool keychain profile "SnapEye"
 ```
+
+Same flags and layout as Glint and Blip. With no Developer ID it builds an ad hoc DMG named
+`SnapEye-adhoc.dmg` (not notarisable; Gatekeeper rejects it). The window background
+(`scripts/generate-dmg-background.swift`, from `docs/assets/icon-512.png`) and the icon layout are applied
+through Finder, which needs a GUI session and the Automation permission for the calling app; without it the
+script says so and the DMG still has the app, the Applications link and the background file, but no styled
+window. `scripts/verify-dmg.sh` checks what a user would see. `Casks/snapeye.rb` is a Homebrew cask template
+for the owner's tap (placeholder version: nothing is published).
+
+## Apple IDs to register (final)
+
+| What | Identifier |
+|---|---|
+| App ID, macOS and iOS (universal purchase) | `com.blainemiller.snapeye` |
+| Camera extension (system extension) | `com.blainemiller.snapeye.camera` |
+| App group (macOS needs the Team ID prefix) | `<TeamID>.com.blainemiller.snapeye` (extension Mach service name starts with it) |
+| UI test bundle (local only, no registration) | `com.blainemiller.snapeye.uitests` |
+
+Capabilities and entitlements: App Sandbox; Camera (`device.camera`); Microphone (`device.audio-input`);
+Network server and client; User Selected File read/write; Pictures folder read/write; App Groups;
+System Extension install (`com.apple.developer.system-extension.install`, restricted: needs a provisioning
+profile, so it is not in the entitlement files until the profile exists). Launch at login uses
+`SMAppService` and needs no entitlement. Screen Recording is a TCC permission asked at first use, not an
+entitlement or capability.
 
 Follow Blip's and Glint's scripts for the keychain profile names and the cask update; arm64 only
 (Intel dropped, see the owner's other apps). Do not tag or publish without the owner.

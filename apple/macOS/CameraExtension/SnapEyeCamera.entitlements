@@ -4,6 +4,6 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key><true/>
 	<key>com.apple.security.application-groups</key>
-	<array><string>$(TeamIdentifierPrefix)com.wemiller.snapeye</string></array>
+	<array><string>$(TeamIdentifierPrefix)com.blainemiller.snapeye</string></array>
 </dict>
 </plist>
