@@ -15,7 +15,7 @@ thiserror.workspace = true
 prost = { version = "0.13", default-features = false, features = ["derive", "std"] }
 roxmltree = "0.20"
 base64 = "0.22"
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [dev-dependencies]
