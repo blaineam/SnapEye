@@ -1,0 +1,95 @@
+// One shader for every draw the compositor makes: a layer of a scene, a whole scene moved or
+// faded by a transition, a stinger, or a flat colour (the dip). Work is done in encoded
+// (gamma) space on purpose: that is how the pictures are stored, how the luma key in
+// studio-core is defined, and what makes the output identical on every GPU.
+
+struct Draw {
+    canvas: vec2<f32>,
+    center: vec2<f32>,
+    size: vec2<f32>,
+    rot: vec2<f32>,      // cos, sin (clockwise on screen)
+    crop: vec4<f32>,     // left, top, right, bottom as fractions
+    color: vec4<f32>,    // solid colour (kind 1) or the chroma key colour
+    key: vec4<f32>,      // luma: threshold, softness, invert, _ ; chroma: similarity, smoothness, _, _
+    wipe: vec4<f32>,     // direction (0 none, 1 left, 2 right, 3 up, 4 down), edge, softness, _
+    opacity: f32,
+    mirror: f32,
+    kind: u32,           // 0 texture, 1 solid colour
+    keymode: u32,        // 0 none, 1 luma, 2 chroma
+};
+
+@group(0) @binding(0) var<uniform> d: Draw;
+@group(0) @binding(1) var tex: texture_2d<f32>;
+@group(0) @binding(2) var smp: sampler;
+
+struct VOut { @builtin(position) pos: vec4<f32>, };
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> VOut {
+    // One big triangle covering the canvas.
+    var p = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+    var o: VOut;
+    o.pos = vec4<f32>(p[i], 0.0, 1.0);
+    return o;
+}
+
+fn luma709(c: vec3<f32>) -> f32 {
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+fn cbcr(c: vec3<f32>) -> vec2<f32> {
+    let y = luma709(c);
+    return vec2<f32>((c.b - y) / 1.8556, (c.r - y) / 1.5748);
+}
+
+@fragment
+fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let dd = frag.xy - d.center;
+    let local = vec2<f32>(d.rot.x * dd.x + d.rot.y * dd.y, -d.rot.y * dd.x + d.rot.x * dd.y);
+    var uv = local / d.size + vec2<f32>(0.5, 0.5);
+    if (uv.x < 0.0 || uv.x >= 1.0 || uv.y < 0.0 || uv.y >= 1.0) {
+        discard;
+    }
+    var rgba = d.color;
+    if (d.kind == 0u) {
+        if (d.mirror > 0.5) { uv.x = 1.0 - uv.x; }
+        let cuv = vec2<f32>(
+            d.crop.x + uv.x * (1.0 - d.crop.x - d.crop.z),
+            d.crop.y + uv.y * (1.0 - d.crop.y - d.crop.w));
+        rgba = textureSampleLevel(tex, smp, cuv, 0.0);
+    }
+    var a = rgba.a * d.opacity;
+    if (d.keymode == 1u) {
+        var l = luma709(rgba.rgb);
+        if (d.key.z > 0.5) { l = 1.0 - l; }
+        var k = 0.0;
+        if (d.key.y <= 0.0) {
+            if (l > d.key.x) { k = 1.0; }
+        } else {
+            let t = clamp((l - d.key.x) / d.key.y, 0.0, 1.0);
+            k = t * t * (3.0 - 2.0 * t);
+        }
+        a = a * k;
+    } else if (d.keymode == 2u) {
+        let dist = length(cbcr(rgba.rgb) - cbcr(d.color.rgb));
+        // For a chroma key `color` is the key colour, not a solid fill (kind is 0 here).
+        let t = clamp((dist - d.key.x) / max(d.key.y, 0.0001), 0.0, 1.0);
+        a = a * t * t * (3.0 - 2.0 * t);
+    }
+    if (d.wipe.x > 0.5) {
+        let x = frag.x / d.canvas.x;
+        let y = frag.y / d.canvas.y;
+        var u = x;
+        if (d.wipe.x > 1.5 && d.wipe.x < 2.5) { u = 1.0 - x; }
+        else if (d.wipe.x > 2.5 && d.wipe.x < 3.5) { u = y; }
+        else if (d.wipe.x > 3.5) { u = 1.0 - y; }
+        var cov = 0.0;
+        if (d.wipe.z <= 0.0) {
+            if (u < d.wipe.y) { cov = 1.0; }
+        } else {
+            cov = clamp((d.wipe.y - u) / d.wipe.z, 0.0, 1.0);
+        }
+        a = a * cov;
+    }
+    return vec4<f32>(rgba.rgb, a);
+}

@@ -1,0 +1,625 @@
+//! The compositor: scenes (layers with transforms, crops, opacity and keys) and the transitions
+//! between them, drawn on the GPU with one shader.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use bytemuck::{Pod, Zeroable};
+use studio_core::scene::{Layer, Scene};
+use studio_core::transition::{Direction, TransitionFrame};
+use wgpu::util::DeviceExt;
+
+use crate::frame::Frame;
+use crate::gpu::Gpu;
+
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// A picture living on the GPU: a camera frame, a render target, a stinger frame.
+pub struct GpuImage {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Chroma key settings for a layer (green screen). Studio-core's `Layer` carries the luma key;
+/// the chroma key is supplied beside the scene so the project format stays unchanged.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChromaKey {
+    /// The colour to remove, as encoded RGB 0..=255.
+    pub color: [u8; 3],
+    /// Chroma distance (0..~0.6) that is fully removed.
+    pub similarity: f32,
+    /// Width of the soft edge above `similarity`.
+    pub smoothness: f32,
+}
+
+impl ChromaKey {
+    pub const GREEN: ChromaKey = ChromaKey {
+        color: [0, 255, 0],
+        similarity: 0.15,
+        smoothness: 0.08,
+    };
+}
+
+/// Extra per-layer effects beside a scene, keyed by layer index.
+#[derive(Clone, Debug, Default)]
+pub struct SceneFx {
+    pub chroma: HashMap<usize, ChromaKey>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Draw {
+    canvas: [f32; 2],
+    center: [f32; 2],
+    size: [f32; 2],
+    rot: [f32; 2],
+    crop: [f32; 4],
+    color: [f32; 4],
+    key: [f32; 4],
+    wipe: [f32; 4],
+    opacity: f32,
+    mirror: f32,
+    kind: u32,
+    keymode: u32,
+}
+
+/// Where and how a texture is placed on the canvas, in canvas pixels.
+#[derive(Clone, Copy)]
+struct Place {
+    center: [f32; 2],
+    size: [f32; 2],
+    rotation_deg: f32,
+    crop: [f32; 4],
+    mirror: bool,
+    opacity: f32,
+}
+
+enum Keying {
+    None,
+    Luma([f32; 3]),
+    Chroma([f32; 3], [f32; 2]),
+}
+
+pub struct Compositor {
+    gpu: Arc<Gpu>,
+    pub width: u32,
+    pub height: u32,
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    white: GpuImage,
+}
+
+fn dir_code(d: Direction) -> f32 {
+    match d {
+        Direction::Left => 1.0,
+        Direction::Right => 2.0,
+        Direction::Up => 3.0,
+        Direction::Down => 4.0,
+    }
+}
+
+impl Compositor {
+    pub fn new(gpu: Arc<Gpu>, width: u32, height: u32) -> Compositor {
+        let dev = &gpu.device;
+        let shader = dev.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("studio-compositor"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+        });
+        let layout = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let over = wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::SrcAlpha,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+        };
+        let pipeline = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("studio-compositor"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: FORMAT,
+                    blend: Some(over),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let sampler = dev.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            ..Default::default()
+        });
+        let white = make_texture(&gpu, 1, 1);
+        write_image(&gpu, &white, &Frame::solid(1, 1, [255; 4], 0));
+        Compositor {
+            gpu,
+            width,
+            height,
+            pipeline,
+            layout,
+            sampler,
+            white,
+        }
+    }
+
+    fn make_texture(&self, w: u32, h: u32) -> GpuImage {
+        make_texture(&self.gpu, w, h)
+    }
+
+    /// Replace the contents of an image of the same size (the per-frame path for live sources).
+    pub fn write(&self, img: &GpuImage, f: &Frame) {
+        write_image(&self.gpu, img, f);
+    }
+}
+
+fn make_texture(gpu: &Gpu, w: u32, h: u32) -> GpuImage {
+    {
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: w.max(1),
+                height: h.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        GpuImage {
+            texture,
+            view,
+            width: w.max(1),
+            height: h.max(1),
+        }
+    }
+}
+
+fn write_image(gpu: &Gpu, img: &GpuImage, f: &Frame) {
+    assert_eq!((img.width, img.height), (f.width, f.height));
+    gpu.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &img.texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &f.rgba,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(f.width * 4),
+            rows_per_image: Some(f.height),
+        },
+        wgpu::Extent3d {
+            width: f.width,
+            height: f.height,
+            depth_or_array_layers: 1,
+        },
+    );
+}
+
+impl Compositor {
+    /// A render target the size of the canvas.
+    pub fn target(&self) -> GpuImage {
+        self.make_texture(self.width, self.height)
+    }
+
+    /// Copy a picture to the GPU.
+    pub fn upload(&self, f: &Frame) -> GpuImage {
+        let img = self.make_texture(f.width, f.height);
+        self.write(&img, f);
+        img
+    }
+
+    /// Read a picture back to the CPU (stamped `pts`).
+    pub fn read(&self, img: &GpuImage, pts: u64) -> Frame {
+        let (w, h) = (img.width, img.height);
+        let row = (w * 4).div_ceil(256) * 256;
+        let buf = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(row) * u64::from(h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        enc.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &img.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buf,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(h),
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.gpu.queue.submit(Some(enc.finish()));
+        let slice = buf.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("map the readback buffer"));
+        self.gpu
+            .device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("the GPU finished");
+        let data = slice.get_mapped_range().expect("map the readback range");
+        let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+        for y in 0..h as usize {
+            let s = y * row as usize;
+            rgba.extend_from_slice(&data[s..s + w as usize * 4]);
+        }
+        drop(data);
+        buf.unmap();
+        Frame::new(w, h, rgba, pts)
+    }
+
+    fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        image: Option<&GpuImage>,
+        p: Place,
+        keying: Keying,
+        wipe: [f32; 4],
+        solid: [f32; 4],
+    ) {
+        let rad = p.rotation_deg.to_radians();
+        let (keymode, key, color) = match keying {
+            Keying::None => (0, [0.0; 4], solid),
+            Keying::Luma(k) => (1, [k[0], k[1], k[2], 0.0], solid),
+            Keying::Chroma(c, k) => (2, [k[0], k[1], 0.0, 0.0], [c[0], c[1], c[2], 1.0]),
+        };
+        let d = Draw {
+            canvas: [self.width as f32, self.height as f32],
+            center: p.center,
+            size: [p.size[0].max(0.001), p.size[1].max(0.001)],
+            rot: [rad.cos(), rad.sin()],
+            crop: p.crop,
+            color,
+            key,
+            wipe,
+            opacity: p.opacity,
+            mirror: if p.mirror { 1.0 } else { 0.0 },
+            kind: if image.is_some() { 0 } else { 1 },
+            keymode,
+        };
+        let dev = &self.gpu.device;
+        let ubuf = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::bytes_of(&d),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let img = image.unwrap_or(&self.white);
+        let bg = dev.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: ubuf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&img.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &bg, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    fn begin<'e>(enc: &'e mut wgpu::CommandEncoder, target: &'e GpuImage) -> wgpu::RenderPass<'e> {
+        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target.view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
+
+    fn layer_place(&self, l: &Layer) -> Place {
+        let (cw, ch) = (self.width as f32, self.height as f32);
+        let r = l.transform.rect;
+        let c = l.transform.crop;
+        Place {
+            center: [(r.x + r.w / 2.0) * cw, (r.y + r.h / 2.0) * ch],
+            size: [r.w * cw, r.h * ch],
+            rotation_deg: l.transform.rotation_deg,
+            crop: [c.left, c.top, c.right, c.bottom],
+            mirror: l.transform.mirror,
+            opacity: l.opacity,
+        }
+    }
+
+    fn scene_draws<'i>(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        scene: &Scene,
+        images: &dyn Fn(&str) -> Option<&'i GpuImage>,
+        fx: &SceneFx,
+        missing: &mut Vec<String>,
+    ) {
+        for (i, l) in scene.layers.iter().enumerate() {
+            if !l.visible {
+                continue;
+            }
+            let Some(img) = images(&l.source) else {
+                if !missing.contains(&l.source) {
+                    missing.push(l.source.clone());
+                }
+                continue;
+            };
+            let keying = if let Some(k) = l.luma_key {
+                Keying::Luma([k.threshold, k.softness, if k.invert { 1.0 } else { 0.0 }])
+            } else if let Some(k) = fx.chroma.get(&i) {
+                Keying::Chroma(
+                    [
+                        k.color[0] as f32 / 255.0,
+                        k.color[1] as f32 / 255.0,
+                        k.color[2] as f32 / 255.0,
+                    ],
+                    [k.similarity, k.smoothness],
+                )
+            } else {
+                Keying::None
+            };
+            self.draw(
+                pass,
+                Some(img),
+                self.layer_place(l),
+                keying,
+                [0.0; 4],
+                [0.0; 4],
+            );
+        }
+    }
+
+    /// Draw a scene on black into `target`. Returns the ids of sources that had no picture.
+    pub fn render_scene<'i>(
+        &self,
+        scene: &Scene,
+        images: &dyn Fn(&str) -> Option<&'i GpuImage>,
+        fx: &SceneFx,
+        target: &GpuImage,
+    ) -> Vec<String> {
+        let mut missing = Vec::new();
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut pass = Self::begin(&mut enc, target);
+            self.scene_draws(&mut pass, scene, images, fx, &mut missing);
+        }
+        self.gpu.queue.submit(Some(enc.finish()));
+        missing
+    }
+
+    fn full_place(&self, dx: f32, dy: f32, alpha: f32) -> Place {
+        let (cw, ch) = (self.width as f32, self.height as f32);
+        Place {
+            center: [cw / 2.0 + dx * cw, ch / 2.0 + dy * ch],
+            size: [cw, ch],
+            rotation_deg: 0.0,
+            crop: [0.0; 4],
+            mirror: false,
+            opacity: alpha,
+        }
+    }
+
+    /// Put two finished scenes through a transition frame into `target`.
+    ///
+    /// `outgoing` and `incoming` are already-rendered scene pictures the size of the canvas;
+    /// `stinger` is the current frame of the stinger video (straight alpha) when the transition
+    /// has one. A finished transition (or a cut) shows just the incoming picture.
+    pub fn render_transition(
+        &self,
+        outgoing: &GpuImage,
+        incoming: &GpuImage,
+        tf: &TransitionFrame,
+        stinger: Option<&GpuImage>,
+        dip_color: Option<[u8; 3]>,
+        target: &GpuImage,
+    ) {
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut pass = Self::begin(&mut enc, target);
+            if tf.outgoing.alpha > 0.0 {
+                self.draw(
+                    &mut pass,
+                    Some(outgoing),
+                    self.full_place(tf.outgoing.dx, tf.outgoing.dy, tf.outgoing.alpha),
+                    Keying::None,
+                    [0.0; 4],
+                    [0.0; 4],
+                );
+            }
+            if tf.incoming.alpha > 0.0 {
+                let wipe = tf.wipe.map_or([0.0; 4], |w| {
+                    [dir_code(w.direction), w.edge, w.softness, 0.0]
+                });
+                self.draw(
+                    &mut pass,
+                    Some(incoming),
+                    self.full_place(tf.incoming.dx, tf.incoming.dy, tf.incoming.alpha),
+                    Keying::None,
+                    wipe,
+                    [0.0; 4],
+                );
+            }
+            if let (Some(dip), Some(c)) = (tf.dip, dip_color) {
+                self.draw(
+                    &mut pass,
+                    None,
+                    self.full_place(0.0, 0.0, dip.alpha),
+                    Keying::None,
+                    [0.0; 4],
+                    [
+                        c[0] as f32 / 255.0,
+                        c[1] as f32 / 255.0,
+                        c[2] as f32 / 255.0,
+                        1.0,
+                    ],
+                );
+            }
+            if let (Some(_), Some(s)) = (tf.stinger, stinger) {
+                self.draw(
+                    &mut pass,
+                    Some(s),
+                    self.full_place(0.0, 0.0, 1.0),
+                    Keying::None,
+                    [0.0; 4],
+                    [0.0; 4],
+                );
+            }
+        }
+        self.gpu.queue.submit(Some(enc.finish()));
+    }
+
+    /// Draw `image` over `target` in canvas fractions (titles, lower thirds, overlays).
+    pub fn overlay(
+        &self,
+        target: &GpuImage,
+        image: &GpuImage,
+        rect: studio_core::scene::Rect,
+        alpha: f32,
+        dx: f32,
+        dy: f32,
+    ) {
+        let (cw, ch) = (self.width as f32, self.height as f32);
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target.view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.draw(
+                &mut pass,
+                Some(image),
+                Place {
+                    center: [
+                        (rect.x + rect.w / 2.0 + dx) * cw,
+                        (rect.y + rect.h / 2.0 + dy) * ch,
+                    ],
+                    size: [rect.w * cw, rect.h * ch],
+                    rotation_deg: 0.0,
+                    crop: [0.0; 4],
+                    mirror: false,
+                    opacity: alpha,
+                },
+                Keying::None,
+                [0.0; 4],
+                [0.0; 4],
+            );
+        }
+        self.gpu.queue.submit(Some(enc.finish()));
+    }
+}

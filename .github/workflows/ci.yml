@@ -61,6 +61,30 @@ jobs:
       - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio --target aarch64-apple-ios
       - run: cargo check --locked -p studio-core -p studio-auto -p studio-audio --target aarch64-linux-android
 
+  studio-video:
+    # The GPU compositor on a software adapter (lavapipe on Linux, WARP on Windows) and on Metal,
+    # so the golden/model comparisons run for real on every platform. STUDIO_REQUIRE_GPU makes a
+    # runner without an adapter fail instead of skipping.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      STUDIO_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Software Vulkan (lavapipe)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p studio-video
+
   site:
     # The marketing site in docs/ is mirrored by another site, so it must keep
     # working from any sub-path: relative links only, every page complete.

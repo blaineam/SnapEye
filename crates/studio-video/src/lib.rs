@@ -1,0 +1,13 @@
+//! SnapEye Studio's video engine: a GPU compositor (wgpu: Metal, Vulkan and Direct3D 12 from one
+//! shader) with layers, crops, keys and transitions, the program delay buffer, sources, and
+//! ISO and program recording with the re-render path.
+//!
+//! Everything that can run without a camera or a window is tested on a software adapter in CI.
+
+pub mod compositor;
+pub mod frame;
+pub mod gpu;
+
+pub use compositor::{ChromaKey, Compositor, GpuImage, SceneFx};
+pub use frame::Frame;
+pub use gpu::{gpu_for_tests, Gpu, GpuError, Prefer};

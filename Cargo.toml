@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io"]
+members = ["crates/snapeye-core", "crates/snapeye-output", "crates/snapeye-platform", "crates/snapeye-cli", "crates/snapeye-testkit", "crates/snapeye-fake-openvr", "crates/snapeye-remote", "crates/snapeye-app", "crates/studio-core", "crates/studio-auto", "crates/studio-audio", "crates/studio-audio-rt", "crates/studio-io", "crates/studio-video"]
 
 [workspace.package]
 version = "0.1.0"
@@ -27,4 +27,8 @@ opt-level = 3
 [profile.dev.package.snapeye-testkit]
 opt-level = 3
 [profile.dev.package.snapeye-fake-openvr]
+opt-level = 3
+
+# The compositor's software-adapter tests (lavapipe, WARP) are far too slow unoptimised.
+[profile.dev.package.studio-video]
 opt-level = 3
