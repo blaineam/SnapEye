@@ -23,7 +23,11 @@ public static class Win {
 '@
 # Reads a saved picture: the red box markup draws, and how many neighbouring pixels are identical
 # (a checkerboard has none until something pixelates it).
-Add-Type -ReferencedAssemblies ([System.Drawing.Bitmap].Assembly.Location) -TypeDefinition @'
+$null = [System.Drawing.Bitmap].Assembly
+$gdiRefs = @([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object {
+    -not $_.IsDynamic -and $_.Location -and $_.GetName().Name -match '^(System\.Drawing|System\.Private\.Windows)'
+} | ForEach-Object { $_.Location })
+Add-Type -ReferencedAssemblies $gdiRefs -TypeDefinition @'
 using System; using System.Drawing;
 public static class Px {
     public static string Analyze(string path) {
