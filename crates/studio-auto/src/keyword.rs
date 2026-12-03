@@ -148,6 +148,13 @@ pub fn similarity(a: &str, b: &str) -> f32 {
     1.0 - edit_distance(a, b) as f32 / n as f32
 }
 
+/// Every word must resemble its counterpart, not just the whole line: one letter off in a short
+/// phrase ("cut the seed" for "cut the feed") is a different phrase, not a recogniser slip.
+fn words_agree(heard: &str, phrase: &str) -> bool {
+    let (h, p): (Vec<&str>, Vec<&str>) = (heard.split(' ').collect(), phrase.split(' ').collect());
+    h.len() == p.len() && h.iter().zip(&p).all(|(a, b)| similarity(a, b) >= 0.8)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PhraseMatch {
     pub phrase: Id,
@@ -179,7 +186,7 @@ pub fn match_phrase(g: &Grammar, h: &Hypothesis) -> Option<PhraseMatch> {
     g.phrases
         .iter()
         .map(|p| (p, similarity(&rest, &normalise(&p.text))))
-        .filter(|(_, s)| *s >= g.min_similarity)
+        .filter(|(p, s)| *s >= g.min_similarity && words_agree(&rest, &normalise(&p.text)))
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(p, s)| PhraseMatch {
             phrase: p.id.clone(),
@@ -211,6 +218,17 @@ mod tests {
             "studio we're back"
         );
         assert_eq!(normalise("..."), "");
+    }
+
+    #[test]
+    fn one_wrong_word_in_a_short_phrase_is_a_near_miss() {
+        let g = Grammar::default();
+        assert_eq!(hear(&g, "studio cut the seed", 0.95), None);
+        assert_eq!(hear(&g, "studio cut the field", 0.95), None);
+        assert_eq!(
+            hear(&g, "studio were back", 0.95),
+            Some(VoiceAction::Resume)
+        );
     }
 
     #[test]

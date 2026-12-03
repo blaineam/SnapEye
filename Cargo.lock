@@ -4152,6 +4152,8 @@ version = "0.1.0"
 dependencies = [
  "libloading 0.9.1",
  "serde_json",
+ "studio-audio",
+ "studio-audio-rt",
  "studio-auto",
  "studio-captions",
  "studio-core",

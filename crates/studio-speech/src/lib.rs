@@ -7,6 +7,7 @@
 
 pub mod audio;
 pub mod captions;
+pub mod standby;
 pub mod vosk;
 
 pub use vosk::{CaptionRecogniser, Heard, Vosk, VoskError, VoskRecogniser};

@@ -18,6 +18,17 @@ pub struct Output {
     pub live: BTreeMap<Id, Stereo>,
 }
 
+/// What standby does to the sound: the microphones go quiet and a music bed comes up. The studio
+/// scene switch itself is the compositor's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StandbyPlan {
+    /// Channels to silence (microphones). They fade out over one block.
+    pub duck: Vec<Id>,
+    /// A channel to bring up (a music player input), at `music_gain_db`.
+    pub music_bed: Option<Id>,
+    pub music_gain_db: f32,
+}
+
 pub struct Engine {
     rate: u32,
     mixer: Mixer,
@@ -28,6 +39,7 @@ pub struct Engine {
     delay: ProgramDelay,
     recorder: Option<Recorder>,
     problems: Vec<(String, Problem)>,
+    standby: Option<Vec<(Id, bool, f32)>>,
 }
 
 impl Engine {
@@ -46,6 +58,7 @@ impl Engine {
             delay: ProgramDelay::new(sample_rate),
             recorder: None,
             problems: vec![],
+            standby: None,
         }
     }
 
@@ -100,6 +113,53 @@ impl Engine {
                 .bus_chains
                 .get(&self.program_bus)
                 .map_or(0, |(l, _)| l.latency_samples())
+    }
+
+    /// Go to standby: silence `plan.duck`, raise the music bed. Remembers what it changed so
+    /// [`Engine::leave_standby`] puts everything back exactly. Going twice does nothing new.
+    pub fn enter_standby(&mut self, plan: &StandbyPlan) {
+        if self.standby.is_some() {
+            return;
+        }
+        let mut saved = vec![];
+        let ids: Vec<Id> = plan
+            .duck
+            .iter()
+            .cloned()
+            .chain(plan.music_bed.clone())
+            .collect();
+        for id in ids {
+            if let Some(c) = self.mixer.channel_mut(&id) {
+                saved.push((id.clone(), c.mute, c.gain_db));
+            }
+        }
+        for id in &plan.duck {
+            if let Some(c) = self.mixer.channel_mut(id) {
+                c.mute = true;
+            }
+        }
+        if let Some(id) = &plan.music_bed {
+            if let Some(c) = self.mixer.channel_mut(id) {
+                c.mute = false;
+                c.gain_db = plan.music_gain_db;
+            }
+        }
+        self.standby = Some(saved);
+    }
+
+    pub fn leave_standby(&mut self) {
+        if let Some(saved) = self.standby.take() {
+            for (id, mute, gain) in saved {
+                if let Some(c) = self.mixer.channel_mut(&id) {
+                    c.mute = mute;
+                    c.gain_db = gain;
+                }
+            }
+        }
+    }
+
+    pub fn in_standby(&self) -> bool {
+        self.standby.is_some()
     }
 
     pub fn start_recording(&mut self, r: Recorder) {

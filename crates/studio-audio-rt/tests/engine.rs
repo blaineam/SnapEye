@@ -224,3 +224,40 @@ fn an_overdub_lines_up_with_the_backing_track() {
     assert_eq!(s.iter().position(|&x| x == 1.0), Some(backing_click));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn standby_silences_the_mics_brings_up_the_music_and_restores_exactly() {
+    use studio_audio_rt::engine::StandbyPlan;
+    let mut e = engine(&["mic", "music"]);
+    e.mixer().channel_mut("music").unwrap().mute = true;
+    e.mixer().channel_mut("mic").unwrap().gain_db = -6.0;
+    let plan = StandbyPlan {
+        duck: vec!["mic".into()],
+        music_bed: Some("music".into()),
+        music_gain_db: -12.0,
+    };
+    let level = |e: &mut Engine, mic: f32, music: f32| {
+        let (m, u) = (vec![mic; 256], vec![music; 256]);
+        let mut peak = 0.0f32;
+        for _ in 0..4 {
+            let o = e.process(&[("mic", &m), ("music", &u)], 256);
+            peak = o.live["mon"].l.iter().fold(0.0, |a, x| a.max(x.abs()));
+        }
+        peak
+    };
+    assert!(level(&mut e, 0.5, 0.0) > 0.1, "the mic is heard live");
+    e.enter_standby(&plan);
+    assert!(e.in_standby());
+    assert!(level(&mut e, 0.5, 0.0) < 1e-4, "mic silenced");
+    assert!(level(&mut e, 0.0, 0.5) > 0.05, "music bed heard");
+    e.enter_standby(&plan); // twice changes nothing
+    e.leave_standby();
+    assert!(!e.in_standby());
+    assert!(
+        level(&mut e, 0.0, 0.5) < 1e-4,
+        "music muted again as before"
+    );
+    assert!(level(&mut e, 0.5, 0.0) > 0.1, "mic back");
+    assert_eq!(e.mixer().channel_mut("mic").unwrap().gain_db, -6.0);
+    e.leave_standby(); // no-op
+}
