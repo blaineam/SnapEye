@@ -90,10 +90,11 @@ async function drawQr(text) {
   try {
     await loadScript("../vendor/qrcode-generator-1.4.4.js");
     const q = window.qrcode(0, "L"); q.addData(text); q.make();
-    const n = q.getModuleCount(), px = Math.max(2, Math.floor(320 / n));
-    cv.width = cv.height = n * px; const g = cv.getContext("2d");
+    // Four modules of white all round (the quiet zone scanners need) and at least 3 pixels a module.
+    const n = q.getModuleCount(), quiet = 4, px = Math.max(3, Math.floor(360 / (n + 2 * quiet)));
+    cv.width = cv.height = (n + 2 * quiet) * px; const g = cv.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#000";
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(x * px, y * px, px, px);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + quiet) * px, (y + quiet) * px, px, px);
     cv.hidden = false;
   } catch { cv.hidden = true; }
 }
