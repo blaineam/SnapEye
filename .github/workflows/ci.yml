@@ -102,6 +102,20 @@ jobs:
       - run: ./target/debug/snapeye-cli.exe shot --display 0 --format jpg --folder shots
       - run: ./target/debug/snapeye-cli.exe shot --window active -o shots/window.png
       - run: ./target/debug/snapeye-cli.exe shot --to clipboard
+      - name: The clipboard really holds the picture
+        shell: pwsh
+        run: |
+          ./target/debug/snapeye-cli.exe shot --region 0,0,400,300 --to clipboard
+          if ($LASTEXITCODE -ne 0) { throw 'copying to the clipboard failed' }
+          # The clipboard needs a single-threaded apartment, which this shell is not.
+          pwsh -STA -NoProfile -Command {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $img = [System.Windows.Forms.Clipboard]::GetImage()
+            if (-not $img) { Write-Host 'FAIL: nothing on the clipboard'; exit 1 }
+            "clipboard picture: $($img.Width)x$($img.Height)"
+            if ($img.Width -ne 400 -or $img.Height -ne 300) { Write-Host 'FAIL: wrong size'; exit 1 }
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'the clipboard did not hold the 400x300 picture' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
