@@ -1,9 +1,10 @@
+# shellcheck shell=bash
 # Sourced by the Linux recording scripts: a real sound server (PipeWire with its PulseAudio
 # interface and WirePlumber) with two virtual cards, so system audio and the microphone are
 # different devices. Sets $out and exports XDG_RUNTIME_DIR.
 out=${out:-$(mktemp -d)}
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-$out/run}
-mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 pipewire > "$out/pipewire.log" 2>&1 &
 sleep 1
 wireplumber > "$out/wireplumber.log" 2>&1 &
