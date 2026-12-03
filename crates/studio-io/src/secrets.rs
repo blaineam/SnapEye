@@ -502,7 +502,8 @@ esac
         let s = SecretToolStore::new("SnapEye Studio Test").expect("secret-tool is installed");
         let acct = format!("test-{}", std::process::id());
         assert_eq!(s.get(&acct).unwrap(), None);
-        s.set(&acct, "k-é-123").unwrap();
+        s.set(&acct, "k-é-123")
+            .expect("saving to the Secret Service");
         assert_eq!(s.get(&acct).unwrap().as_deref(), Some("k-é-123"));
         s.delete(&acct).unwrap();
         assert_eq!(s.get(&acct).unwrap(), None);

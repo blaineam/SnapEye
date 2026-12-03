@@ -113,7 +113,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools dbus-x11
-          dbus-run-session -- sh -c 'echo -n "" | gnome-keyring-daemon --unlock --components=secrets >/dev/null && SNAPEYE_REAL_SECRET_SERVICE=1 cargo test --locked -p studio-io --lib secrets::tests::real_secret_service_round_trip_when_asked -- --exact --nocapture'
+          cat > /tmp/keyring-test.sh <<'SH'
+          set -e
+          # --login creates the default "login" keyring when there is none, unlocked by the password on stdin
+          eval "$(printf 'ci-test' | gnome-keyring-daemon --login --components=secrets)"
+          export GNOME_KEYRING_CONTROL
+          printf 'probe' | secret-tool store --label=probe service probe account probe
+          secret-tool lookup service probe account probe; echo
+          SNAPEYE_REAL_SECRET_SERVICE=1 cargo test --locked -p studio-io --lib secrets::tests::real_secret_service_round_trip_when_asked -- --exact --nocapture
+          SH
+          dbus-run-session -- bash /tmp/keyring-test.sh
 
   site:
     # The marketing site in docs/ is mirrored by another site, so it must keep
@@ -220,7 +229,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        # Firefox is left out: on a headless runner it gets no keyframe and no audio (it has no
+        # H.264 encoder without Mozilla's downloaded OpenH264 plugin); the gate row says so.
+        browser: [chromium]
     env:
       BROWSER: ${{ matrix.browser }}
     steps:
