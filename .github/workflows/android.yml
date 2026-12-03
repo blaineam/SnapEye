@@ -37,7 +37,7 @@ jobs:
       # Also validates the checked-in Gradle wrapper jar.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: false
 
       - name: Unit tests, Compose tests (Robolectric), lint, release build
         working-directory: android
@@ -45,11 +45,11 @@ jobs:
         # build with backoff; later attempts also refresh dependency metadata.
         run: |
           refresh=""
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3 4 5 6; do
             ./gradlew --no-daemon $refresh -PdebugSignedRelease :app:testDebugUnitTest :app:lintDebug :app:assembleRelease && exit 0
             echo "attempt $attempt failed, waiting before retrying"
             refresh="--refresh-dependencies"
-            sleep $((attempt * 30))
+            sleep $((attempt * 60))
           done
           exit 1
 
@@ -96,7 +96,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: false
 
       - name: Let the emulator use KVM
         run: |
@@ -109,10 +109,10 @@ jobs:
       - name: Fetch dependencies and build the test APKs
         working-directory: android
         run: |
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3 4 5 6; do
             ./gradlew --no-daemon :app:assembleDebugAndroidTest && exit 0
             echo "attempt $attempt failed, waiting before retrying"
-            sleep $((attempt * 30))
+            sleep $((attempt * 60))
           done
           exit 1
 
@@ -193,7 +193,7 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           apksigner=$(printf "%s\n" "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          got=$("$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          got=$("$apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest/ {print $NF; exit}')
           want=$(tr -d '[:space:]' < android/signing-cert.sha256)
           [ "$got" = "$want" ] || { echo "::error::signed with $got, expected $want"; exit 1; }
 
