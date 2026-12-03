@@ -512,6 +512,12 @@ pub struct LayoutMotion {
 /// motion in progress. Layout changes persist for their scene across switches away and back.
 pub fn layout_at(project: &Project, list: &EditList, t: Micros) -> Option<LayoutMotion> {
     let scene = list.events.iter().rev().find(|e| e.at <= t)?.scene.clone();
+    Some(layout_of(project, list, &scene, t))
+}
+
+/// The layout motion of any scene at `t` (for the outgoing scene of a transition).
+pub fn layout_of(project: &Project, list: &EditList, scene: &str, t: Micros) -> LayoutMotion {
+    let scene: Id = scene.into();
     let changes: Vec<_> = list
         .layout_events
         .iter()
@@ -519,7 +525,7 @@ pub fn layout_at(project: &Project, list: &EditList, t: Micros) -> Option<Layout
         .collect();
     let default = project.scene_layouts.get(&scene).map(|u| u.layout.clone());
     match changes.as_slice() {
-        [] => Some(LayoutMotion {
+        [] => LayoutMotion {
             scene,
             from: None,
             to: default,
@@ -528,14 +534,14 @@ pub fn layout_at(project: &Project, list: &EditList, t: Micros) -> Option<Layout
                 duration_us: 0,
                 easing: Easing::Linear,
             },
-        }),
+        },
         [.., last] => {
             let prev = if changes.len() >= 2 {
                 Some(changes[changes.len() - 2].layout.clone())
             } else {
                 default
             };
-            Some(LayoutMotion {
+            LayoutMotion {
                 scene,
                 from: prev,
                 to: Some(last.layout.clone()),
@@ -544,7 +550,7 @@ pub fn layout_at(project: &Project, list: &EditList, t: Micros) -> Option<Layout
                     duration_us: last.duration_us,
                     easing: last.easing,
                 },
-            })
+            }
         }
     }
 }
@@ -554,6 +560,21 @@ pub fn tiles_at(project: &Project, list: &EditList, t: Micros) -> Vec<TileLayer>
     let Some(m) = layout_at(project, list, t) else {
         return vec![];
     };
+    tiles_marked(project, list, t, &m)
+}
+
+/// The tiles of any scene at `t`, for the outgoing scene of a transition in a re-render.
+pub fn scene_tiles_at(
+    project: &Project,
+    list: &EditList,
+    scene: &str,
+    t: Micros,
+) -> Vec<TileLayer> {
+    let m = layout_of(project, list, scene, t);
+    tiles_marked(project, list, t, &m)
+}
+
+fn tiles_marked(project: &Project, list: &EditList, t: Micros, m: &LayoutMotion) -> Vec<TileLayer> {
     let speaking: Vec<Id> = list.speaking_at(t).into_iter().cloned().collect();
     let mark = |mut v: Vec<TileLayer>| {
         for x in &mut v {
@@ -561,7 +582,7 @@ pub fn tiles_at(project: &Project, list: &EditList, t: Micros) -> Vec<TileLayer>
         }
         v
     };
-    mark(tiles_unmarked(project, &m))
+    mark(tiles_unmarked(project, m))
 }
 
 fn tiles_unmarked(project: &Project, m: &LayoutMotion) -> Vec<TileLayer> {
@@ -751,6 +772,68 @@ mod tests {
             }
             assert_eq!(Easing::parse(e.name()), Some(e));
         }
+    }
+
+    #[test]
+    fn any_scene_can_be_asked_for_its_tiles_at_a_time() {
+        use crate::edit::{EditEvent, LayoutEvent, Origin};
+        use crate::scene::{Scene, Source, SourceKind};
+        use crate::transition::Transition;
+        let mut p = Project::new("t");
+        for s in ["a", "b"] {
+            p.sources.push(Source {
+                id: s.into(),
+                name: s.into(),
+                kind: SourceKind::Camera { device: s.into() },
+            });
+            p.scenes.push(Scene {
+                id: s.into(),
+                name: s.into(),
+                layers: vec![Layer::full(s)],
+            });
+        }
+        let slots: BTreeMap<Id, Id> = [
+            ("content".to_string(), "a".to_string()),
+            ("cam1".to_string(), "b".to_string()),
+        ]
+        .into();
+        p.scene_layouts.insert(
+            "a".into(),
+            LayoutUse {
+                layout: "full-content".into(),
+                slots,
+            },
+        );
+        let mut l = EditList::new(crate::time::Fps::F25);
+        let ev = |at, scene: &str| EditEvent {
+            at,
+            scene: scene.into(),
+            source: None,
+            transition: Transition::Cut,
+            origin: Origin::Manual,
+        };
+        l.record(ev(0, "a")).unwrap();
+        l.record_layout(LayoutEvent {
+            at: ms(100),
+            scene: "a".into(),
+            layout: "side-by-side".into(),
+            duration_us: 0,
+            easing: Easing::Linear,
+            origin: Origin::Manual,
+        })
+        .unwrap();
+        l.record(ev(ms(500), "b")).unwrap();
+        // while b is on air, a (the outgoing scene of a transition) still has its layout
+        assert_eq!(scene_tiles_at(&p, &l, "a", ms(600)).len(), 2);
+        assert_eq!(
+            tiles_at(&p, &l, ms(600)).len(),
+            1,
+            "the program scene b is plain"
+        );
+        assert_eq!(
+            scene_tiles_at(&p, &l, "b", ms(600)),
+            tiles_at(&p, &l, ms(600))
+        );
     }
 
     #[test]
