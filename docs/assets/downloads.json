@@ -1,0 +1,12 @@
+{
+  "_comment": "Download links for docs/download. Fill a key with {\"url\": ..., \"label\": ...} and run scripts/set-download-links.py to switch that row from Soon to Available. Only do this when the version is really released.",
+  "windows-store": null,
+  "windows-zip": null,
+  "mac-store": null,
+  "mac-dmg": null,
+  "ios": null,
+  "android": null,
+  "flatpak": null,
+  "linux-packages": null,
+  "linux-aur-nix": null
+}

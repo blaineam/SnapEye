@@ -38,23 +38,28 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Get SnapEye</h1>
-      <p class="lead">Free, with no ads, accounts or in-app purchases. There is no public release yet. A Windows build is working and tested, and the first release is being prepared.</p>
+      <p class="lead">Free, with no ads, accounts or in-app purchases. The first release is being prepared for every platform at once. You can already use SnapEye in your browser.</p>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
-      <h2>How it will ship</h2>
+      <h2>Where to get it</h2>
+      <p class="prose" style="color:var(--muted)">One app on every system, free. Each row switches from "Soon" to a live link when that version is released.</p>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Where</th><th>For</th><th>Status</th></tr></thead>
+          <thead><tr><th>System</th><th>How</th><th>Status</th></tr></thead>
           <tbody>
-            <tr><td><a href="../app/">A web page</a></td><td>Any modern browser, nothing to install</td><td><span class="tag done">Available now</span></td></tr>
-            <tr><td>Microsoft Store</td><td>Windows 10 and 11</td><td><span class="tag building">Package ready, awaiting the name reservation</span></td></tr>
-            <tr><td>GitHub Releases</td><td>Windows portable zips (x64 and ARM64), which can also install for you with <code>--install</code></td><td><span class="tag building">Ready, first release soon</span></td></tr>
-            <tr><td>Flathub (Flatpak)</td><td>Every Linux distribution, SteamOS, Steam Deck</td><td><span class="tag planned">Planned</span></td></tr>
-            <tr><td>.deb / .rpm / AppImage</td><td>Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky</td><td><span class="tag planned">Planned</span></td></tr>
-            <tr><td>AUR, Nix</td><td>Arch-based, NixOS</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr data-dl="web"><td>Any browser</td><td><a href="../app/">Open SnapEye in your browser</a>, nothing to install</td><td><span class="tag done">Available now</span></td></tr>
+            <tr data-dl="windows-store"><td>Windows 10 and 11</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Microsoft Store</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="windows-zip"><td>Windows 10 and 11 (x64, ARM64)</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Portable zip</a> from GitHub; <code>SnapEye.exe --install</code> installs it for you</td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="mac-store"><td>Mac</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Mac App Store</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="mac-dmg"><td>Mac (outside the App Store)</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Signed disk image (.dmg)</a>, or Homebrew</td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="ios"><td>iPhone and iPad</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">App Store</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="android"><td>Android</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Google Play</a> (beta first)</td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="flatpak"><td>Linux, SteamOS, Steam Deck</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">Flathub (Flatpak)</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="linux-packages"><td>Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">.deb, .rpm and AppImage</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
+            <tr data-dl="linux-aur-nix"><td>Arch-based, NixOS</td><td><a data-dl-link href="https://github.com/blaineam/SnapEye/releases">AUR and Nix</a></td><td><span class="tag planned" data-dl-tag>Soon</span></td></tr>
           </tbody>
         </table>
       </div>
