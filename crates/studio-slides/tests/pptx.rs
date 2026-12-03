@@ -1298,9 +1298,9 @@ fn combo_radar_bubble_stock_and_surface_charts_import() {
     assert!(d.warnings.is_empty());
     assert_eq!(shapes(&d).len(), 6, "a cell for each of 2 rows x 3 columns");
     // bubble keeps its sizes
-    let bubble = chart(format!(
+    let bubble = chart(
         r#"<c:bubbleChart><c:ser><c:xVal><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:xVal><c:yVal><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>5</c:v></c:pt><c:pt idx="1"><c:v>6</c:v></c:pt></c:numCache></c:numRef></c:yVal><c:bubbleSize><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>9</c:v></c:pt></c:numCache></c:numRef></c:bubbleSize></c:ser></c:bubbleChart>"#
-    ));
+    .to_string());
     let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &bubble)]);
     let dots: Vec<&Shape> = shapes(&d)
         .into_iter()

@@ -538,7 +538,6 @@ fn bubbles_are_sized_by_their_third_number() {
             xs: vec![10.0, 40.0],
             sizes: vec![10.0, 40.0],
             color: Some(drawn),
-            ..Default::default()
         }],
         ..Default::default()
     };
