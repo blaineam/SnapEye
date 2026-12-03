@@ -139,7 +139,7 @@ fn the_editor_surface_edits_a_real_recording_and_the_exports_follow() {
 
     // add a cut, then a title, move it, delete it
     assert_eq!(
-        press(&mut s, "edit:add_cut", json!({"at":secs(5),"scene":"cam2"}))["ok"],
+        press(&mut s, "edit:add_cut", json!({"at":secs(5),"scene":"cam1"}))["ok"],
         true
     );
     assert_eq!(
