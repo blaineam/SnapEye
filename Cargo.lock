@@ -6124,6 +6124,8 @@ dependencies = [
  "studio-camera",
  "studio-captions",
  "studio-core",
+ "studio-io",
+ "studio-video",
  "thiserror 2.0.21",
  "tokio",
  "webrtc",
