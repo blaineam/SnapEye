@@ -27,5 +27,8 @@ studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 # Microphone capture for the autopilot (WASAPI); elsewhere a recorder program is used.
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 
+[dev-dependencies]
+studio-io = { path = "../studio-io", features = ["ffmpeg-tools"] }
+
 [lints]
 workspace = true

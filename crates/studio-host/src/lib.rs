@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 mod clips;
 mod media;
 mod phone;
+mod stream;
 
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
@@ -1764,6 +1765,21 @@ fn start(config: &HostConfig) -> Running {
     }
     // One credential store for the network cameras and the camera control back ends.
     let store: Arc<dyn SecretStore> = Arc::from(default_store());
+    // Streaming out: destinations (keys in the same credential store), a backup beside the key map.
+    let stream_dir = config
+        .keys_file
+        .as_ref()
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+    let broadcaster: stream::SharedBroadcaster =
+        Arc::new(Mutex::new(studio_io::broadcast::Broadcaster::new(
+            store.clone(),
+            Some(stream_dir.as_ref().map_or_else(
+                || std::env::temp_dir().join("SnapEye stream backups"),
+                |d| d.join("Stream backups"),
+            )),
+        )));
+    let broadcast_tick = broadcaster.clone();
+    let stream_file = stream_dir.map(|d| d.join("stream.json"));
     let lookup_store = store.clone();
     let mut cam_rig = CameraRig::new();
     cam_rig.set_factory(studio_camera::factory::standard(Box::new(
@@ -1782,6 +1798,7 @@ fn start(config: &HostConfig) -> Running {
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
     let on_audio = config.on_audio.clone();
+    let broadcast_audio = broadcaster.clone();
     if let Ok(mut h) = follow.lock() {
         match (
             std::env::var_os("SNAPEYE_VOSK_LIB"),
@@ -1833,7 +1850,8 @@ fn start(config: &HostConfig) -> Running {
             |c: &mut CameraRig| c,
         ))
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
-        .with(CameraManager::new(store));
+        .with(CameraManager::new(store))
+        .with(stream::StreamSurface::new(broadcaster.clone(), stream_file));
     let scene_ids = surface.scene_ids();
     let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
 
@@ -1879,6 +1897,8 @@ fn start(config: &HostConfig) -> Running {
                 if want.is_none() && outputs_tick.want_preview.load(Ordering::Relaxed) {
                     want = Some(CamWant::Preview);
                 }
+                // The show is live while any destination is on the air (marks that wait for it).
+                let streaming_live = broadcast_tick.try_lock().ok().map(|mut b| b.any_live());
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
@@ -1900,6 +1920,30 @@ fn start(config: &HostConfig) -> Running {
                                     now,
                                 );
                                 let f = marked.as_ref().unwrap_or(&out.live).scaled(SIZE.0, SIZE.1);
+                                // Destinations get the program at full size with the marks that are on
+                                // for the stream (each scales it to its own size); NDI its own.
+                                if let Ok(mut b) = broadcast_tick.try_lock() {
+                                    if b.active() {
+                                        let stream = v
+                                            .frame_for(
+                                                studio_core::bug::OutputKind::Stream,
+                                                &out.live,
+                                                now,
+                                            )
+                                            .unwrap_or_else(|| out.live.clone());
+                                        b.push_frame(&Arc::new(stream), (now / 1000) as u32);
+                                        if b.ndi_name().is_some() {
+                                            let ndi = v
+                                                .frame_for(
+                                                    studio_core::bug::OutputKind::Ndi,
+                                                    &out.live,
+                                                    now,
+                                                )
+                                                .unwrap_or_else(|| out.live.clone());
+                                            b.push_ndi(&ndi);
+                                        }
+                                    }
+                                }
                                 live = Some((f.width, f.height, f.rgba));
                             })
                             .map_err(|e| e.to_string()),
@@ -1927,6 +1971,9 @@ fn start(config: &HostConfig) -> Running {
                         speaking: std::collections::BTreeSet::new(),
                     });
                     let (pilot, studio) = g.parts();
+                    if let Some(l) = streaming_live {
+                        studio.set_live(l);
+                    }
                     let _ = pilot.tick(studio, now);
                 }
                 let mut levels: Vec<(String, f32)> = vec![];
@@ -1958,6 +2005,9 @@ fn start(config: &HostConfig) -> Running {
                             .map(|(i, b)| (i.as_str(), b.as_slice()))
                             .collect();
                         let out = a.process(&inputs, 1600);
+                        if let Ok(mut b) = broadcast_audio.try_lock() {
+                            b.push_audio(&out.program.l, &out.program.r);
+                        }
                         if let Ok(mut v) = vcam_tick.lock() {
                             v.send_audio(&out.program.l, &out.program.r);
                         }
@@ -3357,6 +3407,134 @@ mod tests {
             worst < Duration::from_millis(100),
             "a press took {worst:?} while a tick was rendering"
         );
+    }
+
+    fn hex_png() -> Vec<u8> {
+        let h = "89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000A49444154789C63000100000500010D0A2DB40000000049454E44AE426082";
+        (0..h.len() / 2)
+            .map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn the_show_streams_to_a_destination_and_is_marked_live() {
+        use studio_io::rtmp_server::RtmpTestServer;
+        if studio_io::encode::find_ffmpeg().is_none() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_FFMPEG").is_none(),
+                "ffmpeg is required here"
+            );
+            eprintln!("skipped: no ffmpeg for the test encoder");
+            return;
+        }
+        studio_io::secrets::use_memory_store_for_tests();
+        let dir = std::env::temp_dir().join(format!("studio-host-stream-{}", std::process::id()));
+        let s = StudioState::new(HostConfig {
+            keys_file: Some(dir.join("keys.json")),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let item = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "stream")
+                .unwrap()
+                .clone()
+        };
+        let bug_live = |r: &Value| {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "bug_settings")
+                .map_or(Value::Null, |i| i["live"].clone())
+        };
+        // A mark that waits for the show to be live, so the state shows the live flag.
+        let png = hex_png();
+        let logo = dir.join("mark.png");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&logo, png).unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"image": logo.display().to_string(), "only_while_live": true}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(bug_live(&r), json!(false));
+        let server = RtmpTestServer::start().unwrap();
+        // A refusal in words, with nothing saved.
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_start", "arg": {"id": "nope"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {
+                "id": "yt", "name": "YouTube", "kind": "rtmp", "url": server.url("live2"),
+                "key": "host-secret-key", "width": 640, "height": 360, "video_kbps": 1200}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let it = item(&r);
+        assert_eq!(it["destinations"][0]["keySet"], true, "{it}");
+        assert_eq!(it["destinations"][0]["state"], "idle");
+        assert!(
+            !r.to_string().contains("host-secret-key"),
+            "the key is not in the state"
+        );
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_start", "arg": {"id": "yt"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let t = Instant::now();
+        let mut live = false;
+        while t.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(250));
+            let r = handle(&s, &json!({"op": "state"}));
+            live = item(&r)["destinations"][0]["state"] == "live";
+            if live
+                && server
+                    .sessions()
+                    .first()
+                    .is_some_and(|x| x.video.len() > 20)
+            {
+                break;
+            }
+        }
+        assert!(live, "the destination went live");
+        let got = server.sessions()[0].clone();
+        assert_eq!(got.key, "host-secret-key");
+        assert_eq!(got.resolution(), Some((640, 360)));
+        assert_eq!(got.audio_format(), Some((48000, 2)));
+        // The show is marked live (marks that wait for it show).
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(bug_live(&r), json!(true), "set_live while streaming");
+        assert!(item(&r)["live"] == true);
+        assert!(std::fs::read_to_string(dir.join("stream.json"))
+            .unwrap()
+            .contains("YouTube"));
+        assert!(!std::fs::read_to_string(dir.join("stream.json"))
+            .unwrap()
+            .contains("host-secret-key"));
+        let r = handle(&s, &json!({"op": "press", "id": "stream_stop"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(&s, &json!({"op": "state"}));
+        assert_eq!(item(&r)["destinations"][0]["state"], "idle");
+        let t = Instant::now();
+        while bug_live(&handle(&s, &json!({"op": "state"}))) != json!(false) {
+            assert!(
+                t.elapsed() < Duration::from_secs(3),
+                "live was never cleared"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

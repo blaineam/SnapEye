@@ -6,6 +6,7 @@
 //! - [`rtmp_server`]: a test ingest that records what a publisher sent.
 pub mod amf;
 pub mod avc;
+pub mod broadcast;
 pub mod camera;
 pub mod camera_source;
 pub mod cameras;

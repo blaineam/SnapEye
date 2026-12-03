@@ -578,3 +578,35 @@ the reasoning are in `design/STUDIO-FOLLOW.md`.
 | `slides_next`, `slides_prev`, `slides_action` | a slides `Action` | operator triggers; autopilot pauses 4 s and resumes from the slide on air |
 
 State item fields: `loaded, hasModel, speech ("external"|"vosk"|"none"), canInstall, install, mode, state ("off"|"armed"|"paused"), listening, shown, total, stage, audienceInMs, believed, line, confidence, sensitivity, undoUntilMs, lastMove, refusal, heardWords, error`.
+
+## Streaming out (`studio-host` stream surface over `studio-io::broadcast`)
+
+Destinations are RTMP(S), SRT or WHIP addresses, each with its own picture size, frame rate and
+bitrate, started and stopped one by one. Addresses and sizes are kept in `stream.json` beside the key
+map; **keys are in the operating system's credential store only** (account `stream-key/<id>`) and are
+never in state, the settings file, a message or a log. The show is marked live (`Studio::set_live`,
+what a brand mark with `only_while_live` waits for) while any destination is `live`.
+
+State item `{kind:"stream", id:"stream", live, destinations:[...], backup:{on, dir}, ndi:{on, name,
+note}, notice}`. A destination is `{id, name, kind: "rtmp"|"srt"|"whip", url, width, height, fps,
+video_kbps, audio_kbps, keySet, state: "idle"|"connecting"|"live"|"reconnecting"|"error", message,
+kbps, dropped, uptimeSecs, reconnects, backupPath}`. `message` is plain words (a refused key, a lost
+connection with the next try, an encoder that stopped, a missing encoder); empty when there is
+nothing to say. `notice` is the last start's refusal.
+
+Presses (arguments in the usual object):
+- `stream_dest_save {id?, name, kind, url, width?, height?, fps?, video_kbps?, audio_kbps?, key?}`
+  adds or changes a destination (the id is made from the name when absent; a `key` goes to the
+  credential store). Sizes must be even; refusals say why.
+- `stream_dest_remove {id}` stops it, forgets it and deletes its key. `stream_key {id, key}` stores
+  or (empty key) removes a key.
+- `stream_start {id?}` and `stream_stop {id?}`: one destination, or all. Starting opens an encoder, a
+  local backup (`<dir>/<id>-<time>.mp4`, fragmented MP4, playable up to the last whole fragment) and a
+  supervisor that reconnects with backoff and resumes on a keyframe. A refused key is not retried
+  (`state:"error"`).
+- `stream_backup {on}` (applies to the next start), `stream_ndi {on, name?}` (NDI out of the program;
+  refused in words when the NDI runtime is not installed).
+
+The picture sent is the program at the canvas size scaled to each destination; the sound is the
+program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the
+product yet (a start is refused with a plain message); tests use the `ffmpeg-tools` encoder.

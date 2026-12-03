@@ -55,7 +55,36 @@ impl SecretStore for NoStore {
 
 /// The platform's store: Windows Credential Manager on Windows; others report `Unsupported`
 /// until their owners wire up Keychain and Secret Service.
+/// Tests of programs that build their own store with [`default_store`] (the Studio host) call
+/// this first, so nothing is written to the real credential store.
+#[doc(hidden)]
+pub fn use_memory_store_for_tests() {
+    let _ = TEST_STORE.set(std::sync::Arc::new(MemoryStore::default()));
+}
+
+static TEST_STORE: std::sync::OnceLock<std::sync::Arc<MemoryStore>> = std::sync::OnceLock::new();
+
+struct SharedStore(std::sync::Arc<MemoryStore>);
+impl SecretStore for SharedStore {
+    fn set(&self, a: &str, s: &str) -> Result<(), SecretError> {
+        self.0.set(a, s)
+    }
+    fn get(&self, a: &str) -> Result<Option<String>, SecretError> {
+        self.0.get(a)
+    }
+    fn delete(&self, a: &str) -> Result<(), SecretError> {
+        self.0.delete(a)
+    }
+}
+
 pub fn default_store() -> Box<dyn SecretStore> {
+    if let Some(m) = TEST_STORE.get() {
+        return Box::new(SharedStore(m.clone()));
+    }
+    platform_store()
+}
+
+fn platform_store() -> Box<dyn SecretStore> {
     #[cfg(windows)]
     {
         Box::new(WindowsStore::new("SnapEye Studio"))

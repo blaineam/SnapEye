@@ -1,0 +1,251 @@
+//! Going live: the window's Stream card over `studio-io`'s [`Broadcaster`]. Destinations (RTMP(S),
+//! SRT, WHIP) are kept in a small settings file next to the key map (addresses and sizes only: the
+//! keys go to the operating system's credential store and are never read back into state), each is
+//! started and stopped on its own, and the show is marked live while any of them is on the air.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use studio_core::time::Micros;
+use studio_core::ui::{PressError, StateView, Surface};
+use studio_io::broadcast::{Broadcaster, DestKind, DestSpec};
+
+pub type SharedBroadcaster = Arc<Mutex<Broadcaster>>;
+
+pub struct StreamSurface {
+    bc: SharedBroadcaster,
+    /// Where the destinations (without keys) are saved; `None` keeps them in memory.
+    file: Option<PathBuf>,
+    /// A message from the last press that went wrong at start (shown in the card).
+    notice: Mutex<String>,
+}
+
+impl StreamSurface {
+    pub fn new(bc: SharedBroadcaster, file: Option<PathBuf>) -> Self {
+        let me = Self {
+            bc,
+            file,
+            notice: Mutex::new(String::new()),
+        };
+        me.load();
+        me
+    }
+
+    fn load(&self) {
+        let Some(f) = &self.file else { return };
+        let Ok(text) = std::fs::read_to_string(f) else {
+            return;
+        };
+        let Ok(specs) = serde_json::from_str::<Vec<DestSpec>>(&text) else {
+            return;
+        };
+        let mut bc = self.bc.lock().unwrap();
+        for s in specs {
+            let _ = bc.upsert(s);
+        }
+    }
+
+    fn save(&self) {
+        let Some(f) = &self.file else { return };
+        let specs = self.bc.lock().unwrap().specs();
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        if let Ok(t) = serde_json::to_string_pretty(&specs) {
+            let _ = std::fs::write(f, t);
+        }
+    }
+
+    fn spec_from(&self, a: &Value, existing: Option<&DestSpec>) -> Result<DestSpec, String> {
+        let s = |k: &str| a.get(k).and_then(Value::as_str).map(str::to_owned);
+        let n = |k: &str| a.get(k).and_then(Value::as_u64).map(|v| v as u32);
+        let base = existing.cloned();
+        let kind = match s("kind").as_deref() {
+            Some("rtmp") => DestKind::Rtmp,
+            Some("srt") => DestKind::Srt,
+            Some("whip") => DestKind::Whip,
+            Some(other) => return Err(format!("'{other}' is not a kind of destination.")),
+            None => base
+                .as_ref()
+                .map(|b| b.kind)
+                .ok_or("Choose a kind of destination.")?,
+        };
+        let id = match (&base, s("id")) {
+            (Some(b), _) => b.id.clone(),
+            (None, Some(i)) if !i.is_empty() => i,
+            _ => {
+                let name = s("name").unwrap_or_default();
+                let slug: String = name
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() {
+                            c.to_ascii_lowercase()
+                        } else {
+                            '-'
+                        }
+                    })
+                    .collect();
+                let bc = self.bc.lock().unwrap();
+                let mut id = if slug.trim_matches('-').is_empty() {
+                    "stream".to_owned()
+                } else {
+                    slug
+                };
+                let mut k = 2;
+                while bc.spec(&id).is_some() {
+                    id = format!("{id}-{k}");
+                    k += 1;
+                }
+                id
+            }
+        };
+        let mut spec = base.unwrap_or_else(|| DestSpec::new(&id, "", kind, ""));
+        spec.kind = kind;
+        if let Some(v) = s("name") {
+            spec.name = v;
+        }
+        if let Some(v) = s("url") {
+            spec.url = v;
+        }
+        if let Some(v) = n("width") {
+            spec.width = v;
+        }
+        if let Some(v) = n("height") {
+            spec.height = v;
+        }
+        if let Some(v) = n("fps") {
+            spec.fps = v;
+        }
+        if let Some(v) = n("video_kbps") {
+            spec.video_kbps = v;
+        }
+        if let Some(v) = n("audio_kbps") {
+            spec.audio_kbps = v;
+        }
+        Ok(spec)
+    }
+}
+
+impl Surface for StreamSurface {
+    fn state(&self) -> StateView {
+        let mut bc = self.bc.lock().unwrap();
+        let statuses = bc.statuses();
+        let live = statuses.iter().any(|s| s.phase == "live");
+        let dests: Vec<Value> = bc
+            .specs()
+            .into_iter()
+            .map(|d| {
+                let st = statuses.iter().find(|s| s.id == d.id);
+                json!({
+                    "id": d.id, "name": d.name, "kind": d.kind, "url": d.url,
+                    "width": d.width, "height": d.height, "fps": d.fps,
+                    "video_kbps": d.video_kbps, "audio_kbps": d.audio_kbps,
+                    "keySet": bc.has_key(&d.id),
+                    "state": st.map_or("idle", |s| s.phase),
+                    "message": st.map_or("", |s| s.message.as_str()),
+                    "kbps": st.map_or(0, |s| s.kbps),
+                    "dropped": st.map_or(0, |s| s.dropped),
+                    "uptimeSecs": st.map_or(0, |s| s.uptime_secs),
+                    "reconnects": st.map_or(0, |s| s.reconnects),
+                    "backupPath": st.and_then(|s| s.backup_path.clone()),
+                })
+            })
+            .collect();
+        StateView {
+            live,
+            items: vec![json!({
+                "kind": "stream", "id": "stream", "live": live,
+                "destinations": dests,
+                "backup": {"on": bc.backup_on(), "dir": bc.backup_dir().map(|d| d.display().to_string())},
+                "ndi": {"on": bc.ndi_name().is_some(), "name": bc.ndi_name(), "note": bc.ndi_note()},
+                "notice": self.notice.lock().unwrap().clone(),
+            })],
+            ..Default::default()
+        }
+    }
+
+    fn press(&mut self, _now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let refuse = |m: String| PressError::Refused(m);
+        let empty = json!({});
+        let a = arg.unwrap_or(&empty);
+        let dest = a.get("id").and_then(Value::as_str);
+        match id {
+            "stream_dest_save" => {
+                let existing = dest.and_then(|d| self.bc.lock().unwrap().spec(d).cloned());
+                let spec = self.spec_from(a, existing.as_ref()).map_err(refuse)?;
+                let sid = spec.id.clone();
+                {
+                    let mut bc = self.bc.lock().unwrap();
+                    bc.upsert(spec).map_err(refuse)?;
+                    if let Some(k) = a.get("key").and_then(Value::as_str) {
+                        bc.set_key(&sid, k).map_err(refuse)?;
+                    }
+                }
+                self.save();
+                Ok(())
+            }
+            "stream_dest_remove" => {
+                self.bc
+                    .lock()
+                    .unwrap()
+                    .remove(dest.ok_or_else(|| refuse("Say which destination.".into()))?);
+                self.save();
+                Ok(())
+            }
+            "stream_key" => {
+                let d = dest.ok_or_else(|| refuse("Say which destination.".into()))?;
+                let key = a.get("key").and_then(Value::as_str).unwrap_or("");
+                self.bc.lock().unwrap().set_key(d, key).map_err(refuse)
+            }
+            "stream_start" => {
+                let mut bc = self.bc.lock().unwrap();
+                *self.notice.lock().unwrap() = String::new();
+                let errs = match dest {
+                    Some(d) => bc
+                        .start(d)
+                        .err()
+                        .map(|e| vec![(d.to_owned(), e)])
+                        .unwrap_or_default(),
+                    None => bc.start_all(),
+                };
+                if let Some((_, e)) = errs.first() {
+                    *self.notice.lock().unwrap() = e.clone();
+                    return Err(refuse(e.clone()));
+                }
+                Ok(())
+            }
+            "stream_stop" => {
+                let mut bc = self.bc.lock().unwrap();
+                match dest {
+                    Some(d) => bc.stop(d),
+                    None => bc.stop_all(),
+                }
+                *self.notice.lock().unwrap() = String::new();
+                Ok(())
+            }
+            "stream_backup" => {
+                let on = a.get("on").and_then(Value::as_bool).unwrap_or(true);
+                self.bc.lock().unwrap().set_backup(on);
+                Ok(())
+            }
+            "stream_ndi" => {
+                let on = a.get("on").and_then(Value::as_bool).unwrap_or(true);
+                let name = a
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("SnapEye Studio");
+                self.bc
+                    .lock()
+                    .unwrap()
+                    .set_ndi(on.then_some(name))
+                    .map_err(refuse)
+            }
+            other => Err(PressError::Unknown(other.into())),
+        }
+    }
+
+    fn set_option(&mut self, _now: Micros, id: &str, _v: &Value) -> Result<(), PressError> {
+        Err(PressError::Unknown(id.into()))
+    }
+}
