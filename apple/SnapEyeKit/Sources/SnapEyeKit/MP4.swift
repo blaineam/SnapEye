@@ -147,8 +147,9 @@ public final class MP4Reader: @unchecked Sendable {
         (reader, output) = try Self.makeReader(asset: asset, track: track)
     }
 
-    private static func makeReader(asset: AVURLAsset, track: AVAssetTrack) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
+    private static func makeReader(asset: AVURLAsset, track: AVAssetTrack, from micros: Int64 = 0) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
         let r = try AVAssetReader(asset: asset)
+        if micros > 0 { r.timeRange = CMTimeRange(start: CMTime(value: micros, timescale: 1_000_000), duration: .positiveInfinity) }
         let o = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         o.alwaysCopiesSampleData = false
         guard r.canAdd(o) else { throw MP4Error(message: "That video could not be read.") }
@@ -170,6 +171,20 @@ public final class MP4Reader: @unchecked Sendable {
         }
         let t = CMSampleBufferGetPresentationTimeStamp(sample)
         return Int64((t.seconds * 1_000_000).rounded())
+    }
+
+    /// Continue reading pictures from `micros` into the file: the next `next(into:)` returns the first picture at or
+    /// after that time (for a clip that is cued or scrubbed). Seeking to 0 is the same as `rewind()`.
+    public func seek(toMicros micros: Int64) throws {
+        let asset = AVURLAsset(url: url)
+        guard let track = asset.tracks(withMediaType: .video).first else { throw MP4Error(message: "There is no video in that file.") }
+        reader.cancelReading()
+        (reader, output) = try Self.makeReader(asset: asset, track: track, from: max(0, micros))
+    }
+
+    /// The file's length in microseconds (the longer of its picture and sound tracks).
+    public var durationMicros: Int64 {
+        Int64((AVURLAsset(url: url).duration.seconds * 1_000_000).rounded())
     }
 
     public func rewind() throws {

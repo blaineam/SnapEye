@@ -133,6 +133,46 @@ final class MP4AudioTests: XCTestCase {
         XCTAssertEqual(tail[(rate - 1) * 2], 0, "silence past the end")
     }
 
+    /// A generated clip: each second a different solid colour, with a tone; seek lands near the asked time.
+    func testSeekingJumpsToThePictureAtThatTimeAndTheSoundFollows() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4s-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let w = 128, h = 72, rate = 48_000
+        let wr = try MP4Writer(url: url, width: w, height: h, fps: 30, audio: true)
+        var phase = 0.0, n = 0
+        for block in 0..<150 {                                   // three seconds
+            var smp = [Float](repeating: 0, count: 960 * 2)
+            for i in 0..<960 { let v = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / Double(rate); smp[i * 2] = v; smp[i * 2 + 1] = v }
+            _ = smp.withUnsafeBufferPointer { wr.appendAudio(samples: $0.baseAddress!, frames: 960, channels: 2, rate: rate, atMicros: Int64(block) * 20_000) }
+            while Double(n) / 30 <= Double(block + 1) * 0.02 && n < 90 {
+                let second = n / 30                               // second 0 red, 1 green, 2 blue (BGRA)
+                var px = [UInt8](repeating: 255, count: w * h * 4)
+                for i in 0..<(w * h) { px[i * 4] = second == 2 ? 255 : 0; px[i * 4 + 1] = second == 1 ? 255 : 0; px[i * 4 + 2] = second == 0 ? 255 : 0 }
+                px.withUnsafeBufferPointer { _ = wr.append(bgra: $0.baseAddress!, width: w, height: h, stride: w * 4, ptsMicros: Int64(Double(n) / 30 * 1_000_000)) }; n += 1
+            }
+        }
+        _ = try wr.finish()
+        let r = try MP4Reader(url: url)
+        XCTAssertEqual(Double(r.durationMicros) / 1_000_000, 3.0, accuracy: 0.15)
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        try r.seek(toMicros: 1_500_000)
+        let t = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertEqual(Double(t) / 1_000_000, 1.5, accuracy: 0.1, "the first picture after the seek")
+        XCTAssertLessThan(buf[0], 90, "not red"); XCTAssertGreaterThan(buf[1], 160, "green second")
+        try r.seek(toMicros: 2_500_000)
+        _ = buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) }
+        XCTAssertGreaterThan(buf[2], 160, "blue second"); XCTAssertLessThan(buf[0], 90); XCTAssertLessThan(buf[1], 90)
+        try r.seek(toMicros: 0)
+        let first = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertEqual(first, 0); XCTAssertGreaterThan(buf[0], 160, "red at the start")
+        // The sound at the same offset still carries the tone.
+        var out = [Float](repeating: 0, count: rate * 2)
+        let real = out.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 1_500_000, frames: rate, into: $0.baseAddress!) }
+        XCTAssertGreaterThan(real, 40_000)
+        let mono = (0..<8192).map { out[$0 * 2 + 2_000] }
+        XCTAssertGreaterThan(goertzel(mono, freq: 440, rate: Double(rate)), 20 * goertzel(mono, freq: 1_000, rate: Double(rate)))
+    }
+
     func testReaderSaysThereIsNoSoundInAVideoOnlyFile() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4v-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }
