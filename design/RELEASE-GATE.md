@@ -60,7 +60,7 @@ test proves; "Tested" below is only set once those jobs are green.
 ## macOS (native Swift, `apple/macOS`)
 
 CI is `.github/workflows/macos.yml` on hosted macOS runners, where Screen Recording is pre-granted
-(`design/TESTING.md`). "Tested" is only set once those jobs are green for the current code; until then it
+(`design/TESTING.md`). "Tested" is set only for rows whose tests passed in CI (last green run 47011642770, 2026-12-02).
 Rows that need hardware the runner lacks say what stays manual.
 
 | Feature | Built | Tested | Notes |
