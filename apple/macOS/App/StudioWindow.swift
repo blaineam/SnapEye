@@ -85,6 +85,16 @@ final class StudioController: ObservableObject {
         AppModel.shared.presentation.source = source
     }
 
+    /// Pick video files and put them in the media pool. The engine opens them by path, so the file stays where it is.
+    func chooseVideos() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls, model = model
+        Task { for u in urls { await model.importMedia(u) } }
+    }
+
     func setVirtualCamera(_ on: Bool) {
         if on {
             let ring = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -129,6 +139,11 @@ struct StudioWindowContent: View {
                 Spacer()
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
+            Divider()
+            DisclosureGroup("Video clips") {
+                MediaPoolView(model: controller.model, onImport: { controller.chooseVideos() }).padding(.top, 6)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6).accessibilityIdentifier("studio-media-group")
             Divider()
             StudioView(model: controller.model, pictures: controller.pictures)
         }

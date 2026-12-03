@@ -40,6 +40,9 @@ public final class StudioModel: ObservableObject {
         await run { try client.press("follow_words", arg: payload.value) }
     }
 
+    /// Show a message the host itself produced (a file that could not be read), the way a refusal from the engine shows.
+    public func showMessage(_ text: String) async { message = text }
+
     /// Keep the state fresh (meters, program and preview, the autopilot's position).
     public func startPolling(every interval: Duration = .milliseconds(400)) {
         poll?.cancel()
