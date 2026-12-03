@@ -339,6 +339,15 @@ impl Engine {
         Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades)?)
     }
 
+    /// Audio sinks for the recording in progress: the program mix (before the delay, matching
+    /// the live program picture) and one per source (that source's own sound, such as a camera's
+    /// microphone). The audio runtime writes blocks into them; they land in the same MP4 as the
+    /// matching pictures. `None` when not recording.
+    pub fn audio_sinks(&mut self) -> Option<crate::record::RecordingAudio> {
+        let ids: Vec<String> = self.sources.keys().cloned().collect();
+        self.iso.as_mut().map(|iso| iso.audio_sinks(&ids))
+    }
+
     pub fn edit_list(&self) -> Option<&EditList> {
         self.studio.edit_list()
     }
@@ -399,6 +408,7 @@ impl Engine {
             .render(self.studio.project(), &plan, &fx, stinger_frame, now);
         if let Some(iso) = &mut self.iso {
             iso.program_frame(&live)?;
+            iso.drain_audio()?;
         }
         let delayed = match &mut self.delay {
             Some(d) => {

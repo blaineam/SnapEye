@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
+use studio_core::audio_track::{AudioBlock, AudioSink};
 use studio_core::edit::EditList;
 use studio_core::time::{Fps, Micros};
 
@@ -29,6 +30,17 @@ pub enum RecordError {
 /// Takes pictures, with times relative to the start of the recording, and writes a file.
 pub trait FrameSink: Send {
     fn write(&mut self, frame: &Frame) -> Result<(), RecordError>;
+    /// Audio for the file, in order and gap-free from time zero (the recorder fills any silence
+    /// before the first block, so `block.at_us` is the stream position). Sinks that cannot carry
+    /// audio keep the default and say so with [`FrameSink::carries_audio`].
+    fn write_audio(&mut self, block: &AudioBlock) -> Result<(), RecordError> {
+        let _ = block;
+        Ok(())
+    }
+    /// Whether this sink puts audio in its file.
+    fn carries_audio(&self) -> bool {
+        false
+    }
     /// Finish the file; returns how many pictures it holds.
     fn finish(self: Box<Self>) -> Result<u64, RecordError>;
 }
@@ -45,9 +57,25 @@ pub trait SinkFactory: Send {
 
 /// Keeps every written picture in memory, by file path. Lossless, so tests can compare exactly.
 #[derive(Clone, Default)]
-pub struct MemoryStore(pub Arc<Mutex<BTreeMap<PathBuf, Vec<Frame>>>>);
+pub struct MemoryStore(
+    pub Arc<Mutex<BTreeMap<PathBuf, Vec<Frame>>>>,
+    pub Arc<Mutex<BTreeMap<PathBuf, StoredAudio>>>,
+);
+
+/// Audio a memory sink was given: the rate, channel count and every sample, interleaved.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StoredAudio {
+    pub rate: u32,
+    pub channels: u8,
+    pub samples: Vec<f32>,
+}
 
 impl MemoryStore {
+    /// The audio written to a file, if any.
+    pub fn audio(&self, path: &Path) -> Option<StoredAudio> {
+        self.1.lock().expect("store lock").get(path).cloned()
+    }
+
     pub fn frames(&self, path: &Path) -> Vec<Frame> {
         self.0
             .lock()
@@ -76,6 +104,17 @@ impl FrameSink for MemorySink {
             .or_default()
             .push(f.clone());
         Ok(())
+    }
+    fn write_audio(&mut self, b: &AudioBlock) -> Result<(), RecordError> {
+        let mut g = self.store.1.lock().expect("store lock");
+        let a = g.entry(self.path.clone()).or_default();
+        a.rate = b.rate;
+        a.channels = b.channels;
+        a.samples.extend_from_slice(&b.samples);
+        Ok(())
+    }
+    fn carries_audio(&self) -> bool {
+        true
     }
     fn finish(self: Box<Self>) -> Result<u64, RecordError> {
         Ok(self.store.frames(&self.path).len() as u64)
@@ -260,6 +299,107 @@ struct Track {
     sink: Box<dyn FrameSink>,
 }
 
+// ---- audio into the files ---------------------------------------------------------------------
+
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+
+enum AudioMsg {
+    Block(AudioBlock),
+    End,
+}
+
+/// The audio runtime's end of one file's audio: blocks go over a channel to the recorder, which
+/// writes them into the file from the engine's own thread (so file writers stay single-threaded).
+struct ChannelAudioSink {
+    tx: Sender<AudioMsg>,
+    frames: u64,
+}
+
+impl AudioSink for ChannelAudioSink {
+    fn write(&mut self, block: &AudioBlock) -> Result<(), String> {
+        self.frames += block.frames() as u64;
+        self.tx
+            .send(AudioMsg::Block(block.clone()))
+            .map_err(|_| "the recording has ended".to_string())
+    }
+    fn finish(self: Box<Self>) -> Result<u64, String> {
+        let _ = self.tx.send(AudioMsg::End);
+        Ok(self.frames)
+    }
+}
+
+/// The audio sinks of a recording in progress: the program mix and one per source.
+pub struct RecordingAudio {
+    pub program: Box<dyn AudioSink>,
+    pub sources: BTreeMap<String, Box<dyn AudioSink>>,
+}
+
+/// Where one file's audio has got to.
+struct AudioLane {
+    rx: Receiver<AudioMsg>,
+    rate: u32,
+    channels: u8,
+    /// Sample frames written so far (the stream position).
+    written: u64,
+    ended: bool,
+}
+
+impl AudioLane {
+    fn new() -> (AudioLane, Box<dyn AudioSink>) {
+        let (tx, rx) = channel();
+        (
+            AudioLane {
+                rx,
+                rate: 0,
+                channels: 0,
+                written: 0,
+                ended: false,
+            },
+            Box::new(ChannelAudioSink { tx, frames: 0 }),
+        )
+    }
+
+    /// Hand every waiting block to the file's sink; false when the sink cannot take audio yet.
+    fn drain(&mut self, sink: &mut dyn FrameSink) -> Result<(), RecordError> {
+        loop {
+            match self.rx.try_recv() {
+                Ok(AudioMsg::Block(b)) => {
+                    if !sink.carries_audio() {
+                        continue; // a file that cannot hold audio drops it
+                    }
+                    if b.channels == 0 || b.rate == 0 {
+                        continue;
+                    }
+                    if self.written == 0 && b.at_us > 0 {
+                        // Silence up to where the audio starts, so audio and pictures share a zero.
+                        let lead = (b.at_us as u128 * u128::from(b.rate) / 1_000_000) as usize;
+                        let silence = AudioBlock {
+                            at_us: 0,
+                            rate: b.rate,
+                            channels: b.channels,
+                            samples: vec![0.0; lead * usize::from(b.channels)],
+                        };
+                        sink.write_audio(&silence)?;
+                        self.written = lead as u64;
+                    }
+                    self.rate = b.rate;
+                    self.channels = b.channels;
+                    let placed = AudioBlock {
+                        at_us: (self.written as u128 * 1_000_000 / u128::from(b.rate)) as u64,
+                        ..b
+                    };
+                    self.written += placed.frames() as u64;
+                    sink.write_audio(&placed)?;
+                }
+                Ok(AudioMsg::End) => {
+                    self.ended = true;
+                }
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => return Ok(()),
+            }
+        }
+    }
+}
+
 /// A recording in progress.
 pub struct IsoRecorder {
     dir: PathBuf,
@@ -274,6 +414,8 @@ pub struct IsoRecorder {
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
     titles: TitleTrack,
+    program_audio: Option<AudioLane>,
+    source_audio: BTreeMap<String, AudioLane>,
 }
 
 fn file_name(source: &str) -> String {
@@ -312,7 +454,40 @@ impl IsoRecorder {
             program: None,
             frames_written: BTreeMap::new(),
             titles: TitleTrack::default(),
+            program_audio: None,
+            source_audio: BTreeMap::new(),
         })
+    }
+
+    /// Audio sinks for this recording: the program mix and one per named source. The audio
+    /// runtime writes blocks into them; each lands in the matching file when the engine next
+    /// ticks (and at the end).
+    pub fn audio_sinks(&mut self, sources: &[String]) -> RecordingAudio {
+        let (lane, program) = AudioLane::new();
+        self.program_audio = Some(lane);
+        let mut map = BTreeMap::new();
+        for id in sources {
+            let (lane, sink) = AudioLane::new();
+            self.source_audio.insert(id.clone(), lane);
+            map.insert(id.clone(), sink);
+        }
+        RecordingAudio {
+            program,
+            sources: map,
+        }
+    }
+
+    /// Write the audio that has arrived into the files. Called on every engine tick.
+    pub fn drain_audio(&mut self) -> Result<(), RecordError> {
+        if let (Some(lane), Some((_, sink))) = (&mut self.program_audio, &mut self.program) {
+            lane.drain(sink.as_mut())?;
+        }
+        for (id, lane) in &mut self.source_audio {
+            if let Some(t) = self.tracks.iter_mut().find(|t| &t.source == id) {
+                lane.drain(t.sink.as_mut())?;
+            }
+        }
+        Ok(())
     }
 
     pub fn started_at(&self) -> Micros {
@@ -380,14 +555,18 @@ impl IsoRecorder {
 
     /// Close every file and write `edit-list.json` and `iso.json`.
     pub fn finish(
-        self,
+        mut self,
         edit: &EditList,
         length_us: Micros,
         captions: Option<&CaptionLayer>,
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
-        let mut sources = Vec::new();
         let mut problems = Vec::new();
+        // Audio that arrived since the last tick goes into the files before they are closed.
+        if let Err(e) = self.drain_audio() {
+            problems.push(format!("audio: {e}"));
+        }
+        let mut sources = Vec::new();
         // One file that cannot be finished (an encoder that failed, a camera that never sent a
         // picture) must not lose the others, the edit list or the manifest.
         for t in self.tracks {

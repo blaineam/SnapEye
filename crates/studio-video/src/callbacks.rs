@@ -17,6 +17,7 @@ use std::ffi::{c_char, c_void, CString};
 use std::path::Path;
 use std::sync::Mutex;
 
+use studio_core::audio_track::AudioBlock;
 use studio_core::time::{Fps, Micros};
 
 use crate::frame::Frame;
@@ -46,6 +47,21 @@ pub struct SinkCallbacks {
         pts_us: u64,
     ) -> i32,
     pub finish: extern "C" fn(user: *mut c_void, handle: *mut c_void) -> i64,
+    /// Optional (null): audio for the same file. Interleaved 32-bit float samples, `frames` sample
+    /// frames of `channels` (1 or 2) at `rate`, in order and gap-free from the start of the file;
+    /// `at_us` is the stream position of the first sample. Encode AAC and mux it with the video
+    /// (AVAssetWriterInput with kAudioFormatMPEG4AAC), stamping from the same zero as the pictures.
+    pub write_audio: Option<
+        extern "C" fn(
+            user: *mut c_void,
+            handle: *mut c_void,
+            samples: *const f32,
+            frames: u32,
+            channels: u32,
+            rate: u32,
+            at_us: u64,
+        ) -> i32,
+    >,
 }
 
 #[repr(C)]
@@ -156,6 +172,32 @@ impl FrameSink for CallbackSink {
         }
         self.written += 1;
         Ok(())
+    }
+
+    fn write_audio(&mut self, b: &AudioBlock) -> Result<(), RecordError> {
+        let Some(f) = self.cb.write_audio else {
+            return Ok(());
+        };
+        let rc = f(
+            self.cb.user,
+            self.handle,
+            b.samples.as_ptr(),
+            b.frames() as u32,
+            u32::from(b.channels),
+            b.rate,
+            b.at_us,
+        );
+        if rc != 0 {
+            return Err(RecordError::Sink(format!(
+                "the app could not write audio to {} ({rc})",
+                self.path
+            )));
+        }
+        Ok(())
+    }
+
+    fn carries_audio(&self) -> bool {
+        self.cb.write_audio.is_some()
     }
 
     fn finish(self: Box<Self>) -> Result<u64, RecordError> {

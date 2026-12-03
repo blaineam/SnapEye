@@ -80,6 +80,31 @@ extern "C" fn finish(_u: *mut c_void, handle: *mut c_void) -> i64 {
     FILES.lock().unwrap().as_ref().unwrap()[&*path].2.len() as i64
 }
 
+static AUDIO: Mutex<Option<HashMap<String, (u32, u32, u64, Vec<f32>)>>> = Mutex::new(None);
+
+extern "C" fn write_audio(
+    _u: *mut c_void,
+    handle: *mut c_void,
+    samples: *const f32,
+    frames: u32,
+    channels: u32,
+    rate: u32,
+    at_us: u64,
+) -> i32 {
+    // SAFETY: handle from `create`; `samples` holds frames * channels floats.
+    let path = unsafe { &*(handle as *const String) }.clone();
+    let data = unsafe { std::slice::from_raw_parts(samples, (frames * channels) as usize) };
+    let mut g = AUDIO.lock().unwrap();
+    let e = g.get_or_insert_with(HashMap::new).entry(path).or_insert((
+        rate,
+        channels,
+        at_us,
+        Vec::new(),
+    ));
+    e.3.extend_from_slice(data);
+    0
+}
+
 extern "C" fn r_open(
     _u: *mut c_void,
     path: *const c_char,
@@ -146,6 +171,7 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
         create,
         write,
         finish,
+        write_audio: Some(write_audio),
     }));
     set_reader_callbacks(Some(ReaderCallbacks {
         user: std::ptr::null_mut(),
@@ -181,6 +207,18 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
     eng.start_recording(0, &dir, sinks).unwrap();
+    let mut audio = eng.audio_sinks().expect("recording");
+    for i in 0..5u64 {
+        audio
+            .program
+            .write(&studio_core::audio_track::AudioBlock {
+                at_us: i * 10_000,
+                rate: 48_000,
+                channels: 2,
+                samples: vec![0.1; 480 * 2],
+            })
+            .unwrap();
+    }
     for n in 0..10u64 {
         eng.tick(Fps::F25.time_of(n)).unwrap();
     }
@@ -207,6 +245,16 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
         );
         let program = &files[&dir.join("program.mp4").display().to_string()];
         assert_eq!(program.2.len(), 10, "a program picture every tick");
+    }
+
+    // Audio went through the same writer, into the program file, in order.
+    {
+        let g = AUDIO.lock().unwrap();
+        let (rate, ch, _, samples) =
+            &g.as_ref().unwrap()[&dir.join("program.mp4").display().to_string()];
+        assert_eq!((*rate, *ch), (48_000, 2));
+        assert_eq!(samples.len(), 5 * 480 * 2);
+        assert!(g.as_ref().unwrap().len() == 1, "only the program had audio");
     }
 
     // The reader gives RGBA back through `open_iso`, and rewinds.

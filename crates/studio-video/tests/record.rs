@@ -471,3 +471,64 @@ fn scaling_a_picture_keeps_flat_colour_and_the_aspect_of_the_pixels() {
     assert_eq!(s.pixel(0, 0)[..3], [255, 0, 0]);
     assert_eq!(s.pixel(3, 0)[..3], [0, 0, 255]);
 }
+
+#[test]
+fn audio_blocks_land_in_the_program_and_source_files_after_silence_up_to_their_start() {
+    use studio_core::audio_track::AudioBlock;
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
+    eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(96, 54, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    assert!(eng.audio_sinks().is_none(), "not recording yet");
+    eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    let mut audio = eng.audio_sinks().expect("recording");
+    // One second of 48 kHz stereo that starts half a second in; blocks of 10 ms.
+    let block = |at: u64, v: f32| AudioBlock {
+        at_us: at,
+        rate: 48_000,
+        channels: 2,
+        samples: vec![v; 480 * 2],
+    };
+    for i in 0..100u64 {
+        let at = 500_000 + i * 10_000;
+        audio.program.write(&block(at, 0.25)).unwrap();
+        // Mono for a source, to check each file keeps its own layout.
+        audio
+            .sources
+            .get_mut("cam1")
+            .unwrap()
+            .write(&AudioBlock {
+                at_us: at,
+                rate: 48_000,
+                channels: 1,
+                samples: vec![0.5; 480],
+            })
+            .unwrap();
+    }
+    for n in 0..50u64 {
+        eng.tick(Fps::F25.time_of(n)).unwrap();
+    }
+    let m = eng.stop_recording(secs(2)).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+    let prog = store
+        .audio(&dir.path().join("program.mp4"))
+        .expect("program audio");
+    assert_eq!((prog.rate, prog.channels), (48_000, 2));
+    // 0.5 s of silence, then 1 s of signal.
+    assert_eq!(prog.samples.len(), (24_000 + 48_000) * 2);
+    assert!(prog.samples[..24_000 * 2].iter().all(|s| *s == 0.0));
+    assert!(prog.samples[24_000 * 2..].iter().all(|s| *s == 0.25));
+    let cam = store
+        .audio(&dir.path().join("iso-cam1.mp4"))
+        .expect("camera audio");
+    assert_eq!((cam.rate, cam.channels), (48_000, 1));
+    assert_eq!(cam.samples.len(), 24_000 + 48_000);
+    assert!(
+        store.audio(&dir.path().join("iso-cam2.mp4")).is_none(),
+        "no audio, no track"
+    );
+}
