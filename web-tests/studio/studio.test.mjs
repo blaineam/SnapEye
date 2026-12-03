@@ -1486,6 +1486,35 @@ if (want("brand-mark")) {
   await page.context().close();
 }
 
+// ---- the system's file window: Choose… fills in a path; a cancel does nothing; none without a window
+if (want("file-picker")) {
+  const page = await open("&bug=1&media=1");
+  await page.addInitScript(() => { window.__picks = []; window.studioPickFile = async (kind, multiple) => { window.__picks.push([kind, multiple]); return window.__answer ?? []; }; });
+  await page.reload(); await page.waitForSelector("#tabs .tab");
+  await tab(page, "Record & stream");
+  await tid(page, "bug-choose").click();                       // cancelled: nothing happens
+  await page.waitForFunction(() => window.__picks.length === 1);
+  check((await state(page)).bug.marks.length === 0 && (await page.evaluate(() => window.__picks[0].join())) === "image,false", "Choose… for a logo asks for a picture and a cancel does nothing", "cancel");
+  await page.evaluate(() => { window.__answer = ["C:\\Brand\\logo.svg"]; });
+  await tid(page, "bug-choose").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 1);
+  check((await state(page)).bug.marks[0].image === "C:\\Brand\\logo.svg", "the chosen picture becomes the mark", "chosen");
+  await tab(page, "Media");
+  await page.evaluate(() => { window.__answer = ["C:\\v\\one.mp4", "C:\\v\\two.mov"]; });
+  await tid(page, "media-choose").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().media.clips.length === 2);
+  check((await page.evaluate(() => window.__picks.at(-1).join())) === "media,true", "Choose… in the media pool allows several files, and all are added", "several");
+  // the file window failing to open is said in words
+  await page.evaluate(() => { window.studioPickFile = async () => { throw new Error("The file window could not open: no desktop"); }; });
+  await tid(page, "media-choose").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("file window could not open"));
+  check(true, "a file window that can't open says why", "");
+  await page.context().close();
+  const plain = await open("&bug=1&media=1"); await tab(plain, "Media");
+  check(await tid(plain, "media-choose").count() === 0, "without a file window the path box is all there is", "button shown");
+  await plain.context().close();
+}
+
 // ---- dark mode and reduced motion
 if (want("dark-mode-and-reduced-motion")) {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });

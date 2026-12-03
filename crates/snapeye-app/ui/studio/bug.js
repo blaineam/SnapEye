@@ -1,6 +1,6 @@
 // A brand mark (the "bug"): a small logo in a corner of the program, with its own fade, outputs and
 // opacity. The card sets it up, shows where it will sit, and puts it up or down with its fade.
-import { esc } from "./ui-lib.js";
+import { esc, chooseFile, canChoose } from "./ui-lib.js";
 
 export const ANCHORS = [["top_left", "Top left"], ["top_center", "Top centre"], ["top_right", "Top right"], null, null, null, ["bottom_left", "Bottom left"], ["bottom_center", "Bottom centre"], ["bottom_right", "Bottom right"]];
 const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "NDI"], ["srt", "SRT"], ["preview", "Preview"]];
@@ -34,7 +34,7 @@ export function brandCard(s, ctx) {
   return `<div class="card" data-testid="brand-card"><h2>Brand mark <span class="pill ${m?.visible ? "onair" : ""}" data-testid="bug-state"><i></i>${!m ? "None" : m.visible ? (m.enabled ? "On" : "Fading out") : m.enabled ? "Waiting" : "Off"}</span></h2><div class="stack">
     <p class="muted small" style="margin:0">A small logo in a corner of the picture. It stays when scenes change, and each output can show it or not.</p>
     ${B.marks.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Which mark">${B.marks.map((x) => `<button role="radio" aria-checked="${x.id === m.id}" data-bugpick="${esc(x.id)}">${esc(x.id)}</button>`).join("")}</div>` : ""}
-    <div class="row"><input type="text" data-bugimage placeholder="C:\\Brand\\logo.png (PNG, SVG or WebP)" value="${esc(m?.image ?? "")}" aria-label="Path of the logo picture" style="flex:1"><button class="btn primary" data-bugimagego data-testid="bug-image-go">${m ? "Use this picture" : "Add the mark"}</button></div>
+    <div class="row"><input type="text" data-bugimage placeholder="C:\\Brand\\logo.png (PNG, SVG or WebP)" value="${esc(m?.image ?? "")}" aria-label="Path of the logo picture" style="flex:1">${canChoose() ? `<button class="btn" data-bugchoose data-testid="bug-choose">Choose…</button>` : ""}<button class="btn primary" data-bugimagego data-testid="bug-image-go">${m ? "Use this picture" : "Add the mark"}</button></div>
     ${m ? `<div class="bugrow"><div><div class="muted small">Corner</div><div class="anchors" role="radiogroup" aria-label="Corner">${ANCHORS.map((a) => a ? `<button role="radio" aria-checked="${m.anchor === a[0]}" aria-label="${a[1]}" data-anchor="${a[0]}" data-testid="anchor-${a[0]}" class="${m.anchor === a[0] ? "on" : ""}"></button>` : `<i></i>`).join("")}</div></div>
       <div class="bugpreview" data-testid="bug-preview" aria-label="Where the mark sits">${markEl(m, safeOf(B), m.opacity, "bug-preview-mark")}</div></div>
     <label class="f">Size <span data-testid="bug-size-val">${m.size_pct}%</span><input type="range" min="1" max="50" step="1" value="${m.size_pct}" data-bugnum="size_pct" aria-label="Size, percent of the picture width"></label>
@@ -53,6 +53,10 @@ export function mountBrand(main, s, ctx) {
   const B = s.bug; if (!B) return;
   const m = B.marks.find((x) => x.id === ctx.ui.selection.mark) ?? B.marks[0], send = ctx.send;
   main.querySelectorAll("[data-bugpick]").forEach((b) => b.addEventListener("click", () => { ctx.ui.selection.mark = b.dataset.bugpick; ctx.rerender(); }));
+  main.querySelector("[data-bugchoose]")?.addEventListener("click", async () => {
+    try { const [p] = (await chooseFile("image")) ?? []; if (p) { main.querySelector("[data-bugimage]").value = p; send("bug_set", { ...(m ? { mark: m.id } : {}), image: p }); } }
+    catch (e) { ctx.fail(e); }
+  });
   main.querySelector("[data-bugimagego]")?.addEventListener("click", () => { const v = main.querySelector("[data-bugimage]").value.trim(); if (v) send("bug_set", { ...(m ? { mark: m.id } : {}), image: v }); });
   if (!m) return;
   main.querySelectorAll("[data-anchor]").forEach((b) => b.addEventListener("click", () => send("bug_set", { mark: m.id, anchor: b.dataset.anchor })));

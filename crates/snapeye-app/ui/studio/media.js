@@ -1,7 +1,7 @@
 // Video and sound files played on cue: a pool of clips (import, remove), a transport for the chosen
 // clip (play, pause, stop, restart, seek, loop, volume, play when taken, what happens at the end),
 // and a button that makes the clip a scene for the switcher and the rundown.
-import { esc, fmtTime } from "./ui-lib.js";
+import { esc, fmtTime, chooseFile, canChoose } from "./ui-lib.js";
 
 const END = [["hold", "Stay on the last picture"], ["black", "Go to black"], ["previous", "Go back to the scene before"], ["next_cue", "Go to the next cue"]];
 export const clipOfScene = (s, sceneId) => s.media?.clips.find((c) => c.sceneId === sceneId) ?? null;
@@ -20,7 +20,7 @@ export const mediaView = {
     return `<div class="grid cols2"><div class="card" data-testid="media-pool"><h2>Media <span class="muted small">video and sound files to play on cue</span></h2><div class="stack">
       ${ctx.remote ? "" : `<div class="dropzone" data-dropzone data-testid="media-drop" tabindex="0" aria-label="Drop a video or sound file here">
         <div>Drop a file here, or type where it is</div>
-        <div class="row"><input type="text" data-mpath placeholder="C:\\Videos\\intro.mp4" aria-label="Path of a video or sound file" style="flex:1"><button class="btn primary" data-mimport data-testid="media-import">Add</button></div></div>`}
+        <div class="row"><input type="text" data-mpath placeholder="C:\\Videos\\intro.mp4" aria-label="Path of a video or sound file" style="flex:1">${canChoose() ? `<button class="btn" data-mchoose data-testid="media-choose">Choose…</button>` : ""}<button class="btn primary" data-mimport data-testid="media-import">Add</button></div></div>`}
       ${M.clips.length ? `<div class="cliplist" role="listbox" aria-label="Clips">${M.clips.map((x) => `<div class="clip ${x.id === sel.clip ? "sel" : ""}" role="option" aria-selected="${x.id === sel.clip}" tabindex="0" data-clip="${x.id}" data-testid="clip-${x.id}">${thumb(x)}
         <div class="clipinfo"><b>${esc(x.name)}</b><div class="muted small">${fmtTime(x.durationMs)}${x.width ? ` · ${x.width}×${x.height}` : ""}</div>
         <div class="row"><span class="pill small ${x.hasAudio ? "ok" : ""}" data-testid="audio-${x.id}"><i></i>${x.hasAudio ? "Sound" : "No sound"}</span>${x.sceneId ? `<span class="pill small info"><i></i>Scene</span>` : ""}${x.state === "playing" ? `<span class="pill small onair"><i></i>Playing</span>` : ""}</div></div></div>`).join("")}</div>`
@@ -42,6 +42,10 @@ export const mediaView = {
     const send = ctx.send, sel = ctx.ui.selection, id = sel.clip;
     main.querySelectorAll("[data-clip]").forEach((e) => { const pick = () => { sel.clip = e.dataset.clip; ctx.rerender(); }; e.addEventListener("click", pick); e.addEventListener("keydown", (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), pick())); });
     const imp = () => { const el = main.querySelector("[data-mpath]"); if (el?.value.trim()) { send("media_import", { path: el.value.trim() }); el.value = ""; } };
+    main.querySelector("[data-mchoose]")?.addEventListener("click", async () => {
+      try { for (const p of (await chooseFile("media", true)) ?? []) send("media_import", { path: p }); }
+      catch (e) { ctx.fail(e); }
+    });
     main.querySelector("[data-mimport]")?.addEventListener("click", imp);
     main.querySelector("[data-mpath]")?.addEventListener("keydown", (e) => e.key === "Enter" && imp());
     // files dropped on the window carry their paths in the desktop app

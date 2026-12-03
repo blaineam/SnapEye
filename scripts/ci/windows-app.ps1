@@ -283,6 +283,7 @@ $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
 $errLog = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
 # The web views listen for a debugger on 9222, so a blank Studio window can be asked what went wrong.
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+$env:SNAPEYE_PICK_FILE = ''   # the file window answers 'cancelled' at once instead of waiting for a person
 $p = Start-Process $app -ArgumentList '--background' -PassThru -RedirectStandardError $errLog -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'app-stdout.txt')
 $base = 'http://127.0.0.1:7878'
 $up = $false
@@ -291,6 +292,22 @@ Check $up 'the remote answers on port 7878 once it is on' 'the remote never star
 # HttpClient, because Invoke-WebRequest turns a redirect it was told not to follow into an error.
 $handler = [System.Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false
 $http = [System.Net.Http.HttpClient]::new($handler)
+# Run a JavaScript expression in the Studio page through the web view's debugger (awaiting a promise); returns its value.
+function Invoke-StudioPage([string]$expr) {
+    $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5
+    $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0]
+    if (-not $pg) { return $null }
+    $ws = [System.Net.WebSockets.ClientWebSocket]::new()
+    $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $msg = (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; awaitPromise = $true; returnByValue = $true } } | ConvertTo-Json -Depth 5 -Compress)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $buf = New-Object byte[] 65536
+    $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $ws.Dispose()
+    ([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count) | ConvertFrom-Json).result.result.value
+}
+
 # Ask the Studio page itself (through the web view's debugging port) why it looks blank.
 function Show-WebViewDiagnostics {
     try {
@@ -476,6 +493,13 @@ if ($up) {
         $txt = Join-Path $env:RUNNER_TEMP 'not-media.txt'; Set-Content $txt 'hello'
         $md1 = Studio ('{"op":"press","id":"media_import","arg":{"path":' + ($txt | ConvertTo-Json) + '}}')
         Check ($md1 -and -not $md1.ok -and ($md1.error -like "*isn't a video*" -or $md1.error -like '*ffprobe*')) 'importing a text file is refused in words' "import gave $($md1 | ConvertTo-Json -Compress -Depth 4)"
+        # The file window: the command exists and answers (the test hook stands in for a person choosing)
+        try {
+            $pick = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_pick_file', { kind: 'image', multiple: false }).then(function (p) { return JSON.stringify(p) }, function (e) { return 'error: ' + e })"
+            Check ($pick -eq '[]') 'the file window command is there and a cancel gives no file' "pick gave: $pick"
+            $bad = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_pick_file', { kind: 'secrets', multiple: false }).then(function (p) { return 'ok' }, function (e) { return String(e) })"
+            Check ($bad -like "*not something Studio can ask for*") 'asking the file window for something it does not offer is refused in words' "bad kind gave: $bad"
+        } catch { Check $false 'the file window command can be called from the Studio page' "could not call it: $($_.Exception.Message)" }
         # Keyboard: the usual keys exist and an unbound key is harmless
         $k0 = Studio '{"op":"state"}'
         $ki = $k0.state.items | Where-Object kind -eq 'keys' | Select-Object -First 1

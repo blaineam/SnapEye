@@ -38,6 +38,10 @@ serde.workspace = true
 serde_json.workspace = true
 base64 = "0.22"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The native file chooser (the same GTK that Tauri already links).
+gtk = "0.19"
+
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 # Microphone capture for the autopilot (WASAPI); Linux uses a recorder program and needs no sound library.
@@ -48,6 +52,7 @@ windows = { version = "0.101", features = [
     "Win32_System_Com",
     "Win32_System_Registry",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

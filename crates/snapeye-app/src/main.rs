@@ -11,6 +11,8 @@ mod install;
 #[cfg(target_os = "linux")]
 #[path = "install_linux.rs"]
 mod install;
+#[cfg(any(windows, target_os = "linux"))]
+mod pick;
 #[cfg(windows)]
 mod quick_vcam;
 #[cfg(any(windows, target_os = "linux"))]

@@ -73,7 +73,7 @@ function showError() {
   d.className = "banner warn"; d.setAttribute("role", "alert"); d.innerHTML = `<span class="grow">${esc(ui.error)}</span><button class="btn small" type="button">OK</button>`;
   d.querySelector("button").onclick = () => d.remove(); el.prepend(d); setTimeout(() => d.remove(), 6000);
 }
-const ctx = { remote, local: {}, send, ui, engine, rerender: () => render(true), tabTo };
+const ctx = { remote, local: {}, send, fail: (e) => { ui.error = (e && e.message) || String(e); showError(); }, ui, engine, rerender: () => render(true), tabTo };
 
 function tabTo(k) { tab = k; render(true); const t = $(`#tabs [data-tab="${k}"]`); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 

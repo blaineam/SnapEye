@@ -37,3 +37,13 @@ export const originLine = (s) => {
   const how = { auto: `<span class="auto">Auto-director</span>${s.director.lastReason && s.director.lastReason !== "Off" ? ": " + esc(s.director.lastReason) : ""}`, manual: "<b>You</b> (manual)", cue: "<b>Cue</b>", standby: "<b>Standby</b> phrase" }[e.origin] || esc(e.origin);
   return `<span class="origin" data-testid="origin">Last change: ${how} → ${esc(sceneName(s, e.scene))}</span>`;
 };
+
+/** Ask the system for a file: "image", "media", "deck" or "plugin". Resolves to the chosen paths
+ *  (none when cancelled), or null when this page has no file window (a phone, a plain browser). */
+export async function chooseFile(kind, multiple = false) {
+  if (typeof window.studioPickFile === "function") return window.studioPickFile(kind, multiple);
+  const inv = window.__TAURI__?.core?.invoke;
+  if (!inv) return null;
+  return inv("studio_pick_file", { kind, multiple });
+}
+export const canChoose = () => typeof window.studioPickFile === "function" || !!window.__TAURI__?.core?.invoke;
