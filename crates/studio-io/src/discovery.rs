@@ -119,7 +119,7 @@ pub fn parse_ws_reply(xml: &str, from: &str) -> Vec<CameraDescriptor> {
             scopes
                 .split_whitespace()
                 .find_map(|s| s.split(&format!("onvif://www.onvif.org/{key}/")).nth(1))
-                .map(|v| pct(v))
+                .map(pct)
         };
         let host = xaddr
             .as_deref()
@@ -429,8 +429,6 @@ pub fn test_mdns_answer(instance: &str, host: &str, ip: [u8; 4], port: u16, path
     let mut m = vec![0, 0, 0x84, 0, 0, 0, 0, 4, 0, 0, 0, 0];
     let svc_at = m.len();
     dns_name("_rtsp._tcp.local", &mut m);
-    let ptr_name =
-        |m: &mut Vec<u8>| m.extend_from_slice(&[0xc0 | (svc_at >> 8) as u8, svc_at as u8]);
     // PTR _rtsp._tcp.local -> "<instance>._rtsp._tcp.local"
     m.extend_from_slice(&[0, 12, 0, 1, 0, 0, 0, 120]);
     let mut rd = vec![instance.len() as u8];
