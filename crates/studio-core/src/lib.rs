@@ -4,6 +4,7 @@
 //! macOS, Linux, iOS, Android and WebAssembly. The compositor, device input and the Studio window
 //! are separate work that uses this crate.
 
+pub mod audio_track;
 pub mod edit;
 pub mod editor;
 pub mod edl;
