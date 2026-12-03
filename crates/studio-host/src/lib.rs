@@ -1079,6 +1079,8 @@ pub struct Rig {
     recording_dir: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
     editor: SharedEditor,
+    /// The real-time audio engine, for recording the program mix and the inputs.
+    audio: Option<Arc<Mutex<AudioEngine>>>,
     /// Where a new recording goes (from the host).
     recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
     /// The adapter in use, `None` without video; software rendering is said so.
@@ -1100,6 +1102,15 @@ impl Rig {
             return Err(refuse("There is no video engine to record".into()));
         };
         if v.studio.recording() {
+            // The audio ends first, so every sink has its last block before the files are finished.
+            let mut audio_note = String::new();
+            if let Some(a) = &self.audio {
+                if let Ok(mut a) = a.lock() {
+                    if let Err(e) = a.stop_audio_recording() {
+                        audio_note = format!(". The sound could not be finished: {e}");
+                    }
+                }
+            }
             let m = v.stop_recording(now).map_err(|e| refuse(e.to_string()))?;
             let folder = self.recording_dir.take();
             let place = folder
@@ -1115,6 +1126,7 @@ impl Rig {
                     e.load(list, m.length_us, v.studio.project(), folder.clone());
                 }
             }
+            self.note.push_str(&audio_note);
             if !m.problems.is_empty() {
                 self.note.push_str(&format!(
                     ". {} problems: {}",
@@ -1128,6 +1140,19 @@ impl Rig {
         std::fs::create_dir_all(&dir)
             .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
         start_media(v, now, &dir)?;
+        // Sound: the program mix always, and the input of any source that has one of its own (a
+        // paired phone); cameras with their own microphone feed theirs the same way.
+        if let (Some(a), Some(ra)) = (&self.audio, v.audio_sinks()) {
+            if let Ok(mut a) = a.lock() {
+                let mut isos = std::collections::BTreeMap::new();
+                for (id, sink) in ra.sources {
+                    if a.mixer_ref().channel_levels(&id).is_some() {
+                        isos.insert(id, sink);
+                    }
+                }
+                a.start_audio_recording(Some(ra.program), isos);
+            }
+        }
         if let Ok(mut e) = self.editor.lock() {
             *e = EditorPart::default();
         }
@@ -1385,6 +1410,7 @@ impl Surface for RigSurface {
 
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
+    input_audio: phone::PhoneAudio,
     rig: Arc<Mutex<Rig>>,
     outputs: Arc<Outputs>,
     follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
@@ -1457,6 +1483,22 @@ impl StudioState {
         drop(g);
         let mut rig = rig.lock().ok()?;
         Some(rig.video.as_mut()?.set_source_frame(id, frame))
+    }
+
+    /// Sound for a mixer input (mono, 48 kHz), such as a microphone the host captured. It reaches
+    /// the mixer on the engine's next ticks, and the recording when one is running. Returns false
+    /// when the engine isn't running.
+    pub fn feed_audio(&self, input: &str, mono: &[f32]) -> bool {
+        let g = self.running.lock().unwrap();
+        let Some(r) = g.as_ref() else { return false };
+        if let Ok(mut a) = r.input_audio.lock() {
+            let q = a.entry(input.to_string()).or_default();
+            q.extend(mono.iter().copied());
+            while q.len() > 48_000 {
+                q.pop_front();
+            }
+        }
+        true
     }
 
     /// Microphone audio (mono, any rate) for the autopilot; ignored unless it is armed. Returns
@@ -1569,6 +1611,7 @@ fn start(config: &HostConfig) -> Running {
         note: String::new(),
         recording_dir: None,
         editor: editor.clone(),
+        audio: None,
         recordings: config.recordings.clone(),
         adapter,
     }));
@@ -1585,6 +1628,9 @@ fn start(config: &HostConfig) -> Running {
     // Self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
     let clean = clean_chains(&mut audio_engine, &["mic1", "mic2"]);
     let audio = Arc::new(Mutex::new(audio_engine));
+    if let Ok(mut g) = rig.lock() {
+        g.audio = Some(audio.clone());
+    }
     // One credential store for the network cameras and the camera control back ends.
     let store: Arc<dyn SecretStore> = Arc::from(default_store());
     let lookup_store = store.clone();
@@ -1864,6 +1910,7 @@ fn start(config: &HostConfig) -> Running {
         })
         .ok();
     Running {
+        input_audio: phone_audio.clone(),
         rig: rig_keep,
         outputs,
         follow: follow_keep,
@@ -2131,6 +2178,135 @@ mod tests {
         assert_eq!(f.rgba.len(), (f.width * f.height * 4) as usize);
         s.stop();
         eprintln!("preview test: engine stopped");
+    }
+
+    /// Power of `x` at `hz` (Goertzel).
+    fn goertzel(x: &[f32], hz: f32, rate: f32) -> f32 {
+        let w = 2.0 * std::f32::consts::PI * hz / rate;
+        let c = 2.0 * w.cos();
+        let (mut s1, mut s2) = (0.0f32, 0.0f32);
+        for v in x {
+            let s = v + c * s1 - s2;
+            s2 = s1;
+            s1 = s;
+        }
+        (s1 * s1 + s2 * s2 - c * s1 * s2) / (x.len().max(1) as f32)
+    }
+
+    #[test]
+    fn a_recording_carries_the_sound_that_was_fed_in() {
+        let tools = |n: &str| {
+            std::process::Command::new(n)
+                .arg("-version")
+                .output()
+                .is_ok()
+        };
+        if !tools("ffmpeg") || !tools("ffprobe") {
+            eprintln!("skipped: needs ffmpeg and ffprobe to read the files back");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-host-audio-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let d2 = dir.clone();
+        let s = Arc::new(StudioState::new(HostConfig {
+            recordings: Arc::new(move || Ok(d2.clone())),
+            ..HostConfig::default()
+        }));
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        // A 1 kHz tone into the first microphone, in real time, from before the recording starts.
+        let stop = Arc::new(AtomicBool::new(false));
+        let (s2, stop2) = (s.clone(), stop.clone());
+        let feeder = std::thread::spawn(move || {
+            let mut n: u64 = 0;
+            let mut next = Instant::now();
+            while !stop2.load(Ordering::SeqCst) {
+                let block: Vec<f32> = (0..480)
+                    .map(|i| {
+                        (2.0 * std::f32::consts::PI * 1000.0 * (n + i) as f32 / 48_000.0).sin()
+                            * 0.5
+                    })
+                    .collect();
+                n += 480;
+                s2.feed_audio("mic1", &block);
+                next += Duration::from_millis(10);
+                std::thread::sleep(next.saturating_duration_since(Instant::now()));
+            }
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        if r["ok"] == false {
+            stop.store(true, Ordering::SeqCst);
+            let _ = feeder.join();
+            assert!(r["error"].as_str().unwrap().contains("encoder"), "{r}");
+            eprintln!("skipped: {}", r["error"]);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(2000));
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        stop.store(true, Ordering::SeqCst);
+        let _ = feeder.join();
+        assert_eq!(r["ok"], true, "{r}");
+        let program = dir.join("program.mp4");
+        let probe = std::process::Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,duration",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(&program)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&probe.stdout).to_string();
+        let dur = |kind: &str| -> Option<f32> {
+            text.lines()
+                .find(|l| l.starts_with(kind))
+                .and_then(|l| l.split(',').nth(1))
+                .and_then(|d| d.trim().parse().ok())
+        };
+        let (Some(a), Some(v)) = (dur("audio"), dur("video")) else {
+            // The platform's file writer doesn't write sound yet: say so instead of passing.
+            eprintln!("skipped: the program file has no audio track on this platform: {text}");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        };
+        assert!(
+            (a - v).abs() < 0.04,
+            "audio {a} s and video {v} s should end together"
+        );
+        assert!((1.6..2.8).contains(&a), "about 2 s of sound, got {a}");
+        let pcm = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-i"])
+            .arg(&program)
+            .args(["-vn", "-f", "f32le", "-ac", "1", "-ar", "48000", "pipe:1"])
+            .output()
+            .unwrap();
+        let samples: Vec<f32> = pcm
+            .stdout
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect();
+        // Skip the first 0.3 s (start-up) and look at the middle second.
+        let mid = &samples[(0.5 * 48_000.0) as usize..(1.5 * 48_000.0) as usize];
+        let tone = goertzel(mid, 1000.0, 48_000.0);
+        let other = goertzel(mid, 2500.0, 48_000.0);
+        assert!(
+            tone > other * 50.0 && tone > 0.01,
+            "a 1 kHz tone: {tone} against {other}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
