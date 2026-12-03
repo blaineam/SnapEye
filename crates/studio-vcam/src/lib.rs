@@ -6,6 +6,8 @@
 //! and testable without a camera.
 
 pub mod cable;
+#[cfg(feature = "cable-out")]
+pub mod cable_out;
 pub mod capability;
 pub mod card;
 pub mod compose;

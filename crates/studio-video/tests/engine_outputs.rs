@@ -358,3 +358,23 @@ fn colour_grades_are_stored_with_the_recording_and_reused_by_the_re_render() {
         "an ungraded re-render would look different"
     );
 }
+
+#[test]
+fn a_scene_can_be_drawn_on_its_own_by_id_or_name() {
+    let Some(mut eng) = engine() else { return };
+    eng.tick(0).unwrap();
+    let slides = eng.render_scene_frame("slides").expect("by id");
+    assert_eq!(slides.pixel(80, 45), WHITE);
+    let name = eng
+        .studio
+        .project()
+        .scenes
+        .iter()
+        .find(|s| s.id == "pastor")
+        .unwrap()
+        .name
+        .clone();
+    let pastor = eng.render_scene_frame(&name).expect("by name");
+    assert_eq!(pastor.pixel(80, 45), BLUE);
+    assert!(eng.render_scene_frame("no such scene").is_none());
+}

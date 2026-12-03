@@ -38,6 +38,7 @@ serde_json.workspace = true
 base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
+studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",

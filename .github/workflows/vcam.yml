@@ -107,6 +107,40 @@ jobs:
         shell: pwsh
         run: ./scripts/ci/vcam-windows.ps1 -AllowUnsupported
 
+  windows-microphone:
+    name: Windows virtual microphone through a virtual audio cable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p studio-vcam --features cable-out
+      - run: cargo build --locked -p studio-vcam --features cable-out --bin vcam-cable
+      - run: cargo build --locked -p studio-audio-rt --features cpal --bins
+      - name: Add a virtual speaker and microphone (a virtual audio cable)
+        run: ./scripts/ci/windows-virtual-audio.ps1
+      - name: Allow desktop apps to use the microphone
+        run: ./scripts/ci/windows-mic-access.ps1
+      - name: SnapEye finds the cable among the outputs
+        shell: pwsh
+        run: |
+          $o = ./target/debug/vcam-cable.exe --list | Out-String
+          Write-Host $o
+          if ($o -notmatch 'cable: ') { throw 'no output device listing' }
+          if ($o -match 'cable: none') { throw 'SnapEye did not recognise the virtual audio cable' }
+      - name: The tone played by SnapEye is in the cable's microphone (the driver may not loop back)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $t = Start-Process ./target/debug/vcam-cable.exe -ArgumentList '--seconds', '8' -NoNewWindow -PassThru
+          Start-Sleep -Seconds 1
+          ./target/debug/studio-audio-capture.exe --seconds 5 --expect-tone 1000 --out shots/cable
+          $t | Wait-Process -Timeout 20
+
   macos-extension:
     name: macOS camera extension builds (unsigned) and the C reader works
     runs-on: macos-latest

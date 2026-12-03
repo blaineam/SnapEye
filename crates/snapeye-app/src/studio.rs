@@ -262,6 +262,12 @@ fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanRig {
 
 /// The virtual camera and microphone as the page controls them. The camera runs on Windows (the
 /// Media Foundation virtual camera fed from the program); elsewhere the card says what is missing.
+/// A picture the camera wants from the studio instead of the program.
+enum CamWant {
+    Preview,
+    Scene(String),
+}
+
 struct VcamHost {
     ctl: studio_vcam::controller::Controller,
     #[cfg(windows)]
@@ -270,6 +276,10 @@ struct VcamHost {
     lin: Option<studio_vcam::platform::linux::LinuxCamera>,
     #[cfg(target_os = "linux")]
     lmic: Option<studio_vcam::platform::linux::LinuxMic>,
+    #[cfg(windows)]
+    wmic: Option<studio_vcam::cable_out::CableOut>,
+    /// Output device names, for finding a virtual audio cable (refreshed when the switch is used).
+    outputs: Vec<String>,
 }
 
 /// The virtual camera is created in the multithreaded COM apartment (`VirtualCamera::start`), where
@@ -299,6 +309,14 @@ impl Drop for WinVcam {
     }
 }
 
+/// Output device names where a virtual cable could show up (Windows).
+fn win_outputs() -> Vec<String> {
+    #[cfg(windows)]
+    return studio_vcam::cable_out::output_device_names();
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
 fn this_os() -> studio_vcam::capability::Os {
     #[cfg(windows)]
     return studio_vcam::capability::Os::Windows {
@@ -326,6 +344,9 @@ impl VcamHost {
             lin: None,
             #[cfg(target_os = "linux")]
             lmic: None,
+            #[cfg(windows)]
+            wmic: None,
+            outputs: win_outputs(),
         }
     }
 
@@ -393,23 +414,19 @@ impl VcamHost {
         }
     }
 
-    /// Only the program and the preview have pictures to send; a layout or slides-only camera
-    /// needs the compositor to render them for the camera and is not built.
-    fn source_available(&self) -> bool {
-        matches!(
-            self.ctl.cfg.source,
-            studio_vcam::config::VcamSource::Program
-                | studio_vcam::config::VcamSource::Preview
-                | studio_vcam::config::VcamSource::QuickOverlay
-        )
-    }
-
-    fn wants_preview(&self) -> bool {
-        self.ctl.enabled
-            && matches!(
-                self.ctl.cfg.source,
-                studio_vcam::config::VcamSource::Preview
-            )
+    /// What the camera needs drawn besides the program: the preview, or a scene on its own (a
+    /// chosen layout, or the slides scene for slides-only). `None` sends the program.
+    fn wanted(&self) -> Option<CamWant> {
+        use studio_vcam::config::VcamSource as S;
+        if !self.ctl.enabled {
+            return None;
+        }
+        match &self.ctl.cfg.source {
+            S::Preview => Some(CamWant::Preview),
+            S::Layout(n) => Some(CamWant::Scene(n.clone())),
+            S::SlidesOnly => Some(CamWant::Scene("slides".into())),
+            S::Program | S::QuickOverlay => None,
+        }
     }
 
     #[cfg(target_os = "linux")]
@@ -424,7 +441,18 @@ impl VcamHost {
         Ok(())
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    fn start_mic(&mut self) -> Result<(), String> {
+        use studio_vcam::cable::{find_cable, guidance, Platform};
+        self.outputs = win_outputs();
+        let Some(cable) = find_cable(Platform::Windows, &self.outputs) else {
+            return Err(guidance(Platform::Windows, None));
+        };
+        self.wmic = Some(studio_vcam::cable_out::CableOut::start(&cable.send_to)?);
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
     fn start_mic(&mut self) -> Result<(), String> {
         Err(studio_vcam::capability::capability(this_os()).microphone_text)
     }
@@ -433,6 +461,10 @@ impl VcamHost {
         #[cfg(target_os = "linux")]
         {
             self.lmic = None;
+        }
+        #[cfg(windows)]
+        {
+            self.wmic = None;
         }
     }
 
@@ -445,20 +477,17 @@ impl VcamHost {
                 self.ctl.mic_on = false;
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        if let Some(m) = &mut self.wmic {
+            m.push(l, r);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = (l, r);
     }
 
     fn press(&mut self, id: &str, arg: &Value) -> Result<(), PressError> {
         use studio_vcam::controller::Effect;
-        let before = self.ctl.cfg.source.clone();
         let effect = self.ctl.press(id, arg);
-        if !self.source_available() {
-            self.ctl.cfg.source = before;
-            return Err(PressError::Refused(
-                "That camera source is not available yet: the camera can send the program or the preview".into(),
-            ));
-        }
         match effect {
             Effect::CameraChanged => {
                 if self.ctl.enabled {
@@ -512,30 +541,33 @@ impl VcamHost {
     }
 
     /// One program picture for the camera (only when the camera sends the program).
-    fn send(&mut self, rgba: &[u8], w: u32, h: u32, preview: Option<&(u32, u32, Vec<u8>)>) {
-        let picture: (&[u8], u32, u32) = match (&self.ctl.cfg.source, preview) {
-            (studio_vcam::config::VcamSource::Preview, Some((pw, ph, px))) => (px, *pw, *ph),
-            _ => (rgba, w, h),
+    fn send(&mut self, rgba: &[u8], w: u32, h: u32, alt: Option<&(u32, u32, Vec<u8>)>) {
+        // A preview, layout or slides camera sends its own picture; when that scene has none the
+        // camera sends nothing and the no-signal card says so.
+        let program = self.wanted().is_none();
+        let picture: Option<(&[u8], u32, u32)> = if program {
+            Some((rgba, w, h))
+        } else {
+            alt.map(|(pw, ph, px)| (px.as_slice(), *pw, *ph))
         };
-        let (rgba, w, h) = picture;
         #[cfg(target_os = "linux")]
         if let Some(c) = &mut self.lin {
             let now = Instant::now();
-            let _ = c.session().send_rgba(rgba, w, h, now);
+            if let Some((px, pw, ph)) = picture {
+                let _ = c.session().send_rgba(px, pw, ph, now);
+            }
             let _ = c.session().tick(now);
         }
         #[cfg(windows)]
-        let available = self.source_available();
-        #[cfg(windows)]
         if let Some(r) = &mut self.running {
             let now = Instant::now();
-            if available {
-                let _ = r.session.send_rgba(rgba, w, h, now);
+            if let Some((px, pw, ph)) = picture {
+                let _ = r.session.send_rgba(px, pw, ph, now);
             }
             let _ = r.session.tick(now);
         }
         #[cfg(not(any(windows, target_os = "linux")))]
-        let _ = (rgba, w, h);
+        let _ = picture;
     }
 }
 
@@ -548,7 +580,10 @@ impl Surface for VcamSurface {
         };
         let health = h.health();
         StateView {
-            items: vec![h.ctl.item(health, &[])],
+            items: vec![{
+                let outputs = h.outputs.clone();
+                h.ctl.item(health, &outputs)
+            }],
             ..Default::default()
         }
     }
@@ -960,7 +995,7 @@ fn start() -> Running {
                 let now = start.elapsed().as_micros() as u64;
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
                 let mut preview: Option<(u32, u32, Vec<u8>)> = None;
-                let want_preview = vcam_tick.lock().map(|v| v.wants_preview()).unwrap_or(false);
+                let want = vcam_tick.lock().ok().and_then(|v| v.wanted());
                 if let Ok(mut g) = rig.lock() {
                     // Frames go to outputs and recorders as those are wired in; the tick keeps the
                     // studio, transitions and the autopilot moving.
@@ -976,10 +1011,12 @@ fn start() -> Running {
                     if let Err(e) = ticked {
                         crate::app::log_line(&format!("studio tick: {e}"));
                     }
-                    if want_preview {
-                        if let Some(v) = &mut g.video {
-                            preview = v.render_preview().map(|f| (f.width, f.height, f.rgba));
-                        }
+                    if let (Some(w), Some(v)) = (&want, &mut g.video) {
+                        let f = match w {
+                            CamWant::Preview => v.render_preview(),
+                            CamWant::Scene(k) => v.render_scene_frame(k),
+                        };
+                        preview = f.map(|f| (f.width, f.height, f.rgba));
                     }
                     g.captions.now = now;
                     g.pilot.set_layout_inputs(studio_auto::LayoutInputs {

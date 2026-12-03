@@ -12,6 +12,7 @@ thiserror.workspace = true
 memmap2 = "0.9"
 font8x8 = "0.3"
 serde_json.workspace = true
+cpal = { version = "0.16", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -24,6 +25,10 @@ windows = { version = "0.101", features = [
     "Win32_System_Com",
     "Win32_System_Registry",
 ] }
+
+[features]
+# Plays the program audio into a virtual audio cable (Windows, macOS) through cpal.
+cable-out = ["dep:cpal"]
 
 [lints]
 workspace = true
@@ -48,4 +53,10 @@ test = false
 [[bin]]
 name = "vcam-mic"
 path = "src/bin/vcam-mic.rs"
+test = false
+
+[[bin]]
+name = "vcam-cable"
+path = "src/bin/vcam-cable.rs"
+required-features = ["cable-out"]
 test = false

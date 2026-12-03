@@ -5821,6 +5821,7 @@ dependencies = [
 name = "studio-vcam"
 version = "0.1.0"
 dependencies = [
+ "cpal",
  "font8x8",
  "libc",
  "memmap2",

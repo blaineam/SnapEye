@@ -147,6 +147,21 @@ impl Engine {
         Some(self.program.render_scene(self.studio.project(), &id, &fx).0)
     }
 
+    /// One scene drawn on its own, found by id or by name (the virtual camera's layout and
+    /// slides-only sources). `None` when no scene has that id or name.
+    pub fn render_scene_frame(&mut self, key: &str) -> Option<Frame> {
+        let project = self.studio.project();
+        let id = project
+            .scenes
+            .iter()
+            .find(|s| s.id == key)
+            .or_else(|| project.scenes.iter().find(|s| s.name == key))?
+            .id
+            .clone();
+        let fx = self.effective_fx();
+        Some(self.program.render_scene(self.studio.project(), &id, &fx).0)
+    }
+
     /// Show this tick on the open outputs: program, preview and the sanctuary screens.
     pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
         use crate::outputs::OutputRole;

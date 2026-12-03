@@ -130,5 +130,6 @@ Whether the hosted runner can then run a virtual camera is proven only by the ne
 
 Studio's camera switch hosts Windows (Media Foundation) and Linux (`LinuxCamera`: v4l2loopback when
 present, else a PipeWire node) for the program or the preview. The microphone switch hosts the Linux
-`LinuxMic`. Layout and slides-only sources are refused until the compositor can render them for the
-camera. macOS needs the signed app that embeds the extension, which is the owner's signing step.
+`LinuxMic`; on Windows it plays the program audio into a detected virtual audio cable (`CableOut`,
+cpal). Layout and slides-only sources render the scene on its own for the camera
+(`Engine::render_scene_frame`). macOS needs the signed app that embeds the extension, which is the owner's signing step.
