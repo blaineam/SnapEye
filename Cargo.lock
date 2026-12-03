@@ -3234,7 +3234,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "snapeye-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -3251,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "snapeye-core",
@@ -3261,7 +3261,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3270,7 +3270,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-output"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "dirs",
@@ -3283,7 +3283,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-platform"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "snapeye-core",
  "windows 0.101.0",
@@ -3291,7 +3291,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-remote"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "getrandom 0.3.4",
  "qrcode",
@@ -3301,7 +3301,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-testkit"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "snapeye-core",
  "snapeye-platform",

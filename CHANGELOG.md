@@ -4,6 +4,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+First release: Windows 10 and 11 (x64 and ARM64). Everything below is in it.
+
 ### Changed
 - Licence is now AGPL-3.0-or-later (was GPL-3.0-or-later), matching the owner's other open-source
   projects. Contributions come with a grant so the owner can also distribute on app stores.

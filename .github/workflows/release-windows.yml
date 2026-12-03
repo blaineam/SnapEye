@@ -132,6 +132,11 @@ jobs:
 
           **Microsoft Store:** the free Store version is the same program.
 
+          **Good to know:** the program is not code-signed yet, so Windows SmartScreen may warn the first time
+          (More info, then Run anyway). It is tested automatically on Windows machines with virtual displays,
+          sound devices and a test camera; hardware video encoders and the wide range of real webcams have had
+          less testing, so please report anything odd.
+
           Check the download against `SHA256SUMS`. Source and licence (AGPL-3.0-or-later) are in the repository.
           NOTES
           gh release create "$TAG" out/* --repo "$REPO" --title "SnapEye ${TAG#windows-v} for Windows" --notes-file notes.md --verify-tag

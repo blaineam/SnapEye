@@ -21,7 +21,7 @@ Default shortcuts: `Ctrl+Shift+3` screen, `Ctrl+Shift+4` region,
 
 ## Status
 
-Not released yet. On Windows the app works and is tested automatically on every change (hosted
+Version 1.0 for Windows is on the [releases page](https://github.com/blaineam/SnapEye/releases). It works and is tested automatically on every change (hosted
 Windows runners with virtual displays, HDR, audio devices and synthetic input): screenshots of the
 screen, a window or a region; video at 60 fps with system sound and microphone; the webcam overlay
 and separate camera file; the tray app with toolbar, settings, installer and uninstaller; and a phone
