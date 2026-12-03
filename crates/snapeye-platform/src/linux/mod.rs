@@ -365,3 +365,24 @@ pub fn install_interrupt(handler: Box<dyn Fn() + Send + Sync>) {
         });
     }
 }
+
+/// True if something on the session bus hosts tray icons (StatusNotifierWatcher).
+pub fn tray_available() -> bool {
+    use zbus::blocking::{fdo::DBusProxy, Connection};
+    let Ok(conn) = Connection::session() else {
+        return false;
+    };
+    let Ok(bus) = DBusProxy::new(&conn) else {
+        return false;
+    };
+    [
+        "org.kde.StatusNotifierWatcher",
+        "org.freedesktop.StatusNotifierWatcher",
+    ]
+    .iter()
+    .any(|n| {
+        zbus::names::BusName::try_from(*n)
+            .ok()
+            .is_some_and(|n| bus.name_has_owner(n).unwrap_or(false))
+    })
+}

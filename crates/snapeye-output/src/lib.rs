@@ -70,7 +70,9 @@ pub fn target_dir(settings: &Settings) -> Result<PathBuf> {
             .folder
             .clone()
             .ok_or_else(|| Error::Backend("no save folder is set".into())),
+        // Linux accounts without a configured Desktop (a minimal install, a kiosk) get ~/Desktop.
         _ => dirs::desktop_dir()
+            .or_else(|| dirs::home_dir().map(|h| h.join("Desktop")))
             .ok_or_else(|| Error::Backend("this account has no Desktop folder".into())),
     }
 }

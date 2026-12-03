@@ -75,3 +75,56 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sway grim wl-clipboard imagemagick dbus
       - run: dbus-run-session -- bash scripts/ci/linux-sway.sh
+
+  record-x11:
+    # Real GStreamer on a real X session, real PipeWire audio, a test camera; the files are
+    # inspected with ffprobe and ffmpeg.
+    name: Recording on X11 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install GStreamer, PipeWire and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils dbus dbus-x11 ffmpeg \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-pulseaudio \
+            pipewire pipewire-pulse wireplumber pulseaudio-utils
+      - run: xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- bash scripts/ci/linux-record.sh
+
+  app:
+    # The Tauri tray app on Linux: builds against WebKitGTK, then runs in a real X session.
+    name: Tray app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install the build libraries and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev \
+            xvfb xauth x11-utils xdotool imagemagick dbus dbus-x11 python3-dbus python3-gi file
+      - run: cargo clippy --locked -p snapeye-app --all-targets -- -D warnings
+      - run: cargo test --locked -p snapeye-app
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/ci/linux-app.sh

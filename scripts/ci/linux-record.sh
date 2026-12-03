@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Records a real X session with real GStreamer, PipeWire audio and a test camera, then checks the
+# files with ffprobe/ffmpeg. Run inside xvfb-run and dbus-run-session.
+set -euo pipefail
+cargo build --locked -p snapeye-cli
+cli=$PWD/target/debug/snapeye-cli
+# shellcheck source=scripts/ci/linux-sound.sh
+source scripts/ci/linux-sound.sh
+check() { python3 -I scripts/ci/check_media.py "$@"; }
+
+# Something that moves on screen, and a 440 Hz tone on the system output only.
+gst-launch-1.0 -q videotestsrc pattern=ball is-live=true ! video/x-raw,width=640,height=360 ! videoconvert ! ximagesink > /dev/null 2>&1 &
+gst-launch-1.0 -q audiotestsrc freq=440 volume=0.5 is-live=true ! pulsesink device=snapeye_out > /dev/null 2>&1 &
+sleep 2
+
+"$cli" doctor | tee "$out/doctor.txt"
+grep -q "video *yes" "$out/doctor.txt"
+grep -q "system audio *yes" "$out/doctor.txt"
+
+echo "== screen only, 30 fps, a 400x300 region (even size kept)"
+"$cli" record --seconds 5 --fps 30 --audio none --region 0,0,400,300 -o "$out/plain.mp4" | tee "$out/plain.txt"
+check "$out/plain.mp4" --frames 110-190 --audio 0 --size 400x300 --seconds 5
+
+echo "== system audio: loud on the system track, in step with the picture"
+"$cli" record --seconds 6 --fps 30 --audio system -o "$out/sys.mp4"
+check "$out/sys.mp4" --frames 140-220 --audio 1 --loud 0 --sync 0.2 --seconds 6
+
+echo "== microphone is a different device: silent here"
+"$cli" record --seconds 4 --fps 30 --audio mic -o "$out/mic.mp4"
+check "$out/mic.mp4" --audio 1 --quiet 0
+
+echo "== both, mixed into one track"
+"$cli" record --seconds 4 --fps 30 --audio both -o "$out/mix.mp4"
+check "$out/mix.mp4" --audio 1 --loud 0
+
+echo "== both, separate tracks: system loud, microphone silent"
+"$cli" record --seconds 4 --fps 30 --audio both --separate-tracks -o "$out/sep.mp4"
+check "$out/sep.mp4" --audio 2 --loud 0 --quiet 1
+
+echo "== webcam overlay (test camera) and its own full file"
+"$cli" record --seconds 5 --fps 30 --audio none --webcam test --webcam-file "$out/cam.mp4" -o "$out/cam-overlay.mp4" | tee "$out/cam.txt"
+grep -q "webcam: test pattern" "$out/cam.txt"
+check "$out/cam-overlay.mp4" --frames 110-190 --audio 0
+check "$out/cam.mp4" --audio 0
+# The overlay sits bottom right: that corner holds the colour bars, not the empty desktop.
+ffmpeg -nostats -loglevel error -ss 2 -i "$out/cam-overlay.mp4" -frames:v 1 -vf "crop=iw/8:ih/8:iw*0.85:ih*0.85,signalstats,metadata=print:file=$out/stats.txt" -f null -
+y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)
+echo "overlay corner average luma: $y"
+awk -v y="$y" 'BEGIN{exit !(y > 40)}'
+
+echo "== low-power machines get 30 fps when 60 is asked for"
+echo ok

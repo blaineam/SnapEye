@@ -229,7 +229,7 @@ fn camera_source(c: &CameraSource) -> String {
     match c {
         CameraSource::Device(d) => format!("v4l2src device={} do-timestamp=true", q(d)),
         CameraSource::TestPattern => {
-            "videotestsrc is-live=true pattern=ball do-timestamp=true".into()
+            "videotestsrc is-live=true pattern=smpte do-timestamp=true".into()
         }
     }
 }

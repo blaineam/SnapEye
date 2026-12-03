@@ -143,6 +143,19 @@ pub fn listen_hotkeys(bindings: &[(u32, Hotkey)]) -> Result<HotkeyListener> {
     }
 }
 
+/// Whether the desktop can show a tray icon (always on Windows; on Linux there must be a
+/// StatusNotifier host, which GNOME lacks without an extension).
+pub fn tray_available() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        linux::tray_available()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
 /// Run `handler` once when the user presses Ctrl+C (or closes the console), instead of
 /// letting the process die on the spot. A recording in progress needs this to finish its file.
 pub fn on_interrupt(handler: Box<dyn Fn() + Send + Sync>) {

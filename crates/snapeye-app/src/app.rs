@@ -108,6 +108,19 @@ impl AppState {
 }
 
 /// Show a message box (the app has no console). Skipped when `SNAPEYE_NO_DIALOG` is set.
+#[cfg(target_os = "linux")]
+fn say(title: &str, text: &str) {
+    if std::env::var_os("SNAPEYE_NO_DIALOG").is_some() {
+        return;
+    }
+    eprintln!("{title}: {text}");
+    // A desktop notification where there is a notification service.
+    let _ = std::process::Command::new("notify-send")
+        .args(["--app-name=SnapEye", title, text])
+        .status();
+}
+
+#[cfg(windows)]
 fn say(title: &str, text: &str) {
     use windows::{
         core::HSTRING,
@@ -238,10 +251,10 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("SnapEye failed to start")
-        .run(|_app, event| {
+        .run(|app, event| {
             // The app has no window most of the time; closing the last one must not quit it.
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
-                if code.is_none() {
+                if code.is_none() && app.tray_by_id("main").is_some() {
                     api.prevent_exit();
                 }
             }
@@ -326,6 +339,13 @@ fn watch_vr(app: AppHandle) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    // GNOME shows no tray icons without an extension. With nowhere to put the icon, SnapEye is
+    // an ordinary window instead: closing it quits (see the exit handler in `run`).
+    if !snapeye_platform::tray_available() {
+        log_line("no tray on this desktop: opening a window instead");
+        open_settings(app);
+        return Ok(());
+    }
     let menu = tray_menu(app, None)?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("SnapEye")
@@ -925,11 +945,21 @@ fn get_toast(state: tauri::State<'_, AppState>) -> Option<Toast> {
 }
 
 /// Show a saved file in Explorer.
+#[cfg(windows)]
 #[tauri::command]
 fn reveal(path: String) {
     let _ = std::process::Command::new("explorer")
         .arg(format!("/select,{path}"))
         .spawn();
+}
+
+/// Show a saved file in the file manager (it opens the folder; there is no portable way to
+/// select a file in every file manager).
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn reveal(path: String) {
+    let folder = Path::new(&path).parent().unwrap_or(Path::new("/"));
+    let _ = std::process::Command::new("xdg-open").arg(folder).spawn();
 }
 
 #[tauri::command]

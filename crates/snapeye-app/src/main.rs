@@ -2,20 +2,23 @@
 //! shares the same engine.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod app;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod edit;
 #[cfg(windows)]
 mod install;
+#[cfg(target_os = "linux")]
+#[path = "install_linux.rs"]
+mod install;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn main() {
     app::run();
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn main() {
-    eprintln!("The SnapEye app is Windows-only for now. Use `snapeye-cli` on this system.");
+    eprintln!("The SnapEye app is not available on this system yet. Use `snapeye-cli`.");
     std::process::exit(2);
 }
