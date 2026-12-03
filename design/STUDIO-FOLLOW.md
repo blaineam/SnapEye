@@ -159,3 +159,16 @@ disarmed (tracking only) the first time.
   and by the `follow-onnx` CI job against pinned SHA-256 sums; never bundled. The default without it is a
   deterministic hashed bag-of-words embedder (no meaning, only overlap).
 * **Test audio**: espeak-ng (GPL-3.0) runs as a separate program in CI only; nothing of it is linked or shipped.
+
+## Joined to the slides (`studio-pilot`)
+
+`ShowPilot` owns a slides `Show` and an `Autopilot`. Words go in; slide changes come out as
+`AdvanceTo` (the stage runs ahead by the configured lead, the audience follows). Any operator action
+that moves the show (next, previous, goto, rundown) is a manual override: autopilot pauses, then
+resumes from where the operator put the show. Undo shows the previous slide again at once. Song
+lyrics, scripture references and key points come from the deck's own slides and notes (via
+`studio_slides::detect`), verse text from a Bible file the user added. The window drives it with
+JSON (`arm`, `disarm`, `sensitivity`, `undo`) and reads the status back. Tested with simulated
+singing and speech through a real `Show` (`crates/studio-pilot/tests/pilot.rs`). Still to do in
+the Studio window itself (owned by `se-studio-ui`): the arm switch, position and confidence display,
+undo button and sensitivity control, calling these functions.

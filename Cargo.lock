@@ -5756,6 +5756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-pilot"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "studio-follow",
+ "studio-slides",
+]
+
+[[package]]
 name = "studio-slides"
 version = "0.1.0"
 dependencies = [
