@@ -2,7 +2,7 @@
 //! `SNAPEYE_REQUIRE_SESSION` is set, as it is in CI, where a skip would hide a broken backend.
 #![cfg(target_os = "linux")]
 
-use snapeye_core::{CaptureTarget, Frame, HdrHandling, Rect};
+use snapeye_core::{CaptureTarget, Frame, HdrHandling, PickMode, Picked, Rect};
 use snapeye_platform::{default_backend, listen_hotkeys, HotkeyWait};
 use std::time::Duration;
 use x11rb::{
@@ -225,4 +225,63 @@ fn x11_session_end_to_end() {
     drop(listener);
     // Released: the keys can be grabbed again.
     assert!(listen_hotkeys(&[(9, "Ctrl+Shift+4".parse().unwrap())]).is_ok());
+
+    // The on-screen picker, driven with a real pointer and keyboard.
+    let pointer = |kind: u8, detail: u8, x: i16, y: i16| {
+        conn.xtest_fake_input(kind, detail, 0, root, x, y, 0)
+            .unwrap();
+        conn.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(60));
+    };
+    let start_pick = |mode| {
+        let t = std::thread::spawn(move || default_backend().pick(mode));
+        std::thread::sleep(Duration::from_millis(900)); // the overlay appears
+        t
+    };
+
+    // Drag a rectangle (right and down, then the other way round).
+    let t = start_pick(PickMode::Region);
+    pointer(6, 0, 200, 200);
+    pointer(4, 1, 200, 200);
+    pointer(6, 0, 300, 260);
+    pointer(6, 0, 420, 330);
+    pointer(5, 1, 420, 330);
+    let out = t.join().unwrap().unwrap();
+    assert_eq!(out.picked, Picked::Region(Rect::new(200, 200, 220, 130)));
+    // What it froze is the desktop as it was, undimmed: the red window is red.
+    assert_eq!(
+        (out.frozen[0].frame.width, out.frozen[0].frame.height),
+        (w, h)
+    );
+    assert_eq!(px(&out.frozen[0].frame, 150, 150), [0, 0, 255, 255]);
+    let t = start_pick(PickMode::Region);
+    pointer(6, 0, 500, 400);
+    pointer(4, 1, 500, 400);
+    pointer(6, 0, 450, 350);
+    pointer(5, 1, 450, 350);
+    assert_eq!(
+        t.join().unwrap().unwrap().picked,
+        Picked::Region(Rect::new(450, 350, 50, 50))
+    );
+
+    // A click without a drag, and Escape, both cancel.
+    let t = start_pick(PickMode::Region);
+    pointer(6, 0, 600, 100);
+    pointer(4, 1, 600, 100);
+    pointer(5, 1, 600, 100);
+    assert_eq!(t.join().unwrap().unwrap().picked, Picked::Cancelled);
+    let esc = keycode(&conn, 0xff1b);
+    let t = start_pick(PickMode::Region);
+    press(&conn, root, &[esc]);
+    assert_eq!(t.join().unwrap().unwrap().picked, Picked::Cancelled);
+
+    // Point at a window.
+    let t = start_pick(PickMode::Window);
+    pointer(6, 0, 150, 150);
+    pointer(4, 1, 150, 150);
+    pointer(5, 1, 150, 150);
+    assert_eq!(
+        t.join().unwrap().unwrap().picked,
+        Picked::Window(win_info.id)
+    );
 }

@@ -7,6 +7,7 @@ mod record;
 mod session;
 mod x11;
 mod x11_hotkeys;
+mod x11_overlay;
 
 use crate::pngdec::decode_png;
 use session::Session;
@@ -329,6 +330,19 @@ impl CaptureBackend for LinuxBackend {
 
     fn cameras(&self) -> Vec<snapeye_core::camera::CameraInfo> {
         record::list_cameras()
+    }
+
+    fn pick(&mut self, mode: snapeye_core::PickMode) -> Result<snapeye_core::PickOutcome> {
+        match (&self.x11, self.session) {
+            (Some(x), Session::X11) => {
+                // Freeze the desktop first so the picker can't appear in what it picks from.
+                let frozen = x.grab(x.root_rect)?;
+                x11_overlay::pick(x, mode, frozen, x.windows())
+            }
+            _ => Err(Error::Unsupported(
+                "the on-screen picker needs an X11 session; on Wayland give a region with --region",
+            )),
+        }
     }
 
     fn monitors(&self) -> Vec<MonitorInfo> {
