@@ -254,3 +254,88 @@ fn thumbnails_and_the_on_air_set_feed_the_camera_rig() {
     on.sort();
     assert_eq!(on, vec!["cam1".to_string(), "slides".to_string()]);
 }
+
+#[test]
+fn a_transition_between_two_layout_scenes_re_renders_identically() {
+    use studio_core::transition::Transition;
+    let gpu = gpu_for_tests();
+    let Some(gpu) = gpu else { return };
+    let mut p = project();
+    p.scenes.push(Scene {
+        id: "other".into(),
+        name: "other".into(),
+        layers: vec![Layer::full("cam1")],
+    });
+    p.scene_layouts.insert(
+        "other".into(),
+        LayoutUse {
+            layout: "pip-tl".into(),
+            slots: BTreeMap::from([
+                ("content".to_string(), "cam1".to_string()),
+                ("cam1".to_string(), "slides".to_string()),
+            ]),
+        },
+    );
+    let mut e = Engine::new(Studio::new(p.clone()), Program::new(gpu.clone(), W, H));
+    e.add_source(
+        "slides",
+        Box::new(ScriptedSource::new(vec![picture([230, 230, 240])])),
+    );
+    e.add_source(
+        "cam1",
+        Box::new(ScriptedSource::new(vec![picture([200, 40, 40])])),
+    );
+    e.studio.switch(0, "show", None, Origin::Manual).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    e.tick(0).unwrap();
+    e.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    let mut live = Vec::new();
+    for n in 0..50u64 {
+        let now = Fps::F25.time_of(n);
+        if n == 10 {
+            e.studio
+                .switch(
+                    now,
+                    "other",
+                    Some(Transition::Fade {
+                        duration_us: 800_000,
+                    }),
+                    Origin::Manual,
+                )
+                .unwrap();
+        }
+        live.push(e.tick(now).unwrap().live);
+    }
+    let m = e.stop_recording(secs(2)).unwrap();
+    let edit =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+    for s in &m.sources {
+        readers.insert(
+            s.source.clone(),
+            Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+        );
+    }
+    let mut program = Program::new(gpu, W, H);
+    let out = MemoryStore::default();
+    let mut f = MemoryFactory(out.clone());
+    let path = dir.path().join("final.mp4");
+    let mut sink = f.create(&path, W, H, m.fps).unwrap();
+    rerender::render(
+        &p,
+        &edit,
+        &mut readers,
+        &mut program,
+        m.fps,
+        m.length_us,
+        sink.as_mut(),
+    )
+    .unwrap();
+    for (i, (a, b)) in out.frames(&path).iter().zip(&live).enumerate() {
+        assert_eq!(a.rgba, b.rgba, "frame {i}");
+    }
+    assert_ne!(live[5].rgba, live[20].rgba);
+}

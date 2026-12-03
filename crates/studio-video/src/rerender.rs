@@ -108,14 +108,19 @@ pub fn render_full(
             plan.titles = track.at(t, fps.time_of(1).max(1));
         }
         if !project.scene_layouts.is_empty() {
-            let mut tiles = HashMap::new();
-            if let Some(m) = studio_core::layout::layout_at(project, edit, t) {
-                // The program scene's tiles, moving through any layout change in progress.
-                tiles.insert(
-                    m.scene.clone(),
-                    studio_core::layout::tiles_at(project, edit, t),
-                );
-            }
+            // Every scene on air (the one going out during a transition too) from the edit list.
+            let tiles: HashMap<_, _> = plan
+                .outgoing
+                .iter()
+                .chain(plan.incoming.iter())
+                .filter(|id| project.scene_layouts.contains_key(*id))
+                .map(|id| {
+                    (
+                        id.clone(),
+                        studio_core::layout::scene_tiles_at(project, edit, id, t),
+                    )
+                })
+                .collect();
             program.set_scene_tiles(tiles);
         }
         let st = plan
