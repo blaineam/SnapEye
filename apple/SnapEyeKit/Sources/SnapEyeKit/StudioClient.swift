@@ -118,7 +118,7 @@ public struct StudioState: Equatable, Sendable, Decodable {
 }
 
 /// A video file in the media pool.
-public struct MediaItem: Equatable, Sendable, Identifiable {
+public struct PoolFile: Equatable, Sendable, Identifiable {
     public var id: String, name: String, path: String
     public var durationUs: Int64, sizeBytes: Int64
     public var hasAudio: Bool, inUse: Bool
@@ -128,7 +128,7 @@ public struct MediaItem: Equatable, Sendable, Identifiable {
 }
 
 /// A clip: a pool file played as a source on a scene, with a transport.
-public struct MediaClip: Equatable, Sendable, Identifiable {
+public struct EngineClip: Equatable, Sendable, Identifiable {
     public var id: String, name: String
     /// idle, playing, paused or ended.
     public var state: String
@@ -140,18 +140,18 @@ public struct MediaClip: Equatable, Sendable, Identifiable {
 }
 
 extension StudioState {
-    public var mediaPool: [MediaItem] {
+    public var poolFiles: [PoolFile] {
         items("media_item").map { i in
             let r = i.raw
-            return MediaItem(id: i.itemID, name: i.name, path: r["path"]?.string ?? "", durationUs: Int64(r["duration_us"]?.double ?? 0),
+            return PoolFile(id: i.itemID, name: i.name, path: r["path"]?.string ?? "", durationUs: Int64(r["duration_us"]?.double ?? 0),
                              sizeBytes: Int64(r["size_bytes"]?.double ?? 0), hasAudio: r["has_audio"]?.bool ?? false, inUse: r["in_use"]?.bool ?? false,
                              width: Int(r["width"]?.double ?? 0), height: Int(r["height"]?.double ?? 0), thumbnail: r["thumbnail"]?.string)
         }
     }
-    public var clips: [MediaClip] {
+    public var engineClips: [EngineClip] {
         items("media").map { i in
             let r = i.raw
-            return MediaClip(id: i.itemID, name: i.name, state: r["state"]?.string ?? "idle", positionUs: Int64(r["position_us"]?.double ?? 0),
+            return EngineClip(id: i.itemID, name: i.name, state: r["state"]?.string ?? "idle", positionUs: Int64(r["position_us"]?.double ?? 0),
                              durationUs: Int64(r["duration_us"]?.double ?? 0), volume: r["volume"]?.double ?? 1, loop: r["loop"]?.bool ?? false,
                              audio: r["audio"]?.bool ?? false, black: r["black"]?.bool ?? false)
         }

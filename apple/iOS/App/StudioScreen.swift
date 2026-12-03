@@ -112,7 +112,7 @@ final class StudioController: ObservableObject {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let copy = dir.appendingPathComponent(url.lastPathComponent)
             try FileManager.default.copyItem(at: url, to: copy)
-            let info = try await MediaProbe.probe(url: copy)
+            let info = try await ClipFileProbe.probe(url: copy)
             await model.addClip(info)
             importMessage = model.message
         } catch {

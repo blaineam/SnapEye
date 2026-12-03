@@ -46,7 +46,7 @@ public final class StudioModel: ObservableObject {
     public func showMessage(_ text: String) async { message = text }
 
     /// Put a probed file in the pool and make a clip (and its scene) from it. The file must already be inside the app's folder.
-    public func addClip(_ m: MediaInfo, loop: Bool = false) async {
+    public func addClip(_ m: ClipFileInfo, loop: Bool = false) async {
         await press("media_import", arg: m.importArgument)
         guard message == nil else { return }
         await press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name, "loop": loop])

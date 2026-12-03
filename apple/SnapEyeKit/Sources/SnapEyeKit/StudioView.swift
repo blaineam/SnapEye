@@ -151,18 +151,18 @@ public struct StudioView: View {
 
     // MARK: video clips
     @ViewBuilder private var mediaCard: some View {
-        if mediaImport != nil || !s.mediaPool.isEmpty {
+        if mediaImport != nil || !s.poolFiles.isEmpty {
             SECard {
                 HStack { Text("Video clips").font(.headline); Spacer() }
                 if let mediaImport { mediaImport }
-                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").font(.footnote).foregroundStyle(SE.muted) }
-                ForEach(s.mediaPool) { m in poolRow(m) }
-                ForEach(s.clips) { c in clipRow(c) }
+                if s.poolFiles.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").font(.footnote).foregroundStyle(SE.muted) }
+                ForEach(s.poolFiles) { m in poolRow(m) }
+                ForEach(s.engineClips) { c in clipRow(c) }
             }
         }
     }
 
-    private func poolRow(_ m: MediaItem) -> some View {
+    private func poolRow(_ m: PoolFile) -> some View {
         HStack(spacing: 10) {
             thumbnail(m)
             VStack(alignment: .leading, spacing: 2) {
@@ -184,7 +184,7 @@ public struct StudioView: View {
         .accessibilityIdentifier("studio-media-item-" + m.id)
     }
 
-    private func thumbnail(_ m: MediaItem) -> some View {
+    private func thumbnail(_ m: PoolFile) -> some View {
         Group {
             if let p = m.thumbnail, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: p) as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
                 Image(decorative: cg, scale: 1).resizable().scaledToFill()
@@ -193,7 +193,7 @@ public struct StudioView: View {
         .frame(width: 64, height: 36).clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private func clipRow(_ c: MediaClip) -> some View {
+    private func clipRow(_ c: EngineClip) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(c.name).font(.subheadline.weight(.semibold)).lineLimit(1)

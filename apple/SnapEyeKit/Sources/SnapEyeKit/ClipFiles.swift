@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 /// What the engine's media pool needs to know about a video file.
-public struct MediaInfo: Equatable, Sendable {
+public struct ClipFileInfo: Equatable, Sendable {
     public var id: String, name: String, path: String
     public var durationUs: Int64, sizeBytes: Int64
     public var hasAudio: Bool
@@ -21,7 +21,7 @@ public struct MediaInfo: Equatable, Sendable {
     }
 }
 
-public enum MediaProbeError: Error, LocalizedError, Equatable {
+public enum ClipFileError: Error, LocalizedError, Equatable {
     case notVideo, empty
     public var errorDescription: String? {
         switch self {
@@ -31,14 +31,14 @@ public enum MediaProbeError: Error, LocalizedError, Equatable {
     }
 }
 
-public enum MediaProbe {
+public enum ClipFileProbe {
     /// Reads a video file: length, size, whether it has sound, and a picture from near the start saved as a PNG next to
     /// it (`<name>.thumb.png`) when it can be made.
-    public static func probe(url: URL, id: String? = nil) async throws -> MediaInfo {
+    public static func probe(url: URL, id: String? = nil) async throws -> ClipFileInfo {
         let asset = AVURLAsset(url: url)
-        guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw MediaProbeError.notVideo }
+        guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw ClipFileError.notVideo }
         let duration = try await asset.load(.duration)
-        guard duration.seconds > 0, duration.isNumeric else { throw MediaProbeError.empty }
+        guard duration.seconds > 0, duration.isNumeric else { throw ClipFileError.empty }
         let size = try await video.load(.naturalSize)
         let transform = try await video.load(.preferredTransform)
         let upright = size.applying(transform)
@@ -53,7 +53,7 @@ public enum MediaProbe {
             let t = url.deletingPathExtension().appendingPathExtension("thumb.png")
             if (try? png.write(to: t)) != nil { thumb = t.path }
         }
-        return MediaInfo(id: id ?? UUID().uuidString.lowercased(), name: url.deletingPathExtension().lastPathComponent, path: url.path,
+        return ClipFileInfo(id: id ?? UUID().uuidString.lowercased(), name: url.deletingPathExtension().lastPathComponent, path: url.path,
                          durationUs: Int64((duration.seconds * 1_000_000).rounded()), sizeBytes: bytes, hasAudio: !audio.isEmpty,
                          width: Int(abs(upright.width)), height: Int(abs(upright.height)), thumbnailPath: thumb)
     }
