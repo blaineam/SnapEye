@@ -10,7 +10,7 @@
     "a11y": "node a11y.mjs",
     "mobile": "node mobile.mjs",
     "visual": "node visual.mjs",
-    "interop": "node interop.mjs",
+    "interop": "node interop.mjs && node interop-studio.mjs",
     "studio": "node studio/studio.test.mjs",
     "browser": "node e2e.mjs && node pwa.mjs && node a11y.mjs && node mobile.mjs && node visual.mjs",
     "slides": "node --test slides/slides.test.mjs"

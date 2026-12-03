@@ -229,7 +229,9 @@ jobs:
 
   web-interop:
     # A real browser's camera page answering the Rust receiver that Studio uses for phone and
-    # browser sources (studio-io's browser_receiver example): offer, answer, H.264 and Opus arrive.
+    # browser sources (studio-io's browser_receiver example): offer, answer, H.264 and Opus arrive; and
+    # the real Studio host (studio-host's phone_host example): the picture becomes the phone scene and shows
+    # in the program, and the microphone moves the Phone mic meter.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -247,7 +249,10 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: ffmpeg (picture decoding) and software Vulkan (the compositor)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg mesa-vulkan-drivers libvulkan1
       - run: cargo build --locked -p studio-io --example browser_receiver
+      - run: cargo build --locked -p studio-host --example phone_host
       - run: npm ci --ignore-scripts
         working-directory: web-tests
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
@@ -256,6 +261,8 @@ jobs:
         working-directory: web-tests
         env:
           SNAPEYE_RECEIVER_BIN: ${{ github.workspace }}/target/debug/examples/browser_receiver
+          SNAPEYE_STUDIO_BIN: ${{ github.workspace }}/target/debug/examples/phone_host
+          STUDIO_REQUIRE_ADAPTER: "1"
 
   scripts:
     # The Windows CI scripts are PowerShell; parse them here (PowerShell is on this runner) so a
