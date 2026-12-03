@@ -160,9 +160,13 @@ fn placeholders_inherit_position_and_size_from_layouts_and_masters() {
 
 #[test]
 fn unsupported_content_is_reported_not_silently_dropped() {
-    let d = load("table.pptx");
+    // an embedded object (OLE, a video frame...) has no native drawing
+    let ole = format!(
+        r#"<p:sld {NS}><p:cSld><p:spTree><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="o"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"/></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>"#
+    );
+    let d = one_slide_deck(&ole, None);
     assert!(
-        d.warnings[0].contains("table") && d.warnings[0].contains("flattened"),
+        d.warnings[0].contains("embedded object") && d.warnings[0].contains("flattened"),
         "{:?}",
         d.warnings
     );
@@ -235,7 +239,7 @@ fn the_import_report_says_what_was_kept_approximated_and_dropped() {
         font.detail
     );
     let t = load("table.pptx");
-    assert!(has(&t, Dropped, "Content") && t.report.iter().any(|r| r.detail.contains("table")));
+    assert!(has(&t, Preserved, "Content") && t.report.iter().any(|r| r.detail.contains("table")));
     // JSON round trip keeps it for the UI
     let j = serde_json::to_string(&t).unwrap();
     assert_eq!(serde_json::from_str::<Deck>(&j).unwrap().report, t.report);
@@ -668,4 +672,205 @@ fn picture_crops_are_imported_and_applied() {
         p[2] > 200 && p[0] < 60,
         "the red half is cut away; blue fills the picture: {p:?}"
     );
+}
+
+// ---- tables, charts, SmartArt ---------------------------------------------------------------------------
+
+fn frame_xml(uri: &str, inner: &str) -> String {
+    format!(
+        r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="g"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="914400" y="914400"/><a:ext cx="7315200" cy="3657600"/></p:xfrm><a:graphic><a:graphicData uri="{uri}">{inner}</a:graphicData></a:graphic></p:graphicFrame>"#
+    )
+}
+
+fn sld(body: &str) -> String {
+    format!(r#"<p:sld {NS}><p:cSld><p:spTree>{body}</p:spTree></p:cSld></p:sld>"#)
+}
+
+fn deck_with_parts(slide: &str, slide_rels: &str, extra: &[(&str, &str)]) -> Deck {
+    let mut parts: Vec<(&str, Vec<u8>)> = vec![
+        ("ppt/presentation.xml", PRES.as_bytes().to_vec()),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels("slides/slide1.xml").into_bytes(),
+        ),
+        ("ppt/slides/slide1.xml", slide.as_bytes().to_vec()),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            slide_rels.as_bytes().to_vec(),
+        ),
+    ];
+    for (n, d) in extra {
+        parts.push((n, d.as_bytes().to_vec()));
+    }
+    pptx::import(std::io::Cursor::new(zip_of(&parts)), "t").unwrap()
+}
+
+fn shapes(d: &Deck) -> Vec<&Shape> {
+    d.slides[0]
+        .elements
+        .iter()
+        .filter_map(|e| {
+            if let Element::Shape(s) = e {
+                Some(s)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn tables_become_editable_cells_with_fills_borders_merges_and_text() {
+    let tbl = r#"<a:tbl><a:tblPr firstRow="1"/><a:tblGrid><a:gridCol w="3657600"/><a:gridCol w="3657600"/></a:tblGrid>
+      <a:tr h="914400"><a:tc gridSpan="2"><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2400"/><a:t>Schedule</a:t></a:r></a:p></a:txBody><a:tcPr><a:solidFill><a:srgbClr val="1E3A8A"/></a:solidFill></a:tcPr></a:tc><a:tc hMerge="1"><a:txBody><a:bodyPr/><a:p/></a:txBody><a:tcPr/></a:tc></a:tr>
+      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>9am</a:t></a:r></a:p></a:txBody><a:tcPr anchor="ctr"><a:lnB w="25400"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:lnB></a:tcPr></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>Worship</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl>"#;
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/table",
+        tbl,
+    ));
+    let d = deck_with_parts(
+        &slide,
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>",
+        &[],
+    );
+    let cells = shapes(&d);
+    assert_eq!(
+        cells.len(),
+        3,
+        "the merged-away cell is not a cell of its own"
+    );
+    // the header spans both columns: it is as wide as the table
+    assert!(
+        (cells[0].rect.w - 7315200.0 / 9144000.0).abs() < 1e-3,
+        "{:?}",
+        cells[0].rect
+    );
+    assert_eq!(cells[0].fill, Some(Color::rgb(30, 58, 138)));
+    let texts: Vec<String> = cells
+        .iter()
+        .filter_map(|c| c.text.as_ref().map(|t| t.paragraphs[0].text()))
+        .collect();
+    assert_eq!(texts, ["Schedule", "9am", "Worship"]);
+    assert_eq!(
+        cells[1].stroke.map(|s| s.0),
+        Some(Color::rgb(255, 0, 0)),
+        "explicit border kept"
+    );
+    assert_eq!(cells[1].text.as_ref().unwrap().valign, VAlign::Middle);
+    // the grid: second column starts half way across the table, second row below the first
+    assert!(cells[2].rect.x > cells[1].rect.x && cells[1].rect.y > cells[0].rect.y);
+    // and it draws: the header's blue is on the page
+    let (f, _) = render_slide(&d.slides[0], 640, 480);
+    let blue = (0..480u32)
+        .flat_map(|y| (0..640u32).map(move |x| (x, y)))
+        .filter(|&(x, y)| f.px(x, y) == [30, 58, 138, 255])
+        .count();
+    assert!(blue > 5000, "{blue}");
+    assert!(d.warnings.is_empty());
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Preserved && r.detail.contains("table")));
+}
+
+const CHART_XML: &str = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Giving</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>
+<c:ser><c:tx><c:strRef><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>2025</c:v></c:pt></c:strCache></c:strRef></c:tx><c:spPr><a:solidFill><a:srgbClr val="C0392B"/></a:solidFill></c:spPr><c:cat><c:strRef><c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:strCache></c:strRef></c:cat><c:val><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>40</c:v></c:pt><c:pt idx="1"><c:v>80</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
+
+#[test]
+fn charts_are_redrawn_from_their_numbers() {
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#;
+    let d = deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", CHART_XML)]);
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    let red = Color::rgb(192, 57, 43);
+    let bars: Vec<&Shape> = shapes(&d)
+        .into_iter()
+        .filter(|s| s.fill == Some(red))
+        .collect();
+    assert_eq!(bars.len(), 2, "the series colour is kept");
+    assert!(
+        (bars[1].rect.h / bars[0].rect.h - 2.0).abs() < 1e-3,
+        "80 is twice 40"
+    );
+    let words: Vec<String> = d.slides[0]
+        .elements
+        .iter()
+        .filter_map(|e| {
+            if let Element::Text(t) = e {
+                Some(t.paragraphs[0].text())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(
+        words.contains(&"Giving".to_string()) && words.contains(&"Q1".to_string()),
+        "{words:?}"
+    );
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Approximated && r.detail.contains("chart")));
+}
+
+#[test]
+fn unsupported_chart_types_and_missing_parts_are_reported() {
+    let area = CHART_XML.replace("barChart", "areaChart");
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId5"/>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#;
+    for d in [
+        deck_with_parts(&slide, rels, &[("ppt/charts/chart1.xml", &area)]),
+        deck_with_parts(&slide, rels, &[]),
+    ] {
+        assert!(
+            d.warnings
+                .iter()
+                .any(|w| w.contains("chart") && w.contains("flattened")),
+            "{:?}",
+            d.warnings
+        );
+        assert!(d
+            .report
+            .iter()
+            .any(|r| r.status == ReportStatus::Dropped && r.detail.contains("chart")));
+    }
+}
+
+#[test]
+fn smartart_is_drawn_from_the_drawing_powerpoint_saved() {
+    let drawing = r#"<dsp:drawing xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dsp:spTree>
+      <dsp:sp modelId="1"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="3657600" cy="3657600"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="2A9D8F"/></a:solidFill></dsp:spPr><dsp:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2400"/><a:t>Plan</a:t></a:r></a:p></dsp:txBody></dsp:sp>
+      <dsp:sp modelId="2"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="3657600" y="0"/><a:ext cx="3657600" cy="3657600"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="7E57C2"/></a:solidFill></dsp:spPr><dsp:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2400"/><a:t>Do</a:t></a:r></a:p></dsp:txBody></dsp:sp></dsp:spTree></dsp:drawing>"#;
+    let slide = sld(&frame_xml(
+        "http://schemas.openxmlformats.org/drawingml/2006/diagram",
+        "",
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.microsoft.com/office/2007/relationships/diagramDrawing" Target="../diagrams/drawing1.xml"/></Relationships>"#;
+    let d = deck_with_parts(&slide, rels, &[("ppt/diagrams/drawing1.xml", drawing)]);
+    let boxes = shapes(&d);
+    assert_eq!(boxes.len(), 2, "{:?}", d.warnings);
+    // placed inside the frame (which starts one inch in), side by side
+    assert!((boxes[0].rect.x - 914400.0 / 9144000.0).abs() < 1e-3);
+    assert!((boxes[1].rect.x - boxes[0].rect.x - 3657600.0 / 9144000.0).abs() < 1e-3);
+    assert_eq!(boxes[1].fill, Some(Color::rgb(126, 87, 194)));
+    assert!(d
+        .report
+        .iter()
+        .any(|r| r.status == ReportStatus::Approximated && r.detail.contains("SmartArt")));
+    // with no saved drawing it is reported for the flatten fallback
+    let none = deck_with_parts(
+        &slide,
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>",
+        &[],
+    );
+    assert!(none
+        .warnings
+        .iter()
+        .any(|w| w.contains("SmartArt") && w.contains("flattened")));
 }

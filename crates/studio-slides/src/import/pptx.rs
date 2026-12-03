@@ -703,21 +703,7 @@ fn walk_tree<R: Read + Seek>(
                 }
                 walk_tree(ctx, n, inner, elements, dark_bg);
             }
-            "graphicFrame" => {
-                let uri = desc(n, "graphicData")
-                    .and_then(|g| g.attribute("uri"))
-                    .unwrap_or("");
-                let what = if uri.ends_with("/table") {
-                    "table"
-                } else if uri.contains("chart") {
-                    "chart"
-                } else if uri.contains("diagram") {
-                    "SmartArt diagram"
-                } else {
-                    "embedded object"
-                };
-                ctx.warnings.push(format!("slide {}: {what} is not drawn by the editable import (use the flattened import for this slide)", ctx.slide_no));
-            }
+            "graphicFrame" => parse_graphic_frame(ctx, n, map, elements, dark_bg),
             "AlternateContent" => {
                 if let Some(c) = child(n, "Choice").or_else(|| child(n, "Fallback")) {
                     walk_tree(ctx, c, map, elements, dark_bg);
@@ -731,6 +717,340 @@ fn walk_tree<R: Read + Seek>(
             }
         }
     }
+}
+
+/// Tables, charts and SmartArt: drawn natively where we can, reported where we cannot.
+fn parse_graphic_frame<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    n: Node,
+    map: GroupMap,
+    elements: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    let uri = desc(n, "graphicData")
+        .and_then(|g| g.attribute("uri"))
+        .unwrap_or("");
+    let Some(xf) = xfrm_of(n) else { return };
+    let slide_no = ctx.slide_no;
+    if uri.ends_with("/table") {
+        if let Some(tbl) = desc(n, "tbl") {
+            parse_table(ctx, tbl, xf, map, elements, dark_bg);
+            return;
+        }
+    } else if uri.contains("chart") {
+        let rid = desc(n, "chart").and_then(|c| {
+            c.attributes()
+                .find(|a| a.name() == "id")
+                .map(|a| a.value().to_owned())
+        });
+        let path = rid.and_then(|r| ctx.rels.get(&r).map(|x| x.1.clone()));
+        let xml = path.and_then(|p| ctx.pkg.text(&p));
+        let data = xml.and_then(|x| parse_chart(&x, ctx.theme));
+        match data {
+            Some(d) => {
+                let rect = rect_of(map.apply(xf), ctx.slide_w, ctx.slide_h);
+                let ink = if dark_bg {
+                    Color::WHITE
+                } else {
+                    ctx.default_text
+                };
+                elements.extend(crate::chart::chart_elements(
+                    &d,
+                    rect,
+                    ctx.slide_w / ctx.slide_h,
+                    ink,
+                ));
+                ctx.warnings.push(format!(
+                    "approx: slide {slide_no}: a chart is redrawn from its numbers (bar, column, line or pie); chart styling beyond series colours, title and legend is not carried"
+                ));
+                return;
+            }
+            None => {
+                ctx.warnings.push(format!("slide {slide_no}: this chart type (area, scatter, stock, combo, 3-D) is not drawn by the editable import (use the flattened import for this slide)"));
+                return;
+            }
+        }
+    } else if uri.contains("diagram") {
+        // PowerPoint saves a ready-made drawing of each SmartArt next to its data
+        let drawing = ctx
+            .rels
+            .values()
+            .find(|(t, _)| t == "diagramDrawing")
+            .map(|(_, p)| p.clone());
+        if let Some(xml) = drawing.and_then(|p| ctx.pkg.text(&p)) {
+            if let Ok(doc) = Document::parse(&xml) {
+                if let Some(tree) = desc(doc.root_element(), "spTree") {
+                    let outer = map.apply(xf);
+                    let inner = GroupMap {
+                        off: (outer.x, outer.y),
+                        ext: (outer.w, outer.h),
+                        ch_off: (0.0, 0.0),
+                        ch_ext: (xf.w, xf.h),
+                    };
+                    walk_tree(ctx, tree, inner, elements, dark_bg);
+                    ctx.warnings.push(format!("approx: slide {slide_no}: SmartArt is drawn from the picture of it PowerPoint saved (shapes and text, not editable as a diagram)"));
+                    return;
+                }
+            }
+        }
+    }
+    let what = if uri.ends_with("/table") {
+        "table"
+    } else if uri.contains("chart") {
+        "chart"
+    } else if uri.contains("diagram") {
+        "SmartArt diagram"
+    } else {
+        "embedded object"
+    };
+    ctx.warnings.push(format!("slide {slide_no}: {what} is not drawn by the editable import (use the flattened import for this slide)"));
+}
+
+/// A table becomes one shape per cell (fill, border, text), placed on the table's grid.
+fn parse_table<R: Read + Seek>(
+    ctx: &mut Ctx<R>,
+    tbl: Node,
+    xf: Xf,
+    map: GroupMap,
+    elements: &mut Vec<Element>,
+    dark_bg: bool,
+) {
+    let cols: Vec<f32> = child(tbl, "tblGrid")
+        .map(|g| {
+            g.children()
+                .filter(|c| c.is_element())
+                .map(|c| num(c, "w").unwrap_or(0.0))
+                .collect()
+        })
+        .unwrap_or_default();
+    let rows: Vec<Node> = tbl
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "tr")
+        .collect();
+    if cols.is_empty() || rows.is_empty() {
+        return;
+    }
+    let tbl_pr = child(tbl, "tblPr");
+    let flag = |k: &str| tbl_pr.and_then(|p| p.attribute(k)) == Some("1");
+    let (first_row, banded) = (flag("firstRow"), flag("bandRow"));
+    let accent = ctx.theme.colors.get("accent1").copied();
+    let tint = |c: Color, k: f32| {
+        let m = |v: u8| (v as f32 * k + 255.0 * (1.0 - k)).round() as u8;
+        Color(m(c.0), m(c.1), m(c.2), 255)
+    };
+    let mut styled = false;
+    let heights: Vec<f32> = rows
+        .iter()
+        .map(|r| num(*r, "h").unwrap_or(370_840.0))
+        .collect();
+    let mut y = xf.y;
+    let mut spans: HashMap<(usize, usize), (usize, usize)> = HashMap::new();
+    for (ri, row) in rows.iter().enumerate() {
+        let cells: Vec<Node> = row
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "tc")
+            .collect();
+        let mut x = xf.x;
+        for (ci, tc) in cells.iter().enumerate() {
+            let col_w = cols.get(ci).copied().unwrap_or(0.0);
+            let merged_away =
+                tc.attribute("hMerge") == Some("1") || tc.attribute("vMerge") == Some("1");
+            let gs = tc
+                .attribute("gridSpan")
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(1)
+                .max(1);
+            let rs = tc
+                .attribute("rowSpan")
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(1)
+                .max(1);
+            if !merged_away {
+                spans.insert((ri, ci), (gs, rs));
+                let w: f32 = (ci..(ci + gs).min(cols.len())).map(|c| cols[c]).sum();
+                let h: f32 = (ri..(ri + rs).min(rows.len())).map(|r| heights[r]).sum();
+                let cell = map.apply(Xf { x, y, w, h });
+                let rect = rect_of(cell, ctx.slide_w, ctx.slide_h);
+                let tc_pr = child(*tc, "tcPr");
+                let explicit = tc_pr
+                    .and_then(|p| child(p, "solidFill"))
+                    .and_then(|f| resolve_color(f, ctx.theme));
+                let header = first_row && ri == 0;
+                let mut fill = explicit;
+                let mut text_color = None;
+                if fill.is_none() && tc_pr.and_then(|p| child(p, "noFill")).is_none() {
+                    if let Some(a) = accent {
+                        if header {
+                            fill = Some(a);
+                            text_color = Some(Color::WHITE);
+                            styled = true;
+                        } else if banded {
+                            fill = Some(tint(a, if ri % 2 == 1 { 0.25 } else { 0.12 }));
+                            styled = true;
+                        }
+                    }
+                }
+                // the first border that names a colour
+                let stroke = tc_pr.and_then(|p| {
+                    ["lnL", "lnR", "lnT", "lnB"].iter().find_map(|k| {
+                        let l = child(p, k)?;
+                        let c = resolve_color(child(l, "solidFill")?, ctx.theme)?;
+                        Some((c, num(l, "w").unwrap_or(12700.0) / ctx.slide_h))
+                    })
+                });
+                let body = child(*tc, "txBody");
+                let mut tb = body.and_then(|b| {
+                    parse_text_body(
+                        ctx,
+                        b,
+                        &Placeholder::default(),
+                        text_color,
+                        rect,
+                        dark_bg && fill.is_none(),
+                    )
+                });
+                if let Some(t) = &mut tb {
+                    t.padding = 0.012;
+                    t.valign = match tc_pr.and_then(|p| p.attribute("anchor")) {
+                        Some("ctr") => VAlign::Middle,
+                        Some("b") => VAlign::Bottom,
+                        _ => VAlign::Top,
+                    };
+                    if header {
+                        for p in &mut t.paragraphs {
+                            for r in &mut p.runs {
+                                r.bold = true;
+                            }
+                        }
+                    }
+                }
+                if fill.is_some() || stroke.is_some() || tb.is_some() {
+                    elements.push(Element::Shape(Shape {
+                        kind: ShapeKind::Rect,
+                        rect,
+                        fill,
+                        stroke,
+                        radius: 0.0,
+                        text: tb,
+                    }));
+                }
+            }
+            x += col_w;
+        }
+        y += heights[ri];
+    }
+    let _ = spans;
+    if styled {
+        ctx.warnings.push(format!("approx: slide {}: table style presets are approximated (header row and banding in the theme's first accent colour); explicit cell fills, borders and text are exact", ctx.slide_no));
+    }
+    ctx.warnings.push(format!(
+        "kept: slide {}: a table is drawn as editable cells (merged cells, fills, borders, text)",
+        ctx.slide_no
+    ));
+}
+
+/// A chart part (`c:chartSpace`) read into its numbers. Only bar, column, line and pie charts.
+fn parse_chart(xml: &str, theme: &Theme) -> Option<crate::chart::ChartData> {
+    use crate::chart::*;
+    let doc = Document::parse(xml).ok()?;
+    let plot = desc(doc.root_element(), "plotArea")?;
+    let (node, kind, stacked) = plot.children().filter(|c| c.is_element()).find_map(|c| {
+        let name = c.tag_name().name();
+        match name {
+            "barChart" => {
+                let horizontal = child(c, "barDir").and_then(|d| d.attribute("val")) == Some("bar");
+                let grouping = child(c, "grouping")
+                    .and_then(|g| g.attribute("val"))
+                    .unwrap_or("clustered");
+                Some((
+                    c,
+                    if horizontal {
+                        ChartKind::Bar
+                    } else {
+                        ChartKind::Column
+                    },
+                    grouping == "stacked" || grouping == "percentStacked",
+                ))
+            }
+            "lineChart" => Some((c, ChartKind::Line, false)),
+            "pieChart" | "doughnutChart" => Some((c, ChartKind::Pie, false)),
+            _ => None,
+        }
+    })?;
+    let cache = |n: Node| -> Vec<String> {
+        let Some(c) = desc(n, "strCache").or_else(|| desc(n, "numCache")) else {
+            return Vec::new();
+        };
+        let count = child(c, "ptCount")
+            .and_then(|p| num(p, "val"))
+            .unwrap_or(0.0) as usize;
+        let mut v = vec![String::new(); count];
+        for pt in c
+            .children()
+            .filter(|p| p.is_element() && p.tag_name().name() == "pt")
+        {
+            let idx = num(pt, "idx").unwrap_or(0.0) as usize;
+            let text = child(pt, "v")
+                .and_then(|t| t.text())
+                .unwrap_or("")
+                .to_owned();
+            if idx >= v.len() {
+                v.resize(idx + 1, String::new());
+            }
+            v[idx] = text;
+        }
+        v
+    };
+    let mut categories = Vec::new();
+    let mut series = Vec::new();
+    for ser in node
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "ser")
+    {
+        if let Some(cat) = child(ser, "cat") {
+            if categories.is_empty() {
+                categories = cache(cat);
+            }
+        }
+        let values: Vec<f64> = child(ser, "val")
+            .map(|v| {
+                cache(v)
+                    .iter()
+                    .map(|s| s.parse::<f64>().unwrap_or(0.0))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let name = child(ser, "tx")
+            .map(|t| cache(t).join(""))
+            .unwrap_or_default();
+        let color = child(ser, "spPr")
+            .and_then(|p| child(p, "solidFill"))
+            .and_then(|f| resolve_color(f, theme));
+        series.push(Series {
+            name,
+            values,
+            color,
+        });
+    }
+    if series.is_empty() {
+        return None;
+    }
+    let title = child(doc.root_element(), "chart")
+        .and_then(|c| child(c, "title"))
+        .map(|t| {
+            t.descendants()
+                .filter(|n| n.tag_name().name() == "t")
+                .filter_map(|n| n.text())
+                .collect::<String>()
+        })
+        .unwrap_or_default();
+    Some(ChartData {
+        kind,
+        stacked,
+        title,
+        categories,
+        series,
+    })
 }
 
 /// What the importer made of a deck's animations.
@@ -1244,6 +1564,12 @@ pub fn import<R: Read + Seek>(reader: R, title: &str) -> Result<Deck, PptxError>
     let (embedded_fonts, summary) = read_embedded_fonts(&mut pkg, &pres, &pres_rels);
     crate::render::register_fonts(&embedded_fonts);
     let report = build_report(&slides, &warnings, &anim, gradient_shapes, &summary);
+    // notes about what was kept or approximated belong to the report; the warnings list is for what
+    // could not be drawn at all
+    let warnings: Vec<String> = warnings
+        .into_iter()
+        .filter(|w| !w.starts_with("kept: ") && !w.starts_with("approx: "))
+        .collect();
     Ok(Deck {
         id: title.to_lowercase().replace(' ', "-"),
         title: title.to_owned(),
@@ -1560,7 +1886,11 @@ fn build_report(
         ));
     }
     for w in warnings {
-        if w.contains("drawn as a rectangle") {
+        if let Some(rest) = w.strip_prefix("kept: ") {
+            r.push(item(ReportStatus::Preserved, "Content", rest.into()));
+        } else if let Some(rest) = w.strip_prefix("approx: ") {
+            r.push(item(ReportStatus::Approximated, "Content", rest.into()));
+        } else if w.contains("drawn as a rectangle") {
             r.push(item(ReportStatus::Approximated, "Shapes", w.clone()));
         } else {
             r.push(item(ReportStatus::Dropped, "Content", w.clone()));

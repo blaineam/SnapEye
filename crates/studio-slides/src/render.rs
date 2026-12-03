@@ -714,9 +714,31 @@ fn sdf_shape(kind: ShapeKind, rect: (f32, f32, f32, f32), radius: f32, px: f32, 
                 .max(edge(ccx, ccy, bx, by_))
                 .max(edge(bx, by_, ax, ay))
         }
-        ShapeKind::Line => {
-            // diagonal from top-left to bottom-right; distance to the segment
-            let (x0, y0, x1, y1) = (x, y, x + w, y + h);
+        ShapeKind::Wedge { start, end } => {
+            let r = (w.min(h)) / 2.0;
+            let circle = (qx * qx + qy * qy).sqrt() - r;
+            let ang = qx.atan2(-qy).to_degrees().rem_euclid(360.0);
+            let (s0, s1) = (
+                start.rem_euclid(360.0),
+                end - start + start.rem_euclid(360.0),
+            );
+            let inside = (ang >= s0 && ang <= s1) || (ang + 360.0 >= s0 && ang + 360.0 <= s1);
+            let ray = |deg: f32| {
+                let (dx, dy) = (deg.to_radians().sin() * r, -deg.to_radians().cos() * r);
+                let l2 = (dx * dx + dy * dy).max(1e-6);
+                let t = ((qx * dx + qy * dy) / l2).clamp(0.0, 1.0);
+                ((qx - t * dx).powi(2) + (qy - t * dy).powi(2)).sqrt()
+            };
+            let e = ray(start).min(ray(end));
+            circle.max(if inside { -e } else { e })
+        }
+        ShapeKind::Line | ShapeKind::LineUp => {
+            // a diagonal; distance to the segment
+            let (x0, y0, x1, y1) = if kind == ShapeKind::LineUp {
+                (x, y + h, x + w, y)
+            } else {
+                (x, y, x + w, y + h)
+            };
             let (dx, dy) = (x1 - x0, y1 - y0);
             let l2 = (dx * dx + dy * dy).max(1e-6);
             let t = (((px - x0) * dx + (py - y0) * dy) / l2).clamp(0.0, 1.0);
@@ -737,7 +759,7 @@ fn draw_shape(frame: &mut Frame, s: &Shape, report: &mut RenderReport) {
     for y in y0..y1 {
         for x in x0..x1 {
             let d = sdf_shape(s.kind, r, s.radius, x as f32 + 0.5, y as f32 + 0.5);
-            if s.kind == ShapeKind::Line {
+            if matches!(s.kind, ShapeKind::Line | ShapeKind::LineUp) {
                 if let Some((c, _)) = s.stroke {
                     frame.blend(x, y, c, (0.5 + stroke_w / 2.0 - d).clamp(0.0, 1.0));
                 }

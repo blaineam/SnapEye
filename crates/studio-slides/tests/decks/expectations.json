@@ -113,12 +113,13 @@
   "aspect": 1.3333333333333333,
   "texts": [
    [
-    "Schedule"
+    "Schedule",
+    "9am"
    ]
   ],
   "notes": [
    ""
   ],
-  "warnings": 1
+  "warnings": 0
  }
 }

@@ -240,14 +240,22 @@ impl TextBox {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShapeKind {
     Rect,
     RoundRect,
     Ellipse,
+    /// A line from the top-left to the bottom-right corner of its box.
     Line,
     Triangle,
+    /// A line from the bottom-left to the top-right corner of its box.
+    LineUp,
+    /// A slice of the ellipse: angles in degrees clockwise from twelve o'clock (pie charts).
+    Wedge {
+        start: f32,
+        end: f32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

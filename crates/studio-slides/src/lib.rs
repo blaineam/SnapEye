@@ -5,6 +5,7 @@
 //! WebAssembly (the `net` and `cast` modules are native-only).
 
 pub mod anim;
+pub mod chart;
 pub mod detect;
 pub mod frame;
 pub mod import;
