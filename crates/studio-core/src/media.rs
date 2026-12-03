@@ -28,9 +28,9 @@ pub struct MediaItem {
     pub thumbnail: Option<String>,
 }
 
-/// What a clip does when it plays to its end (a clip that loops never ends).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// What a clip does when it plays to its end (a clip that loops never ends). Written as a string:
+/// `hold`, `black`, `previous`, `next_cue` (also `next`) or `scene:<id>`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum OnEnd {
     /// Keep showing the last frame.
     #[default]
@@ -41,6 +41,47 @@ pub enum OnEnd {
     Previous,
     /// Advance the rundown to the next cue.
     NextCue,
+    /// Go to this scene (only while the clip is still on air).
+    Scene(Id),
+}
+
+impl OnEnd {
+    pub fn parse(s: &str) -> Option<OnEnd> {
+        Some(match s {
+            "hold" => OnEnd::Hold,
+            "black" => OnEnd::Black,
+            "previous" => OnEnd::Previous,
+            "next_cue" | "next" => OnEnd::NextCue,
+            _ => OnEnd::Scene(s.strip_prefix("scene:").filter(|i| !i.is_empty())?.into()),
+        })
+    }
+
+    pub fn as_text(&self) -> String {
+        match self {
+            OnEnd::Hold => "hold".into(),
+            OnEnd::Black => "black".into(),
+            OnEnd::Previous => "previous".into(),
+            OnEnd::NextCue => "next_cue".into(),
+            OnEnd::Scene(id) => format!("scene:{id}"),
+        }
+    }
+}
+
+impl Serialize for OnEnd {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.as_text())
+    }
+}
+
+impl<'de> Deserialize<'de> for OnEnd {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let t = String::deserialize(d)?;
+        OnEnd::parse(&t).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "'{t}' is not hold, black, previous, next_cue or scene:<id>"
+            ))
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

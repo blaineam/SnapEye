@@ -196,8 +196,8 @@ impl Studio {
                     "a clip must end after it starts".into(),
                 ));
             }
-            if !(0.0..=1.0).contains(volume) {
-                return Err(StudioError::BadMedia("volume is 0 to 1".into()));
+            if !(0.0..=1.5).contains(volume) {
+                return Err(StudioError::BadMedia("volume is 0 to 1.5".into()));
             }
         }
         Ok(())
@@ -1165,35 +1165,61 @@ impl Surface for Studio {
             items.push(json!({"kind": "scene_layout", "scene": scene, "layout": u.layout, "slots": u.slots}));
         }
         for m in &p.media {
-            items.push(json!({
-                "kind": "media_item", "id": m.id, "name": m.name, "path": m.path,
-                "duration_us": m.duration_us, "size_bytes": m.size_bytes, "has_audio": m.has_audio,
-                "width": m.width, "height": m.height, "thumbnail": m.thumbnail,
-                "in_use": p.sources.iter().any(|s| matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == m.path)),
-            }));
+            let used = p.sources.iter().any(|s| matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == m.path));
+            if !used {
+                items.push(json!({
+                    "kind": "media_item", "id": m.id, "name": m.name, "path": m.path,
+                    "duration_us": m.duration_us, "size_bytes": m.size_bytes, "has_audio": m.has_audio,
+                    "width": m.width, "height": m.height, "thumbnail": m.thumbnail,
+                    "in_use": false,
+                }));
+            }
         }
         for src in &p.sources {
             if let crate::scene::SourceKind::Media {
+                path,
                 looped,
                 on_end,
                 audio,
+                play_on_take,
                 ..
             } = &src.kind
             {
                 let v = self.clip_view(&src.id, self.last_now);
+                let item = p.media.iter().find(|m| m.path == *path);
+                let scene = p
+                    .scenes
+                    .iter()
+                    .find(|sc| sc.layers.len() == 1 && sc.layers[0].source == src.id)
+                    .map(|sc| sc.id.clone());
+                let ms = |us: Micros| us / 1000;
                 items.push(json!({
-                    "kind": "media", "id": src.id, "name": src.name,
+                    "kind": "clip", "id": src.id, "name": src.name, "path": path,
+                    "durationMs": v.as_ref().map(|v| ms(v.duration_us)),
+                    "hasVideo": item.is_none_or(|m| m.width.is_some() || m.height.is_some() || !m.has_audio),
+                    "hasAudio": *audio && item.is_none_or(|m| m.has_audio),
+                    "width": item.and_then(|m| m.width), "height": item.and_then(|m| m.height),
+                    "thumb": item.and_then(|m| m.thumbnail.clone()).unwrap_or_default(),
+                    "sceneId": scene,
                     "state": v.as_ref().map_or("idle", |v| v.state.name()),
+                    "positionMs": v.as_ref().map_or(0, |v| ms(v.position_us)),
+                    "loop": looped, "volume": self.clip_volume(&src.id),
+                    "playOnTake": play_on_take, "onEnd": on_end.as_text(),
+                    "error": Value::Null,
                     "position_us": v.as_ref().map_or(0, |v| v.position_us),
                     "duration_us": v.as_ref().map(|v| v.duration_us),
-                    "volume": self.clip_volume(&src.id),
-                    "loop": looped, "on_end": on_end, "audio": audio,
                     "black": v.as_ref().is_some_and(|v| v.black),
                 }));
             }
         }
         for (i, c) in self.runner.rundown().cues.iter().enumerate() {
-            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i)}));
+            let media = c.actions.iter().find_map(|a| match a {
+                CueAction::Media { clip, command } => {
+                    Some(json!({"op": command_op(command), "clip": clip}))
+                }
+                _ => None,
+            });
+            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i), "media": media}));
         }
         let status = if !self.message.is_empty() {
             self.message.clone()
@@ -1276,10 +1302,11 @@ impl Surface for Studio {
                     .ok_or_else(|| PressError::Refused("'source_remove' needs an id".into()))?;
                 self.remove_source(id)
             }
-            "media_import" | "media_remove" | "media_clip_add" => {
+            "media_import" | "media_remove" | "media_clip_add" | "media_scene" | "media_set"
+            | "cue_media" => {
                 let arg =
                     arg.ok_or_else(|| PressError::Refused(format!("'{id}' needs its arguments")))?;
-                self.media_pool_press(id, arg)
+                self.media_pool_press(now, id, arg)
                     .map_err(PressError::Refused)?;
                 return Ok(());
             }
@@ -1295,7 +1322,12 @@ impl Surface for Studio {
                 return Ok(());
             }
             _ => {
-                if let Some(s) = id.strip_prefix("preview:") {
+                if let Some(c) = id.strip_prefix("media_toggle:") {
+                    let (clip, cmd) = self
+                        .media_press("media_toggle", Some(&Value::String(c.into())))
+                        .map_err(PressError::Refused)?;
+                    self.media_command(now, &clip, &cmd)
+                } else if let Some(s) = id.strip_prefix("preview:") {
                     self.set_preview(s).map(|()| {
                         self.note_change(SceneChange {
                             at: now,
@@ -1455,7 +1487,7 @@ impl Studio {
             to: len,
             volume: *volume,
             audio: *audio && item.is_none_or(|m| m.has_audio),
-            on_end: *on_end,
+            on_end: on_end.clone(),
             play_on_take: *play_on_take,
         })
     }
@@ -1634,8 +1666,8 @@ impl Studio {
                 );
             }
             MediaCommand::Volume { volume } => {
-                if !(0.0..=1.0).contains(volume) {
-                    return Err(StudioError::BadMedia("volume is 0 to 1".into()));
+                if !(0.0..=1.5).contains(volume) {
+                    return Err(StudioError::BadMedia("volume is 0 to 1.5".into()));
                 }
                 rt.volume = Some(*volume);
                 self.clips.insert(clip.into(), rt);
@@ -1730,8 +1762,17 @@ impl Studio {
             };
             self.note_clip(at, &id, ClipEventKind::Ended);
             self.record_clip(at, &id, crate::edit::MediaOp::Ended { position_us: p.to });
-            match p.on_end {
+            match p.on_end.clone() {
                 OnEnd::Hold | OnEnd::Black => {}
+                OnEnd::Scene(to) => {
+                    let showing = self
+                        .program
+                        .as_deref()
+                        .is_some_and(|pr| self.clips_in_scene(pr).contains(&id));
+                    if showing && self.project.scene(&to).is_some() {
+                        self.switch(now, &to, None, Origin::Cue)?;
+                    }
+                }
                 OnEnd::Previous => {
                     let showing = self
                         .program
@@ -1756,7 +1797,7 @@ impl Studio {
     /// clip there is.
     fn target_clip(&self, arg: Option<&Value>) -> Result<Id, String> {
         if let Some(c) = arg
-            .and_then(|a| a.get("clip").or(Some(a)))
+            .and_then(|a| a.get("clip").or_else(|| a.get("id")).or(Some(a)))
             .and_then(Value::as_str)
         {
             return Ok(c.into());
@@ -1795,7 +1836,10 @@ impl Studio {
             "media_stop" => MediaCommand::Stop,
             "media_restart" => MediaCommand::Restart,
             "media_seek" => MediaCommand::Seek {
-                position_us: num("position_us")?.max(0.0) as Micros,
+                position_us: match num("position_us") {
+                    Ok(us) => us.max(0.0) as Micros,
+                    Err(_) => (num("ms")?.max(0.0) * 1000.0) as Micros,
+                },
             },
             "media_set_volume" => MediaCommand::Volume {
                 volume: num("volume")? as f32,
@@ -1816,37 +1860,252 @@ impl Studio {
         Ok((clip, cmd))
     }
 
-    fn media_pool_press(&mut self, id: &str, a: &Value) -> Result<(), String> {
+    fn media_pool_press(&mut self, now: Micros, id: &str, a: &Value) -> Result<(), String> {
         let text = |k: &str| a.get(k).and_then(Value::as_str);
         let num = |k: &str| a.get(k).and_then(Value::as_u64);
+        let flag = |k: &str| a.get(k).and_then(Value::as_bool);
+        // A bare string is the id (`media_remove "intro"`).
+        let main = text("id").or(a.as_str()).filter(|i| !i.is_empty());
         match id {
             "media_import" => {
-                let mid = text("id")
-                    .filter(|i| !i.is_empty())
-                    .ok_or("'media_import' needs an id")?;
+                // media_import {path, id?, name?, duration_us, size_bytes?, has_audio?, width?,
+                //               height?, thumbnail?, clip?}: the host probes the file first.
+                let path = text("path")
+                    .filter(|p| !p.is_empty())
+                    .ok_or("a media file needs a path")?;
+                let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+                let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+                let mid = match main {
+                    Some(m) => m.to_string(),
+                    None => {
+                        let base: String = stem
+                            .chars()
+                            .map(|c| {
+                                if c.is_alphanumeric() || c == '-' {
+                                    c
+                                } else {
+                                    '-'
+                                }
+                            })
+                            .collect();
+                        let base = if base.is_empty() {
+                            "clip".to_string()
+                        } else {
+                            base
+                        };
+                        let mut cand = base.clone();
+                        let mut n = 2;
+                        while self.project.media.iter().any(|m| m.id == cand)
+                            || self.project.sources.iter().any(|s| s.id == cand)
+                        {
+                            cand = format!("{base}-{n}");
+                            n += 1;
+                        }
+                        cand
+                    }
+                };
+                let make_clip = flag("clip").unwrap_or(true);
+                if make_clip && self.project.sources.iter().any(|s| s.id == mid) {
+                    return Err(StudioError::DuplicateSource(mid).to_string());
+                }
                 self.media_import(MediaItem {
-                    id: mid.into(),
-                    name: text("name").unwrap_or(mid).into(),
-                    path: text("path").unwrap_or_default().into(),
+                    id: mid.clone(),
+                    name: text("name").unwrap_or(file).into(),
+                    path: path.into(),
                     duration_us: num("duration_us").unwrap_or(0),
                     size_bytes: num("size_bytes").unwrap_or(0),
-                    has_audio: a.get("has_audio").and_then(Value::as_bool).unwrap_or(false),
+                    has_audio: flag("has_audio").unwrap_or(false),
                     width: num("width").map(|w| w as u32),
                     height: num("height").map(|h| h as u32),
                     thumbnail: text("thumbnail").map(String::from),
                 })
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+                if make_clip {
+                    let name = text("name").unwrap_or(stem).to_string();
+                    self.add_source(Source {
+                        id: mid,
+                        name,
+                        kind: crate::scene::SourceKind::Media {
+                            path: path.into(),
+                            looped: false,
+                            start_at_us: 0,
+                            end_at_us: None,
+                            volume: 1.0,
+                            audio: true,
+                            on_end: OnEnd::Hold,
+                            play_on_take: true,
+                        },
+                    })
+                    .map_err(|e| e.to_string())?;
+                }
+                Ok(())
             }
             "media_remove" => {
-                let mid = text("id").ok_or("'media_remove' needs an id")?;
+                // The file and the clip made from it on import (same id); a clip on air, or
+                // used by another scene, keeps both.
+                let mid = main.ok_or("'media_remove' needs an id")?;
+                let item = self
+                    .project
+                    .media
+                    .iter()
+                    .find(|m| m.id == mid)
+                    .cloned()
+                    .ok_or_else(|| StudioError::UnknownMedia(mid.into()).to_string())?;
+                let own_clip = self.project.sources.iter().any(|s| {
+                    s.id == mid
+                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
+                });
+                let other_use = self.project.sources.iter().any(|s| {
+                    s.id != mid
+                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
+                });
+                if other_use {
+                    return Err(StudioError::MediaInUse(mid.into()).to_string());
+                }
+                if own_clip {
+                    self.remove_source(mid).map_err(|e| e.to_string())?;
+                }
                 self.media_remove(mid).map_err(|e| e.to_string())
+            }
+            "media_scene" => {
+                // a full-canvas scene over the clip, like `source_add` makes
+                let cid = main.ok_or("'media_scene' needs a clip id")?;
+                self.media_params(cid).map_err(|e| e.to_string())?;
+                if self
+                    .project
+                    .scenes
+                    .iter()
+                    .any(|sc| sc.layers.len() == 1 && sc.layers[0].source == cid)
+                {
+                    return Ok(());
+                }
+                let name = self
+                    .project
+                    .sources
+                    .iter()
+                    .find(|s| s.id == cid)
+                    .map_or(cid.to_string(), |s| s.name.clone());
+                let mut sid = cid.to_string();
+                let mut n = 2;
+                while self.project.scenes.iter().any(|sc| sc.id == sid) {
+                    sid = format!("{cid}-{n}");
+                    n += 1;
+                }
+                self.project.scenes.push(Scene {
+                    id: sid,
+                    name,
+                    layers: vec![Layer::full(cid)],
+                });
+                Ok(())
+            }
+            "media_set" => {
+                // media_set {id, loop?, volume?, playOnTake?, onEnd?} (snake_case works too)
+                let cid = main.ok_or("'media_set' needs a clip id")?;
+                self.media_params(cid).map_err(|e| e.to_string())?;
+                let on_end = match a.get("onEnd").or_else(|| a.get("on_end")) {
+                    Some(v) => Some(
+                        v.as_str()
+                            .and_then(OnEnd::parse)
+                            .ok_or("onEnd is hold, black, previous, next_cue or scene:<id>")?,
+                    ),
+                    None => None,
+                };
+                if let Some(OnEnd::Scene(to)) = &on_end {
+                    if self.project.scene(to).is_none() {
+                        return Err(StudioError::UnknownScene(to.clone()).to_string());
+                    }
+                }
+                let volume = match a.get("volume") {
+                    Some(v) => {
+                        let v = v.as_f64().ok_or("volume must be a number")? as f32;
+                        if !(0.0..=1.5).contains(&v) {
+                            return Err("volume is 0 to 1.5".into());
+                        }
+                        Some(v)
+                    }
+                    None => None,
+                };
+                let play_on_take = a
+                    .get("playOnTake")
+                    .or_else(|| a.get("play_on_take"))
+                    .and_then(Value::as_bool);
+                // keep a playing clip where it is while its rules change
+                let pos = self.clip_view(cid, now).map(|v| v.position_us);
+                if let Some(src) = self.project.sources.iter_mut().find(|s| s.id == cid) {
+                    if let crate::scene::SourceKind::Media {
+                        looped,
+                        volume: vol,
+                        play_on_take: pot,
+                        on_end: oe,
+                        ..
+                    } = &mut src.kind
+                    {
+                        if let Some(l) = flag("loop") {
+                            *looped = l;
+                        }
+                        if let Some(v) = volume {
+                            *vol = v;
+                        }
+                        if let Some(p) = play_on_take {
+                            *pot = p;
+                        }
+                        if let Some(e) = on_end {
+                            *oe = e;
+                        }
+                    }
+                }
+                if let (Some(pos), Some(rt)) = (pos, self.clips.get_mut(cid)) {
+                    if rt.state == ClipState::Playing {
+                        rt.pos = pos;
+                        rt.since = now;
+                    }
+                }
+                if let Some(v) = volume {
+                    if let Some(rt) = self.clips.get_mut(cid) {
+                        rt.volume = Some(v);
+                    }
+                    self.record_clip(now, cid, crate::edit::MediaOp::Volume { volume: v });
+                }
+                Ok(())
+            }
+            "cue_media" => {
+                // cue_media {index, op: play|pause|stop|restart|null, clip}
+                let index = num("index").ok_or("'cue_media' needs the cue's index")? as usize;
+                let mut rundown = self.runner.rundown().clone();
+                let cue = rundown
+                    .cues
+                    .get_mut(index)
+                    .ok_or_else(|| format!("there is no cue {index}"))?;
+                let op = a.get("op").and_then(Value::as_str);
+                let command = match op {
+                    None => None,
+                    Some("play") => Some(MediaCommand::Play),
+                    Some("pause") => Some(MediaCommand::Pause),
+                    Some("stop") => Some(MediaCommand::Stop),
+                    Some("restart") => Some(MediaCommand::Restart),
+                    Some(o) => return Err(format!("'{o}' is not play, pause, stop or restart")),
+                };
+                if let Some(c) = &command {
+                    let clip = text("clip").ok_or("'cue_media' needs the clip")?;
+                    self.media_params(clip).map_err(|e| e.to_string())?;
+                    cue.actions
+                        .retain(|x| !matches!(x, CueAction::Media { .. }));
+                    cue.actions.push(CueAction::Media {
+                        clip: clip.into(),
+                        command: c.clone(),
+                    });
+                } else {
+                    cue.actions
+                        .retain(|x| !matches!(x, CueAction::Media { .. }));
+                }
+                self.project.rundown = rundown.clone();
+                self.runner.set_rundown(rundown);
+                Ok(())
             }
             _ => {
                 // media_clip_add {id, media, name?, loop?, start_at_us?, end_at_us?, volume?,
                 //                 audio?, on_end?, play_on_take?, scene?, scene_name?}
-                let cid = text("id")
-                    .filter(|i| !i.is_empty())
-                    .ok_or("'media_clip_add' needs an id")?;
+                let cid = main.ok_or("'media_clip_add' needs an id")?;
                 let mid = text("media").ok_or("'media_clip_add' needs the pool file in 'media'")?;
                 let item = self
                     .project
@@ -1856,9 +2115,10 @@ impl Studio {
                     .ok_or_else(|| StudioError::UnknownMedia(mid.into()).to_string())?
                     .clone();
                 let on_end = match a.get("on_end") {
-                    Some(v) => {
-                        serde_json::from_value(v.clone()).map_err(|e| format!("bad on_end: {e}"))?
-                    }
+                    Some(v) => v
+                        .as_str()
+                        .and_then(OnEnd::parse)
+                        .ok_or("on_end is hold, black, previous, next_cue or scene:<id>")?,
                     None => OnEnd::Hold,
                 };
                 let source = Source {
@@ -1866,19 +2126,16 @@ impl Studio {
                     name: text("name").unwrap_or(&item.name).into(),
                     kind: crate::scene::SourceKind::Media {
                         path: item.path.clone(),
-                        looped: a.get("loop").and_then(Value::as_bool).unwrap_or(false),
+                        looped: flag("loop").unwrap_or(false),
                         start_at_us: num("start_at_us").unwrap_or(0),
                         end_at_us: num("end_at_us"),
                         volume: a.get("volume").and_then(Value::as_f64).unwrap_or(1.0) as f32,
-                        audio: a.get("audio").and_then(Value::as_bool).unwrap_or(true),
+                        audio: flag("audio").unwrap_or(true),
                         on_end,
-                        play_on_take: a
-                            .get("play_on_take")
-                            .and_then(Value::as_bool)
-                            .unwrap_or(true),
+                        play_on_take: flag("play_on_take").unwrap_or(true),
                     },
                 };
-                if a.get("scene").and_then(Value::as_bool).unwrap_or(true) {
+                if flag("scene").unwrap_or(true) {
                     let sn = text("scene_name").unwrap_or(&source.name).to_string();
                     self.add_source_scene(source, &sn)
                         .map(|_| ())
@@ -1888,6 +2145,17 @@ impl Studio {
                 }
             }
         }
+    }
+}
+
+fn command_op(c: &MediaCommand) -> &'static str {
+    match c {
+        MediaCommand::Play => "play",
+        MediaCommand::Pause => "pause",
+        MediaCommand::Stop => "stop",
+        MediaCommand::Restart => "restart",
+        MediaCommand::Seek { .. } => "seek",
+        MediaCommand::Volume { .. } => "volume",
     }
 }
 

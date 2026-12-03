@@ -220,8 +220,8 @@ impl Project {
                 if end_at_us.is_some_and(|e| e <= *start_at_us) {
                     out.push(format!("clip '{}' ends before it starts", src.id));
                 }
-                if !(0.0..=1.0).contains(volume) {
-                    out.push(format!("clip '{}' has a volume outside 0..1", src.id));
+                if !(0.0..=1.5).contains(volume) {
+                    out.push(format!("clip '{}' has a volume outside 0..1.5", src.id));
                 }
             }
         }

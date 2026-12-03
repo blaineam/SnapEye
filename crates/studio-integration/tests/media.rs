@@ -34,7 +34,7 @@ fn show(extra: Value) -> Studio {
         0,
         "media_import",
         json!({"id":"intro","path":"/media/intro.mp4","name":"Intro","duration_us":secs(10),
-               "size_bytes":123456,"has_audio":true,"width":1920,"height":1080,"thumbnail":"t.png"}),
+               "clip":false,"size_bytes":123456,"has_audio":true,"width":1920,"height":1080,"thumbnail":"t.png"}),
     );
     assert!(ok(&r), "{r}");
     let mut arg = json!({"id":"bumper","media":"intro","name":"Bumper"});
@@ -58,12 +58,22 @@ fn item(s: &Studio, kind: &str, id: &str) -> Value {
 #[test]
 fn the_pool_lists_imports_and_refuses_what_is_wrong() {
     let mut s = show(json!({}));
-    let m = item(&s, "media_item", "intro");
-    assert_eq!(m["duration_us"], secs(10));
-    assert_eq!(m["has_audio"], true);
-    assert_eq!(m["size_bytes"], 123456);
-    assert_eq!(m["thumbnail"], "t.png");
-    assert_eq!(m["in_use"], true);
+    let m = item(&s, "clip", "bumper");
+    assert_eq!(m["durationMs"], 10_000);
+    assert_eq!(m["hasAudio"], true);
+    assert_eq!(
+        (m["width"].clone(), m["height"].clone()),
+        (json!(1920), json!(1080))
+    );
+    assert_eq!(m["thumb"], "t.png");
+    assert_eq!(m["sceneId"], "bumper");
+    assert_eq!(m["onEnd"], "hold");
+    assert_eq!(m["playOnTake"], true);
+    assert_eq!(
+        item(&s, "media_item", "intro"),
+        Value::Null,
+        "a file a clip plays is the clip"
+    );
     // duplicates, empty files and zero lengths are refused
     for arg in [
         json!({"id":"intro","path":"/other.mp4","duration_us":1}),
@@ -85,7 +95,7 @@ fn the_pool_lists_imports_and_refuses_what_is_wrong() {
         &mut s,
         0,
         "media_import",
-        json!({"id":"spare","path":"/media/spare.mp4","duration_us":secs(3)})
+        json!({"id":"spare","path":"/media/spare.mp4","duration_us":secs(3),"clip":false})
     )));
     assert!(ok(&press(&mut s, 0, "media_remove", json!({"id":"spare"}))));
     assert!(!ok(&press(
@@ -106,7 +116,7 @@ fn the_pool_lists_imports_and_refuses_what_is_wrong() {
 #[test]
 fn a_clip_plays_when_its_scene_is_taken_and_pauses_and_seeks() {
     let mut s = show(json!({}));
-    assert_eq!(item(&s, "media", "bumper")["state"], "idle");
+    assert_eq!(item(&s, "clip", "bumper")["state"], "idle");
     assert_eq!(s.clip_view("bumper", 0).unwrap().state, ClipState::Idle);
     // take it: it starts at its beginning
     assert!(ok(&press(&mut s, secs(1), "preview:bumper", json!(null))));
@@ -130,7 +140,7 @@ fn a_clip_plays_when_its_scene_is_taken_and_pauses_and_seeks() {
         json!({"clip":"bumper"})
     )));
     assert_eq!(s.clip_view("bumper", secs(7)).unwrap().position_us, secs(2));
-    assert_eq!(item(&s, "media", "bumper")["state"], "paused");
+    assert_eq!(item(&s, "clip", "bumper")["state"], "paused");
     // seek while paused, then play from there
     assert!(ok(&press(
         &mut s,
@@ -430,7 +440,7 @@ fn what_cannot_be_done_is_refused_and_changes_nothing() {
         ("media_play", json!({"clip":"cam1"})), // a camera is not a clip
         ("media_seek", json!({"position_us":secs(11)})),
         ("media_seek", json!({})),
-        ("media_set_volume", json!({"volume":1.5})),
+        ("media_set_volume", json!({"volume":1.6})),
         ("media_set_volume", json!({"volume":-0.1})),
     ] {
         let r = press(&mut s, secs(2), id, arg.clone());
@@ -547,4 +557,176 @@ fn a_cue_json_with_a_media_action_round_trips_and_a_bad_clip_is_a_project_proble
     assert!(
         matches!(k, studio_core::scene::SourceKind::Media { looped: true, volume, .. } if volume == 1.0)
     );
+}
+
+#[test]
+fn the_studio_window_flow_import_scene_set_toggle_cue_and_remove() {
+    let mut p = common::project();
+    p.default_transition = Transition::Cut;
+    p.rundown = Rundown {
+        cues: vec![Cue {
+            id: "c1".into(),
+            name: "One".into(),
+            actions: vec![],
+            timer_us: None,
+        }],
+    };
+    let mut s = Studio::new(p);
+    s.switch(0, "wide", None, Origin::Manual).unwrap();
+    // the host probes the file; the engine makes the clip, with no scene yet
+    let r = press(
+        &mut s,
+        0,
+        "media_import",
+        json!({"path":"/Users/me/Walk In.mp4","duration_us":secs(8),"has_audio":true}),
+    );
+    assert!(ok(&r), "{r}");
+    let c = item(&s, "clip", "Walk-In");
+    assert_eq!(c["name"], "Walk In");
+    assert_eq!(c["sceneId"], Value::Null);
+    assert_eq!(c["state"], "idle");
+    // the same file again is refused, with a reason
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "media_import",
+        json!({"path":"/Users/me/Walk In.mp4","duration_us":secs(8)})
+    )));
+    // a scene for it, once; asking again changes nothing
+    assert!(ok(&press(&mut s, 0, "media_scene", json!("Walk-In"))));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "media_scene",
+        json!({"id":"Walk-In"})
+    )));
+    assert_eq!(
+        s.project()
+            .scenes
+            .iter()
+            .filter(|x| x.id.starts_with("Walk-In"))
+            .count(),
+        1
+    );
+    assert_eq!(item(&s, "clip", "Walk-In")["sceneId"], "Walk-In");
+    // rules: loop, volume up to 1.5, play on take off, on end to a scene
+    let r = press(
+        &mut s,
+        0,
+        "media_set",
+        json!({"id":"Walk-In","loop":true,"volume":1.5,"playOnTake":false,"onEnd":"scene:cam1"}),
+    );
+    assert!(ok(&r), "{r}");
+    let c = item(&s, "clip", "Walk-In");
+    assert_eq!(
+        (
+            c["loop"].clone(),
+            c["volume"].clone(),
+            c["playOnTake"].clone()
+        ),
+        (json!(true), json!(1.5), json!(false))
+    );
+    assert_eq!(c["onEnd"], "scene:cam1");
+    for bad in [
+        json!({"id":"Walk-In","volume":1.6}),
+        json!({"id":"Walk-In","onEnd":"scene:ghost"}),
+        json!({"id":"Walk-In","onEnd":"sometimes"}),
+        json!({"id":"ghost","loop":true}),
+    ] {
+        assert!(!ok(&press(&mut s, 0, "media_set", bad.clone())), "{bad}");
+    }
+    // toggle by id, seek in milliseconds, progress in milliseconds
+    assert!(ok(&press(
+        &mut s,
+        secs(1),
+        "media_toggle:Walk-In",
+        json!(null)
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(2),
+        "media_seek",
+        json!({"id":"Walk-In","ms":5000})
+    )));
+    let c = item(&s, "clip", "Walk-In");
+    assert_eq!(
+        (c["state"].clone(), c["positionMs"].clone()),
+        (json!("playing"), json!(5000))
+    );
+    assert!(ok(&press(&mut s, secs(2), "media_pause", json!("Walk-In"))));
+    // on end to a scene: a clip that ends on air sends the show there
+    assert!(ok(&press(
+        &mut s,
+        secs(3),
+        "media_set",
+        json!({"id":"Walk-In","loop":false})
+    )));
+    s.switch(secs(3), "Walk-In", None, Origin::Manual).unwrap();
+    s.media_command(
+        secs(3),
+        "Walk-In",
+        &MediaCommand::Seek {
+            position_us: secs(7),
+        },
+    )
+    .unwrap();
+    s.media_command(secs(3), "Walk-In", &MediaCommand::Play)
+        .unwrap();
+    s.tick(secs(5)).unwrap();
+    assert_eq!(s.program().map(String::as_str), Some("cam1"));
+    // a cue carries a clip action
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "cue_media",
+        json!({"index":0,"op":"play","clip":"Walk-In"})
+    )));
+    let cue = s
+        .state()
+        .items
+        .into_iter()
+        .find(|i| i["kind"] == "cue")
+        .unwrap();
+    assert_eq!(cue["media"], json!({"op":"play","clip":"Walk-In"}));
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "cue_media",
+        json!({"index":4,"op":"play","clip":"Walk-In"})
+    )));
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "cue_media",
+        json!({"index":0,"op":"dance","clip":"Walk-In"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "cue_media",
+        json!({"index":0,"op":null,"clip":"Walk-In"})
+    )));
+    assert_eq!(s.project().rundown.cues[0].actions.len(), 0);
+    // removing: refused on air, then the clip, its scene and its file go
+    s.switch(secs(6), "Walk-In", None, Origin::Manual).unwrap();
+    assert!(!ok(&press(
+        &mut s,
+        secs(6),
+        "media_remove",
+        json!("Walk-In")
+    )));
+    assert!(
+        s.project().media.len() == 1,
+        "a refused remove changes nothing"
+    );
+    s.switch(secs(7), "wide", None, Origin::Manual).unwrap();
+    assert!(ok(&press(
+        &mut s,
+        secs(7),
+        "media_remove",
+        json!("Walk-In")
+    )));
+    assert!(s.project().media.is_empty());
+    assert_eq!(item(&s, "clip", "Walk-In"), Value::Null);
+    assert!(s.project().scenes.iter().all(|x| x.id != "Walk-In"));
 }
