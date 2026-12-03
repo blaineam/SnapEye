@@ -11,17 +11,18 @@
 //!   font-family text-align text-decoration(underline) line-height letter-spacing width height
 //!   max-width padding(-*) margin(-*) border(-width/-color) border-radius position(absolute)
 //!   left right top bottom display(none|inline-block|flex|grid) transform transform-origin`.
-//! - Flexbox: `flex-direction justify-content align-items align-self gap flex flex-grow
-//!   flex-shrink flex-basis` (one line: no wrapping).
+//! - Flexbox: `flex-direction flex-wrap flex-flow justify-content align-items align-self gap flex
+//!   flex-grow flex-shrink flex-basis`.
 //! - Grid: `grid-template-columns/rows` (lengths, `%`, `fr`, `auto`, `repeat(n, ...)`), `gap`,
 //!   `grid-column: span n`; items flow into rows.
 //! - Backgrounds: `linear-gradient` (angle or `to ...`, stops with `%`), `radial-gradient`
 //!   (circle, centred), `url(...)` pictures with `background-size: cover|contain|100% 100%`.
-//! - Pictures: PNG, as a `data:` URL or a file (relative names are looked up in
+//! - Pictures: PNG, JPEG, WebP and SVG, as a `data:` URL or a file (relative names are looked up in
 //!   [`RenderOptions::base_dir`]). `<img>` keeps its proportions when one side is set.
 //! - Transforms: `translate rotate scale skew` (and the X/Y forms), in order, about
 //!   `transform-origin` (default the centre); text and children go with their box.
-//! - Fonts: `@font-face { font-family; src: url(file or data:); font-weight }` with TTF or OTF.
+//! - Fonts: `@font-face { font-family; src: url(file or data:); font-weight }` with TTF, OTF,
+//!   WOFF or WOFF2.
 //! - Animations: `@keyframes` with `from/to/%` frames for opacity, lengths (px or %), colours
 //!   and `transform`; `animation: name duration timing delay count direction` with `linear`,
 //!   `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()`, `infinite`, `alternate`;
@@ -29,11 +30,14 @@
 //! - Lengths: `px %`, `em rem vw vh`. Colours: `#rgb #rgba #rrggbb #rrggbbaa rgb() rgba()` and
 //!   a few names (white, black, red, green, blue, gray, transparent, ...).
 //!
-//! Not supported (reported by [`unsupported`], never silently): floats, shadows (`box-shadow`,
-//! `text-shadow`), `filter`, `@media`, descendant/child selectors and pseudo-classes or elements,
-//! flex wrapping, JPEG/SVG/WebP pictures, WOFF fonts, `calc()`, and font families that are neither
-//! built in nor loaded by `@font-face`. Opacity multiplies down to children rather than grouping.
-//! Unknown elements and properties are ignored.
+//! Also: `calc()` in lengths (`+ - * /`, mixing px, %, em, rem, vw, vh), `box-shadow` and
+//! `text-shadow` (offset, blur, spread, colour; not `inset`), `flex-wrap`, JPEG, WebP and SVG
+//! pictures (SVG is drawn at the size it is shown at), and WOFF and WOFF2 fonts.
+//!
+//! Not supported (reported by [`unsupported`], never silently): floats, `filter`, `@media`,
+//! descendant/child selectors and pseudo-classes or elements, `inset` shadows, and font families
+//! that are neither built in nor loaded by `@font-face`. Opacity multiplies down to children
+//! rather than grouping. Unknown elements and properties are ignored.
 
 use std::sync::OnceLock;
 
@@ -461,12 +465,205 @@ enum Len {
     Auto,
     Px(f32),
     Pct(f32),
+    /// `calc()` of pixels and a percentage: px + pct % of the basis.
+    Mix(f32, f32),
+}
+
+/// A `calc()` value: pixels, a percentage, and a plain number (for scaling).
+#[derive(Clone, Copy, Debug)]
+struct Lin {
+    px: f32,
+    pct: f32,
+    scalar: bool,
+}
+
+/// Evaluate the inside of `calc(...)`: `+ - * /`, parentheses, lengths and numbers.
+fn calc_eval(s: &str, font: f32, cw: f32, ch: f32) -> Option<Lin> {
+    struct P<'a> {
+        s: &'a [u8],
+        i: usize,
+        font: f32,
+        cw: f32,
+        ch: f32,
+    }
+    impl P<'_> {
+        fn ws(&mut self) {
+            while self.i < self.s.len() && self.s[self.i].is_ascii_whitespace() {
+                self.i += 1;
+            }
+        }
+        fn expr(&mut self) -> Option<Lin> {
+            let mut a = self.term()?;
+            loop {
+                self.ws();
+                match self.s.get(self.i) {
+                    Some(b'+') => {
+                        self.i += 1;
+                        let b = self.term()?;
+                        if a.scalar != b.scalar {
+                            return None;
+                        }
+                        a = Lin {
+                            px: a.px + b.px,
+                            pct: a.pct + b.pct,
+                            scalar: a.scalar,
+                        };
+                    }
+                    Some(b'-') => {
+                        self.i += 1;
+                        let b = self.term()?;
+                        if a.scalar != b.scalar {
+                            return None;
+                        }
+                        a = Lin {
+                            px: a.px - b.px,
+                            pct: a.pct - b.pct,
+                            scalar: a.scalar,
+                        };
+                    }
+                    _ => return Some(a),
+                }
+            }
+        }
+        fn term(&mut self) -> Option<Lin> {
+            let mut a = self.atom()?;
+            loop {
+                self.ws();
+                match self.s.get(self.i) {
+                    Some(b'*') => {
+                        self.i += 1;
+                        let b = self.atom()?;
+                        a = match (a.scalar, b.scalar) {
+                            (_, true) => Lin {
+                                px: a.px * b.px,
+                                pct: a.pct * b.px,
+                                scalar: a.scalar,
+                            },
+                            (true, false) => Lin {
+                                px: b.px * a.px,
+                                pct: b.pct * a.px,
+                                scalar: false,
+                            },
+                            _ => return None,
+                        };
+                    }
+                    Some(b'/') => {
+                        self.i += 1;
+                        let b = self.atom()?;
+                        if !b.scalar || b.px == 0.0 {
+                            return None;
+                        }
+                        a = Lin {
+                            px: a.px / b.px,
+                            pct: a.pct / b.px,
+                            scalar: a.scalar,
+                        };
+                    }
+                    _ => return Some(a),
+                }
+            }
+        }
+        fn atom(&mut self) -> Option<Lin> {
+            self.ws();
+            if self.s.get(self.i) == Some(&b'(') {
+                self.i += 1;
+                let v = self.expr()?;
+                self.ws();
+                if self.s.get(self.i) != Some(&b')') {
+                    return None;
+                }
+                self.i += 1;
+                return Some(v);
+            }
+            let start = self.i;
+            if matches!(self.s.get(self.i), Some(b'-' | b'+')) {
+                self.i += 1;
+            }
+            while self.i < self.s.len()
+                && (self.s[self.i].is_ascii_digit() || self.s[self.i] == b'.')
+            {
+                self.i += 1;
+            }
+            let num: f32 = std::str::from_utf8(&self.s[start..self.i])
+                .ok()?
+                .parse()
+                .ok()?;
+            let ustart = self.i;
+            while self.i < self.s.len()
+                && (self.s[self.i].is_ascii_alphabetic() || self.s[self.i] == b'%')
+            {
+                self.i += 1;
+            }
+            let unit = std::str::from_utf8(&self.s[ustart..self.i]).ok()?;
+            Some(match unit {
+                "" => Lin {
+                    px: num,
+                    pct: 0.0,
+                    scalar: true,
+                },
+                "px" => Lin {
+                    px: num,
+                    pct: 0.0,
+                    scalar: false,
+                },
+                "%" => Lin {
+                    px: 0.0,
+                    pct: num,
+                    scalar: false,
+                },
+                "em" => Lin {
+                    px: num * self.font,
+                    pct: 0.0,
+                    scalar: false,
+                },
+                "rem" => Lin {
+                    px: num * 16.0,
+                    pct: 0.0,
+                    scalar: false,
+                },
+                "vw" => Lin {
+                    px: num * self.cw / 100.0,
+                    pct: 0.0,
+                    scalar: false,
+                },
+                "vh" => Lin {
+                    px: num * self.ch / 100.0,
+                    pct: 0.0,
+                    scalar: false,
+                },
+                _ => return None,
+            })
+        }
+    }
+    let mut p = P {
+        s: s.as_bytes(),
+        i: 0,
+        font,
+        cw,
+        ch,
+    };
+    let v = p.expr()?;
+    p.ws();
+    (p.i == s.len()).then_some(v)
 }
 
 fn parse_len(v: &str, font: f32, cw: f32, ch: f32) -> Option<Len> {
     let v = v.trim();
     if v == "auto" || v.is_empty() {
         return Some(Len::Auto);
+    }
+    if let Some(inner) = v.strip_prefix("calc(").and_then(|r| r.strip_suffix(')')) {
+        let l = calc_eval(inner, font, cw, ch)?;
+        if l.scalar {
+            return None;
+        }
+        return Some(if l.pct == 0.0 {
+            Len::Px(l.px)
+        } else if l.px == 0.0 {
+            Len::Pct(l.pct)
+        } else {
+            Len::Mix(l.px, l.pct)
+        });
     }
     let num = |suffix: &str| v.strip_suffix(suffix)?.trim().parse::<f32>().ok();
     if let Some(n) = num("px") {
@@ -577,6 +774,7 @@ enum Anim {
 #[derive(Clone, Debug)]
 struct Style {
     // inherited
+    text_shadow: Option<Shadow>,
     families: Vec<String>,
     color: [u8; 4],
     size: f32,
@@ -588,6 +786,7 @@ struct Style {
     spacing: f32,
     opacity: f32,
     // not inherited
+    box_shadow: Vec<Shadow>,
     background: [u8; 4],
     padding: [f32; 4], // top right bottom left
     margin: [f32; 4],
@@ -614,6 +813,7 @@ struct Style {
     bg_size: BgSize,
     display: Display,
     flex_column: bool,
+    flex_wrap: bool,
     justify: Justify,
     align_items: AlignItems,
     align_self: Option<AlignItems>,
@@ -740,6 +940,8 @@ enum BgSize {
 impl Style {
     fn root() -> Style {
         Style {
+            text_shadow: None,
+            box_shadow: Vec::new(),
             families: Vec::new(),
             color: [255, 255, 255, 255],
             size: 16.0,
@@ -775,6 +977,7 @@ impl Style {
             bg_size: BgSize::Auto,
             display: Display::Block,
             flex_column: false,
+            flex_wrap: false,
             justify: Justify::Start,
             align_items: AlignItems::Stretch,
             align_self: None,
@@ -792,6 +995,7 @@ impl Style {
 
     fn child_of(p: &Style) -> Style {
         Style {
+            text_shadow: p.text_shadow,
             families: p.families.clone(),
             color: p.color,
             size: p.size,
@@ -1078,6 +1282,186 @@ fn font_file(bytes: Vec<u8>) -> Option<Vec<u8>> {
         woff2::decode::convert_woff2_to_ttf(&mut &bytes[..]).ok()
     } else {
         Some(bytes)
+    }
+}
+
+/// A shadow: offset, blur radius, spread and colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shadow {
+    dx: f32,
+    dy: f32,
+    blur: f32,
+    spread: f32,
+    color: [u8; 4],
+}
+
+/// The shadows of a `box-shadow` or `text-shadow` value (`inset` ones are left out).
+fn parse_shadows(v: &str, font: f32, c: &Ctx) -> Vec<Shadow> {
+    let mut out = Vec::new();
+    for one in split_commas(v) {
+        let mut nums = Vec::new();
+        let mut color = [0, 0, 0, 255];
+        let mut inset = false;
+        for t in split_top_level(one) {
+            if t == "inset" {
+                inset = true;
+            } else if let Some(Len::Px(n)) = parse_len(&t, font, c.cw, c.ch) {
+                nums.push(n);
+            } else if let Some(col) = parse_color(&t) {
+                color = col;
+            }
+        }
+        if inset || nums.len() < 2 {
+            continue;
+        }
+        out.push(Shadow {
+            dx: nums[0],
+            dy: nums[1],
+            blur: nums.get(2).copied().unwrap_or(0.0).max(0.0),
+            spread: nums.get(3).copied().unwrap_or(0.0),
+            color,
+        });
+    }
+    out
+}
+
+/// The error function (Abramowitz and Stegun 7.1.26, good to 1e-7).
+fn erf(x: f32) -> f32 {
+    let t = 1.0 / (1.0 + 0.327_591_1 * x.abs());
+    let y = 1.0
+        - (((((1.061_405_4 * t - 1.453_152_1) * t) + 1.421_413_7) * t - 0.284_496_72) * t
+            + 0.254_829_6)
+            * t
+            * (-x * x).exp();
+    y.copysign(x)
+}
+
+/// A blurred shadow of a rounded rectangle: its edge is a Gaussian ramp of the blur radius's half.
+fn paint_box_shadow(
+    c: &mut Canvas,
+    (x, y, w, h): (f32, f32, f32, f32),
+    radius: f32,
+    sh: &Shadow,
+    op: f32,
+) {
+    let sigma = (sh.blur / 2.0).max(0.01);
+    let (sx, sy, sw, sh_h) = (
+        x + sh.dx - sh.spread,
+        y + sh.dy - sh.spread,
+        w + 2.0 * sh.spread,
+        h + 2.0 * sh.spread,
+    );
+    let reach = sigma * 3.0 + 1.0;
+    let (x0, x1) = (
+        ((sx - reach).floor() as i32).max(0),
+        ((sx + sw + reach).ceil() as i32).min(c.w as i32),
+    );
+    let (y0, y1) = (
+        ((sy - reach).floor() as i32).max(0),
+        ((sy + sh_h + reach).ceil() as i32).min(c.h as i32),
+    );
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let d = rrect_sd(
+                px as f32 + 0.5,
+                py as f32 + 0.5,
+                sx,
+                sy,
+                sw,
+                sh_h,
+                (radius + sh.spread).max(0.0),
+            );
+            // Inside is 1, far outside 0, and the edge is half.
+            let cov = if sh.blur <= 0.0 {
+                (0.5 - d).clamp(0.0, 1.0)
+            } else {
+                0.5 * (1.0 - erf(d / (sigma * std::f32::consts::SQRT_2)))
+            };
+            if cov > 0.002 {
+                c.blend(
+                    px,
+                    py,
+                    [sh.color[0], sh.color[1], sh.color[2]],
+                    cov * f32::from(sh.color[3]) / 255.0 * op,
+                );
+            }
+        }
+    }
+}
+
+/// A separable Gaussian blur of a single-channel plane.
+fn blur_plane(plane: &mut [f32], w: usize, h: usize, sigma: f32) {
+    if sigma < 0.3 {
+        return;
+    }
+    let r = (sigma * 3.0).ceil() as i32;
+    let k: Vec<f32> = (-r..=r)
+        .map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp())
+        .collect();
+    let sum: f32 = k.iter().sum();
+    let k: Vec<f32> = k.iter().map(|v| v / sum).collect();
+    let mut tmp = vec![0.0f32; plane.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let mut a = 0.0;
+            for (i, kv) in k.iter().enumerate() {
+                let xx = x as i32 + i as i32 - r;
+                if xx >= 0 && (xx as usize) < w {
+                    a += plane[y * w + xx as usize] * kv;
+                }
+            }
+            tmp[y * w + x] = a;
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let mut a = 0.0;
+            for (i, kv) in k.iter().enumerate() {
+                let yy = y as i32 + i as i32 - r;
+                if yy >= 0 && (yy as usize) < h {
+                    a += tmp[yy as usize * w + x] * kv;
+                }
+            }
+            plane[y * w + x] = a;
+        }
+    }
+}
+
+/// The shadow of one word of text: its glyphs drawn alone, blurred, tinted and offset.
+fn paint_text_shadow(c: &mut Canvas, w: &Word, x: f32, baseline: f32, sh: &Shadow) {
+    let sigma = sh.blur / 2.0;
+    let m = (sigma * 3.0).ceil() + 2.0;
+    let adv = text_w(&w.text, &w.style);
+    let (bx, by) = (x - m, baseline - w.style.size * 1.1 - m);
+    let (bw, bh) = (
+        (adv + 2.0 * m + w.style.size * 0.3).ceil() as usize,
+        (w.style.size * 1.6 + 2.0 * m).ceil() as usize,
+    );
+    let mut tmp = Canvas {
+        w: bw,
+        h: bh,
+        px: vec![0.0; bw * bh * 4],
+    };
+    let mut plain = w.clone();
+    plain.style.color = [0, 0, 0, 255];
+    plain.style.opacity = 1.0;
+    plain.style.underline = false;
+    plain.style.text_shadow = None;
+    draw_word(&mut tmp, &plain, x - bx, baseline - by);
+    let mut alpha: Vec<f32> = tmp.px.chunks(4).map(|p| p[3]).collect();
+    blur_plane(&mut alpha, bw, bh, sigma);
+    for yy in 0..bh {
+        for xx in 0..bw {
+            let a = alpha[yy * bw + xx];
+            if a > 0.002 {
+                c.blend(
+                    (bx + sh.dx).round() as i32 + xx as i32,
+                    (by + sh.dy).round() as i32 + yy as i32,
+                    [sh.color[0], sh.color[1], sh.color[2]],
+                    a * f32::from(sh.color[3]) / 255.0 * w.style.opacity,
+                );
+            }
+        }
     }
 }
 
@@ -1386,6 +1770,11 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
             _ => {}
         },
         "flex-direction" => s.flex_column = v.starts_with("column"),
+        "flex-wrap" => s.flex_wrap = v.starts_with("wrap"),
+        "flex-flow" => {
+            s.flex_column = v.contains("column");
+            s.flex_wrap = v.contains("wrap") && !v.contains("nowrap");
+        }
         "justify-content" => {
             if let Some(j) = parse_justify(v) {
                 s.justify = j;
@@ -1531,7 +1920,9 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
         }
         "transform" => s.transform = parse_transform(v, s.size, c),
         "transform-origin" => s.origin = parse_origin(v),
-        "float" | "text-shadow" | "box-shadow" | "filter" | "grid" => {
+        "box-shadow" => s.box_shadow = parse_shadows(v, s.size, c),
+        "text-shadow" => s.text_shadow = parse_shadows(v, s.size, c).first().copied(),
+        "float" | "filter" | "grid" => {
             notes.push(k.to_string());
         }
         _ => {}
@@ -2028,6 +2419,7 @@ fn resolve(l: Len, basis: f32) -> Option<f32> {
         Len::Auto => None,
         Len::Px(n) => Some(n),
         Len::Pct(p) => Some(basis * p / 100.0),
+        Len::Mix(px, p) => Some(px + basis * p / 100.0),
     }
 }
 
@@ -2434,6 +2826,8 @@ impl Layouter<'_> {
             self.grid(&items, st, (cx, cy), inner_w, shrink, cont_h)
         } else if st.flex_column {
             self.flex_column(&items, st, (cx, cy), inner_w, shrink, cont_h)
+        } else if st.flex_wrap && !shrink {
+            self.flex_row_wrap(&items, st, (cx, cy), inner_w)
         } else {
             self.flex_row(&items, st, (cx, cy), inner_w, shrink, cont_h)
         };
@@ -2441,6 +2835,57 @@ impl Layouter<'_> {
             boxes.push(self.absolute(e, es, cx, cy));
         }
         (Content::Blocks(boxes), h, w)
+    }
+
+    /// The width a flex item asks for along the row (margins included): its basis or width, or
+    /// as much as its content wants.
+    fn flex_base(&mut self, it: &Item, st: &Style, inner_w: f32, shrink: bool) -> f32 {
+        let es = Self::item_style(it, st);
+        let margins = es.margin[1] + es.margin[3];
+        match (resolve(es.flex_basis, inner_w), resolve(es.width, inner_w)) {
+            (Some(b), _) => b + margins,
+            (None, Some(w)) => w + margins,
+            _ => self.item_width(it, st, if shrink { 1.0e6 } else { inner_w }),
+        }
+    }
+
+    /// A row that breaks onto new lines when its items do not fit: each line is its own flex
+    /// row, stacked with the row gap.
+    fn flex_row_wrap(
+        &mut self,
+        items: &[Item],
+        st: &Style,
+        (cx, cy): (f32, f32),
+        inner_w: f32,
+    ) -> (Vec<LBox>, f32, f32) {
+        let gap = st.gap.1;
+        let mut lines: Vec<std::ops::Range<usize>> = Vec::new();
+        let (mut start, mut used) = (0usize, 0.0f32);
+        for (i, it) in items.iter().enumerate() {
+            let b = self.flex_base(it, st, inner_w, false);
+            let want = if i == start { b } else { used + gap + b };
+            if i > start && want > inner_w {
+                lines.push(start..i);
+                start = i;
+                used = b;
+            } else {
+                used = want;
+            }
+        }
+        if start < items.len() {
+            lines.push(start..items.len());
+        }
+        let (mut boxes, mut y, mut widest) = (Vec::new(), cy, 0.0f32);
+        for (n, line) in lines.iter().enumerate() {
+            if n > 0 {
+                y += st.gap.0;
+            }
+            let (b, h, w) = self.flex_row(&items[line.clone()], st, (cx, y), inner_w, false, None);
+            boxes.extend(b);
+            y += h;
+            widest = widest.max(w);
+        }
+        (boxes, y - cy, widest)
     }
 
     fn flex_row(
@@ -2460,14 +2905,7 @@ impl Layouter<'_> {
         // Each item's wish.
         let mut base = Vec::with_capacity(n);
         for it in items {
-            let es = Self::item_style(it, st);
-            let margins = es.margin[1] + es.margin[3];
-            let b = match (resolve(es.flex_basis, inner_w), resolve(es.width, inner_w)) {
-                (Some(b), _) => b + margins,
-                (None, Some(w)) => w + margins,
-                _ => self.item_width(it, st, if shrink { 1.0e6 } else { inner_w }),
-            };
-            base.push(b);
+            base.push(self.flex_base(it, st, inner_w, shrink));
         }
         let gaps = gap * (n - 1) as f32;
         let total: f32 = base.iter().sum::<f32>() + gaps;
@@ -3290,6 +3728,9 @@ fn paint(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
 
 fn paint_plain(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
     let s = &b.style;
+    for sh in s.box_shadow.iter().rev() {
+        paint_box_shadow(c, (b.x, b.y, b.w, b.h), s.radius, sh, s.opacity);
+    }
     fill_rrect(
         c,
         b.x,
@@ -3398,6 +3839,9 @@ fn paint_plain(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
                 };
                 let base = y + l.ascent;
                 for (wx, w) in &l.words {
+                    if let Some(sh) = &w.style.text_shadow {
+                        paint_text_shadow(c, w, cx + off + wx, base, sh);
+                    }
                     draw_word(c, w, cx + off + wx, base);
                 }
                 y += l.h;

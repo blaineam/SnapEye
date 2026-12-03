@@ -228,25 +228,17 @@ fn what_is_not_supported_is_said_not_hidden() {
             p { font-family: Comic Sans MS }
             div::before { content: "x" }
         </style>
-        <div style="float:left;box-shadow:0 0 4px red;text-shadow:1px 1px red;filter:blur(2px)">x</div>"#,
+        <div style="float:left;filter:blur(2px)">x</div>"#,
     );
     let all = notes.join(" | ");
-    for want in [
-        "@media",
-        "selector",
-        "font-family",
-        "float",
-        "box-shadow",
-        "text-shadow",
-        "filter",
-    ] {
+    for want in ["@media", "selector", "font-family", "float", "filter"] {
         assert!(all.contains(want), "{want} missing from: {all}");
     }
     assert!(unsupported(r#"<div style="color:red;padding:4px">Hi</div>"#).is_empty());
     // What used to be on this list is drawn now.
     assert!(unsupported(
         r#"<style>@keyframes k { from { opacity: 0 } to { opacity: 1 } }</style>
-           <div style="display:flex;transform:rotate(3deg);background:linear-gradient(red, blue);animation:k 1s"></div>"#
+           <div style="display:flex;flex-wrap:wrap;transform:rotate(3deg);background:linear-gradient(red, blue);animation:k 1s;box-shadow:0 0 4px red;width:calc(50% - 4px)">x</div>"#
     )
     .is_empty());
 }
@@ -1066,4 +1058,205 @@ fn woff_and_woff2_fonts_draw_like_the_plain_file() {
     .frame
     .width;
     assert_eq!(width("font/woff", b"wOFF not really"), plain);
+}
+
+// ---- calc() ----
+
+#[test]
+fn calc_mixes_pixels_percentages_and_scaling() {
+    let w = |css: &str| {
+        let t = render(&format!(r#"<div style="position:absolute;left:0;top:0;height:10px;background:#fff;{css}"></div>"#), W, H, None).unwrap();
+        t.frame.width
+    };
+    assert_eq!(w("width:calc(100px + 20px)"), 120);
+    assert_eq!(w("width:calc(50% - 10px)"), W / 2 - 10);
+    assert_eq!(w("width:calc(100% - 2 * 30px)"), W - 60);
+    assert_eq!(w("width:calc((10px + 10px) * 3)"), 60);
+    assert_eq!(w("width:calc(100px / 4)"), 25);
+    assert_eq!(
+        w("width:calc(1em + 4px)"),
+        (H as f32 / 45.0).round() as u32 + 4,
+        "em is the font size here"
+    );
+    // Something that is not a valid calc() leaves the width alone (auto: an empty box has none).
+    assert!(render(r#"<div style="position:absolute;left:0;top:0;height:10px;background:#fff;width:calc(10px + 5)"></div>"#, W, H, None).is_none());
+    // In an animation, a calc() that mixes units snaps instead of blending, and does not crash.
+    assert!(render(r#"<style>@keyframes a { from { left: calc(10% + 5px) } to { left: 0px } }</style><div style="position:absolute;width:10px;height:10px;background:#fff;animation:a 1s"></div>"#, W, H, Some(300_000)).is_some());
+}
+
+// ---- flex-wrap ----
+
+#[test]
+fn a_wrapping_flex_row_breaks_onto_new_lines_with_row_and_column_gaps() {
+    let cells = |extra: &str| {
+        format!(
+            r#"<div style="position:absolute;left:0;top:0;width:250px;display:flex;flex-wrap:wrap;gap:10px 20px;{extra}">{}{}{}{}</div>"#,
+            boxed("#ff0000", 100, 30, ""),
+            boxed("#00ff00", 100, 30, ""),
+            boxed("#0000ff", 100, 30, ""),
+            boxed("#ffffff", 100, 30, "")
+        )
+    };
+    // 250 wide holds two 100 px items and the 20 px gap (220); the third starts line two.
+    let (r, g, b, w) = (
+        bounds_of(&cells(""), [255, 0, 0]).unwrap(),
+        bounds_of(&cells(""), [0, 255, 0]).unwrap(),
+        bounds_of(&cells(""), [0, 0, 255]).unwrap(),
+        bounds_of(&cells(""), [255, 255, 255]).unwrap(),
+    );
+    assert_eq!((r.0, r.1), (0, 0));
+    assert_eq!(
+        (g.0, g.1),
+        (120, 0),
+        "second on the first line after the column gap"
+    );
+    assert_eq!((b.0, b.1), (0, 40), "third on a new line after the row gap");
+    assert_eq!((w.0, w.1), (120, 40));
+    // justify-content works within each line; without wrap everything shrinks onto one line.
+    let c = bounds_of(&cells("justify-content:center"), [255, 0, 0]).unwrap();
+    assert_eq!(c.0, 15, "(250 - 220) / 2");
+    let one = bounds_of(&cells("").replace("flex-wrap:wrap;", ""), [0, 0, 255]).unwrap();
+    assert_eq!(one.1, 0, "no wrap: one line");
+}
+
+// ---- shadows ----
+
+#[test]
+fn a_box_shadow_sits_behind_the_box_offset_and_optionally_blurred() {
+    let base = "position:absolute;left:100px;top:100px;width:40px;height:20px;background:#ffffff";
+    // A sharp shadow offset by 10 px: red shows to the right and below, white box on top.
+    let t = render(
+        &format!(r#"<div style="{base};box-shadow:10px 10px 0 #ff0000"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let (ox, oy) = (
+        (t.rect.x * W as f32).round() as u32,
+        (t.rect.y * H as f32).round() as u32,
+    );
+    assert_eq!((ox, oy), (100, 100));
+    assert_eq!(
+        (t.frame.width, t.frame.height),
+        (50, 30),
+        "the box and the shadow's extra"
+    );
+    assert!(
+        t.frame.pixel(5, 5)[0] > 240 && t.frame.pixel(5, 5)[1] > 240,
+        "the box is on top"
+    );
+    let s = t.frame.pixel(45, 25);
+    assert!(s[0] > 240 && s[1] < 15 && s[3] > 240, "the shadow: {s:?}");
+    // A blurred, centred glow: soft edge outside the box, nothing far away.
+    let g = render(
+        &format!(r#"<div style="{base};box-shadow:0 0 20px #00ff00"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        g.frame.width > 40 + 20,
+        "the glow extends beyond the box: {}",
+        g.frame.width
+    );
+    let (gx, gy) = ((g.rect.x * W as f32) as u32, (g.rect.y * H as f32) as u32);
+    let at = |x: u32, y: u32| g.frame.pixel(x - gx, y - gy);
+    let near = at(98, 110);
+    assert!(
+        near[1] > 60 && near[1] < 200 || near[3] > 40,
+        "a partial glow just outside the left edge: {near:?}"
+    );
+    assert!(near[3] < 250, "not solid");
+    let far = at(gx, 110);
+    assert!(far[3] < 20, "faint at the far edge: {far:?}");
+    // The glow gets fainter the further out.
+    assert!(at(98, 110)[3] > at(92, 110)[3], "fading");
+    // Rounded corners and spread follow the box.
+    let r = render(
+        &format!(r#"<div style="{base};border-radius:10px;box-shadow:0 0 0 6px #0000ff"></div>"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert_eq!((r.frame.width, r.frame.height), (52, 32), "a 6 px spread");
+}
+
+#[test]
+fn a_text_shadow_is_drawn_behind_the_text_offset_and_blurred() {
+    let plain = render(
+        r#"<div style="font-size:40px;color:#ffffff">Hi</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let sharp = render(
+        r#"<div style="font-size:40px;color:#ffffff;text-shadow:5px 5px 0 #ff0000">Hi</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(
+        sharp.frame.width >= plain.frame.width + 4 && sharp.frame.height >= plain.frame.height + 4,
+        "room for the shadow"
+    );
+    let red = sharp
+        .frame
+        .rgba
+        .chunks(4)
+        .filter(|p| p[0] > 200 && p[1] < 60 && p[3] > 200)
+        .count();
+    let white = sharp
+        .frame
+        .rgba
+        .chunks(4)
+        .filter(|p| p[0] > 200 && p[1] > 200 && p[2] > 200)
+        .count();
+    assert!(red > 50 && white > 50, "red {red}, white {white}");
+    // Blurred: no solid red, but a soft tint.
+    let soft = render(
+        r#"<div style="font-size:40px;color:#ffffff;text-shadow:0 0 12px #ff0000">Hi</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let solid_red = soft
+        .frame
+        .rgba
+        .chunks(4)
+        .filter(|p| p[0] > 200 && p[1] < 60 && p[3] > 240)
+        .count();
+    let tinted = soft
+        .frame
+        .rgba
+        .chunks(4)
+        .filter(|p| p[0] > 100 && p[1] < 80 && p[3] > 20 && p[3] < 230)
+        .count();
+    assert!(tinted > 100, "a soft red halo: {tinted}");
+    assert!(
+        solid_red < tinted,
+        "mostly soft, not solid: {solid_red} vs {tinted}"
+    );
+    assert!(
+        soft.frame.width > plain.frame.width + 12,
+        "the halo has room"
+    );
+    // It is inherited by the text inside.
+    let inherited = render(
+        r#"<div style="text-shadow:3px 3px 0 #00ff00;font-size:30px"><span>Hi</span></div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(inherited
+        .frame
+        .rgba
+        .chunks(4)
+        .any(|p| p[1] > 200 && p[0] < 60 && p[3] > 200));
 }
