@@ -1,0 +1,519 @@
+name: Release
+# The SnapEye release pipeline (design/RELEASE-PIPELINE.md). A tag vX.Y.Z (or vX.Y.Z-beta.N) runs: plan -> gate
+# (the whole wave) -> build and sign every platform -> DRAFT GitHub release -> [approval: environment `release`]
+# publish, site links, Homebrew/AUR, TestFlight, Play beta -> [approval: environment `release-promote`] Microsoft
+# Store, Play production, App Review, Flathub. Nothing is published or submitted without an approval.
+#
+# Dry run (workflow_dispatch from a branch, the default; or the release PR calling this): every build runs, the
+# release candidate is assembled and uploaded as a workflow artifact, and every store script runs in its own
+# dry-run mode. No gate, no approval, no publish, no submission, no secrets for the stores.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (no publish, no store, no approval). Only a tag ref can run for real.'
+        type: boolean
+        default: true
+      version:
+        description: 'Fake version for a dry run, e.g. 9.9.9 (empty: VERSION)'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to build (the release PR branch)'
+        type: string
+        default: ''
+      version:
+        type: string
+        default: ''
+      dry_run:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      live: ${{ steps.p.outputs.live }}
+      version: ${{ steps.p.outputs.version }}
+      tag: ${{ steps.p.outputs.tag }}
+      prerelease: ${{ steps.p.outputs.prerelease }}
+      mac_dry: ${{ steps.p.outputs.mac_dry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - id: p
+        env:
+          IS_TAG: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
+          DRY_INPUT: ${{ inputs.dry_run }}
+          FAKE: ${{ inputs.version }}
+          REF_INPUT: ${{ inputs.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          HAVE_DEVID: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 != '' && secrets.MACOS_NOTARY_APP_PASSWORD != '' }}
+        run: |
+          live=false
+          if [ "$IS_TAG" = true ] && [ "$DRY_INPUT" != true ] && [ -z "$REF_INPUT" ]; then live=true; fi
+          scripts/version.sh check
+          version=$(scripts/version.sh get)
+          if [ "$live" = true ]; then
+            [ "$REF_NAME" = "v$version" ] || { echo "::error::tag $REF_NAME does not match VERSION $version"; exit 1; }
+            tag=$REF_NAME
+          else
+            [ -z "$FAKE" ] || version=$FAKE
+            tag="v$version"
+          fi
+          pre=false; case "$version" in *-beta.*) pre=true ;; esac
+          mac_dry=true; [ "$live" = true ] && [ "$HAVE_DEVID" = true ] && mac_dry=false
+          { echo "live=$live"; echo "version=$version"; echo "tag=$tag"; echo "prerelease=$pre"; echo "mac_dry=$mac_dry"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "## Release plan"
+            echo "- version **$version**, tag \`$tag\`, prerelease: $pre"
+            echo "- mode: **$([ "$live" = true ] && echo 'LIVE (draft release, then approvals)' || echo 'DRY RUN (nothing is published or submitted)')**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    name: gate (the full wave on the release commit)
+    needs: plan
+    if: needs.plan.outputs.live == 'true'
+    uses: ./.github/workflows/wave.yml
+
+  # ---- build and sign (every one is a reusable workflow, usable alone from the Actions tab) -------------------
+  windows:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
+    secrets:
+      SNAPEYE_SIGN_PFX_BASE64: ${{ secrets.SNAPEYE_SIGN_PFX_BASE64 }}
+      SNAPEYE_SIGN_PFX_PASSWORD: ${{ secrets.SNAPEYE_SIGN_PFX_PASSWORD }}
+
+  macos-dmg:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    uses: ./.github/workflows/release-macos.yml
+    with:
+      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
+      dry_run: ${{ needs.plan.outputs.mac_dry == 'true' }}
+    secrets:
+      MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+      MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+      MACOS_DEVELOPER_ID_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_IDENTITY }}
+      MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+      MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+      MACOS_NOTARY_APP_PASSWORD: ${{ secrets.MACOS_NOTARY_APP_PASSWORD }}
+
+  apple-stores:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    uses: ./.github/workflows/build-apple-stores.yml
+    with:
+      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
+    secrets:
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+  android:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    uses: ./.github/workflows/build-android.yml
+    with:
+      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  # In a live run the gate (the wave) has already built the packages from this very commit, and a second upload
+  # under the same artifact names would fail, so the packages are taken from the gate. A dry run has no gate.
+  linux:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live != 'true' }}
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      ref: ${{ inputs.ref }}
+
+  # ---- the release candidate: a DRAFT release (live) or a workflow artifact (dry run) -------------------------
+  candidate:
+    name: release candidate
+    needs: [plan, windows, macos-dmg, apple-stores, android, linux]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.windows.result == 'success' && needs.macos-dmg.result == 'success' && needs.apple-stores.result == 'success' && needs.android.result == 'success' && (needs.linux.result == 'success' || needs.linux.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the draft release and push the site-links branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+          pattern: '{rel-*,linux-*}'
+          merge-multiple: true
+      - name: Assemble the files and the notes
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          LIVE: ${{ needs.plan.outputs.live }}
+        run: |
+          mkdir -p release
+          # Everything users download. The Store bundle, the AAB and the App Store archives are not attached.
+          find parts -type f \( -name '*.zip' -o -name 'SnapEye-Setup-*.exe' -o -name '*.dmg' -o -name '*.apk' \
+            -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.flatpak' \) -exec cp {} release/ \;
+          ls -la release
+          # every platform must be there, or the candidate is not a release candidate
+          for pat in '*-windows-x64.zip' '*-windows-arm64.zip' 'SnapEye-Setup-*.exe' '*.dmg' '*.apk' '*.deb' '*.rpm' '*.AppImage' '*.flatpak'; do
+            ls release/$pat >/dev/null 2>&1 || { echo "::error::the release candidate has no $pat"; exit 1; }
+          done
+          if [ "$LIVE" = true ]; then
+            bad=$(ls release | grep -E 'adhoc|debugsigned' || true)
+            [ -z "$bad" ] || { echo "::error::unsigned dry-run files in a live release: $bad (set the signing secrets)"; exit 1; }
+          fi
+          python3 -I scripts/release/downstream.py notes CHANGELOG.md "$(echo "$VERSION" | sed 's/-beta.*//')" > notes.md
+          python3 -I scripts/release/downstream.py checksums release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          path: |
+            release/*
+            notes.md
+          retention-days: 30
+      - name: Create the DRAFT release (live only)
+        if: needs.plan.outputs.live == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          flags=(--draft --verify-tag --title "SnapEye $VERSION" --notes-file notes.md)
+          [ "$PRE" = true ] && flags+=(--prerelease)
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes   # a draft from an earlier attempt
+          gh release create "$TAG" release/* "${flags[@]}"
+          echo "Draft release: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the site links on a branch, not merged (live, final releases only)
+        if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 -I scripts/release/downstream.py site --tag "$TAG" --repo "$REPO"
+          python3 -I scripts/set-download-links.py
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "release/site-links-$TAG"
+          git commit -qam "site: download links for $TAG (prepared, merged on approval)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/release/site-links-$TAG" --force
+
+  # ---- dry run only: every downstream script in its own dry-run mode ----------------------------------------
+  dry-stages:
+    name: dry run of publish and store steps
+    needs: [plan, candidate]
+    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+          pattern: '{store-*,release-candidate}'
+      - uses: ./.github/actions/set-version
+        with:
+          version: ${{ inputs.version }}
+      - name: Every store script, in dry-run mode (no credentials, nothing sent)
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          code=$(scripts/version.sh code)
+          aab=$(ls parts/store-android/*.aab)
+          bundle=$(ls parts/store-windows/*.msixbundle)
+          python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$code" --notes parts/release-candidate/notes.md
+          python3 -I scripts/release/play.py promote --version-code "$code"
+          python3 -I scripts/release/asc.py testflight --platform ios --build "$code.1"
+          python3 -I scripts/release/asc.py review --platform ios --version "$(scripts/version.sh core)" --build "$code.1"
+          python3 -I scripts/release/asc.py review --platform macos --version "$(scripts/version.sh core)" --build "$code.1"
+          python3 -I scripts/release/msstore.py submit --bundle "$bundle" --commit
+          # the downstream text edits run for real on copies
+          python3 -I scripts/release/downstream.py cask apple/macOS/Casks/snapeye.rb --sha256 "$(printf '%064d' 0)"
+          python3 -I scripts/release/downstream.py pkgbuild packaging/linux/PKGBUILD --sha256 "$(printf '%064d' 0)"
+          python3 -I scripts/release/downstream.py flathub packaging/linux/flatpak/io.github.blaineam.SnapEye.yml --tag "v$VERSION" --commit "$(git rev-parse HEAD)"
+          python3 -I scripts/release/downstream.py site --tag "v$(scripts/version.sh core)" || true
+          git diff --stat
+          echo "## Dry run complete: every build produced its files and every store script ran without sending anything." >> "$GITHUB_STEP_SUMMARY"
+
+  # ---- approval 1: environment `release` -------------------------------------------------------------------
+  publish:
+    name: publish the GitHub release and the site
+    needs: [plan, candidate]
+    if: needs.plan.outputs.live == 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PRE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          if [ "$PRE" = true ]; then gh release edit "$TAG" --draft=false --prerelease; else gh release edit "$TAG" --draft=false --latest; fi
+      - name: Merge the site download links into main (final releases only)
+        if: needs.plan.outputs.prerelease != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 -I scripts/release/downstream.py site --tag "$TAG" --repo "$REPO"
+          python3 -I scripts/set-download-links.py
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "site: download links for $TAG [ci skip]" || { echo "links already current"; exit 0; }
+          for i in 1 2 3; do
+            git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" main
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::could not push the site links (a protected main needs the owner to merge branch release/site-links-$TAG)"; exit 1
+      - name: Tell the portfolio to mirror docs/ now
+        env:
+          GH_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice title=No portfolio token::the portfolio mirrors docs/ on its own schedule"; exit 0; fi
+          gh api -X POST /repos/blaineam/blaineam.github.io/dispatches -f event_type=mirror-app-docs
+
+  downstream:
+    name: Homebrew cask and AUR
+    needs: [plan, publish]
+    if: needs.plan.outputs.prerelease != 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: rc
+      - name: Homebrew cask bump (a pull request on the tap)
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP: ${{ vars.SNAPEYE_TAP_REPO }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$TAP" ]; then echo "::notice title=Dry run::no HOMEBREW_TAP_TOKEN or SNAPEYE_TAP_REPO: cask not bumped"; exit 0; fi
+          v=${TAG#v}
+          sha=$(sha256sum "rc/release/SnapEye-$v.dmg" | cut -d' ' -f1)
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${TAP}.git" tap
+          cp apple/macOS/Casks/snapeye.rb tap/Casks/snapeye.rb
+          python3 -I scripts/release/downstream.py cask tap/Casks/snapeye.rb --sha256 "$sha"
+          cd tap
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "snapeye-$v"
+          git commit -qam "snapeye $v"
+          git push -q origin "snapeye-$v"
+          gh pr create --repo "$TAP" --title "snapeye $v" --body "Automated bump from the SnapEye release pipeline." --head "snapeye-$v"
+      - name: AUR (git push to the AUR repository)
+        env:
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$AUR_KEY" ]; then echo "::notice title=Dry run::no AUR_SSH_PRIVATE_KEY: AUR not updated"; exit 0; fi
+          v=${TAG#v}
+          sha=$(curl -fsSL "https://github.com/$REPO/archive/refs/tags/$TAG.tar.gz" | sha256sum | cut -d' ' -f1)
+          install -m 700 -d ~/.ssh; (umask 077; printf '%s\n' "$AUR_KEY" > ~/.ssh/aur)
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o StrictHostKeyChecking=accept-new"
+          git clone -q ssh://aur@aur.archlinux.org/snapeye.git aur
+          cp packaging/linux/PKGBUILD aur/PKGBUILD
+          python3 -I scripts/release/downstream.py pkgbuild aur/PKGBUILD --sha256 "$sha"
+          cd aur
+          git config user.name "SnapEye release"; git config user.email "release@users.noreply.github.com"
+          git add PKGBUILD && git commit -qm "snapeye $v" && git push -q origin HEAD:master
+          rm -f ~/.ssh/aur
+
+  testflight:
+    name: App Store Connect upload and TestFlight
+    needs: [plan, candidate]
+    if: needs.plan.outputs.live == 'true'
+    runs-on: macos-26
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: store-apple-*
+          path: apple-out
+      - name: Upload both builds, then add them to the TestFlight group
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          apply=(); [ -n "$ASC_KEY_P8_BASE64" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && apply=(--apply)
+          if [ ${#apply[@]} -eq 0 ]; then echo "::notice title=Dry run::no App Store Connect key, nothing is uploaded"; fi
+          build="$(scripts/version.sh code).$RUN"
+          if [ ${#apply[@]} -gt 0 ]; then
+            mkdir -p ~/.private_keys; (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.private_keys/AuthKey_$ASC_KEY_ID.p8)
+            export ASC_KEY_P8; ASC_KEY_P8=$(cat ~/.private_keys/AuthKey_$ASC_KEY_ID.p8)
+            trap 'rm -f ~/.private_keys/AuthKey_*.p8' EXIT
+            xcrun altool --upload-app -f apple-out/store-apple-ios/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+            xcrun altool --upload-app -f apple-out/store-apple-macos/*.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          fi
+          python3 -I scripts/release/asc.py "${apply[@]}" testflight --platform ios --build "$build"
+          python3 -I scripts/release/asc.py "${apply[@]}" testflight --platform macos --build "$build"
+
+  play-beta:
+    name: Google Play, closed testing track SnapEye Beta
+    needs: [plan, candidate]
+    if: needs.plan.outputs.live == 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{store-android,release-candidate}'
+          path: parts
+      - name: Upload the AAB to the beta track
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+        run: |
+          apply=(); [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] && apply=(--apply)
+          [ ${#apply[@]} -gt 0 ] || echo "::notice title=Dry run::no Play service account, nothing is uploaded"
+          python3 -I scripts/release/play.py "${apply[@]}" beta --aab parts/store-android/*.aab --version-code "$(scripts/version.sh code)" \
+            --status "${STATUS:-draft}" --notes parts/release-candidate/notes.md
+
+  # ---- approval 2: environment `release-promote` (anything that reaches the public stores) -------------------
+  ms-store:
+    name: Microsoft Store submission
+    needs: [plan, publish]
+    if: needs.plan.outputs.prerelease != 'true'
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-windows
+          path: store
+      - name: Create the submission (committed only when MSSTORE_COMMIT is true)
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          COMMIT: ${{ vars.MSSTORE_COMMIT }}
+        run: |
+          apply=(); [ -n "$MSSTORE_CLIENT_SECRET" ] && apply=(--apply)
+          [ ${#apply[@]} -gt 0 ] || echo "::notice title=Dry run::no Microsoft Store credentials, nothing is sent"
+          commit=(); [ "$COMMIT" = true ] && commit=(--commit)
+          python3 -I scripts/release/msstore.py "${apply[@]}" submit --bundle store/*.msixbundle "${commit[@]}"
+
+  play-production:
+    name: Google Play production
+    needs: [plan, play-beta, publish]
+    if: needs.plan.outputs.prerelease != 'true'
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - name: Promote the beta version code to production (staged rollout)
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          apply=(); [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] && apply=(--apply)
+          [ ${#apply[@]} -gt 0 ] || echo "::notice title=Dry run::no Play service account, nothing is promoted"
+          python3 -I scripts/release/play.py "${apply[@]}" promote --version-code "$(scripts/version.sh code)"
+
+  app-store-review:
+    name: App Review submission (iOS and Mac App Store)
+    needs: [plan, testflight, publish]
+    if: needs.plan.outputs.prerelease != 'true'
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - name: Attach the builds and submit for review
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          RUN: ${{ github.run_number }}
+        run: |
+          apply=(); [ -n "$ASC_KEY_P8" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && apply=(--apply)
+          if [ ${#apply[@]} -gt 0 ]; then export ASC_KEY_P8; ASC_KEY_P8=$(printf '%s' "$ASC_KEY_P8" | base64 --decode); else echo "::notice title=Dry run::no App Store Connect key"; fi
+          build="$(scripts/version.sh code).$RUN"; ver=$(scripts/version.sh core)
+          for p in ios macos; do python3 -I scripts/release/asc.py "${apply[@]}" review --platform "$p" --version "$ver" --build "$build"; done
+
+  flathub:
+    name: Flathub pull request
+    needs: [plan, publish]
+    if: needs.plan.outputs.prerelease != 'true'
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - name: Bump the Flathub repository (needs the app accepted on Flathub first)
+        env:
+          GH_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice title=Dry run::no FLATHUB_TOKEN: Flathub not touched"; exit 0; fi
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/flathub/io.github.blaineam.SnapEye.git" fh
+          python3 -I scripts/release/downstream.py flathub packaging/linux/flatpak/io.github.blaineam.SnapEye.yml --tag "$TAG" --commit "$(git rev-parse HEAD)"
+          cp packaging/linux/flatpak/io.github.blaineam.SnapEye.yml fh/
+          cd fh
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "update-$TAG"; git commit -qam "Update to $TAG"; git push -q origin "update-$TAG"
+          gh pr create --repo flathub/io.github.blaineam.SnapEye --title "Update to $TAG" --body "Automated from the SnapEye release pipeline." --head "update-$TAG"

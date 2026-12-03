@@ -1,0 +1,40 @@
+name: Tag release
+# When a release PR (VERSION changed, CHANGELOG.md has its section) lands on main, create the tag vX.Y.Z and start
+# release.yml on it. The tag starts a DRAFT release only: publishing needs the owner's approval of the `release`
+# environment. Off until the repository variable SNAPEYE_RELEASE_AUTOTAG is "true" (the owner's switch).
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the tag
+      actions: write    # start release.yml on it (a tag pushed with the default token starts nothing by itself)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag and start the pipeline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENABLED: ${{ vars.SNAPEYE_RELEASE_AUTOTAG }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$ENABLED" != true ]; then echo "::notice title=Auto-tag is off::set the repository variable SNAPEYE_RELEASE_AUTOTAG to true to enable it"; exit 0; fi
+          v=$(scripts/version.sh get)
+          scripts/version.sh check
+          grep -q "^## \[${v%%-beta*}\]" CHANGELOG.md || { echo "::notice title=Not a release commit::CHANGELOG.md has no section for $v"; exit 0; }
+          tag="v$v"
+          if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then echo "$tag already exists"; exit 0; fi
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" >/dev/null
+          gh workflow run release.yml --repo "$REPO" --ref "$tag" -f dry_run=false
+          echo "Tagged $tag at $SHA and started the Release workflow (draft only)." >> "$GITHUB_STEP_SUMMARY"

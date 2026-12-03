@@ -18,6 +18,7 @@ run() { # run NAME CMD...
 }
 s_site()      { python3 scripts/check-site.py && python3 scripts/check-app-ui.py; }
 s_workflows() { actionlint -ignore 'SC[0-9]+' .github/workflows/*.yml && zizmor --offline --min-severity medium .github/workflows/ >/dev/null; }
+s_release()   { scripts/version.sh check && python3 -I -m unittest discover -s scripts/release/tests; }
 s_fmt()       { cargo fmt --all -- --check; }
 s_clippy()    { nice cargo clippy --workspace --all-targets --locked -- -D warnings; }
 # Cross-checking Windows from a Mac cannot build crates that compile C or assembly for Windows (`ring`, through
@@ -34,6 +35,7 @@ s_studio()    { (cd web-tests && npm ci --silent && export CHROMIUM_PATH="$(chro
 s_apple()     { (cd apple/SnapEyeKit && swift test) && (cd apple/macOS && swift test 2>/dev/null || true); }
 s_android()   { (cd android && ./gradlew --no-daemon testDebugUnitTest); }
 stage() { case "$1" in
+  release) run "version consistency and release script tests" s_release;;
   site) run "site and app UI checks" s_site;; workflows) run "workflow lint (actionlint, zizmor)" s_workflows;;
   fmt) run "cargo fmt" s_fmt;; clippy) run "clippy, workspace (-D warnings)" s_clippy;;
   winclippy) run "clippy, Windows target" s_winclippy;; msrv) run "MSRV 1.92 check" s_msrv;;
@@ -44,11 +46,11 @@ stage() { case "$1" in
   android) run "Android: Gradle JVM unit tests" s_android;;
   *) echo "unknown stage $1"; exit 2;; esac; }
 case "${1:-default}" in
-  quick)   for s in site workflows fmt clippy; do stage $s; done;;
+  quick)   for s in site release workflows fmt clippy; do stage $s; done;;
   web)     for s in web studio; do stage $s; done;;
   apple)   stage apple;; android) stage android;;
   stage)   stage "$2";;
-  default) for s in site workflows fmt clippy winclippy msrv deny test web studio; do stage $s; done;;
+  default) for s in site release workflows fmt clippy winclippy msrv deny test web studio; do stage $s; done;;
   *) sed -n '2,10p' "$0"; exit 2;;
 esac
 printf '\n=== summary\n'; bad=0

@@ -1,9 +1,37 @@
 # Builds the macOS DMG. Manual only. Without secrets (or with dry_run) it builds an ad hoc signed DMG and
 # verifies it, which proves the pipeline; with the Developer ID secrets and dry_run=false it signs, notarises,
 # staples and uploads the DMG as a workflow artifact. It never creates a tag or a GitHub release.
+# Also called by release.yml (workflow_call), which attaches the DMG to the draft release.
 name: Release macOS (manual)
 
 on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to build (empty: the calling ref)'
+        type: string
+        default: ''
+      version:
+        description: 'Override VERSION on the runner (dry runs); empty keeps the file'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Ad hoc sign only, no notarisation'
+        type: boolean
+        default: true
+    secrets:
+      MACOS_DEVELOPER_ID_P12_BASE64:
+        required: false
+      MACOS_DEVELOPER_ID_P12_PASSWORD:
+        required: false
+      MACOS_DEVELOPER_ID_IDENTITY:
+        required: false
+      MACOS_NOTARY_APPLE_ID:
+        required: false
+      MACOS_NOTARY_TEAM_ID:
+        required: false
+      MACOS_NOTARY_APP_PASSWORD:
+        required: false
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,7 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+      - uses: ./.github/actions/set-version
+        with:
+          version: ${{ inputs.version }}
       - name: Tools
         run: brew install xcodegen
       - name: Dry run (ad hoc signed)
@@ -56,7 +88,16 @@ jobs:
             --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
           xcrun stapler staple "$RUNNER_TEMP/out/SnapEye.dmg"
           SNAPEYE_EXPECT_NOTARIZED=1 apple/macOS/scripts/verify-dmg.sh "$RUNNER_TEMP/out/SnapEye.dmg"
+      - name: Name the DMG for the release
+        run: |
+          v=$(scripts/version.sh get)
+          mkdir -p "$RUNNER_TEMP/rel"
+          if [ -f "$RUNNER_TEMP/out/SnapEye.dmg" ]; then
+            cp "$RUNNER_TEMP/out/SnapEye.dmg" "$RUNNER_TEMP/rel/SnapEye-$v.dmg"
+          else
+            cp "$RUNNER_TEMP/out/SnapEye-adhoc.dmg" "$RUNNER_TEMP/rel/SnapEye-$v-adhoc.dmg"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: SnapEye-macOS-dmg
-          path: ${{ runner.temp }}/out/SnapEye.dmg
+          name: rel-macos-dmg
+          path: ${{ runner.temp }}/rel/*

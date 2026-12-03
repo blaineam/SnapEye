@@ -1,0 +1,39 @@
+name: Release tools
+# Version consistency and the release scripts' own tests (scripts/version.sh, scripts/release/). Cheap (one Linux
+# job), so it runs on pull requests that touch a version consumer and in every wave.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'VERSION'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'scripts/version.sh'
+      - 'scripts/release/**'
+      - 'crates/snapeye-app/tauri.conf.json'
+      - 'android/app/build.gradle.kts'
+      - 'apple/**/project.yml'
+      - 'apple/**/Info.plist'
+      - 'apple/macOS/Casks/**'
+      - 'packaging/**'
+      - 'flake.nix'
+      - '.github/workflows/release*.yml'
+      - '.github/workflows/build-*.yml'
+      - '.github/workflows/tag-release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: every version matches VERSION, release scripts pass
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every consumer matches VERSION
+        run: scripts/version.sh check
+      - name: Unit tests of the version and release scripts
+        run: python3 -I -m unittest discover -s scripts/release/tests -v

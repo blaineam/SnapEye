@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""App Store Connect API steps that follow the upload (the upload itself is `xcrun altool` in release.yml).
+
+  asc.py [--apply] testflight --platform ios|macos --build N.RUN --group "Name"   wait for the build, add it to a beta group
+  asc.py [--apply] review     --platform ios|macos --version X.Y.Z --build N.RUN  attach the build and submit for App Review
+
+Dry run unless --apply. Credentials: ASC_KEY_P8 (the .p8 text), ASC_KEY_ID, ASC_ISSUER_ID in the environment.
+Bundle id com.blainemiller.snapeye. Not exercised against the live API yet (the App Store Connect record did not
+exist when this was written): the request shapes follow Apple's documentation and the owner's rocket tool, and are
+unit-tested against a fake server only. Store listing text and screenshots are never touched here (owner decision).
+"""
+import argparse
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import Client, die, jwt, poll  # noqa: E402
+
+BUNDLE_ID = "com.blainemiller.snapeye"
+BASE = "https://api.appstoreconnect.apple.com"
+PLATFORM = {"ios": "IOS", "macos": "MAC_OS"}
+
+
+def auth(client):
+    if not client.apply:
+        return {"Authorization": "Bearer dry-run"}
+    key, kid, iss = os.environ.get("ASC_KEY_P8"), os.environ.get("ASC_KEY_ID"), os.environ.get("ASC_ISSUER_ID")
+    if not (key and kid and iss):
+        die("ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must be set")
+    now = int(time.time())
+    return {"Authorization": "Bearer " + jwt("ES256", key, {"iss": iss, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"}, {"kid": kid})}
+
+
+def get(client, h, path):
+    return client.call("GET", BASE + path, h, placeholder={"data": [{"id": "ID", "attributes": {"processingState": "VALID"}}]})
+
+
+def app_id(client, h):
+    d = get(client, h, f"/v1/apps?filter[bundleId]={BUNDLE_ID}")["data"]
+    if not d:
+        die(f"no App Store Connect app with bundle id {BUNDLE_ID}: create the record first")
+    return d[0]["id"]
+
+
+def find_build(client, h, app, platform, build, wait):
+    path = f"/v1/builds?filter[app]={app}&filter[version]={build}&filter[preReleaseVersion.platform]={PLATFORM[platform]}&sort=-uploadedDate&limit=1"
+
+    def ready():
+        d = get(client, h, path)["data"]
+        if d and d[0]["attributes"].get("processingState") == "VALID":
+            return d[0]["id"]
+        if d and d[0]["attributes"].get("processingState") in ("FAILED", "INVALID"):
+            die(f"build {build} failed processing")
+        return None
+    return poll(ready, f"build {build} to finish processing", timeout=wait, every=30)
+
+
+def testflight(client, a, wait=2400):
+    h = auth(client)
+    app = app_id(client, h)
+    build = find_build(client, h, app, a.platform, a.build, wait)
+    groups = get(client, h, f"/v1/betaGroups?filter[app]={app}&filter[name]={a.group}")["data"]
+    if not groups:
+        die(f"no TestFlight group named {a.group!r}: create it in App Store Connect (owner's testers)")
+    client.call("POST", f"{BASE}/v1/betaGroups/{groups[0]['id']}/relationships/builds", h,
+                {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
+
+
+def review(client, a, wait=2400):
+    h = auth(client)
+    app = app_id(client, h)
+    build = find_build(client, h, app, a.platform, a.build, wait)
+    plat = PLATFORM[a.platform]
+    vers = get(client, h, f"/v1/apps/{app}/appStoreVersions?filter[versionString]={a.version}&filter[platform]={plat}")["data"]
+    if vers:
+        vid = vers[0]["id"]
+    else:
+        vid = client.call("POST", f"{BASE}/v1/appStoreVersions", h, {"data": {"type": "appStoreVersions",
+            "attributes": {"platform": plat, "versionString": a.version, "releaseType": "MANUAL"},
+            "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "VERSION"}})["data"]["id"]
+    client.call("PATCH", f"{BASE}/v1/appStoreVersions/{vid}/relationships/build", h, {"data": {"type": "builds", "id": build}}, ok=(200, 204))
+    sub = client.call("POST", f"{BASE}/v1/reviewSubmissions", h, {"data": {"type": "reviewSubmissions", "attributes": {"platform": plat},
+        "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "SUB"}})["data"]["id"]
+    client.call("POST", f"{BASE}/v1/reviewSubmissionItems", h, {"data": {"type": "reviewSubmissionItems",
+        "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},
+                          "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
+    client.call("PATCH", f"{BASE}/v1/reviewSubmissions/{sub}", h, {"data": {"type": "reviewSubmissions", "id": sub, "attributes": {"submitted": True}}})
+
+
+def main(argv, client=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--apply", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("testflight")
+    r = sub.add_parser("review")
+    for s in (t, r):
+        s.add_argument("--platform", choices=list(PLATFORM), required=True)
+        s.add_argument("--build", required=True)
+    t.add_argument("--group", default="SnapEye Beta")
+    r.add_argument("--version", required=True)
+    a = ap.parse_args(argv)
+    client = client or Client(a.apply)
+    (testflight if a.cmd == "testflight" else review)(client, a)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

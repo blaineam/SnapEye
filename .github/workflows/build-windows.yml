@@ -1,0 +1,153 @@
+name: Build Windows (release)
+# Part of the release pipeline (design/RELEASE-PIPELINE.md). Builds x64 and ARM64, signs the programs when a
+# code-signing certificate secret exists, and produces: portable zips, the single-file per-user installer
+# SnapEye-Setup-X.Y.Z.exe, and the unsigned MSIX bundle for the Microsoft Store. Publishes nothing.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to build (empty: the calling ref)'
+        type: string
+        default: ''
+      version:
+        description: 'Override VERSION on the runner (dry runs); empty keeps the file'
+        type: string
+        default: ''
+    secrets:
+      SNAPEYE_SIGN_PFX_BASE64:
+        required: false
+      SNAPEYE_SIGN_PFX_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Fake version for a dry run (empty: VERSION)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    name: build ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/set-version
+        with:
+          version: ${{ inputs.version }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked -p snapeye-app -p snapeye-cli --target ${{ matrix.target }}
+      - name: Sign the programs (only when a certificate secret exists)
+        shell: pwsh
+        env:
+          SNAPEYE_SIGN_PFX_BASE64: ${{ secrets.SNAPEYE_SIGN_PFX_BASE64 }}
+          SNAPEYE_SIGN_PFX_PASSWORD: ${{ secrets.SNAPEYE_SIGN_PFX_PASSWORD }}
+        run: ./scripts/ci/sign-windows.ps1 "target/${{ matrix.target }}/release/SnapEye.exe" "target/${{ matrix.target }}/release/snapeye-cli.exe"
+      - name: Package (portable zip and MSIX)
+        shell: pwsh
+        env:
+          SNAPEYE_MSIX_IDENTITY_NAME: ${{ vars.SNAPEYE_MSIX_IDENTITY_NAME }}
+          SNAPEYE_MSIX_PUBLISHER: ${{ vars.SNAPEYE_MSIX_PUBLISHER }}
+          SNAPEYE_MSIX_PUBLISHER_DISPLAY: ${{ vars.SNAPEYE_MSIX_PUBLISHER_DISPLAY }}
+        run: ./scripts/package-windows.ps1 -Arch ${{ matrix.arch }} -OutDir dist
+      - name: Check the portable zip runs
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $z = Get-ChildItem dist/*-x64.zip | Select-Object -First 1
+          Expand-Archive $z.FullName -DestinationPath unzipped
+          foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe', 'LICENSE', 'README.txt', 'portable.txt') { if (-not (Test-Path "unzipped/$f")) { throw "the zip is missing $f" } }
+          & unzipped/snapeye-cli.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'the command-line tool did not run' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-parts-${{ matrix.arch }}
+          path: |
+            dist/*
+            target/${{ matrix.target }}/release/SnapEye.exe
+            target/${{ matrix.target }}/release/snapeye-cli.exe
+          retention-days: 7
+
+  assemble:
+    name: installer, Store bundle
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/set-version
+        with:
+          version: ${{ inputs.version }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+          pattern: windows-parts-*
+          merge-multiple: false
+      - name: Lay the parts out where the packaging scripts look
+        shell: pwsh
+        run: |
+          foreach ($t in @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }.GetEnumerator()) {
+            $dst = "target/$($t.Value)/release"; New-Item -ItemType Directory -Force $dst | Out-Null
+            Copy-Item "parts/windows-parts-$($t.Key)/target/$($t.Value)/release/*.exe" $dst
+          }
+          New-Item -ItemType Directory -Force out, store | Out-Null
+          Copy-Item parts/windows-parts-*/dist/*.zip out
+          New-Item -ItemType Directory -Force bundle-in | Out-Null
+          Copy-Item parts/windows-parts-*/dist/*.msix bundle-in
+      - name: Bundle the two MSIX files (unsigned, for the Microsoft Store)
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object { [version]($_.FullName -replace '.*\\bin\\([\d.]+)\\.*', '$1') } | Select-Object -Last 1
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)"').Matches[0].Groups[1].Value
+          $core = $v -replace '-.*$', ''
+          & $makeappx.FullName bundle /d bundle-in /p "store/SnapEye-$v-windows.msixbundle" /bv "$core.0" /o
+          if ($LASTEXITCODE -ne 0) { throw 'makeappx bundle failed' }
+      - name: Install Inno Setup (pinned version)
+        shell: pwsh
+        run: |
+          choco install innosetup --version=6.4.3 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'could not install Inno Setup' }
+      - name: Build the single-file installer
+        shell: pwsh
+        run: ./scripts/package-windows-installer.ps1 -OutDir out
+      - name: Sign the installer (only when a certificate secret exists)
+        shell: pwsh
+        env:
+          SNAPEYE_SIGN_PFX_BASE64: ${{ secrets.SNAPEYE_SIGN_PFX_BASE64 }}
+          SNAPEYE_SIGN_PFX_PASSWORD: ${{ secrets.SNAPEYE_SIGN_PFX_PASSWORD }}
+        run: ./scripts/ci/sign-windows.ps1 (Get-ChildItem out/SnapEye-Setup-*.exe).FullName
+      - name: Run the installer silently, check the install, remove it
+        shell: pwsh
+        run: ./scripts/ci/windows-installer-smoke.ps1 (Get-ChildItem out/SnapEye-Setup-*.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rel-windows
+          path: out/*
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-windows
+          path: store/*
+          retention-days: 30

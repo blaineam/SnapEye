@@ -2,21 +2,20 @@
 
 ## Cut a release
 
-1. Set `version` in the root `Cargo.toml` (the Store wants the first release to be `1.0.0`; the
-   MSIX adds a fourth number, `.0`, which the Store reserves). Update `CHANGELOG.md`. Merge to
-   `main` with CI green.
-2. Push a tag that matches: `git tag windows-v1.0.0 && git push origin windows-v1.0.0`.
-3. `Release (Windows)` builds x64 and ARM64, packages each, bundles the two MSIX files, writes
-   `SHA256SUMS`, and publishes a GitHub release with the two portable zips and the checksums.
+Releases are cut by the automated pipeline (`design/RELEASE-PIPELINE.md`): merge the "Release X.Y.Z" pull request,
+the tag `vX.Y.Z` builds everything into a draft release, and nothing is published until the owner approves the
+`release` environment. `VERSION` is the one place the version lives (`scripts/version.sh`); the Store wants the
+first release to be `1.0.0` (the MSIX adds a fourth number, `.0`, which the Store reserves).
 
-"Run workflow" on the same workflow does everything except publish, for a dry run. The files are in
-the run's `release-files` artifact for 30 days.
+A dry run (build everything, publish nothing): run the `Release` workflow from the Actions tab (the default inputs).
+The Windows files are in the run's `release-candidate` artifact for 30 days.
 
 ## What is in a release
 
 - `SnapEye-X.Y.Z-windows-x64.zip` and `-arm64.zip`: portable. A `portable.txt` beside the program
   keeps settings in `SnapEyeData` next to it. `SnapEye.exe --install` installs it for the user.
-- `SnapEye-X.Y.Z-windows.msixbundle` (workflow artifact only): both architectures, **unsigned**, for
+- `SnapEye-Setup-X.Y.Z.exe`: one file, per user, no administrator prompt (Inno Setup carrying the app's own `--install`).
+- `SnapEye-X.Y.Z-windows.msixbundle` (workflow artifact only, `store-windows`): both architectures, **unsigned**, for
   the Microsoft Store, which signs it. It is not attached to the public release because it cannot be
   installed by hand without a certificate.
 

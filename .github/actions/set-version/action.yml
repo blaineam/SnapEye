@@ -1,0 +1,21 @@
+name: Use a different version
+description: >
+  Rewrites VERSION and every consumer in the checked-out workspace (scripts/version.sh set), for dry runs
+  with a made-up version. Does nothing when the input is empty. The change stays on the runner.
+inputs:
+  version:
+    description: 'X.Y.Z or X.Y.Z-beta.N; empty keeps the checked-out VERSION'
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: scripts/version.sh set
+      shell: bash
+      env:
+        WANT: ${{ inputs.version }}
+      run: |
+        if [ -n "$WANT" ]; then
+          scripts/version.sh set "$WANT"
+        fi
+        scripts/version.sh check

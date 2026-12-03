@@ -14,8 +14,8 @@ $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }
 $bin = Join-Path $root "target/$triple/release"
 foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe') { if (-not (Test-Path (Join-Path $bin $f))) { throw "missing $bin/${f}: build it first" } }
 
-$version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version = "(\d+\.\d+\.\d+)"').Matches[0].Groups[1].Value
-$msixVersion = "$version.0"        # the Store reserves the fourth number
+$version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)"').Matches[0].Groups[1].Value
+$msixVersion = ($version -replace '-.*$', '') + '.0'   # the Store reserves the fourth number; a beta suffix is dropped
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
 

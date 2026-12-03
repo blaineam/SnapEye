@@ -1,0 +1,90 @@
+name: Release PR
+# Keeps one pull request, "Release X.Y.Z", up to date from the Conventional Commits on main since the last
+# vX.Y.Z tag (scripts/release/next_version.py: feat = minor, fix and any other change = patch, ! or BREAKING
+# CHANGE = major, docs/chore/ci/test only = no release; the first release is 1.0.0). The PR changes VERSION, every
+# version consumer (scripts/version.sh) and CHANGELOG.md. Then the whole pipeline runs against that branch as a dry
+# run, so a merge is only ever a tested release. Merging the PR is what tag-release.yml turns into the tag.
+# Chosen over release-please because the repository's commits are not all conventional, because release-please
+# cannot write Android version codes, Xcode build numbers, plists, the cask or the PKGBUILD, and because it is one
+# more third-party action with write access. This is ~40 lines of shell around a tested script.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_as:
+        description: 'Force the version, e.g. 1.0.0 or 1.1.0-beta.1 (empty: from the commits)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    # Not for the commit that merged a release (its subject starts with "release:"), nor for the bot's own site commits.
+    if: ${{ github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'release:') && !startsWith(github.event.head_commit.message, 'site:')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Work out the next version and write the release commit
+        id: next
+        env:
+          RELEASE_AS: ${{ inputs.release_as }}
+        run: |
+          args=(--apply)
+          [ -z "$RELEASE_AS" ] || args+=(--release-as "$RELEASE_AS")
+          if ! python3 -I scripts/release/next_version.py "${args[@]}" > next.json; then
+            echo "::notice title=No release::only docs, chores or tests since the last tag"; exit 0
+          fi
+          v=$(python3 -I -c 'import json;print(json.load(open("next.json"))["next"])')
+          scripts/version.sh check
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Push release/next and open or update the pull request
+        if: steps.next.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.next.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          rm -f next.json
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B release/next
+          git add -A
+          git commit -qm "release: v$V"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/release/next
+          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${V%%-beta*}" > body.md
+          {
+            echo; echo "---"
+            echo "Merging this pull request makes the tag \`v$V\`, which builds every platform into a **draft** release."
+            echo "Nothing is published until you approve the \`release\` environment, and nothing reaches a public store"
+            echo "until you approve \`release-promote\`. The dry run below must be green first."
+          } >> body.md
+          if [ -n "$(gh pr list --head release/next --state open --json number -q '.[0].number')" ]; then
+            gh pr edit release/next --title "Release $V" --body-file body.md
+          else
+            gh pr create --head release/next --base main --title "Release $V" --body-file body.md
+          fi
+
+  dry-run:
+    name: dry run of the whole pipeline on the release branch
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    permissions:
+      contents: write   # the called workflow declares it for the draft-release job, which a dry run skips
+    uses: ./.github/workflows/release.yml
+    with:
+      ref: release/next
+      dry_run: true
