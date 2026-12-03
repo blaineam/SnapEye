@@ -271,3 +271,43 @@ pub fn remove_ring_dir(ring_file: &Path) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_number_is_read() {
+        assert!(build_number() > 7000, "got {}", build_number());
+    }
+
+    #[test]
+    fn register_and_unregister_leave_nothing_behind() {
+        assert!(
+            !is_registered(Scope::CurrentUser) || unregister_source(Scope::CurrentUser).is_ok()
+        );
+        let dir = std::env::temp_dir().join("snapeye-vcam-regtest");
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("fake.dll");
+        std::fs::write(&fake, b"x").unwrap();
+        register_source(&fake, Scope::CurrentUser).unwrap();
+        assert!(is_registered(Scope::CurrentUser));
+        unregister_source(Scope::CurrentUser).unwrap();
+        assert!(!is_registered(Scope::CurrentUser));
+        // removing again is fine
+        unregister_source(Scope::CurrentUser).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ring_folder_is_created_readable_and_removed() {
+        let pd = std::env::temp_dir().join("snapeye-vcam-pd");
+        let ring = super::super::windows_layout::ring_path(&pd, "camera");
+        prepare_ring_dir(&ring).unwrap();
+        assert!(ring.parent().unwrap().exists());
+        std::fs::write(&ring, b"x").unwrap();
+        remove_ring_dir(&ring);
+        assert!(!ring.exists() && !ring.parent().unwrap().exists());
+        let _ = std::fs::remove_dir_all(&pd);
+    }
+}
