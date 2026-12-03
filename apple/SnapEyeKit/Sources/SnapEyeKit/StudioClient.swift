@@ -117,6 +117,47 @@ public struct StudioState: Equatable, Sendable, Decodable {
     public func cleanup(for channel: String) -> StudioItem? { items("cleanup").first { $0.raw["channel"]?.string == channel } }
 }
 
+/// A video file in the media pool.
+public struct MediaItem: Equatable, Sendable, Identifiable {
+    public var id: String, name: String, path: String
+    public var durationUs: Int64, sizeBytes: Int64
+    public var hasAudio: Bool, inUse: Bool
+    public var width: Int, height: Int
+    public var thumbnail: String?
+    public var durationSeconds: Double { Double(durationUs) / 1e6 }
+}
+
+/// A clip: a pool file played as a source on a scene, with a transport.
+public struct MediaClip: Equatable, Sendable, Identifiable {
+    public var id: String, name: String
+    /// idle, playing, paused or ended.
+    public var state: String
+    public var positionUs: Int64, durationUs: Int64
+    public var volume: Double
+    public var loop: Bool, audio: Bool, black: Bool
+    public var playing: Bool { state == "playing" }
+    public var progress: Double { durationUs > 0 ? min(1, max(0, Double(positionUs) / Double(durationUs))) : 0 }
+}
+
+extension StudioState {
+    public var mediaPool: [MediaItem] {
+        items("media_item").map { i in
+            let r = i.raw
+            return MediaItem(id: i.itemID, name: i.name, path: r["path"]?.string ?? "", durationUs: Int64(r["duration_us"]?.double ?? 0),
+                             sizeBytes: Int64(r["size_bytes"]?.double ?? 0), hasAudio: r["has_audio"]?.bool ?? false, inUse: r["in_use"]?.bool ?? false,
+                             width: Int(r["width"]?.double ?? 0), height: Int(r["height"]?.double ?? 0), thumbnail: r["thumbnail"]?.string)
+        }
+    }
+    public var clips: [MediaClip] {
+        items("media").map { i in
+            let r = i.raw
+            return MediaClip(id: i.itemID, name: i.name, state: r["state"]?.string ?? "idle", positionUs: Int64(r["position_us"]?.double ?? 0),
+                             durationUs: Int64(r["duration_us"]?.double ?? 0), volume: r["volume"]?.double ?? 1, loop: r["loop"]?.bool ?? false,
+                             audio: r["audio"]?.bool ?? false, black: r["black"]?.bool ?? false)
+        }
+    }
+}
+
 public struct StudioError: Error, LocalizedError, Equatable {
     public var message: String
     public var errorDescription: String? { message }

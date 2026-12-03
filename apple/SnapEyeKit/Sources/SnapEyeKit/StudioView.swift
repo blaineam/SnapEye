@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 
 /// The pictures the engine is drawing, supplied by the host (the app reads them from the engine's C interface).
 public struct StudioPictures {
@@ -23,6 +24,7 @@ public struct StudioView: View {
     var pictures: StudioPictures
     var cameras: [StudioCamera]
     var onToggleCamera: ((StudioCamera) -> Void)?
+    var mediaImport: AnyView?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var wide: Bool { sizeClass == .regular }
@@ -32,8 +34,8 @@ public struct StudioView: View {
     @State private var pasted = ""
     @State private var songs = true
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil) {
-        self.model = model; self.pictures = pictures; self.cameras = cameras; self.onToggleCamera = onToggleCamera
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil) {
+        self.model = model; self.pictures = pictures; self.cameras = cameras; self.onToggleCamera = onToggleCamera; self.mediaImport = mediaImport
     }
 
     private var s: StudioState { model.state }
@@ -45,10 +47,10 @@ public struct StudioView: View {
                 pictureRow
                 if wide {
                     HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { scenes; cameraCard; titles; cues }.frame(maxWidth: .infinity)
+                        VStack(spacing: 16) { scenes; cameraCard; mediaCard; titles; cues }.frame(maxWidth: .infinity)
                         VStack(spacing: 16) { mixer; autopilot }.frame(maxWidth: .infinity)
                     }
-                } else { scenes; cameraCard; titles; cues; mixer; autopilot }
+                } else { scenes; cameraCard; mediaCard; titles; cues; mixer; autopilot }
             }
             .padding(16)
             .frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -145,6 +147,96 @@ public struct StudioView: View {
                 Text("A camera you switch on becomes a scene you can cut to.").font(.caption).foregroundStyle(SE.muted)
             }
         }
+    }
+
+    // MARK: video clips
+    @ViewBuilder private var mediaCard: some View {
+        if mediaImport != nil || !s.mediaPool.isEmpty {
+            SECard {
+                HStack { Text("Video clips").font(.headline); Spacer() }
+                if let mediaImport { mediaImport }
+                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").font(.footnote).foregroundStyle(SE.muted) }
+                ForEach(s.mediaPool) { m in poolRow(m) }
+                ForEach(s.clips) { c in clipRow(c) }
+            }
+        }
+    }
+
+    private func poolRow(_ m: MediaItem) -> some View {
+        HStack(spacing: 10) {
+            thumbnail(m)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(Self.time(m.durationSeconds)).font(.caption.monospacedDigit()).foregroundStyle(SE.muted)
+                    Image(systemName: m.hasAudio ? "speaker.wave.2.fill" : "speaker.slash").font(.caption).foregroundStyle(SE.muted)
+                        .accessibilityLabel(m.hasAudio ? "Has sound" : "No sound")
+                }
+            }
+            Spacer()
+            if m.inUse { Text("Clip ready").font(.caption).foregroundStyle(SE.muted) }
+            else {
+                Button("Make clip") { Task { await model.press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name]) } }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-media-clip-" + m.id)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("studio-media-item-" + m.id)
+    }
+
+    private func thumbnail(_ m: MediaItem) -> some View {
+        Group {
+            if let p = m.thumbnail, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: p) as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+                Image(decorative: cg, scale: 1).resizable().scaledToFill()
+            } else { ZStack { Color.black; Image(systemName: "film").foregroundStyle(.white.opacity(0.6)) } }
+        }
+        .frame(width: 64, height: 36).clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func clipRow(_ c: MediaClip) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(c.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer()
+                Text(["idle": "Ready", "playing": "Playing", "paused": "Paused", "ended": "Ended"][c.state] ?? c.state)
+                    .font(.caption.weight(.semibold)).foregroundStyle(c.playing ? SE.accent : SE.muted)
+                    .accessibilityIdentifier("studio-clip-state-" + c.id)
+            }
+            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                let extra = c.playing ? Int64(max(0, ctx.date.timeIntervalSince(model.stateStamp)) * 1e6) : 0
+                let pos = min(c.durationUs, c.positionUs + extra)
+                VStack(spacing: 2) {
+                    ProgressView(value: c.durationUs > 0 ? Double(pos) / Double(c.durationUs) : 0).tint(SE.accent)
+                        .accessibilityIdentifier("studio-clip-progress-" + c.id)
+                    HStack { Text(Self.time(Double(pos) / 1e6)); Spacer(); Text(Self.time(Double(c.durationUs) / 1e6)) }
+                        .font(.caption2.monospacedDigit()).foregroundStyle(SE.muted)
+                }
+            }
+            HStack {
+                Button(c.playing ? "Pause" : "Play") { Task { await model.transport("media_toggle", clip: c.id) } }
+                    .buttonStyle(SEPrimaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-toggle-" + c.id)
+                Button("Restart") { Task { await model.transport("media_restart", clip: c.id) } }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-restart-" + c.id)
+                Button("Stop") { Task { await model.transport("media_stop", clip: c.id) } }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-stop-" + c.id)
+            }
+            if c.durationUs > 0 {
+                Slider(value: Binding(get: { c.progress }, set: { v in Task { await model.transport("media_seek", clip: c.id, ["position_us": Int64(v * Double(c.durationUs))]) } }), in: 0...1)
+                    .accessibilityIdentifier("studio-clip-seek-" + c.id).accessibilityLabel("Position")
+            }
+            if c.audio {
+                HStack(spacing: 6) {
+                    Image(systemName: "speaker.fill").font(.caption).foregroundStyle(SE.muted)
+                    Slider(value: Binding(get: { c.volume }, set: { v in Task { await model.transport("media_set_volume", clip: c.id, ["volume": v]) } }), in: 0...1)
+                        .accessibilityIdentifier("studio-clip-volume-" + c.id).accessibilityLabel("Volume")
+                }
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    static func time(_ seconds: Double) -> String {
+        let t = Int(max(0, seconds).rounded()); return String(format: "%d:%02d", t / 60, t % 60)
     }
 
     // MARK: titles and cues

@@ -192,4 +192,41 @@ final class SnapEyeUITests: XCTestCase {
             XCTAssertTrue(tab.waitForExistence(timeout: 5) && tab.isHittable, "\(name) is one tap away")
         }
     }
+
+    /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
+    func testAClipPlaysWithTransportControls() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_TEST_CLIP"]
+        app.launch()
+        openTab("Studio")
+        XCTAssertTrue(app.buttons["studio-media-files"].waitForExistence(timeout: 10), "the import buttons")
+        XCTAssertTrue(app.buttons["studio-media-photos"].exists || app.otherElements["studio-media-photos"].exists)
+        let toggle = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-clip-toggle-'")).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 30), "the imported clip appears with its controls")
+        let id = String(toggle.identifier.dropFirst("studio-clip-toggle-".count))
+        XCTAssertTrue(app.staticTexts["studio-clip-state-" + id].exists)
+        XCTAssertEqual(app.staticTexts["studio-clip-state-" + id].label, "Ready")
+        // Take its scene: it starts playing.
+        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-' AND label CONTAINS 'Test clip'")).firstMatch
+        XCTAssertTrue(scene.waitForExistence(timeout: 5)); scene.tap()
+        app.buttons["studio-cut"].tap()
+        func state() -> String { app.staticTexts["studio-clip-state-" + id].label }
+        func waitFor(_ s: String) -> Bool {
+            let e = expectation(for: NSPredicate(format: "label == %@", s), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
+            return XCTWaiter().wait(for: [e], timeout: 10) == .completed
+        }
+        XCTAssertTrue(waitFor("Playing"), "taking the scene plays the clip: \(state())")
+        app.buttons["studio-clip-toggle-" + id].tap()
+        XCTAssertTrue(waitFor("Paused"), "pause: \(state())")
+        let seek = app.sliders["studio-clip-seek-" + id]
+        XCTAssertTrue(seek.exists)
+        seek.adjust(toNormalizedSliderPosition: 0.8)
+        let progress = app.progressIndicators["studio-clip-progress-" + id]
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let p = expectation(for: NSPredicate(format: "value BEGINSWITH '7' OR value BEGINSWITH '8'"), evaluatedWith: progress)
+        XCTAssertEqual(XCTWaiter().wait(for: [p], timeout: 10), .completed, "seeking moves the progress: \(String(describing: progress.value))")
+        app.buttons["studio-clip-stop-" + id].tap()
+        XCTAssertTrue(waitFor("Ready"), "stop returns to ready: \(state())")
+    }
 }

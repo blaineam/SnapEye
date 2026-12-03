@@ -7,6 +7,8 @@ public final class StudioModel: ObservableObject {
     @Published public private(set) var state = StudioState.empty
     @Published public private(set) var message: String?
     @Published public private(set) var connected = false
+    /// When the state last arrived, so a playing clip's position can be extrapolated between polls.
+    @Published public private(set) var stateStamp = Date()
     private let client: StudioClient
     private var poll: Task<Void, Never>?
 
@@ -43,6 +45,17 @@ public final class StudioModel: ObservableObject {
     /// Show a message the host itself produced (a file that could not be read), the way a refusal from the engine shows.
     public func showMessage(_ text: String) async { message = text }
 
+    /// Put a probed file in the pool and make a clip (and its scene) from it. The file must already be inside the app's folder.
+    public func addClip(_ m: MediaInfo, loop: Bool = false) async {
+        await press("media_import", arg: m.importArgument)
+        guard message == nil else { return }
+        await press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name, "loop": loop])
+    }
+    public func transport(_ command: String, clip: String, _ extra: [String: Any] = [:]) async {
+        var arg: [String: Any] = ["clip": clip]; for (k, v) in extra { arg[k] = v }
+        await press(command, arg: arg)
+    }
+
     /// Keep the state fresh (meters, program and preview, the autopilot's position).
     public func startPolling(every interval: Duration = .milliseconds(400)) {
         poll?.cancel()
@@ -60,7 +73,7 @@ public final class StudioModel: ObservableObject {
     private func run(keepsMessage: Bool = false, _ work: @escaping @Sendable () throws -> StudioState) async {
         let result: Result<StudioState, Error> = await Task.detached { Result { try work() } }.value
         switch result {
-        case .success(let s): state = s; if !keepsMessage { message = nil }; connected = true
+        case .success(let s): state = s; stateStamp = Date(); if !keepsMessage { message = nil }; connected = true
         case .failure(let e): message = e.localizedDescription
         }
     }

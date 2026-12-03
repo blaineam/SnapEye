@@ -209,4 +209,35 @@ final class StudioHostTests: XCTestCase {
         XCTAssertGreaterThan(best, 1e-4, "a clear 440 Hz tone is in the recording")
         XCTAssertGreaterThan(best, 20 * other, "and not just noise")
     }
+
+    /// A video file with sound goes into the pool, becomes a clip, plays when its scene is taken, pauses and seeks.
+    func testAClipImportsPlaysPausesAndSeeksThroughTheRealEngine() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try TestClip.make(seconds: 6, at: dir.appendingPathComponent("Intro.mp4"))
+        let info = try await MediaProbe.probe(url: url, id: "intro")
+        XCTAssertTrue(info.hasAudio); XCTAssertNotNil(info.thumbnailPath)
+        let h = host(); let c = StudioClient(transport: h)
+        var s = try c.press("media_import", arg: info.importArgument)
+        let item = try XCTUnwrap(s.mediaPool.first { $0.id == "intro" })
+        XCTAssertEqual(item.durationSeconds, 6.0, accuracy: 0.2); XCTAssertTrue(item.hasAudio); XCTAssertFalse(item.inUse)
+        s = try c.press("media_clip_add", arg: ["id": "intro", "media": "intro", "name": "Intro"])
+        let clip = try XCTUnwrap(s.clips.first { $0.id == "intro" }); XCTAssertEqual(clip.state, "idle")
+        XCTAssertTrue(try XCTUnwrap(s.mediaPool.first).inUse)
+        let scene = try XCTUnwrap(s.scenes.first { $0.name == "Intro" }, "a scene for the clip")
+        // Taking the scene starts the clip.
+        s = try c.press("preview:" + scene.itemID); s = try c.press("cut")
+        XCTAssertEqual(try XCTUnwrap(s.clips.first).state, "playing")
+        s = try c.press("media_pause", arg: ["clip": "intro"])
+        XCTAssertEqual(try XCTUnwrap(s.clips.first).state, "paused")
+        s = try c.press("media_seek", arg: ["clip": "intro", "position_us": 4_000_000])
+        XCTAssertEqual(Double(try XCTUnwrap(s.clips.first).positionUs) / 1e6, 4.0, accuracy: 0.3)
+        s = try c.press("media_stop", arg: ["clip": "intro"])
+        XCTAssertEqual(try XCTUnwrap(s.clips.first).state, "idle")
+        // A file that is not in the pool cannot be a clip, and a zero-length file cannot be imported.
+        XCTAssertThrowsError(try c.press("media_clip_add", arg: ["id": "x", "media": "nope"]))
+        var bad = info.importArgument; bad["id"] = "bad"; bad["path"] = "/tmp/bad.mp4"; bad["duration_us"] = 0
+        XCTAssertThrowsError(try c.press("media_import", arg: bad))
+    }
 }

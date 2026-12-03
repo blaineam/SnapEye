@@ -1,5 +1,7 @@
 import SwiftUI
 import AVFoundation
+import PhotosUI
+import UniformTypeIdentifiers
 import SnapEyeKit
 
 extension StudioHost: StudioTransport { func send(_ request: String) -> String? { dispatch(json: request) } }
@@ -52,6 +54,18 @@ final class Flag: @unchecked Sendable {
     func set(_ x: Bool) { lock.lock(); v = x; lock.unlock() }
 }
 
+/// A video chosen in Photos, copied out of the picker's temporary place by `FileRepresentation`.
+struct PickedVideo: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { v in SentTransferredFile(v.url) } importing: { received in
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString)." + (received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension))
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedVideo(url: copy)
+        }
+    }
+}
+
 /// Owns the engine host, its model, the picture pump and the autopilot's microphone for the Studio tab.
 @MainActor
 final class StudioController: ObservableObject {
@@ -88,6 +102,42 @@ final class StudioController: ObservableObject {
     }
 
     /// The cameras this device has, as switchable Studio sources (a test pattern where there is none).
+    /// Copies a video into the app's own folder (security-scoped access to the original ends right after), probes it and
+    /// adds it to the engine as a clip. The engine opens files by path, so the copy has to stay.
+    func importVideo(_ url: URL, scoped: Bool = true) async {
+        let access = scoped && url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let dir = try mediaFolder().appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let copy = dir.appendingPathComponent(url.lastPathComponent)
+            try FileManager.default.copyItem(at: url, to: copy)
+            let info = try await MediaProbe.probe(url: copy)
+            await model.addClip(info)
+            importMessage = model.message
+        } catch {
+            importMessage = "Couldn't add \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+    @Published var importMessage: String?
+
+    private func mediaFolder() throws -> URL {
+        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let dir = base.appendingPathComponent("SnapEye Studio Media", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// UI tests cannot drive the system pickers: with `-SNAPEYE_TEST_CLIP` a generated clip is imported the same way.
+    func importTestClipIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_CLIP") else { return }
+        Task { @MainActor in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Test clip.mp4")
+            guard (try? TestClip.make(seconds: 6, at: url)) != nil else { return }
+            await importVideo(url, scoped: false)
+        }
+    }
+
     func loadCameras(testPattern: Bool) {
         var list = CameraCatalog.available()
         if testPattern || list.isEmpty {
@@ -151,12 +201,42 @@ final class StudioController: ObservableObject {
 
 struct StudioScreen: View {
     @ObservedObject var controller: StudioController
+    @State private var pickingFile = false
+    @State private var photo: PhotosPickerItem?
     var body: some View {
         NavigationStack {
-            StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) })
+            StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
+                       mediaImport: AnyView(importButtons))
                 .navigationTitle("Studio")
         }
-        .onAppear { controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
+            if case .success(let url) = result { Task { await controller.importVideo(url) } }
+            else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            Task {
+                if let v = try? await item.loadTransferable(type: PickedVideo.self) { await controller.importVideo(v.url, scoped: false) }
+                else { controller.importMessage = "That video could not be loaded from Photos." }
+                photo = nil
+            }
+        }
+        .onAppear { controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
         .onDisappear { controller.stop() }
+    }
+}
+
+extension StudioScreen {
+    var importButtons: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button { pickingFile = true } label: { Label("From Files", systemImage: "folder") }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-media-files")
+                PhotosPicker(selection: $photo, matching: .videos) { Label("From Photos", systemImage: "photo.on.rectangle") }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-media-photos")
+                Spacer()
+            }
+            if let m = controller.importMessage { Text(m).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-media-message") }
+        }
     }
 }
