@@ -408,7 +408,6 @@ impl EditorPart {
                 })
             })
             .collect();
-        let _ = list;
         Some(serde_json::json!({
             "kind": "edit", "id": "edit", "editable": true,
             "canUndo": ed.can_undo(), "canRedo": ed.can_redo(),
@@ -416,6 +415,7 @@ impl EditorPart {
             "rerender": self.rerender_item(),
             "rendered": self.rerender_item()["upToDate"] == true,
             "duration": ms(end).max(1000), "events": shots, "titles": titles,
+            "removed": list.removed.iter().map(|r| serde_json::json!({"from": ms(r.from_us), "to": ms(r.to_us)})).collect::<Vec<_>>(),
             "exported": self.exported.as_ref().map(|(f, t)| serde_json::json!({"format": f, "text": t})),
         }))
     }
@@ -2434,6 +2434,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(item(&surface)["duration"].as_u64().unwrap(), before - 1000);
+        assert_eq!(item(&surface)["removed"][0]["from"], 1000);
+        assert_eq!(item(&surface)["removed"][0]["to"], 2000);
         assert!(surface
             .press(
                 0,
@@ -2443,6 +2445,7 @@ mod tests {
             .is_err());
         surface.press(0, "edit:undo", None).unwrap();
         assert_eq!(item(&surface)["duration"].as_u64().unwrap(), before);
+        assert!(item(&surface)["removed"].as_array().unwrap().is_empty());
         // export follows the edits, and an edit clears a stale export
         surface
             .press(0, "edit_export", Some(&json!("edl")))

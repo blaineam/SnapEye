@@ -142,7 +142,7 @@ export function createFakeEngine(opts = {}) {
     recording: { on: false, startedAt: 0, isos: [] },
     backup: { on: false, bytes: 0, path: "Videos\\SnapEye Studio\\backup" },
     stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
-    edit: { duration: 40000, events: [], titles: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: true, canRender: true, rendered: false, version: 1, exported: null },
+    edit: { duration: 40000, events: [], titles: [], removed: [], canUndo: false, canRedo: false, canTrim: true, canSetShot: true, canRender: true, rendered: false, version: 1, exported: null },
     captions: { enabled: false, burn: true, position: "bottom", size: "medium", sidecar: true, stream: false, hidden: false, delayMs: 6000, model: { present: true, name: "Vosk small English (offline)" }, hearing: "", hearingFinal: true, onAir: "", cues: [], fixes: {} },
     log: [],
     wizard: { done: !!opts.wizardDone, picked: [], layout: "single" },
@@ -214,8 +214,8 @@ export function createFakeEngine(opts = {}) {
   s.phone = opts.phone ? { state: "idle", offerCode: "", error: "", canDecode: true, pictureAgeMs: null } : null;
   let followSlides = [];
   const editUndo = [], editRedo = [];
-  const editSnap = () => JSON.stringify({ e: s.edit.events, t: s.edit.titles, d: s.edit.duration });
-  const editRestore = (j) => { const o = JSON.parse(j); s.edit.events = o.e; s.edit.titles = o.t; s.edit.duration = o.d; s.edit.rendered = false; };
+  const editSnap = () => JSON.stringify({ e: s.edit.events, t: s.edit.titles, d: s.edit.duration, r: s.edit.removed });
+  const editRestore = (j) => { const o = JSON.parse(j); s.edit.events = o.e; s.edit.titles = o.t; s.edit.duration = o.d; s.edit.removed = o.r ?? []; s.edit.rendered = false; };
   const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
@@ -403,7 +403,10 @@ export function createFakeEngine(opts = {}) {
           const { from, to } = arg; const D = s.edit.duration;
           if (!(from >= 0 && from < to && to <= D)) throw new Error("Pick a start before the end, inside the program");
           if (from <= 0 && to >= D) throw new Error("That would remove the whole program");
-          editPush(); const cut = to - from, shift = (t) => (t >= to ? t - cut : t > from ? from : t);
+          editPush(); const cut = to - from;
+          let rec = from; for (const r of [...s.edit.removed].sort((a, b) => a.from - b.from)) if (r.from <= rec) rec += r.to - r.from;
+          s.edit.removed.push({ from: rec, to: rec + cut });
+          const shift = (t) => (t >= to ? t - cut : t > from ? from : t);
           s.edit.events = s.edit.events.map((e) => ({ ...e, at: shift(e.at) })).filter((e, i, a) => i === 0 || e.at > a[i - 1].at);
           s.edit.titles = s.edit.titles.map((t) => ({ ...t, at: shift(t.at), until: t.until == null ? t.until : shift(t.until) })).filter((t) => t.until == null || t.until > t.at);
           s.edit.duration = D - cut; s.edit.rendered = false; editSync(); break;

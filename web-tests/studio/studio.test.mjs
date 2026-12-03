@@ -1173,6 +1173,17 @@ if (want("the-editor")) {
     await tid(page, "edit-undo").click();
     await page.waitForFunction((d) => window.studioTest.engine.state().edit.duration === d, len0);
     check(true, "and it can be undone", "");
+    // choosing the stretch by dragging on the ruler, and the mark that shows where time was cut out
+    const rb = await page.locator("[data-ruler]").boundingBox(); const D0 = (await state(page)).edit.duration;
+    await page.mouse.move(rb.x + rb.width * 0.25, rb.y + rb.height / 2); await page.mouse.down(); await page.mouse.move(rb.x + rb.width * 0.35, rb.y + rb.height / 2, { steps: 4 }); await page.mouse.up();
+    const fv = +(await page.locator("[data-rfrom]").inputValue()), tv = +(await page.locator("[data-rto]").inputValue());
+    check(Math.abs(fv - D0 * 0.25 / 1000) < 0.3 && Math.abs(tv - D0 * 0.35 / 1000) < 0.3, "dragging on the ruler fills in the stretch", `${fv}-${tv} of ${D0 / 1000}`);
+    await tid(page, "ripple-delete").click();
+    await page.waitForFunction(() => window.studioTest.engine.state().edit.removed.length === 1);
+    check(await page.locator("[data-removed]").count() === 1 && (await page.locator("[data-removed]").getAttribute("aria-label")).includes("seconds were cut out"), "a mark on the timeline shows where time was cut out", "mark");
+    await tid(page, "edit-undo").click();
+    await page.waitForFunction(() => window.studioTest.engine.state().edit.removed.length === 0);
+    check(await page.locator("[data-removed]").count() === 0, "undo takes the mark away", "mark stays");
     await page.locator("[data-rfrom]").fill("2"); await page.locator("[data-rto]").fill("1"); await tid(page, "ripple-delete").click();
     await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("start before the end"));
     check((await state(page)).edit.duration === len0, "a stretch that makes no sense is refused in words", "bad range");

@@ -455,6 +455,15 @@ views.captions = {
 };
 
 /* ------------------------------------------------------------------- edit */
+// Where cut-out stretches were: a mark at the program time where the time was taken out.
+function removedTicks(ed, D, left) {
+  let gone = 0;
+  return [...(ed.removed ?? [])].sort((a, b) => a.from - b.from).map((r) => {
+    const at = r.from - gone; gone += r.to - r.from;
+    return `<i class="cutmark" style="left:${left(Math.min(at, D))}" data-removed role="img" aria-label="${((r.to - r.from) / 1000).toFixed(1)} seconds were cut out here" title="${((r.to - r.from) / 1000).toFixed(1)} s cut out here"></i>`;
+  }).join("");
+}
+
 function renderStatus(ed) {
   const R = ed.rerender; if (!R) return "";
   if (R.state === "running") return `<div class="small" role="status" data-testid="render-progress"><div>Rendering your edit… ${Math.round((R.fraction ?? 0) * 100)}%</div><div class="bar" role="progressbar" aria-valuenow="${Math.round((R.fraction ?? 0) * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((R.fraction ?? 0) * 100)}%"></i></div></div>`;
@@ -489,7 +498,7 @@ views.edit = {
       <button class="btn small" data-act="edit_undo" data-testid="edit-undo" ${ed.canUndo ? "" : "disabled"}>Undo</button><button class="btn small" data-act="edit_redo" data-testid="edit-redo" ${ed.canRedo ? "" : "disabled"}>Redo</button>
       ${ed.canRender === false ? "" : ed.rerender?.state === "running" ? `<button class="btn small" data-act="edit_render_cancel" data-testid="render-cancel">Cancel render</button>` : `<button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button>`}<button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
       ${renderStatus(ed)}
-      <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}</div>
+      <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler" data-ruler title="Drag here to choose a stretch to cut out">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}${removedTicks(ed, D, left)}<div class="selrange" data-selrange hidden></div></div>
         ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}"><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
         <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}">${esc(sceneName(s, g.scene))}</div>`).join("")}
           ${segs.slice(1).map((g) => `<button class="cut" data-cut="${g.i}" style="left:${left(g.at)}" role="slider" aria-label="Cut ${g.i} at ${fmtTime(g.at)}" aria-valuemin="0" aria-valuemax="${D}" aria-valuenow="${g.at}" aria-valuetext="${(g.at / 1000).toFixed(1)} seconds"></button>`).join("")}</div></div>
@@ -515,6 +524,16 @@ views.edit = {
     main.querySelector("[data-tend]")?.addEventListener("change", (e) => ctx.send("edit_title_move", { index: si.title, start: secs(main.querySelector("[data-tstart]")), end: secs(e.target) }));
     main.querySelector("[data-tdelete]")?.addEventListener("click", () => { ctx.send("edit_title_delete", si.title); si.title = null; });
     main.querySelector("[data-taddgo]")?.addEventListener("click", () => { const at = secs(main.querySelector("[data-taddat]")); ctx.send("edit_title_add", { template: main.querySelector("[data-taddtpl]").value, values: { name: main.querySelector("[data-taddname]").value }, start: at, end: at + secs(main.querySelector("[data-taddlen]")) }); });
+    // drag on the ruler to choose the stretch (the fields follow, and can be typed over)
+    const ruler = main.querySelector("[data-ruler]"), sel = main.querySelector("[data-selrange]");
+    ruler?.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("[data-removed]")) return;
+      const box = ruler.getBoundingClientRect(), at = (ev) => Math.max(0, Math.min(D, ((ev.clientX - box.left) / box.width) * D)), a0 = at(e);
+      ruler.setPointerCapture(e.pointerId);
+      const move = (ev) => { const a = Math.min(a0, at(ev)), b = Math.max(a0, at(ev)); sel.hidden = false; sel.style.left = (a / D) * 100 + "%"; sel.style.width = ((b - a) / D) * 100 + "%"; const f = main.querySelector("[data-rfrom]"), t = main.querySelector("[data-rto]"); if (f && t) { f.value = (a / 1000).toFixed(1); t.value = (b / 1000).toFixed(1); } };
+      const up = () => { ruler.removeEventListener("pointermove", move); ruler.removeEventListener("pointerup", up); };
+      ruler.addEventListener("pointermove", move); ruler.addEventListener("pointerup", up); move(e);
+    });
     main.querySelector("[data-rdelete]")?.addEventListener("click", () => ctx.send("edit_delete_range", { from: Math.round(+main.querySelector("[data-rfrom]").value * 1000), to: Math.round(+main.querySelector("[data-rto]").value * 1000) }));
     main.querySelector("[data-trimout]")?.addEventListener("change", (e) => ctx.send("edit_trim_out", { segment: ed.events.length - 1, at: secs(e.target) }));
     void T;
