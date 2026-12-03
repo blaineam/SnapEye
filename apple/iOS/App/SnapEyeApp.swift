@@ -3,10 +3,12 @@ import SnapEyeKit
 
 @main
 struct SnapEyeApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var env = AppEnvironment()
     var body: some Scene {
         WindowGroup {
             RootView()
+                .onAppear { AppDelegate.presentation = env.presentation }
                 .environmentObject(env)
                 .tint(SE.accent)
         }
@@ -16,6 +18,7 @@ struct SnapEyeApp: App {
                 Button("Phone Camera") { env.tab = .camera }.keyboardShortcut("1", modifiers: .command)
                 Button("Remote") { env.tab = .remote }.keyboardShortcut("2", modifiers: .command)
                 Button("Capture") { env.tab = .capture }.keyboardShortcut("3", modifiers: .command)
+                Button("Present") { env.tab = .present }.keyboardShortcut("4", modifiers: .command)
                 Divider()
                 Button("Screenshot of SnapEye") { env.requestScreenshot() }.keyboardShortcut("s", modifiers: [.command, .shift])
             }
@@ -23,13 +26,14 @@ struct SnapEyeApp: App {
     }
 }
 
-enum AppTab: String, Hashable { case camera, remote, capture }
+enum AppTab: String, Hashable { case camera, remote, capture, present }
 
 /// App-wide state. In UI-test mode (`-SNAPEYE_UITEST`) the network and the WebRTC stack are fakes.
 @MainActor
 final class AppEnvironment: ObservableObject {
     @Published var tab: AppTab = .camera
     @Published var screenshotTick = 0
+    let presentation = PresentationModel(source: SampleDeck())
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
     func makeCameraLink() -> CameraLink {

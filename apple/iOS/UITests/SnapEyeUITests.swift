@@ -71,4 +71,22 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["screenshot"].exists)
     }
+
+    func testPresentTabHasAirPlayPickerAndMovesThroughSlides() {
+        openTab("Present")
+        let picker = app.otherElements["airplay-picker"].exists ? app.otherElements["airplay-picker"] : app.buttons["airplay-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "AirPlay route picker is present")
+        let title = app.staticTexts["stage-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "Welcome")
+        app.buttons["slide-next"].tap()
+        XCTAssertEqual(app.staticTexts["stage-title"].label, "How SnapEye presents")
+        XCTAssertEqual(app.staticTexts["stage-progress"].label, "2 of 3")
+        // No second screen in the simulator, so the slide fills this screen.
+        app.buttons["present-start"].tap()
+        XCTAssertTrue(app.staticTexts["audience-fullscreen"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["audience-fullscreen"].label, "How SnapEye presents")
+        app.staticTexts["audience-fullscreen"].doubleTap()
+        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5))
+    }
 }

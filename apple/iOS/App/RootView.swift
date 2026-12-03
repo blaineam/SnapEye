@@ -8,9 +8,11 @@ struct RootView: View {
             SwiftUI.Tab("Camera", systemImage: "iphone.rear.camera", value: AppTab.camera) { CameraScreen() }
             SwiftUI.Tab("Remote", systemImage: "dot.radiowaves.left.and.right", value: AppTab.remote) { RemoteScreen() }
             SwiftUI.Tab("Capture", systemImage: "record.circle", value: AppTab.capture) { CaptureScreen() }
+            SwiftUI.Tab("Present", systemImage: "airplayvideo", value: AppTab.present) { PresentScreen(model: env.presentation) }
         }
         .tabViewStyle(.sidebarAdaptable)
         .background(SE.bg)
+        .overlay { ThisScreenOverlay(model: env.presentation) }
     }
 }
 
