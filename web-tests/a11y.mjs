@@ -1,7 +1,7 @@
 // Accessibility: automated axe-core checks (light and dark) on every state, keyboard-only
 // operation, focus order and focus visibility, the About dialog, and reduced motion.
 import { createRequire } from "node:module";
-import { engineName, fakeScreen, launch, newPage, noScreen, reporter, serve } from "./harness.mjs";
+import { engineName, fakeScreen, launch, newPage, noScreen, reporter, screenWorks, serve } from "./harness.mjs";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const { server, base } = await serve();
@@ -22,7 +22,7 @@ const STATES = {
   idle: async () => ({ page: await mk(fakeScreen) }),
   review: async () => {
     const page = await mk(fakeScreen);
-    if (!(await page.evaluate(() => window.snapeye.state().capabilities.screen))) return null;
+    if (!(await screenWorks(page))) return null;
     await page.getByRole("button", { name: "Take a screenshot" }).click();
     await page.waitForFunction(() => document.getElementById("shot-img")?.naturalWidth > 0);
     return { page };
@@ -88,7 +88,7 @@ for (const scheme of ["light", "dark"]) {
 {
   const page = await mk(fakeScreen);
   const c = await page.evaluate(() => window.snapeye.state().capabilities);
-  if (c.screen) {
+  if (c.screen && await screenWorks(page)) {
     // Tab to the screenshot choice, Enter takes it, focus stays in the stage, Tab to Save, Enter saves.
     const tabKey = engineName === "webkit" ? "Alt+Tab" : "Tab";
     for (let i = 0; i < 12; i++) { await page.keyboard.press(tabKey); if (/Take a screenshot/.test(await page.evaluate(() => document.activeElement.innerText))) break; }
@@ -120,7 +120,7 @@ for (const scheme of ["light", "dark"]) {
 {
   const page = await mk(fakeScreen, { reducedMotion: "reduce" });
   const c = await page.evaluate(() => window.snapeye.state().capabilities);
-  if (c.screen) { await page.getByRole("button", { name: "Take a screenshot" }).click(); await page.waitForFunction(() => window.snapeye.state().phase === "review"); }
+  if (c.screen && await screenWorks(page)) { await page.getByRole("button", { name: "Take a screenshot" }).click(); await page.waitForFunction(() => window.snapeye.state().phase === "review"); }
   const moving = await page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => { const cs = getComputedStyle(e); const secs = (v) => Math.max(...v.split(",").map((x) => parseFloat(x) || 0)); return (cs.animationName !== "none" && secs(cs.animationDuration) > 0.01) || secs(cs.transitionDuration) > 0.01; }).map((e) => e.className || e.tagName).slice(0, 5));
   check(moving.length === 0, "with reduced motion, nothing animates or transitions", `still moving: ${moving}`);
   const normal = await mk(fakeScreen);

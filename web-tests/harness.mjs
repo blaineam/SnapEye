@@ -82,4 +82,16 @@ export async function newPage(browser, base, { init, viewport = { width: 1280, h
 }
 
 /** What this engine, in this page, can do (the page's own detection). */
+// Does a canvas stream stand in for the screen on this engine? (WebKitGTK on Linux can hand back a stream that never produces a frame.)
+export const screenWorks = (page) => page.evaluate(async () => {
+  if (!window.snapeye.state().capabilities.screen) return false;
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = s;
+    v.play().catch(() => {});
+    const ok = await new Promise((res) => { const t = setTimeout(() => res(false), 4000); const poll = () => v.videoWidth ? (clearTimeout(t), res(true)) : setTimeout(poll, 100); poll(); });
+    s.getTracks().forEach((x) => x.stop());
+    return ok;
+  } catch { return false; }
+});
 export const caps = (page) => page.evaluate(() => window.snapeye.state().capabilities);

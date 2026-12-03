@@ -6,7 +6,7 @@
 // fake camera; any engine may lack MediaRecorder or MP4), the test asserts the page degrades:
 // the unsupported control is hidden and the page says why. See web-tests/README.md.
 import { readFile } from "node:fs/promises";
-import { engineName, fakeScreen, hasFakeDevices, launch, newPage as np, noScreen, reporter, serve, caps } from "./harness.mjs";
+import { engineName, fakeScreen, hasFakeDevices, launch, newPage as np, noScreen, reporter, serve, caps, screenWorks } from "./harness.mjs";
 
 const { server, base } = await serve();
 const r = reporter("e2e");
@@ -19,8 +19,8 @@ const newPage = (init) => np(browser, base, { init }, r);
   const page = await newPage(fakeScreen);
   const c = await caps(page);
   r.info(`capabilities: ${JSON.stringify(c)}`);
-  if (!c.screen) {
-    r.skip("screenshot flow: this engine cannot make a canvas stream to stand in for the screen");
+  if (!c.screen || !(await screenWorks(page))) {
+    r.skip("screenshot flow: this engine cannot make a canvas stream that produces frames to stand in for the screen");
     check(await page.locator("#controls .choice").count() === 0, "so the page offers no capture and says why", "capture offered without screen capture");
   } else {
   check(await page.locator("#controls button").count() >= 1, "the page offers a screenshot", "no controls were offered");
@@ -52,7 +52,7 @@ const newPage = (init) => np(browser, base, { init }, r);
 }
 
 // ---- recording with the webcam overlay, the mic, and a separate camera file
-const recordable = await (async () => { const p = await newPage(fakeScreen); const c = await caps(p); await p.context().close(); return c.screen && c.record && hasFakeDevices; })();
+const recordable = await (async () => { const p = await newPage(fakeScreen); const c = await caps(p); const ok = c.screen && c.record && hasFakeDevices && await screenWorks(p); await p.context().close(); return ok; })();
 if (!recordable) r.skip("recording, webcam overlay and phone camera: needs MediaRecorder, a screen stand-in and fake camera devices, which this engine lacks");
 if (recordable) {
   const page = await newPage(fakeScreen);

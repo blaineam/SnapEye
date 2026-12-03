@@ -119,7 +119,8 @@ export function createLocalEngine(win = window) {
     try { stream = await share(false); } catch (e) { return say(friendlyError(e, "screen capture")); }
     try {
       const v = await video(stream);
-      if (!v.videoWidth) await once(v, "loadeddata");
+      if (!v.videoWidth) await Promise.race([once(v, "loadeddata"), new Promise((r) => win.setTimeout(r, 8000))]);
+      if (!v.videoWidth) return say("The screen didn't produce a picture. Try again.");
       await new Promise((r) => win.requestAnimationFrame(() => r()));   // a first real frame
       const c = doc.createElement("canvas");
       c.width = v.videoWidth; c.height = v.videoHeight;

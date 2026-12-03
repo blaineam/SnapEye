@@ -1,6 +1,6 @@
 // Phone-sized screens: the tab bar, both panels, no sideways scrolling, tap targets big enough,
 // and the phone camera page. (BROWSER=chromium|firefox|webkit)
-import { engineName, fakeScreen, hasFakeDevices, launch, newPage, reporter, serve } from "./harness.mjs";
+import { engineName, fakeScreen, hasFakeDevices, launch, newPage, reporter, screenWorks, serve } from "./harness.mjs";
 
 const { server, base } = await serve();
 const r = reporter("mobile");
@@ -58,7 +58,7 @@ for (const [label, width, height] of [["phone", 390, 844], ["small phone", 320, 
 {
   const page = await newPage(browser, base, { init: fakeScreen, viewport: { width: 390, height: 844 }, ctxOpts: touch }, r);
   const c = await page.evaluate(() => window.snapeye.state().capabilities);
-  if (c.screen) {
+  if (c.screen && await screenWorks(page)) {
     await page.getByRole("button", { name: "Take a screenshot" }).click();
     await page.waitForFunction(() => document.getElementById("shot-img")?.naturalWidth > 0);
     check(await overflow(page) <= 0, "review on a phone does not scroll sideways", `review overflows by ${await overflow(page)}px`);

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
-import { engineName, launch, newPage, noScreen, reporter, serve } from "./harness.mjs";
+import { engineName, launch, newPage, noScreen, reporter, screenWorks, serve } from "./harness.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const baselines = join(here, "baselines", engineName);
@@ -53,7 +53,7 @@ for (const scheme of ["light", "dark"]) {
   const opts = (extra = {}) => ({ viewport: { width: 1280, height: 800 }, colorScheme: scheme, reducedMotion: "reduce", ...extra });
   let page = await newPage(browser, base, { init: stillScreen, ...opts() }, r);
   await compare(`idle-${scheme}`, page);
-  if (await page.evaluate(() => window.snapeye.state().capabilities.screen)) {
+  if (await screenWorks(page)) {
     await page.getByRole("button", { name: "Take a screenshot" }).click();
     await page.waitForFunction(() => document.getElementById("shot-img")?.naturalWidth > 0);
     await compare(`review-${scheme}`, page);
