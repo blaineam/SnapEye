@@ -1,0 +1,14 @@
+[package]
+name = "studio-au"
+description = "SnapEye Studio: hosts Audio Units (the built-in Apple effects and installed AUv3 plug-ins) in the plug-in chains"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+studio-audio = { path = "../studio-audio" }
+
+[lints]
+workspace = true
