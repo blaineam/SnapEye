@@ -97,8 +97,8 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -e DEBIAN_FRONTEND=noninteractive "$IMAGE" sh -ec '
             apt-get update
             apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 file ca-certificates fonts-dejavu-core
-            apt-get install -y /src/dist/snapeye_*.deb
-            sh /src/packaging/linux/smoke.sh
+            apt-get install -y --no-install-recommends /src/dist/snapeye_*.deb
+            SMOKE_RECORD=1 sh /src/packaging/linux/smoke.sh
           '
 
   rpm:
@@ -131,8 +131,8 @@ jobs:
             dnf -y install dbus-x11 file dbus-daemon
             # Rocky 10 has no X server package; the smoke test then runs its reduced form.
             dnf -y install xorg-x11-server-Xvfb xauth || echo "no Xvfb in this image"
-            dnf -y install /src/dist/snapeye-*.rpm
-            sh /src/packaging/linux/smoke.sh
+            dnf -y install --setopt=install_weak_deps=False /src/dist/snapeye-*.rpm
+            SMOKE_RECORD=1 sh /src/packaging/linux/smoke.sh
           '
 
   appimage:

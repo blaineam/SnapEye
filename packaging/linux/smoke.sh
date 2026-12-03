@@ -14,6 +14,13 @@ set -eu
 $cli doctor | tee "$out/doctor.txt"
 grep -q "backend: linux (X11)" "$out/doctor.txt"
 grep -q "screen *yes" "$out/doctor.txt"
+# A short recording, when the caller asks for one (the packages' declared dependencies must be
+# enough for it: the CI installs without recommended packages and sets SMOKE_RECORD=1).
+if [ "\${SMOKE_RECORD:-}" = 1 ]; then
+  $cli record --seconds 2 -o "$out/rec.mp4"
+  test "\$(wc -c < "$out/rec.mp4")" -gt 2000
+  file "$out/rec.mp4" | grep -qi "MP4\|ISO Media"
+fi
 $cli shot -o "$out/shot.png"
 file "$out/shot.png" | grep -q "PNG image data, 1280 x 720"
 $cli shot --region 10,10,300,200 -o "$out/region.png"

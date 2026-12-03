@@ -49,6 +49,14 @@ void snapeye_studio_set_reader_callbacks(void *user,
     // optional (NULL = silent re-renders): fill `out` with `frames` interleaved stereo float samples at 48 kHz starting
     // at_us into the file, zero-padded past the end; return the number of real sample frames (0 = no sound, <0 error).
     int (*read_audio)(void *user, void *handle, unsigned long long at_us, unsigned frames, float *out));
+// Live H.264 in (a phone's camera over the network): the app's decoder (VideoToolbox). create(w,h) -> handle (NULL on failure)
+// when a parameter set or a new size arrives; push Annex-B bytes with their time (0 ok, <0 error); latest copies the newest
+// decoded picture since the last call as tightly packed top-down RGBA + its time, returns 1 or 0 for none; destroy releases.
+void snapeye_studio_set_live_decode_callbacks(void *user,
+    void *(*create)(void *user, unsigned w, unsigned h),
+    int (*push)(void *user, void *handle, const unsigned char *data, unsigned long len, unsigned long long pts_us),
+    int (*latest)(void *user, void *handle, unsigned char *rgba, unsigned long capacity, unsigned long long *pts_us),
+    void (*destroy)(void *user, void *handle));
 // Playing a video file on a cue (bumper, sermon clip): extra reader functions beside the reader above (its open/next/close
 // give the pictures, read_audio the sound). seek: position so the next `next` returns the picture at or just before at_us
 // (decode from the keyframe before it, discard up to there). info: fill the file's facts. Both return 0, or <0 on error.

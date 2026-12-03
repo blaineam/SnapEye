@@ -136,6 +136,50 @@ pub struct ClipReaderCallbacks {
 unsafe impl Send for ClipReaderCallbacks {}
 unsafe impl Sync for ClipReaderCallbacks {}
 
+/// The app's live H.264 decoder (VideoToolbox through Swift): for a phone's camera arriving as
+/// H.264 access units. `create` makes a decoder for pictures `width` x `height` (called when the
+/// stream's first parameter set, or a new size, arrives) and returns a handle (null on failure);
+/// `push` gets Annex-B bytes that arrived at `pts_us` (parameter sets included; return 0 or
+/// negative on error); `latest` copies the newest decoded picture since the last call as
+/// tightly packed top-down RGBA into `rgba` (`capacity` bytes), writes its time, and returns 1, or
+/// 0 when there is none; `destroy` releases the handle.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LiveDecodeCallbacks {
+    pub user: *mut c_void,
+    pub create: extern "C" fn(user: *mut c_void, width: u32, height: u32) -> *mut c_void,
+    pub push: extern "C" fn(
+        user: *mut c_void,
+        handle: *mut c_void,
+        data: *const u8,
+        len: usize,
+        pts_us: u64,
+    ) -> i32,
+    pub latest: extern "C" fn(
+        user: *mut c_void,
+        handle: *mut c_void,
+        rgba: *mut u8,
+        capacity: usize,
+        pts_us: *mut u64,
+    ) -> i32,
+    pub destroy: extern "C" fn(user: *mut c_void, handle: *mut c_void),
+}
+
+// SAFETY: as for the other callbacks.
+unsafe impl Send for LiveDecodeCallbacks {}
+unsafe impl Sync for LiveDecodeCallbacks {}
+
+static LIVE_DECODERS: Mutex<Option<LiveDecodeCallbacks>> = Mutex::new(None);
+
+/// Register (or remove) the app's live H.264 decoder.
+pub fn set_live_decode_callbacks(cb: Option<LiveDecodeCallbacks>) {
+    *LIVE_DECODERS.lock().expect("live decode callbacks lock") = cb;
+}
+
+pub fn live_decode_callbacks() -> Option<LiveDecodeCallbacks> {
+    *LIVE_DECODERS.lock().expect("live decode callbacks lock")
+}
+
 static CLIP_READERS: Mutex<Option<ClipReaderCallbacks>> = Mutex::new(None);
 
 /// Register (or remove) the app's clip reader functions.

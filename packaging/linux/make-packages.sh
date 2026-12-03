@@ -44,8 +44,8 @@ Installed-Size: $size_kb
 Section: graphics
 Priority: optional
 Homepage: https://github.com/blaineam/SnapEye
-Depends: libc6, libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1 | libappindicator3-1, xdg-utils
-Recommends: xdg-desktop-portal, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, gstreamer1.0-pulseaudio, gstreamer1.0-pipewire, gstreamer1.0-x, pipewire-pulse | pulseaudio, xclip, wl-clipboard, grim
+Depends: libc6, libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1 | libappindicator3-1, xdg-utils, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav, gstreamer1.0-x
+Recommends: xdg-desktop-portal, curl, libsecret-tools, gstreamer1.0-plugins-ugly, gstreamer1.0-pulseaudio, gstreamer1.0-pipewire, pipewire-pulse | pulseaudio, xclip, wl-clipboard, grim
 Suggests: xdg-desktop-portal-gnome | xdg-desktop-portal-kde | xdg-desktop-portal-wlr, gstreamer1.0-vaapi
 Description: Screenshots and screen recording from the tray
  SnapEye takes screenshots and records the screen from a tray icon and global shortcuts, on

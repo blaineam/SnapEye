@@ -30,6 +30,26 @@ pub enum DecodeError {
     Stopped(String),
 }
 
+/// A decoder made by the app's callbacks.
+#[cfg(not(windows))]
+struct AppDecoder {
+    cb: crate::callbacks::LiveDecodeCallbacks,
+    handle: *mut std::ffi::c_void,
+    size: (u32, u32),
+}
+
+// SAFETY: the app promises its callbacks may be used from any thread; the handle is this
+// decoder's alone.
+#[cfg(not(windows))]
+unsafe impl Send for AppDecoder {}
+
+#[cfg(not(windows))]
+impl Drop for AppDecoder {
+    fn drop(&mut self) {
+        (self.cb.destroy)(self.cb.user, self.handle);
+    }
+}
+
 #[cfg(not(windows))]
 struct Running {
     child: Child,
@@ -43,6 +63,8 @@ struct Running {
 pub struct H264Decoder {
     #[cfg(not(windows))]
     run: Option<Running>,
+    #[cfg(not(windows))]
+    app: Option<AppDecoder>,
     #[cfg(windows)]
     mf: Option<(snapeye_platform::studio_win::LiveH264Decoder, (u32, u32))>,
     #[cfg(windows)]
@@ -225,7 +247,7 @@ impl H264Decoder {
         }
         #[cfg(not(windows))]
         {
-            crate::gstmedia::available()
+            crate::callbacks::live_decode_callbacks().is_some() || crate::gstmedia::available()
         }
     }
 
@@ -268,6 +290,7 @@ impl H264Decoder {
 
     #[cfg(not(windows))]
     fn stop(&mut self) {
+        self.app = None;
         if let Some(mut r) = self.run.take() {
             drop(r.stdin);
             let _ = r.child.kill();
@@ -280,6 +303,43 @@ impl H264Decoder {
     #[cfg(not(windows))]
     pub fn push(&mut self, bytes: &[u8], pts: Micros) -> Result<(), DecodeError> {
         self.now_pts.store(pts, Ordering::SeqCst);
+        // The app's own decoder (VideoToolbox), when it registered one.
+        if let Some(cb) = crate::callbacks::live_decode_callbacks() {
+            if let Some(size) = sps_size(bytes) {
+                if self.app.as_ref().map(|a| a.size) != Some(size) {
+                    self.app = None;
+                    let handle = (cb.create)(cb.user, size.0, size.1);
+                    if handle.is_null() {
+                        return Err(DecodeError::Stopped(
+                            "the app could not make a decoder".into(),
+                        ));
+                    }
+                    self.app = Some(AppDecoder { cb, handle, size });
+                    let early = std::mem::take(&mut self.pending);
+                    if !early.is_empty() {
+                        (cb.push)(cb.user, handle, early.as_ptr(), early.len(), pts);
+                    }
+                }
+            }
+            return match &self.app {
+                Some(a) => {
+                    let rc = (a.cb.push)(a.cb.user, a.handle, bytes.as_ptr(), bytes.len(), pts);
+                    if rc < 0 {
+                        Err(DecodeError::Stopped(format!("the app's decoder said {rc}")))
+                    } else {
+                        Ok(())
+                    }
+                }
+                None => {
+                    // Before the first parameter set there is no size to decode at: keep a little.
+                    self.pending.extend_from_slice(bytes);
+                    if self.pending.len() > 1 << 20 {
+                        self.pending.clear();
+                    }
+                    Ok(())
+                }
+            };
+        }
         if let Some(size) = sps_size(bytes) {
             if self.run.as_ref().map(|r| r.size) != Some(size) {
                 self.start(size)?;
@@ -311,6 +371,13 @@ impl H264Decoder {
     /// The newest decoded picture since the last call (older ones are dropped).
     #[cfg(not(windows))]
     pub fn latest(&mut self) -> Option<Frame> {
+        if let Some(a) = &self.app {
+            let (w, h) = a.size;
+            let mut buf = vec![0u8; w as usize * h as usize * 4];
+            let mut pts = 0u64;
+            let rc = (a.cb.latest)(a.cb.user, a.handle, buf.as_mut_ptr(), buf.len(), &mut pts);
+            return (rc == 1).then(|| Frame::new(w, h, buf, pts));
+        }
         let r = self.run.as_ref()?;
         let mut newest = None;
         while let Ok(f) = r.rx.try_recv() {

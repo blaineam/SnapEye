@@ -6,20 +6,18 @@ pkgdesc='Screenshots and screen recording from the tray (Wayland and X11)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/blaineam/SnapEye'
 license=('AGPL-3.0-or-later')
-depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'xdg-utils')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'xdg-utils' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-libav')
 makedepends=('cargo' 'pkgconf' 'openssl')
 # makepkg's default LTO makes GCC objects that Rust's lld linker cannot read (ring's C code).
 options=('!lto')
 optdepends=(
-  'gstreamer: screen recording'
-  'gst-plugins-base: screen recording'
-  'gst-plugins-good: screen recording'
   'gst-plugins-ugly: H.264 (x264) encoding'
-  'gst-libav: AAC audio encoding'
   'gst-plugin-pipewire: recording on Wayland'
   'gst-plugin-va: hardware encoding (VA-API)'
   'pipewire-pulse: system sound and microphone'
   'xdg-desktop-portal: screenshots and recording on Wayland'
+  'curl: downloading the optional background-removal model'
+  'libsecret: keeping stream keys in the desktop keyring (secret-tool)'
   'xclip: clipboard on X11'
   'wl-clipboard: clipboard on Wayland'
   'grim: screenshots on wlroots compositors (Sway, Hyprland)'

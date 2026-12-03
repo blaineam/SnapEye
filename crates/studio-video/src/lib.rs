@@ -107,6 +107,9 @@ pub fn open_iso(
 pub fn prewarm_recording() {
     #[cfg(not(windows))]
     {
-        let _ = gstmedia::prewarm();
+        // With the app's own writer (VideoToolbox) there is nothing to look for.
+        if callbacks::sink_callbacks().is_none() {
+            let _ = gstmedia::prewarm();
+        }
     }
 }

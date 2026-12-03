@@ -382,6 +382,39 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
     });
 }
 
+type LiveCreate = extern "C" fn(*mut c_void, u32, u32) -> *mut c_void;
+type LivePush = extern "C" fn(*mut c_void, *mut c_void, *const u8, usize, u64) -> i32;
+type LiveLatest = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
+type LiveDestroy = extern "C" fn(*mut c_void, *mut c_void);
+
+/// Register the app's live H.264 decoder (VideoToolbox in Swift) for a phone's camera arriving as H.264: `create`
+/// (width, height) returns a handle (NULL on failure) when the stream's first parameter set or a new size arrives;
+/// `push` gets Annex-B bytes with their time in microseconds (0 ok, <0 error); `latest` copies the newest decoded
+/// picture since the last call as tightly packed top-down RGBA and writes its time, returning 1, or 0 when none;
+/// `destroy` releases the handle. Pass NULL for any to clear. Without it live H.264 needs GStreamer (Linux) or
+/// Media Foundation (Windows).
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_live_decode_callbacks(
+    user: *mut c_void,
+    create: Option<LiveCreate>,
+    push: Option<LivePush>,
+    latest: Option<LiveLatest>,
+    destroy: Option<LiveDestroy>,
+) {
+    studio_video::callbacks::set_live_decode_callbacks(match (create, push, latest, destroy) {
+        (Some(create), Some(push), Some(latest), Some(destroy)) => {
+            Some(studio_video::callbacks::LiveDecodeCallbacks {
+                user,
+                create,
+                push,
+                latest,
+                destroy,
+            })
+        }
+        _ => None,
+    });
+}
+
 type ClipSeek = extern "C" fn(*mut c_void, *mut c_void, u64) -> i32;
 type ClipInfoFn =
     extern "C" fn(*mut c_void, *mut c_void, *mut studio_video::callbacks::ClipInfoC) -> i32;
