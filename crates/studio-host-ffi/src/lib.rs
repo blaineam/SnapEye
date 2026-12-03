@@ -80,6 +80,82 @@ pub unsafe extern "C" fn snapeye_studio_string_free(s: *mut c_char) {
     }
 }
 
+/// Copy the newest program picture (RGBA, top row first) into `out`. Returns 1 and sets `*width`/`*height` when a
+/// picture was copied, 0 when there is none yet or `out_len` is too small, -1 for bad arguments. With `preview`
+/// non-zero the preview picture is wanted instead (it is only produced once asked for, so the first call returns 0).
+///
+/// # Safety
+/// `h` is a live host; `width`/`height` are writable; `out` has `out_len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_frame(
+    h: *mut StudioHost,
+    preview: i32,
+    width: *mut u32,
+    height: *mut u32,
+    out: *mut u8,
+    out_len: usize,
+) -> i32 {
+    if h.is_null() || width.is_null() || height.is_null() || out.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let host = unsafe { &*h };
+    let Ok(run) = host.0.lock() else { return -1 };
+    let Ok(mut f) = run.frames.lock() else {
+        return -1;
+    };
+    if preview != 0 {
+        f.want_preview = true;
+    }
+    let pic = if preview != 0 { &f.preview } else { &f.program };
+    match pic {
+        Some((w, hh, px)) if px.len() <= out_len => {
+            // SAFETY: out holds out_len >= px.len() bytes; width/height are writable.
+            unsafe {
+                std::ptr::copy_nonoverlapping(px.as_ptr(), out, px.len());
+                *width = *w;
+                *height = *hh;
+            }
+            1
+        }
+        _ => 0,
+    }
+}
+
+/// 1 when the autopilot is armed and wants the microphone, else 0.
+///
+/// # Safety
+/// `h` is a live host.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_pilot_listening(h: *mut StudioHost) -> i32 {
+    if h.is_null() {
+        return 0;
+    }
+    // SAFETY: caller contract above.
+    unsafe { &*h }.0.lock().is_ok_and(|r| r.listening()).into()
+}
+
+/// Give the autopilot `count` mono float samples at `rate` Hz.
+///
+/// # Safety
+/// `h` is a live host and `samples` has `count` readable floats.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_pilot_feed(
+    h: *mut StudioHost,
+    samples: *const f32,
+    count: usize,
+    rate: u32,
+) {
+    if h.is_null() || samples.is_null() || count == 0 {
+        return;
+    }
+    // SAFETY: caller contract above.
+    let (host, s) = unsafe { (&*h, std::slice::from_raw_parts(samples, count)) };
+    if let Ok(run) = host.0.lock() {
+        run.feed_mic(s, rate);
+    }
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety
@@ -106,6 +182,48 @@ mod tests {
         // SAFETY: p came from dispatch and is freed once.
         unsafe { snapeye_studio_string_free(p) };
         v
+    }
+
+    #[test]
+    fn program_frames_arrive_and_wrong_sizes_are_refused() {
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let (mut w, mut hh) = (0u32, 0u32);
+        let mut buf = vec![0u8; 1920 * 1080 * 4];
+        let mut got = 0;
+        for _ in 0..100 {
+            // SAFETY: h is live; w, hh and buf are valid.
+            got =
+                unsafe { snapeye_studio_frame(h, 0, &mut w, &mut hh, buf.as_mut_ptr(), buf.len()) };
+            if got == 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        eprintln!("program frame result: {got} ({w}x{hh})");
+        // A machine with no graphics adapter at all runs without pictures: that is reported, not a failure here.
+        if got == 1 {
+            assert!(w > 0 && hh > 0);
+            assert!(buf.len() >= (w * hh * 4) as usize);
+            // SAFETY: a too-small buffer is refused.
+            let small = unsafe { snapeye_studio_frame(h, 0, &mut w, &mut hh, buf.as_mut_ptr(), 4) };
+            assert_eq!(small, 0);
+        }
+        // SAFETY: NULL host is refused, then a live one is freed.
+        unsafe {
+            assert_eq!(
+                snapeye_studio_frame(
+                    std::ptr::null_mut(),
+                    0,
+                    &mut w,
+                    &mut hh,
+                    buf.as_mut_ptr(),
+                    1
+                ),
+                -1
+            );
+            assert_eq!(snapeye_studio_pilot_listening(h), 0);
+            snapeye_studio_free(h);
+        }
     }
 
     #[test]

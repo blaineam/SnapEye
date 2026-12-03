@@ -32,4 +32,18 @@ final class StudioHostTests: XCTestCase {
         let r = try XCTUnwrap(host.dispatch(["op": "press", "id": cut["id"] as Any]))
         XCTAssertEqual(r["ok"] as? Bool, true, "\(r)")
     }
+
+    func testProgramPictureComesOutOfTheEngine() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        var f: (width: Int, height: Int, rgba: Data)?
+        for _ in 0..<100 where f == nil { f = host.frame(); if f == nil { Thread.sleep(forTimeInterval: 0.05) } }
+        let pic = try XCTUnwrap(f, "no program picture within 5 s (is there a graphics adapter?)")
+        XCTAssertEqual(pic.width, 640); XCTAssertEqual(pic.height, 360)
+        XCTAssertEqual(pic.rgba.count, 640 * 360 * 4)
+        XCTAssertFalse(host.pilotListening)
+        host.pilotFeed([0, 0.1, -0.1], rate: 16_000)   // accepted while disarmed, no crash
+        // The picture reaches a presentation display through the frame source.
+        let src = EngineFrameSource(); src.push(.main, width: pic.width, height: pic.height, rgba: pic.rgba)
+        XCTAssertEqual(src.frame(for: .main, pixelSize: .zero)?.width, 640)
+    }
 }

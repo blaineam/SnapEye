@@ -629,10 +629,21 @@ impl Surface for RigSurface {
 }
 
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
+/// The newest pictures the engine produced (RGBA, top row first), for outputs the host drives itself:
+/// presentation windows, a virtual camera.
+#[derive(Default)]
+pub struct Frames {
+    pub program: Option<(u32, u32, Vec<u8>)>,
+    pub preview: Option<(u32, u32, Vec<u8>)>,
+    /// Set by the host when it wants the preview picture rendered too (costs a render per tick).
+    pub want_preview: bool,
+}
 
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
     pub surface: CompositeSurface,
+    pub frames: Arc<Mutex<Frames>>,
+    pub follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
     start: Instant,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -648,6 +659,18 @@ impl Drop for Running {
 }
 
 impl Running {
+    /// Whether the autopilot wants the microphone now (it is armed and listening).
+    pub fn listening(&self) -> bool {
+        self.follow.lock().is_ok_and(|h| h.listening())
+    }
+
+    /// Microphone samples for the autopilot (mono, `rate` Hz).
+    pub fn feed_mic(&self, mono: &[f32], rate: u32) {
+        if let Ok(mut h) = self.follow.lock() {
+            h.feed(mono, rate);
+        }
+    }
+
     /// One request of the wire format (`design/STUDIO-PROTOCOL.md`) against the engine.
     pub fn handle(&mut self, request: &Value) -> Value {
         let now = self.start.elapsed().as_micros() as u64;
@@ -720,7 +743,10 @@ pub fn start(keys_file: Option<std::path::PathBuf>) -> Running {
     )));
     let cameras = Arc::new(Mutex::new(cam_rig));
     let follow = Arc::new(Mutex::new(studio_pilot::host::PilotHost::default()));
+    let follow_handle = follow.clone();
     let follow_tick = follow.clone();
+    let frames = Arc::new(Mutex::new(Frames::default()));
+    let frames_tick = frames.clone();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -758,11 +784,26 @@ pub fn start(keys_file: Option<std::path::PathBuf>) -> Running {
                     }
                 }
                 if let Ok(mut g) = rig.lock() {
-                    let ticked = match &mut g.video {
-                        Some(v) => v.tick(now).map(|_| ()).map_err(|e| e.to_string()),
-                        None => Ok(()),
-                    };
-                    let _ = ticked;
+                    let want_preview = frames_tick.lock().is_ok_and(|f| f.want_preview);
+                    if let Some(v) = &mut g.video {
+                        let program = v
+                            .tick(now)
+                            .ok()
+                            .map(|o| (o.live.width, o.live.height, o.live.rgba));
+                        let preview = if want_preview {
+                            v.render_preview().map(|f| (f.width, f.height, f.rgba))
+                        } else {
+                            None
+                        };
+                        if let Ok(mut f) = frames_tick.lock() {
+                            if program.is_some() {
+                                f.program = program;
+                            }
+                            if preview.is_some() {
+                                f.preview = preview;
+                            }
+                        }
+                    }
                     g.captions.now = now;
                     g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
                         content_playing: false,
@@ -800,6 +841,8 @@ pub fn start(keys_file: Option<std::path::PathBuf>) -> Running {
         .ok();
     Running {
         surface,
+        frames,
+        follow: follow_handle,
         start,
         stop,
         thread,

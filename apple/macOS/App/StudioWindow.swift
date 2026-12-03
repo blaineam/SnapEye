@@ -10,6 +10,11 @@ final class StudioWindowController: NSObject, WKScriptMessageHandlerWithReply, W
     private var window: NSWindow?
     private var web: WKWebView?
     private var host: StudioHost?
+    private var pump: Timer?
+    private let mic = AutopilotMicrophone()
+    private var micOn = false
+    /// Pictures from the engine for the presentation windows.
+    let frames = EngineFrameSource()
 
     /// The shim: `invoke(command, args)` returns a promise answered by the app.
     static let shim = """
@@ -25,7 +30,31 @@ final class StudioWindowController: NSObject, WKScriptMessageHandlerWithReply, W
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func close() { window?.close(); window = nil; web = nil; host = nil }
+    func close() {
+        pump?.invalidate(); pump = nil
+        if micOn { mic.stop(); micOn = false }
+        window?.close(); window = nil; web = nil; host = nil
+    }
+
+    /// 30 times a second: the engine's program picture goes to the presentation windows, and the microphone is open
+    /// only while the autopilot is armed.
+    private func startPump() {
+        mic.onSamples = { [weak self] ints in
+            let floats = ints.map { Float($0) / 32768 }
+            self?.host?.pilotFeed(floats, rate: 16_000)
+        }
+        pump = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pumpOnce() }
+        }
+    }
+
+    func pumpOnce() {
+        guard let host else { return }
+        if let f = host.frame() { frames.push(.main, width: f.width, height: f.height, rgba: f.rgba) }
+        let listening = host.pilotListening
+        if listening && !micOn { micOn = (try? mic.start()) != nil }
+        else if !listening && micOn { mic.stop(); micOn = false }
+    }
 
     private func build() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
@@ -48,6 +77,8 @@ final class StudioWindowController: NSObject, WKScriptMessageHandlerWithReply, W
         win.title = "SnapEye Studio"; win.contentView = w; win.isReleasedWhenClosed = false
         win.setFrameAutosaveName("SnapEyeStudio")
         window = win; web = w
+        AppModel.shared.presentation.source = frames
+        startPump()
     }
 
     // MARK: JS bridge
