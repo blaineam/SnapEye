@@ -211,3 +211,8 @@ textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px
 .layedit .hnd { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: var(--accent-2); cursor: nwse-resize; }
 .safe { position: absolute; border: 1px dashed rgba(255,255,255,.55); pointer-events: none; z-index: 50; }
 .lyr.tile { border-radius: 0; } .lyr.tile .mirrored { transform: scaleX(-1); display: inline-block; }
+
+/* narrow screens: nothing in the header or main area may push the page wider than the screen,
+   whatever fonts the device has */
+.top > *, main, main > * { min-width: 0; }
+.status, .rec-controls { flex-wrap: wrap; }
