@@ -7,6 +7,9 @@
 
 #[cfg(target_os = "linux")]
 pub mod linux;
+pub mod reader;
+#[cfg(windows)]
+pub mod windows;
 pub mod windows_layout;
 
 use std::sync::atomic::{AtomicBool, Ordering};

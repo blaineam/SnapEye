@@ -11,7 +11,7 @@
 use std::sync::atomic::{fence, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
-use memmap2::MmapMut;
+use memmap2::{Mmap, MmapMut};
 
 use crate::config::VcamFormat;
 
@@ -54,6 +54,8 @@ pub enum RingError {
 enum Backing {
     Heap(Box<[AtomicU64]>),
     Map(MmapMut),
+    /// A read-only view for a camera source running as a service that may not write the file.
+    MapRo(Mmap),
 }
 
 /// The shared block. Cheap to share with `Arc`; use [`Producer`] and [`Consumer`] to touch it.
@@ -76,6 +78,7 @@ impl Ring {
         match &self.backing {
             Backing::Heap(b) => b.as_ptr() as *mut u8, // atomics: interior mutability is allowed
             Backing::Map(m) => m.as_ptr() as *mut u8,
+            Backing::MapRo(m) => m.as_ptr() as *mut u8,
         }
     }
 
@@ -124,7 +127,7 @@ impl Ring {
         Ok(Arc::new(Ring::init(Backing::Map(m), slots, capacity, fmt)))
     }
 
-    /// Open a ring another process created.
+    /// Open a ring another process created, for reading and writing.
     pub fn open_file(path: &std::path::Path) -> Result<Arc<Ring>, RingError> {
         let f = std::fs::OpenOptions::new()
             .read(true)
@@ -132,11 +135,29 @@ impl Ring {
             .open(path)?;
         // SAFETY: as in `create_file`.
         let m = unsafe { MmapMut::map_mut(&f)? };
-        if m.len() < HEADER_BYTES {
+        Self::adopt(Backing::Map(m))
+    }
+
+    /// Open a ring read-only (what a camera source running as a system service uses). Readers are
+    /// not counted on such a ring because counting needs to write.
+    pub fn open_file_readonly(path: &std::path::Path) -> Result<Arc<Ring>, RingError> {
+        let f = std::fs::File::open(path)?;
+        // SAFETY: as in `create_file`; the mapping is never written through.
+        let m = unsafe { Mmap::map(&f)? };
+        Self::adopt(Backing::MapRo(m))
+    }
+
+    fn adopt(backing: Backing) -> Result<Arc<Ring>, RingError> {
+        let len = match &backing {
+            Backing::Map(m) => m.len(),
+            Backing::MapRo(m) => m.len(),
+            Backing::Heap(_) => 0,
+        };
+        if len < HEADER_BYTES {
             return Err(RingError::BadRing);
         }
         let r = Ring {
-            backing: Backing::Map(m),
+            backing,
             slots: 0,
             capacity: 0,
         };
@@ -145,11 +166,7 @@ impl Ring {
         }
         let slots = r.h32(H_SLOTS).load(Ordering::Relaxed) as usize;
         let capacity = r.h32(H_CAPACITY).load(Ordering::Relaxed) as usize;
-        let len = match &r.backing {
-            Backing::Map(m) => m.len(),
-            Backing::Heap(_) => 0,
-        };
-        if slots < 2 || len < total_bytes(slots, capacity) {
+        if slots < 2 || !capacity.is_multiple_of(8) || len < total_bytes(slots, capacity) {
             return Err(RingError::BadRing);
         }
         Ok(Arc::new(Ring {
@@ -157,6 +174,10 @@ impl Ring {
             slots,
             capacity,
         }))
+    }
+
+    fn read_only(&self) -> bool {
+        matches!(self.backing, Backing::MapRo(_))
     }
 
     fn h32(&self, off: usize) -> &AtomicU32 {
@@ -311,7 +332,9 @@ pub struct Consumer {
 
 impl Consumer {
     pub fn new(ring: Arc<Ring>) -> Self {
-        ring.h32(H_READERS).fetch_add(1, Ordering::Relaxed);
+        if !ring.read_only() {
+            ring.h32(H_READERS).fetch_add(1, Ordering::Relaxed);
+        }
         let next = ring.write_count();
         Consumer {
             ring,
@@ -364,7 +387,9 @@ impl Consumer {
 
 impl Drop for Consumer {
     fn drop(&mut self) {
-        self.ring.h32(H_READERS).fetch_sub(1, Ordering::Relaxed);
+        if !self.ring.read_only() {
+            self.ring.h32(H_READERS).fetch_sub(1, Ordering::Relaxed);
+        }
     }
 }
 
@@ -546,5 +571,18 @@ mod tests {
         assert_eq!(buf[10], 9);
         std::fs::write(dir.path().join("junk"), vec![0u8; 4096]).unwrap();
         assert!(Ring::open_file(&dir.path().join("junk")).is_err());
+        let ro = Ring::open_file_readonly(&path).unwrap();
+        let mut c2 = Consumer::new(ro.clone());
+        p.push(&vec![4; small().frame_bytes()], 6, 6).unwrap();
+        assert!(matches!(
+            c2.read_latest(&mut buf),
+            ReadOutcome::Frame { pts_us: 6, .. }
+        ));
+        assert_eq!(buf[3], 4);
+        assert_eq!(
+            ro.readers(),
+            1,
+            "a read-only reader is not counted; only the read-write one is"
+        );
     }
 }

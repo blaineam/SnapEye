@@ -3,10 +3,16 @@
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let seconds: u64 = args.iter().position(|a| a == "--seconds").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(10);
+    let seconds: u64 = args
+        .iter()
+        .position(|a| a == "--seconds")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10);
     #[cfg(target_os = "linux")]
     {
-        let mic = studio_vcam::platform::linux::VirtualMic::create("SnapEye Microphone").expect("create virtual microphone");
+        let mic = studio_vcam::platform::linux::VirtualMic::create("SnapEye Microphone")
+            .expect("create virtual microphone");
         println!("sink={} source={}", mic.sink_name, mic.source_name);
         std::thread::sleep(std::time::Duration::from_secs(seconds));
         drop(mic);

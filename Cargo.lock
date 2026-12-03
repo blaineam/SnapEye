@@ -5777,6 +5777,7 @@ dependencies = [
  "memmap2",
  "tempfile",
  "thiserror 2.0.21",
+ "windows 0.101.0",
 ]
 
 [[package]]
