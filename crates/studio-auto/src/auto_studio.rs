@@ -21,8 +21,10 @@ use crate::keyword::{Grammar, Hypothesis, VoiceAction};
 use crate::vad::{Vad, VadConfig};
 use crate::voice::{Effect, Phase, VoiceControl};
 
-pub struct AutoStudio {
-    studio: Studio,
+/// The automatic parts without the studio they drive: voice-activity detectors, the director and
+/// the spoken-command state machine. Every call that acts takes the [`Studio`] to act on, so the
+/// same autopilot can drive a studio owned by something else (the video engine, a shared lock).
+pub struct Autopilot {
     director: Director,
     activity: Activity,
     vads: BTreeMap<Id, Vad>,
@@ -33,15 +35,9 @@ pub struct AutoStudio {
     note: String,
 }
 
-impl AutoStudio {
-    pub fn new(
-        studio: Studio,
-        director: DirectorConfig,
-        grammar: Grammar,
-        delay_us: Micros,
-    ) -> Self {
-        AutoStudio {
-            studio,
+impl Autopilot {
+    pub fn new(director: DirectorConfig, grammar: Grammar, delay_us: Micros) -> Self {
+        Autopilot {
             director: Director::new(director),
             activity: Activity::new(),
             vads: BTreeMap::new(),
@@ -53,12 +49,6 @@ impl AutoStudio {
         }
     }
 
-    pub fn studio(&self) -> &Studio {
-        &self.studio
-    }
-    pub fn studio_mut(&mut self) -> &mut Studio {
-        &mut self.studio
-    }
     pub fn director(&self) -> &Director {
         &self.director
     }
@@ -94,12 +84,12 @@ impl AutoStudio {
     }
 
     /// Text from the speech recogniser.
-    pub fn hear(&mut self, now: Micros, h: &Hypothesis) {
+    pub fn hear(&mut self, studio: &mut Studio, now: Micros, h: &Hypothesis) {
         let e = self.voice.hear(now, h);
-        self.apply(now, e);
+        self.apply(studio, now, e);
     }
 
-    fn apply(&mut self, now: Micros, effects: Vec<Effect>) {
+    fn apply(&mut self, studio: &mut Studio, now: Micros, effects: Vec<Effect>) {
         for e in effects {
             match e {
                 Effect::Confirm { action, .. } => {
@@ -111,16 +101,16 @@ impl AutoStudio {
                 Effect::Cancelled => self.note = "Cancelled".into(),
                 Effect::Execute(VoiceAction::Standby) => {
                     self.note.clear();
-                    if let Err(err) = self.studio.standby(now, Origin::Voice) {
+                    if let Err(err) = studio.standby(now, Origin::Voice) {
                         self.note = err.to_string();
                         self.voice.set_phase(Phase::Live);
                     }
                 }
                 Effect::Execute(VoiceAction::Resume) => {
                     self.note.clear();
-                    match self.studio.resume(now, Origin::Voice) {
+                    match studio.resume(now, Origin::Voice) {
                         Ok(()) => {
-                            if let Some(p) = self.studio.program().cloned() {
+                            if let Some(p) = studio.program().cloned() {
                                 self.director.sync(now, &p);
                             }
                         }
@@ -136,41 +126,39 @@ impl AutoStudio {
     }
 
     /// Advance the program clock: timers, spoken commands that came due, and the director.
-    pub fn tick(&mut self, now: Micros) -> Result<(), StudioError> {
-        self.studio.tick(now)?;
+    pub fn tick(&mut self, studio: &mut Studio, now: Micros) -> Result<(), StudioError> {
+        studio.tick(now)?;
         let e = self.voice.tick(now);
-        self.apply(now, e);
+        self.apply(studio, now, e);
         // Anything that put a scene on air other than the director is the operator's will.
-        let program = self.studio.program().cloned();
+        let program = studio.program().cloned();
         if let Some(p) = &program {
             if self.director.current() != Some(p) {
-                if self.studio.on_standby() || self.director.current().is_none() {
+                if studio.on_standby() || self.director.current().is_none() {
                     self.director.sync(now, p);
                 } else {
                     self.director.manual(now, p);
                 }
             }
         }
-        if self.auto && !self.studio.on_standby() {
+        if self.auto && !studio.on_standby() {
             let look = self
                 .activity
                 .lookahead(now, self.director.config().block_us);
             if let Some(cut) = self.director.tick(now, &look) {
-                self.studio.switch(now, &cut.to, None, Origin::Auto)?;
+                studio.switch(now, &cut.to, None, Origin::Auto)?;
             }
         }
         Ok(())
     }
-}
 
-impl Surface for AutoStudio {
-    fn state(&self) -> StateView {
-        let mut s = self.studio.state();
+    /// Add the automatic controls to a state read from the studio (and the mixer, if merged).
+    pub fn decorate(&self, s: &mut StateView, studio: &Studio) {
         s.controls
             .push(Control::new("auto", "Auto-director").active(self.auto));
         s.controls.push(
             Control::new("auto_resume", "Resume auto")
-                .disabled(!self.auto || self.studio.program().is_none()),
+                .disabled(!self.auto || studio.program().is_none()),
         );
         s.controls
             .push(Control::new("voice_cancel", "Cancel").disabled(self.voice.pending().is_none()));
@@ -191,10 +179,17 @@ impl Surface for AutoStudio {
             );
             p.insert("voice".into(), json!({"standby": self.voice.phase() == Phase::Standby, "pending": self.voice.pending().is_some()}));
         }
-        s
     }
 
-    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+    /// A press: the automatic controls here, anything else forwarded to the studio, with a
+    /// change of program by the operator noted so the director holds off.
+    pub fn press(
+        &mut self,
+        studio: &mut Studio,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Result<(), PressError> {
         match id {
             "auto" => {
                 self.auto = !self.auto;
@@ -206,25 +201,25 @@ impl Surface for AutoStudio {
             }
             "voice_cancel" => {
                 let e = self.voice.cancel();
-                self.apply(now, e);
+                self.apply(studio, now, e);
                 Ok(())
             }
             _ => {
                 self.note.clear();
-                let before = self.studio.program().cloned();
-                let standby_before = self.studio.on_standby();
-                self.studio.press(now, id, arg)?;
-                if self.studio.on_standby() != standby_before {
-                    self.voice.set_phase(if self.studio.on_standby() {
+                let before = studio.program().cloned();
+                let standby_before = studio.on_standby();
+                studio.press(now, id, arg)?;
+                if studio.on_standby() != standby_before {
+                    self.voice.set_phase(if studio.on_standby() {
                         Phase::Standby
                     } else {
                         Phase::Live
                     });
                 }
-                let after = self.studio.program().cloned();
+                let after = studio.program().cloned();
                 if after != before {
                     if let Some(p) = after {
-                        if self.studio.on_standby() || standby_before {
+                        if studio.on_standby() || standby_before {
                             self.director.sync(now, &p);
                         } else {
                             self.director.manual(now, &p);
@@ -236,7 +231,13 @@ impl Surface for AutoStudio {
         }
     }
 
-    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+    pub fn set_option(
+        &mut self,
+        studio: &mut Studio,
+        now: Micros,
+        id: &str,
+        value: &Value,
+    ) -> Result<(), PressError> {
         if id == "pace" {
             let v = value
                 .as_f64()
@@ -245,7 +246,126 @@ impl Surface for AutoStudio {
             self.director.set_pace(v as f32 / 100.0);
             return Ok(());
         }
-        self.studio.set_option(now, id, value)
+        studio.set_option(now, id, value)
+    }
+}
+
+/// A studio with its automatic parts attached, owning both. Use [`Autopilot`] directly when the
+/// studio is owned elsewhere (the video engine owns the one it renders).
+pub struct AutoStudio {
+    studio: Studio,
+    pilot: Autopilot,
+}
+
+impl AutoStudio {
+    pub fn new(
+        studio: Studio,
+        director: DirectorConfig,
+        grammar: Grammar,
+        delay_us: Micros,
+    ) -> Self {
+        AutoStudio {
+            studio,
+            pilot: Autopilot::new(director, grammar, delay_us),
+        }
+    }
+
+    pub fn studio(&self) -> &Studio {
+        &self.studio
+    }
+    pub fn studio_mut(&mut self) -> &mut Studio {
+        &mut self.studio
+    }
+    pub fn pilot(&self) -> &Autopilot {
+        &self.pilot
+    }
+    pub fn director(&self) -> &Director {
+        self.pilot.director()
+    }
+    pub fn voice(&self) -> &VoiceControl {
+        self.pilot.voice()
+    }
+    pub fn auto(&self) -> bool {
+        self.pilot.auto()
+    }
+    pub fn set_auto(&mut self, on: bool) {
+        self.pilot.set_auto(on);
+    }
+    pub fn warnings(&self) -> Vec<String> {
+        self.pilot.warnings()
+    }
+    pub fn mic_level(&mut self, live_now: Micros, mic: &str, level_db: f32) {
+        self.pilot.mic_level(live_now, mic, level_db);
+    }
+    pub fn hear(&mut self, now: Micros, h: &Hypothesis) {
+        self.pilot.hear(&mut self.studio, now, h);
+    }
+    pub fn tick(&mut self, now: Micros) -> Result<(), StudioError> {
+        self.pilot.tick(&mut self.studio, now)
+    }
+}
+
+impl Surface for AutoStudio {
+    fn state(&self) -> StateView {
+        let mut s = self.studio.state();
+        self.pilot.decorate(&mut s, &self.studio);
+        s
+    }
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        self.pilot.press(&mut self.studio, now, id, arg)
+    }
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        self.pilot.set_option(&mut self.studio, now, id, value)
+    }
+}
+
+/// The automatic parts and the studio they drive, both living inside an engine that something
+/// else owns (the video engine owns the studio it renders; the app keeps the engine behind a
+/// lock). `split` and `view` say where the autopilot and the studio are inside it.
+pub struct PilotSurface<T> {
+    inner: std::sync::Arc<std::sync::Mutex<T>>,
+    view: fn(&T) -> (&Autopilot, &Studio),
+    split: fn(&mut T) -> (&mut Autopilot, &mut Studio),
+}
+
+impl<T> PilotSurface<T> {
+    pub fn new(
+        inner: std::sync::Arc<std::sync::Mutex<T>>,
+        view: fn(&T) -> (&Autopilot, &Studio),
+        split: fn(&mut T) -> (&mut Autopilot, &mut Studio),
+    ) -> Self {
+        PilotSurface { inner, view, split }
+    }
+}
+
+impl<T> Surface for PilotSurface<T> {
+    fn state(&self) -> StateView {
+        let Ok(g) = self.inner.lock() else {
+            return StateView {
+                status: "The engine stopped".into(),
+                ..Default::default()
+            };
+        };
+        let (pilot, studio) = (self.view)(&g);
+        let mut s = studio.state();
+        pilot.decorate(&mut s, studio);
+        s
+    }
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let mut g = self
+            .inner
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        let (pilot, studio) = (self.split)(&mut g);
+        pilot.press(studio, now, id, arg)
+    }
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        let mut g = self
+            .inner
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        let (pilot, studio) = (self.split)(&mut g);
+        pilot.set_option(studio, now, id, value)
     }
 }
 
@@ -319,7 +439,7 @@ mod tests {
     fn warnings_cover_delay_and_config() {
         assert!(rig().warnings().is_empty());
         let mut a = rig();
-        a.delay_us = secs(1);
+        a.pilot.delay_us = secs(1);
         assert_eq!(a.warnings().len(), 1);
     }
 
@@ -436,7 +556,7 @@ mod tests {
         p.scenes.retain(|s| s.id != "standby");
         let mut b = AutoStudio::new(
             Studio::new(p),
-            a.director.config().clone(),
+            a.director().config().clone(),
             Grammar::default(),
             secs(8),
         );

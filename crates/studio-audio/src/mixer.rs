@@ -344,12 +344,20 @@ impl Surface for Mixer {
 
     fn set_option(&mut self, _now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
         let unknown = || PressError::Unknown(id.into());
+        let (verb, target) = id.split_once(':').ok_or_else(unknown)?;
+        let exists = match verb {
+            "gain" | "pan" => self.channels.iter().any(|c| c.cfg.id == target),
+            "busgain" => self.buses.iter().any(|b| b.cfg.id == target),
+            _ => false,
+        };
+        if !exists {
+            return Err(unknown());
+        }
         let v = value
             .as_f64()
             .filter(|v| v.is_finite())
             .ok_or_else(|| PressError::Refused(format!("bad value for '{id}'")))?
             as f32;
-        let (verb, target) = id.split_once(':').ok_or_else(unknown)?;
         let range = |lo: f32, hi: f32| {
             if (lo..=hi).contains(&v) {
                 Ok(v)

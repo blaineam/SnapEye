@@ -11,7 +11,7 @@ pub mod vad;
 pub mod voice;
 
 pub use activity::{Activity, Lookahead};
-pub use auto_studio::AutoStudio;
+pub use auto_studio::{AutoStudio, Autopilot, PilotSurface};
 pub use director::{replay, Camera, Cut, Director, DirectorConfig, Reason};
 pub use keyword::{Grammar, Hypothesis, VoiceAction};
 pub use recogniser::{FakeRecogniser, Recogniser};

@@ -152,6 +152,55 @@ pub fn dispatch(surface: &mut dyn Surface, now: Micros, request: &Value) -> Valu
     }
 }
 
+/// A surface that is a part of something else: the app owns one engine (a mixer, the video engine
+/// with its studio) behind a lock, and the control door needs to reach the part that is a surface.
+/// Clone the `Arc` for each project; the lock is held only for the call.
+pub struct Projected<T, S> {
+    inner: std::sync::Arc<std::sync::Mutex<T>>,
+    get: fn(&T) -> &S,
+    get_mut: fn(&mut T) -> &mut S,
+}
+
+impl<T, S> Projected<T, S> {
+    pub fn new(
+        inner: std::sync::Arc<std::sync::Mutex<T>>,
+        get: fn(&T) -> &S,
+        get_mut: fn(&mut T) -> &mut S,
+    ) -> Self {
+        Projected {
+            inner,
+            get,
+            get_mut,
+        }
+    }
+}
+
+impl<T, S: Surface> Surface for Projected<T, S> {
+    fn state(&self) -> StateView {
+        match self.inner.lock() {
+            Ok(g) => (self.get)(&g).state(),
+            Err(_) => StateView {
+                status: "The engine stopped".into(),
+                ..Default::default()
+            },
+        }
+    }
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        let mut g = self
+            .inner
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        (self.get_mut)(&mut g).press(now, id, arg)
+    }
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        let mut g = self
+            .inner
+            .lock()
+            .map_err(|_| PressError::Refused("The engine stopped".into()))?;
+        (self.get_mut)(&mut g).set_option(now, id, value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,6 +258,44 @@ mod tests {
             dispatch(&mut f, 0, &json!({"op": "state"}))["state"]["title"],
             "Fake"
         );
+    }
+
+    #[test]
+    fn a_projected_surface_reaches_into_a_shared_engine() {
+        struct Engine {
+            part: Fake,
+            other: u32,
+        }
+        let shared = std::sync::Arc::new(std::sync::Mutex::new(Engine {
+            part: Fake(0),
+            other: 9,
+        }));
+        let mut p = Projected::new(
+            shared.clone(),
+            |e: &Engine| &e.part,
+            |e: &mut Engine| &mut e.part,
+        );
+        assert_eq!(
+            dispatch(&mut p, 0, &json!({"op": "press", "id": "inc"}))["state"]["status"],
+            "1"
+        );
+        assert_eq!(
+            shared.lock().unwrap().part.0,
+            1,
+            "the engine itself changed"
+        );
+        assert_eq!(shared.lock().unwrap().other, 9);
+        let poisoner = shared.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = poisoner.lock().unwrap();
+            panic!("plugin crashed");
+        })
+        .join();
+        assert_eq!(
+            dispatch(&mut p, 0, &json!({"op": "press", "id": "inc"}))["ok"],
+            false
+        );
+        assert_eq!(p.state().status, "The engine stopped");
     }
 
     #[test]

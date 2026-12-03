@@ -96,6 +96,23 @@ for the override time; pressing `auto_resume` ends that early.
 Mixer (`studio_audio::Mixer`): `mute:<channel>`, `solo:<channel>`, `mutebus:<bus>`; options
 `gain:<channel>` (dB), `pan:<channel>` (-100 to 100), `busgain:<bus>` (dB).
 
+## Sharing an engine between parts
+
+A surface is not always the owner of what it drives. The video engine owns the `Studio` it
+renders, the audio engine owns its `Mixer`, and the app keeps each behind a lock. So:
+
+- `studio_auto::Autopilot` is the director, voice-activity detectors and spoken-command state
+  without a studio; every call takes the `&mut Studio` to act on. `AutoStudio` is just a `Studio`
+  plus an `Autopilot` for when one owner is enough.
+- `studio_core::Projected` and `studio_auto::PilotSurface` turn "a part inside an engine behind an
+  `Arc<Mutex<_>>`" into a `Surface` the control door can merge with the others.
+- A lock that a failed plugin or thread poisoned reads as "The engine stopped" and refuses
+  presses; it never panics the control door.
+
+`crates/studio-integration` drives the real pieces together (director into the compositor,
+protocol ids against this document, the audio engine's mixer) and fails if this document lists an
+id that no part understands.
+
 ## Files
 
 All JSON, versioned, readable by the browser build and the apps alike.
