@@ -1,60 +1,29 @@
-// Drives docs/app in a real Chromium: a screenshot (with a crop), a recording with the webcam
-// overlay and a separate camera file, and the page's behaviour when the browser can't capture.
-// Chromium's fake camera and microphone stand in for hardware; the screen is a canvas stream (the
-// browser's own screen picker cannot be driven headlessly), so what is tested is SnapEye's code.
-import { chromium } from "playwright-core";
-import http from "node:http";
+// Drives docs/app in a real browser (BROWSER=chromium|firefox|webkit): a screenshot (with a crop),
+// a recording with the webcam overlay and a separate camera file, a phone as the camera, and the
+// page's behaviour when the browser can't capture. Fake devices stand in for hardware on Chromium
+// and Firefox; the screen is a canvas stream (a browser's own screen picker cannot be driven
+// headlessly), so what is tested is SnapEye's code. Where an engine lacks a piece (WebKit has no
+// fake camera; any engine may lack MediaRecorder or MP4), the test asserts the page degrades:
+// the unsupported control is hidden and the page says why. See web-tests/README.md.
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+import { engineName, fakeScreen, hasFakeDevices, launch, newPage as np, noScreen, reporter, serve, caps } from "./harness.mjs";
 
-const root = join(fileURLToPath(new URL(".", import.meta.url)), "..", "docs");
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
-const server = http.createServer(async (req, res) => {
-  const p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
-  try {
-    const file = p.endsWith("/") ? join(root, p, "index.html") : join(root, p);
-    const body = await readFile(file);
-    res.writeHead(200, { "Content-Type": types[extname(file)] || "application/octet-stream" }).end(body);
-  } catch { res.writeHead(404).end("not found"); }
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/app/`;
-
-let failures = 0;
-const check = (ok, good, bad) => { console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); if (!ok) failures++; };
-
-// A screen to share: solid red, with a white square moving across it so the picture changes.
-const fakeScreen = () => {
-  const c = document.createElement("canvas");
-  c.width = 1280; c.height = 720;
-  const g = c.getContext("2d");
-  let t = 0;
-  const draw = () => { g.fillStyle = "#c01818"; g.fillRect(0, 0, 1280, 720); g.fillStyle = "#fff"; g.fillRect((t += 6) % 1100, 300, 80, 80); requestAnimationFrame(draw); };
-  draw();
-  navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(30);
-};
-
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROMIUM_PATH || undefined,   // CI downloads the matching browser
-  args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns"],
-});
-
-async function newPage(init) {
-  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: ["camera", "microphone"] });
-  const page = await ctx.newPage();
-  page.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
-  if (init) await page.addInitScript(init);
-  await page.goto(base);
-  await page.waitForSelector("#controls", { state: "attached" });
-  return page;
-}
+const { server, base } = await serve();
+const r = reporter("e2e");
+const { check } = r;
+const browser = await launch();
+const newPage = (init) => np(browser, base, { init }, r);
 
 // ---- screenshot, crop, save
 {
   const page = await newPage(fakeScreen);
-  check(await page.locator("#controls button").count() >= 2, "the page offers a screenshot and recording", "no controls were offered");
+  const c = await caps(page);
+  r.info(`capabilities: ${JSON.stringify(c)}`);
+  if (!c.screen) {
+    r.skip("screenshot flow: this engine cannot make a canvas stream to stand in for the screen");
+    check(await page.locator("#controls .choice").count() === 0, "so the page offers no capture and says why", "capture offered without screen capture");
+  } else {
+  check(await page.locator("#controls button").count() >= 1, "the page offers a screenshot", "no controls were offered");
   await page.getByRole("button", { name: "Take a screenshot" }).click();
   await page.waitForSelector("#shot-img[src]");
   await page.waitForFunction(() => document.getElementById("shot-img").naturalWidth > 0);
@@ -73,11 +42,18 @@ async function newPage(init) {
   const path = await download.path();
   const head = (await readFile(path)).subarray(0, 8).toString("hex");
   check(head === "89504e470d0a1a0a", "and the file is a real PNG", `not a PNG: ${head}`);
+  }
+  if (!c.record) {
+    check(await page.getByRole("button", { name: "Start recording" }).count() === 0, "no recorder here, so recording is hidden", "recording is offered without a recorder");
+    check(/Not available here:.*recording/i.test(await page.locator("#caps").innerText()), "and the footer says recording is unavailable", `the footer says "${await page.locator("#caps").innerText()}"`);
+  }
   await page.context().close();
 }
 
 // ---- recording with the webcam overlay, the mic, and a separate camera file
-{
+const recordable = await (async () => { const p = await newPage(fakeScreen); const c = await caps(p); await p.context().close(); return c.screen && c.record && hasFakeDevices; })();
+if (!recordable) r.skip("recording, webcam overlay and phone camera: needs MediaRecorder, a screen stand-in and fake camera devices, which this engine lacks");
+if (recordable) {
   const page = await newPage(fakeScreen);
   const mime = await page.evaluate(() => window.snapeye.state().options.find((o) => o.id === "_note") ? "webm" : "mp4");
   console.log(`    (info) this Chromium records ${mime}`);
@@ -114,10 +90,10 @@ async function newPage(init) {
 }
 
 // ---- a phone as the camera: link, code back, connected, then recorded as the webcam
-{
+if (recordable) {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: ["camera", "microphone"] });
   const host = await ctx.newPage();
-  host.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
+  host.on("pageerror", (e) => { console.log("page error:", e.message); r.failures++; });
   await host.addInitScript(fakeScreen);
   await host.goto(base);
   await host.waitForSelector("#controls", { state: "attached" });
@@ -127,7 +103,7 @@ async function newPage(init) {
   const url = await host.evaluate(() => window.snapeye.state().phone.url);
   check(/\/app\/camera\/#o=/.test(url), "the computer shows a link for the phone", `odd link ${url.slice(0, 60)}`);
   const phone = await ctx.newPage();
-  phone.on("pageerror", (e) => { console.log("phone page error:", e.message); failures++; });
+  phone.on("pageerror", (e) => { console.log("phone page error:", e.message); r.failures++; });
   await phone.goto(url);
   await phone.getByRole("button", { name: "Start the camera" }).click();
   await phone.waitForFunction(() => document.getElementById("code").value.length > 50, null, { timeout: 15000 });
@@ -164,15 +140,14 @@ async function newPage(init) {
 
 // ---- opportunistic: features appear only where the platform has them
 {
-  const noScreen = () => { Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", { value: undefined }); };
   const page = await newPage(noScreen);
   check(await page.locator("#controls button").count() === 0, "without screen capture (a phone browser, say) no capture buttons are shown", "capture buttons were shown with no screen capture");
   const status = await page.locator(".empty-state").innerText();
+  check(await page.locator(".empty-state").isVisible(), "the unsupported state is shown", "no unsupported state");
   check(/can't capture the screen/.test(status), `and it says why ("${status.replace(/\s+/g, " ").trim()}")`, `unhelpful message "${status}"`);
   await page.context().close();
 }
 
 await browser.close();
 server.close();
-console.log(failures ? `${failures} check(s) failed` : "all checks passed");
-process.exit(failures ? 1 : 0);
+process.exit(r.done());

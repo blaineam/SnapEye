@@ -21,6 +21,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   and screen capture (in-app ReplayKit recording with microphone and camera bubble, a whole-screen
   broadcast extension that writes straight to a file, screenshots to Photos). Nothing is uploaded.
   Not released; see `design/RELEASING-IOS.md`.
+- Browser client tests on Chromium, Firefox and WebKit: end-to-end flows, service worker and offline, axe
+  accessibility in light and dark, keyboard and reduced-motion, phone-sized screens, visual regression
+  (baselines made in CI), the shared phone-code vectors, and the remote engine against the real
+  `snapeye-remote` server. The page now says why a feature is unavailable, keeps keyboard focus in the
+  stage, and passes axe (landmarks and headings, contrast, target sizes, focus rings).
 - Studio engine (logic only, not usable yet): `studio-core` (scenes, transitions, titles, rundown,
   edit list, EDL and FCPXML export, versioned project file, state/press surface), `studio-auto`
   (voice-activity detection, auto-director with look-ahead, keyword spotting, standby/resume state

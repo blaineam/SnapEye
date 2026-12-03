@@ -97,12 +97,52 @@ jobs:
       - run: python3 scripts/check-app-ui.py
 
   web:
-    # The browser client in docs/app: unit tests, then a real Chromium (fake camera and microphone)
-    # takes a screenshot, crops it, and records with the webcam overlay.
+    # The browser client in docs/app, on all three engines Playwright drives. Unit and golden tests
+    # run in each leg; then the end-to-end flows (fake camera and microphone where the engine has
+    # them), the service worker and offline behaviour, axe accessibility in light and dark plus
+    # keyboard and reduced-motion tests, phone-sized screens, and the visual regression guard.
+    # Details, and what each engine cannot test, are in web-tests/README.md.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      CI: "true"
     defaults:
       run:
         working-directory: web-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run e2e
+        if: success() || failure()
+      - run: npm run pwa
+        if: success() || failure()
+      - run: npm run a11y
+        if: success() || failure()
+      - run: npm run mobile
+        if: success() || failure()
+      - run: npm run visual
+        if: success() || failure()
+      - name: Keep new baselines and any diffs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ matrix.browser }}
+          path: |
+            web-tests/baselines/${{ matrix.browser }}
+            web-tests/out/${{ matrix.browser }}
+          if-no-files-found: ignore
+
+  web-remote:
+    # docs/app/engine.js's "remote" engine, against the real snapeye-remote server (a fake controller).
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,15 +151,13 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # The real snapeye-remote server, with a fake controller, for the remote engine's test.
       - run: cargo build --locked -p snapeye-remote --example fake_controller
-        working-directory: .
       - run: npm ci --ignore-scripts
+        working-directory: web-tests
       - run: npm test
+        working-directory: web-tests
         env:
           SNAPEYE_REMOTE_BIN: ${{ github.workspace }}/target/debug/examples/fake_controller
-      - run: npx playwright-core install --with-deps chromium
-      - run: npm run e2e
 
   scripts:
     # The Windows CI scripts are PowerShell; parse them here (PowerShell is on this runner) so a

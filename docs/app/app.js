@@ -64,7 +64,10 @@ function renderStage(s) {
   else if (s.phase === "review") kids = review(s, has);
   else if (s.phase === "recording") kids = recording(s);
   else kids = unsupported(s);
+  // If the keyboard was on a control that is about to be replaced, keep it in the stage.
+  const hadFocus = box.contains(document.activeElement);
   box.replaceChildren(...kids);
+  if (hadFocus) (box.querySelector("button.primary, button.danger, button.choice") || box.querySelector("button"))?.focus();
 }
 
 function idle(s, has) {
@@ -172,6 +175,7 @@ function renderInspector(s) {
   const o = (id) => (find(s, id) || {}).value;
   const sig = JSON.stringify([s.options.map((x) => x.id), !!o("webcam"), !!o("phone_camera"), !!o("microphone"), s.phone && [s.phone.status, s.phone.url], s.locked]);
   $("inspector").dataset.locked = String(s.locked);
+  $("inspector").inert = !!s.locked;   // settings are fixed while recording: not focusable either
   if (sig !== inspSig) {
     inspSig = sig;
     $("inspector").replaceChildren(...inspector(s));
@@ -242,7 +246,7 @@ function inspector(s) {
     segmented(s, "fps", "Frame rate", [["24", "24"], ["30", "30"], ["60", "60"]]),
     s.options.find((x) => x.id === "_note") && h("p", { class: "muted", style: "font-size:13px;margin:4px 0 0" }, "This browser saves recordings as WebM."));
 
-  return [sound, camera, output].filter(Boolean);
+  return [h("h2", { class: "sr-only" }, "Settings"), sound, camera, output].filter(Boolean);
 }
 
 function phoneCard(s) {
@@ -312,7 +316,13 @@ addEventListener("keydown", (e) => {
 function renderCaps(s) {
   const cap = s.capabilities;
   const can = [cap.screen && "capture the screen", cap.camera && "use the camera and microphone", cap.record && (cap.mp4 ? "record MP4" : "record WebM"), cap.clipboardImage && "copy pictures"].filter(Boolean);
-  $("caps").textContent = can.length ? `This browser can ${can.join(", ")}` : "This browser can't capture anything here";
+  const missing = [
+    !cap.screen && "screen capture (this browser has no way to share a screen)",
+    !cap.record && "recording (this browser has no video recorder)",
+    !cap.camera && "camera and microphone (not offered here)",
+    !cap.clipboardImage && "copying pictures",
+  ].filter(Boolean);
+  $("caps").textContent = (can.length ? `This browser can ${can.join(", ")}` : "This browser can't capture anything here") + (missing.length ? `. Not available here: ${missing.join("; ")}` : "");
 }
 
 function render() {
