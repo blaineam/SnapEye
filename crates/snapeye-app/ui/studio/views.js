@@ -17,7 +17,9 @@ function wire(main, ctx, handlers = {}) {
   }));
 }
 
+import { presentationView } from "./presentation.js";
 export const views = {};
+views.presentation = presentationView;
 
 /* ------------------------------------------------------------------ setup */
 const LAYOUTS = [["single", "One camera", "A single full-screen shot per scene"], ["pip", "Camera plus slides", "Slides keyed over the wide camera, black made clear"], ["multi", "Every camera + standby", "One scene per camera, a wide shot and a standby card"]];
@@ -34,11 +36,13 @@ views.setup = {
       <h3>3. Go</h3>
       <div class="row"><button class="btn primary big" data-act="wizard_done" ${picked.size ? "" : "disabled"} data-testid="wizard-finish">Finish setup</button>
       ${w.done ? `<button class="btn big" data-act="tab" data-arg="switcher">Open the switcher</button>` : ""}</div>
+      <label class="row" data-testid="pres-opt"><input type="checkbox" data-presenable ${s.presentation?.enabled ? "checked" : ""} ${s.presentation?.available ? "" : "disabled"}> <b>Also run slides, songs and screens</b> <span class="muted small">${s.presentation?.available ? "for a church or event; adds a Presentation tab. Leave it off if you only want cameras" : "not in this engine yet"}</span></label>
       <label class="row" data-login hidden><input type="checkbox" data-studiologin> <b>Open Studio when I sign in to this computer</b> <span class="muted small">for a broadcast computer that runs the show</span></label>
       <p class="muted small">Nothing else to configure first: scenes, a standby card and the local backup are made for you. Change anything later in Scenes.</p>
     </div></div>`;
   },
   mount(main, s, ctx) {
+    main.querySelector("[data-presenable]")?.addEventListener("change", (e) => ctx.send("pres_enable", e.target.checked));
     const lg = ctx.engine.login, box = main.querySelector("[data-studiologin]");
     if (lg && box) Promise.resolve(lg.get()).then((v) => { if (v === null || v === undefined) return; box.checked = !!v; main.querySelector("[data-login]").hidden = false; }).catch(() => {});
     box?.addEventListener("change", () => Promise.resolve(lg.set(box.checked)).catch((e) => { box.checked = !box.checked; ctx.ui.error = e?.message || String(e); ctx.send("dismiss_notice", 0); }));
@@ -345,12 +349,12 @@ function cameraPanel(s, c, ctx) {
 }
 function addCamera(s, ctx) {
   const t = s.ipTest;
-  return `<div class="card" data-testid="add-camera"><h2>Add a network camera <button class="btn small" data-act="ip_discover" data-testid="discover">Look on the network</button></h2><div class="stack">
+  return `<div class="card" data-testid="add-camera"><h2>Add a network camera <button class="btn small" data-act="ip_discover" data-testid="discover" ${s.busy ? "disabled" : ""}>Look on the network</button></h2><div class="stack">
     ${s.discovered.length ? `<div class="stack small">${s.discovered.map((d) => `<div class="row between"><span><b>${esc(d.name)}</b> <span class="muted">${esc(d.address)} · ${esc(d.protocol.toUpperCase())}</span></span><button class="btn small" data-usedisc="${d.id}">Use</button></div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Nothing found yet. Add one by its address.</p>`}
     <label class="f">Address<input type="text" data-ipaddr value="${esc(ctx.ui.selection.ipaddr || "")}" placeholder="192.168.1.60 or https://camera.local"></label>
     <div class="row"><label class="f" style="flex:1">User<input type="text" data-ipuser autocomplete="off" value="${esc(ctx.ui.selection.ipuser || "")}"></label><label class="f" style="flex:1">Password<input type="password" data-ippass autocomplete="off" value="${esc(ctx.ui.selection.ippass || "")}"></label></div>
     <label class="f">Name<input type="text" data-ipname placeholder="Camera 4" value="${esc(ctx.ui.selection.ipname || "")}"></label>
-    <div class="row"><button class="btn" data-iptest data-testid="ip-test">Test the connection</button><button class="btn primary" data-ipadd ${t?.ok ? "" : "disabled"} data-testid="ip-add">Add camera</button></div>
+    <div class="row"><button class="btn" data-iptest data-testid="ip-test" ${s.busy ? "disabled" : ""}>${s.busy === "test" ? "Testing the connection…" : "Test the connection"}</button><button class="btn primary" data-ipadd ${t?.ok ? "" : "disabled"} data-testid="ip-add">Add camera</button></div>
     ${t ? `<div class="banner ${t.ok ? "info" : "warn"}" style="margin:0" data-testid="ip-result" role="status">${t.ok ? `Connected: ${esc(t.model)}, firmware ${esc(t.firmware)}, ${t.latencyMs} ms.${t.tls === "untrusted" ? " The camera uses a self-signed certificate; you'll be asked to trust it." : ""}` : esc(t.error)}</div>` : ""}</div></div>`;
 }
 function matchCard(s) {
@@ -508,6 +512,8 @@ export function patchLive(root, s) {
   q("[data-rectime]").forEach((e) => (e.textContent = s.recording.on ? fmtTime(now - s.recording.startedAt) : e.textContent));
   q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
   for (const [id, c] of Object.entries(s.cleanup || {})) for (const [f, v] of Object.entries(c.features)) q(`[data-work="${id}:${f}"]`).forEach((e) => (e.style.width = Math.round(v.working * 100) + "%"));
+  const pr = s.presentation;
+  q('[data-testid="countdown"]').forEach((e) => { const on = pr?.countdownLeft != null; e.className = "pill" + (on ? " onair" : ""); e.innerHTML = "<i></i>" + (on ? fmtTime(pr.countdownLeft) : "no countdown"); });
   const cc = s.captions;
   q("[data-testid=caption-on-air]").forEach((e) => (e.textContent = cc.onAir));
   q("[data-cc=hearing]").forEach((e) => { e.textContent = cc.hearing || "(listening…)"; e.classList.toggle("prov", !cc.hearingFinal); });

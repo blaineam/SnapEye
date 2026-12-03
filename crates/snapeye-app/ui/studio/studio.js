@@ -13,9 +13,10 @@ document.body.classList.toggle("remote", remote);
 
 const TABS = [
   ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
 ];
-const tabs = TABS.filter(([, , r]) => !remote || r);
+const BASE = TABS.filter(([, , r]) => !remote || r);
+let tabs = BASE;
 let tab = params.get("tab") || (remote ? "switcher" : "switcher");
 if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
 const ui = { dragging: false, selection: {}, notice: null };
@@ -24,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 
 const volatile = (s) => {
   const c = JSON.parse(JSON.stringify(s));
-  delete c.clock; delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
+  delete c.clock; if (c.presentation) { c.presentation.live = { ...c.presentation.live, until: 0 }; c.presentation.cd = c.presentation.countdownLeft != null; delete c.presentation.countdownLeft; delete c.presentation.countdown; } delete c.captions.hearing; delete c.captions.hearingFinal; c.captions.cues = c.captions.cues.length; delete c.captions.onAir; delete c.captions.onAirId; c.mixer.channels.forEach((x) => delete x.level); delete c.mixer.master.level;
   delete c.director.speaking; for (const x of Object.values(c.cleanup || {})) for (const f of Object.values(x.features)) delete f.working; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
@@ -40,7 +41,7 @@ function showError() {
   d.className = "banner warn"; d.setAttribute("role", "alert"); d.innerHTML = `<span class="grow">${esc(ui.error)}</span><button class="btn small" type="button">OK</button>`;
   d.querySelector("button").onclick = () => d.remove(); el.prepend(d); setTimeout(() => d.remove(), 6000);
 }
-const ctx = { local: {}, send, ui, engine, rerender: () => render(true), tabTo };
+const ctx = { remote, local: {}, send, ui, engine, rerender: () => render(true), tabTo };
 
 function tabTo(k) { tab = k; render(true); const t = $(`#tabs [data-tab="${k}"]`); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 
@@ -74,6 +75,9 @@ let lastNoticeId;
 
 function render(force) {
   const s = engine.state(); if (!s) return;
+  // Presentation is optional: its tab exists only once it has been turned on in Setup.
+  tabs = BASE.filter(([k]) => k !== "presentation" || s.presentation?.enabled);
+  if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
   last = s;
   const sig = volatile(s);
   if (force || sig !== lastSig) {
@@ -82,7 +86,7 @@ function render(force) {
     const v = views[tab];
     const main = $("#main");
     const scroll = main.scrollLeft;
-    const a = document.activeElement, typing = !force && main.contains(a) && a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type) && a.value !== a.defaultValue;
+    const a = document.activeElement, typing = !force && main.contains(a) && ((a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type)) || a.tagName === "TEXTAREA") && a.value !== a.defaultValue;
     if (typing) { lastSig = ""; }   // a field is being typed in: leave it alone, draw again when it loses focus
     else if (!ui.dragging) { main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; }
     document.title = `${tabs.find(([k]) => k === tab)[1]} · SnapEye Studio`;

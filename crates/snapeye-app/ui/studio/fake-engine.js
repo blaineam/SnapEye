@@ -28,6 +28,7 @@ const lookOf = (c) => {
   return { luma: 0.5 + ((v("exposure") ?? 50) - 50) / 200 + ((v("brightness") ?? 50) - 50) / 250 + (c.look.luma - 0.5), warm: c.look.warm + ((v("wb") ?? 5600) - 5600) / 4000, sat: c.look.sat + ((v("saturation") ?? 50) - 50) / 200 };
 };
 const dist = (a, b) => Math.round((Math.abs(a.luma - b.luma) + Math.abs(a.warm - b.warm) + Math.abs(a.sat - b.sat)) * 100) / 100;
+const VERSES = { "john 3:16": ["For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."], "psalm 23:1": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures."], "psalm 23": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures; he leads me beside still waters.", "He restores my soul."] };
 export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to black"], ["slide", "Slide"], ["wipe", "Wipe"], ["stinger", "Stinger"]];
 
 export function createFakeEngine(opts = {}) {
@@ -78,6 +79,33 @@ export function createFakeEngine(opts = {}) {
     discovered: [{ id: "d1", name: "Lobby camera", address: "192.168.1.52", protocol: "onvif" }, { id: "d2", name: "NDI: Stage left", address: "STAGE-PC (Stage left)", protocol: "ndi" }],
     ipTest: null,
     match: { reference: "cam1", locked: false, corr: {} },
+    presentation: (() => {
+      const sl = (arr, notes = "") => arr.map((text, i) => ({ id: "sl" + (++seq), text, notes: i === 0 ? notes : "" }));
+      return {
+        available: true, enabled: false,
+        playlist: [
+          { id: "i1", kind: "announce", name: "Welcome and announcements", slides: sl(["Welcome to our service", "Coffee after the service in the hall", "Youth night: Friday at 7"], "Greet visitors") },
+          { id: "i2", kind: "song", name: "Amazing Grace", songId: "song1", slides: sl(["Amazing grace, how sweet the sound\nThat saved a wretch like me", "I once was lost, but now am found\nWas blind, but now I see", "'Twas grace that taught my heart to fear\nAnd grace my fears relieved"]) },
+          { id: "i3", kind: "scripture", name: "Psalm 23 (WEB)", slides: sl(VERSES["psalm 23"]) },
+          { id: "i4", kind: "deck", name: "Sermon: Hope (hope.pptx)", slides: sl(["Hope", "Hope is not wishing", "Hope has a name"], "Pause here") },
+        ],
+        live: { item: null, slide: null, cleared: { text: false, media: false, props: false }, black: false },
+        looks: [{ id: "l1", name: "Sunday morning", font: "serif", bg: "#1d2a4a", color: "#ffffff" }, { id: "l2", name: "Evening", font: "sans", bg: "#2a1d3a", color: "#f1ecff" }], look: "l1",
+        songs: [{ id: "song1", title: "Amazing Grace", author: "John Newton", ccli: "22025", sections: [{ id: "v1", name: "Verse 1", text: "Amazing grace, how sweet the sound\nThat saved a wretch like me" }, { id: "v2", name: "Verse 2", text: "I once was lost, but now am found\nWas blind, but now I see" }, { id: "c", name: "Chorus", text: "My chains are gone, I've been set free" }], arrangement: ["v1", "v2"] }],
+        translations: [{ id: "web", name: "World English Bible (public domain)" }, { id: "kjv", name: "King James Version (public domain)" }],
+        outputs: [
+          { id: "o1", name: "Sanctuary screen (display 2)", kind: "display", on: false, content: "slides", identify: false },
+          { id: "o2", name: "Stage monitor (display 3)", kind: "display", on: false, content: "stage", identify: false },
+          { id: "o3", name: "Lobby TV (any browser)", kind: "browser", on: true, content: "slides", address: "http://192.168.1.20:8787/p/ab12" },
+          { id: "o4", name: "NDI: SnapEye Slides", kind: "ndi", on: false, content: "key" },
+          { id: "o5", name: "Chromecast: Nursery", kind: "cast", on: false, content: "slides" },
+        ],
+        stage: { elements: [{ id: "e1", kind: "current", rect: [0.03, 0.05, 0.6, 0.55] }, { id: "e2", kind: "next", rect: [0.65, 0.05, 0.32, 0.3] }, { id: "e3", kind: "notes", rect: [0.65, 0.4, 0.32, 0.3] }, { id: "e4", kind: "clock", rect: [0.03, 0.65, 0.25, 0.3] }, { id: "e5", kind: "timer", rect: [0.3, 0.65, 0.25, 0.3] }] },
+        program: { on: false, mode: "lower" },
+        triggers: [{ id: "t1", label: "Welcome", item: "i1", slide: 0 }, { id: "t2", label: "First song", item: "i2", slide: 0 }, { id: "t3", label: "Sermon title", item: "i4", slide: 0 }],
+        usage: [], countdown: null,
+      };
+    })(),
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -170,6 +198,7 @@ export function createFakeEngine(opts = {}) {
         c.hearing = h?.text ?? ""; c.hearingFinal = h?.final ?? true; c.onAir = o?.text ?? ""; c.onAirId = o?.id ?? null;
         c.cues = cueList();
       } else { c.hearing = ""; c.onAir = ""; c.onAirId = null; }
+      if (s.presentation.countdown) { s.presentation.countdownLeft = Math.max(0, s.presentation.countdown.endsAt - now); if (!s.presentation.countdownLeft) s.presentation.countdown = null; }
       for (const [cid, cl] of Object.entries(s.cleanup)) {
         const lv = cid === "master" ? s.mixer.master.level : (s.mixer.channels.find((c) => c.id === cid)?.level ?? -90);
         for (const f of Object.values(cl.features)) f.working = f.on && !cl.bypass && !cl.frozen && lv > -55 ? Math.round(Math.min(1, ((lv + 55) / 55) * (0.4 + f.strength * 0.6)) * 100) / 100 : 0;
@@ -334,6 +363,37 @@ export function createFakeEngine(opts = {}) {
         case "match_run": { const ref = s.cameras.find((c) => c.id === s.match.reference); s.match.corr = {}; for (const c of s.cameras) if (c.id !== ref.id) { const a = lookOf(c), b = lookOf(ref); s.match.corr[c.id] = { luma: b.luma - a.luma, warm: b.warm - a.warm, sat: b.sat - a.sat }; } note("Matched the other cameras to " + ref.name); break; }
         case "match_lock": s.match.locked = arg ?? !s.match.locked; if (s.match.locked && !Object.keys(s.match.corr).length) { s.match.locked = false; throw new Error("Match first, then lock"); } break;
         case "match_clear": s.match.corr = {}; s.match.locked = false; break;
+        case "pres_enable": { if (!s.presentation.available) throw new Error("This engine has no presentations yet"); s.presentation.enabled = arg ?? !s.presentation.enabled; break; }
+        case "pres_goto": { const P = s.presentation, it = P.playlist.find((x) => x.id === arg.item); if (!it || !it.slides[arg.slide]) throw new Error("No such slide"); P.live = { item: it.id, slide: arg.slide, cleared: { text: false, media: false, props: false }, black: false }; if (it.kind === "song" && !P.usage.some((u) => u.item === it.id)) P.usage.push({ item: it.id, title: it.name, at: now }); break; }
+        case "pres_step": {
+          const P = s.presentation, L = P.live; const flat = P.playlist.flatMap((it) => it.slides.map((_, i) => [it.id, i]));
+          let k = flat.findIndex(([a, b]) => a === L.item && b === L.slide) + arg; if (L.item === null) k = arg > 0 ? 0 : flat.length - 1;
+          if (k < 0 || k >= flat.length) throw new Error(k < 0 ? "That's the first slide" : "That was the last slide");
+          P.live = { item: flat[k][0], slide: flat[k][1], cleared: { text: false, media: false, props: false }, black: false }; break;
+        }
+        case "pres_clear": { const P = s.presentation; if (arg === "all") P.live.cleared = { text: true, media: true, props: true }; else if (arg === "black") P.live.black = !P.live.black; else if (arg in P.live.cleared) P.live.cleared[arg] = !P.live.cleared[arg]; else throw new Error("Clear text, media, props, all or black"); break; }
+        case "pres_slide_edit": { const it = s.presentation.playlist.find((x) => x.id === arg.item); const sl = it?.slides[arg.slide]; if (!sl) throw new Error("No such slide"); sl.text = String(arg.text).slice(0, 400); break; }
+        case "pres_item_remove": { const P = s.presentation; P.playlist = P.playlist.filter((x) => x.id !== arg); if (P.live.item === arg) P.live = { item: null, slide: null, cleared: { text: false, media: false, props: false }, black: false }; break; }
+        case "pres_item_move": { const L = s.presentation.playlist, j = arg.index + arg.by; if (j < 0 || j >= L.length) break; [L[arg.index], L[j]] = [L[j], L[arg.index]]; break; }
+        case "pres_announce_add": { const text = String(arg ?? "").trim(); if (!text) throw new Error("Type the announcement"); s.presentation.playlist.push({ id: "i" + ++seq, kind: "announce", name: text.slice(0, 40), slides: [{ id: "sl" + ++seq, text, notes: "" }] }); break; }
+        case "pres_import": { const n = String(arg?.name ?? ""); if (!/\.(pptx|pdf)$/i.test(n)) throw new Error("Studio imports PowerPoint (.pptx) and PDF files. Keynote and Google Slides: export to PowerPoint or PDF first"); s.presentation.playlist.push({ id: "i" + ++seq, kind: "deck", name: `${n.replace(/\.\w+$/, "")} (${n})`, slides: [1, 2, 3].map((k) => ({ id: "sl" + ++seq, text: `${n} slide ${k}`, notes: "" })) }); break; }
+        case "pres_song_save": {
+          const P = s.presentation, sg = arg; if (!String(sg.title || "").trim()) throw new Error("Give the song a title");
+          const i = P.songs.findIndex((x) => x.id === sg.id); const rec = { id: sg.id || "song" + ++seq, title: sg.title.trim(), author: sg.author || "", ccli: sg.ccli || "", sections: sg.sections.map((x, k) => ({ id: x.id || "s" + k + ++seq, name: x.name, text: x.text })), arrangement: sg.arrangement };
+          if (!rec.arrangement.every((a) => rec.sections.some((x) => x.id === a))) throw new Error("The order uses a section that doesn't exist");
+          if (i >= 0) P.songs[i] = rec; else P.songs.push(rec); break;
+        }
+        case "pres_song_add": { const P = s.presentation, sg = P.songs.find((x) => x.id === arg); if (!sg) throw new Error("No such song"); P.playlist.push({ id: "i" + ++seq, kind: "song", name: sg.title, songId: sg.id, slides: sg.arrangement.map((a) => ({ id: "sl" + ++seq, text: sg.sections.find((x) => x.id === a).text, notes: "" })) }); break; }
+        case "pres_scripture_add": { const ref = String(arg.ref || "").trim().toLowerCase(); const v = VERSES[ref]; if (!v) throw new Error(`Couldn't find "${arg.ref}" in that translation. Try a reference like John 3:16 or Psalm 23`); const tr = s.presentation.translations.find((x) => x.id === arg.translation); if (!tr) throw new Error("Pick a translation"); s.presentation.playlist.push({ id: "i" + ++seq, kind: "scripture", name: `${arg.ref} (${tr.id.toUpperCase()})`, slides: v.map((text) => ({ id: "sl" + ++seq, text, notes: "" })) }); break; }
+        case "pres_look_apply": { if (!s.presentation.looks.some((l) => l.id === arg)) throw new Error("No such look"); s.presentation.look = arg; break; }
+        case "pres_look_save": { const P = s.presentation, n = String(arg.name || "").trim(); if (!n) throw new Error("Name the look"); P.looks.push({ id: "l" + ++seq, name: n, font: arg.font, bg: arg.bg, color: arg.color }); P.look = P.looks.at(-1).id; break; }
+        case "pres_output": { const o = s.presentation.outputs.find((x) => x.id === arg.id); if (!o) throw new Error("No such output"); if ("on" in arg) o.on = !!arg.on; if (arg.content) { if (!["slides", "stage", "key"].includes(arg.content)) throw new Error("Pick slides, stage or key"); o.content = arg.content; } break; }
+        case "pres_identify": { const o = s.presentation.outputs.find((x) => x.id === arg); if (!o) throw new Error("No such output"); if (!["display"].includes(o.kind)) throw new Error("Only screens can show their number"); o.identify = true; break; }
+        case "pres_identify_stop": { for (const o of s.presentation.outputs) o.identify = false; break; }
+        case "pres_stage_set": { const els = arg; if (!Array.isArray(els) || els.some((e) => !Array.isArray(e.rect) || e.rect.length !== 4)) throw new Error("A stage element needs a position"); s.presentation.stage.elements = els.map((e) => ({ id: e.id, kind: e.kind, rect: e.rect.map((v) => clamp(v, 0, 1)) })); break; }
+        case "pres_program": { const P = s.presentation; if (arg.on !== undefined) P.program.on = !!arg.on; if (arg.mode) { if (!["full", "lower", "luma"].includes(arg.mode)) throw new Error("Pick full screen, lower third or luma key"); P.program.mode = arg.mode; } break; }
+        case "pres_trigger": { const tr = s.presentation.triggers.find((x) => x.id === arg); if (!tr) throw new Error("No such trigger"); return api.press("pres_goto", { item: tr.item, slide: tr.slide }); }
+        case "pres_countdown": { const sec = +arg; if (!(sec > 0)) { s.presentation.countdown = null; break; } s.presentation.countdown = { endsAt: now + sec * 1000 }; break; }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;

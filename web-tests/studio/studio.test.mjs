@@ -464,6 +464,108 @@ const tid = (page, id) => page.getByTestId(id);
   await page.context().close();
 }
 
+// ---- presentation mode (optional): slides, songs, outputs, stage display, looks, phone clicker
+{
+  const page = await open();
+  check((await page.getByRole("tab").allTextContents()).every((n) => n !== "Presentation"), "a user who only wants cameras never sees Presentation", "Presentation tab shown by default");
+  await tab(page, "Setup");
+  await page.locator("[data-presenable]").check();
+  check((await page.getByRole("tab").allTextContents()).includes("Presentation"), "turning it on in Setup adds the Presentation tab", "no tab");
+  await tab(page, "Presentation");
+  const P = async () => (await state(page)).presentation;
+  check(await page.locator(".slidecell").count() === 3 && await page.locator('[data-testid="trigger-bar"] button').count() === 3, "the slide grid, playlist and quick trigger bar are shown", "run view");
+  await page.locator('[data-pitem="i2"]').click();
+  await page.locator("[data-pgo]").nth(1).click();
+  check((await P()).live.item === "i2" && (await P()).live.slide === 1 && (await tid(page, "live-slide").textContent()).includes("once was lost"), "clicking a slide puts it on screen", "slide not live");
+  check((await tid(page, "next-slide").textContent()).includes("taught my heart"), "and the next slide is previewed", "no next");
+  await tid(page, "next").click();
+  check((await P()).live.slide === 2, "Next advances", "next failed");
+  await page.getByTestId("trigger-bar").getByRole("button", { name: "Welcome" }).click();
+  check((await P()).live.item === "i1" && (await P()).live.slide === 0, "a quick trigger jumps straight to its slide", "trigger");
+  await tid(page, "clear-all").click();
+  check((await tid(page, "live-slide").textContent()).trim() === "" && (await P()).live.cleared.text, "Clear All blanks the text", "not cleared");
+  await tid(page, "black").click();
+  check((await P()).live.black, "Black blacks out the screen", "no black");
+  await tid(page, "black").click(); await page.locator('[data-pitem="i1"]').click(); await page.locator('[data-pgo="i1:0"]').click();
+  await page.locator('[data-pedit="i1:0"]').fill("Welcome, friends"); await page.locator('[data-pedit="i1:0"]').press("Tab");
+  check((await P()).playlist[0].slides[0].text === "Welcome, friends" && (await tid(page, "live-slide").textContent()).includes("Welcome, friends"), "a slide can be edited while it's on screen", "live edit");
+  await page.locator("[data-announce]").fill("Potluck on Sunday"); await page.locator("[data-announceadd]").click();
+  check((await P()).playlist.some((x) => x.name === "Potluck on Sunday"), "an announcement can be added", "announce");
+  await page.locator("[data-import]").setInputFiles({ name: "notes.docx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Keynote and Google Slides"), "an unsupported file says what to export instead", "no import message");
+  await page.locator("[data-import]").setInputFiles({ name: "hope.pptx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  check((await P()).playlist.some((x) => x.name.includes("hope.pptx")) || (await P()).playlist.length >= 6, "a PowerPoint file is imported into the playlist", "import");
+  await page.locator('[data-pmove="0:1"]').click();
+  check((await P()).playlist[1].id === "i1", "playlist items can be reordered", "move");
+  await page.getByRole("button", { name: "Remove Potluck on Sunday" }).click();
+  check(!(await P()).playlist.some((x) => x.name === "Potluck on Sunday"), "and removed", "remove");
+  await tid(page, "prog-toggle").click(); await page.locator("[data-pprogmode]").selectOption("luma");
+  check((await P()).program.on && (await P()).program.mode === "luma" && (await tid(page, "prog-toggle").textContent()).includes("On the stream"), "slides can be sent to the livestream as a luma-keyed layer, with a clear indicator", "program layer");
+  await page.locator("[data-cdsec]").fill("90"); await page.locator("[data-pcount]").click(); await advance(page, 5000);
+  check((await tid(page, "countdown").textContent()).includes("1:25"), "a countdown runs on the page", await tid(page, "countdown").textContent());
+  // songs and scripture
+  await page.getByRole("radio", { name: "Songs and scripture" }).click();
+  await page.locator('[data-sf="title"]').fill("How Great Thou Art"); await page.locator('[data-sectext]').first().fill("O Lord my God, when I in awesome wonder");
+  await page.locator("[data-secnew]").click(); await page.locator('[data-secname]').nth(1).fill("Chorus"); await page.locator('[data-sectext]').nth(1).fill("Then sings my soul");
+  check(await page.locator('[data-testid="arrangement"] .pill').count() === 2, "sections are added to the order (verse and chorus order)", "arrangement");
+  await tid(page, "song-save").click();
+  check((await P()).songs.some((x) => x.title === "How Great Thou Art" && x.sections.length === 2), "a song is saved with its sections", "song not saved");
+  await page.locator('[data-songadd]').last().click();
+  check((await P()).playlist.some((x) => x.kind === "song" && x.name === "How Great Thou Art" && x.slides.length === 2), "adding a song to the playlist makes one slide per section in order", "song add");
+  await page.locator("[data-ref]").fill("Revelation 99:1"); await tid(page, "scr-add").click();
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Couldn't find"), "a scripture that can't be found says so", "no scripture error");
+  await page.locator("[data-ref]").fill("John 3:16"); await tid(page, "scr-add").click();
+  check((await P()).playlist.some((x) => x.kind === "scripture" && x.name.includes("John 3:16")), "scripture is added from a built-in public-domain translation", "scripture");
+  await page.getByRole("radio", { name: "Songs and scripture" }).click();
+  check((await tid(page, "usage").textContent()).includes("Amazing Grace"), "the usage log lists songs that were shown (for a CCLI report)", await tid(page, "usage").textContent());
+  // outputs
+  await page.getByRole("radio", { name: "Outputs" }).click();
+  check(await page.locator('[data-testid="outputs"] .card').count() === 5, "every available output is listed with a live preview", "outputs");
+  await page.locator('[data-outon="o1"]').check();
+  check((await P()).outputs.find((o) => o.id === "o1").on && (await tid(page, "out-state-o1").textContent()).includes("On"), "an output can be turned on", "output on");
+  await page.locator('[data-outcontent="o4"]').selectOption("stage");
+  check((await P()).outputs.find((o) => o.id === "o4").content === "stage" && await page.locator('[data-out="o4"] .stagebox').count() === 1, "an output can show the stage display instead of the slides", "content");
+  await tid(page, "ident-o1").click();
+  check(await tid(page, "ident-banner").count() === 1, "Identify shows a number on that screen", "identify");
+  check(await tid(page, "ident-o3").count() === 0, "only screens offer Identify (the browser output does not)", "identify on browser");
+  // stage layout
+  await page.getByRole("radio", { name: "Stage display" }).click();
+  const el = page.locator('.stel.drag[data-sel="0"]'); await el.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowDown");
+  const r0 = (await P()).stage.elements[0].rect;
+  check(Math.abs(r0[0] - 0.04) < 1e-6 && Math.abs(r0[1] - 0.10) < 1e-6, "stage elements move with the keyboard", JSON.stringify(r0));
+  const sb = await page.getByTestId("stage-canvas").boundingBox(); const eb = await page.locator('.stel.drag[data-sel="1"]').boundingBox();
+  await page.mouse.move(eb.x + eb.width / 2, eb.y + eb.height / 2); await page.mouse.down(); await page.mouse.move(eb.x + eb.width / 2 - sb.width * 0.1, eb.y + eb.height / 2 + sb.height * 0.1, { steps: 4 }); await page.mouse.up();
+  const r1 = (await P()).stage.elements[1].rect;
+  check(r1[0] < 0.6 && r1[1] > 0.1, "and by dragging", JSON.stringify(r1));
+  await page.locator('[data-stel="timer"]').uncheck();
+  check(!(await P()).stage.elements.some((e) => e.kind === "timer"), "elements can be removed from the stage display", "stage el");
+  // looks
+  await page.getByRole("radio", { name: "Looks" }).click();
+  await page.locator('[data-look="l2"]').click();
+  check((await P()).look === "l2", "a look can be applied", "look");
+  await page.locator("[data-lkname]").fill("Christmas"); await page.locator("[data-lkbg]").fill("#7a1020"); await tid(page, "look-save").click();
+  check((await P()).looks.some((l) => l.name === "Christmas" && l.bg === "#7a1020") && (await P()).look !== "l2", "a new look can be saved and is applied", "look save");
+  await page.screenshot({ path: join(shots, "presentation-light.png") });
+  await page.context().close();
+}
+
+// ---- phone clicker
+{
+  const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
+  await tab(page, "Presentation");
+  check(await tid(page, "clicker").count() === 1 && await page.locator("[data-psub]").count() === 0, "the phone shows a clicker, not the editors", "clicker");
+  await tid(page, "clk-next").click(); await tid(page, "clk-next").click();
+  const P = (await state(page)).presentation;
+  check(P.live.item === "i1" && P.live.slide === 1, "Next on the phone advances the slides", JSON.stringify(P.live));
+  const b = await tid(page, "clk-next").boundingBox();
+  check(b.height >= 60, `the clicker buttons are big (${Math.round(b.height)} px)`, "small buttons");
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over <= 0, "the clicker fits a phone", `overflow ${over}`);
+  await page.screenshot({ path: join(shots, "clicker-phone.png") });
+  await page.context().close();
+}
+
 // ---- live captions
 {
   const page = await open();

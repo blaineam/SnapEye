@@ -32,6 +32,8 @@ export function toSnapshot(sv, ctx = {}) {
     keyers,
     cleanup,
     cameras,
+    busy: items.find((i) => i.kind === "busy")?.what ?? null,
+    presentation: items.find((i) => i.kind === "presentation") ?? { available: false, enabled: false },
     discovered: items.filter((i) => i.kind === "discovered").map((i) => i),
     ipTest: (items.find((i) => i.kind === "iptest") ?? null),
     match: mi ? { reference: "", locked: false, corr: {}, ...mi } : { reference: cameras[0]?.id ?? "", locked: false, corr: {} },
@@ -76,6 +78,7 @@ export function toRequest(id, arg, snap) {
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "dismiss_notice": return null;
+    case "pres_enable": case "pres_goto": case "pres_step": case "pres_clear": case "pres_slide_edit": case "pres_item_remove": case "pres_item_move": case "pres_announce_add": case "pres_import": case "pres_song_save": case "pres_song_add": case "pres_scripture_add": case "pres_look_apply": case "pres_look_save": case "pres_output": case "pres_identify": case "pres_identify_stop": case "pres_stage_set": case "pres_program": case "pres_trigger": case "pres_countdown": return press(id, arg);
     case "cam_set": case "cam_ptz": case "cam_ptz_stop": case "cam_preset": case "ip_discover": case "ip_test": case "ip_add": case "ip_remove": case "ip_trust": case "match_reference": case "match_run": case "match_lock": case "match_clear": return press(id, arg);
     case "standby_heard": { // the real grammar wants the attention word first
       const att = (snap.standby.attention || "studio").toLowerCase(), said = String(arg.phrase);

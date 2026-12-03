@@ -188,3 +188,16 @@ code { font: 600 13px ui-monospace, monospace; }
 .scope, .parade { display: flex; align-items: flex-end; gap: 2px; height: 44px; background: var(--bg); border-radius: 8px; padding: 3px; } .scope i { flex: 1; background: var(--accent); border-radius: 2px; } .parade i { flex: 1; border-radius: 2px; } .parade i.r { background: #d6303a; } .parade i.g { background: #1f9d6b; } .parade i.b { background: #3b6fd6; }
 .chip-look { height: 44px; border-radius: 10px; border: 1px solid var(--line); }
 @media (max-width: 900px) { .match-row { grid-template-columns: auto 1fr; } }
+
+/* presentation */
+.slide { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; display: grid; place-items: center; padding: 6%; text-align: center; container-type: inline-size; border: 1px solid var(--line); background-image: none; }
+.slide-text { font-size: clamp(9px, 5.2cqw, 40px); line-height: 1.25; font-weight: 600; }
+.keytag { position: absolute; left: 6px; top: 6px; font: 700 10px system-ui; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.2); color: #fff; }
+.slidegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; } .slidecell { display: grid; gap: 4px; padding: 4px; border-radius: 12px; border: 2px solid transparent; } .slidecell.live { border-color: var(--rec); background: var(--rec-soft); }
+.slidebtn { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; text-align: inherit; border-radius: 10px; } .slidebtn:hover .slide { border-color: var(--accent); }
+.slide-edit { width: 100%; font: inherit; font-size: 13px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: vertical; }
+.stagebox, .stagecv { position: relative; aspect-ratio: 16 / 9; background: #0c0f1a; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); container-type: inline-size; }
+.stel { position: absolute; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; color: #fff; padding: 4px 6px; font-size: clamp(8px, 2cqw, 15px); overflow: hidden; background: rgba(79, 70, 229, .25); } .stel b { display: block; font-size: .7em; letter-spacing: .08em; text-transform: uppercase; opacity: .75; } .stel.drag { cursor: move; } .stel.drag:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 5px var(--accent); }
+.stel.current { background: rgba(18, 128, 90, .3); } .stel.next { background: rgba(29, 111, 184, .3); } .stel.notes { background: rgba(138, 79, 214, .3); } .stel.clock, .stel.timer { background: rgba(255,255,255,.12); }
+.clicker .slide { font-size: 16px; } .clicker .btn.big { min-height: 80px; flex: 1; }
+textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%; }
