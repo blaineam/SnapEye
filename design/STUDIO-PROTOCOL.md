@@ -248,6 +248,41 @@ to the scene's primary source as before and each layout change inside it is note
 the value `Layout: <id>`. The picture as the audience saw it is the program recording; the
 re-render from the edit list (studio-video) reproduces it tile by tile.
 
+## Pushed pictures (phones, tablets, platform cameras)
+
+A source whose pictures come from outside the engine: a phone or iPad camera over WebRTC, a
+camera the platform API owns (AVFoundation on iOS and macOS). The engine never opens the device;
+the owner pushes pictures and the compositor reads the newest like any other source.
+
+Engine (`studio-video`):
+
+- `Engine::add_push_source(id, name) -> PushHandle`; `PushHandle` is `Clone + Send`.
+- `PushHandle::set_frame(Frame)`: any size, newest wins, each picture delivered once. The
+  frame's `pts` is on the show clock (`Frame::new(w, h, rgba, pts)`, or
+  `Frame::from_bgra(w, h, bgra, stride, opaque, pts)` for top-down BGRA/BGRX buffers with row
+  padding). A change of size is handled: the next picture simply has the new size, and an ISO
+  recording's file for the source keeps the size of its first picture.
+- `Engine::set_source_frame(id, Frame) -> bool` is the same by id (false: not a push source).
+- Stale detection: `Engine::push_age_us(id, now)` (or `PushHandle::age_us(now)`) is the time
+  since the newest picture's stamp. The program keeps showing the last picture; the host decides
+  when to call the source stale (suggested: show the "no signal" state after 1 s).
+- Removal: `Studio::remove_source(id)` (refused while the source's scene is on program, in
+  preview, mid-transition or the standby return; cut away first) and then
+  `Engine::remove_source(id)`, which also drops the handle.
+
+Runtime add (host, `source_add` press) is `Studio::add_source_scene(source, name)` (a source plus
+a full-canvas scene over it, so it can be cut to or put in other scenes by the layout presses)
+followed by `Engine::add_push_source`.
+
+Host (`studio-host`): `StudioState::set_source_frame(id, &Frame) -> Option<bool>` stamps the
+picture with the show clock at arrival. The macOS and iOS apps call it through the C ABI
+`snapeye_studio_source_frame`. The Windows and Linux phone-as-camera WebRTC source uses the same
+call.
+
+Tested (`studio-video/tests/sources_outputs.rs`): newest wins and once-only delivery; a thread
+pushing at 30 fps is shown by the program, a change of size follows, the age grows when it
+stops, and the source is removed mid-run; BGRA buffers with padding.
+
 ## Files
 
 All JSON, versioned, readable by the browser build and the apps alike.

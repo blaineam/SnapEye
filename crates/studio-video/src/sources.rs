@@ -335,6 +335,8 @@ impl VideoSource for ScriptedSource {
 
 struct PushSlot {
     frame: Option<Frame>,
+    /// The `pts` of the newest picture, for stale detection.
+    last_pts: Option<Micros>,
     /// Counts pictures set, so a picture is delivered once.
     seq: u64,
 }
@@ -357,6 +359,7 @@ impl PushSource {
     pub fn new(name: &str) -> (PushSource, PushHandle) {
         let slot = std::sync::Arc::new(std::sync::Mutex::new(PushSlot {
             frame: None,
+            last_pts: None,
             seq: 0,
         }));
         (
@@ -375,9 +378,21 @@ impl PushHandle {
     /// the show clock; recordings stamp the file with it.
     pub fn set_frame(&self, f: Frame) {
         if let Ok(mut s) = self.slot.lock() {
+            s.last_pts = Some(f.pts);
             s.frame = Some(f);
             s.seq += 1;
         }
+    }
+
+    /// How long ago (on the show clock) the newest picture was stamped: `None` before any. A
+    /// phone that stopped sending shows as an age that keeps growing; the program keeps showing
+    /// its last picture, and the host decides when to call it stale.
+    pub fn age_us(&self, now: Micros) -> Option<Micros> {
+        self.slot
+            .lock()
+            .ok()?
+            .last_pts
+            .map(|p| now.saturating_sub(p))
     }
 
     /// How many pictures have been set.

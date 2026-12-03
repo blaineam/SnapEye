@@ -101,6 +101,30 @@ impl Frame {
         Frame::new(w, h, out, self.pts)
     }
 
+    /// A picture from top-down BGRA bytes (what AVFoundation, Core Video and Media Foundation
+    /// hand over), `stride` bytes per row (at least `width * 4`; padding is dropped). Alpha is
+    /// taken as opaque when `opaque` (BGRX formats leave it undefined).
+    pub fn from_bgra(
+        width: u32,
+        height: u32,
+        bgra: &[u8],
+        stride: usize,
+        opaque: bool,
+        pts: Micros,
+    ) -> Option<Frame> {
+        let row = width as usize * 4;
+        if stride < row || bgra.len() < stride * (height as usize).saturating_sub(1) + row {
+            return None;
+        }
+        let mut rgba = Vec::with_capacity(row * height as usize);
+        for y in 0..height as usize {
+            for p in bgra[y * stride..y * stride + row].as_chunks::<4>().0 {
+                rgba.extend_from_slice(&[p[2], p[1], p[0], if opaque { 255 } else { p[3] }]);
+            }
+        }
+        Some(Frame::new(width, height, rgba, pts))
+    }
+
     /// The same picture as BGRA (what Media Foundation and Direct3D want).
     pub fn to_bgra(&self) -> Vec<u8> {
         let mut v = self.rgba.clone();

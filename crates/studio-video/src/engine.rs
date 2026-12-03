@@ -98,6 +98,12 @@ impl Engine {
         handle
     }
 
+    /// How long since a pushed source last got a picture (`None` if it never has, or `id` is not
+    /// a push source).
+    pub fn push_age_us(&self, id: &str, now: Micros) -> Option<Micros> {
+        self.pushers.get(id)?.age_us(now)
+    }
+
     /// Give a pushed source its newest picture. False when `id` is not a push source.
     pub fn set_source_frame(&mut self, id: &str, f: Frame) -> bool {
         match self.pushers.get(id) {

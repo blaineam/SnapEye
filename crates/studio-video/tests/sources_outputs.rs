@@ -183,3 +183,160 @@ fn a_pushed_source_delivers_the_newest_picture_once_and_feeds_the_engine_and_the
     assert!(iso.len() >= 2, "the ISO got both pictures: {}", iso.len());
     assert_eq!((iso[0].width, iso[0].height), (32, 18));
 }
+
+#[test]
+fn a_phone_pushing_at_30fps_is_shown_goes_stale_and_can_be_removed_mid_run() {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::Arc;
+    use studio_core::edit::Origin;
+    use studio_core::project::Project;
+    use studio_core::scene::{Layer, Scene, Source, SourceKind};
+    use studio_core::studio::Studio;
+    use studio_core::time::Fps;
+    use studio_video::engine::Engine;
+    use studio_video::program::Program;
+    use studio_video::{gpu_for_tests, Frame};
+
+    let Some(gpu) = gpu_for_tests() else { return };
+    let mut p = Project::new("t");
+    p.canvas.width = 64;
+    p.canvas.height = 36;
+    p.fps = Fps::F25;
+    p.sources.push(Source {
+        id: "host".into(),
+        name: "host".into(),
+        kind: SourceKind::Camera {
+            device: "host".into(),
+        },
+    });
+    p.scenes.push(Scene {
+        id: "main".into(),
+        name: "main".into(),
+        layers: vec![Layer::full("host")],
+    });
+    let mut eng = Engine::new(Studio::new(p), Program::new(gpu, 64, 36));
+    eng.add_source(
+        "host",
+        Box::new(studio_video::sources::ColorSource::new(
+            64,
+            36,
+            [0, 255, 0, 255],
+        )),
+    );
+    eng.studio.switch(0, "main", None, Origin::Manual).unwrap();
+
+    // A phone joins while the show runs: its source, a scene over it, and a handle for pictures.
+    let scene = eng
+        .studio
+        .add_source_scene(
+            Source {
+                id: "phone".into(),
+                name: "Phone".into(),
+                kind: SourceKind::Camera {
+                    device: "phone".into(),
+                },
+            },
+            "Phone",
+        )
+        .unwrap();
+    let handle = eng.add_push_source("phone", "Phone");
+    eng.studio.switch(0, &scene, None, Origin::Manual).unwrap();
+
+    // 30 fps from another thread: red, then (after the flip) blue at a different size.
+    let flip = Arc::new(AtomicBool::new(false));
+    let stop = Arc::new(AtomicBool::new(false));
+    let sent = Arc::new(AtomicU64::new(0));
+    let (f2, s2, n2, h2) = (flip.clone(), stop.clone(), sent.clone(), handle.clone());
+    let start = std::time::Instant::now();
+    let pusher = std::thread::spawn(move || {
+        while !s2.load(Ordering::SeqCst) {
+            let now = start.elapsed().as_micros() as u64;
+            let f = if f2.load(Ordering::SeqCst) {
+                Frame::solid(48, 27, [0, 0, 255, 255], now)
+            } else {
+                Frame::solid(32, 18, [255, 0, 0, 255], now)
+            };
+            h2.set_frame(f);
+            n2.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(33));
+        }
+    });
+    let show = |eng: &mut Engine| {
+        let now = start.elapsed().as_micros() as u64;
+        let f = eng.tick(now).unwrap().live;
+        (now, f.pixel(32, 18))
+    };
+    let mut red = false;
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let (_, px) = show(&mut eng);
+        red |= px[0] > 240 && px[2] < 15;
+    }
+    assert!(red, "the phone's red picture reached the program");
+    flip.store(true, Ordering::SeqCst);
+    let mut blue = false;
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let (_, px) = show(&mut eng);
+        blue |= px[2] > 240 && px[0] < 15;
+    }
+    assert!(
+        blue,
+        "and its new, differently sized picture after the change"
+    );
+    assert!(
+        sent.load(Ordering::SeqCst) >= 30,
+        "about 30 pictures a second were sent"
+    );
+
+    // The phone stops: the age grows and the program keeps its last picture.
+    stop.store(true, Ordering::SeqCst);
+    pusher.join().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let now = start.elapsed().as_micros() as u64;
+    let age = eng.push_age_us("phone", now).expect("it has sent");
+    assert!(age >= 100_000, "stale for {age} µs");
+    let (_, held) = show(&mut eng);
+    assert!(held[2] > 240, "the last picture stays up");
+    assert_eq!(eng.push_age_us("host", now), None, "not a push source");
+
+    // Leave the phone's scene, then remove the phone mid-run: the show carries on.
+    eng.studio
+        .switch(
+            now,
+            "main",
+            Some(studio_core::transition::Transition::Cut),
+            Origin::Manual,
+        )
+        .unwrap();
+    let _ = show(&mut eng);
+    eng.studio.remove_source("phone").unwrap();
+    eng.remove_source("phone");
+    assert!(!eng.set_source_frame("phone", Frame::solid(2, 2, [0; 4], now)));
+    let (_, after) = show(&mut eng);
+    assert!(after[1] > 240, "the host's own picture is on: {after:?}");
+}
+
+#[test]
+fn bgra_buffers_with_row_padding_become_pictures() {
+    use studio_video::Frame;
+    // 2x2, rows padded to 12 bytes; BGRX with junk in the fourth byte.
+    let buf = [
+        10, 20, 30, 7, 40, 50, 60, 7, 0, 0, 0, 0, //
+        70, 80, 90, 7, 100, 110, 120, 7, 0, 0, 0, 0,
+    ];
+    let f = Frame::from_bgra(2, 2, &buf, 12, true, 5).unwrap();
+    assert_eq!(f.pixel(0, 0), [30, 20, 10, 255]);
+    assert_eq!(f.pixel(1, 1), [120, 110, 100, 255]);
+    assert_eq!(f.pts, 5);
+    let a = Frame::from_bgra(2, 2, &buf, 12, false, 0).unwrap();
+    assert_eq!(a.pixel(0, 0)[3], 7);
+    assert!(
+        Frame::from_bgra(2, 2, &buf[..10], 12, true, 0).is_none(),
+        "too short"
+    );
+    assert!(
+        Frame::from_bgra(2, 2, &buf, 4, true, 0).is_none(),
+        "stride under a row"
+    );
+}
