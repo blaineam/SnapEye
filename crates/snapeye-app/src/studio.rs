@@ -773,6 +773,14 @@ fn start() -> Running {
         Grammar::default(),
         DIRECTOR_DELAY_US,
     );
+    let mut pilot = pilot;
+    // Auto layout: the rules are set once; the tick thread reports what is playing and who is live.
+    pilot.set_layout_rules(Some(studio_auto::LayoutRules::default()));
+    let feeds: Vec<String> = sources
+        .iter()
+        .filter(|s| s.id.starts_with("cam"))
+        .map(|s| s.id.clone())
+        .collect();
     let (video, bare, adapter) =
         match Gpu::new(Prefer::Fastest).or_else(|_| Gpu::new(Prefer::Software)) {
             Ok(gpu) => {
@@ -847,6 +855,8 @@ fn start() -> Running {
         .name("studio-tick".into())
         .spawn(move || {
             let mut next = Instant::now();
+            let mut applied: std::collections::HashMap<String, studio_color::Grade> =
+                std::collections::HashMap::new();
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
                 if let Ok(mut g) = rig.lock() {
@@ -860,6 +870,12 @@ fn start() -> Running {
                         crate::app::log_line(&format!("studio tick: {e}"));
                     }
                     g.captions.now = now;
+                    g.pilot.set_layout_inputs(studio_auto::LayoutInputs {
+                        content_playing: false,
+                        content: None,
+                        feeds: feeds.clone(),
+                        speaking: std::collections::BTreeSet::new(),
+                    });
                     let (pilot, studio) = g.parts();
                     let _ = pilot.tick(studio, now);
                 }
@@ -880,8 +896,50 @@ fn start() -> Running {
                         })
                         .collect();
                 }
+                // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled
+                // when a scene goes to the program.
+                let (mut thumbs, mut on_air, mut changes) = (vec![], vec![], vec![]);
+                if let Ok(mut g) = rig.lock() {
+                    if let Some(v) = &mut g.video {
+                        thumbs = v.source_thumbs(160, 90);
+                        on_air = v.on_air_sources(now);
+                    }
+                    changes = g.parts().1.take_scene_changes();
+                }
+                let mut ids: Vec<String> = vec![];
                 if let Ok(mut c) = cameras_tick.lock() {
+                    for t in thumbs {
+                        c.set_on_air(&t.id, on_air.contains(&t.id));
+                        ids.push(t.id.clone());
+                        c.feed(
+                            &t.id,
+                            studio_camera::surface::Thumb {
+                                width: t.width,
+                                height: t.height,
+                                rgba: t.rgba,
+                            },
+                        );
+                    }
                     c.poll(now);
+                    for ch in changes
+                        .iter()
+                        .filter(|x| x.target == studio_core::SceneTarget::Program)
+                    {
+                        let _ = c.recall_scene(&ch.scene);
+                    }
+                    let next: Vec<(String, studio_color::Grade)> =
+                        ids.iter().map(|id| (id.clone(), c.grade(id))).collect();
+                    drop(c);
+                    if let Ok(mut g) = rig.lock() {
+                        if let Some(v) = &mut g.video {
+                            for (id, grade) in next {
+                                if applied.get(&id) != Some(&grade) {
+                                    v.set_source_grade(&id, Some(grade.clone()));
+                                    applied.insert(id, grade);
+                                }
+                            }
+                        }
+                    }
                 }
                 if let Ok(mut g) = rig.lock() {
                     // The director looks ahead by the program delay: levels are stamped live.
