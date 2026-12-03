@@ -124,11 +124,14 @@ jobs:
           $core = $v -replace '-.*$', ''
           & $makeappx.FullName bundle /d bundle-in /p "store/SnapEye-$v-windows.msixbundle" /bv "$core.0" /o
           if ($LASTEXITCODE -ne 0) { throw 'makeappx bundle failed' }
-      - name: Install Inno Setup (pinned version)
+      - name: Inno Setup (the runner image has it; install a pinned version if it ever does not)
         shell: pwsh
         run: |
-          choco install innosetup --version=6.4.3 -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'could not install Inno Setup' }
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --version=6.4.3 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'could not install Inno Setup' }
+          } else { Write-Host "using the installed $($iscc.FullName)" }
       - name: Build the single-file installer
         shell: pwsh
         run: ./scripts/package-windows-installer.ps1 -OutDir out

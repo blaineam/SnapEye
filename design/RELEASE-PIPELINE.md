@@ -124,8 +124,8 @@ is off until the repository variable `SNAPEYE_RELEASE_AUTOTAG` is `true`.** The 
 3. **build and sign**, in parallel, each a reusable workflow you can also run alone from the Actions tab:
    - Windows (`build-windows.yml`): x64 and ARM64 builds; programs signed with Authenticode when the PFX secrets
      exist; portable zips; the unsigned MSIX bundle (Store only, never attached); the single-file per-user
-     installer `SnapEye-Setup-X.Y.Z.exe`, which is **Inno Setup 6** (installed by pinned `choco install innosetup
-     --version=6.4.3`) used as a carrier only: it unpacks the right-architecture program to a temp folder and runs
+     installer `SnapEye-Setup-X.Y.Z.exe`, which is **Inno Setup 6** (the hosted Windows image already has 6.7.1; a pinned `choco install
+     innosetup --version=6.4.3` is the fallback) used as a carrier only: it unpacks the right-architecture program to a temp folder and runs
      the app's own `SnapEye.exe --install` (`--install --quiet` for `/VERYSILENT`), so install logic stays in
      `install.rs` and Settings > Apps uninstalls through the app. Why Inno: free, permissive licence, standard,
      silent switches, and no custom launcher code to maintain. `scripts/ci/windows-installer-smoke.ps1` installs it
