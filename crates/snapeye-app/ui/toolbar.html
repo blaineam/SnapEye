@@ -8,6 +8,7 @@
     border: 1px solid var(--line); box-shadow: var(--shadow); display: none; }
   #panel.open { display: block; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; }
+  .row[hidden] { display: none; }
   .row + .row { border-top: 1px solid var(--line); }
   #bar { width: 100%; max-width: 640px; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 20px;
     background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -30,6 +31,11 @@
     <div class="row"><span>System sound</span><label class="switch"><input type="checkbox" data-opt="system_audio"><i></i></label></div>
     <div class="row"><span>Webcam overlay</span><label class="switch"><input type="checkbox" data-opt="webcam"><i></i></label></div>
     <div class="row"><span>Show pointer</span><label class="switch"><input type="checkbox" data-opt="show_cursor"><i></i></label></div>
+    <div class="row" id="vrrow" hidden><span id="vrname">VR headset</span><span>
+      <button class="tool x" data-act="vr_shot_left" title="Capture what the left eye sees">Left shot</button>
+      <button class="tool x" data-act="vr_shot_right" title="Capture what the right eye sees">Right shot</button>
+      <button class="tool x" data-act="vr_record_left" title="Record what the left eye sees">Left rec</button>
+      <button class="tool x" data-act="vr_record_right" title="Record what the right eye sees">Right rec</button></span></div>
   </div>
   <div id="bar" role="toolbar" aria-label="SnapEye">
     <button class="tool" data-act="screen" title="Capture the whole screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Screen</button>
@@ -61,7 +67,12 @@
   }));
   document.querySelectorAll("input[data-opt]").forEach((i) => i.addEventListener("change", () => invoke("set_option", { key: i.dataset.opt, value: i.checked })));
   (async () => {
-    const { settings: s } = await invoke("get_state");
+    const { settings: s, vr } = await invoke("get_state");
+    // Only while SteamVR is running with a headset.
+    if (vr && vr.ready) {
+      document.getElementById("vrrow").hidden = false;
+      document.getElementById("vrname").textContent = vr.headset || "VR headset";
+    }
     mark(document.querySelector('[data-opt="destination"]'), s.destination === "clipboard" ? "clipboard" : "desktop");
     mark(document.querySelector('[data-opt="delay"]'), s.capture_delay_seconds);
     document.querySelector('[data-opt="microphone"]').checked = s.video.audio.microphone;

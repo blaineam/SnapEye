@@ -10,6 +10,7 @@ use snapeye_core::{
     hotkey::Hotkey,
     recording::{RecordOptions, Recording},
     settings::{Destination, ImageFormat, Settings},
+    vr::{Eye, VrStatus},
     CaptureTarget, Frame, PickMode, Picked,
 };
 use snapeye_output::Delivered;
@@ -31,6 +32,8 @@ use tauri::{
 const TOOLBAR_W: f64 = 680.0;
 const TOOLBAR_H: f64 = 84.0;
 const TOOLBAR_H_OPEN: f64 = 372.0;
+/// Extra height of the options panel when it shows the VR row.
+const TOOLBAR_VR_ROW: f64 = 46.0;
 
 struct Active {
     rec: Box<dyn Recording>,
@@ -87,6 +90,8 @@ pub struct AppState {
     hotkey_gen: AtomicU64,
     busy: AtomicBool,
     record_item: Mutex<Option<MenuItem<Wry>>>,
+    /// The headset's name while SteamVR is running and can be captured; `None` otherwise.
+    vr_ready: Mutex<Option<String>>,
     /// The phone remote while it is switched on, and why it could not start if it could not.
     remote: Mutex<Option<snapeye_remote::Remote>>,
     remote_error: Mutex<Option<String>>,
@@ -190,6 +195,7 @@ pub fn run() {
             hotkey_gen: AtomicU64::new(1),
             busy: AtomicBool::new(false),
             record_item: Mutex::new(None),
+            vr_ready: Mutex::new(None),
             remote: Mutex::new(None),
             remote_error: Mutex::new(None),
         })
@@ -220,6 +226,7 @@ pub fn run() {
             build_tray(app.handle())?;
             log_line("setup: tray built");
             start_hotkeys(app.handle().clone());
+            watch_vr(app.handle().clone());
             apply_remote(app.handle());
             let opened = crate::edit::handle_args(app.handle(), &args);
             if show_settings && !opened {
@@ -243,25 +250,83 @@ pub fn run() {
 
 // ---------------------------------------------------------------- tray
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+/// The tray menu. The VR entries are only in it while SteamVR is running (`vr` is the headset's name).
+fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
-    let record = item("record", "Start recording")?;
-    let menu = Menu::with_items(
-        app,
-        &[
-            &item("screen", "Capture screen")?,
-            &item("area", "Capture area")?,
-            &item("window", "Capture window")?,
-            &record,
-            &item("toolbar", "Show toolbar")?,
-            &item("markup", "Mark up last screenshot")?,
-            &item("trim", "Trim last recording")?,
-            &PredefinedMenuItem::separator(app)?,
-            &item("settings", "Settings...")?,
-            &item("quit", "Quit SnapEye")?,
-        ],
+    let record = item(
+        "record",
+        if state(app).recording.lock().unwrap().is_some() {
+            "Stop recording"
+        } else {
+            "Start recording"
+        },
     )?;
+    let mut entries: Vec<Box<dyn tauri::menu::IsMenuItem<Wry>>> = vec![
+        Box::new(item("screen", "Capture screen")?),
+        Box::new(item("area", "Capture area")?),
+        Box::new(item("window", "Capture window")?),
+        Box::new(record.clone()),
+    ];
+    if let Some(name) = vr {
+        entries.push(Box::new(PredefinedMenuItem::separator(app)?));
+        entries.push(Box::new(item(
+            "vr_shot_left",
+            &format!("Capture {name}: left eye"),
+        )?));
+        entries.push(Box::new(item(
+            "vr_shot_right",
+            &format!("Capture {name}: right eye"),
+        )?));
+        entries.push(Box::new(item(
+            "vr_record_left",
+            &format!("Record {name}: left eye"),
+        )?));
+        entries.push(Box::new(item(
+            "vr_record_right",
+            &format!("Record {name}: right eye"),
+        )?));
+        entries.push(Box::new(PredefinedMenuItem::separator(app)?));
+    }
+    entries.push(Box::new(item("toolbar", "Show toolbar")?));
+    entries.push(Box::new(item("markup", "Mark up last screenshot")?));
+    entries.push(Box::new(item("trim", "Trim last recording")?));
+    entries.push(Box::new(PredefinedMenuItem::separator(app)?));
+    entries.push(Box::new(item("settings", "Settings...")?));
+    entries.push(Box::new(item("quit", "Quit SnapEye")?));
+    let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = entries.iter().map(|b| b.as_ref()).collect();
+    let menu = Menu::with_items(app, &refs)?;
     *state(app).record_item.lock().unwrap() = Some(record);
+    Ok(menu)
+}
+
+/// Look for SteamVR every few seconds and add or remove the VR entries as it starts and stops.
+fn watch_vr(app: AppHandle) {
+    if !snapeye_platform::default_backend().capabilities().vr {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut shown: Option<String> = None;
+        loop {
+            let now = match snapeye_platform::default_backend().vr_status() {
+                VrStatus::Ready { headset } => Some(headset),
+                VrStatus::Unavailable(_) => None,
+            };
+            *state(&app).vr_ready.lock().unwrap() = now.clone();
+            if now != shown {
+                shown = now;
+                if let (Some(tray), Ok(menu)) =
+                    (app.tray_by_id("main"), tray_menu(&app, shown.as_deref()))
+                {
+                    let _ = tray.set_menu(Some(menu));
+                }
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    });
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app, None)?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("SnapEye")
         .menu(&menu)
@@ -302,6 +367,17 @@ fn handle_action(app: &AppHandle, name: &str) {
             let app = app.clone();
             std::thread::spawn(move || toggle_record(&app));
         }
+        "vr_shot_left" => spawn_capture(app, Kind::Vr(Eye::Left)),
+        "vr_shot_right" => spawn_capture(app, Kind::Vr(Eye::Right)),
+        "vr_record_left" | "vr_record_right" => {
+            let eye = if name == "vr_record_left" {
+                Eye::Left
+            } else {
+                Eye::Right
+            };
+            let app = app.clone();
+            std::thread::spawn(move || toggle_record_target(&app, CaptureTarget::VrEye { eye }));
+        }
         "toolbar" => open_toolbar(app),
         "markup" => crate::edit::open_markup_last(app),
         "trim" => crate::edit::open_trim_last(app),
@@ -322,6 +398,8 @@ enum Kind {
     Screen,
     Area,
     Window,
+    /// One eye of a SteamVR headset.
+    Vr(Eye),
 }
 
 fn spawn_capture(app: &AppHandle, kind: Kind) {
@@ -357,6 +435,10 @@ fn spawn_capture(app: &AppHandle, kind: Kind) {
 fn capture(kind: Kind) -> Result<Option<Frame>, String> {
     let mut backend = snapeye_platform::default_backend();
     match kind {
+        Kind::Vr(eye) => backend
+            .capture_still(&CaptureTarget::VrEye { eye })
+            .map(Some)
+            .map_err(|e| e.to_string()),
         Kind::Screen => backend
             .capture_still(&CaptureTarget::Screen { monitor: None })
             .map(Some)
@@ -495,6 +577,10 @@ fn record_options(settings: &Settings, with_webcam: bool, path: &Path) -> Record
 }
 
 fn toggle_record(app: &AppHandle) {
+    toggle_record_target(app, CaptureTarget::Screen { monitor: None });
+}
+
+fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
     if state(app).recording.lock().unwrap().is_some() {
         finish_recording(app);
         return;
@@ -507,7 +593,6 @@ fn toggle_record(app: &AppHandle) {
         Err(e) => return toast(app, error_toast("Couldn't start recording", e.to_string())),
     };
     let mut backend = snapeye_platform::default_backend();
-    let target = CaptureTarget::Screen { monitor: None };
     let started =
         match backend.start_recording(&target, &path, &record_options(&settings, true, &path)) {
             Ok(r) => Ok(r),
@@ -752,6 +837,7 @@ fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::V
         "settings": settings,
         "version": env!("CARGO_PKG_VERSION"),
         "recording": state.recording.lock().unwrap().is_some(),
+        "vr": { "ready": state.vr_ready.lock().unwrap().is_some(), "headset": state.vr_ready.lock().unwrap().clone() },
         "login": install::login_start_enabled(),
         "installed": std::env::current_exe().map(|p| p.starts_with(install::install_dir())).unwrap_or(false),
         "dataDir": snapeye_output::settings_path().ok().and_then(|p| p.parent().map(|d| d.display().to_string())),
@@ -816,7 +902,16 @@ fn toolbar_resize(app: AppHandle, open: bool) {
         return;
     };
     let (ax, ay, aw, ah) = primary_area(&app);
-    let h = if open { TOOLBAR_H_OPEN } else { TOOLBAR_H };
+    let vr_row = if state(&app).vr_ready.lock().unwrap().is_some() {
+        TOOLBAR_VR_ROW
+    } else {
+        0.0
+    };
+    let h = if open {
+        TOOLBAR_H_OPEN + vr_row
+    } else {
+        TOOLBAR_H
+    };
     let _ = w.set_size(tauri::LogicalSize::new(TOOLBAR_W, h));
     let _ = w.set_position(tauri::LogicalPosition::new(
         ax + (aw - TOOLBAR_W) / 2.0,
