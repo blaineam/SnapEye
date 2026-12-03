@@ -4140,6 +4140,7 @@ dependencies = [
  "serde_json",
  "snapeye-remote",
  "studio-audio",
+ "studio-captions",
  "studio-core",
  "thiserror 2.0.21",
  "windows 0.101.0",

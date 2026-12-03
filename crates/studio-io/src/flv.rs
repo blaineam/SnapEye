@@ -103,3 +103,21 @@ pub fn summarize(data: &[u8]) -> Option<FlvSummary> {
     }
     Some(s)
 }
+
+/// The access units (AVCC data after the 5-byte tag header) of the video frames in an FLV file, in order.
+pub fn video_payloads(data: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = vec![];
+    let mut pos = 13;
+    while pos + 11 <= data.len() {
+        let kind = data[pos];
+        let len = u32::from_be_bytes([0, data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
+        let Some(body) = data.get(pos + 11..pos + 11 + len) else {
+            break;
+        };
+        if kind == 9 && body.len() > 5 && body[1] == 1 {
+            out.push(body[5..].to_vec());
+        }
+        pos += 11 + len + 4;
+    }
+    out
+}

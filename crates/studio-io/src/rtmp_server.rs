@@ -21,6 +21,8 @@ pub struct Session {
     pub metadata: Option<Amf>,
     /// (timestamp ms, keyframe, AVCC payload length)
     pub video: Vec<(u32, bool, usize)>,
+    /// The access units themselves (after the 5-byte video tag header), for tests that read captions.
+    pub video_data: Vec<Vec<u8>>,
     /// (timestamp ms, payload length)
     pub audio: Vec<(u32, usize)>,
     pub ended_cleanly: bool,
@@ -281,6 +283,7 @@ fn serve(
                 } else {
                     me.video
                         .push((m.timestamp, kind >> 4 == 1, m.payload.len() - 5));
+                    me.video_data.push(m.payload[5..].to_vec());
                 }
             }
             MSG_AUDIO if m.payload.len() > 2 => {

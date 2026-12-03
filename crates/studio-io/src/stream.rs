@@ -110,7 +110,11 @@ pub struct StreamStatus {
     pub bytes_sent: u64,
 }
 
+/// Caption encoder shared between the thread that feeds the streamer and its network thread.
+pub type SharedCaptions = Arc<crate::caption::CaptionFeed>;
+
 pub struct Streamer {
+    captions: Option<SharedCaptions>,
     tx: Option<SyncSender<Packet>>,
     recorder: Box<dyn Recorder>,
     status: Arc<Mutex<StreamStatus>>,
@@ -121,12 +125,28 @@ pub struct Streamer {
 impl Streamer {
     /// `queue` bounds how many packets may wait for the network (a second or two of video).
     pub fn start(
-        mut connector: Box<dyn Connect>,
+        connector: Box<dyn Connect>,
         info: StreamInfo,
         backoff: Backoff,
         recorder: Box<dyn Recorder>,
         queue: usize,
     ) -> Self {
+        Self::start_with_captions(connector, info, backoff, recorder, queue, None)
+    }
+
+    /// As [`Self::start`], also embedding closed captions (CEA-608 in SEI) in every video frame
+    /// from `captions`. They are added before the backup is written, so the backup carries them
+    /// too. After a reconnect, the first keyframe is followed by a full re-send of the caption
+    /// that should be on screen, so a viewer who joined mid-outage sees the right text.
+    pub fn start_with_captions(
+        mut connector: Box<dyn Connect>,
+        info: StreamInfo,
+        backoff: Backoff,
+        recorder: Box<dyn Recorder>,
+        queue: usize,
+        captions: Option<SharedCaptions>,
+    ) -> Self {
+        let worker_captions = captions.clone();
         let status = Arc::new(Mutex::new(StreamStatus {
             state: StreamState::Connecting,
             connections: 0,
@@ -143,6 +163,7 @@ impl Streamer {
             let mut vconf: Option<Packet> = None;
             let mut aconf: Option<Packet> = None;
             let mut need_key = true;
+            let mut resync_pending = false;
             let mut attempt: u32 = 0;
             let mut next_try = Instant::now();
             let set = |f: &dyn Fn(&mut StreamStatus)| f(&mut st.lock().unwrap());
@@ -165,6 +186,7 @@ impl Streamer {
                                 && aconf.as_ref().is_none_or(|p| send(&mut c, p).is_ok());
                             if announced {
                                 let was = attempt > 0;
+                                resync_pending = was;
                                 attempt = 0;
                                 need_key = true;
                                 conn = Some(c);
@@ -229,7 +251,18 @@ impl Streamer {
                         continue;
                     }
                 }
-                if matches!(p, Packet::Video { key: true, .. }) {
+                if let Packet::Video {
+                    key: true, pts_ms, ..
+                } = &p
+                {
+                    if need_key && resync_pending {
+                        if let Some(c) = &worker_captions {
+                            c.stream.lock().unwrap().resync(u64::from(*pts_ms) * 1000);
+                        }
+                    }
+                    if need_key {
+                        resync_pending = false;
+                    }
                     need_key = false;
                 }
                 match send(c, &p) {
@@ -265,6 +298,7 @@ impl Streamer {
             set(&|s| s.state = StreamState::Stopped);
         });
         Self {
+            captions,
             tx: Some(tx),
             recorder,
             status,
@@ -275,7 +309,31 @@ impl Streamer {
 
     /// Feed one packet: backup first, then the stream. Never blocks on the network.
     pub fn push(&mut self, p: Packet) {
-        if let Err(e) = self.recorder.write(&p) {
+        let (p, for_backup) = match (p, &self.captions) {
+            (Packet::Video { pts_ms, key, avcc }, Some(c)) => {
+                let us = u64::from(pts_ms) * 1000;
+                let with = |pair: Option<[u8; 2]>| match pair {
+                    Some(pair) => crate::caption::insert_sei(&avcc, &[pair]),
+                    None => avcc.clone(),
+                };
+                let backup = with(c.backup.lock().unwrap().on_frame(us));
+                let stream = with(c.stream.lock().unwrap().on_frame(us));
+                (
+                    Packet::Video {
+                        pts_ms,
+                        key,
+                        avcc: stream,
+                    },
+                    Some(Packet::Video {
+                        pts_ms,
+                        key,
+                        avcc: backup,
+                    }),
+                )
+            }
+            (p, _) => (p, None),
+        };
+        if let Err(e) = self.recorder.write(for_backup.as_ref().unwrap_or(&p)) {
             self.recorder_error.get_or_insert_with(|| e.to_string());
         }
         if let Some(tx) = &self.tx {

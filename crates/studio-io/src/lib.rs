@@ -6,6 +6,8 @@
 //! - [`rtmp_server`]: a test ingest that records what a publisher sent.
 pub mod amf;
 pub mod avc;
+pub mod caption;
+pub mod caption_post;
 pub mod flv;
 pub mod midi;
 pub mod ndi;

@@ -124,6 +124,11 @@ New crates beside the existing ones, so the capture app and Studio share what th
 - **Streaming out.** RTMP(S) first, then SRT and WHIP. The program is written to a local backup
   first, then streamed; the stream drops frames rather than stalling the show, reconnects with
   backoff, and resumes on a keyframe. Keys are kept in the OS credential store and are redacted from messages.
+- **Captions in the stream.** Embedded CEA-608 (CC1) in H.264 SEI is the documented route
+  (YouTube: "Embedded 608/708", one track, H.264); it is built and tested against our own
+  ingest. YouTube also accepts captions POSTed to a signed ingestion URL, whose layout YouTube
+  gives only to caption vendors; the POST client is built to deliver without loss or repeats but
+  its body format is unverified. Neither has been tried against YouTube.
 - **Phone sources and remote control.** A mailbox on the remote server lets a phone's answer return
   by itself; `POST /api/studio` carries cues, the switcher, faders and standby; MIDI and Stream Deck
   map to the same presses and options. All of them go through one `SurfaceController`.
