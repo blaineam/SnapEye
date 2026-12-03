@@ -428,3 +428,111 @@ fn a_final_caption_replaces_its_provisional_by_id_even_when_the_start_moves() {
         ["hello there", "next"]
     );
 }
+
+mod remap {
+    use studio_video::caption::{remap_cues, CaptionCue};
+
+    fn c(id: u64, s: u64, e: u64, t: &str) -> CaptionCue {
+        CaptionCue {
+            id,
+            start: s,
+            end: e,
+            text: t.into(),
+        }
+    }
+
+    #[test]
+    fn a_cue_across_a_cut_is_trimmed_to_the_kept_part_and_moved() {
+        // Keep 0..10 and 20..30: the second stretch lands at 10..20 in the output.
+        let kept = [(0, 10), (20, 30)];
+        let out = remap_cues(&[c(0, 5, 25, "long")], &kept);
+        assert_eq!(out, [c(0, 5, 10, "long"), c(0, 10, 15, "long")]);
+        // Inside the removed stretch: gone.
+        assert!(remap_cues(&[c(0, 12, 18, "cut")], &kept).is_empty());
+        // After the last kept stretch (a trimmed end): gone or trimmed.
+        assert_eq!(
+            remap_cues(&[c(0, 28, 40, "end")], &kept),
+            [c(0, 18, 20, "end")]
+        );
+        assert!(remap_cues(&[c(0, 35, 40, "late")], &kept).is_empty());
+    }
+
+    #[test]
+    fn a_later_cue_with_the_same_id_replaces_the_earlier_and_overlaps_are_ended() {
+        let out = remap_cues(
+            &[c(7, 0, 4, "hel"), c(7, 0, 5, "hello"), c(0, 3, 9, "next")],
+            &[(0, 100)],
+        );
+        assert_eq!(out, [c(7, 0, 3, "hello"), c(0, 3, 9, "next")]);
+    }
+
+    /// A small deterministic generator, so the property test needs no extra crate.
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self, n: u64) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 33) % n.max(1)
+        }
+    }
+
+    #[test]
+    fn remapping_is_monotone_inside_the_output_without_overlaps_and_keeps_text() {
+        let mut g = Lcg(42);
+        for round in 0..500 {
+            let mut kept = Vec::new();
+            let mut at = g.next(20);
+            for _ in 0..g.next(4) + 1 {
+                let len = g.next(60) + 1;
+                kept.push((at, at + len));
+                at += len + g.next(30);
+            }
+            let cues: Vec<CaptionCue> = (0..g.next(8) + 1)
+                .map(|i| {
+                    let s = g.next(250);
+                    c(
+                        if g.next(3) == 0 { g.next(4) + 1 } else { 0 },
+                        s,
+                        s + g.next(80) + 1,
+                        &format!("t{round}-{i}"),
+                    )
+                })
+                .collect();
+            let total: u64 = kept.iter().map(|(a, b)| b - a).sum();
+            let out = remap_cues(&cues, &kept);
+            for w in out.windows(2) {
+                assert!(w[0].start <= w[1].start, "monotone: {out:?}");
+                assert!(w[0].end <= w[1].start, "no overlap: {out:?}");
+            }
+            for o in &out {
+                assert!(
+                    o.start < o.end && o.end <= total,
+                    "inside 0..{total}: {o:?}"
+                );
+                assert!(
+                    cues.iter().any(|i| i.text == o.text),
+                    "text preserved: {o:?}"
+                );
+                // Its middle maps back into a kept stretch where a cue with that text was up.
+                let mid = (o.start + o.end) / 2;
+                let mut left = mid;
+                let mut src = None;
+                for &(a, b) in &kept {
+                    if left < b - a {
+                        src = Some(a + left);
+                        break;
+                    }
+                    left -= b - a;
+                }
+                let src = src.expect("an output time maps to a source time");
+                assert!(
+                    cues.iter()
+                        .any(|i| i.text == o.text && i.start <= src && src < i.end),
+                    "round {round}: {o:?} at source {src} was not a cue then"
+                );
+            }
+        }
+    }
+}

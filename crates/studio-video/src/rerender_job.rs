@@ -169,6 +169,16 @@ fn run(
     }
     let mut program = Program::new(gpu, manifest.canvas_width, manifest.canvas_height);
     program.set_title_rasterizer(Box::new(HtmlTitleRaster));
+    // The recorded captions, moved onto the edited output's clock (today the edit only trims the
+    // end, so the kept stretch is `0..length`) and burned in again.
+    if let Some(cues) = manifest.read_captions(&req.dir)? {
+        let cues = crate::caption::remap_cues(&cues, &[(0, req.length_us)]);
+        program.set_captions(Some(crate::caption::CaptionLayer {
+            style: Default::default(),
+            cues,
+            shift_us: 0,
+        }));
+    }
     for (id, g) in manifest.read_grades(&req.dir)? {
         program.set_source_grade(&id, Some(&g));
     }

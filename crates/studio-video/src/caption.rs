@@ -236,3 +236,60 @@ impl CaptionLayer {
         })
     }
 }
+
+/// Where each recorded cue lands in an edited output. `kept` are the stretches of the recording
+/// that survive, in order (source times); the output is those stretches laid end to end. A cue
+/// keeps its text: the part inside a kept stretch is moved to output time, the part outside is
+/// dropped (a cue spanning a removed stretch becomes one cue per kept part it touches), and a cue
+/// wholly in a removed stretch disappears. A cue that was replaced by a later one with the same
+/// id is already gone, and overlaps are resolved by ending the earlier cue where the next starts.
+/// The result is sorted, inside `0..total`, and has no overlaps.
+pub fn remap_cues(cues: &[CaptionCue], kept: &[(Micros, Micros)]) -> Vec<CaptionCue> {
+    // Normalise the kept stretches: sorted, merged, no empties.
+    let mut ranges: Vec<(Micros, Micros)> = kept.iter().copied().filter(|(a, b)| a < b).collect();
+    ranges.sort();
+    let mut merged: Vec<(Micros, Micros)> = Vec::new();
+    for (a, b) in ranges {
+        match merged.last_mut() {
+            Some(last) if a <= last.1 => last.1 = last.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
+    // A later cue with the same non-zero id replaces the earlier one.
+    let mut latest: Vec<&CaptionCue> = Vec::new();
+    for c in cues {
+        if c.id != 0 {
+            latest.retain(|x| x.id != c.id);
+        }
+        latest.push(c);
+    }
+    let mut out: Vec<CaptionCue> = Vec::new();
+    for c in latest {
+        let mut offset = 0;
+        for &(a, b) in &merged {
+            let (s, e) = (c.start.max(a), c.end.min(b));
+            if s < e {
+                out.push(CaptionCue {
+                    id: c.id,
+                    start: offset + (s - a),
+                    end: offset + (e - a),
+                    text: c.text.clone(),
+                });
+            }
+            offset += b - a;
+        }
+    }
+    out.sort_by_key(|c| (c.start, c.end));
+    let mut i = 0;
+    while i + 1 < out.len() {
+        if out[i].end > out[i + 1].start {
+            out[i].end = out[i + 1].start;
+        }
+        if out[i].end <= out[i].start {
+            out.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}

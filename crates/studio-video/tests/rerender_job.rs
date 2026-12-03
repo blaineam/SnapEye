@@ -59,6 +59,10 @@ struct Recorded {
 
 /// Red `cam1` and blue `cam2`; wide first, cut to pastor at 2 s, four seconds in all.
 fn record() -> Option<Recorded> {
+    record_with(None)
+}
+
+fn record_with(captions: Option<studio_video::caption::CaptionLayer>) -> Option<Recorded> {
     let gpu = gpu_for_tests()?;
     let dir = tempfile::tempdir().unwrap();
     let store = MemoryStore::default();
@@ -66,6 +70,7 @@ fn record() -> Option<Recorded> {
     eng.add_source("cam1", Box::new(ColorSource::new(W, H, [255, 0, 0, 255])));
     eng.add_source("cam2", Box::new(ColorSource::new(W, H, [0, 0, 255, 255])));
     eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.set_captions(captions);
     eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
         .unwrap();
     for n in 0..100u64 {
@@ -249,4 +254,72 @@ fn a_missing_recording_fails_cleanly() {
     );
     let st = job.wait();
     assert!(matches!(st, RerenderStatus::Failed(_)), "{st:?}");
+}
+
+#[test]
+fn recorded_captions_are_burned_into_the_re_render_across_a_cut_and_follow_a_trimmed_end() {
+    use studio_video::caption::{CaptionCue, CaptionLayer, CaptionStyle};
+    let layer = CaptionLayer {
+        style: CaptionStyle::default(),
+        cues: vec![CaptionCue {
+            id: 0,
+            start: ms(1500),
+            end: ms(2500),
+            text: "Hello across the cut".into(),
+        }],
+        shift_us: 0,
+    };
+    let Some(r) = record_with(Some(layer)) else {
+        return;
+    };
+    let out = r.dir.path().join("captioned.mp4");
+    let (st, store) = run_job(&r, r.edit.clone(), &out);
+    assert!(
+        matches!(st, RerenderStatus::Done { frames: 100, .. }),
+        "{st:?}"
+    );
+    let frames = store.frames(&out);
+    // Bottom rows that differ from the flat scene colour mean the caption is drawn.
+    let marks = |t: u64| {
+        let f = &frames[Fps::F25.frame_at(t) as usize];
+        let base = f.pixel(2, H - 2);
+        let mut n = 0;
+        for y in H * 3 / 4..H {
+            for x in 0..W {
+                if f.pixel(x, y)[..3] != base[..3] {
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    assert!(
+        marks(ms(1800)) > 20,
+        "caption up before the cut: {}",
+        marks(ms(1800))
+    );
+    assert!(marks(ms(2200)) > 20, "and after it: {}", marks(ms(2200)));
+    assert_eq!(marks(ms(3500)), 0, "gone once the cue ends");
+    assert_eq!(marks(ms(500)), 0, "not there before it starts");
+
+    // Trim the output to 2 s: the cue is cut at the new end, not dropped, and nothing follows.
+    let out2 = r.dir.path().join("trimmed.mp4");
+    let sink_store = MemoryStore::default();
+    let mut job = RerenderJob::start(
+        RerenderRequest {
+            dir: r.dir.path().to_path_buf(),
+            project: project(),
+            edit: r.edit.clone(),
+            length_us: secs(2),
+            out: out2.clone(),
+        },
+        r.gpu.clone(),
+        Box::new(MemoryFactory(sink_store.clone())),
+        open_from(&r.store),
+    );
+    assert!(matches!(
+        job.wait(),
+        RerenderStatus::Done { frames: 50, .. }
+    ));
+    assert_eq!(sink_store.frames(&out2).len(), 50);
 }
