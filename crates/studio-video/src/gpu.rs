@@ -56,6 +56,7 @@ impl Gpu {
     }
 
     async fn new_async(prefer: Prefer) -> Result<Arc<Gpu>, GpuError> {
+        let prefer = effective_prefer(prefer);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let mut adapter = None;
         let mut last = String::from("none found");
@@ -126,7 +127,37 @@ pub fn device_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
 
 #[cfg(test)]
 mod tests {
-    use super::device_limits;
+    use super::{device_limits, policy, Prefer};
+
+    #[test]
+    fn the_adapter_policy_prefers_software_on_windows_ci_unless_told_otherwise() {
+        use Prefer::{Fastest, Software};
+        assert_eq!(
+            policy(Fastest, "", false),
+            Fastest,
+            "normal machines keep the fastest adapter"
+        );
+        assert_eq!(
+            policy(Fastest, "", true),
+            Software,
+            "a Windows CI runner uses WARP"
+        );
+        assert_eq!(
+            policy(Fastest, "hardware", true),
+            Fastest,
+            "unless asked for hardware"
+        );
+        assert_eq!(
+            policy(Fastest, "software", false),
+            Software,
+            "or asked for software"
+        );
+        assert_eq!(
+            policy(Software, "hardware", true),
+            Software,
+            "software stays software"
+        );
+    }
 
     #[test]
     fn requested_limits_never_exceed_the_adapters() {
@@ -147,4 +178,65 @@ mod tests {
         // The engine's own needs (a 4K canvas) fit under a simulator-class adapter.
         assert!(device_limits(&sim).max_texture_dimension_2d >= 4096);
     }
+}
+
+/// What to ask for, after the machine's policy. `STUDIO_GPU=software` always asks for the
+/// software adapter and `STUDIO_GPU=hardware` never overrides. Otherwise, on a Windows CI runner
+/// (GitHub sets `CI`), the "fastest" adapter is the software one: hosted runners expose a virtual
+/// display adapter whose Direct3D 12 device creation has crashed the whole process (an access
+/// violation, which cannot be caught), while WARP works. `studio-gpu-smoke` tells which adapters
+/// work on a machine.
+pub fn effective_prefer(prefer: Prefer) -> Prefer {
+    let setting = std::env::var("STUDIO_GPU")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let ci_windows = cfg!(windows) && std::env::var_os("CI").is_some();
+    policy(prefer, &setting, ci_windows)
+}
+
+fn policy(prefer: Prefer, setting: &str, ci_windows: bool) -> Prefer {
+    match (prefer, setting) {
+        (_, "hardware") => prefer,
+        (Prefer::Fastest, "software") => Prefer::Software,
+        (Prefer::Fastest, _) if ci_windows => Prefer::Software,
+        _ => prefer,
+    }
+}
+
+/// Every adapter wgpu can see, without creating a device on any: (index, name, backend, type).
+pub fn list_adapters() -> Vec<(usize, String, String, String)> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::all()))
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let info = a.get_info();
+            (
+                i,
+                info.name,
+                format!("{:?}", info.backend),
+                format!("{:?}", info.device_type),
+            )
+        })
+        .collect()
+}
+
+/// Make a device on the adapter at `index` (as listed by [`list_adapters`]) and run one command
+/// through it. For the smoke test, which runs this in a child process per adapter.
+pub fn try_adapter(index: usize) -> Result<String, String> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapters = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::all()));
+    let a = adapters.get(index).ok_or("no such adapter")?;
+    let (device, queue) = pollster::block_on(a.request_device(&wgpu::DeviceDescriptor {
+        label: Some("studio-gpu-smoke"),
+        required_limits: device_limits(&a.limits()),
+        ..Default::default()
+    }))
+    .map_err(|e| e.to_string())?;
+    let enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    queue.submit(Some(enc.finish()));
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|e| e.to_string())?;
+    Ok(a.get_info().name)
 }

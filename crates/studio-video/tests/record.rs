@@ -628,6 +628,7 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
     // Record: the slow setup (1.5 s per file) happens first, then the origin is taken once.
+    let press = clock(&t0);
     let prepared = eng
         .prepare_recording(
             dir.path(),
@@ -645,9 +646,13 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
     // Audio and pictures share the origin: the first block starts at zero.
     let mut sent = 0u64;
     let mut last_tick = origin;
+    let mut first_tick = None;
+    let mut ticks = 0usize;
     while clock(&t0) - origin < 2_000_000 {
         last_tick = clock(&t0);
         eng.tick(last_tick).unwrap();
+        ticks += 1;
+        first_tick.get_or_insert(last_tick);
         // Audio for the time elapsed so far, in 10 ms blocks.
         while sent * 10_000 + 10_000 <= last_tick - origin {
             audio
@@ -676,34 +681,44 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
         m.length_us,
         end - origin
     );
+    // The setup (1.5 s per file, so well over 1.5 s in all) is not in the recording: the wall
+    // time since the press is the setup plus the length, and the length is only the latter. This
+    // holds however slow the machine is, unlike an absolute bound on seconds or picture counts.
+    let since_press = end - press;
     assert!(
-        (1_900_000..=3_000_000).contains(&m.length_us),
-        "{}",
+        m.length_us + 1_500_000 < since_press,
+        "the length {} still contains the setup (press to end {since_press})",
+        m.length_us
+    );
+    assert!(
+        m.length_us >= 1_900_000,
+        "it ran at least the 2 s asked for: {}",
         m.length_us
     );
     let prog = store.frames(&dir.path().join("program.mp4"));
+    // One picture per tick, plus the closing hold: no back-fill of the setup time.
     assert!(
-        (44..=76).contains(&prog.len()),
-        "about 2 s of pictures at 25 fps: {}",
+        (ticks..=ticks + 2).contains(&prog.len()),
+        "{} pictures for {ticks} ticks",
         prog.len()
     );
-    assert!(
-        prog[0].pts < 45_000,
-        "the first picture is within a frame of the origin: {}",
-        prog[0].pts
+    assert_eq!(
+        prog[0].pts,
+        first_tick.unwrap() - origin,
+        "the first picture is the first tick, not a back-filled start"
     );
     assert!(
-        prog.last().unwrap().pts.abs_diff(last_tick - origin) < 5_000,
-        "the last picture is the last tick, not a back-fill"
+        prog.last().unwrap().pts.abs_diff(last_tick - origin) < 5_000
+            || prog.last().unwrap().pts >= last_tick - origin,
+        "the last picture is the last tick or the hold to the stop"
     );
     let a = store.audio(&dir.path().join("program.mp4")).unwrap();
-    let audio_s = a.samples.len() as f32 / 2.0 / 48_000.0;
+    let audio_s = a.samples.len() as f64 / 2.0 / 48_000.0;
     assert!(
-        (1.8..=3.0).contains(&audio_s),
-        "about 2 s of audio: {audio_s}"
+        (audio_s - m.length_us as f64 / 1e6).abs() < 0.05,
+        "the sound is the recorded length: {audio_s} s against {} us",
+        m.length_us
     );
-    // Start within 40 ms: audio begins at the origin, pictures within one frame of it.
-    assert!(prog[0].pts < 40_000 + 5_000);
 }
 
 #[test]

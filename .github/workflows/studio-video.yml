@@ -48,6 +48,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Which graphics adapters work here, each tried in its own process (information for the log).
+      - run: cargo run --locked -p studio-video --bin studio-gpu-smoke
       # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
       - run: cargo test --locked -p studio-video -- --test-threads=1
 
