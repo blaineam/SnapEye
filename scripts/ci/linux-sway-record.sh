@@ -36,9 +36,17 @@ wlr_bin=$(first_existing /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-deskto
 # Wayland socket yet: hand it ours before anything is activated.
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_SESSION_TYPE HOME XDG_CONFIG_HOME \
   || echo "::warning::dbus-update-activation-environment failed"
-# sway must be serving its output before the wlr backend looks for it.
+# sway must be serving its output before the wlr backend looks for it. Its IPC socket is named
+# after its pid, so find it instead of relying on the variable sway only sets for its own children.
+for _ in $(seq 1 50); do
+  SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock 2> /dev/null | head -n 1 || true)
+  [ -n "$SWAYSOCK" ] && break
+  sleep 0.2
+done
+[ -n "${SWAYSOCK:-}" ] || { echo "sway has no IPC socket"; ls -la "$XDG_RUNTIME_DIR"; cat "$out/sway.log"; exit 1; }
+export SWAYSOCK
 for _ in $(seq 1 25); do swaymsg -t get_outputs 2> /dev/null | grep HEADLESS-1 > /dev/null && break; sleep 0.2; done
-swaymsg -t get_outputs | grep -E "name|current_mode" | head -4 || { cat "$out/sway.log"; exit 1; }
+swaymsg -t get_outputs | grep -E "name|current_mode" | head -n 4 || { cat "$out/sway.log"; exit 1; }
 # The wlr backend runs in the foreground of this script's background, logging to a file; wait until it
 # owns its bus name, and only then start the frontend (which would otherwise activate its own copy).
 "$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
