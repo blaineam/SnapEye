@@ -136,6 +136,10 @@ public final class MP4Reader: @unchecked Sendable {
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
     public let width: Int, height: Int
+    /// A picture found while seeking accurately, handed out by the next `next(into:)` before reading on.
+    private var held: [(pts: Int64, rgba: [UInt8])] = []
+    /// After an accurate seek the reader restarts just past the held pictures; anything at or before this is dropped.
+    private var skipThrough: Int64?
 
     public init(url: URL) throws {
         self.url = url
@@ -160,6 +164,24 @@ public final class MP4Reader: @unchecked Sendable {
 
     /// The next picture into `rgba` (`width * height * 4` bytes). Returns its time, or nil at the end.
     public func next(into rgba: UnsafeMutablePointer<UInt8>) -> Int64? {
+        if !held.isEmpty {
+            let h = held.removeFirst()
+            h.rgba.withUnsafeBufferPointer { rgba.update(from: $0.baseAddress!, count: h.rgba.count) }
+            return h.pts
+        }
+        return readNext(into: rgba)
+    }
+
+    private func readNext(into rgba: UnsafeMutablePointer<UInt8>) -> Int64? {
+        while let t = readOne(into: rgba) {
+            if let skip = skipThrough, t <= skip { continue }
+            skipThrough = nil
+            return t
+        }
+        return nil
+    }
+
+    private func readOne(into rgba: UnsafeMutablePointer<UInt8>) -> Int64? {
         guard let sample = output.copyNextSampleBuffer(), let pb = CMSampleBufferGetImageBuffer(sample) else { return nil }
         CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let src = CVPixelBufferGetBaseAddress(pb)?.assumingMemoryBound(to: UInt8.self) else { return nil }
@@ -175,11 +197,52 @@ public final class MP4Reader: @unchecked Sendable {
 
     /// Continue reading pictures from `micros` into the file: the next `next(into:)` returns the first picture at or
     /// after that time (for a clip that is cued or scrubbed). Seeking to 0 is the same as `rewind()`.
+    /// With `accurate`, the next picture is the one AT OR JUST BEFORE `micros` (decoding from the keyframe before it and
+    /// discarding up to there), the way a clip jumped to a cue point must show; otherwise the first picture at or after.
+    public func seek(toMicros micros: Int64, accurate: Bool) throws {
+        guard accurate, micros > 0 else { try seek(toMicros: micros); return }
+        try seek(toMicros: max(0, micros - 2_000_000))
+        var lastBefore: (Int64, [UInt8])?
+        var firstAfter: (Int64, [UInt8])?
+        var buf = [UInt8](repeating: 0, count: width * height * 4)
+        while let t = buf.withUnsafeMutableBufferPointer({ next(into: $0.baseAddress!) }) {
+            if t <= micros { lastBefore = (t, buf) } else { firstAfter = (t, buf); break }
+        }
+        // Hand out the picture at or before the time, then the one after it, then carry on from there.
+        var queue: [(pts: Int64, rgba: [UInt8])] = []
+        if let l = lastBefore { queue.append(l) }
+        if let f = firstAfter { queue.append(f) }
+        guard let tail = queue.last else { return }
+        try seek(toMicros: tail.pts)
+        skipThrough = tail.pts
+        held = queue
+    }
+
     public func seek(toMicros micros: Int64) throws {
+        held = []
+        skipThrough = nil
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracks(withMediaType: .video).first else { throw MP4Error(message: "There is no video in that file.") }
         reader.cancelReading()
         (reader, output) = try Self.makeReader(asset: asset, track: track, from: max(0, micros))
+    }
+
+    /// The file's facts for a clip: length, the upright picture size `next` delivers, frame rate, sound, rotation.
+    public struct ClipInfo: Equatable, Sendable {
+        public var durationUs: Int64
+        public var width: Int, height: Int
+        public var fpsNum: Int, fpsDen: Int
+        public var hasAudio: Bool
+        public var rotation: Int
+    }
+    public var clipInfo: ClipInfo {
+        let asset = AVURLAsset(url: url)
+        let fps = asset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 30
+        let (num, den): (Int, Int) = fps > 0 ? (Int((fps * 1000).rounded()), 1000) : (30, 1)
+        let t = asset.tracks(withMediaType: .video).first?.preferredTransform ?? .identity
+        let deg = Int((atan2(Double(t.b), Double(t.a)) * 180 / .pi).rounded())
+        return ClipInfo(durationUs: durationMicros, width: width, height: height, fpsNum: num, fpsDen: den,
+                        hasAudio: !asset.tracks(withMediaType: .audio).isEmpty, rotation: ((deg % 360) + 360) % 360)
     }
 
     /// The file's length in microseconds (the longer of its picture and sound tracks).
@@ -188,6 +251,7 @@ public final class MP4Reader: @unchecked Sendable {
     }
 
     public func rewind() throws {
+        held = []; skipThrough = nil
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
         reader.cancelReading()

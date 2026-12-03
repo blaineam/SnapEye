@@ -173,6 +173,40 @@ final class MP4AudioTests: XCTestCase {
         XCTAssertGreaterThan(goertzel(mono, freq: 440, rate: Double(rate)), 20 * goertzel(mono, freq: 1_000, rate: Double(rate)))
     }
 
+    /// Frame-accurate seek for a clip jumped to a cue: the picture AT OR JUST BEFORE the time, then the following ones,
+    /// plus the file's facts. Uses the shared generated clip (red 0 to 1 s, green 1 to 2 s, blue 2 to 3 s, 30 fps).
+    func testAccurateSeekLandsOnThePictureAtOrBeforeAndContinuesInOrder() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4k-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = try TestClip.make(seconds: 3, at: url, fps: 30)
+        let r = try MP4Reader(url: url)
+        let info = r.clipInfo
+        XCTAssertEqual(Double(info.durationUs) / 1e6, 3.0, accuracy: 0.2)
+        XCTAssertEqual(info.width, 320); XCTAssertEqual(info.height, 180)
+        XCTAssertEqual(Double(info.fpsNum) / Double(info.fpsDen), 30, accuracy: 1); XCTAssertTrue(info.hasAudio); XCTAssertEqual(info.rotation, 0)
+        var buf = [UInt8](repeating: 0, count: 320 * 180 * 4)
+        // Just before the green second starts (0.999 s): still the last red picture, then the first green one next.
+        try r.seek(toMicros: 999_000, accurate: true)
+        var t = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertLessThanOrEqual(t, 999_000); XCTAssertGreaterThan(t, 999_000 - 40_000, "the picture just before, one frame at most")
+        XCTAssertGreaterThan(buf[0], 160, "still red")
+        t = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertGreaterThanOrEqual(t, 999_000); XCTAssertGreaterThan(buf[1], 160, "green after")
+        // Mid-clip and at the very start.
+        try r.seek(toMicros: 2_500_000, accurate: true)
+        t = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertEqual(Double(t) / 1e6, 2.5, accuracy: 0.04); XCTAssertGreaterThan(buf[2], 160, "blue")
+        try r.seek(toMicros: 0, accurate: true)
+        t = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+        XCTAssertEqual(t, 0)
+        // Seeking again and again (a cue that jumps) stays correct.
+        for at in [2_900_000, 100_000, 1_500_000] as [Int64] {
+            try r.seek(toMicros: at, accurate: true)
+            let got = try XCTUnwrap(buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) })
+            XCTAssertEqual(Double(got) / 1e6, Double(at) / 1e6, accuracy: 0.04)
+        }
+    }
+
     func testReaderSaysThereIsNoSoundInAVideoOnlyFile() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4v-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }
