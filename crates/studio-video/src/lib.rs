@@ -4,6 +4,7 @@
 //!
 //! Everything that can run without a camera or a window is tested on a software adapter in CI.
 
+pub mod callbacks;
 pub mod caption;
 pub mod capture_source;
 pub mod chroma;
@@ -45,6 +46,11 @@ pub fn default_sinks(hardware: bool) -> Option<Box<dyn record::SinkFactory>> {
     }
     #[cfg(not(windows))]
     {
+        // The host app's own writer (VideoToolbox through Swift on iOS and macOS) comes first.
+        if let Some(cb) = callbacks::sink_callbacks() {
+            let _ = hardware;
+            return Some(Box::new(callbacks::CallbackSinks(cb)));
+        }
         gstmedia::GstSinks::new(hardware).map(|s| Box::new(s) as Box<dyn record::SinkFactory>)
     }
 }
@@ -77,6 +83,11 @@ pub fn open_iso(
     }
     #[cfg(not(windows))]
     {
+        if let Some(cb) = callbacks::reader_callbacks() {
+            let _ = (width, height, fps);
+            return callbacks::CallbackIso::open(cb, path)
+                .map(|r| Box::new(r) as Box<dyn rerender::IsoReader>);
+        }
         gstmedia::GstIso::open(path, width, height, fps)
             .map(|r| Box::new(r) as Box<dyn rerender::IsoReader>)
     }
