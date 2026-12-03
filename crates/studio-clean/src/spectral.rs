@@ -158,6 +158,9 @@ pub struct Spectral {
     /// Hops of the start-up average taken so far (see `track_noise`).
     warm: u32,
     warm_hops: u32,
+    warm_mean: Vec<f32>,
+    warm_min: Vec<f32>,
+    warm_max: Vec<f32>,
     nr_db: f32,
     // room
     hist: Vec<f32>,
@@ -254,6 +257,9 @@ impl Spectral {
             nr_rise: 10f32.powf(5.0 * hop as f32 / rate / 10.0),
             warm: 0,
             warm_hops: (0.3 * rate / hop as f32) as u32,
+            warm_mean: vec![0.0; nb],
+            warm_min: vec![0.0; nb / 32 + 1],
+            warm_max: vec![0.0; nb / 32 + 1],
             nr_db: 0.0,
             hist: vec![0.0; (d + 1) * nb],
             hist_pos: 0,
@@ -480,21 +486,6 @@ impl Spectral {
             }
             return;
         }
-        // Start-up: the minimum follower drops far below the real floor on its first dips and then
-        // needs seconds to climb back, so the first seconds are cleaned too little. Take the
-        // average of the first 300 ms instead and start the follower where it settles (a quarter
-        // of the mean power for noise), so it is at its working point from the first moment.
-        if self.warm < self.warm_hops {
-            self.warm += 1;
-            let w = self.warm as f32;
-            for k in 0..nb {
-                self.noise[k] += (self.psm[k] - self.noise[k]) / w;
-                if self.warm == self.warm_hops {
-                    self.noise[k] *= 0.25;
-                }
-            }
-            return;
-        }
         for k in 0..nb {
             let s = self.psm[k];
             let nz = self.noise[k];
@@ -505,6 +496,39 @@ impl Spectral {
             } else {
                 flush(nz * self.nr_rise)
             };
+        }
+        // Start-up: the follower dives far below the real floor on its first dips and then needs
+        // seconds to climb back, so steady hiss is cleaned too little at first. Over the first
+        // 300 ms also take the mean power, and where a band (about 1.5 kHz wide) held steady
+        // through it (hiss, not speech or music, whose bands rise and fall), start that band at
+        // a quarter of the mean, where the follower settles. Anything that moved keeps the
+        // follower's own (conservative) estimate, so speech at the start is never taken for noise.
+        if self.warm < self.warm_hops {
+            self.warm += 1;
+            let w = self.warm as f32;
+            const G: usize = 32;
+            for k in 0..nb {
+                self.warm_mean[k] += (self.psm[k] - self.warm_mean[k]) / w;
+            }
+            for (g, lo) in (0..nb).step_by(G).enumerate() {
+                let p: f32 = self.psm[lo..(lo + G).min(nb)].iter().sum();
+                if self.warm <= 6 {
+                    // (the smoothed power is still filling up: not a level yet)
+                    self.warm_min[g] = f32::MAX;
+                    self.warm_max[g] = 0.0;
+                } else {
+                    self.warm_min[g] = self.warm_min[g].min(p);
+                    self.warm_max[g] = self.warm_max[g].max(p);
+                }
+            }
+            if self.warm == self.warm_hops {
+                for k in 0..nb {
+                    let g = k / G;
+                    if self.warm_max[g] < 4.0 * self.warm_min[g] {
+                        self.noise[k] = 0.25 * self.warm_mean[k];
+                    }
+                }
+            }
         }
     }
 
