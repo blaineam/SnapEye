@@ -1,0 +1,17 @@
+[package]
+name = "studio-captions"
+description = "SnapEye Studio: live captions as pure logic (recognitions to timed cues, line breaking and timing rules, WebVTT and SRT, delay to match the program)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
