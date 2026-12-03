@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 27ac23a3964474b08d51ae74ac348124ece219fc7b6eb41b82d8166c1997579b # shrinks to a = Activity { mics: {"m2": [(18000000, Some(19000000))], "m3": [(19000000, Some(20000000))]} }, pace = 0.0, min_s = 2, cool = 0, manual = []

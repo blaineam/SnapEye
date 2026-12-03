@@ -1,0 +1,496 @@
+//! The studio with its automatic parts attached: microphone levels feed voice-activity detectors,
+//! which feed the director; spoken phrases feed the standby state machine. It is still driven
+//! through the same state/press [`Surface`] as the plain studio, with a few more controls.
+//!
+//! Timing: microphone levels are stamped with the *live* clock, which runs `delay_us` ahead of the
+//! program (the program is deliberately delayed). The director reads the live record at program
+//! time, so it sees `delay_us` of the future; `delay_us` must be at least the director's block.
+
+use std::collections::BTreeMap;
+
+use serde_json::{json, Value};
+use studio_core::edit::Origin;
+use studio_core::scene::Id;
+use studio_core::studio::{Studio, StudioError};
+use studio_core::time::Micros;
+use studio_core::ui::{Control, OptionView, PressError, StateView, Surface};
+
+use crate::activity::Activity;
+use crate::director::{Director, DirectorConfig};
+use crate::keyword::{Grammar, Hypothesis, VoiceAction};
+use crate::vad::{Vad, VadConfig};
+use crate::voice::{Effect, Phase, VoiceControl};
+
+pub struct AutoStudio {
+    studio: Studio,
+    director: Director,
+    activity: Activity,
+    vads: BTreeMap<Id, Vad>,
+    vad_cfg: VadConfig,
+    voice: VoiceControl,
+    auto: bool,
+    delay_us: Micros,
+    note: String,
+}
+
+impl AutoStudio {
+    pub fn new(
+        studio: Studio,
+        director: DirectorConfig,
+        grammar: Grammar,
+        delay_us: Micros,
+    ) -> Self {
+        AutoStudio {
+            studio,
+            director: Director::new(director),
+            activity: Activity::new(),
+            vads: BTreeMap::new(),
+            vad_cfg: VadConfig::default(),
+            voice: VoiceControl::new(grammar),
+            auto: false,
+            delay_us,
+            note: String::new(),
+        }
+    }
+
+    pub fn studio(&self) -> &Studio {
+        &self.studio
+    }
+    pub fn studio_mut(&mut self) -> &mut Studio {
+        &mut self.studio
+    }
+    pub fn director(&self) -> &Director {
+        &self.director
+    }
+    pub fn voice(&self) -> &VoiceControl {
+        &self.voice
+    }
+    pub fn auto(&self) -> bool {
+        self.auto
+    }
+    pub fn set_auto(&mut self, on: bool) {
+        self.auto = on;
+    }
+
+    /// Things that will not work as configured.
+    pub fn warnings(&self) -> Vec<String> {
+        let mut w = self.director.config().problems();
+        if self.delay_us < self.director.config().block_us {
+            w.push("the program delay is shorter than the director's look-ahead".into());
+        }
+        w.extend(self.voice.grammar().problems());
+        w
+    }
+
+    /// A microphone level in dBFS at live time `live_now`.
+    pub fn mic_level(&mut self, live_now: Micros, mic: &str, level_db: f32) {
+        let vad = self
+            .vads
+            .entry(mic.into())
+            .or_insert_with(|| Vad::new(self.vad_cfg));
+        if let Some(c) = vad.update(live_now, level_db) {
+            self.activity.set(mic, c.speaking, c.at);
+        }
+    }
+
+    /// Text from the speech recogniser.
+    pub fn hear(&mut self, now: Micros, h: &Hypothesis) {
+        let e = self.voice.hear(now, h);
+        self.apply(now, e);
+    }
+
+    fn apply(&mut self, now: Micros, effects: Vec<Effect>) {
+        for e in effects {
+            match e {
+                Effect::Confirm { action, .. } => {
+                    self.note = match action {
+                        VoiceAction::Standby => "Going to standby (press Cancel to stop it)".into(),
+                        _ => "Resuming (press Cancel to stop it)".into(),
+                    }
+                }
+                Effect::Cancelled => self.note = "Cancelled".into(),
+                Effect::Execute(VoiceAction::Standby) => {
+                    self.note.clear();
+                    if let Err(err) = self.studio.standby(now, Origin::Voice) {
+                        self.note = err.to_string();
+                        self.voice.set_phase(Phase::Live);
+                    }
+                }
+                Effect::Execute(VoiceAction::Resume) => {
+                    self.note.clear();
+                    match self.studio.resume(now, Origin::Voice) {
+                        Ok(()) => {
+                            if let Some(p) = self.studio.program().cloned() {
+                                self.director.sync(now, &p);
+                            }
+                        }
+                        Err(err) => {
+                            self.note = err.to_string();
+                            self.voice.set_phase(Phase::Standby);
+                        }
+                    }
+                }
+                Effect::Execute(_) => {}
+            }
+        }
+    }
+
+    /// Advance the program clock: timers, spoken commands that came due, and the director.
+    pub fn tick(&mut self, now: Micros) -> Result<(), StudioError> {
+        self.studio.tick(now)?;
+        let e = self.voice.tick(now);
+        self.apply(now, e);
+        // Anything that put a scene on air other than the director is the operator's will.
+        let program = self.studio.program().cloned();
+        if let Some(p) = &program {
+            if self.director.current() != Some(p) {
+                if self.studio.on_standby() || self.director.current().is_none() {
+                    self.director.sync(now, p);
+                } else {
+                    self.director.manual(now, p);
+                }
+            }
+        }
+        if self.auto && !self.studio.on_standby() {
+            let look = self
+                .activity
+                .lookahead(now, self.director.config().block_us);
+            if let Some(cut) = self.director.tick(now, &look) {
+                self.studio.switch(now, &cut.to, None, Origin::Auto)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Surface for AutoStudio {
+    fn state(&self) -> StateView {
+        let mut s = self.studio.state();
+        s.controls
+            .push(Control::new("auto", "Auto-director").active(self.auto));
+        s.controls.push(
+            Control::new("auto_resume", "Resume auto")
+                .disabled(!self.auto || self.studio.program().is_none()),
+        );
+        s.controls
+            .push(Control::new("voice_cancel", "Cancel").disabled(self.voice.pending().is_none()));
+        s.options.push(OptionView::range(
+            "pace",
+            "Pace (calm to lively)",
+            (self.director.config().pace * 100.0) as f64,
+            0.0,
+            100.0,
+        ));
+        if !self.note.is_empty() {
+            s.status = self.note.clone();
+        }
+        if let Some(p) = s.preview.as_mut().and_then(Value::as_object_mut) {
+            p.insert(
+                "auto".into(),
+                json!({"on": self.auto, "current": self.director.current()}),
+            );
+            p.insert("voice".into(), json!({"standby": self.voice.phase() == Phase::Standby, "pending": self.voice.pending().is_some()}));
+        }
+        s
+    }
+
+    fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        match id {
+            "auto" => {
+                self.auto = !self.auto;
+                Ok(())
+            }
+            "auto_resume" => {
+                self.director.resume();
+                Ok(())
+            }
+            "voice_cancel" => {
+                let e = self.voice.cancel();
+                self.apply(now, e);
+                Ok(())
+            }
+            _ => {
+                self.note.clear();
+                let before = self.studio.program().cloned();
+                let standby_before = self.studio.on_standby();
+                self.studio.press(now, id, arg)?;
+                if self.studio.on_standby() != standby_before {
+                    self.voice.set_phase(if self.studio.on_standby() {
+                        Phase::Standby
+                    } else {
+                        Phase::Live
+                    });
+                }
+                let after = self.studio.program().cloned();
+                if after != before {
+                    if let Some(p) = after {
+                        if self.studio.on_standby() || standby_before {
+                            self.director.sync(now, &p);
+                        } else {
+                            self.director.manual(now, &p);
+                        }
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        if id == "pace" {
+            let v = value
+                .as_f64()
+                .filter(|v| (0.0..=100.0).contains(v))
+                .ok_or_else(|| PressError::Refused("pace is 0 to 100".into()))?;
+            self.director.set_pace(v as f32 / 100.0);
+            return Ok(());
+        }
+        self.studio.set_option(now, id, value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::director::Camera;
+    use serde_json::json;
+    use studio_core::project::Project;
+    use studio_core::scene::{Layer, Scene, Source, SourceKind};
+    use studio_core::time::secs;
+    use studio_core::ui::dispatch;
+
+    fn rig() -> AutoStudio {
+        let mut p = Project::new("Rig");
+        for (id, scene) in [
+            ("c1", "cam1"),
+            ("c2", "cam2"),
+            ("cw", "wide"),
+            ("cs", "standby"),
+        ] {
+            p.sources.push(Source {
+                id: id.into(),
+                name: id.into(),
+                kind: SourceKind::Camera { device: id.into() },
+            });
+            p.scenes.push(Scene {
+                id: scene.into(),
+                name: scene.into(),
+                layers: vec![Layer::full(id)],
+            });
+        }
+        let cams = vec![
+            Camera {
+                scene: "cam1".into(),
+                mic: "m1".into(),
+            },
+            Camera {
+                scene: "cam2".into(),
+                mic: "m2".into(),
+            },
+        ];
+        AutoStudio::new(
+            Studio::new(p),
+            DirectorConfig::new(cams, "wide"),
+            Grammar::default(),
+            secs(8),
+        )
+    }
+
+    /// Speech at a mic for [from, to) seconds, fed at 100 ms steps on the live clock.
+    fn speak(a: &mut AutoStudio, mic: &str, from: u64, to: u64) {
+        let mut ms = from * 1000;
+        while ms < to * 1000 {
+            a.mic_level(ms * 1000, mic, -20.0);
+            ms += 100;
+        }
+        // trailing silence so the detector closes the stretch
+        for k in 0..12 {
+            a.mic_level((to * 1000 + k * 100) * 1000, mic, -80.0);
+        }
+    }
+
+    fn run_to(a: &mut AutoStudio, from: u64, to: u64) {
+        for ms in (from * 10..=to * 10).map(|x| x * 100) {
+            a.tick(ms * 1000).unwrap();
+        }
+    }
+
+    #[test]
+    fn warnings_cover_delay_and_config() {
+        assert!(rig().warnings().is_empty());
+        let mut a = rig();
+        a.delay_us = secs(1);
+        assert_eq!(a.warnings().len(), 1);
+    }
+
+    #[test]
+    fn the_director_cuts_the_studio_and_the_edit_list_records_who_decided() {
+        let mut a = rig();
+        a.press(0, "record", None).unwrap();
+        a.set_auto(true);
+        speak(&mut a, "m1", 0, 30);
+        run_to(&mut a, 0, 20);
+        assert_eq!(a.studio().program().map(String::as_str), Some("cam1"));
+        let l = a.studio().edit_list().unwrap();
+        assert!(
+            l.events
+                .iter()
+                .any(|e| e.scene == "cam1" && e.origin == Origin::Auto),
+            "{:?}",
+            l.events
+        );
+        assert_eq!(
+            l.events[0].scene, "wide",
+            "the director opens on the wide shot"
+        );
+    }
+
+    #[test]
+    fn a_manual_press_holds_the_director_off() {
+        let mut a = rig();
+        a.set_auto(true);
+        speak(&mut a, "m1", 0, 60);
+        run_to(&mut a, 0, 10);
+        assert_eq!(a.studio().program().map(String::as_str), Some("cam1"));
+        a.press(secs(10), "preview:cam2", None).unwrap();
+        a.press(secs(10), "take", None).unwrap();
+        run_to(&mut a, 10, 20);
+        assert_eq!(
+            a.studio().program().map(String::as_str),
+            Some("cam2"),
+            "held for the override time"
+        );
+        a.press(secs(20), "auto_resume", None).unwrap();
+        run_to(&mut a, 20, 40);
+        assert_eq!(a.studio().program().map(String::as_str), Some("cam1"));
+    }
+
+    #[test]
+    fn spoken_standby_goes_through_the_cancel_window_and_back() {
+        let mut a = rig();
+        a.set_auto(true);
+        a.studio_mut()
+            .switch(0, "cam1", None, Origin::Manual)
+            .unwrap();
+        let h = |t: &str, at| Hypothesis {
+            text: t.into(),
+            confidence: 0.9,
+            at,
+        };
+        a.hear(secs(10), &h("studio cut the feed", secs(10)));
+        assert!(a.state().status.contains("Cancel"));
+        a.tick(secs(11)).unwrap();
+        assert_eq!(
+            a.studio().program().map(String::as_str),
+            Some("cam1"),
+            "still waiting"
+        );
+        a.tick(secs(13)).unwrap();
+        assert!(a.studio().on_standby());
+        assert_eq!(a.studio().program().map(String::as_str), Some("standby"));
+        speak(&mut a, "m2", 14, 40);
+        run_to(&mut a, 14, 30);
+        assert_eq!(
+            a.studio().program().map(String::as_str),
+            Some("standby"),
+            "no auto cuts on standby"
+        );
+        a.hear(secs(30), &h("studio we're back", secs(30)));
+        a.tick(secs(33)).unwrap();
+        assert_eq!(a.studio().program().map(String::as_str), Some("cam1"));
+        assert!(!a.studio().on_standby());
+    }
+
+    #[test]
+    fn cancelling_by_button_stops_the_standby() {
+        let mut a = rig();
+        a.studio_mut()
+            .switch(0, "cam1", None, Origin::Manual)
+            .unwrap();
+        a.hear(
+            0,
+            &Hypothesis {
+                text: "studio cut the feed".into(),
+                confidence: 0.9,
+                at: 0,
+            },
+        );
+        assert!(
+            !a.state()
+                .controls
+                .iter()
+                .find(|c| c.id == "voice_cancel")
+                .unwrap()
+                .disabled
+        );
+        a.press(secs(1), "voice_cancel", None).unwrap();
+        a.tick(secs(10)).unwrap();
+        assert!(!a.studio().on_standby());
+    }
+
+    #[test]
+    fn standby_without_a_standby_scene_says_so_and_stays_live() {
+        let a = rig();
+        // rebuild without a standby scene
+        let mut p = a.studio().project().clone();
+        p.scenes.retain(|s| s.id != "standby");
+        let mut b = AutoStudio::new(
+            Studio::new(p),
+            a.director.config().clone(),
+            Grammar::default(),
+            secs(8),
+        );
+        b.studio_mut()
+            .switch(0, "cam1", None, Origin::Manual)
+            .unwrap();
+        b.hear(
+            0,
+            &Hypothesis {
+                text: "studio cut the feed".into(),
+                confidence: 0.9,
+                at: 0,
+            },
+        );
+        b.tick(secs(5)).unwrap();
+        assert!(!b.studio().on_standby());
+        assert!(b.state().status.contains("standby"));
+        assert_eq!(b.voice().phase(), Phase::Live);
+    }
+
+    #[test]
+    fn extra_controls_and_the_pace_option_over_the_wire() {
+        let mut a = rig();
+        let r = dispatch(&mut a, 0, &json!({"op": "press", "id": "auto"}));
+        assert_eq!(r["state"]["preview"]["auto"]["on"], true);
+        assert!(r["state"]["controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == "voice_cancel"));
+        assert_eq!(
+            dispatch(
+                &mut a,
+                0,
+                &json!({"op": "set_option", "id": "pace", "value": 80})
+            )["ok"],
+            true
+        );
+        assert_eq!(a.director().config().pace, 0.8);
+        assert_eq!(
+            dispatch(
+                &mut a,
+                0,
+                &json!({"op": "set_option", "id": "pace", "value": 800})
+            )["ok"],
+            false
+        );
+        assert_eq!(
+            dispatch(
+                &mut a,
+                0,
+                &json!({"op": "set_option", "id": "transition", "value": "cut"})
+            )["ok"],
+            true
+        );
+    }
+}
