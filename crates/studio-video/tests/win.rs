@@ -16,7 +16,7 @@ use studio_video::outputs::OutputSurface;
 use studio_video::program::Program;
 use studio_video::record::{SinkFactory, EDIT_LIST_NAME};
 use studio_video::rerender::{self, IsoReader};
-use studio_video::sources::{CameraProvider, ShowClock, TestPattern};
+use studio_video::sources::{CameraProvider, ShowClock, TestPattern, VideoSource};
 use studio_video::win::{Mp4Iso, Mp4Sinks, WinCameras, WinOutput};
 use studio_video::{gpu_for_tests, Frame};
 
@@ -205,4 +205,26 @@ fn an_output_window_shows_the_pictures_it_is_given() {
         out.present(&TestPattern::new(64, 36, Fps::F25).frame_number(n));
     }
     assert_eq!(out.presented(), 5);
+}
+
+#[test]
+fn the_screen_is_a_source_through_the_windows_capture_backend() {
+    use snapeye_core::CaptureTarget;
+    use studio_video::capture_source::CaptureSource;
+    let mut s = CaptureSource::new(
+        snapeye_platform::default_backend(),
+        CaptureTarget::Screen { monitor: Some(0) },
+        Fps::F30,
+        "Screen 1",
+    );
+    let f = s
+        .poll(0)
+        .unwrap_or_else(|| panic!("no screen picture: {:?}", s.last_error));
+    assert!(
+        f.width >= 640 && f.height >= 480,
+        "{}x{}",
+        f.width,
+        f.height
+    );
+    assert!(f.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
 }
