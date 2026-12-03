@@ -23,6 +23,7 @@ const H: u32 = 180;
 
 fn cue(s: u64, e: u64, t: &str) -> CaptionCue {
     CaptionCue {
+        id: 0,
         start: s,
         end: e,
         text: t.into(),
@@ -46,6 +47,10 @@ fn text_wraps_to_the_width_and_keeps_the_newest_lines() {
     assert_eq!(wrap("a b c d e f", 3, 2), ["c d", "e f"]);
     assert_eq!(wrap("abcdefghij", 4, 5), ["abcd", "efgh", "ij"]);
     assert!(wrap("   ", 10, 2).is_empty());
+    assert_eq!(
+        wrap("first line\nsecond line", 40, 2),
+        ["first line", "second line"]
+    );
 }
 
 #[test]
@@ -404,4 +409,22 @@ fn readers_frame(store: &MemoryStore, dir: &std::path::Path, m: &Manifest, t: u6
     MemoryIso::new(store.frames(&dir.join(&s.file)))
         .frame_at(t)
         .unwrap()
+}
+
+#[test]
+fn a_final_caption_replaces_its_provisional_by_id_even_when_the_start_moves() {
+    let mut l = layer(vec![]);
+    let mut prov = cue(secs(1), secs(2), "he");
+    prov.id = 7;
+    l.push(prov);
+    let mut fin = cue(ms(1040), secs(3), "hello there");
+    fin.id = 7;
+    l.push(fin);
+    let mut next = cue(secs(3), secs(4), "next");
+    next.id = 8;
+    l.push(next);
+    assert_eq!(
+        l.cues.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+        ["hello there", "next"]
+    );
 }

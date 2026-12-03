@@ -15,6 +15,10 @@ use crate::titleraster::blit_text;
 /// One caption: shown from `start` until `end` (show-clock microseconds, undelayed).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptionCue {
+    /// Replacement key: a cue with the same non-zero `id` replaces the earlier one (a provisional
+    /// caption becoming final). Zero means no id; then the start is the key.
+    #[serde(default)]
+    pub id: u64,
     pub start: Micros,
     pub end: Micros,
     pub text: String,
@@ -79,6 +83,18 @@ pub struct CaptionLayer {
 pub fn wrap(text: &str, max_chars: usize, max_lines: usize) -> Vec<String> {
     let max_chars = max_chars.max(1);
     let mut lines: Vec<String> = Vec::new();
+    // An explicit line break in the cue always starts a new line.
+    for para in text.split('\n') {
+        wrap_para(para, max_chars, &mut lines);
+    }
+    let keep = max_lines.max(1);
+    if lines.len() > keep {
+        lines.drain(..lines.len() - keep);
+    }
+    lines
+}
+
+fn wrap_para(text: &str, max_chars: usize, lines: &mut Vec<String>) {
     let mut cur = String::new();
     for word in text.split_whitespace() {
         let mut word = word.to_string();
@@ -102,11 +118,6 @@ pub fn wrap(text: &str, max_chars: usize, max_lines: usize) -> Vec<String> {
     if !cur.is_empty() {
         lines.push(cur);
     }
-    let keep = max_lines.max(1);
-    if lines.len() > keep {
-        lines.drain(..lines.len() - keep);
-    }
-    lines
 }
 
 impl CaptionLayer {
@@ -120,13 +131,18 @@ impl CaptionLayer {
 
     /// Add a cue. A cue with the same start replaces the earlier one (a growing hypothesis).
     pub fn push(&mut self, cue: CaptionCue) {
-        match self.cues.iter_mut().find(|c| c.start == cue.start) {
-            Some(c) => *c = cue,
-            None => {
-                self.cues.push(cue);
-                self.cues.sort_by_key(|c| c.start);
+        let same = |c: &CaptionCue| {
+            if cue.id != 0 {
+                c.id == cue.id
+            } else {
+                c.id == 0 && c.start == cue.start
             }
+        };
+        match self.cues.iter_mut().find(|c| same(c)) {
+            Some(c) => *c = cue,
+            None => self.cues.push(cue),
         }
+        self.cues.sort_by_key(|c| c.start);
     }
 
     /// The same cues on a recording's clock (zero at `start`), for a re-render.
@@ -139,6 +155,7 @@ impl CaptionLayer {
                 .iter()
                 .filter(|c| c.end > start)
                 .map(|c| CaptionCue {
+                    id: c.id,
                     start: c.start.saturating_sub(start),
                     end: c.end - start,
                     text: c.text.clone(),
