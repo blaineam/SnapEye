@@ -1,0 +1,64 @@
+import XCTest
+
+final class SnapEyeUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST"]
+        app.launch()
+    }
+
+    /// A real code made by the browser client (shared fixture with the web and Android tests).
+    func offerCode() throws -> String {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let data = try Data(contentsOf: url.appendingPathComponent("web-tests/fixtures/codes.json"))
+        let json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        return ((json["cases"] as! [[String: Any]]).first { ($0["name"] as! String) == "js-offer-compressed" }!["code"]) as! String
+    }
+
+    func testCameraAnswersAnOfferLink() throws {
+        let field = app.textFields["camera-input"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("https://blaineam.github.io/SnapEye/app/camera/#o=" + (try offerCode()))
+        app.buttons["start-camera"].tap()
+        XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["copy-code"].exists)
+        app.buttons["stop-camera"].tap()
+        XCTAssertTrue(app.textFields["camera-input"].waitForExistence(timeout: 5))
+    }
+
+    func testCameraRejectsGarbage() {
+        let field = app.textFields["camera-input"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("hello")
+        app.buttons["start-camera"].tap()
+        XCTAssertTrue(app.staticTexts["camera-error"].waitForExistence(timeout: 5))
+    }
+
+    func testRemotePairsShowsButtonsAndPresses() {
+        app.tabBars.buttons["Remote"].firstMatch.tap()
+        let field = app.textFields["remote-link"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("http://192.168.1.5:7878/?t=uitest")
+        app.buttons["pair"].tap()
+        XCTAssertTrue(app.staticTexts["remote-title"].waitForExistence(timeout: 5))
+        let record = app.buttons["btn-record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["btn-shot"].exists)
+        record.tap()
+        let live = NSPredicate(format: "label CONTAINS[c] 'recording'")
+        XCTAssertTrue(app.staticTexts.matching(live).firstMatch.waitForExistence(timeout: 6))
+        app.buttons["unpair"].tap()
+        XCTAssertTrue(app.textFields["remote-link"].waitForExistence(timeout: 5))
+    }
+
+    func testCaptureScreenHasRecordAndScreenshot() {
+        app.tabBars.buttons["Capture"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["screenshot"].exists)
+    }
+}

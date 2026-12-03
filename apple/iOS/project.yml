@@ -1,0 +1,106 @@
+name: SnapEye
+options:
+  bundleIdPrefix: com.blainemiller
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  minimumXcodeGenVersion: "2.38.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  SnapEyeKit:
+    path: ../SnapEyeKit
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    exactVersion: 158.0.0
+
+targets:
+  SnapEye:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: SnapEye
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [audio]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "SnapEye uses the camera to send your phone's picture to your computer, to scan pairing codes, and to show your face over a screen recording. Nothing is uploaded."
+        NSMicrophoneUsageDescription: "SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded."
+        NSPhotoLibraryAddUsageDescription: "SnapEye saves your screenshots and screen recordings to Photos."
+        NSLocalNetworkUsageDescription: "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and to press the remote's buttons."
+        NSBonjourServices: []
+    entitlements:
+      path: Resources/SnapEye.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.blainemiller.snapeye]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: SnapEyeKit
+      - package: WebRTC
+      - target: SnapEyeBroadcast
+        embed: true
+    scheme:
+      testTargets: [SnapEyeUITests]
+
+  SnapEyeBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Resources/Broadcast-Info.plist
+      properties:
+        CFBundleDisplayName: SnapEye Broadcast
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements:
+      path: Resources/SnapEyeBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.blainemiller.snapeye]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye.broadcast
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: SnapEyeKit
+
+  SnapEyeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: SnapEye
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye.uitests
+        TEST_TARGET_NAME: SnapEye

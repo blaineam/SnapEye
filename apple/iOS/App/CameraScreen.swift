@@ -1,0 +1,141 @@
+import SwiftUI
+import WebRTC
+import SnapEyeKit
+
+struct RTCPreview: UIViewRepresentable {
+    let link: WebRTCCameraLink
+    func makeUIView(context: Context) -> RTCMTLVideoView {
+        let v = RTCMTLVideoView()
+        v.videoContentMode = .scaleAspectFill
+        link.attachPreview(v)
+        return v
+    }
+    func updateUIView(_ v: RTCMTLVideoView, context: Context) {}
+}
+
+struct CameraScreen: View {
+    @EnvironmentObject var env: AppEnvironment
+    @State private var session: CameraSession?
+    @State private var link: CameraLink?
+    @State private var input = ""
+    @State private var scanning = false
+    @State private var dim = false
+    @State private var copied = false
+
+    var body: some View {
+        Screen("Phone camera") {
+            if let session { SessionView(session: session, link: link, dim: $dim, copied: $copied, stop: stop) }
+            else { startCard }
+        }
+        .overlay { if dim { dimOverlay } }
+        .sheet(isPresented: $scanning) { ScanSheet(title: "Scan SnapEye's code") { begin($0) } }
+        .onChange(of: dim) { _, on in setBrightness(on) }
+    }
+
+    var startCard: some View {
+        SECard {
+            Label("Use this phone as a camera", systemImage: "iphone.rear.camera").font(.headline)
+            Text("On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. Everything stays between your phone and your computer.")
+                .font(.subheadline).foregroundStyle(SE.muted)
+            Button { scanning = true } label: { Label("Scan code", systemImage: "qrcode.viewfinder") }
+                .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("scan-camera")
+            TextField("Paste the link or code", text: $input, axis: .vertical)
+                .lineLimit(1...4)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(12).background(SE.surface2, in: RoundedRectangle(cornerRadius: SE.rSm))
+                .accessibilityIdentifier("camera-input")
+            Button("Start camera") { begin(input) }
+                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("start-camera")
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    var dimOverlay: some View {
+        Color.black.ignoresSafeArea()
+            .overlay(Text("Streaming. Tap to wake.").foregroundStyle(.white.opacity(0.4)))
+            .onTapGesture { dim = false }
+            .accessibilityIdentifier("dim-overlay")
+    }
+
+    func begin(_ text: String) {
+        let l = env.makeCameraLink()
+        let s = CameraSession(link: l)
+        link = l; session = s
+        Task { await s.start(offerInput: text) }
+    }
+    func stop() { session?.stop(); session = nil; link = nil; dim = false; input = "" }
+}
+
+private struct SessionView: View {
+    @ObservedObject var session: CameraSession
+    let link: CameraLink?
+    @Binding var dim: Bool
+    @Binding var copied: Bool
+    let stop: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack {
+                StatusPill(text: label, tone: session.state == .connected ? .ok : .idle)
+                Spacer()
+            }
+            if let rtc = link as? WebRTCCameraLink {
+                RTCPreview(link: rtc).aspectRatio(3 / 4, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
+            }
+            if let e = session.error {
+                Text(e).foregroundStyle(SE.rec).font(.footnote).accessibilityIdentifier("camera-error")
+            }
+            if let code = session.answerCode { answerCard(code) }
+            SECard {
+                Toggle("Microphone", isOn: $session.microphone).onChange(of: session.microphone) { _, v in link?.setMicrophone(enabled: v) }
+                Button { Task { await link?.switchCamera() } } label: { Label("Flip camera", systemImage: "camera.rotate") }
+                    .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("flip")
+                Button { dim = true } label: { Label("Dim screen while streaming", systemImage: "moon") }
+                    .buttonStyle(SESecondaryButtonStyle())
+            }
+            Button("Stop", role: .destructive, action: stop).accessibilityIdentifier("stop-camera")
+        }
+    }
+
+    var label: String {
+        switch session.state {
+        case .idle: return "Ready"
+        case .connecting: return session.answerCode == nil ? "Starting…" : "Waiting for the computer"
+        case .connected: return "Streaming"
+        case .reconnecting: return "Reconnecting…"
+        case .failed: return "Connection lost"
+        }
+    }
+
+    func answerCard(_ code: String) -> some View {
+        SECard {
+            Label("Send this code back to your computer", systemImage: "arrow.turn.down.right").font(.headline)
+            Text("In SnapEye, paste it into the answer box, or let the computer scan this QR code.")
+                .font(.subheadline).foregroundStyle(SE.muted)
+            if let qr = QRImage.make(code) {
+                Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
+                    .padding(10).background(.white, in: RoundedRectangle(cornerRadius: SE.rSm))
+                    .frame(maxWidth: .infinity)
+            }
+            Text(code).font(.caption.monospaced()).lineLimit(3).foregroundStyle(SE.muted)
+                .accessibilityIdentifier("answer-code")
+            HStack {
+                Button { UIPasteboard.general.string = code; copied = true } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("copy-code")
+                ShareLink(item: code) { Label("Share", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(SESecondaryButtonStyle())
+            }
+        }
+    }
+}
+
+private var savedBrightness: CGFloat?
+@MainActor private func setBrightness(_ dim: Bool) {
+    let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
+    guard let screen else { return }
+    if dim { savedBrightness = screen.brightness; screen.brightness = 0.01 }
+    else if let b = savedBrightness { screen.brightness = b; savedBrightness = nil }
+}

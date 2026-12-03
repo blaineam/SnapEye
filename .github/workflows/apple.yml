@@ -47,3 +47,43 @@ jobs:
         env:
           SNAPEYE_SWIFT_CODES: ${{ runner.temp }}/swift-codes.json
         run: node --test web-tests/golden.test.mjs
+
+  ios:
+    name: iOS app (${{ matrix.device }})
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['devices']
+          want=os.environ['DEVICE']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
+          print(c[-1]['udid'])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
+      - name: Build the app and the broadcast extension, run the UI tests on the simulator
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodebuild test -project SnapEye.xcodeproj -scheme SnapEye \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
+            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all
