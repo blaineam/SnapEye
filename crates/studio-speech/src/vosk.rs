@@ -144,12 +144,41 @@ pub struct VoskRecogniser {
 
 unsafe impl Send for VoskRecogniser {}
 
+/// Words that sound close to what people say in commands. A grammar of only the real phrases
+/// forces a near miss ("cut the seed") onto the nearest real phrase with full confidence; with
+/// look-alike phrases in the grammar the near miss wins as itself and is then rejected.
+const DECOY_WORDS: &[&str] = &[
+    "seed", "speed", "feet", "fee", "stand", "stood", "stop", "cat", "cake", "bat", "buy", "bye",
+    "back up", "stand up",
+];
+
+fn with_decoys(phrases: &[String]) -> Vec<String> {
+    let mut out = phrases.to_vec();
+    for p in phrases {
+        if p.starts_with('[') {
+            continue;
+        }
+        let words: Vec<&str> = p.split(' ').collect();
+        for j in 1..words.len() {
+            for d in DECOY_WORDS {
+                let mut w = words.clone();
+                w[j] = d;
+                let v = w.join(" ");
+                if !out.contains(&v) {
+                    out.push(v);
+                }
+            }
+        }
+    }
+    out
+}
+
 impl VoskRecogniser {
     pub fn new(model: Arc<Model>, sample_rate: u32, phrases: &[String]) -> Result<Self, VoskError> {
         let mut r = VoskRecogniser {
             model,
             rate: sample_rate,
-            phrases: phrases.to_vec(),
+            phrases: with_decoys(phrases),
             rec: std::ptr::null_mut(),
         };
         r.rebuild()?;

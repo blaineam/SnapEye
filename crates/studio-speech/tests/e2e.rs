@@ -146,6 +146,7 @@ fn a_whole_service_goes_to_standby_and_back_on_the_right_words_only() {
     let (mut effects, mut at) = (vec![], 0u64);
     for c in stream.chunks(CHUNK) {
         for h in rec.accept(at, c, 16_000) {
+            eprintln!("service: heard {h:?}");
             effects.extend(vc.hear(at, &h));
         }
         at += c.len() as u64 * 1_000_000 / 16_000;
