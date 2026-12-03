@@ -163,7 +163,7 @@ jobs:
   arch:
     name: Arch (PKGBUILD)
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container: archlinux@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7
     steps:
       - run: pacman -Syu --noconfirm base-devel git rust webkit2gtk-4.1 gtk3 libayatana-appindicator xdg-utils openssl xorg-server-xvfb dbus xorg-xauth file
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

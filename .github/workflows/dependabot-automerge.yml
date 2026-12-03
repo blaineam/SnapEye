@@ -19,12 +19,7 @@ on:
     types: [opened, synchronize, reopened]
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write   # start the AFTER_MERGE workflows
-  issues: write    # report a default branch that fails after a merge
-  checks: read
-  statuses: read
+  contents: read
 
 concurrency:
   group: dependabot-automerge-${{ github.event.pull_request.number }}
@@ -37,6 +32,13 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 320
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write   # start the AFTER_MERGE workflows
+      issues: write    # report a default branch that fails after a merge
+      checks: read
+      statuses: read
     steps:
       - name: Read what Dependabot is updating
         id: meta
