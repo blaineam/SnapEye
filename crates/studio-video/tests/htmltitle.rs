@@ -877,3 +877,193 @@ fn keyframes_animate_opacity_position_colour_and_transform_with_easing() {
     let xe = render(&eased, W, H, Some(500_000)).unwrap().rect.x * W as f32;
     assert!(xe < 45.0, "ease-in starts slowly: {xe}");
 }
+
+// ---- more picture and font formats ----
+
+fn solid_rgba(w: u32, h: u32, left: [u8; 4], right: [u8; 4]) -> image::RgbaImage {
+    image::RgbaImage::from_fn(w, h, |x, _| {
+        image::Rgba(if x < w / 2 { left } else { right })
+    })
+}
+
+fn data_url(mime: &str, bytes: &[u8]) -> String {
+    format!("data:{mime};base64,{}", b64(bytes))
+}
+
+fn assert_halves(t: &studio_video::titleraster::RenderedTitle, what: &str) {
+    let (l, r) = (
+        t.frame.pixel(4, t.frame.height / 2),
+        t.frame.pixel(t.frame.width - 5, t.frame.height / 2),
+    );
+    assert!(l[0] > 200 && l[2] < 60, "{what}: left half red: {l:?}");
+    assert!(r[2] > 200 && r[0] < 60, "{what}: right half blue: {r:?}");
+}
+
+#[test]
+fn jpeg_and_webp_pictures_are_drawn() {
+    let img = solid_rgba(64, 32, [255, 0, 0, 255], [0, 0, 255, 255]);
+    let mut jpeg = Vec::new();
+    image::DynamicImage::ImageRgba8(img.clone())
+        .to_rgb8()
+        .write_to(
+            &mut std::io::Cursor::new(&mut jpeg),
+            image::ImageFormat::Jpeg,
+        )
+        .unwrap();
+    let mut webp = Vec::new();
+    img.write_to(
+        &mut std::io::Cursor::new(&mut webp),
+        image::ImageFormat::WebP,
+    )
+    .unwrap();
+    for (mime, bytes, what) in [("image/jpeg", jpeg, "JPEG"), ("image/webp", webp, "WebP")] {
+        let t = render(
+            &format!(
+                r#"<img src="{}" style="width:64px">"#,
+                data_url(mime, &bytes)
+            ),
+            W,
+            H,
+            None,
+        )
+        .unwrap_or_else(|| panic!("{what} drew nothing"));
+        assert_eq!((t.frame.width, t.frame.height), (64, 32), "{what}");
+        assert_halves(&t, what);
+    }
+}
+
+#[test]
+fn an_svg_is_drawn_sharp_at_the_size_it_is_shown_at() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" viewBox="0 0 20 10"><rect width="10" height="10" fill="#ff0000"/><rect x="10" width="10" height="10" fill="#0000ff"/></svg>"##;
+    let url = data_url("image/svg+xml", svg.as_bytes());
+    // At its own size, then enlarged: the edge between the colours stays a clean line.
+    let small = render(&format!(r#"<img src="{url}">"#), W, H, None).unwrap();
+    assert_eq!((small.frame.width, small.frame.height), (20, 10));
+    assert_halves(&small, "SVG at 20x10");
+    let big = render(
+        &format!(r#"<img src="{url}" style="width:400px">"#),
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert_eq!((big.frame.width, big.frame.height), (400, 200));
+    assert_halves(&big, "SVG at 400x200");
+    let (a, b) = (big.frame.pixel(197, 100), big.frame.pixel(203, 100));
+    assert!(
+        a[0] > 240 && b[2] > 240,
+        "a crisp edge, not a smear: {a:?} {b:?}"
+    );
+    // A file works too.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("flag.svg"), svg).unwrap();
+    let opts = RenderOptions {
+        base_dir: Some(dir.path().to_path_buf()),
+    };
+    let f = render_with(
+        r#"<img src="flag.svg" style="width:40px">"#,
+        W,
+        H,
+        None,
+        &opts,
+    )
+    .unwrap();
+    assert_eq!((f.frame.width, f.frame.height), (40, 20));
+    // Something that is not a picture is reported and draws nothing.
+    assert!(render(r#"<img src="data:text/plain;base64,aGVsbG8=">"#, W, H, None).is_none());
+}
+
+/// A WOFF 1.0 file made from a TTF: each table deflated.
+fn make_woff1(ttf: &[u8]) -> Vec<u8> {
+    let n = u16::from_be_bytes([ttf[4], ttf[5]]) as usize;
+    let flavor = &ttf[0..4];
+    let mut tables = Vec::new();
+    for i in 0..n {
+        let e = 12 + i * 16;
+        let tag = &ttf[e..e + 4];
+        let checksum = &ttf[e + 4..e + 8];
+        let off = u32::from_be_bytes(ttf[e + 8..e + 12].try_into().unwrap()) as usize;
+        let len = u32::from_be_bytes(ttf[e + 12..e + 16].try_into().unwrap()) as usize;
+        let raw = &ttf[off..off + len];
+        let comp = miniz_oxide::deflate::compress_to_vec_zlib(raw, 6);
+        let (data, clen) = if comp.len() < raw.len() {
+            (comp.clone(), comp.len())
+        } else {
+            (raw.to_vec(), raw.len())
+        };
+        tables.push((tag.to_vec(), checksum.to_vec(), data, clen, len));
+    }
+    let mut out = Vec::new();
+    out.extend_from_slice(b"wOFF");
+    out.extend_from_slice(flavor);
+    out.extend_from_slice(&[0; 4]); // length, filled below
+    out.extend_from_slice(&(n as u16).to_be_bytes());
+    out.extend_from_slice(&[0; 2]);
+    out.extend_from_slice(&(ttf.len() as u32).to_be_bytes());
+    out.extend_from_slice(&[0; 24]); // version, meta and private blocks: none
+    let mut offset = 44 + n * 20;
+    for (tag, checksum, _, clen, len) in &tables {
+        out.extend_from_slice(tag);
+        out.extend_from_slice(&(offset as u32).to_be_bytes());
+        out.extend_from_slice(&(*clen as u32).to_be_bytes());
+        out.extend_from_slice(&(*len as u32).to_be_bytes());
+        out.extend_from_slice(checksum);
+        offset += clen.div_ceil(4) * 4;
+    }
+    for (_, _, data, _, _) in &tables {
+        out.extend_from_slice(data);
+        out.resize(out.len().div_ceil(4) * 4, 0);
+    }
+    let total = out.len() as u32;
+    out[8..12].copy_from_slice(&total.to_be_bytes());
+    out
+}
+
+#[test]
+fn woff_and_woff2_fonts_draw_like_the_plain_file() {
+    let ttf = bold_font_bytes();
+    let woff = make_woff1(&ttf);
+    let woff2 = ttf2woff2::encode(&ttf, ttf2woff2::BrotliQuality::default()).expect("a WOFF2 file");
+    assert!(
+        woff.len() < ttf.len() && woff2.len() < woff.len(),
+        "{} {} {}",
+        ttf.len(),
+        woff.len(),
+        woff2.len()
+    );
+    let width = |mime: &str, bytes: &[u8]| {
+        let css = format!(
+            "@font-face {{ font-family: F; src: url({}) }}",
+            data_url(mime, bytes)
+        );
+        render(
+            &format!(
+                r#"<style>{css}</style><div style="font-size:40px;font-family:F">Wide Words</div>"#
+            ),
+            W,
+            H,
+            None,
+        )
+        .unwrap()
+        .frame
+        .width
+    };
+    let want = render(r#"<b style="font-size:40px">Wide Words</b>"#, W, H, None)
+        .unwrap()
+        .frame
+        .width;
+    assert_eq!(width("font/ttf", &ttf), want);
+    assert_eq!(width("font/woff", &woff), want, "WOFF");
+    assert_eq!(width("font/woff2", &woff2), want, "WOFF2");
+    // A font file that is not one is the plain font again.
+    let plain = render(
+        r#"<div style="font-size:40px">Wide Words</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap()
+    .frame
+    .width;
+    assert_eq!(width("font/woff", b"wOFF not really"), plain);
+}

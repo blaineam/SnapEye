@@ -831,11 +831,18 @@ impl Ctx {
 
     /// The picture a `src` or `url(...)` names (a PNG as a `data:` URL or a file), loaded once.
     fn image(&self, src: &str) -> Option<std::sync::Arc<Img>> {
-        let key = src.trim().trim_matches(['"', '\'']).to_string();
+        self.image_sized(src, None)
+    }
+
+    /// As [`Ctx::image`]; an SVG is drawn at `size` pixels (other pictures ignore it), so it is
+    /// sharp at the size it is shown.
+    fn image_sized(&self, src: &str, size: Option<(u32, u32)>) -> Option<std::sync::Arc<Img>> {
+        let src = src.trim().trim_matches(['"', '\'']);
+        let key = format!("{src}|{size:?}");
         if let Some(hit) = self.images.borrow().get(&key) {
             return hit.clone();
         }
-        let img = load_image(&key, self.base.as_deref()).map(std::sync::Arc::new);
+        let img = load_image(src, self.base.as_deref(), size).map(std::sync::Arc::new);
         self.images.borrow_mut().insert(key, img.clone());
         img
     }
@@ -873,14 +880,15 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn load_image(src: &str, base: Option<&std::path::Path>) -> Option<Img> {
-    let bytes = if let Some(rest) = src.strip_prefix("data:") {
+/// The bytes a `src`, `url(...)` or font `src` names: a `data:` URL or a file.
+fn source_bytes(src: &str, base: Option<&std::path::Path>) -> Option<Vec<u8>> {
+    if let Some(rest) = src.strip_prefix("data:") {
         let (head, data) = rest.split_once(',')?;
-        if head.contains(";base64") {
+        Some(if head.contains(";base64") {
             base64_decode(data)?
         } else {
             data.as_bytes().to_vec()
-        }
+        })
     } else {
         let p = std::path::Path::new(src);
         let path = if p.is_absolute() {
@@ -888,8 +896,82 @@ fn load_image(src: &str, base: Option<&std::path::Path>) -> Option<Img> {
         } else {
             base?.join(p)
         };
-        std::fs::read(path).ok()?
+        std::fs::read(path).ok()
+    }
+}
+
+/// What a picture file is, from its first bytes.
+#[derive(Debug, PartialEq, Eq)]
+enum Format {
+    Png,
+    Jpeg,
+    Webp,
+    Svg,
+    Unknown,
+}
+
+fn sniff(b: &[u8]) -> Format {
+    if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Format::Png
+    } else if b.starts_with(&[0xFF, 0xD8]) {
+        Format::Jpeg
+    } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
+        Format::Webp
+    } else if String::from_utf8_lossy(&b[..b.len().min(512)]).contains("<svg") {
+        Format::Svg
+    } else {
+        Format::Unknown
+    }
+}
+
+/// A picture, at its own size (an SVG at the size it declares, or `size` when given).
+fn load_image(src: &str, base: Option<&std::path::Path>, size: Option<(u32, u32)>) -> Option<Img> {
+    let bytes = source_bytes(src, base)?;
+    match sniff(&bytes) {
+        Format::Png => decode_png(bytes),
+        Format::Jpeg | Format::Webp => {
+            let img = image::load_from_memory(&bytes).ok()?.to_rgba8();
+            Some(Img {
+                w: img.width(),
+                h: img.height(),
+                rgba: img.into_raw(),
+            })
+        }
+        Format::Svg => rasterize_svg(&bytes, size),
+        Format::Unknown => None,
+    }
+}
+
+/// An SVG drawn at `size` (or the size it declares, at most 4096 on a side).
+fn rasterize_svg(bytes: &[u8], size: Option<(u32, u32)>) -> Option<Img> {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default()).ok()?;
+    let nat = tree.size();
+    let (w, h) = match size {
+        Some((w, h)) => (w.max(1), h.max(1)),
+        None => (nat.width().ceil() as u32, nat.height().ceil() as u32),
     };
+    let (w, h) = (w.clamp(1, 4096), h.clamp(1, 4096));
+    let mut pixmap = tiny_skia::Pixmap::new(w, h)?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(w as f32 / nat.width(), h as f32 / nat.height()),
+        &mut pixmap.as_mut(),
+    );
+    // tiny-skia holds premultiplied alpha.
+    let mut rgba = pixmap.take();
+    for p in rgba.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]);
+        if a > 0 && a < 255 {
+            for c in &mut p[..3] {
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    Some(Img { w, h, rgba })
+}
+
+fn decode_png(bytes: Vec<u8>) -> Option<Img> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = dec.read_info().ok()?;
@@ -918,6 +1000,85 @@ fn load_image(src: &str, base: Option<&std::path::Path>) -> Option<Img> {
         png::ColorType::Indexed => return None,
     }
     Some(Img { w, h, rgba })
+}
+
+/// A WOFF 1.0 font as the plain font file it wraps (each table is stored deflated).
+fn woff1_to_sfnt(b: &[u8]) -> Option<Vec<u8>> {
+    let u32at =
+        |i: usize| -> Option<u32> { Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?)) };
+    let u16at =
+        |i: usize| -> Option<u16> { Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?)) };
+    if b.get(..4)? != b"wOFF" {
+        return None;
+    }
+    let flavor = u32at(4)?;
+    let n = usize::from(u16at(12)?);
+    struct Table {
+        tag: [u8; 4],
+        checksum: u32,
+        data: Vec<u8>,
+    }
+    let mut tables = Vec::with_capacity(n);
+    for i in 0..n {
+        let e = 44 + i * 20;
+        let tag: [u8; 4] = b.get(e..e + 4)?.try_into().ok()?;
+        let (off, comp, orig, checksum) = (
+            u32at(e + 4)? as usize,
+            u32at(e + 8)? as usize,
+            u32at(e + 12)? as usize,
+            u32at(e + 16)?,
+        );
+        let raw = b.get(off..off.checked_add(comp)?)?;
+        let data = if comp < orig {
+            miniz_oxide::inflate::decompress_to_vec_zlib(raw).ok()?
+        } else {
+            raw.to_vec()
+        };
+        if data.len() != orig {
+            return None;
+        }
+        tables.push(Table {
+            tag,
+            checksum,
+            data,
+        });
+    }
+    tables.sort_by_key(|t| t.tag);
+    let mut out = Vec::new();
+    out.extend_from_slice(&flavor.to_be_bytes());
+    out.extend_from_slice(&(n as u16).to_be_bytes());
+    let mut entry_selector = 0u16;
+    while (1usize << (entry_selector + 1)) <= n {
+        entry_selector += 1;
+    }
+    let search_range = (1u16 << entry_selector) * 16;
+    out.extend_from_slice(&search_range.to_be_bytes());
+    out.extend_from_slice(&entry_selector.to_be_bytes());
+    out.extend_from_slice(&((n as u16) * 16 - search_range).to_be_bytes());
+    let mut offset = 12 + n * 16;
+    for t in &tables {
+        out.extend_from_slice(&t.tag);
+        out.extend_from_slice(&t.checksum.to_be_bytes());
+        out.extend_from_slice(&(offset as u32).to_be_bytes());
+        out.extend_from_slice(&(t.data.len() as u32).to_be_bytes());
+        offset += t.data.len().div_ceil(4) * 4;
+    }
+    for t in &tables {
+        out.extend_from_slice(&t.data);
+        out.resize(out.len().div_ceil(4) * 4, 0);
+    }
+    Some(out)
+}
+
+/// The plain font file inside whatever a font `src` holds (TTF, OTF, WOFF or WOFF2).
+fn font_file(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    if bytes.starts_with(b"wOFF") {
+        woff1_to_sfnt(&bytes)
+    } else if bytes.starts_with(b"wOF2") {
+        woff2::decode::convert_woff2_to_ttf(&mut &bytes[..]).ok()
+    } else {
+        Some(bytes)
+    }
 }
 
 /// CSS `ease`, as the control points of a cubic Bézier.
@@ -1810,18 +1971,8 @@ impl FaceGuard {
             let font = {
                 let mut cache = font_cache().lock().expect("font cache");
                 *cache.entry(key).or_insert_with(|| {
-                    let bytes = if let Some(rest) = f.src.strip_prefix("data:") {
-                        rest.split_once(',').and_then(|(_, d)| base64_decode(d))
-                    } else {
-                        let p = std::path::Path::new(&f.src);
-                        let path = if p.is_absolute() {
-                            Some(p.to_path_buf())
-                        } else {
-                            ctx.base.as_ref().map(|b| b.join(p))
-                        };
-                        path.and_then(|p| std::fs::read(p).ok())
-                    };
-                    bytes
+                    source_bytes(&f.src, ctx.base.as_deref())
+                        .and_then(font_file)
                         .and_then(|b| Font::from_bytes(b, FontSettings::default()).ok())
                         .map(|font| &*Box::leak(Box::new(font)))
                 })
@@ -2754,6 +2905,20 @@ impl Layouter<'_> {
             (Some(w), None) => (w, w * nh / nw),
             (None, Some(h)) => (h * nw / nh, h),
             (None, None) => (nw.min(avail.max(1.0)), nh * nw.min(avail.max(1.0)) / nw),
+        };
+        // An SVG is drawn again at the size it is shown at (twice, for a sharp edge).
+        let img = if e.src.contains("svg")
+            || e.src.trim_start().starts_with("data:image/svg")
+            || img.w == 0
+        {
+            self.ctx
+                .image_sized(
+                    &e.src,
+                    Some(((w * 2.0).ceil() as u32, (h * 2.0).ceil() as u32)),
+                )
+                .unwrap_or(img)
+        } else {
+            img
         };
         LBox {
             x,

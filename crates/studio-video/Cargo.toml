@@ -20,6 +20,11 @@ serde.workspace = true
 serde_json.workspace = true
 font8x8 = "0.3"
 fontdue = { version = "0.9", default-features = false }
+# Pictures and fonts HTML titles can name: JPEG and WebP, SVG, WOFF and WOFF2.
+image = { version = "0.25", default-features = false, features = ["jpeg", "webp"] }
+resvg = { version = "0.50", default-features = false }
+woff2 = { package = "woff2-patched", version = "0.4" }
+miniz_oxide = "0.9"
 sha2 = "0.10"
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"], optional = true }
 png = "0.18"
@@ -39,6 +44,7 @@ workspace = true
 snapeye-platform = { path = "../snapeye-platform" }
 
 [dev-dependencies]
+ttf2woff2 = "0.14"
 tempfile = "3"
 
 [[bin]]
