@@ -345,3 +345,69 @@ fn one_file_that_cannot_be_finished_does_not_lose_the_rest() {
     );
     assert!(m.program.is_some(), "and the program file is kept");
 }
+
+/// Like a real encoder: a file is made at one size and refuses pictures of another.
+struct StrictFactory(MemoryFactory);
+struct StrictSink {
+    inner: Box<dyn studio_video::record::FrameSink>,
+    w: u32,
+    h: u32,
+}
+impl studio_video::record::FrameSink for StrictSink {
+    fn write(&mut self, f: &Frame) -> Result<(), studio_video::record::RecordError> {
+        if (f.width, f.height) != (self.w, self.h) {
+            return Err(studio_video::record::RecordError::Sink(
+                "picture is smaller than the file".into(),
+            ));
+        }
+        self.inner.write(f)
+    }
+    fn finish(self: Box<Self>) -> Result<u64, studio_video::record::RecordError> {
+        self.inner.finish()
+    }
+}
+impl studio_video::record::SinkFactory for StrictFactory {
+    fn create(
+        &mut self,
+        path: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: Fps,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        Ok(Box::new(StrictSink {
+            inner: self.0.create(path, w, h, fps)?,
+            w,
+            h,
+        }))
+    }
+}
+
+#[test]
+fn the_program_file_follows_the_size_the_engine_renders_not_the_projects_canvas() {
+    // The host renders a small preview-size program while the project canvas is 1080p.
+    let Some(gpu) = gpu_for_tests() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    let mut proj = project();
+    proj.canvas.width = 1920;
+    proj.canvas.height = 1080;
+    let mut eng = Engine::new(Studio::new(proj), Program::new(gpu, 160, 90));
+    eng.add_source("cam1", Box::new(TestPattern::new(160, 90, Fps::F25)));
+    eng.add_source("cam2", Box::new(TestPattern::new(96, 54, Fps::F25)));
+    eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
+    eng.start_recording(
+        0,
+        dir.path(),
+        Box::new(StrictFactory(MemoryFactory(store.clone()))),
+    )
+    .unwrap();
+    for n in 0..25 {
+        eng.tick(Fps::F25.time_of(n)).expect("every tick records");
+    }
+    let m = eng.stop_recording(secs(1)).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+    let prog = store.frames(&dir.path().join("program.mp4"));
+    assert_eq!(prog.len(), 25, "a program picture every tick");
+    assert_eq!((prog[0].width, prog[0].height), (160, 90));
+    assert_eq!((m.canvas_width, m.canvas_height), (160, 90));
+}

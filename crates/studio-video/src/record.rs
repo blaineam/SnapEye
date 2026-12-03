@@ -268,6 +268,9 @@ pub struct IsoRecorder {
     canvas: (u32, u32),
     factory: Box<dyn SinkFactory>,
     tracks: Vec<Track>,
+    /// The program file is made at the first program picture, at that picture's size (the engine
+    /// may render smaller or larger than the project's canvas).
+    want_program: bool,
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
     titles: TitleTrack,
@@ -293,18 +296,11 @@ impl IsoRecorder {
         started_at: Micros,
         fps: Fps,
         canvas: (u32, u32),
-        mut factory: Box<dyn SinkFactory>,
+        factory: Box<dyn SinkFactory>,
         record_program: bool,
     ) -> Result<IsoRecorder, RecordError> {
         std::fs::create_dir_all(dir)
             .map_err(|e| RecordError::Io(dir.display().to_string(), e.to_string()))?;
-        let program = if record_program {
-            let name = "program.mp4".to_string();
-            let sink = factory.create(&dir.join(&name), canvas.0, canvas.1, fps)?;
-            Some((name, sink))
-        } else {
-            None
-        };
         Ok(IsoRecorder {
             dir: dir.to_path_buf(),
             started_at,
@@ -312,7 +308,8 @@ impl IsoRecorder {
             canvas,
             factory,
             tracks: Vec::new(),
-            program,
+            want_program: record_program,
+            program: None,
             frames_written: BTreeMap::new(),
             titles: TitleTrack::default(),
         })
@@ -355,6 +352,14 @@ impl IsoRecorder {
 
     pub fn program_frame(&mut self, f: &Frame) -> Result<(), RecordError> {
         let rel = self.rel(f.pts);
+        if self.want_program && self.program.is_none() {
+            let name = "program.mp4".to_string();
+            let sink = self
+                .factory
+                .create(&self.dir.join(&name), f.width, f.height, self.fps)?;
+            self.canvas = (f.width, f.height);
+            self.program = Some((name, sink));
+        }
         if let Some((_, sink)) = &mut self.program {
             let mut out = f.clone();
             out.pts = rel;
@@ -412,7 +417,12 @@ impl IsoRecorder {
                     None
                 }
             },
-            None => None,
+            None => {
+                if self.want_program {
+                    problems.push("program: no pictures were rendered".into());
+                }
+                None
+            }
         };
         let manifest = Manifest {
             version: 1,
