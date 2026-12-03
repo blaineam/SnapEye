@@ -85,11 +85,12 @@ Studio (`studio_core::Studio`):
 | `standby` | cut to the standby scene, or return from it |
 | `title:<template>` | show a title; `arg` is an object of field values |
 | `title_off` | animate titles out |
+| `layout:<layout>` | switch the program scene to a layout (a built-in preset id such as `pip-br`, `gallery-4`, `side-by-side`, or one saved in the project), with the current layout motion |
 
-Options: `transition` (`cut`, `fade`, `dip`, `slide`, `wipe`) and `duration_ms`.
+Options: `transition` (`cut`, `fade`, `dip`, `slide`, `wipe`) and `duration_ms`; `layout_ms` (0 to 3000, how long tiles take to move) and `layout_easing` (`linear`, `ease_in_out`, `ease_out`).
 
 Automatic parts (`studio_auto::AutoStudio`, adds to the above): `auto` (director on or off),
-`auto_resume` (hand control back to the director now), `voice_cancel` (stop a pending spoken
+`auto_resume` (hand control back to the director now), `auto_layout` (arm or disarm automatic layouts; refused until rules are set up) and `auto_layout_resume` (end a hold after a manual layout change), `voice_cancel` (stop a pending spoken
 standby or resume). Option `pace` (0 calm to 100 lively). A manual cut holds the director off
 for the override time; pressing `auto_resume` ends that early.
 
@@ -125,6 +126,42 @@ renders, the audio engine owns its `Mixer`, and the app keeps each behind a lock
 protocol ids against this document, the audio engine's mixer) and fails if this document lists an
 id that no part understands.
 
+## Layouts
+
+A layout is a template over named slots (`content`, `cam1` .. `camN`): tiles with a rectangle in
+canvas units (0,0 top left to 1,1), a stacking order and a style (border, rounded corners, shadow,
+name label, speaking highlight, mirror, crop, zoom). Built-in presets (`studio_core::layout::presets`):
+full screen, side by side, picture in picture in each corner, speaker and strip (2 to 4 cameras),
+gallery grid (any count from 1 to 16, `gallery-N`), content and sidebar. Custom layouts are saved in
+the project as `layouts`.
+
+- **Project:** `layouts` (custom ones) and `scene_layouts`: for each scene the layout it starts with
+  and which source fills each slot (`{"talk": {"layout": "pip-br", "slots": {"content": "deck", "cam1": "pulpit"}}}`).
+  A scene without an entry draws its own layers as before. Both fields are additive; older files load.
+- **Drawing:** the compositor asks `Studio::scene_tiles(scene, now)` for the tiles of a scene: resolved
+  from its layout, and part-way between two layouts while a change is in progress (slots in both glide
+  with the easing, a new slot fades in, a removed one fades out, style switches at the start). Each
+  `TileLayer` has the source layer and the `TileStyle` to draw. A plain scene returns its layers.
+- **Switching:** press `layout:<id>`, a rundown cue `{"type": "layout", "scene"?, "layout", "motion"?}`,
+  or the automatic rules. An interrupted move continues from what was on screen.
+- **Edit list (version 2):** `layout_events`: `{at, scene, layout, duration_us, easing, origin}`. A layout
+  change does not switch the scene, so shots and exports are unchanged. `studio_core::layout::tiles_at`
+  reproduces the tiles at any time of a recording, with the same blend the live show used, for the
+  re-render. Version 1 edit lists still load.
+- **Auto layout** (`studio_auto::AutoLayout`, driven by `Autopilot`): armed and held off like the
+  auto-director. While content plays: the playing layout (picture in picture by default); otherwise a
+  gallery sized to the feeds when there are two or more, else the idle layout; at least 3 s between
+  automatic changes; a manual `layout:` press holds it off for 15 s. The host reports `LayoutInputs
+  {content_playing, feeds}`. State: `preview.auto_layout {armed, overridden}`.
+- **State:** items of kind `layout` (`id`, `name`, `active`) for every built-in and project layout;
+  `preview.layout {scene, current, progress}` (progress 0 to 1 while moving, otherwise null).
+
+What exports as what: an editor cannot rebuild tiles from an EDL or FCPXML, so the shot is credited
+to the scene's primary source as before and each layout change inside it is noted. The EDL gets
+`* LAYOUT <id> <frames>F AT <timecode>` (a comment line); the FCPXML gets a `marker` on the clip with
+the value `Layout: <id>`. The picture as the audience saw it is the program recording; the
+re-render from the edit list (studio-video) reproduces it tile by tile.
+
 ## Files
 
 All JSON, versioned, readable by the browser build and the apps alike.
@@ -134,7 +171,7 @@ All JSON, versioned, readable by the browser build and the apps alike.
   default transition. Other crates keep their own sections under `extensions` and the loader
   preserves them. Older files are migrated on load (version 1 is understood); a newer file than
   the app knows is refused rather than guessed at.
-- **Edit list** (`studio_core::EditList`, `"version": 1`): every switch of the program with its
+- **Edit list** (`studio_core::EditList`, `"version": 2`; version 1 loads): every switch of the program with its
   time (microseconds from the start of the recording, the same clock as the ISO files), the
   scene, the source it is credited to, the transition into it and who decided it (`manual`,
   `auto`, `cue`, `voice`).

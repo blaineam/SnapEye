@@ -7,7 +7,7 @@ use crate::scene::Id;
 use crate::time::{Fps, Micros};
 use crate::transition::Transition;
 
-pub const EDIT_LIST_VERSION: u32 = 1;
+pub const EDIT_LIST_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -33,11 +33,27 @@ fn cut() -> Transition {
     Transition::Cut
 }
 
+/// A layout change inside a scene: from `at` the scene shows `layout`, arriving with the given
+/// motion. It does not switch the scene, so it is kept apart from [`EditEvent`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LayoutEvent {
+    pub at: Micros,
+    pub scene: Id,
+    pub layout: Id,
+    pub duration_us: Micros,
+    #[serde(default)]
+    pub easing: crate::layout::Easing,
+    pub origin: Origin,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditList {
     pub version: u32,
     pub fps: Fps,
     pub events: Vec<EditEvent>,
+    /// Layout changes (version 2). Version 1 files have none.
+    #[serde(default)]
+    pub layout_events: Vec<LayoutEvent>,
 }
 
 /// A stretch of program between two switches.
@@ -67,6 +83,7 @@ impl EditList {
             version: EDIT_LIST_VERSION,
             fps,
             events: Vec::new(),
+            layout_events: Vec::new(),
         }
     }
 
@@ -88,6 +105,21 @@ impl EditList {
         }
         self.events.push(ev);
         Ok(true)
+    }
+
+    /// Add a layout change. Out-of-order times are refused; one at the same time as the last for
+    /// the same scene replaces it.
+    pub fn record_layout(&mut self, ev: LayoutEvent) -> Result<(), EditError> {
+        if let Some(last) = self.layout_events.last() {
+            if ev.at < last.at {
+                return Err(EditError::OutOfOrder(ev.at));
+            }
+            if ev.at == last.at && ev.scene == last.scene {
+                self.layout_events.pop();
+            }
+        }
+        self.layout_events.push(ev);
+        Ok(())
     }
 
     /// The shots, each running until the next switch; the last one until `end`.
@@ -120,6 +152,9 @@ impl EditList {
             return Err(EditError::TooNew(l.version));
         }
         if let Some(w) = l.events.windows(2).find(|w| w[1].at < w[0].at) {
+            return Err(EditError::OutOfOrder(w[1].at));
+        }
+        if let Some(w) = l.layout_events.windows(2).find(|w| w[1].at < w[0].at) {
             return Err(EditError::OutOfOrder(w[1].at));
         }
         Ok(l)
@@ -161,6 +196,40 @@ pub(crate) fn sample() -> EditList {
             softness: 0.1,
         },
         Origin::Cue,
+    ))
+    .unwrap();
+    l
+}
+
+#[cfg(test)]
+pub(crate) fn sample_with_layouts() -> EditList {
+    use crate::layout::Easing;
+    use crate::time::secs;
+    let mut l = sample();
+    let ev = |at, scene: &str, layout: &str, d, easing, o| LayoutEvent {
+        at,
+        scene: scene.into(),
+        layout: layout.into(),
+        duration_us: d,
+        easing,
+        origin: o,
+    };
+    l.record_layout(ev(
+        secs(6),
+        "pastor",
+        "pip-br",
+        500_000,
+        Easing::EaseInOut,
+        Origin::Cue,
+    ))
+    .unwrap();
+    l.record_layout(ev(
+        secs(10),
+        "choir",
+        "gallery-4",
+        0,
+        Easing::Linear,
+        Origin::Manual,
     ))
     .unwrap();
     l
@@ -237,12 +306,49 @@ mod tests {
     fn json_round_trip_and_version_guard() {
         let l = sample();
         assert_eq!(EditList::from_json(&l.to_json()).unwrap(), l);
-        let newer = l.to_json().replace("\"version\": 1", "\"version\": 99");
+        let newer = l.to_json().replace("\"version\": 2", "\"version\": 99");
         assert_eq!(EditList::from_json(&newer), Err(EditError::TooNew(99)));
+        // a version 1 file (no layout events) still loads
+        let v1 = l
+            .to_json()
+            .replace("\"version\": 2", "\"version\": 1")
+            .replace("\"layout_events\": [],", "");
+        assert_eq!(EditList::from_json(&v1).unwrap().layout_events, vec![]);
         assert!(matches!(
             EditList::from_json("{"),
             Err(EditError::Invalid(_))
         ));
+    }
+
+    #[test]
+    fn layout_events_keep_order_replace_at_the_same_time_and_round_trip() {
+        let mut l = sample_with_layouts();
+        assert_eq!(EditList::from_json(&l.to_json()).unwrap(), l);
+        let late = LayoutEvent {
+            at: secs(5),
+            scene: "pastor".into(),
+            layout: "x".into(),
+            duration_us: 0,
+            easing: crate::layout::Easing::Linear,
+            origin: Origin::Manual,
+        };
+        assert_eq!(l.record_layout(late), Err(EditError::OutOfOrder(secs(5))));
+        let same = LayoutEvent {
+            at: secs(10),
+            scene: "choir".into(),
+            layout: "side-by-side".into(),
+            duration_us: 0,
+            easing: crate::layout::Easing::Linear,
+            origin: Origin::Manual,
+        };
+        l.record_layout(same).unwrap();
+        assert_eq!(l.layout_events.len(), 2);
+        assert_eq!(l.layout_events[1].layout, "side-by-side");
+        // a layout change is not a scene switch: segments are unchanged
+        assert_eq!(
+            l.segments(secs(20)).len(),
+            sample().segments(secs(20)).len()
+        );
     }
 
     #[test]

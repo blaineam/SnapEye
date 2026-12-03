@@ -22,6 +22,14 @@ pub enum CueAction {
         values: std::collections::BTreeMap<String, String>,
     },
     HideTitle,
+    /// Switch a scene's layout (the program's when `scene` is absent), with a motion.
+    Layout {
+        #[serde(default)]
+        scene: Option<Id>,
+        layout: Id,
+        #[serde(default)]
+        motion: Option<crate::layout::LayoutMove>,
+    },
     Standby,
     Resume,
     Record {

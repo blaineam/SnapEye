@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use crate::edit::{EditEvent, EditList, Origin};
+use crate::edit::{EditEvent, EditList, LayoutEvent, Origin};
+use crate::layout::{self, LayoutMove, LayoutUse, TileLayer};
 use crate::project::Project;
 use crate::rundown::{CueAction, Fired, Runner};
 use crate::scene::Id;
@@ -23,6 +24,10 @@ pub enum StudioError {
     UnknownTitle(String),
     #[error("add a scene called 'standby' (or set extensions.studio.standby_scene) first")]
     NoStandbyScene,
+    #[error("no layout called '{0}'")]
+    UnknownLayout(String),
+    #[error("scene '{0}' has no slots filled in, so it cannot take a layout")]
+    NoSlots(String),
     #[error("already on standby")]
     AlreadyStandby,
     #[error("not on standby")]
@@ -64,8 +69,21 @@ pub enum SceneTarget {
     Preview,
 }
 
+/// A scene's layout as it is now, and how it got there.
+struct LiveLayout {
+    layout: Id,
+    /// What was on screen when the change began (so an interrupted move continues smoothly).
+    from: Vec<TileLayer>,
+    since: Micros,
+    mv: LayoutMove,
+}
+
 pub struct Studio {
     changes: Vec<SceneChange>,
+    live_layouts: BTreeMap<Id, LiveLayout>,
+    layout_move: LayoutMove,
+    /// The last time the host told us, for reading progress in `state()`.
+    last_now: Micros,
     project: Project,
     preview: Option<Id>,
     program: Option<Id>,
@@ -86,6 +104,9 @@ impl Studio {
         let runner = Runner::new(project.rundown.clone());
         Studio {
             changes: vec![],
+            live_layouts: BTreeMap::new(),
+            layout_move: LayoutMove::default(),
+            last_now: 0,
             project,
             preview: None,
             program: None,
@@ -140,6 +161,120 @@ impl Studio {
     pub fn set_preview(&mut self, scene: &str) -> Result<(), StudioError> {
         self.has_scene(scene)?;
         self.preview = Some(scene.into());
+        Ok(())
+    }
+
+    /// The layout a scene shows now (live changes first, then the project's own), if any.
+    pub fn current_layout(&self, scene: &str) -> Option<&Id> {
+        self.live_layouts
+            .get(scene)
+            .map(|l| &l.layout)
+            .or_else(|| self.project.scene_layouts.get(scene).map(|u| &u.layout))
+    }
+
+    /// What to draw for a scene at `now`: its layout's tiles (moving, if a change is in progress),
+    /// or its plain layers when it has no layout. The compositor calls this in place of reading
+    /// `scene.layers`.
+    pub fn scene_tiles(&self, scene: &str, now: Micros) -> Vec<TileLayer> {
+        let Some(s) = self.project.scene(scene) else {
+            return vec![];
+        };
+        let plain = || {
+            s.layers
+                .iter()
+                .enumerate()
+                .map(|(i, l)| TileLayer::plain(l, i as i32))
+                .collect()
+        };
+        let Some(slots) = self.project.scene_layouts.get(scene).map(|u| &u.slots) else {
+            return plain();
+        };
+        let resolve = |id: &str| {
+            self.project
+                .layout(id)
+                .map(|l| l.resolve(slots))
+                .unwrap_or_default()
+        };
+        match self.live_layouts.get(scene) {
+            Some(l) => layout::frame(
+                &l.from,
+                &resolve(&l.layout),
+                now.saturating_sub(l.since),
+                &l.mv,
+            ),
+            None => match self.project.scene_layouts.get(scene) {
+                Some(u) => resolve(&u.layout),
+                None => plain(),
+            },
+        }
+    }
+
+    /// Progress (0..1) of a layout move on the scene, if one is in progress.
+    pub fn layout_progress(&self, scene: &str, now: Micros) -> Option<f32> {
+        let l = self.live_layouts.get(scene)?;
+        let done = l.mv.duration_us == 0 || now.saturating_sub(l.since) >= l.mv.duration_us;
+        (!done).then(|| now.saturating_sub(l.since) as f32 / l.mv.duration_us as f32)
+    }
+
+    /// Switch a scene (the program's, when `scene` is `None`) to a layout, moving the tiles.
+    pub fn set_layout(
+        &mut self,
+        now: Micros,
+        scene: Option<&str>,
+        layout: &str,
+        mv: Option<LayoutMove>,
+        origin: Origin,
+    ) -> Result<(), StudioError> {
+        let scene: Id = match scene {
+            Some(s) => s.into(),
+            None => self
+                .program
+                .clone()
+                .ok_or_else(|| StudioError::UnknownScene("(nothing on air)".into()))?,
+        };
+        self.has_scene(&scene)?;
+        if self.project.layout(layout).is_none() {
+            return Err(StudioError::UnknownLayout(layout.into()));
+        }
+        if !self.project.scene_layouts.contains_key(&scene) {
+            return Err(StudioError::NoSlots(scene));
+        }
+        if self.current_layout(&scene).map(String::as_str) == Some(layout) {
+            return Ok(());
+        }
+        let mv = mv.unwrap_or(self.layout_move);
+        let from = self.scene_tiles(&scene, now);
+        self.live_layouts.insert(
+            scene.clone(),
+            LiveLayout {
+                layout: layout.into(),
+                from,
+                since: now,
+                mv,
+            },
+        );
+        if let Some(rec) = &mut self.recording {
+            let at = now.saturating_sub(rec.started_at);
+            let _ = rec.edit.record_layout(LayoutEvent {
+                at,
+                scene,
+                layout: layout.into(),
+                duration_us: mv.duration_us,
+                easing: mv.easing,
+                origin,
+            });
+        }
+        Ok(())
+    }
+
+    /// Fill a scene's slots (and pick its starting layout) in the project.
+    pub fn assign_layout(&mut self, scene: &str, use_: LayoutUse) -> Result<(), StudioError> {
+        self.has_scene(scene)?;
+        if self.project.layout(&use_.layout).is_none() {
+            return Err(StudioError::UnknownLayout(use_.layout));
+        }
+        self.project.scene_layouts.insert(scene.into(), use_);
+        self.live_layouts.remove(scene);
         Ok(())
     }
 
@@ -355,6 +490,11 @@ impl Studio {
                 self.hide_titles(now);
                 Ok(())
             }
+            CueAction::Layout {
+                scene,
+                layout,
+                motion,
+            } => self.set_layout(now, scene.as_deref(), layout, *motion, origin),
             CueAction::Standby => self.standby(now, origin),
             CueAction::Resume => self.resume(now, origin),
             CueAction::Record { on: true } => self.start_recording(now),
@@ -391,6 +531,7 @@ impl Studio {
 
     /// Advance the clock: fires timed cues that are due.
     pub fn tick(&mut self, now: Micros) -> Result<(), StudioError> {
+        self.last_now = now;
         for f in self.runner.tick(now) {
             self.run(now, Some(f))?;
         }
@@ -498,6 +639,23 @@ impl Surface for Studio {
             .iter()
             .map(|s| json!({"kind": "scene", "id": s.id, "name": s.name, "program": self.program.as_deref() == Some(&s.id), "preview": self.preview.as_deref() == Some(&s.id)}))
             .collect();
+        let cur = self
+            .program
+            .as_deref()
+            .and_then(|p| self.current_layout(p))
+            .cloned();
+        let mut seen: Vec<String> = vec![];
+        for l in p
+            .layouts
+            .iter()
+            .map(|l| (l.id.clone(), l.name.clone()))
+            .chain(layout::presets::all().into_iter().map(|l| (l.id, l.name)))
+        {
+            if !seen.contains(&l.0) {
+                items.push(json!({"kind": "layout", "id": l.0, "name": l.1, "active": cur.as_deref() == Some(l.0.as_str())}));
+                seen.push(l.0);
+            }
+        }
         for (i, c) in self.runner.rundown().cues.iter().enumerate() {
             items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i)}));
         }
@@ -535,12 +693,17 @@ impl Surface for Studio {
                 ),
             ],
             items,
-            preview: Some(json!({"program": self.program, "preview": self.preview})),
+            preview: Some(json!({
+                "program": self.program,
+                "preview": self.preview,
+                "layout": self.program.as_deref().map(|sc| json!({"scene": sc, "current": self.current_layout(sc), "progress": self.layout_progress(sc, self.last_now)})),
+            })),
         }
     }
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
         self.message.clear();
+        self.last_now = now;
         let r = match id {
             "take" => self.take(now, Origin::Manual),
             "cut" => self.cut(now, Origin::Manual),
@@ -574,6 +737,8 @@ impl Surface for Studio {
                             origin: Origin::Manual,
                         })
                     })
+                } else if let Some(l) = id.strip_prefix("layout:") {
+                    self.set_layout(now, None, l, None, Origin::Manual)
                 } else if let Some(t) = id.strip_prefix("title:") {
                     let values = arg
                         .and_then(Value::as_object)
@@ -606,6 +771,21 @@ impl Surface for Studio {
                 self.transition =
                     rebuild(kind, self.transition.duration_us().max(1), &self.transition)
                         .ok_or_else(bad)?;
+                Ok(())
+            }
+            "layout_ms" => {
+                let ms = value
+                    .as_f64()
+                    .filter(|m| (0.0..=60_000.0).contains(m))
+                    .ok_or_else(bad)?;
+                self.layout_move.duration_us = (ms * 1000.0) as Micros;
+                Ok(())
+            }
+            "layout_easing" => {
+                self.layout_move.easing = value
+                    .as_str()
+                    .and_then(layout::Easing::parse)
+                    .ok_or_else(bad)?;
                 Ok(())
             }
             "duration_ms" => {
@@ -883,6 +1063,235 @@ mod tests {
             ]
         );
         assert!(s.take_scene_changes().is_empty(), "drained");
+    }
+
+    fn with_layouts() -> Studio {
+        use crate::layout::LayoutUse;
+        let mut p = project();
+        p.sources.push(Source {
+            id: "deck".into(),
+            name: "deck".into(),
+            kind: SourceKind::Image {
+                path: "d.png".into(),
+            },
+        });
+        p.scenes.push(Scene {
+            id: "talk".into(),
+            name: "Talk".into(),
+            layers: vec![Layer::full("deck")],
+        });
+        let slots = [("content", "deck"), ("cam1", "cam1")]
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        p.scene_layouts.insert(
+            "talk".into(),
+            LayoutUse {
+                layout: "full-content".into(),
+                slots,
+            },
+        );
+        let mut s = Studio::new(p);
+        s.switch(0, "talk", None, Origin::Manual).unwrap();
+        s
+    }
+
+    #[test]
+    fn a_layout_change_moves_the_tiles_and_ends_on_the_new_arrangement() {
+        use crate::layout::{Easing, LayoutMove};
+        let mut s = with_layouts();
+        let mv = LayoutMove {
+            duration_us: secs(1),
+            easing: Easing::Linear,
+        };
+        assert_eq!(
+            s.scene_tiles("talk", 0).len(),
+            1,
+            "full-screen content only"
+        );
+        s.set_layout(secs(2), None, "pip-br", Some(mv), Origin::Manual)
+            .unwrap();
+        let cam = |s: &Studio, t| {
+            s.scene_tiles("talk", t)
+                .into_iter()
+                .find(|x| x.slot == "cam1")
+                .map(|x| (x.layer.opacity, x.layer.transform.rect.w))
+        };
+        assert_eq!(
+            cam(&s, secs(2)),
+            None,
+            "at the first instant the old arrangement is still shown"
+        );
+        assert!(
+            (cam(&s, secs(2) + ms(100)).unwrap().0 - 0.1).abs() < 1e-5,
+            "then the camera fades in"
+        );
+        let mid = cam(&s, secs(2) + ms(500)).unwrap();
+        assert!((mid.0 - 0.5).abs() < 1e-5);
+        assert_eq!(cam(&s, secs(4)).map(|c| c.0), Some(1.0));
+        assert_eq!(
+            s.layout_progress("talk", secs(2) + ms(250))
+                .map(|p| (p * 100.0).round()),
+            Some(25.0)
+        );
+        assert_eq!(s.layout_progress("talk", secs(5)), None);
+        assert_eq!(s.current_layout("talk").map(String::as_str), Some("pip-br"));
+    }
+
+    #[test]
+    fn interrupting_a_move_continues_from_what_was_on_screen() {
+        use crate::layout::{Easing, LayoutMove};
+        let mut s = with_layouts();
+        let mv = LayoutMove {
+            duration_us: secs(1),
+            easing: Easing::Linear,
+        };
+        s.set_layout(0, None, "side-by-side", Some(mv), Origin::Manual)
+            .unwrap();
+        let before = s.scene_tiles("talk", ms(500));
+        s.set_layout(ms(500), None, "pip-br", Some(mv), Origin::Manual)
+            .unwrap();
+        assert_eq!(
+            s.scene_tiles("talk", ms(500)),
+            before,
+            "no jump at the interruption"
+        );
+    }
+
+    #[test]
+    fn bad_layout_requests_are_refused_with_a_reason() {
+        let mut s = with_layouts();
+        assert_eq!(
+            s.set_layout(0, None, "nope", None, Origin::Manual),
+            Err(StudioError::UnknownLayout("nope".into()))
+        );
+        assert_eq!(
+            s.set_layout(0, Some("wide"), "pip-br", None, Origin::Manual),
+            Err(StudioError::NoSlots("wide".into()))
+        );
+        assert_eq!(
+            s.set_layout(0, Some("ghost"), "pip-br", None, Origin::Manual),
+            Err(StudioError::UnknownScene("ghost".into()))
+        );
+        assert_eq!(
+            s.scene_tiles("wide", 0).len(),
+            1,
+            "a scene without a layout draws its own layers"
+        );
+        assert!(
+            s.set_layout(0, None, "full-content", None, Origin::Manual)
+                .is_ok(),
+            "already there: nothing happens"
+        );
+    }
+
+    #[test]
+    fn layout_changes_are_recorded_and_reproduced_by_the_edit_list() {
+        use crate::layout::{tiles_at, Easing, LayoutMove};
+        let mut s = with_layouts();
+        s.start_recording(secs(10)).unwrap();
+        let mv = LayoutMove {
+            duration_us: secs(1),
+            easing: Easing::Linear,
+        };
+        s.set_layout(secs(15), None, "pip-br", Some(mv), Origin::Cue)
+            .unwrap();
+        let live = s.scene_tiles("talk", secs(15) + ms(400));
+        let (list, _) = s.stop_recording(secs(20)).unwrap();
+        assert_eq!(list.layout_events.len(), 1);
+        assert_eq!(
+            (list.layout_events[0].at, list.layout_events[0].origin),
+            (secs(5), Origin::Cue)
+        );
+        let replay = tiles_at(s.project(), &list, secs(5) + ms(400));
+        assert_eq!(replay, live, "the re-render draws what the show drew");
+        assert_eq!(
+            tiles_at(s.project(), &list, secs(4)).len(),
+            1,
+            "before the change: the scene's own layout"
+        );
+        assert_eq!(
+            tiles_at(s.project(), &list, secs(7)).len(),
+            2,
+            "after: picture in picture"
+        );
+    }
+
+    #[test]
+    fn a_cue_and_a_press_switch_layouts_and_the_state_shows_it() {
+        let mut s = with_layouts();
+        let mut p = s.project().clone();
+        p.rundown.cues.push(Cue {
+            id: "pip".into(),
+            name: "PiP".into(),
+            actions: vec![CueAction::Layout {
+                scene: None,
+                layout: "pip-br".into(),
+                motion: None,
+            }],
+            timer_us: None,
+        });
+        assert!(p.problems().is_empty(), "{:?}", p.problems());
+        s = Studio::new(p);
+        s.switch(0, "talk", None, Origin::Manual).unwrap();
+        s.press(secs(1), "cue:pip", None).unwrap();
+        assert_eq!(s.current_layout("talk").map(String::as_str), Some("pip-br"));
+        let r = crate::ui::dispatch(
+            &mut s,
+            secs(2),
+            &json!({"op": "press", "id": "layout:side-by-side"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let items = r["state"]["items"].as_array().unwrap();
+        assert!(items
+            .iter()
+            .any(|i| i["kind"] == "layout" && i["id"] == "side-by-side" && i["active"] == true));
+        assert_eq!(r["state"]["preview"]["layout"]["current"], "side-by-side");
+        assert_eq!(
+            crate::ui::dispatch(
+                &mut s,
+                0,
+                &json!({"op": "set_option", "id": "layout_ms", "value": 900})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            crate::ui::dispatch(
+                &mut s,
+                0,
+                &json!({"op": "set_option", "id": "layout_easing", "value": "ease_out"})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            crate::ui::dispatch(
+                &mut s,
+                0,
+                &json!({"op": "set_option", "id": "layout_easing", "value": "bouncy"})
+            )["ok"],
+            false
+        );
+        assert_eq!(
+            crate::ui::dispatch(&mut s, 0, &json!({"op": "press", "id": "layout:nope"}))["ok"],
+            false
+        );
+    }
+
+    #[test]
+    fn project_layout_fields_are_additive_and_checked() {
+        let p = with_layouts().project().clone();
+        assert_eq!(Project::from_json(&p.to_json()).unwrap(), p);
+        let old = r#"{"version":2,"name":"Old","canvas":{"width":1920,"height":1080},"fps":{"num":30,"den":1}}"#;
+        let q = Project::from_json(old).unwrap();
+        assert!(q.layouts.is_empty() && q.scene_layouts.is_empty());
+        let mut bad = p.clone();
+        bad.scene_layouts
+            .get_mut("talk")
+            .unwrap()
+            .slots
+            .insert("nonslot".into(), "ghost".into());
+        let probs = bad.problems().join("|");
+        assert!(probs.contains("unknown source 'ghost'"), "{probs}");
     }
 
     #[test]

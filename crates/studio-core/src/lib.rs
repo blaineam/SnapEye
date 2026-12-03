@@ -7,6 +7,7 @@
 pub mod edit;
 pub mod edl;
 pub mod fcpxml;
+pub mod layout;
 pub mod luma;
 pub mod project;
 pub mod rundown;

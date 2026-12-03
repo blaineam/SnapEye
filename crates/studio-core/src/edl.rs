@@ -2,6 +2,8 @@
 //!
 //! Video only: each ISO file is a reel whose timecode matches the show clock, so a cut at 4 s
 //! reads from 00:00:04:00 of the reel. Fades and dips become dissolves, wipes become `W001`.
+//! Layout changes are written as `* LAYOUT` comments (an EDL cannot say "two cameras in tiles");
+//! the program recording or the re-render reproduces the real picture.
 
 use std::collections::BTreeMap;
 
@@ -152,6 +154,20 @@ pub fn to_cmx3600(list: &EditList, end: Micros, opts: &EdlOptions) -> String {
         if let Some(src) = &s.source {
             out.push_str(&format!("* FROM CLIP NAME: {src}\n"));
         }
+        // Layouts cannot be written in an EDL: the shot is credited to the scene's source and each
+        // layout change inside it is noted, so the editor can see where the picture changed.
+        for lc in list
+            .layout_events
+            .iter()
+            .filter(|l| l.scene == s.scene && l.at >= s.start && l.at < s.end)
+        {
+            out.push_str(&format!(
+                "* LAYOUT {} {}F AT {}\n",
+                lc.layout,
+                fps.frame_at(lc.duration_us),
+                tc(lc.at, true)
+            ));
+        }
         match &s.transition_in {
             Transition::Dip { color, .. } if n > 1 => out.push_str(&format!(
                 "* DIP THROUGH #{:02X}{:02X}{:02X}\n",
@@ -187,6 +203,36 @@ mod tests {
         );
         let want = include_str!("../tests/golden/sample.edl");
         assert_eq!(got, want, "\n--- got ---\n{got}");
+    }
+
+    #[test]
+    fn layouts_are_comments_in_the_golden_file() {
+        let got = to_cmx3600(
+            &crate::edit::sample_with_layouts(),
+            secs(20),
+            &EdlOptions {
+                title: "Sunday".into(),
+                ..Default::default()
+            },
+        );
+        let want = include_str!("../tests/golden/layouts.edl");
+        assert_eq!(got, want, "\n--- got ---\n{got}");
+        // the shot structure is the same as without layouts
+        let plain = to_cmx3600(
+            &sample(),
+            secs(20),
+            &EdlOptions {
+                title: "Sunday".into(),
+                ..Default::default()
+            },
+        );
+        let strip = |s: &str| {
+            s.lines()
+                .filter(|l| !l.starts_with("* LAYOUT"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(strip(&got), strip(&plain));
     }
 
     #[test]

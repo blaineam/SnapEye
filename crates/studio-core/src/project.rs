@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::layout::{Layout, LayoutUse};
 use crate::rundown::Rundown;
 use crate::scene::{Id, Scene, Source};
 use crate::time::Fps;
@@ -34,6 +35,12 @@ pub struct Project {
     pub titles: Vec<TitleTemplate>,
     #[serde(default)]
     pub rundown: Rundown,
+    /// Custom multi-view layouts (additive; the built-in presets need not be saved).
+    #[serde(default)]
+    pub layouts: Vec<Layout>,
+    /// Which layout a scene starts with and which source fills each slot, by scene id.
+    #[serde(default)]
+    pub scene_layouts: BTreeMap<Id, LayoutUse>,
     #[serde(default = "default_transition")]
     pub default_transition: Transition,
     /// Sections owned by other crates (`director`, `mixer`, `voice`, ...), kept verbatim.
@@ -69,9 +76,24 @@ impl Project {
             scenes: vec![],
             titles: builtin_templates(),
             rundown: Rundown::default(),
+            layouts: vec![],
+            scene_layouts: BTreeMap::new(),
             default_transition: default_transition(),
             extensions: BTreeMap::new(),
         }
+    }
+
+    /// A layout by id: the project's own, else a built-in preset.
+    pub fn layout(&self, id: &str) -> Option<Layout> {
+        self.layouts
+            .iter()
+            .find(|l| l.id == id)
+            .cloned()
+            .or_else(|| {
+                crate::layout::presets::all()
+                    .into_iter()
+                    .find(|l| l.id == id)
+            })
     }
 
     pub fn scene(&self, id: &str) -> Option<&Scene> {
@@ -121,12 +143,57 @@ impl Project {
                             c.id
                         ))
                     }
+                    crate::rundown::CueAction::Layout { scene, layout, .. } => {
+                        if self.layout(layout).is_none() {
+                            out.push(format!(
+                                "cue '{}' switches to unknown layout '{layout}'",
+                                c.id
+                            ));
+                        }
+                        if let Some(s) = scene.as_ref().filter(|s| self.scene(s).is_none()) {
+                            out.push(format!(
+                                "cue '{}' changes the layout of unknown scene '{s}'",
+                                c.id
+                            ));
+                        }
+                    }
                     crate::rundown::CueAction::Title { template, .. }
                         if !self.titles.iter().any(|t| &t.id == template) =>
                     {
                         out.push(format!("cue '{}' shows unknown title '{template}'", c.id))
                     }
                     _ => {}
+                }
+            }
+        }
+        dup(
+            self.layouts.iter().map(|l| &l.id).collect(),
+            "layouts",
+            &mut out,
+        );
+        for l in &self.layouts {
+            out.extend(
+                l.problems()
+                    .into_iter()
+                    .map(|p| format!("layout '{}': {p}", l.id)),
+            );
+        }
+        for (scene, u) in &self.scene_layouts {
+            if self.scene(scene).is_none() {
+                out.push(format!("layout use for unknown scene '{scene}'"));
+            }
+            if self.layout(&u.layout).is_none() {
+                out.push(format!(
+                    "scene '{scene}' uses unknown layout '{}'",
+                    u.layout
+                ));
+                continue;
+            }
+            for (slot, source) in &u.slots {
+                if !self.sources.iter().any(|s| &s.id == source) {
+                    out.push(format!(
+                        "scene '{scene}' slot '{slot}' uses unknown source '{source}'"
+                    ));
                 }
             }
         }

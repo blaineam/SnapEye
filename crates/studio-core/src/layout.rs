@@ -1,0 +1,761 @@
+//! Multi-view layouts: picture-in-picture, side by side, speaker plus strip, gallery grids.
+//! A layout is a template over named slots ("content", "cam1", "cam2", ...); a scene says which
+//! source fills each slot. Switching layouts moves the tiles with an easing, as a pure function of
+//! elapsed time, so the live show and the re-render from the edit list draw the same frames.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::edit::EditList;
+use crate::project::Project;
+use crate::scene::{Corner, Crop, Id, Layer, Rect, Transform};
+use crate::time::Micros;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Easing {
+    Linear,
+    #[default]
+    EaseInOut,
+    EaseOut,
+}
+
+impl Easing {
+    pub fn apply(self, p: f32) -> f32 {
+        let p = p.clamp(0.0, 1.0);
+        match self {
+            Easing::Linear => p,
+            Easing::EaseInOut => p * p * (3.0 - 2.0 * p),
+            Easing::EaseOut => 1.0 - (1.0 - p) * (1.0 - p),
+        }
+    }
+    pub fn parse(s: &str) -> Option<Easing> {
+        match s {
+            "linear" => Some(Easing::Linear),
+            "ease_in_out" => Some(Easing::EaseInOut),
+            "ease_out" => Some(Easing::EaseOut),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Easing::Linear => "linear",
+            Easing::EaseInOut => "ease_in_out",
+            Easing::EaseOut => "ease_out",
+        }
+    }
+}
+
+/// How a layout change moves. Zero duration is a cut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LayoutMove {
+    pub duration_us: Micros,
+    #[serde(default)]
+    pub easing: Easing,
+}
+
+impl Default for LayoutMove {
+    fn default() -> Self {
+        LayoutMove {
+            duration_us: 500_000,
+            easing: Easing::EaseInOut,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Border {
+    /// Width as a fraction of the canvas width.
+    pub width: f32,
+    pub color: [u8; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileStyle {
+    #[serde(default)]
+    pub border: Option<Border>,
+    /// As a fraction of the tile's shorter side.
+    #[serde(default)]
+    pub corner_radius: f32,
+    #[serde(default)]
+    pub shadow: bool,
+    /// Show the person's name on the tile.
+    #[serde(default)]
+    pub label: bool,
+    /// Draw a highlight while the slot's microphone is speaking.
+    #[serde(default)]
+    pub highlight_speaking: bool,
+    #[serde(default)]
+    pub mirror: bool,
+    #[serde(default)]
+    pub crop: Crop,
+    /// 1 shows the whole picture; 2 shows the middle half (face close-up).
+    #[serde(default = "one")]
+    pub zoom: f32,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+impl Default for TileStyle {
+    fn default() -> Self {
+        TileStyle {
+            border: None,
+            corner_radius: 0.0,
+            shadow: false,
+            label: false,
+            highlight_speaking: false,
+            mirror: false,
+            crop: Crop::default(),
+            zoom: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tile {
+    pub slot: Id,
+    pub rect: Rect,
+    #[serde(default)]
+    pub z: i32,
+    #[serde(default)]
+    pub style: TileStyle,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Layout {
+    pub id: Id,
+    pub name: String,
+    pub tiles: Vec<Tile>,
+}
+
+/// Which layout a scene uses and which source fills each slot.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LayoutUse {
+    pub layout: Id,
+    pub slots: BTreeMap<Id, Id>,
+}
+
+/// A tile ready to draw: the layer (source, rectangle, opacity, crop, mirror) and its style.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TileLayer {
+    pub slot: Id,
+    pub layer: Layer,
+    pub style: TileStyle,
+    pub z: i32,
+}
+
+impl TileLayer {
+    /// A plain layer of a scene without a layout.
+    pub fn plain(layer: &Layer, z: i32) -> TileLayer {
+        TileLayer {
+            slot: layer.source.clone(),
+            layer: layer.clone(),
+            style: TileStyle::default(),
+            z,
+        }
+    }
+}
+
+impl Layout {
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = vec![];
+        for (i, t) in self.tiles.iter().enumerate() {
+            if self.tiles[..i].iter().any(|u| u.slot == t.slot) {
+                out.push(format!("two tiles use slot '{}'", t.slot));
+            }
+            let r = t.rect;
+            if r.w <= 0.0
+                || r.h <= 0.0
+                || r.x < -1e-4
+                || r.y < -1e-4
+                || r.x + r.w > 1.0001
+                || r.y + r.h > 1.0001
+            {
+                out.push(format!("tile '{}' is empty or outside the canvas", t.slot));
+            }
+            if t.style.zoom < 1.0 {
+                out.push(format!("tile '{}' zooms out (zoom below 1)", t.slot));
+            }
+        }
+        out
+    }
+
+    /// The tiles whose slots have a source, lowest first. Tiles with no source are left out.
+    pub fn resolve(&self, slots: &BTreeMap<Id, Id>) -> Vec<TileLayer> {
+        let mut out: Vec<TileLayer> = self
+            .tiles
+            .iter()
+            .filter_map(|t| {
+                let source = slots.get(&t.slot)?;
+                let half = (1.0 - 1.0 / t.style.zoom.max(1.0)) / 2.0;
+                let c = t.style.crop;
+                let crop = Crop {
+                    left: c.left + half,
+                    top: c.top + half,
+                    right: c.right + half,
+                    bottom: c.bottom + half,
+                };
+                Some(TileLayer {
+                    slot: t.slot.clone(),
+                    layer: Layer {
+                        source: source.clone(),
+                        transform: Transform {
+                            rect: t.rect,
+                            rotation_deg: 0.0,
+                            crop,
+                            mirror: t.style.mirror,
+                        },
+                        opacity: 1.0,
+                        visible: true,
+                        luma_key: None,
+                    },
+                    style: t.style,
+                    z: t.z,
+                })
+            })
+            .collect();
+        out.sort_by_key(|t| t.z);
+        out
+    }
+}
+
+fn lerp(a: f32, b: f32, p: f32) -> f32 {
+    a + (b - a) * p
+}
+
+/// Tiles part-way between two arrangements, `p` already eased. A slot in both glides (rectangle,
+/// opacity, crop); one only in `to` fades in; one only in `from` fades out. Style and source switch
+/// to the new layout's at the start (a border does not half-exist).
+pub fn blend(from: &[TileLayer], to: &[TileLayer], p: f32) -> Vec<TileLayer> {
+    let p = p.clamp(0.0, 1.0);
+    if p >= 1.0 {
+        return to.to_vec();
+    }
+    if p <= 0.0 {
+        return from.to_vec();
+    }
+    let mut out = Vec::new();
+    for f in from {
+        match to.iter().find(|t| t.slot == f.slot) {
+            None => {
+                let mut t = f.clone();
+                t.layer.opacity *= 1.0 - p;
+                out.push(t);
+            }
+            Some(t) => {
+                let (a, b) = (f.layer.transform.rect, t.layer.transform.rect);
+                let (ca, cb) = (f.layer.transform.crop, t.layer.transform.crop);
+                let mut m = t.clone();
+                m.layer.transform.rect = Rect {
+                    x: lerp(a.x, b.x, p),
+                    y: lerp(a.y, b.y, p),
+                    w: lerp(a.w, b.w, p),
+                    h: lerp(a.h, b.h, p),
+                };
+                m.layer.transform.crop = Crop {
+                    left: lerp(ca.left, cb.left, p),
+                    top: lerp(ca.top, cb.top, p),
+                    right: lerp(ca.right, cb.right, p),
+                    bottom: lerp(ca.bottom, cb.bottom, p),
+                };
+                m.layer.opacity = lerp(f.layer.opacity, t.layer.opacity, p);
+                out.push(m);
+            }
+        }
+    }
+    for t in to.iter().filter(|t| !from.iter().any(|f| f.slot == t.slot)) {
+        let mut n = t.clone();
+        n.layer.opacity *= p;
+        out.push(n);
+    }
+    out.sort_by_key(|t| t.z);
+    out
+}
+
+/// The tiles `elapsed` after a layout change began.
+pub fn frame(
+    from: &[TileLayer],
+    to: &[TileLayer],
+    elapsed: Micros,
+    mv: &LayoutMove,
+) -> Vec<TileLayer> {
+    if mv.duration_us == 0 || elapsed >= mv.duration_us {
+        return to.to_vec();
+    }
+    blend(
+        from,
+        to,
+        mv.easing.apply(elapsed as f32 / mv.duration_us as f32),
+    )
+}
+
+/// Ready-made layouts. Slots are `content` and `cam1` .. `camN`.
+pub mod presets {
+    use super::*;
+
+    fn tile(slot: &str, x: f32, y: f32, w: f32, h: f32, z: i32, style: TileStyle) -> Tile {
+        Tile {
+            slot: slot.into(),
+            rect: Rect { x, y, w, h },
+            z,
+            style,
+        }
+    }
+
+    fn framed() -> TileStyle {
+        TileStyle {
+            border: Some(Border {
+                width: 0.004,
+                color: [255, 255, 255],
+            }),
+            corner_radius: 0.08,
+            shadow: true,
+            ..Default::default()
+        }
+    }
+
+    fn named() -> TileStyle {
+        TileStyle {
+            label: true,
+            highlight_speaking: true,
+            corner_radius: 0.04,
+            ..Default::default()
+        }
+    }
+
+    pub fn fullscreen(slot: &str) -> Layout {
+        Layout {
+            id: format!("full-{slot}"),
+            name: format!("Full screen {slot}"),
+            tiles: vec![tile(slot, 0.0, 0.0, 1.0, 1.0, 0, TileStyle::default())],
+        }
+    }
+
+    /// Content filling the screen with one camera in a corner.
+    pub fn pip(corner: Corner, fraction: f32) -> Layout {
+        let r = Rect::pip(corner, fraction, 16.0 / 9.0, 0.02);
+        let c = match corner {
+            Corner::TopLeft => "tl",
+            Corner::TopRight => "tr",
+            Corner::BottomLeft => "bl",
+            Corner::BottomRight => "br",
+        };
+        Layout {
+            id: format!("pip-{c}"),
+            name: "Picture in picture".into(),
+            tiles: vec![
+                tile("content", 0.0, 0.0, 1.0, 1.0, 0, TileStyle::default()),
+                Tile {
+                    slot: "cam1".into(),
+                    rect: r,
+                    z: 1,
+                    style: framed(),
+                },
+            ],
+        }
+    }
+
+    pub fn side_by_side() -> Layout {
+        Layout {
+            id: "side-by-side".into(),
+            name: "Side by side".into(),
+            tiles: vec![
+                tile("content", 0.0, 0.0, 0.5, 1.0, 0, TileStyle::default()),
+                tile("cam1", 0.5, 0.0, 0.5, 1.0, 0, TileStyle::default()),
+            ],
+        }
+    }
+
+    /// `n` cameras: the first large, the rest in a strip along the bottom.
+    pub fn speaker_strip(n: usize) -> Layout {
+        let n = n.max(1);
+        let mut tiles = vec![];
+        if n == 1 {
+            tiles.push(tile("cam1", 0.0, 0.0, 1.0, 1.0, 0, named()));
+        } else {
+            tiles.push(tile("cam1", 0.0, 0.0, 1.0, 0.78, 0, named()));
+            let others = (n - 1) as f32;
+            let w = 1.0 / others;
+            for i in 1..n {
+                tiles.push(tile(
+                    &format!("cam{}", i + 1),
+                    (i - 1) as f32 * w + 0.004,
+                    0.79,
+                    w - 0.008,
+                    0.21,
+                    0,
+                    named(),
+                ));
+            }
+        }
+        Layout {
+            id: format!("speaker-strip-{n}"),
+            name: "Speaker and strip".into(),
+            tiles,
+        }
+    }
+
+    /// Columns and rows for `n` tiles on a wide canvas.
+    pub fn grid_dims(n: usize) -> (usize, usize) {
+        let n = n.max(1);
+        let score = |cols: usize| {
+            let rows = n.div_ceil(cols);
+            let empty = (cols * rows - n) as f32 / n as f32;
+            let tile_aspect = (16.0 / cols as f32) / (9.0 / rows as f32);
+            empty + 0.5 * (tile_aspect / (16.0 / 9.0)).ln().abs()
+        };
+        // Ties go to more columns.
+        let cols = (1..=n)
+            .rev()
+            .min_by(|a, b| score(*a).total_cmp(&score(*b)))
+            .unwrap_or(1);
+        (cols, n.div_ceil(cols))
+    }
+
+    /// 1 to 16 cameras arranged automatically.
+    pub fn gallery_grid(n: usize) -> Layout {
+        let n = n.clamp(1, 16);
+        let (cols, rows) = grid_dims(n);
+        let (gap, w, h) = (0.006f32, 1.0 / cols as f32, 1.0 / rows as f32);
+        let mut tiles = vec![];
+        for i in 0..n {
+            let (c, r) = (i % cols, i / cols);
+            // the last row is centred when it is short
+            let in_row = if r == rows - 1 { n - r * cols } else { cols };
+            let shift = (cols - in_row) as f32 * w / 2.0;
+            tiles.push(tile(
+                &format!("cam{}", i + 1),
+                shift + c as f32 * w + gap / 2.0,
+                r as f32 * h + gap / 2.0,
+                w - gap,
+                h - gap,
+                0,
+                named(),
+            ));
+        }
+        Layout {
+            id: format!("gallery-{n}"),
+            name: "Gallery".into(),
+            tiles,
+        }
+    }
+
+    /// Content on the left, `n` cameras stacked on the right.
+    pub fn content_sidebar(n: usize) -> Layout {
+        let n = n.clamp(1, 8);
+        let mut tiles = vec![tile(
+            "content",
+            0.0,
+            0.0,
+            0.78,
+            1.0,
+            0,
+            TileStyle::default(),
+        )];
+        let h = 1.0 / n as f32;
+        for i in 0..n {
+            tiles.push(tile(
+                &format!("cam{}", i + 1),
+                0.79,
+                i as f32 * h + 0.004,
+                0.21,
+                h - 0.008,
+                0,
+                named(),
+            ));
+        }
+        Layout {
+            id: format!("content-sidebar-{n}"),
+            name: "Content and sidebar".into(),
+            tiles,
+        }
+    }
+
+    /// Every preset a person is offered by default.
+    pub fn all() -> Vec<Layout> {
+        let mut v = vec![
+            fullscreen("content"),
+            fullscreen("cam1"),
+            side_by_side(),
+            pip(Corner::BottomRight, 0.25),
+            pip(Corner::BottomLeft, 0.25),
+            pip(Corner::TopRight, 0.25),
+            pip(Corner::TopLeft, 0.25),
+        ];
+        v.extend([2, 3, 4].map(speaker_strip));
+        v.extend([2, 3, 4, 6, 9, 16].map(gallery_grid));
+        v.extend([1, 2, 3].map(content_sidebar));
+        v
+    }
+}
+
+/// The layout motion in force at time `t` of an edit list, for re-rendering.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayoutMotion {
+    pub scene: Id,
+    /// The layout before the last change (`None` when there was no change yet).
+    pub from: Option<Id>,
+    /// The layout now.
+    pub to: Option<Id>,
+    pub elapsed_us: Micros,
+    pub mv: LayoutMove,
+}
+
+/// What a scene shows at `t` according to the edit list: the program scene, its layout and any
+/// motion in progress. Layout changes persist for their scene across switches away and back.
+pub fn layout_at(project: &Project, list: &EditList, t: Micros) -> Option<LayoutMotion> {
+    let scene = list.events.iter().rev().find(|e| e.at <= t)?.scene.clone();
+    let changes: Vec<_> = list
+        .layout_events
+        .iter()
+        .filter(|l| l.scene == scene && l.at <= t)
+        .collect();
+    let default = project.scene_layouts.get(&scene).map(|u| u.layout.clone());
+    match changes.as_slice() {
+        [] => Some(LayoutMotion {
+            scene,
+            from: None,
+            to: default,
+            elapsed_us: 0,
+            mv: LayoutMove {
+                duration_us: 0,
+                easing: Easing::Linear,
+            },
+        }),
+        [.., last] => {
+            let prev = if changes.len() >= 2 {
+                Some(changes[changes.len() - 2].layout.clone())
+            } else {
+                default
+            };
+            Some(LayoutMotion {
+                scene,
+                from: prev,
+                to: Some(last.layout.clone()),
+                elapsed_us: t - last.at,
+                mv: LayoutMove {
+                    duration_us: last.duration_us,
+                    easing: last.easing,
+                },
+            })
+        }
+    }
+}
+
+/// The tiles to draw at `t` when re-rendering from an edit list.
+pub fn tiles_at(project: &Project, list: &EditList, t: Micros) -> Vec<TileLayer> {
+    let Some(m) = layout_at(project, list, t) else {
+        return vec![];
+    };
+    let slots = match project.scene_layouts.get(&m.scene) {
+        Some(u) => u.slots.clone(),
+        None => return plain_tiles(project, &m.scene),
+    };
+    let resolve = |id: &Option<Id>| -> Vec<TileLayer> {
+        id.as_ref()
+            .and_then(|i| project.layout(i))
+            .map(|l| l.resolve(&slots))
+            .unwrap_or_default()
+    };
+    let to = resolve(&m.to);
+    match &m.from {
+        Some(_) => frame(&resolve(&m.from), &to, m.elapsed_us, &m.mv),
+        None if to.is_empty() => plain_tiles(project, &m.scene),
+        None => to,
+    }
+}
+
+fn plain_tiles(project: &Project, scene: &str) -> Vec<TileLayer> {
+    project
+        .scene(scene)
+        .map(|s| {
+            s.layers
+                .iter()
+                .enumerate()
+                .map(|(i, l)| TileLayer::plain(l, i as i32))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::time::ms;
+
+    fn slots() -> BTreeMap<Id, Id> {
+        [
+            ("content", "deck"),
+            ("cam1", "c1"),
+            ("cam2", "c2"),
+            ("cam3", "c3"),
+            ("cam4", "c4"),
+        ]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+    }
+
+    #[test]
+    fn every_preset_is_valid_and_tiles_do_not_overlap_unless_layered() {
+        for l in presets::all() {
+            assert!(l.problems().is_empty(), "{}: {:?}", l.id, l.problems());
+            let layered: Vec<&Tile> = l.tiles.iter().filter(|t| t.z == 0).collect();
+            for (i, a) in layered.iter().enumerate() {
+                for b in &layered[i + 1..] {
+                    let o = a.rect.intersect(&b.rect);
+                    assert!(
+                        o.is_none_or(|o| o.w * o.h < 1e-5),
+                        "{}: {} overlaps {}",
+                        l.id,
+                        a.slot,
+                        b.slot
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_gallery_arranges_any_count_into_a_grid() {
+        for n in 1..=16 {
+            let l = presets::gallery_grid(n);
+            assert_eq!(l.tiles.len(), n);
+            let (c, r) = presets::grid_dims(n);
+            assert!(
+                c * r >= n && c * r - n < c,
+                "n={n} {c}x{r}: more than a row of empty cells"
+            );
+        }
+        assert_eq!(presets::grid_dims(1), (1, 1));
+        assert_eq!(presets::grid_dims(4), (2, 2));
+        assert_eq!(presets::grid_dims(2), (2, 1), "side by side beats stacked");
+        assert_eq!(presets::grid_dims(9), (3, 3));
+    }
+
+    #[test]
+    fn resolve_fills_slots_and_skips_empty_ones() {
+        let tiles = presets::pip(Corner::BottomRight, 0.25).resolve(&slots());
+        assert_eq!(
+            tiles
+                .iter()
+                .map(|t| t.layer.source.as_str())
+                .collect::<Vec<_>>(),
+            ["deck", "c1"]
+        );
+        assert!(tiles[1].style.border.is_some());
+        let mut s = slots();
+        s.remove("cam1");
+        assert_eq!(presets::pip(Corner::BottomRight, 0.25).resolve(&s).len(), 1);
+    }
+
+    #[test]
+    fn zoom_crops_the_middle_and_mirror_flips() {
+        let mut l = presets::fullscreen("cam1");
+        l.tiles[0].style.zoom = 2.0;
+        l.tiles[0].style.mirror = true;
+        let t = &l.resolve(&slots())[0];
+        assert!(
+            (t.layer.transform.crop.left - 0.25).abs() < 1e-6
+                && (t.layer.transform.crop.bottom - 0.25).abs() < 1e-6
+        );
+        assert!(t.layer.transform.mirror);
+    }
+
+    #[test]
+    fn blending_glides_shared_slots_and_fades_the_rest() {
+        let a = presets::pip(Corner::BottomRight, 0.25).resolve(&slots()); // deck + c1
+        let b = presets::side_by_side().resolve(&slots()); // deck + c1, different places
+        let c = presets::speaker_strip(2).resolve(&slots()); // c1 + c2 only
+        let mid = blend(&a, &b, 0.5);
+        assert_eq!(mid.len(), 2);
+        let cam = mid
+            .iter()
+            .find(|t| t.slot == "cam1")
+            .unwrap()
+            .layer
+            .transform
+            .rect;
+        let (r0, r1) = (a[1].layer.transform.rect, b[1].layer.transform.rect);
+        assert!(
+            (cam.x - (r0.x + r1.x) / 2.0).abs() < 1e-6
+                && (cam.w - (r0.w + r1.w) / 2.0).abs() < 1e-6
+        );
+        let m = blend(&a, &c, 0.5);
+        let by = |s: &str| m.iter().find(|t| t.slot == s).map(|t| t.layer.opacity);
+        assert_eq!(by("content"), Some(0.5), "left out: fades out");
+        assert_eq!(by("cam2"), Some(0.5), "new: fades in");
+        assert_eq!(by("cam1"), Some(1.0), "shared: stays");
+        assert_eq!(blend(&a, &c, 0.0), a);
+        assert_eq!(blend(&a, &c, 1.0), c);
+    }
+
+    #[test]
+    fn frames_follow_the_easing_and_end_exactly() {
+        let a = presets::fullscreen("cam1").resolve(&slots());
+        let b = presets::speaker_strip(2).resolve(&slots());
+        let mv = LayoutMove {
+            duration_us: ms(1000),
+            easing: Easing::Linear,
+        };
+        let h = |t: Micros| {
+            frame(&a, &b, t, &mv)
+                .iter()
+                .find(|x| x.slot == "cam1")
+                .unwrap()
+                .layer
+                .transform
+                .rect
+                .h
+        };
+        assert!((h(ms(500)) - (1.0 + 0.78) / 2.0).abs() < 1e-5);
+        assert_eq!(frame(&a, &b, ms(1000), &mv), b);
+        assert_eq!(
+            frame(
+                &a,
+                &b,
+                0,
+                &LayoutMove {
+                    duration_us: 0,
+                    easing: Easing::Linear
+                }
+            ),
+            b,
+            "zero is a cut"
+        );
+        for e in [Easing::Linear, Easing::EaseInOut, Easing::EaseOut] {
+            assert_eq!((e.apply(0.0), e.apply(1.0)), (0.0, 1.0));
+            let mut last = -1.0;
+            for i in 0..=100 {
+                let v = e.apply(i as f32 / 100.0);
+                assert!(v >= last);
+                last = v;
+            }
+            assert_eq!(Easing::parse(e.name()), Some(e));
+        }
+    }
+
+    #[test]
+    fn bad_layouts_are_reported() {
+        let mut l = presets::side_by_side();
+        l.tiles[1].slot = "content".into();
+        l.tiles[0].rect.w = 2.0;
+        l.tiles[1].style.zoom = 0.5;
+        assert_eq!(l.problems().len(), 3);
+    }
+
+    #[test]
+    fn layouts_round_trip_through_json_with_defaults() {
+        let l = presets::gallery_grid(6);
+        assert_eq!(
+            serde_json::from_str::<Layout>(&serde_json::to_string(&l).unwrap()).unwrap(),
+            l
+        );
+        let t: Tile =
+            serde_json::from_str(r#"{"slot":"a","rect":{"x":0,"y":0,"w":1,"h":1}}"#).unwrap();
+        assert_eq!((t.z, t.style.zoom, t.style.shadow), (0, 1.0, false));
+    }
+}

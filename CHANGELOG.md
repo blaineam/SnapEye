@@ -66,6 +66,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   WebRTC (same code format as the browser client, kept in step by shared golden vectors), pairing with
   the Windows phone remote and pressing its buttons, screen video and screenshots saved to the
   gallery, nothing uploaded. CI: JVM and Compose tests, emulator tests on API 30 and 35.
+- Studio multi-view layouts (logic): picture in picture, side by side, speaker and strip, gallery grids, content and sidebar as slot templates with per-tile style; switching with easing (live, from a cue, or by automatic rules), recorded in the edit list (version 2) and noted in EDL and FCPXML exports. See `design/STUDIO-PROTOCOL.md`.
 - Studio engine (logic only, not usable yet): `studio-core` (scenes, transitions, titles, rundown,
   edit list, EDL and FCPXML export, versioned project file, state/press surface), `studio-auto`
   (voice-activity detection, auto-director with look-ahead, keyword spotting, standby/resume state

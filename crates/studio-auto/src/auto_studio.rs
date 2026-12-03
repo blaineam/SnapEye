@@ -18,6 +18,7 @@ use studio_core::ui::{Control, OptionView, PressError, StateView, Surface};
 use crate::activity::Activity;
 use crate::director::{Director, DirectorConfig};
 use crate::keyword::{Grammar, Hypothesis, VoiceAction};
+use crate::layout_auto::{AutoLayout, LayoutInputs, LayoutRules};
 use crate::vad::{Vad, VadConfig};
 use crate::voice::{Effect, Phase, VoiceControl};
 
@@ -33,6 +34,9 @@ pub struct Autopilot {
     auto: bool,
     delay_us: Micros,
     note: String,
+    layout: AutoLayout,
+    layout_inputs: LayoutInputs,
+    last_now: Micros,
 }
 
 impl Autopilot {
@@ -46,7 +50,24 @@ impl Autopilot {
             auto: false,
             delay_us,
             note: String::new(),
+            layout: AutoLayout::default(),
+            layout_inputs: LayoutInputs::default(),
+            last_now: 0,
         }
+    }
+
+    /// Turn automatic layouts on by giving them rules (they start disarmed).
+    pub fn set_layout_rules(&mut self, rules: Option<LayoutRules>) {
+        self.layout.set_rules(rules);
+    }
+
+    /// What the host knows now: is content playing, how many feeds there are.
+    pub fn set_layout_inputs(&mut self, inputs: LayoutInputs) {
+        self.layout_inputs = inputs;
+    }
+
+    pub fn auto_layout(&self) -> &AutoLayout {
+        &self.layout
     }
 
     pub fn director(&self) -> &Director {
@@ -127,6 +148,7 @@ impl Autopilot {
 
     /// Advance the program clock: timers, spoken commands that came due, and the director.
     pub fn tick(&mut self, studio: &mut Studio, now: Micros) -> Result<(), StudioError> {
+        self.last_now = now;
         studio.tick(now)?;
         let e = self.voice.tick(now);
         self.apply(studio, now, e);
@@ -138,6 +160,15 @@ impl Autopilot {
                     self.director.sync(now, p);
                 } else {
                     self.director.manual(now, p);
+                }
+            }
+        }
+        if !studio.on_standby() {
+            if let Some(p) = studio.program().cloned() {
+                let cur = studio.current_layout(&p).cloned();
+                if let Some(want) = self.layout.tick(now, &self.layout_inputs, cur.as_ref()) {
+                    // A layout the scene cannot take (no slots) is skipped, not an error for the show.
+                    let _ = studio.set_layout(now, Some(&p), &want, None, Origin::Auto);
                 }
             }
         }
@@ -177,6 +208,7 @@ impl Autopilot {
                 "auto".into(),
                 json!({"on": self.auto, "current": self.director.current()}),
             );
+            p.insert("auto_layout".into(), json!({"armed": self.layout.armed(), "overridden": self.layout.overridden(self.last_now)}));
             p.insert("voice".into(), json!({"standby": self.voice.phase() == Phase::Standby, "pending": self.voice.pending().is_some()}));
         }
     }
@@ -195,6 +227,19 @@ impl Autopilot {
                 self.auto = !self.auto;
                 Ok(())
             }
+            "auto_layout" => {
+                if self.layout.rules().is_none() {
+                    return Err(PressError::Refused(
+                        "no automatic layout rules are set up".into(),
+                    ));
+                }
+                self.layout.set_armed(!self.layout.armed());
+                Ok(())
+            }
+            "auto_layout_resume" => {
+                self.layout.resume();
+                Ok(())
+            }
             "auto_resume" => {
                 self.director.resume();
                 Ok(())
@@ -206,6 +251,10 @@ impl Autopilot {
             }
             _ => {
                 self.note.clear();
+                self.last_now = now;
+                if id.starts_with("layout:") {
+                    self.layout.manual(now);
+                }
                 let before = studio.program().cloned();
                 let standby_before = studio.on_standby();
                 studio.press(now, id, arg)?;
@@ -519,6 +568,67 @@ mod tests {
         a.tick(secs(33)).unwrap();
         assert_eq!(a.studio().program().map(String::as_str), Some("cam1"));
         assert!(!a.studio().on_standby());
+    }
+
+    #[test]
+    fn auto_layout_follows_content_and_a_manual_layout_holds_it_off() {
+        use studio_core::layout::LayoutUse;
+        let mut a = rig();
+        let mut p = a.studio().project().clone();
+        let slots = [("content", "c1"), ("cam1", "c2")]
+            .iter()
+            .map(|(x, y)| (x.to_string(), y.to_string()))
+            .collect();
+        p.scene_layouts.insert(
+            "cam1".into(),
+            LayoutUse {
+                layout: "full-content".into(),
+                slots,
+            },
+        );
+        a.studio = Studio::new(p);
+        a.studio_mut()
+            .switch(0, "cam1", None, Origin::Manual)
+            .unwrap();
+        // not set up: the control refuses, with a reason
+        assert!(a.press(0, "auto_layout", None).is_err());
+        a.pilot.set_layout_rules(Some(LayoutRules {
+            playing_layout: "pip-br".into(),
+            idle_layout: "full-content".into(),
+            gallery_when_idle: false,
+            ..LayoutRules::default()
+        }));
+        a.press(0, "auto_layout", None).unwrap();
+        a.pilot.set_layout_inputs(LayoutInputs {
+            content_playing: true,
+            feeds: 1,
+        });
+        a.tick(secs(5)).unwrap();
+        assert_eq!(
+            a.studio().current_layout("cam1").map(String::as_str),
+            Some("pip-br")
+        );
+        // the operator picks another layout: automatic changes wait
+        a.press(secs(6), "layout:side-by-side", None).unwrap();
+        a.pilot.set_layout_inputs(LayoutInputs {
+            content_playing: false,
+            feeds: 1,
+        });
+        a.tick(secs(10)).unwrap();
+        assert_eq!(
+            a.studio().current_layout("cam1").map(String::as_str),
+            Some("side-by-side")
+        );
+        assert_eq!(
+            a.state().preview.unwrap()["auto_layout"]["overridden"],
+            true
+        );
+        a.press(secs(11), "auto_layout_resume", None).unwrap();
+        a.tick(secs(20)).unwrap();
+        assert_eq!(
+            a.studio().current_layout("cam1").map(String::as_str),
+            Some("full-content")
+        );
     }
 
     #[test]

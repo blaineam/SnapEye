@@ -108,22 +108,49 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
             .source
             .as_ref()
             .and_then(|id| asset_ids.iter().position(|x| *x == id));
+        // A layout cannot be written as clips an editor would arrange the same way, so each
+        // change inside the shot is a marker on it (the program recording shows the real picture).
+        let markers: String = list
+            .layout_events
+            .iter()
+            .filter(|l| l.scene == s.scene && l.at >= s.start && l.at < s.end)
+            .map(|l| {
+                format!(
+                    "              <marker start=\"{}\" duration=\"{}\" value=\"Layout: {}\"/>\n",
+                    t(fps, fps.frame_at(l.at)),
+                    t(fps, 1),
+                    esc(&l.layout)
+                )
+            })
+            .collect();
         match asset {
             Some(i) => {
                 let name = esc(&opts.media[asset_ids[i]].name);
-                o.push_str(&format!(
-                    "            <asset-clip ref=\"a{}\" offset=\"{}\" name=\"{name}\" start=\"{}\" duration=\"{}\" format=\"r1\" tcFormat=\"NDF\"/>\n",
+                let head = format!(
+                    "            <asset-clip ref=\"a{}\" offset=\"{}\" name=\"{name}\" start=\"{}\" duration=\"{}\" format=\"r1\" tcFormat=\"NDF\"",
                     i + 1,
                     t(fps, a),
                     t(fps, a),
                     t(fps, b - a)
-                ));
+                );
+                if markers.is_empty() {
+                    o.push_str(&format!("{head}/>\n"));
+                } else {
+                    o.push_str(&format!("{head}>\n{markers}            </asset-clip>\n"));
+                }
             }
-            None => o.push_str(&format!(
-                "            <gap name=\"Black\" offset=\"{}\" duration=\"{}\"/>\n",
-                t(fps, a),
-                t(fps, b - a)
-            )),
+            None => {
+                let head = format!(
+                    "            <gap name=\"Black\" offset=\"{}\" duration=\"{}\"",
+                    t(fps, a),
+                    t(fps, b - a)
+                );
+                if markers.is_empty() {
+                    o.push_str(&format!("{head}/>\n"));
+                } else {
+                    o.push_str(&format!("{head}>\n{markers}            </gap>\n"));
+                }
+            }
         }
     }
     o.push_str("          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n");
@@ -164,6 +191,13 @@ mod tests {
     fn matches_the_golden_file() {
         let got = to_fcpxml(&sample(), secs(20), &opts());
         let want = include_str!("../tests/golden/sample.fcpxml");
+        assert_eq!(got, want, "\n--- got ---\n{got}");
+    }
+
+    #[test]
+    fn layouts_are_markers_in_the_golden_file() {
+        let got = to_fcpxml(&crate::edit::sample_with_layouts(), secs(20), &opts());
+        let want = include_str!("../tests/golden/layouts.fcpxml");
         assert_eq!(got, want, "\n--- got ---\n{got}");
     }
 
