@@ -97,7 +97,10 @@ dependencies {
 // Robolectric's own downloader got HTTP errors on CI runners. Gradle fetches the Android jar like any
 // other dependency, and Robolectric runs offline from that copy.
 val robolectricJars by configurations.creating
-dependencies { robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+dependencies {
+    robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricJars("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
 val robolectricDir = layout.buildDirectory.dir("robolectric-jars")
 val syncRobolectric = tasks.register<Copy>("syncRobolectricJars") {
     from(robolectricJars); into(robolectricDir)
