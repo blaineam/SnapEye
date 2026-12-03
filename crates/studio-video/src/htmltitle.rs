@@ -1,22 +1,39 @@
 //! Titles from HTML and CSS: a bounded subset drawn by SnapEye itself (no web view), the same on
-//! every platform. Text is set in the bundled Noto Sans (regular and bold; italic is a shear).
+//! every platform. Text is set in the bundled Noto Sans (regular and bold; italic is a shear) or
+//! in a font the HTML brings with `@font-face`.
 //!
 //! Supported
-//! - Elements: `div p span b strong i em u h1 h2 h3 br body`; anything else is a plain box or run.
+//! - Elements: `div p span b strong i em u h1 h2 h3 br img body section header footer ul li`;
+//!   anything else is a plain box or run.
 //! - Selectors: `tag`, `.class`, `#id`, compounds of those (`div.lt`), lists with commas, `*`.
 //!   `style="..."` attributes and `<style>` blocks; inline beats id beats class beats tag.
-//! - Properties: `color background background-color opacity font-size font-weight font-style
-//!   text-align text-decoration(underline) line-height letter-spacing width height max-width padding(-*)
-//!   margin(-*) border(-width/-color) border-radius position(absolute) left right top bottom
-//!   display(none|inline-block) animation(-name/-duration)`.
+//! - Boxes: `color background(-color/-image/-size) opacity font-size font-weight font-style
+//!   font-family text-align text-decoration(underline) line-height letter-spacing width height
+//!   max-width padding(-*) margin(-*) border(-width/-color) border-radius position(absolute)
+//!   left right top bottom display(none|inline-block|flex|grid) transform transform-origin`.
+//! - Flexbox: `flex-direction justify-content align-items align-self gap flex flex-grow
+//!   flex-shrink flex-basis` (one line: no wrapping).
+//! - Grid: `grid-template-columns/rows` (lengths, `%`, `fr`, `auto`, `repeat(n, ...)`), `gap`,
+//!   `grid-column: span n`; items flow into rows.
+//! - Backgrounds: `linear-gradient` (angle or `to ...`, stops with `%`), `radial-gradient`
+//!   (circle, centred), `url(...)` pictures with `background-size: cover|contain|100% 100%`.
+//! - Pictures: PNG, as a `data:` URL or a file (relative names are looked up in
+//!   [`RenderOptions::base_dir`]). `<img>` keeps its proportions when one side is set.
+//! - Transforms: `translate rotate scale skew` (and the X/Y forms), in order, about
+//!   `transform-origin` (default the centre); text and children go with their box.
+//! - Fonts: `@font-face { font-family; src: url(file or data:); font-weight }` with TTF or OTF.
+//! - Animations: `@keyframes` with `from/to/%` frames for opacity, lengths (px or %), colours
+//!   and `transform`; `animation: name duration timing delay count direction` with `linear`,
+//!   `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()`, `infinite`, `alternate`;
+//!   and the built-ins `fade`, `slide-up`, `slide-left`, `typewriter`.
 //! - Lengths: `px %`, `em rem vw vh`. Colours: `#rgb #rgba #rrggbb #rrggbbaa rgb() rgba()` and
 //!   a few names (white, black, red, green, blue, gray, transparent, ...).
-//! - Animations by name: `fade`, `slide-up`, `slide-left`, `typewriter`, with a duration.
 //!
-//! Not supported (reported by [`unsupported`], never silently): flexbox and grid, floats,
-//! transforms, gradients, shadows, images, web fonts (`@font-face`), `@keyframes`/`@media`,
-//! descendant/child selectors, pseudo-classes and elements, and font families other than the
-//! built-in one. Opacity multiplies down to children rather than grouping.
+//! Not supported (reported by [`unsupported`], never silently): floats, shadows (`box-shadow`,
+//! `text-shadow`), `filter`, `@media`, descendant/child selectors and pseudo-classes or elements,
+//! flex wrapping, JPEG/SVG/WebP pictures, WOFF fonts, `calc()`, and font families that are neither
+//! built in nor loaded by `@font-face`. Opacity multiplies down to children rather than grouping.
+//! Unknown elements and properties are ignored.
 
 use std::sync::OnceLock;
 
@@ -269,8 +286,51 @@ impl Selector {
     }
 }
 
+/// The `selector { body }` blocks at the top level of `s`.
+fn css_blocks(s: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = s.trim();
+    while let Some(open) = rest.find('{') {
+        let head = rest[..open].trim().to_string();
+        let mut depth = 0;
+        let mut close = rest.len();
+        for (i, c) in rest[open..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        close = open + i;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        out.push((head, rest[open + 1..close.min(rest.len())].to_string()));
+        rest = rest[(close + 1).min(rest.len())..].trim();
+    }
+    out
+}
+
 fn parse_decls(s: &str) -> Vec<(String, String)> {
-    s.split(';')
+    // Split at semicolons outside parentheses (a `data:` URL has one inside `url(...)`).
+    let (mut depth, mut start) = (0i32, 0usize);
+    let mut parts: Vec<&str> = Vec::new();
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ';' if depth == 0 => {
+                parts.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&s[start..]);
+    parts
+        .into_iter()
         .filter_map(|d| {
             let (k, v) = d.split_once(':')?;
             Some((
@@ -281,7 +341,24 @@ fn parse_decls(s: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn parse_css(css: &str, notes: &mut Vec<String>) -> Vec<Rule> {
+/// One `@keyframes` rule: frames by offset (0..1), each with its declarations.
+type Keyframes = Vec<(f32, Vec<(String, String)>)>;
+
+/// `@font-face` and `@keyframes` blocks, which the renderer understands.
+#[derive(Default)]
+struct AtRules {
+    faces: Vec<FontFace>,
+    keyframes: std::collections::HashMap<String, Keyframes>,
+}
+
+#[derive(Clone, Debug)]
+struct FontFace {
+    family: String,
+    src: String,
+    bold: bool,
+}
+
+fn parse_css(css: &str, notes: &mut Vec<String>, at: &mut AtRules) -> Vec<Rule> {
     let mut clean = String::new();
     let mut rest = css;
     while let Some(a) = rest.find("/*") {
@@ -312,6 +389,55 @@ fn parse_css(css: &str, notes: &mut Vec<String>) -> Vec<Rule> {
         }
         let body = &s[open + 1..close.min(s.len())];
         s = s[(close + 1).min(s.len())..].trim();
+        if head.starts_with("@font-face") {
+            let d = parse_decls(body);
+            let get = |k: &str| d.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+            let src = get("src").and_then(|v| {
+                let i = v.find("url(")?;
+                let rest = &v[i + 4..];
+                Some(
+                    rest[..rest.find(')')?]
+                        .trim()
+                        .trim_matches(['"', '\''])
+                        .to_string(),
+                )
+            });
+            if let (Some(family), Some(src)) = (get("font-family"), src) {
+                let w = get("font-weight").unwrap_or_default();
+                at.faces.push(FontFace {
+                    family: family.trim().trim_matches(['"', '\'']).to_ascii_lowercase(),
+                    src,
+                    bold: w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600),
+                });
+            } else {
+                notes.push("@font-face without a family and a url(...) source".into());
+            }
+            continue;
+        }
+        if let Some(name) = head.strip_prefix("@keyframes") {
+            let frames: Vec<(f32, Vec<(String, String)>)> = css_blocks(body)
+                .into_iter()
+                .flat_map(|(sel, decls)| {
+                    sel.split(',')
+                        .filter_map(|p| match p.trim() {
+                            "from" => Some(0.0),
+                            "to" => Some(1.0),
+                            t => t
+                                .strip_suffix('%')?
+                                .trim()
+                                .parse::<f32>()
+                                .ok()
+                                .map(|v| v / 100.0),
+                        })
+                        .map(move |off| (off, parse_decls(&decls)))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            let mut frames = frames;
+            frames.sort_by(|a, b| a.0.total_cmp(&b.0));
+            at.keyframes.insert(name.trim().to_string(), frames);
+            continue;
+        }
         if head.starts_with('@') {
             notes.push(head.split_whitespace().next().unwrap_or("@").to_string());
             continue;
@@ -451,6 +577,7 @@ enum Anim {
 #[derive(Clone, Debug)]
 struct Style {
     // inherited
+    families: Vec<String>,
     color: [u8; 4],
     size: f32,
     bold: bool,
@@ -476,6 +603,12 @@ struct Style {
     hidden: bool,
     anim: Option<Anim>,
     anim_us: Micros,
+    /// The `@keyframes` animation named, with its timing.
+    anim_name: Option<String>,
+    anim_delay_us: i64,
+    anim_iter: f32,
+    anim_alternate: bool,
+    anim_ease: [f32; 4],
     gradient: Option<Gradient>,
     bg_image: Option<String>,
     bg_size: BgSize,
@@ -607,6 +740,7 @@ enum BgSize {
 impl Style {
     fn root() -> Style {
         Style {
+            families: Vec::new(),
             color: [255, 255, 255, 255],
             size: 16.0,
             bold: false,
@@ -631,6 +765,11 @@ impl Style {
             hidden: false,
             anim: None,
             anim_us: 500_000,
+            anim_name: None,
+            anim_delay_us: 0,
+            anim_iter: 1.0,
+            anim_alternate: false,
+            anim_ease: EASE,
             gradient: None,
             bg_image: None,
             bg_size: BgSize::Auto,
@@ -653,6 +792,7 @@ impl Style {
 
     fn child_of(p: &Style) -> Style {
         Style {
+            families: p.families.clone(),
             color: p.color,
             size: p.size,
             bold: p.bold,
@@ -672,6 +812,8 @@ struct Ctx {
     ch: f32,
     /// Where relative file names (images, fonts) are looked up.
     base: Option<std::path::PathBuf>,
+    keyframes: std::collections::HashMap<String, Keyframes>,
+    t: Option<Micros>,
     images: std::cell::RefCell<std::collections::HashMap<String, Option<std::sync::Arc<Img>>>>,
 }
 
@@ -681,6 +823,8 @@ impl Ctx {
             cw,
             ch,
             base,
+            keyframes: Default::default(),
+            t: None,
             images: Default::default(),
         }
     }
@@ -775,6 +919,9 @@ fn load_image(src: &str, base: Option<&std::path::Path>) -> Option<Img> {
     }
     Some(Img { w, h, rgba })
 }
+
+/// CSS `ease`, as the control points of a cubic Bézier.
+const EASE: [f32; 4] = [0.25, 0.1, 0.25, 1.0];
 
 /// A gradient background: a line at `angle` degrees (CSS: 0 is up, 90 is right) or a circle.
 #[derive(Clone, Debug)]
@@ -974,6 +1121,13 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
         "font-weight" => s.bold = v == "bold" || v.parse::<u32>().is_ok_and(|n| n >= 600),
         "font-style" => s.italic = v == "italic" || v == "oblique",
         "text-decoration" | "text-decoration-line" => s.underline = v.contains("underline"),
+        "font-family" => {
+            s.families = v
+                .split(',')
+                .map(|f| f.trim().trim_matches(['"', '\'']).to_ascii_lowercase())
+                .filter(|f| !f.is_empty())
+                .collect();
+        }
         "text-align" => {
             s.align = match v {
                 "center" => Align::Center,
@@ -1148,25 +1302,61 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
                     .unwrap_or(1);
             }
         }
-        "animation" | "animation-name" => {
-            for t in v.split_whitespace() {
-                match t.to_ascii_lowercase().replace('_', "-").as_str() {
-                    "fade" | "fade-in" | "fadein" => s.anim = Some(Anim::Fade),
-                    "slide-up" | "slideup" => s.anim = Some(Anim::SlideUp),
-                    "slide-left" | "slideleft" | "slide-in-left" => s.anim = Some(Anim::SlideLeft),
-                    "typewriter" => s.anim = Some(Anim::Typewriter),
-                    t if t.ends_with("ms") => {
-                        if let Ok(n) = t.trim_end_matches("ms").parse::<f32>() {
-                            s.anim_us = (n * 1000.0) as Micros;
-                        }
+        "animation" => {
+            // name, duration, delay, timing function, iteration count, direction, in any order
+            let mut times = 0;
+            for t in split_top_level(v) {
+                let low = t.to_ascii_lowercase().replace('_', "-");
+                let secs = |x: &str| -> Option<f32> {
+                    if let Some(n) = x.strip_suffix("ms") {
+                        n.parse::<f32>().ok().map(|n| n / 1000.0)
+                    } else {
+                        x.strip_suffix('s')?.parse::<f32>().ok()
                     }
-                    t if t.ends_with('s') => {
-                        if let Ok(n) = t.trim_end_matches('s').parse::<f32>() {
-                            s.anim_us = (n * 1_000_000.0) as Micros;
-                        }
+                };
+                if let Some(sec) = secs(&low) {
+                    if times == 0 {
+                        s.anim_us = (sec * 1_000_000.0) as Micros;
+                    } else {
+                        s.anim_delay_us = (sec * 1_000_000.0) as i64;
                     }
-                    _ => {}
+                    times += 1;
+                } else if low == "infinite" {
+                    s.anim_iter = f32::INFINITY;
+                } else if let Ok(n) = low.parse::<f32>() {
+                    s.anim_iter = n;
+                } else if let Some(e) = parse_ease(&low) {
+                    s.anim_ease = e;
+                } else if low == "alternate" || low == "alternate-reverse" {
+                    s.anim_alternate = true;
+                } else if matches!(
+                    low.as_str(),
+                    "forwards" | "backwards" | "both" | "normal" | "none" | "running"
+                ) {
+                } else {
+                    set_animation_name(s, &low, &t);
                 }
+            }
+        }
+        "animation-name" => set_animation_name(s, &v.to_ascii_lowercase().replace('_', "-"), v),
+        "animation-delay" => {
+            if let Some(n) = v.strip_suffix("ms").and_then(|n| n.parse::<f32>().ok()) {
+                s.anim_delay_us = (n * 1000.0) as i64;
+            } else if let Some(n) = v.strip_suffix('s').and_then(|n| n.parse::<f32>().ok()) {
+                s.anim_delay_us = (n * 1_000_000.0) as i64;
+            }
+        }
+        "animation-iteration-count" => {
+            s.anim_iter = if v == "infinite" {
+                f32::INFINITY
+            } else {
+                v.parse().unwrap_or(1.0)
+            };
+        }
+        "animation-direction" => s.anim_alternate = v.starts_with("alternate"),
+        "animation-timing-function" => {
+            if let Some(e) = parse_ease(&v.to_ascii_lowercase()) {
+                s.anim_ease = e;
             }
         }
         "animation-duration" => {
@@ -1185,6 +1375,250 @@ fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
         }
         _ => {}
     }
+}
+
+/// Split on whitespace outside parentheses.
+fn split_top_level(v: &str) -> Vec<String> {
+    let (mut depth, mut cur) = (0i32, String::new());
+    let mut out = Vec::new();
+    for c in v.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if c.is_whitespace() && depth == 0 {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(c);
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn parse_ease(v: &str) -> Option<[f32; 4]> {
+    match v {
+        "linear" => Some([0.0, 0.0, 1.0, 1.0]),
+        "ease" => Some(EASE),
+        "ease-in" => Some([0.42, 0.0, 1.0, 1.0]),
+        "ease-out" => Some([0.0, 0.0, 0.58, 1.0]),
+        "ease-in-out" => Some([0.42, 0.0, 0.58, 1.0]),
+        _ => {
+            let inner = v.strip_prefix("cubic-bezier(")?.strip_suffix(')')?;
+            let n: Vec<f32> = inner
+                .split(',')
+                .filter_map(|x| x.trim().parse().ok())
+                .collect();
+            (n.len() == 4).then(|| [n[0], n[1], n[2], n[3]])
+        }
+    }
+}
+
+/// An animation name: one of the built-in ones (`fade`, `slide-up`, `slide-left`, `typewriter`),
+/// or a `@keyframes` name (matched when the style is computed).
+fn set_animation_name(s: &mut Style, low: &str, original: &str) {
+    match low {
+        "fade" | "fade-in" | "fadein" => s.anim = Some(Anim::Fade),
+        "slide-up" | "slideup" => s.anim = Some(Anim::SlideUp),
+        "slide-left" | "slideleft" | "slide-in-left" => s.anim = Some(Anim::SlideLeft),
+        "typewriter" => s.anim = Some(Anim::Typewriter),
+        _ => {}
+    }
+    s.anim_name = Some(original.trim().to_string());
+}
+
+/// The progress of a cubic Bézier timing function at linear progress `x` (0..1).
+fn bezier(e: [f32; 4], x: f32) -> f32 {
+    let at = |t: f32, a: f32, b: f32| {
+        3.0 * (1.0 - t).powi(2) * t * a + 3.0 * (1.0 - t) * t * t * b + t * t * t
+    };
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    for _ in 0..30 {
+        let mid = (lo + hi) / 2.0;
+        if at(mid, e[0], e[2]) < x {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    at((lo + hi) / 2.0, e[1], e[3])
+}
+
+/// Move the style to where its `@keyframes` animation has got to.
+fn apply_keyframes(s: &mut Style, parent: &Style, c: &Ctx, notes: &mut Vec<String>) {
+    let Some(name) = s.anim_name.clone() else {
+        return;
+    };
+    let Some(frames) = c.keyframes.get(&name) else {
+        return;
+    };
+    if frames.is_empty() {
+        return;
+    }
+    let dur = s.anim_us.max(1) as f64;
+    // With no time given the title is shown finished: the end of an animation that has an end,
+    // the start of one that loops for ever.
+    let t = c.t.unwrap_or_else(|| {
+        if s.anim_iter.is_finite() {
+            (s.anim_delay_us as f64 + dur * f64::from(s.anim_iter)) as u64
+        } else {
+            s.anim_delay_us.max(0) as u64
+        }
+    });
+    let elapsed = t as f64 - s.anim_delay_us as f64;
+    let total = (elapsed / dur).max(0.0);
+    let iters = f64::from(s.anim_iter);
+    let (iter, mut p) = if total >= iters {
+        // Finished: the last iteration's end state stays.
+        ((iters.ceil() - 1.0).max(0.0), 1.0)
+    } else {
+        (total.floor(), total - total.floor())
+    };
+    if s.anim_alternate && (iter as u64) % 2 == 1 {
+        p = 1.0 - p;
+    }
+    let eased = bezier(s.anim_ease, p as f32);
+    // Every property the frames set.
+    let mut props: Vec<String> = Vec::new();
+    for (_, decls) in frames {
+        for (k, _) in decls {
+            if !props.contains(k) {
+                props.push(k.clone());
+            }
+        }
+    }
+    for prop in props {
+        let series: Vec<(f32, &str)> = frames
+            .iter()
+            .filter_map(|(off, d)| {
+                d.iter()
+                    .find(|(k, _)| *k == prop)
+                    .map(|(_, v)| (*off, v.as_str()))
+            })
+            .collect();
+        let Some(first) = series.first() else {
+            continue;
+        };
+        let (a, b, k) = if eased <= first.0 {
+            (first.1, first.1, 0.0)
+        } else if let Some(last) = series.last().filter(|l| eased >= l.0) {
+            (last.1, last.1, 0.0)
+        } else {
+            let i = series
+                .iter()
+                .position(|(o, _)| *o > eased)
+                .unwrap_or(series.len() - 1)
+                .max(1);
+            let (o0, v0) = series[i - 1];
+            let (o1, v1) = series[i];
+            (v0, v1, ((eased - o0) / (o1 - o0).max(1e-6)).clamp(0.0, 1.0))
+        };
+        // Before the first frame that sets opacity or transform, the element's own style holds,
+        // but a `from` that omits them means opacity 1 and no transform.
+        let value = lerp_value(&prop, a, b, k, s, c);
+        match (prop.as_str(), value) {
+            ("opacity", Some(v)) => s.opacity = parent.opacity * v.parse::<f32>().unwrap_or(1.0),
+            ("transform", _) => {
+                let (from, to) = (parse_transform(a, s.size, c), parse_transform(b, s.size, c));
+                s.transform = lerp_transform(&from, &to, k);
+            }
+            (_, Some(v)) => apply(s, &prop, &v, c, notes),
+            _ => {}
+        }
+    }
+}
+
+/// A CSS value between `a` and `b` at `k`, as text `apply` can read; `None` when it cannot be
+/// blended (then the value holds until the halfway point and then jumps).
+fn lerp_value(prop: &str, a: &str, b: &str, k: f32, s: &Style, c: &Ctx) -> Option<String> {
+    let mix = |x: f32, y: f32| x + (y - x) * k;
+    if a == b {
+        return Some(a.to_string());
+    }
+    // Colours.
+    if let (Some(x), Some(y)) = (parse_color(a), parse_color(b)) {
+        let ch = |i: usize| mix(f32::from(x[i]), f32::from(y[i])).round() as u8;
+        return Some(format!(
+            "rgba({}, {}, {}, {})",
+            ch(0),
+            ch(1),
+            ch(2),
+            f32::from(ch(3)) / 255.0
+        ));
+    }
+    // Plain numbers (opacity, flex-grow...).
+    if let (Ok(x), Ok(y)) = (a.parse::<f32>(), b.parse::<f32>()) {
+        return Some(format!("{}", mix(x, y)));
+    }
+    // Lengths in the same unit.
+    let (la, lb) = (
+        parse_len(a, s.size, c.cw, c.ch)?,
+        parse_len(b, s.size, c.cw, c.ch)?,
+    );
+    match (la, lb) {
+        (Len::Px(x), Len::Px(y)) => Some(format!("{}px", mix(x, y))),
+        (Len::Pct(x), Len::Pct(y)) => Some(format!("{}%", mix(x, y))),
+        _ => {
+            let _ = prop;
+            Some(if k < 0.5 { a } else { b }.to_string())
+        }
+    }
+}
+
+fn lerp_transform(from: &[TOp], to: &[TOp], k: f32) -> Vec<TOp> {
+    let identity = |op: &TOp| match op {
+        TOp::Translate(..) => TOp::Translate(Len::Px(0.0), Len::Px(0.0)),
+        TOp::Rotate(_) => TOp::Rotate(0.0),
+        TOp::Scale(..) => TOp::Scale(1.0, 1.0),
+        TOp::Skew(..) => TOp::Skew(0.0, 0.0),
+    };
+    let n = from.len().max(to.len());
+    let mix = |x: f32, y: f32| x + (y - x) * k;
+    let mixl = |x: Len, y: Len| match (x, y) {
+        (Len::Px(a), Len::Px(b)) => Len::Px(mix(a, b)),
+        (Len::Pct(a), Len::Pct(b)) => Len::Pct(mix(a, b)),
+        // A zero length is zero in any unit.
+        (Len::Px(0.0), Len::Pct(b)) => Len::Pct(mix(0.0, b)),
+        (Len::Pct(a), Len::Px(0.0)) => Len::Pct(mix(a, 0.0)),
+        (a, b) => {
+            if k < 0.5 {
+                a
+            } else {
+                b
+            }
+        }
+    };
+    (0..n)
+        .map(|i| {
+            let (a, b) = (from.get(i).cloned(), to.get(i).cloned());
+            let (a, b) = match (a, b) {
+                (Some(a), Some(b)) => (a, b),
+                (Some(a), None) => (a.clone(), identity(&a)),
+                (None, Some(b)) => (identity(&b), b),
+                (None, None) => unreachable!(),
+            };
+            match (a, b) {
+                (TOp::Translate(ax, ay), TOp::Translate(bx, by)) => {
+                    TOp::Translate(mixl(ax, bx), mixl(ay, by))
+                }
+                (TOp::Rotate(a), TOp::Rotate(b)) => TOp::Rotate(mix(a, b)),
+                (TOp::Scale(ax, ay), TOp::Scale(bx, by)) => TOp::Scale(mix(ax, bx), mix(ay, by)),
+                (TOp::Skew(ax, ay), TOp::Skew(bx, by)) => TOp::Skew(mix(ax, bx), mix(ay, by)),
+                (a, b) => {
+                    if k < 0.5 {
+                        a
+                    } else {
+                        b
+                    }
+                }
+            }
+        })
+        .collect()
 }
 
 /// The functions of a `transform` value, in order.
@@ -1304,6 +1738,7 @@ fn compute(e: &El, parent: &Style, rules: &[Rule], c: &Ctx, notes: &mut Vec<Stri
     for (k, v) in parse_decls(&e.style) {
         apply(&mut s, &k, &v, c, notes);
     }
+    apply_keyframes(&mut s, parent, c, notes);
     s
 }
 
@@ -1348,7 +1783,82 @@ struct LBox {
     content: Content,
 }
 
+/// Web fonts loaded for the render in progress, by family name (lower case).
+type FaceMap = std::collections::HashMap<String, (Option<&'static Font>, Option<&'static Font>)>;
+
+thread_local! {
+    static FACES: std::cell::RefCell<FaceMap> = std::cell::RefCell::new(FaceMap::new());
+}
+
+/// Fonts already read from a file or data URL, kept for the life of the process (a title that
+/// animates renders every frame; the font is loaded once).
+fn font_cache(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, Option<&'static Font>>> {
+    static C: OnceLock<std::sync::Mutex<std::collections::HashMap<String, Option<&'static Font>>>> =
+        OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// Loads the `@font-face` fonts for one render and takes them away again when dropped.
+struct FaceGuard;
+
+impl FaceGuard {
+    fn load(faces: &[FontFace], ctx: &Ctx) -> FaceGuard {
+        let mut map = FaceMap::new();
+        for f in faces {
+            let key = format!("{:?}|{}", ctx.base, f.src);
+            let font = {
+                let mut cache = font_cache().lock().expect("font cache");
+                *cache.entry(key).or_insert_with(|| {
+                    let bytes = if let Some(rest) = f.src.strip_prefix("data:") {
+                        rest.split_once(',').and_then(|(_, d)| base64_decode(d))
+                    } else {
+                        let p = std::path::Path::new(&f.src);
+                        let path = if p.is_absolute() {
+                            Some(p.to_path_buf())
+                        } else {
+                            ctx.base.as_ref().map(|b| b.join(p))
+                        };
+                        path.and_then(|p| std::fs::read(p).ok())
+                    };
+                    bytes
+                        .and_then(|b| Font::from_bytes(b, FontSettings::default()).ok())
+                        .map(|font| &*Box::leak(Box::new(font)))
+                })
+            };
+            let slot = map.entry(f.family.clone()).or_default();
+            if f.bold {
+                slot.1 = font.or(slot.1);
+            } else {
+                slot.0 = font.or(slot.0);
+            }
+        }
+        FACES.with(|c| *c.borrow_mut() = map);
+        FaceGuard
+    }
+}
+
+impl Drop for FaceGuard {
+    fn drop(&mut self) {
+        FACES.with(|c| c.borrow_mut().clear());
+    }
+}
+
 fn font_of(s: &Style) -> &'static Font {
+    for fam in &s.families {
+        let hit = FACES.with(|c| {
+            c.borrow().get(fam).and_then(|(regular, bold)| {
+                if s.bold {
+                    bold.or(*regular)
+                } else {
+                    regular.or(*bold)
+                }
+            })
+        });
+        if let Some(f) = hit {
+            return f;
+        }
+    }
     if s.bold {
         &fonts().bold
     } else {
@@ -2782,25 +3292,58 @@ fn draw_word(c: &mut Canvas, w: &Word, x: f32, baseline: f32) {
 pub fn unsupported(html: &str) -> Vec<String> {
     let parsed = parse_html(html);
     let mut notes = parsed.seen.clone();
-    let rules = parse_css(&parsed.css, &mut notes);
+    let mut at = AtRules::default();
+    let rules = parse_css(&parsed.css, &mut notes, &mut at);
     let ctx = Ctx::new(1920.0, 1080.0, None);
-    fn walk(e: &El, parent: &Style, rules: &[Rule], ctx: &Ctx, notes: &mut Vec<String>) {
+    let known: Vec<String> = at.faces.iter().map(|f| f.family.clone()).collect();
+    // The first family the renderer can draw in decides; one it cannot (and no later one it can)
+    // is reported, because the text will come out in Noto Sans instead.
+    let family_note = |v: &str, notes: &mut Vec<String>| {
+        let ok = v.split(',').any(|f| {
+            let f = f.trim().trim_matches(['"', '\'']).to_ascii_lowercase();
+            known.contains(&f)
+                || matches!(
+                    f.as_str(),
+                    "noto sans" | "sans-serif" | "serif" | "monospace" | "system-ui" | "inherit"
+                )
+        });
+        if !ok {
+            notes.push("font-family (drawn in Noto Sans)".into());
+        }
+    };
+    fn walk(
+        e: &El,
+        parent: &Style,
+        rules: &[Rule],
+        ctx: &Ctx,
+        notes: &mut Vec<String>,
+        family_note: &dyn Fn(&str, &mut Vec<String>),
+    ) {
         let s = compute(e, parent, rules, ctx, notes);
         for n in &e.children {
             if let Node::El(c) = n {
-                walk(c, &s, rules, ctx, notes);
+                walk(c, &s, rules, ctx, notes, family_note);
             }
         }
         for (k, v) in parse_decls(&e.style) {
-            if k == "font-family" && !v.to_ascii_lowercase().contains("noto sans") {
-                notes.push("font-family (drawn in Noto Sans)".into());
+            if k == "font-family" {
+                family_note(&v, notes);
             }
         }
     }
-    walk(&parsed.root, &Style::root(), &rules, &ctx, &mut notes);
+    walk(
+        &parsed.root,
+        &Style::root(),
+        &rules,
+        &ctx,
+        &mut notes,
+        &family_note,
+    );
     for r in &rules {
-        if r.decls.iter().any(|(k, _)| k == "font-family") {
-            notes.push("font-family (drawn in Noto Sans)".into());
+        for (k, v) in &r.decls {
+            if k == "font-family" {
+                family_note(v, &mut notes);
+            }
         }
     }
     notes.sort();
@@ -2831,8 +3374,12 @@ pub fn render_with(
 ) -> Option<RenderedTitle> {
     let parsed = parse_html(html);
     let mut notes = Vec::new();
-    let rules = parse_css(&parsed.css, &mut notes);
-    let ctx = Ctx::new(w as f32, h as f32, opts.base_dir.clone());
+    let mut at = AtRules::default();
+    let rules = parse_css(&parsed.css, &mut notes, &mut at);
+    let mut ctx = Ctx::new(w as f32, h as f32, opts.base_dir.clone());
+    ctx.keyframes = std::mem::take(&mut at.keyframes);
+    ctx.t = t;
+    let _faces = FaceGuard::load(&at.faces, &ctx);
     // Plain text is 1/45 of the canvas height (24 px on 1080 lines); CSS pixels are canvas pixels.
     let mut root = Style::root();
     root.size = (h as f32 / 45.0).max(8.0);
@@ -2898,6 +3445,28 @@ pub fn render_with(
 /// [`render`] with a time).
 #[derive(Default)]
 pub struct HtmlTitleRaster;
+
+/// As [`HtmlTitleRaster`], looking for the image and font files a title names in `base_dir`.
+pub struct HtmlTitleRasterIn {
+    pub base_dir: std::path::PathBuf,
+}
+
+impl TitleRasterizer for HtmlTitleRasterIn {
+    fn rasterize(&self, html: &str, canvas_w: u32, canvas_h: u32) -> RenderedTitle {
+        let opts = RenderOptions {
+            base_dir: Some(self.base_dir.clone()),
+        };
+        render_with(html, canvas_w, canvas_h, None, &opts).unwrap_or(RenderedTitle {
+            frame: Frame::solid(1, 1, [0, 0, 0, 0], 0),
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 1.0 / canvas_w as f32,
+                h: 1.0 / canvas_h as f32,
+            },
+        })
+    }
+}
 
 impl TitleRasterizer for HtmlTitleRaster {
     fn rasterize(&self, html: &str, canvas_w: u32, canvas_h: u32) -> RenderedTitle {

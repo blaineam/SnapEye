@@ -223,17 +223,32 @@ fn animations_run_by_name_over_their_duration() {
 fn what_is_not_supported_is_said_not_hidden() {
     let notes = unsupported(
         r#"<style>
-            @keyframes spin { from {opacity:0} to {opacity:1} }
+            @media (min-width: 600px) { div { color: red } }
             .a .b { color: red }
             p { font-family: Comic Sans MS }
+            div::before { content: "x" }
         </style>
-        <div style="display:flex;transform:rotate(3deg);background:linear-gradient(red, blue)"><img src="x.png"></div>"#,
+        <div style="float:left;box-shadow:0 0 4px red;text-shadow:1px 1px red;filter:blur(2px)">x</div>"#,
     );
     let all = notes.join(" | ");
-    for want in ["@keyframes", "selector", "font-family"] {
+    for want in [
+        "@media",
+        "selector",
+        "font-family",
+        "float",
+        "box-shadow",
+        "text-shadow",
+        "filter",
+    ] {
         assert!(all.contains(want), "{want} missing from: {all}");
     }
     assert!(unsupported(r#"<div style="color:red;padding:4px">Hi</div>"#).is_empty());
+    // What used to be on this list is drawn now.
+    assert!(unsupported(
+        r#"<style>@keyframes k { from { opacity: 0 } to { opacity: 1 } }</style>
+           <div style="display:flex;transform:rotate(3deg);background:linear-gradient(red, blue);animation:k 1s"></div>"#
+    )
+    .is_empty());
 }
 
 #[test]
@@ -708,4 +723,157 @@ fn text_in_a_flex_row_is_laid_out_in_its_items_and_a_shrinking_container_fits_th
         wide.frame.height < narrow.frame.height * 2,
         "and it is one line high"
     );
+}
+
+// ---- fonts and keyframes ----
+
+fn bold_font_bytes() -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../studio-slides/assets/NotoSans-Bold.ttf"),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_font_face_from_a_file_or_a_data_url_is_used_for_its_family() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("heavy.ttf"), bold_font_bytes()).unwrap();
+    let opts = RenderOptions {
+        base_dir: Some(dir.path().to_path_buf()),
+    };
+    let css = "@font-face { font-family: 'Heavy'; src: url(heavy.ttf) }";
+    let text = |family: &str| {
+        format!(
+            r#"<style>{css}</style><div style="font-size:40px;font-family:{family}">Wide Words</div>"#
+        )
+    };
+    let heavy = render_with(&text("Heavy"), W, H, None, &opts).unwrap();
+    let plain = render_with(&text("Nothing"), W, H, None, &opts).unwrap();
+    let bold = render_with(
+        r#"<b style="font-size:40px">Wide Words</b>"#,
+        W,
+        H,
+        None,
+        &opts,
+    )
+    .unwrap();
+    assert!(
+        heavy.frame.width > plain.frame.width + 5,
+        "{} vs {}",
+        heavy.frame.width,
+        plain.frame.width
+    );
+    assert_eq!(
+        heavy.frame.width, bold.frame.width,
+        "the bold file draws as the built-in bold does"
+    );
+    // The same from a data URL, which needs no folder.
+    let data = format!(
+        "@font-face {{ font-family: Data; src: url(data:font/ttf;base64,{}) }}",
+        b64(&bold_font_bytes())
+    );
+    let d = render(&format!(r#"<style>{data}</style><div style="font-size:40px;font-family:Data, sans-serif">Wide Words</div>"#), W, H, None).unwrap();
+    assert_eq!(d.frame.width, bold.frame.width);
+    // The family is reported only when it cannot be found.
+    assert!(unsupported(&format!(
+        r#"<style>{css}</style><div style="font-family:Heavy">x</div>"#
+    ))
+    .is_empty());
+    assert!(unsupported(r#"<div style="font-family:Heavy">x</div>"#)
+        .iter()
+        .any(|n| n.contains("font-family")));
+    // A file that is not there is the plain font again, and is not a crash.
+    let missing = render_with(&text("Heavy"), W, H, None, &RenderOptions::default()).unwrap();
+    assert_eq!(missing.frame.width, plain.frame.width);
+}
+
+#[test]
+fn keyframes_animate_opacity_position_colour_and_transform_with_easing() {
+    let css = "@keyframes rise { from { opacity: 0; left: 0px } to { opacity: 1; left: 100px } }";
+    let html = format!(
+        r#"<style>{css}</style><div style="position:absolute;top:10px;width:40px;height:20px;background:#ff0000;animation:rise 1s linear"></div>"#
+    );
+    assert!(
+        render(&html, W, H, Some(0)).is_none(),
+        "invisible at the start"
+    );
+    let half = render(&html, W, H, Some(500_000)).unwrap();
+    assert!(
+        (half.rect.x * W as f32 - 50.0).abs() < 2.0,
+        "halfway along: {}",
+        half.rect.x * W as f32
+    );
+    assert!(
+        (half.frame.pixel(5, 5)[3] as i32 - 128).abs() < 6,
+        "half opaque: {}",
+        half.frame.pixel(5, 5)[3]
+    );
+    let end = render(&html, W, H, Some(2_000_000)).unwrap();
+    assert!(
+        (end.rect.x * W as f32 - 100.0).abs() < 2.0 && end.frame.pixel(5, 5)[3] == 255,
+        "it stays where it ended"
+    );
+    // With no time asked for, a finished title is shown finished.
+    let fin = render(&html, W, H, None).unwrap();
+    assert!((fin.rect.x * W as f32 - 100.0).abs() < 2.0);
+
+    // Colours blend, and a percentage step in the middle is honoured.
+    let colour = r#"<style>@keyframes c { 0% { background-color: #ff0000 } 50% { background-color: #0000ff } 100% { background-color: #00ff00 } }</style><div style="width:20px;height:20px;animation:c 2s linear"></div>"#;
+    let mid = render(colour, W, H, Some(1_000_000))
+        .unwrap()
+        .frame
+        .pixel(10, 10);
+    assert!(mid[2] > 240 && mid[0] < 15, "blue at 50%: {mid:?}");
+    let q = render(colour, W, H, Some(500_000))
+        .unwrap()
+        .frame
+        .pixel(10, 10);
+    assert!(
+        q[0].abs_diff(128) < 6 && q[2].abs_diff(128) < 6,
+        "purple at 25%: {q:?}"
+    );
+
+    // Transforms blend function by function.
+    let spin = r#"<style>@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(90deg) } }</style><div style="position:absolute;left:100px;top:100px;width:100px;height:20px;background:#00ff00;animation:spin 1s linear"></div>"#;
+    let start = render(spin, W, H, Some(0)).unwrap();
+    assert_eq!((start.frame.width, start.frame.height), (100, 20));
+    let done = render(spin, W, H, Some(1_000_000)).unwrap();
+    assert!(
+        (done.frame.width as i32 - 20).abs() <= 2 && (done.frame.height as i32 - 100).abs() <= 2
+    );
+
+    // Delay, and a loop that repeats (and one that goes back and forth).
+    let delayed = format!(
+        r#"<style>{css}</style><div style="position:absolute;top:10px;width:40px;height:20px;background:#ff0000;animation:rise 1s linear 2s"></div>"#
+    );
+    assert!(
+        render(&delayed, W, H, Some(1_000_000)).is_none(),
+        "still waiting"
+    );
+    assert!(
+        (render(&delayed, W, H, Some(2_500_000)).unwrap().rect.x * W as f32 - 50.0).abs() < 2.0
+    );
+    let looped = format!(
+        r#"<style>{css}</style><div style="position:absolute;top:10px;width:40px;height:20px;background:#ff0000;animation:rise 1s linear infinite"></div>"#
+    );
+    let x = |t| render(&looped, W, H, Some(t)).map(|r| r.rect.x * W as f32);
+    assert!(
+        (x(2_250_000).unwrap() - 25.0).abs() < 2.0,
+        "the third pass is a quarter through"
+    );
+    let back = looped.replace("infinite", "infinite alternate");
+    let xb = render(&back, W, H, Some(1_250_000))
+        .map(|r| r.rect.x * W as f32)
+        .unwrap();
+    assert!(
+        (xb - 75.0).abs() < 2.0,
+        "the second pass runs backwards: {xb}"
+    );
+    // Easing changes the middle: ease-in is behind linear at half time.
+    let eased = format!(
+        r#"<style>{css}</style><div style="position:absolute;top:10px;width:40px;height:20px;background:#ff0000;animation:rise 1s ease-in"></div>"#
+    );
+    let xe = render(&eased, W, H, Some(500_000)).unwrap().rect.x * W as f32;
+    assert!(xe < 45.0, "ease-in starts slowly: {xe}");
 }

@@ -14,7 +14,6 @@ use studio_core::project::Project;
 use studio_core::time::{Fps, Micros};
 
 use crate::gpu::Gpu;
-use crate::htmltitle::HtmlTitleRaster;
 use crate::program::Program;
 use crate::record::{Manifest, RecordError, SinkFactory};
 use crate::rerender::{render_kept, IsoReader, TitleSource};
@@ -204,7 +203,10 @@ fn run(
         readers.insert(s.source.clone(), r);
     }
     let mut program = Program::new(gpu, manifest.canvas_width, manifest.canvas_height);
-    program.set_title_rasterizer(Box::new(HtmlTitleRaster));
+    // Titles may name pictures and fonts that sit beside the recording.
+    program.set_title_rasterizer(Box::new(crate::htmltitle::HtmlTitleRasterIn {
+        base_dir: req.dir.clone(),
+    }));
     // The recorded captions, moved onto the edited output's clock (today the edit only trims the
     // end, so the kept stretch is `0..length`) and burned in again.
     if let Some(cues) = manifest.read_captions(&req.dir)? {
