@@ -1594,6 +1594,8 @@ fn start(config: &HostConfig) -> Running {
         .filter(|s| s.id.starts_with("cam"))
         .map(|s| s.id.clone())
         .collect();
+    // Look at the machine's encoders now, on a thread, so the first Record press is quick.
+    studio_video::prewarm_recording();
     let (video, bare, adapter) =
         match Gpu::shared(Prefer::Fastest).or_else(|_| Gpu::shared(Prefer::Software)) {
             Ok(gpu) => {
