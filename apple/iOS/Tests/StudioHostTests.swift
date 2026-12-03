@@ -31,8 +31,9 @@ final class StudioHostTests: XCTestCase {
         XCTAssertThrowsError(try StudioClient(transport: host()).press("no_such_control")) { XCTAssertFalse($0.localizedDescription.isEmpty) }
     }
 
-    /// Records two seconds through the real engine and returns the program file.
-    private func recordTwoSeconds() throws -> (file: URL, cleanup: () -> Void) {
+    /// Records two seconds through the real engine and returns the program file. With `tone`, a 440 Hz tone is fed to
+    /// the first microphone input the whole time.
+    private func recordTwoSeconds(tone: Bool = false) throws -> (file: URL, cleanup: () -> Void) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let cleanup: () -> Void = { try? FileManager.default.removeItem(at: dir) }
@@ -40,7 +41,15 @@ final class StudioHostTests: XCTestCase {
         let c = StudioClient(transport: h)
         if try c.state().preview["video"] == .null { cleanup(); throw XCTSkip("the video engine did not start on this simulator") }
         var s = try c.press("record"); XCTAssertTrue(s.recording)
-        Thread.sleep(forTimeInterval: 2.2)
+        let start = Date(); var phase = 0.0
+        while Date().timeIntervalSince(start) < 2.2 {
+            if tone {
+                var block = [Float](repeating: 0, count: 480)   // 10 ms at 48 kHz
+                for i in 0..<480 { block[i] = Float(0.5 * sin(phase)); phase += 2 * .pi * 440 / 48_000 }
+                h.feedAudio(input: "mic1", mono48k: block)
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
         s = try c.press("record"); XCTAssertFalse(s.recording)
         Thread.sleep(forTimeInterval: 0.5)
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
@@ -143,5 +152,39 @@ final class StudioHostTests: XCTestCase {
         _ = try c.press("preview:wide"); _ = try c.press("cut"); _ = try c.press("preview:wide")   // a cut leaves the old scene in preview
         s = try c.press("source_remove", arg: ["id": "cam-test"])
         XCTAssertNil(s.scenes.first { $0.itemID == scene.itemID })
+    }
+
+    /// A tone fed to the microphone input is in the recorded sound track.
+    func testAToneFedToTheMicrophoneIsInTheRecording() throws {
+        let (program, cleanup) = try recordTwoSeconds(tone: true); defer { cleanup() }
+        let asset = AVURLAsset(url: program)
+        let track = try XCTUnwrap(asset.tracks(withMediaType: .audio).first, "a sound track")
+        let reader = try AVAssetReader(asset: asset)
+        let out = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000])
+        reader.add(out); XCTAssertTrue(reader.startReading())
+        var mono: [Float] = []
+        while let sb = out.copyNextSampleBuffer(), let bb = CMSampleBufferGetDataBuffer(sb) {
+            var len = 0; var ptr: UnsafeMutablePointer<CChar>?
+            CMBlockBufferGetDataPointer(bb, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &ptr)
+            if let ptr { ptr.withMemoryRebound(to: Float.self, capacity: len / 4) { mono += Array(UnsafeBufferPointer(start: $0, count: len / 4)) } }
+        }
+        XCTAssertGreaterThan(mono.count, 48_000, "more than a second of sound")
+        func goertzel(_ x: ArraySlice<Float>, _ f: Double) -> Double {
+            let k = 2 * cos(2 * .pi * f / 48_000); var s1 = 0.0, s2 = 0.0
+            for v in x { let s0 = Double(v) + k * s1 - s2; s2 = s1; s1 = s0 }
+            return (s1 * s1 + s2 * s2 - k * s1 * s2) / Double(x.count * x.count)
+        }
+        // Look at the loudest second-ish block: the tone is fed after setup, so scan for the best window.
+        var best = 0.0, other = 1e-12
+        var i = 0
+        while i + 8192 <= mono.count {
+            let w = mono[i..<(i + 8192)]
+            let t = goertzel(w, 440)
+            if t > best { best = t; other = goertzel(w, 1_000) + 1e-12 }
+            i += 8192
+        }
+        XCTAssertGreaterThan(best, 1e-4, "a clear 440 Hz tone is in the recording")
+        XCTAssertGreaterThan(best, 20 * other, "and not just noise")
     }
 }

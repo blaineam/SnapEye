@@ -55,4 +55,11 @@ final class StudioHost: @unchecked Sendable {
             return Int(snapeye_studio_source_frame(handle, source, UInt32(width), UInt32(height), p, UInt(raw.count)))
         }
     }
+
+    /// Sound for a mixer input (mono, 48 kHz floats), for the recording and the autopilot. 1 accepted, 0 engine not running.
+    @discardableResult
+    func feedAudio(input: String, mono48k: [Float]) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        return mono48k.withUnsafeBufferPointer { Int(snapeye_studio_feed_audio(handle, input, $0.baseAddress, UInt($0.count))) }
+    }
 }
