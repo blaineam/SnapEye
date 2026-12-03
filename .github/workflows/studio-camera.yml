@@ -1,0 +1,45 @@
+name: Studio camera and colour
+# Camera control (VISCA, ONVIF, NDI PTZ, UVC, smooth moves, presets, hardware-first colour match)
+# and the colour maths behind it, tested against protocol simulators and synthetic multi-camera
+# feeds with known colour errors. No camera or GPU is needed. Its own workflow so its runs are not
+# cancelled by the many pushes to main that cancel the shared CI workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/studio-camera/**"
+      - "crates/studio-color/**"
+      - "crates/studio-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/studio-camera.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: studio-camera-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  studio-camera:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --locked -p studio-color -p studio-camera --all-targets -- -D warnings
+      - run: cargo test --locked -p studio-color -p studio-camera

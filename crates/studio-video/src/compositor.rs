@@ -16,8 +16,8 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// A picture living on the GPU: a camera frame, a render target, a stinger frame.
 pub struct GpuImage {
-    texture: wgpu::Texture,
-    view: wgpu::TextureView,
+    pub(crate) texture: wgpu::Texture,
+    pub(crate) view: wgpu::TextureView,
     pub width: u32,
     pub height: u32,
 }
@@ -333,6 +333,11 @@ fn write_image(gpu: &Gpu, img: &GpuImage, f: &Frame) {
 }
 
 impl Compositor {
+    /// A render target of any size (the colour stage's output, scratch pictures).
+    pub fn new_image(&self, w: u32, h: u32) -> GpuImage {
+        self.make_texture(w, h)
+    }
+
     /// A render target the size of the canvas.
     pub fn target(&self) -> GpuImage {
         self.make_texture(self.width, self.height)

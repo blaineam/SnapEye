@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Studio camera control and colour matching (`studio-color`, `studio-camera`, not released): control cameras over VISCA (IP and serial), ONVIF, NDI PTZ and the operating system's webcam controls, with smooth eased moves, presets that come with a scene, and a digital zoom fallback; match several cameras to a reference camera (white balance, exposure, contrast, saturation, or a colour chart), adjusting the camera itself first and correcting the rest in the picture, held while a camera is on air; CDL and 3D LUT grades applied in the compositor and the re-render. Tested against protocol simulators and synthetic feeds with known colour errors; no real camera has been tried. See `design/STUDIO-CAMERA.md`.
 - Studio IP cameras (`studio-io`, not released): discovery (ONVIF WS-Discovery, SSDP, mDNS), add by address with a connection test, RTSP receive of H.264, H.265 and MJPEG with reconnect and a health indicator, logins in the operating system's credential store, and trust-on-first-use for self-signed camera certificates. Tested against pretend cameras; no real camera has been tried.
 - Native macOS app (Swift, SwiftUI and AppKit, `apple/macOS`, not released): menu bar app that mimics and extends
   Apple's Screenshot app. Screen, area and window stills with ScreenCaptureKit, Apple-style names, Desktop, folder

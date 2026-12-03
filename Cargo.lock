@@ -5152,6 +5152,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "studio-camera"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sha1",
+ "studio-color",
+ "studio-core",
+ "thiserror 2.0.21",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "studio-captions"
 version = "0.1.0"
 dependencies = [
@@ -5256,6 +5271,7 @@ dependencies = [
  "sha2 0.10.9",
  "snapeye-core",
  "snapeye-platform",
+ "studio-color",
  "studio-core",
  "tempfile",
  "thiserror 2.0.21",

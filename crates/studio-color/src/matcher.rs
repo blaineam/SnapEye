@@ -294,3 +294,24 @@ impl MatchSession {
         self.cur.grade()
     }
 }
+
+/// Mean CIEDE2000 between two pictures of the same size (looking at every `stride`-th pixel).
+/// Pictures of different sizes compare as `f32::INFINITY`.
+pub fn mean_delta_e(a: Picture<'_>, b: Picture<'_>, stride: u32) -> f32 {
+    if (a.width, a.height) != (b.width, b.height) {
+        return f32::INFINITY;
+    }
+    let stride = stride.max(1);
+    let (mut sum, mut n) = (0.0f64, 0u64);
+    let mut y = 0;
+    while y < a.height {
+        let mut x = 0;
+        while x < a.width {
+            sum += f64::from(crate::space::delta_e_rgb8(a.px(x, y), b.px(x, y)));
+            n += 1;
+            x += stride;
+        }
+        y += stride;
+    }
+    (sum / n.max(1) as f64) as f32
+}

@@ -1,0 +1,24 @@
+[package]
+name = "studio-camera"
+description = "SnapEye Studio: camera control (UVC, VISCA, ONVIF, NDI PTZ), smooth moves, presets, digital zoom, hardware-first colour matching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-color = { path = "../studio-color" }
+studio-core = { path = "../studio-core" }
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1 = "0.10"
+base64 = "0.22"
+quick-xml = "0.42"
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_Media_DirectShow", "Win32_System_Com", "Win32_System_Com_StructuredStorage"] }

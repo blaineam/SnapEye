@@ -13,6 +13,8 @@ use studio_core::title::TitleLook;
 use studio_core::transition::TransitionFrame;
 
 use crate::caption::CaptionLayer;
+use crate::colorstage::{ColorStage, PreparedGrade};
+use studio_color::Grade;
 use crate::compositor::{Compositor, GpuImage, SceneFx};
 use crate::frame::Frame;
 use crate::gpu::Gpu;
@@ -83,7 +85,16 @@ impl Plan {
 
 struct Slot {
     image: GpuImage,
+    /// The picture after the per-source colour stage (when the source has a grade).
+    graded: Option<GpuImage>,
     last_pts: Micros,
+}
+
+impl Slot {
+    /// What the compositor should draw for this source.
+    fn shown(&self) -> &GpuImage {
+        self.graded.as_ref().unwrap_or(&self.image)
+    }
 }
 
 /// Owns the compositor, the source pictures on the GPU and the scratch targets.
@@ -96,10 +107,13 @@ pub struct Program {
     raster: Box<dyn TitleRasterizer + Send>,
     title_cache: HashMap<String, (GpuImage, studio_core::scene::Rect)>,
     captions: Option<CaptionLayer>,
+    stage: ColorStage,
+    grades: HashMap<String, PreparedGrade>,
 }
 
 impl Program {
     pub fn new(gpu: Arc<Gpu>, width: u32, height: u32) -> Program {
+        let stage = ColorStage::new(gpu.clone());
         let comp = Compositor::new(gpu, width, height);
         Program {
             a: comp.target(),
@@ -110,6 +124,8 @@ impl Program {
             raster: Box::new(SimpleTitleRaster),
             title_cache: HashMap::new(),
             captions: None,
+            stage,
+            grades: HashMap::new(),
         }
     }
 
@@ -144,7 +160,9 @@ impl Program {
         self.title_cache.clear();
     }
 
-    /// Give the latest picture of a source. The GPU image is reused while the size stays.
+    /// Give the latest picture of a source. The GPU image is reused while the size stays. If the
+    /// source has a colour grade (see [`Program::set_source_grade`]) it is applied here, before
+    /// the picture is keyed or composited.
     pub fn set_source_frame(&mut self, id: &str, f: &Frame) {
         match self.slots.get_mut(id) {
             Some(s) if (s.image.width, s.image.height) == (f.width, f.height) => {
@@ -156,15 +174,49 @@ impl Program {
                     id.into(),
                     Slot {
                         image: self.comp.upload(f),
+                        graded: None,
                         last_pts: f.pts,
                     },
                 );
             }
         }
+        self.regrade(id);
+    }
+
+    /// Set (or clear, with `None` or an identity grade) the colour correction of a source: a 3x3
+    /// matrix and CDL in linear light and an optional 3D LUT. Applied to every frame of the source
+    /// before keying and compositing, identically in the live program and in the re-render.
+    pub fn set_source_grade(&mut self, id: &str, grade: Option<&Grade>) {
+        match grade {
+            Some(g) if !g.is_identity() => {
+                self.grades.insert(id.into(), self.stage.prepare(g));
+            }
+            _ => {
+                self.grades.remove(id);
+                if let Some(s) = self.slots.get_mut(id) {
+                    s.graded = None;
+                }
+            }
+        }
+        self.regrade(id);
+    }
+
+    fn regrade(&mut self, id: &str) {
+        let (Some(g), Some(s)) = (self.grades.get(id), self.slots.get_mut(id)) else {
+            return;
+        };
+        let (w, h) = (s.image.width, s.image.height);
+        if s.graded.as_ref().is_none_or(|i| (i.width, i.height) != (w, h)) {
+            s.graded = Some(self.comp.new_image(w, h));
+        }
+        if let Some(out) = &s.graded {
+            self.stage.apply(&s.image, g, out);
+        }
     }
 
     pub fn forget_source(&mut self, id: &str) {
         self.slots.remove(id);
+        self.grades.remove(id);
     }
 
     pub fn source_pts(&self, id: &str) -> Option<Micros> {
@@ -182,7 +234,7 @@ impl Program {
         let missing = match project.scene(scene) {
             Some(s) => {
                 self.comp
-                    .render_scene(s, &|id| slots.get(id).map(|x| &x.image), fx, &self.out)
+                    .render_scene(s, &|id| slots.get(id).map(Slot::shown), fx, &self.out)
             }
             None => {
                 self.comp.clear(&self.out);
@@ -203,7 +255,7 @@ impl Program {
         pts: Micros,
     ) -> Frame {
         let slots = &self.slots;
-        let images = |id: &str| slots.get(id).map(|x| &x.image);
+        let images = |id: &str| slots.get(id).map(Slot::shown);
         let scene = |id: &Option<String>| id.as_deref().and_then(|i| project.scene(i));
         match (
             &plan.transition,

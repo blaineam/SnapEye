@@ -1,0 +1,76 @@
+# Studio camera control and colour matching: what is built, how it is tested, what needs real cameras
+
+Crates: `studio-color` (pure colour science, also checked for wasm32, iOS and Android),
+`studio-camera` (control back ends, moves, presets, hardware-first matching, the Cameras surface),
+and a per-source colour stage in `studio-video` (`colorstage.rs`, `color.wgsl`, `Program::set_source_grade`).
+
+## Colour (`studio-color`)
+
+- sRGB and Rec.709 transfer functions, linear light, XYZ, CIELAB, OKLab, **CIEDE2000** (checked
+  against the published Sharma/Wu/Dalal test pairs).
+- White balance: grey world, white patch (max-RGB retinex), neutral-area search, colour temperature
+  and tint of the estimated light.
+- Statistics: histograms, percentiles, luma, mean chroma; exposure and contrast difference in stops;
+  histogram (distribution) matching into a monotone curve; a slope/offset/power fit from percentiles.
+- `Grade` = 3x3 matrix (linear light) then CDL (slope, offset, power, saturation, linear light) then an
+  optional 3D LUT on encoded values. `.cube` read and write (3D only; 1D LUTs are refused with a clear
+  error). `Grade::bake_lut` turns matrix and CDL into a LUT.
+- Chart: a locator for a 24-patch chart that tolerates rotation, perspective and a chart held upside
+  down (connected flat regions, hull corners, a homography, the neutral ramp tells white from black),
+  and a solver (least-squares matrix with a ridge, then per-channel curves on the neutral ramp,
+  keeping whichever has the lower mean CIEDE2000). Reference values are the widely published sRGB
+  renderings of the Classic chart (numeric facts, written from the public tables); real charts vary by
+  batch and age, so matching one camera to another with the same chart does not depend on them.
+- Scopes as pure functions: luma waveform, RGB parade, vectorscope, histograms.
+- `MatchSession`: solves from the two pictures (white balance from neutral areas, one tone fit on luma
+  percentiles of the white-balanced picture, saturation from mean chroma measured after the rest), then
+  applies it with smoothing, a dead band, a bound on the change per second, cut/camera-move detection
+  and a lock.
+
+## Compositor (`studio-video`)
+
+`Program::set_source_grade(id, Some(&grade))` applies the grade to every frame of a source **before**
+keying and compositing, in linear light. The live program and the edit-list re-render both draw through
+`Program`, so they are identical by construction (tested). The GPU stage equals the CPU reference
+`Grade::apply_rgb8` (tested on a software adapter with a tolerance).
+
+## Camera control (`studio-camera`)
+
+`CameraControl` reports capabilities (supported / range / step / auto per control, and PTZ abilities) so
+the UI hides what a camera lacks. Back ends: VISCA over UDP and over any byte stream (a serial port the
+host opens), ONVIF PTZ and imaging (SOAP, WS-Security UsernameToken digest, the camera's own clock),
+NDI PTZ (`NdiPtzApi`, implemented by `studio-io` over the runtime it loads), UVC through the OS
+(Windows `IAMCameraControl`/`IAMVideoProcAmp`; V4L2 and AVFoundation are tables plus skeletons), and a
+digital zoom/crop fallback. Smooth moves are speed-limited and eased (monotone per axis); presets are
+kept per scene and recalled with the scene.
+
+`HardwareMatch` adjusts the camera first (white balance, exposure) with a secant search that learns each
+control's units and direction, then hands the remainder to `MatchSession`. Nothing changes while the
+camera is on air or the match is locked.
+
+## Tests (all in CI, no camera, no GPU except the stage test)
+
+- VISCA: exact command bytes, reply parsing, errors, retries, timeouts, capability discovery, UDP
+  framing end to end, a simulated camera that keeps state. ONVIF: a real HTTP/SOAP simulator that checks
+  the digest (against the OASIS example), nonce reuse, clock window, PTZ, presets, imaging.
+- Matching: synthetic multi-camera feeds with known errors (white balance warm/cool/green, exposure
+  over/under, gamma, saturation, all at once, a chart rendered under each) asserting CIEDE2000 between
+  the matched feed and the reference, stability under noise, bounded change per second, lock, cut
+  handling; closed-loop hardware-first matching against simulated cameras whose pictures depend on
+  their settings.
+
+## What only real cameras and eyes can judge
+
+- Whether a real camera's WB, gain, shutter and iris controls behave like the simulated ones (units,
+  direction, how long a change takes to show: `HwConfig::settle_s`). The secant search is built to
+  tolerate unknown units and direction, but real cameras have dead zones and auto modes that fight.
+- Whether VISCA/ONVIF/NDI dialects of specific models match the specification (Sony, PTZOptics,
+  Panasonic, Axis, Bosch and others differ). Real position limits (`visca::Limits`) differ per model.
+- A real chart under stage lighting (metamerism: a chart that matches under one lamp may not under
+  another), a real lens and sensor noise, rolling shutter and LED flicker.
+- Whether the result **looks** cohesive: skin tones, the look of the match between a warm and a cool
+  camera, whether a correction is visible as banding in 8-bit footage. CIEDE2000 below about 2 is a
+  small difference; eyes decide whether that is good enough for the church's cameras.
+- Windows UVC: `WinUvc` is compiled in CI but has no camera to run against.
+- The statistical match assumes both cameras see (roughly) the same scene; two cameras on different
+  shots need the chart method or manual grade.
