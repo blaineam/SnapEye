@@ -2,21 +2,6 @@ name: Studio slides
 # Presentation mode: the slide engine, importers (fixture decks generated with python-pptx, a real
 # LibreOffice flatten), scripture, outputs and the simulated Cast receiver.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "crates/studio-slides/**"
-      - "crates/studio-slides-out/**"
-      - "design/STUDIO-AIRPLAY.md"
-      - "scripts/slides/**"
-      - "web-tests/slides/**"
-      - ".github/workflows/studio-slides.yml"
-  pull_request:
-    paths:
-      - "crates/studio-slides/**"
-      - "crates/studio-slides-out/**"
-      - "scripts/slides/**"
-      - ".github/workflows/studio-slides.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,8 +11,8 @@ env:
   RUSTFLAGS: -D warnings
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: studio-slides-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   linux:

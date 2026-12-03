@@ -27,8 +27,25 @@ pub struct UsageEntry {
     pub at: u64,
 }
 
+/// A Bible file the user added (`BOOK chapter:verse text`, one verse per line), kept in their project.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UserBible {
+    pub id: String,
+    pub name: String,
+    pub rights: String,
+    pub text: String,
+}
+
+impl UserBible {
+    pub fn parse(&self) -> Result<crate::scripture::Translation, crate::scripture::ImportError> {
+        crate::scripture::Translation::from_vpl(&self.id, &self.name, &self.rights, &self.text)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Library {
+    #[serde(default)]
+    pub bibles: Vec<UserBible>,
     #[serde(default)]
     pub decks: Vec<Deck>,
     #[serde(default)]

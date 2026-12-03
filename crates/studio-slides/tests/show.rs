@@ -44,6 +44,12 @@ fn show3() -> Show {
 
 fn lib() -> (Library, Playlist) {
     let mut lib = Library::default();
+    lib.bibles.push(studio_slides::project::UserBible {
+        id: "web".into(),
+        name: "Mine".into(),
+        rights: "Licensed".into(),
+        text: "JOH 3:16 For God so loved the world\n".into(),
+    });
     lib.songs.push(parse_plain(
         "Song One\nccli: 1\n[Verse 1]\nl1\nl2\n[Chorus]\nc1\nc2",
     ));

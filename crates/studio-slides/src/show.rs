@@ -166,21 +166,24 @@ impl Show {
                     reference,
                     translation,
                 } => {
-                    match (
-                        scripture::parse_reference(reference),
-                        scripture::find_builtin(translation),
-                    ) {
-                        (Ok(r), Some(t)) => {
-                            let slides = t.to_slides(&r, look, 3);
-                            if slides.is_empty() {
-                                skipped.push((i, format!("{reference} is not in {translation}")));
-                            } else {
-                                add(format!("Scripture: {reference}"), None, slides)
+                    let bible = lib.bibles.iter().find(|b| &b.id == translation);
+                    match (scripture::parse_reference(reference), bible) {
+                        (Ok(r), Some(b)) => match b.parse() {
+                            Ok(t) => {
+                                let slides = t.to_slides(&r, look, 3);
+                                if slides.is_empty() {
+                                    skipped.push((i, format!("{reference} is not in {translation}")));
+                                } else {
+                                    add(format!("Scripture: {reference}"), None, slides)
+                                }
                             }
-                        }
+                            Err(e) => skipped.push((i, e.to_string())),
+                        },
                         (Err(e), _) => skipped.push((i, e.to_string())),
-                        (_, None) => skipped
-                            .push((i, format!("translation \"{translation}\" is not installed"))),
+                        (_, None) => skipped.push((
+                            i,
+                            format!("no Bible file named \"{translation}\" has been added (SnapEye includes no scripture; add your own file)"),
+                        )),
                     }
                 }
                 PlaylistItem::Message { text } => {

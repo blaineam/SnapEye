@@ -1,23 +1,14 @@
-//! Scripture: built-in public-domain translations, reference parsing and lookup, and a clean way
-//! for the user to add a licensed translation they own.
-//!
-//! Built in (all public domain, from eBible.org, canonical 66 books): World English Bible (WEB),
-//! King James Version (KJV, 1769 text), American Standard Version (ASV, 1901). Notes: the KJV is
-//! public domain everywhere except that the Crown holds letters patent in the United Kingdom;
-//! "World English Bible" is a trademark of eBible.org (the text may be freely used, but a changed
-//! text may not be called WEB).
+//! Scripture: reference parsing and lookup over text the user brings. **SnapEye ships no scripture**
+//! (owner decision 2026-12-02): verses come from the user's own scripture slides (see
+//! [`crate::detect`]) or from a Bible file they add.
 //!
 //! A user adds a translation from a plain text file with one verse per line,
 //! `BOOK chapter:verse text` (the eBible "vpl" layout), via [`Translation::from_vpl`]. SnapEye
 //! ships none of the licensed translations and keeps what the user adds only in their project.
 
 use std::collections::HashMap;
-use std::io::Read;
-use std::sync::OnceLock;
 
 use crate::model::*;
-
-const BIBLES_ZIP: &[u8] = include_bytes!("../assets/bibles.zip");
 
 /// eBible's three-letter book codes in canonical order, with the English name and the
 /// abbreviations accepted when typing a reference.
@@ -186,7 +177,6 @@ pub struct Translation {
     pub name: String,
     /// Licence or rights statement shown in the UI.
     pub rights: String,
-    pub builtin: bool,
     verses: Vec<Verse>,
     index: HashMap<(String, u32), Vec<usize>>,
 }
@@ -209,7 +199,6 @@ impl Translation {
         name: &str,
         rights: &str,
         text: &str,
-        builtin: bool,
     ) -> Result<Translation, ImportError> {
         let mut verses = Vec::new();
         for (i, line) in text.lines().enumerate() {
@@ -232,14 +221,11 @@ impl Translation {
                 });
             }
             // The KJV file carries paragraph marks and bracketed (italic) words; a lyric screen wants neither.
-            let body = if builtin {
-                body.replace(['\u{b6}', '[', ']'], "")
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            } else {
-                body.trim().to_owned()
-            };
+            let body = body
+                .replace('\u{b6}', "")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
             verses.push(Verse {
                 book: code.into(),
                 chapter,
@@ -261,7 +247,6 @@ impl Translation {
             id: id.into(),
             name: name.into(),
             rights: rights.into(),
-            builtin,
             verses,
             index,
         })
@@ -357,37 +342,4 @@ impl Translation {
         }
         out
     }
-}
-
-fn builtin_meta(id: &str) -> (&'static str, &'static str) {
-    match id {
-        "web" => ("World English Bible", "Public domain. \"World English Bible\" is a trademark of eBible.org; do not call a changed text WEB."),
-        "kjv" => ("King James Version (1769)", "Public domain. In the United Kingdom the Crown holds letters patent over printing."),
-        _ => ("American Standard Version (1901)", "Public domain."),
-    }
-}
-
-/// The translations that ship with SnapEye.
-pub fn builtin() -> &'static [Translation] {
-    static T: OnceLock<Vec<Translation>> = OnceLock::new();
-    T.get_or_init(|| {
-        let mut z = zip::ZipArchive::new(std::io::Cursor::new(BIBLES_ZIP)).expect("bundled bibles");
-        ["web", "kjv", "asv"]
-            .iter()
-            .map(|id| {
-                let mut text = String::new();
-                z.by_name(&format!("{id}.txt"))
-                    .expect("bundled translation")
-                    .read_to_string(&mut text)
-                    .expect("utf8");
-                let (name, rights) = builtin_meta(id);
-                Translation::from_vpl(id, name, rights, &text, true)
-                    .expect("bundled translation parses")
-            })
-            .collect()
-    })
-}
-
-pub fn find_builtin(id: &str) -> Option<&'static Translation> {
-    builtin().iter().find(|t| t.id == id)
 }
