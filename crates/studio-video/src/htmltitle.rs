@@ -1,0 +1,1541 @@
+//! Titles from HTML and CSS: a bounded subset drawn by SnapEye itself (no web view), the same on
+//! every platform. Text is set in the bundled Noto Sans (regular and bold; italic is a shear).
+//!
+//! Supported
+//! - Elements: `div p span b strong i em u h1 h2 h3 br body`; anything else is a plain box or run.
+//! - Selectors: `tag`, `.class`, `#id`, compounds of those (`div.lt`), lists with commas, `*`.
+//!   `style="..."` attributes and `<style>` blocks; inline beats id beats class beats tag.
+//! - Properties: `color background background-color opacity font-size font-weight font-style
+//!   text-align text-decoration(underline) line-height letter-spacing width height max-width padding(-*)
+//!   margin(-*) border(-width/-color) border-radius position(absolute) left right top bottom
+//!   display(none|inline-block) animation(-name/-duration)`.
+//! - Lengths: `px %`, `em rem vw vh`. Colours: `#rgb #rgba #rrggbb #rrggbbaa rgb() rgba()` and
+//!   a few names (white, black, red, green, blue, gray, transparent, ...).
+//! - Animations by name: `fade`, `slide-up`, `slide-left`, `typewriter`, with a duration.
+//!
+//! Not supported (reported by [`unsupported`], never silently): flexbox and grid, floats,
+//! transforms, gradients, shadows, images, web fonts (`@font-face`), `@keyframes`/`@media`,
+//! descendant/child selectors, pseudo-classes and elements, and font families other than the
+//! built-in one. Opacity multiplies down to children rather than grouping.
+
+use std::sync::OnceLock;
+
+use fontdue::{Font, FontSettings};
+use studio_core::scene::Rect;
+use studio_core::time::Micros;
+
+use crate::frame::Frame;
+use crate::titleraster::{RenderedTitle, TitleRasterizer};
+
+const REGULAR: &[u8] = include_bytes!("../../studio-slides/assets/NotoSans-Regular.ttf");
+const BOLD: &[u8] = include_bytes!("../../studio-slides/assets/NotoSans-Bold.ttf");
+
+struct Fonts {
+    regular: Font,
+    bold: Font,
+}
+
+fn fonts() -> &'static Fonts {
+    static F: OnceLock<Fonts> = OnceLock::new();
+    F.get_or_init(|| Fonts {
+        regular: Font::from_bytes(REGULAR, FontSettings::default()).expect("bundled font"),
+        bold: Font::from_bytes(BOLD, FontSettings::default()).expect("bundled font"),
+    })
+}
+
+// ---- the document -----------------------------------------------------------------------------
+
+#[derive(Debug)]
+enum Node {
+    Text(String),
+    El(El),
+}
+
+#[derive(Debug, Default)]
+struct El {
+    tag: String,
+    id: String,
+    classes: Vec<String>,
+    style: String,
+    children: Vec<Node>,
+}
+
+const VOID: [&str; 7] = ["br", "hr", "img", "meta", "link", "input", "source"];
+
+fn decode(s: &str) -> String {
+    s.replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
+struct Parsed {
+    root: El,
+    css: String,
+    seen: Vec<String>,
+}
+
+fn parse_html(html: &str) -> Parsed {
+    let mut css = String::new();
+    let mut seen = Vec::new();
+    let mut stack: Vec<El> = vec![El {
+        tag: "#root".into(),
+        ..El::default()
+    }];
+    let b = html.as_bytes();
+    let mut i = 0;
+    let mut text = String::new();
+    let flush = |text: &mut String, stack: &mut Vec<El>| {
+        if !text.is_empty() {
+            let t = decode(text);
+            stack.last_mut().expect("root").children.push(Node::Text(t));
+            text.clear();
+        }
+    };
+    while i < b.len() {
+        if b[i] != b'<' {
+            let ch = html[i..].chars().next().expect("char");
+            text.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
+        if html[i..].starts_with("<!--") {
+            i = html[i..].find("-->").map_or(b.len(), |e| i + e + 3);
+            continue;
+        }
+        let Some(end) = html[i..].find('>').map(|e| i + e) else {
+            break;
+        };
+        let inner = &html[i + 1..end];
+        i = end + 1;
+        if let Some(name) = inner.strip_prefix('/') {
+            flush(&mut text, &mut stack);
+            let name = name.trim().to_ascii_lowercase();
+            if let Some(pos) = stack.iter().rposition(|e| e.tag == name) {
+                if pos > 0 {
+                    while stack.len() > pos {
+                        let el = stack.pop().expect("el");
+                        stack.last_mut().expect("root").children.push(Node::El(el));
+                    }
+                }
+            }
+            continue;
+        }
+        flush(&mut text, &mut stack);
+        let self_closing = inner.ends_with('/');
+        let inner = inner.trim_end_matches('/').trim();
+        let (name, attrs) = inner
+            .split_once(|c: char| c.is_whitespace())
+            .unwrap_or((inner, ""));
+        let name = name.to_ascii_lowercase();
+        if name == "style" || name == "script" {
+            let close = format!("</{name}");
+            let stop = html[i..]
+                .to_ascii_lowercase()
+                .find(&close)
+                .map_or(b.len(), |e| i + e);
+            if name == "style" {
+                css.push_str(&html[i..stop]);
+                css.push('\n');
+            } else {
+                seen.push("script".to_string());
+            }
+            i = html[stop..].find('>').map_or(b.len(), |e| stop + e + 1);
+            continue;
+        }
+        let mut el = El {
+            tag: name.clone(),
+            ..El::default()
+        };
+        for (k, v) in parse_attrs(attrs) {
+            match k.as_str() {
+                "id" => el.id = v,
+                "class" => el.classes = v.split_whitespace().map(String::from).collect(),
+                "style" => el.style = v,
+                _ => {}
+            }
+        }
+        if name == "img" {
+            seen.push("img".into());
+        }
+        if self_closing || VOID.contains(&name.as_str()) {
+            stack.last_mut().expect("root").children.push(Node::El(el));
+        } else {
+            stack.push(el);
+        }
+    }
+    flush(&mut text, &mut stack);
+    while stack.len() > 1 {
+        let el = stack.pop().expect("el");
+        stack.last_mut().expect("root").children.push(Node::El(el));
+    }
+    Parsed {
+        root: stack.pop().expect("root"),
+        css,
+        seen,
+    }
+}
+
+fn parse_attrs(s: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = s.trim();
+    while !rest.is_empty() {
+        let name_end = rest
+            .find(|c: char| c == '=' || c.is_whitespace())
+            .unwrap_or(rest.len());
+        let name = rest[..name_end].to_ascii_lowercase();
+        rest = rest[name_end..].trim_start();
+        let mut val = String::new();
+        if let Some(r) = rest.strip_prefix('=') {
+            let r = r.trim_start();
+            if let Some(q) = r.chars().next().filter(|c| *c == '"' || *c == '\'') {
+                let body = &r[1..];
+                let e = body.find(q).unwrap_or(body.len());
+                val = decode(&body[..e]);
+                rest = body[(e + 1).min(body.len())..].trim_start();
+            } else {
+                let e = r.find(char::is_whitespace).unwrap_or(r.len());
+                val = decode(&r[..e]);
+                rest = r[e..].trim_start();
+            }
+        }
+        if !name.is_empty() {
+            out.push((name, val));
+        }
+    }
+    out
+}
+
+// ---- CSS --------------------------------------------------------------------------------------
+
+#[derive(Debug)]
+struct Rule {
+    selector: Selector,
+    decls: Vec<(String, String)>,
+    order: usize,
+}
+
+#[derive(Debug, Default, Clone)]
+struct Selector {
+    tag: Option<String>,
+    id: Option<String>,
+    classes: Vec<String>,
+}
+
+impl Selector {
+    fn parse(s: &str) -> Option<Selector> {
+        let s = s.trim();
+        if s.is_empty() || s.contains([' ', '>', '+', '~', ':', '[']) {
+            return None;
+        }
+        let mut sel = Selector::default();
+        let mut cur = String::new();
+        let mut kind = 't';
+        let finish = |kind: char, cur: &mut String, sel: &mut Selector| {
+            if cur.is_empty() {
+                return;
+            }
+            let v = std::mem::take(cur);
+            match kind {
+                '.' => sel.classes.push(v),
+                '#' => sel.id = Some(v),
+                _ if v == "*" => {}
+                _ => sel.tag = Some(v.to_ascii_lowercase()),
+            }
+        };
+        for c in s.chars() {
+            if c == '.' || c == '#' {
+                finish(kind, &mut cur, &mut sel);
+                kind = c;
+            } else {
+                cur.push(c);
+            }
+        }
+        finish(kind, &mut cur, &mut sel);
+        Some(sel)
+    }
+
+    fn matches(&self, e: &El) -> bool {
+        self.tag.as_ref().is_none_or(|t| *t == e.tag)
+            && self.id.as_ref().is_none_or(|i| *i == e.id)
+            && self.classes.iter().all(|c| e.classes.contains(c))
+    }
+
+    fn specificity(&self) -> u32 {
+        u32::from(self.tag.is_some())
+            + 10 * self.classes.len() as u32
+            + 100 * u32::from(self.id.is_some())
+    }
+}
+
+fn parse_decls(s: &str) -> Vec<(String, String)> {
+    s.split(';')
+        .filter_map(|d| {
+            let (k, v) = d.split_once(':')?;
+            Some((
+                k.trim().to_ascii_lowercase(),
+                v.trim().trim_end_matches("!important").trim().to_string(),
+            ))
+        })
+        .collect()
+}
+
+fn parse_css(css: &str, notes: &mut Vec<String>) -> Vec<Rule> {
+    let mut clean = String::new();
+    let mut rest = css;
+    while let Some(a) = rest.find("/*") {
+        clean.push_str(&rest[..a]);
+        rest = rest[a..].find("*/").map_or("", |e| &rest[a + e + 2..]);
+    }
+    clean.push_str(rest);
+    let mut rules = Vec::new();
+    let mut s = clean.trim();
+    while !s.is_empty() {
+        let Some(open) = s.find('{') else { break };
+        let head = s[..open].trim();
+        // Find the matching close, counting nested braces (for @media and @keyframes).
+        let mut depth = 0;
+        let mut close = s.len();
+        for (i, c) in s[open..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        close = open + i;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let body = &s[open + 1..close.min(s.len())];
+        s = s[(close + 1).min(s.len())..].trim();
+        if head.starts_with('@') {
+            notes.push(head.split_whitespace().next().unwrap_or("@").to_string());
+            continue;
+        }
+        for sel in head.split(',') {
+            match Selector::parse(sel) {
+                Some(selector) => rules.push(Rule {
+                    selector,
+                    decls: parse_decls(body),
+                    order: rules.len(),
+                }),
+                None => notes.push(format!("selector `{}`", sel.trim())),
+            }
+        }
+    }
+    rules
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Len {
+    Auto,
+    Px(f32),
+    Pct(f32),
+}
+
+fn parse_len(v: &str, font: f32, cw: f32, ch: f32) -> Option<Len> {
+    let v = v.trim();
+    if v == "auto" || v.is_empty() {
+        return Some(Len::Auto);
+    }
+    let num = |suffix: &str| v.strip_suffix(suffix)?.trim().parse::<f32>().ok();
+    if let Some(n) = num("px") {
+        return Some(Len::Px(n));
+    }
+    if let Some(n) = num("%") {
+        return Some(Len::Pct(n));
+    }
+    if let Some(n) = num("rem") {
+        return Some(Len::Px(n * 16.0));
+    }
+    if let Some(n) = num("em") {
+        return Some(Len::Px(n * font));
+    }
+    if let Some(n) = num("vw") {
+        return Some(Len::Px(n * cw / 100.0));
+    }
+    if let Some(n) = num("vh") {
+        return Some(Len::Px(n * ch / 100.0));
+    }
+    v.parse::<f32>().ok().map(Len::Px)
+}
+
+fn parse_color(v: &str) -> Option<[u8; 4]> {
+    let v = v.trim().to_ascii_lowercase();
+    if let Some(h) = v.strip_prefix('#') {
+        let d: Vec<u8> = h
+            .chars()
+            .map(|c| c.to_digit(16).map(|d| d as u8))
+            .collect::<Option<_>>()?;
+        return match d.len() {
+            3 => Some([d[0] * 17, d[1] * 17, d[2] * 17, 255]),
+            4 => Some([d[0] * 17, d[1] * 17, d[2] * 17, d[3] * 17]),
+            6 => Some([d[0] * 16 + d[1], d[2] * 16 + d[3], d[4] * 16 + d[5], 255]),
+            8 => Some([
+                d[0] * 16 + d[1],
+                d[2] * 16 + d[3],
+                d[4] * 16 + d[5],
+                d[6] * 16 + d[7],
+            ]),
+            _ => None,
+        };
+    }
+    if let Some(args) = v
+        .strip_prefix("rgba(")
+        .or_else(|| v.strip_prefix("rgb("))
+        .and_then(|r| r.strip_suffix(')'))
+    {
+        let p: Vec<&str> = args
+            .split([',', ' ', '/'])
+            .filter(|s| !s.is_empty())
+            .collect();
+        if p.len() < 3 {
+            return None;
+        }
+        let ch = |s: &str| -> Option<u8> {
+            Some(if let Some(pc) = s.strip_suffix('%') {
+                (pc.parse::<f32>().ok()? * 2.55).round() as u8
+            } else {
+                s.parse::<f32>().ok()?.round().clamp(0.0, 255.0) as u8
+            })
+        };
+        let a = match p.get(3) {
+            None => 255,
+            Some(s) => {
+                let f = if let Some(pc) = s.strip_suffix('%') {
+                    pc.parse::<f32>().ok()? / 100.0
+                } else {
+                    s.parse::<f32>().ok()?
+                };
+                (f.clamp(0.0, 1.0) * 255.0).round() as u8
+            }
+        };
+        return Some([ch(p[0])?, ch(p[1])?, ch(p[2])?, a]);
+    }
+    Some(match v.as_str() {
+        "transparent" => [0, 0, 0, 0],
+        "white" => [255, 255, 255, 255],
+        "black" => [0, 0, 0, 255],
+        "red" => [255, 0, 0, 255],
+        "green" => [0, 128, 0, 255],
+        "blue" => [0, 0, 255, 255],
+        "gray" | "grey" => [128, 128, 128, 255],
+        "silver" => [192, 192, 192, 255],
+        "orange" => [255, 165, 0, 255],
+        "purple" => [128, 0, 128, 255],
+        "teal" => [0, 128, 128, 255],
+        "navy" => [0, 0, 128, 255],
+        _ => return None,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Anim {
+    Fade,
+    SlideUp,
+    SlideLeft,
+    Typewriter,
+}
+
+#[derive(Clone, Debug)]
+struct Style {
+    // inherited
+    color: [u8; 4],
+    size: f32,
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    align: Align,
+    line_height: f32,
+    spacing: f32,
+    opacity: f32,
+    // not inherited
+    background: [u8; 4],
+    padding: [f32; 4], // top right bottom left
+    margin: [f32; 4],
+    border_w: f32,
+    border_color: [u8; 4],
+    radius: f32,
+    width: Len,
+    height: Len,
+    max_width: Len,
+    absolute: bool,
+    inline_block: bool,
+    offs: [Len; 4], // top right bottom left
+    hidden: bool,
+    anim: Option<Anim>,
+    anim_us: Micros,
+}
+
+impl Style {
+    fn root() -> Style {
+        Style {
+            color: [255, 255, 255, 255],
+            size: 16.0,
+            bold: false,
+            italic: false,
+            underline: false,
+            align: Align::Left,
+            line_height: 1.25,
+            spacing: 0.0,
+            opacity: 1.0,
+            background: [0; 4],
+            padding: [0.0; 4],
+            margin: [0.0; 4],
+            border_w: 0.0,
+            border_color: [0; 4],
+            radius: 0.0,
+            width: Len::Auto,
+            height: Len::Auto,
+            max_width: Len::Auto,
+            absolute: false,
+            inline_block: false,
+            offs: [Len::Auto; 4],
+            hidden: false,
+            anim: None,
+            anim_us: 500_000,
+        }
+    }
+
+    fn child_of(p: &Style) -> Style {
+        Style {
+            color: p.color,
+            size: p.size,
+            bold: p.bold,
+            italic: p.italic,
+            underline: p.underline,
+            align: p.align,
+            line_height: p.line_height,
+            spacing: p.spacing,
+            opacity: p.opacity,
+            ..Style::root()
+        }
+    }
+}
+
+struct Ctx {
+    cw: f32,
+    ch: f32,
+}
+
+fn box4(v: &str, font: f32, c: &Ctx) -> Option<[f32; 4]> {
+    let p: Vec<f32> = v
+        .split_whitespace()
+        .map(|t| match parse_len(t, font, c.cw, c.ch)? {
+            Len::Px(n) => Some(n),
+            _ => Some(0.0),
+        })
+        .collect::<Option<_>>()?;
+    Some(match p.len() {
+        1 => [p[0]; 4],
+        2 => [p[0], p[1], p[0], p[1]],
+        3 => [p[0], p[1], p[2], p[1]],
+        4 => [p[0], p[1], p[2], p[3]],
+        _ => return None,
+    })
+}
+
+fn apply(s: &mut Style, k: &str, v: &str, c: &Ctx, notes: &mut Vec<String>) {
+    let px = |v: &str, s: &Style| parse_len(v, s.size, c.cw, c.ch);
+    match k {
+        "color" => {
+            if let Some(col) = parse_color(v) {
+                s.color = col;
+            }
+        }
+        "background" | "background-color" => {
+            if v.contains("gradient") || v.contains("url(") {
+                notes.push("gradient or image backgrounds".into());
+            } else if let Some(col) =
+                parse_color(v).or_else(|| parse_color(v.split_whitespace().next().unwrap_or("")))
+            {
+                s.background = col;
+            }
+        }
+        "opacity" => {
+            if let Ok(o) = v.parse::<f32>() {
+                s.opacity *= o.clamp(0.0, 1.0);
+            }
+        }
+        "font-size" => {
+            if let Some(Len::Px(n)) = parse_len(v, s.size, c.cw, c.ch) {
+                s.size = n.max(1.0);
+            } else if let Some(Len::Pct(n)) = parse_len(v, s.size, c.cw, c.ch) {
+                s.size = (s.size * n / 100.0).max(1.0);
+            }
+        }
+        "font-weight" => s.bold = v == "bold" || v.parse::<u32>().is_ok_and(|n| n >= 600),
+        "font-style" => s.italic = v == "italic" || v == "oblique",
+        "text-decoration" | "text-decoration-line" => s.underline = v.contains("underline"),
+        "text-align" => {
+            s.align = match v {
+                "center" => Align::Center,
+                "right" | "end" => Align::Right,
+                _ => Align::Left,
+            }
+        }
+        "line-height" => {
+            if let Ok(f) = v.parse::<f32>() {
+                s.line_height = f;
+            } else if let Some(Len::Px(n)) = parse_len(v, s.size, c.cw, c.ch) {
+                s.line_height = n / s.size;
+            }
+        }
+        "letter-spacing" => {
+            if let Some(Len::Px(n)) = px(v, s) {
+                s.spacing = n;
+            }
+        }
+        "width" => s.width = px(v, s).unwrap_or(Len::Auto),
+        "height" => s.height = px(v, s).unwrap_or(Len::Auto),
+        "max-width" => s.max_width = px(v, s).unwrap_or(Len::Auto),
+        "padding" => {
+            if let Some(b) = box4(v, s.size, c) {
+                s.padding = b;
+            }
+        }
+        "margin" => {
+            if let Some(b) = box4(v, s.size, c) {
+                s.margin = b;
+            }
+        }
+        "padding-top" | "padding-right" | "padding-bottom" | "padding-left" | "margin-top"
+        | "margin-right" | "margin-bottom" | "margin-left" => {
+            if let Some(Len::Px(n)) = px(v, s) {
+                let side = ["top", "right", "bottom", "left"]
+                    .iter()
+                    .position(|n| k.ends_with(n))
+                    .unwrap_or(0);
+                if k.starts_with("padding") {
+                    s.padding[side] = n;
+                } else {
+                    s.margin[side] = n;
+                }
+            }
+        }
+        "border" => {
+            let (mut depth, mut start) = (0i32, 0usize);
+            let mut toks = Vec::new();
+            for (i, ch) in v.char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    c if c.is_whitespace() && depth == 0 => {
+                        toks.push(&v[start..i]);
+                        start = i + 1;
+                    }
+                    _ => {}
+                }
+            }
+            toks.push(&v[start..]);
+            for t in toks.into_iter().filter(|t| !t.is_empty()) {
+                if let Some(Len::Px(n)) = parse_len(t, s.size, c.cw, c.ch) {
+                    s.border_w = n;
+                } else if let Some(col) = parse_color(t) {
+                    s.border_color = col;
+                }
+            }
+        }
+        "border-width" => {
+            if let Some(Len::Px(n)) = px(v, s) {
+                s.border_w = n;
+            }
+        }
+        "border-color" => {
+            if let Some(col) = parse_color(v) {
+                s.border_color = col;
+            }
+        }
+        "border-radius" => {
+            if let Some(Len::Px(n)) = px(v.split_whitespace().next().unwrap_or(""), s) {
+                s.radius = n;
+            }
+        }
+        "position" => s.absolute = v == "absolute" || v == "fixed",
+        "top" => s.offs[0] = px(v, s).unwrap_or(Len::Auto),
+        "right" => s.offs[1] = px(v, s).unwrap_or(Len::Auto),
+        "bottom" => s.offs[2] = px(v, s).unwrap_or(Len::Auto),
+        "left" => s.offs[3] = px(v, s).unwrap_or(Len::Auto),
+        "display" => match v {
+            "none" => s.hidden = true,
+            "inline-block" => s.inline_block = true,
+            "flex" | "grid" | "inline-flex" | "inline-grid" => notes.push(format!("display: {v}")),
+            _ => {}
+        },
+        "animation" | "animation-name" => {
+            for t in v.split_whitespace() {
+                match t.to_ascii_lowercase().replace('_', "-").as_str() {
+                    "fade" | "fade-in" | "fadein" => s.anim = Some(Anim::Fade),
+                    "slide-up" | "slideup" => s.anim = Some(Anim::SlideUp),
+                    "slide-left" | "slideleft" | "slide-in-left" => s.anim = Some(Anim::SlideLeft),
+                    "typewriter" => s.anim = Some(Anim::Typewriter),
+                    t if t.ends_with("ms") => {
+                        if let Ok(n) = t.trim_end_matches("ms").parse::<f32>() {
+                            s.anim_us = (n * 1000.0) as Micros;
+                        }
+                    }
+                    t if t.ends_with('s') => {
+                        if let Ok(n) = t.trim_end_matches('s').parse::<f32>() {
+                            s.anim_us = (n * 1_000_000.0) as Micros;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        "animation-duration" => {
+            if let Ok(n) = v.trim_end_matches('s').parse::<f32>() {
+                s.anim_us = if v.ends_with("ms") {
+                    (n * 1000.0) as Micros
+                } else {
+                    (n * 1_000_000.0) as Micros
+                };
+            }
+        }
+        "float" | "transform" | "text-shadow" | "box-shadow" | "filter" | "grid" | "flex" => {
+            notes.push(k.to_string());
+        }
+        _ => {}
+    }
+}
+
+fn tag_defaults(tag: &str, s: &mut Style) {
+    match tag {
+        "h1" => {
+            s.size *= 2.0;
+            s.bold = true;
+            s.margin = [s.size * 0.33, 0.0, s.size * 0.33, 0.0];
+        }
+        "h2" => {
+            s.size *= 1.5;
+            s.bold = true;
+            s.margin = [s.size * 0.33, 0.0, s.size * 0.33, 0.0];
+        }
+        "h3" => {
+            s.size *= 1.17;
+            s.bold = true;
+            s.margin = [s.size * 0.33, 0.0, s.size * 0.33, 0.0];
+        }
+        "p" => s.margin = [s.size, 0.0, s.size, 0.0],
+        "b" | "strong" => s.bold = true,
+        "i" | "em" => s.italic = true,
+        "u" => s.underline = true,
+        _ => {}
+    }
+}
+
+fn compute(e: &El, parent: &Style, rules: &[Rule], c: &Ctx, notes: &mut Vec<String>) -> Style {
+    let mut s = Style::child_of(parent);
+    tag_defaults(&e.tag, &mut s);
+    let mut hit: Vec<&Rule> = rules.iter().filter(|r| r.selector.matches(e)).collect();
+    hit.sort_by_key(|r| (r.selector.specificity(), r.order));
+    for r in hit {
+        for (k, v) in &r.decls {
+            apply(&mut s, k, v, c, notes);
+        }
+    }
+    for (k, v) in parse_decls(&e.style) {
+        apply(&mut s, &k, &v, c, notes);
+    }
+    s
+}
+
+// ---- layout -----------------------------------------------------------------------------------
+
+#[derive(Clone, Debug)]
+struct Word {
+    text: String,
+    w: f32,
+    style: Style,
+}
+
+#[derive(Debug)]
+struct Line {
+    words: Vec<(f32, Word)>, // x offset within the line
+    w: f32,
+    h: f32,
+    ascent: f32,
+}
+
+#[derive(Debug)]
+enum Content {
+    Blocks(Vec<LBox>),
+    Lines(Vec<Line>),
+}
+
+#[derive(Debug)]
+struct LBox {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    style: Style,
+    content: Content,
+}
+
+fn font_of(s: &Style) -> &'static Font {
+    if s.bold {
+        &fonts().bold
+    } else {
+        &fonts().regular
+    }
+}
+
+fn text_w(text: &str, s: &Style) -> f32 {
+    text.chars()
+        .map(|ch| font_of(s).metrics(ch, s.size).advance_width + s.spacing)
+        .sum()
+}
+
+fn resolve(l: Len, basis: f32) -> Option<f32> {
+    match l {
+        Len::Auto => None,
+        Len::Px(n) => Some(n),
+        Len::Pct(p) => Some(basis * p / 100.0),
+    }
+}
+
+/// The inline pieces of a run of children, with a character budget for `typewriter`.
+struct Collector<'a> {
+    rules: &'a [Rule],
+    ctx: &'a Ctx,
+    notes: &'a mut Vec<String>,
+    t: Option<Micros>,
+}
+
+#[derive(Debug)]
+enum Piece {
+    Word(Word),
+    Space(Style),
+    Break,
+}
+
+fn total_chars(nodes: &[Node]) -> usize {
+    nodes
+        .iter()
+        .map(|n| match n {
+            Node::Text(t) => t.chars().filter(|c| !c.is_whitespace()).count(),
+            Node::El(e) => total_chars(&e.children),
+        })
+        .sum()
+}
+
+impl Collector<'_> {
+    fn collect(
+        &mut self,
+        nodes: &[Node],
+        st: &Style,
+        budget: &mut Option<usize>,
+        out: &mut Vec<Piece>,
+    ) {
+        for n in nodes {
+            match n {
+                Node::Text(t) => {
+                    let mut it = t.split_whitespace().peekable();
+                    if t.starts_with(char::is_whitespace) {
+                        out.push(Piece::Space(st.clone()));
+                    }
+                    while let Some(w) = it.next() {
+                        let mut word: String = w.to_string();
+                        if let Some(b) = budget.as_mut() {
+                            let n = word.chars().count().min(*b);
+                            word = word.chars().take(n).collect();
+                            *b -= n;
+                        }
+                        if !word.is_empty() {
+                            out.push(Piece::Word(Word {
+                                w: text_w(&word, st),
+                                text: word,
+                                style: st.clone(),
+                            }));
+                        }
+                        if it.peek().is_some() || t.ends_with(char::is_whitespace) {
+                            out.push(Piece::Space(st.clone()));
+                        }
+                    }
+                }
+                Node::El(e) if e.tag == "br" => out.push(Piece::Break),
+                Node::El(e) => {
+                    let mut s = compute(e, st, self.rules, self.ctx, self.notes);
+                    if s.hidden {
+                        continue;
+                    }
+                    let p = anim_progress(&s, self.t);
+                    s.opacity *= anim_opacity(&s, p);
+                    let mut own = if s.anim == Some(Anim::Typewriter) {
+                        Some((total_chars(&e.children) as f32 * p).ceil() as usize)
+                    } else {
+                        None
+                    };
+                    if own.is_some() {
+                        self.collect(&e.children, &s, &mut own, out);
+                    } else {
+                        self.collect(&e.children, &s, budget, out);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn anim_progress(s: &Style, t: Option<Micros>) -> f32 {
+    match (s.anim, t) {
+        (None, _) | (_, None) => 1.0,
+        (Some(_), Some(t)) => (t as f32 / s.anim_us.max(1) as f32).clamp(0.0, 1.0),
+    }
+}
+
+fn anim_opacity(s: &Style, p: f32) -> f32 {
+    match s.anim {
+        Some(Anim::Fade | Anim::SlideUp | Anim::SlideLeft) => p,
+        _ => 1.0,
+    }
+}
+
+struct Layouter<'a> {
+    rules: &'a [Rule],
+    ctx: Ctx,
+    notes: Vec<String>,
+    t: Option<Micros>,
+}
+
+impl Layouter<'_> {
+    fn lines(&mut self, pieces: Vec<Piece>, st: &Style, avail: f32) -> Vec<Line> {
+        let mut lines: Vec<Line> = Vec::new();
+        let mut cur: Vec<(f32, Word)> = Vec::new();
+        let mut x = 0.0f32;
+        let mut pending_space: Option<f32> = None;
+        let finish =
+            |cur: &mut Vec<(f32, Word)>, x: &mut f32, lines: &mut Vec<Line>, base: &Style| {
+                let h = cur
+                    .iter()
+                    .map(|(_, w)| w.style.size * w.style.line_height)
+                    .fold(base.size * base.line_height, f32::max);
+                let h = if cur.is_empty() {
+                    base.size * base.line_height
+                } else {
+                    h
+                };
+                let ascent = cur
+                    .iter()
+                    .map(|(_, w)| {
+                        let m = font_of(&w.style).horizontal_line_metrics(w.style.size);
+                        let a = m.map_or(w.style.size * 0.9, |m| m.ascent);
+                        let lh = m.map_or(w.style.size * 1.2, |m| m.ascent - m.descent);
+                        a + (w.style.size * w.style.line_height - lh) / 2.0
+                    })
+                    .fold(0.0, f32::max);
+                lines.push(Line {
+                    words: std::mem::take(cur),
+                    w: *x,
+                    h,
+                    ascent,
+                });
+                *x = 0.0;
+            };
+        for p in pieces {
+            match p {
+                Piece::Space(s) => {
+                    if !cur.is_empty() {
+                        pending_space = Some(text_w(" ", &s));
+                    }
+                }
+                Piece::Break => {
+                    finish(&mut cur, &mut x, &mut lines, st);
+                    pending_space = None;
+                }
+                Piece::Word(w) => {
+                    let gap = pending_space.take().unwrap_or(0.0);
+                    if !cur.is_empty() && x + gap + w.w > avail + 0.01 {
+                        finish(&mut cur, &mut x, &mut lines, st);
+                        cur.push((0.0, w.clone()));
+                        x = w.w;
+                    } else {
+                        let at = if cur.is_empty() { 0.0 } else { x + gap };
+                        cur.push((at, w.clone()));
+                        x = at + w.w;
+                    }
+                }
+            }
+        }
+        if !cur.is_empty() {
+            finish(&mut cur, &mut x, &mut lines, st);
+        }
+        lines
+    }
+
+    /// Lay out `nodes` as the content of a box whose border box starts at (`x`, `y`).
+    #[allow(clippy::too_many_arguments)] // a layout pass: box position, room, and sizing mode
+    fn block(
+        &mut self,
+        nodes: &[Node],
+        st: Style,
+        x: f32,
+        y: f32,
+        avail: f32,
+        shrink: bool,
+        own_w: Option<f32>,
+    ) -> LBox {
+        let pad = st.padding;
+        let bw = st.border_w;
+        let chrome_x = pad[1] + pad[3] + 2.0 * bw;
+        let chrome_y = pad[0] + pad[2] + 2.0 * bw;
+        let max_w = resolve(st.max_width, avail);
+        let mut w = own_w
+            .or_else(|| resolve(st.width, avail))
+            .unwrap_or(avail - st.margin[1] - st.margin[3]);
+        let fixed_w = own_w.is_some() || st.width != Len::Auto;
+        if let Some(m) = max_w {
+            w = w.min(m);
+        }
+        let want_shrink = shrink && !fixed_w;
+        let mut inner_w = (w - chrome_x).max(0.0);
+        let cx = x + pad[3] + bw;
+        let cy = y + pad[0] + bw;
+
+        // Children: inline runs become lines, block children stack.
+        let has_block = nodes
+            .iter()
+            .any(|n| matches!(n, Node::El(e) if self.is_block(e)));
+        let (content, content_h, content_w) = if has_block {
+            let mut boxes = Vec::new();
+            let mut yy = cy;
+            let mut widest = 0.0f32;
+            let mut i = 0;
+            let mut abs_pending: Vec<&El> = Vec::new();
+            while i < nodes.len() {
+                match &nodes[i] {
+                    Node::El(e) if self.is_block(e) => {
+                        let es = compute(e, &st, self.rules, &self.ctx, &mut self.notes);
+                        if es.hidden {
+                            i += 1;
+                            continue;
+                        }
+                        if es.absolute {
+                            abs_pending.push(e);
+                            i += 1;
+                            continue;
+                        }
+                        let (b, mt, mb) = self.child_block(e, es, cx, yy, inner_w, want_shrink);
+                        yy = b.y + b.h + mb;
+                        let _ = mt;
+                        widest = widest.max(b.w);
+                        boxes.push(b);
+                        i += 1;
+                    }
+                    _ => {
+                        // A run of inline children up to the next block.
+                        let start = i;
+                        while i < nodes.len()
+                            && !matches!(&nodes[i], Node::El(e) if self.is_block(e))
+                        {
+                            i += 1;
+                        }
+                        let run = &nodes[start..i];
+                        if run
+                            .iter()
+                            .all(|n| matches!(n, Node::Text(t) if t.trim().is_empty()))
+                        {
+                            continue;
+                        }
+                        let (lines, h, lw) =
+                            self.inline(run, &st, if want_shrink { 1.0e6 } else { inner_w });
+                        let ph = Style {
+                            ..Style::child_of(&st)
+                        };
+                        boxes.push(LBox {
+                            x: cx,
+                            y: yy,
+                            w: lw,
+                            h,
+                            style: ph,
+                            content: Content::Lines(lines),
+                        });
+                        yy += h;
+                        widest = widest.max(lw);
+                    }
+                }
+            }
+            for e in abs_pending {
+                let es = compute(e, &st, self.rules, &self.ctx, &mut self.notes);
+                let b = self.absolute(e, es, cx, yy);
+                boxes.push(b);
+            }
+            (Content::Blocks(boxes), yy - cy, widest)
+        } else {
+            let (lines, h, lw) = self.inline(nodes, &st, if want_shrink { 1.0e6 } else { inner_w });
+            (Content::Lines(lines), h, lw)
+        };
+        if want_shrink {
+            let target = content_w + chrome_x;
+            w = target.min(max_w.unwrap_or(avail)).min(avail);
+            inner_w = (w - chrome_x).max(0.0);
+            // Re-lay out at the final width so alignment and wrapping match.
+            return self.block(
+                nodes,
+                st,
+                x,
+                y,
+                avail,
+                false,
+                Some(w.max(inner_w + chrome_x)),
+            );
+        }
+        let h = resolve(st.height, self.ctx.ch).unwrap_or(content_h + chrome_y);
+        LBox {
+            x,
+            y,
+            w,
+            h,
+            style: st,
+            content,
+        }
+    }
+
+    fn inline(&mut self, nodes: &[Node], st: &Style, avail: f32) -> (Vec<Line>, f32, f32) {
+        let progress = anim_progress(st, self.t);
+        let mut budget = if st.anim == Some(Anim::Typewriter) {
+            Some((total_chars(nodes) as f32 * progress).ceil() as usize)
+        } else {
+            None
+        };
+        let mut pieces = Vec::new();
+        Collector {
+            rules: self.rules,
+            ctx: &self.ctx,
+            notes: &mut self.notes,
+            t: self.t,
+        }
+        .collect(nodes, st, &mut budget, &mut pieces);
+        let lines = self.lines(pieces, st, avail);
+        let h = lines.iter().map(|l| l.h).sum();
+        let w = lines.iter().map(|l| l.w).fold(0.0, f32::max);
+        (lines, h, w)
+    }
+
+    fn is_block(&self, e: &El) -> bool {
+        matches!(
+            e.tag.as_str(),
+            "div"
+                | "p"
+                | "h1"
+                | "h2"
+                | "h3"
+                | "body"
+                | "section"
+                | "header"
+                | "footer"
+                | "ul"
+                | "li"
+        ) && !e.style.contains("display:inline")
+            && !e.style.contains("display: inline")
+    }
+
+    fn child_block(
+        &mut self,
+        e: &El,
+        mut es: Style,
+        x: f32,
+        y: f32,
+        avail: f32,
+        shrink: bool,
+    ) -> (LBox, f32, f32) {
+        let p = anim_progress(&es, self.t);
+        es.opacity *= anim_opacity(&es, p);
+        let (mt, mb, ml) = (es.margin[0], es.margin[2], es.margin[3]);
+        let (dx, dy) = anim_offset(&es, p, &self.ctx);
+        let shrink_here = shrink || es.inline_block;
+        let b = self.block(
+            &e.children,
+            es.clone(),
+            x + ml + dx,
+            y + mt + dy,
+            avail - ml - es.margin[1],
+            shrink_here,
+            None,
+        );
+        // The offset is visual only: the flow position stays where it was.
+        let mut b = b;
+        b.y -= dy;
+        shift(&mut b, 0.0, dy);
+        (b, mt, mb)
+    }
+
+    fn absolute(&mut self, e: &El, mut es: Style, flow_x: f32, flow_y: f32) -> LBox {
+        let p = anim_progress(&es, self.t);
+        es.opacity *= anim_opacity(&es, p);
+        let (cw, ch) = (self.ctx.cw, self.ctx.ch);
+        let left = resolve(es.offs[3], cw);
+        let right = resolve(es.offs[1], cw);
+        let top = resolve(es.offs[0], ch);
+        let bottom = resolve(es.offs[2], ch);
+        let probe_x = left.unwrap_or(flow_x);
+        let sized = resolve(es.width, cw);
+        // Percentages are of the canvas; auto width fits what is left of it.
+        let avail = if sized.is_some() {
+            cw
+        } else {
+            (cw - probe_x - right.unwrap_or(0.0)).max(1.0)
+        };
+        let mut b = self.block(
+            &e.children,
+            es.clone(),
+            0.0,
+            0.0,
+            avail,
+            sized.is_none(),
+            None,
+        );
+        let x = match (left, right) {
+            (Some(l), _) => l,
+            (None, Some(r)) => cw - r - b.w,
+            _ => flow_x,
+        };
+        let y = match (top, bottom) {
+            (Some(t), _) => t,
+            (None, Some(bt)) => ch - bt - b.h,
+            _ => flow_y,
+        };
+        let (dx, dy) = anim_offset(&es, p, &self.ctx);
+        shift(&mut b, x + dx, y + dy);
+        b
+    }
+}
+
+fn anim_offset(s: &Style, p: f32, c: &Ctx) -> (f32, f32) {
+    match s.anim {
+        Some(Anim::SlideUp) => (0.0, (1.0 - p) * c.ch * 0.04),
+        Some(Anim::SlideLeft) => ((1.0 - p) * c.cw * 0.05, 0.0),
+        _ => (0.0, 0.0),
+    }
+}
+
+fn shift(b: &mut LBox, dx: f32, dy: f32) {
+    b.x += dx;
+    b.y += dy;
+    if let Content::Blocks(v) = &mut b.content {
+        for c in v {
+            shift(c, dx, dy);
+        }
+    }
+}
+
+// ---- painting ---------------------------------------------------------------------------------
+
+struct Canvas {
+    w: usize,
+    h: usize,
+    px: Vec<f32>, // straight RGBA, 0..1
+}
+
+impl Canvas {
+    fn blend(&mut self, x: i32, y: i32, rgb: [u8; 3], a: f32) {
+        if a <= 0.0 || x < 0 || y < 0 || x as usize >= self.w || y as usize >= self.h {
+            return;
+        }
+        let i = (y as usize * self.w + x as usize) * 4;
+        let da = self.px[i + 3];
+        let oa = a + da * (1.0 - a);
+        for k in 0..3 {
+            let sc = f32::from(rgb[k]) / 255.0;
+            self.px[i + k] = (sc * a + self.px[i + k] * da * (1.0 - a)) / oa;
+        }
+        self.px[i + 3] = oa;
+    }
+}
+
+fn rrect_sd(px: f32, py: f32, x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    let (qx, qy) = (
+        (px - cx).abs() - (w / 2.0 - r),
+        (py - cy).abs() - (h / 2.0 - r),
+    );
+    let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+    outside + qx.max(qy).min(0.0) - r
+}
+
+#[allow(clippy::too_many_arguments)] // a rectangle: place, size, radius, border, colour, opacity
+fn fill_rrect(
+    c: &mut Canvas,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    inner: Option<(f32, f32)>,
+    col: [u8; 4],
+    op: f32,
+) {
+    if col[3] == 0 || w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let (x0, x1) = (
+        (x.floor() as i32 - 1).max(0),
+        ((x + w).ceil() as i32 + 1).min(c.w as i32),
+    );
+    let (y0, y1) = (
+        (y.floor() as i32 - 1).max(0),
+        ((y + h).ceil() as i32 + 1).min(c.h as i32),
+    );
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let (fx, fy) = (px as f32 + 0.5, py as f32 + 0.5);
+            let mut cov = (0.5 - rrect_sd(fx, fy, x, y, w, h, r)).clamp(0.0, 1.0);
+            if let Some((bw, _)) = inner {
+                let ic = (0.5
+                    - rrect_sd(
+                        fx,
+                        fy,
+                        x + bw,
+                        y + bw,
+                        w - 2.0 * bw,
+                        h - 2.0 * bw,
+                        (r - bw).max(0.0),
+                    ))
+                .clamp(0.0, 1.0);
+                cov = (cov - ic).max(0.0);
+            }
+            c.blend(
+                px,
+                py,
+                [col[0], col[1], col[2]],
+                cov * f32::from(col[3]) / 255.0 * op,
+            );
+        }
+    }
+}
+
+fn paint(c: &mut Canvas, b: &LBox) {
+    let s = &b.style;
+    fill_rrect(
+        c,
+        b.x,
+        b.y,
+        b.w,
+        b.h,
+        s.radius,
+        None,
+        s.background,
+        s.opacity,
+    );
+    if s.border_w > 0.0 {
+        fill_rrect(
+            c,
+            b.x,
+            b.y,
+            b.w,
+            b.h,
+            s.radius,
+            Some((s.border_w, 0.0)),
+            s.border_color,
+            s.opacity,
+        );
+    }
+    let cx = b.x + s.padding[3] + s.border_w;
+    let cw = (b.w - s.padding[1] - s.padding[3] - 2.0 * s.border_w).max(0.0);
+    match &b.content {
+        Content::Blocks(v) => {
+            for child in v {
+                paint(c, child);
+            }
+        }
+        Content::Lines(lines) => {
+            let mut y = b.y + s.padding[0] + s.border_w;
+            for l in lines {
+                let off = match s.align {
+                    Align::Left => 0.0,
+                    Align::Center => (cw - l.w) / 2.0,
+                    Align::Right => cw - l.w,
+                };
+                let base = y + l.ascent;
+                for (wx, w) in &l.words {
+                    draw_word(c, w, cx + off + wx, base);
+                }
+                y += l.h;
+            }
+        }
+    }
+}
+
+fn draw_word(c: &mut Canvas, w: &Word, x: f32, baseline: f32) {
+    let s = &w.style;
+    let font = font_of(s);
+    let mut pen = x;
+    for ch in w.text.chars() {
+        let (m, bmp) = font.rasterize(ch, s.size);
+        let gx = pen + m.xmin as f32;
+        let gy = baseline - m.height as f32 - m.ymin as f32;
+        for row in 0..m.height {
+            let shear = if s.italic {
+                (baseline - (gy + row as f32)) * 0.2
+            } else {
+                0.0
+            };
+            for col in 0..m.width {
+                let cov = f32::from(bmp[row * m.width + col]) / 255.0;
+                if cov > 0.0 {
+                    let a = cov * f32::from(s.color[3]) / 255.0 * s.opacity;
+                    c.blend(
+                        (gx + col as f32 + shear).round() as i32,
+                        (gy + row as f32).round() as i32,
+                        [s.color[0], s.color[1], s.color[2]],
+                        a,
+                    );
+                }
+            }
+        }
+        pen += font.metrics(ch, s.size).advance_width + s.spacing;
+    }
+    if s.underline {
+        let y = baseline + s.size * 0.12;
+        fill_rrect(
+            c,
+            x,
+            y,
+            pen - x,
+            (s.size / 14.0).max(1.0),
+            0.0,
+            None,
+            s.color,
+            s.opacity,
+        );
+    }
+}
+
+// ---- the public face --------------------------------------------------------------------------
+
+/// What in this HTML the renderer does not draw (empty when everything is supported).
+pub fn unsupported(html: &str) -> Vec<String> {
+    let parsed = parse_html(html);
+    let mut notes = parsed.seen.clone();
+    let rules = parse_css(&parsed.css, &mut notes);
+    let ctx = Ctx {
+        cw: 1920.0,
+        ch: 1080.0,
+    };
+    fn walk(e: &El, parent: &Style, rules: &[Rule], ctx: &Ctx, notes: &mut Vec<String>) {
+        let s = compute(e, parent, rules, ctx, notes);
+        for n in &e.children {
+            if let Node::El(c) = n {
+                walk(c, &s, rules, ctx, notes);
+            }
+        }
+        for (k, v) in parse_decls(&e.style) {
+            if k == "font-family" && !v.to_ascii_lowercase().contains("noto sans") {
+                notes.push("font-family (drawn in Noto Sans)".into());
+            }
+        }
+    }
+    walk(&parsed.root, &Style::root(), &rules, &ctx, &mut notes);
+    for r in &rules {
+        if r.decls.iter().any(|(k, _)| k == "font-family") {
+            notes.push("font-family (drawn in Noto Sans)".into());
+        }
+    }
+    notes.sort();
+    notes.dedup();
+    notes
+}
+
+/// Draws the HTML on a canvas of `w` x `h` pixels, `t` after it went on air (`None`: finished),
+/// cropped to what was drawn. `None` when nothing is drawn.
+pub fn render(html: &str, w: u32, h: u32, t: Option<Micros>) -> Option<RenderedTitle> {
+    let parsed = parse_html(html);
+    let mut notes = Vec::new();
+    let rules = parse_css(&parsed.css, &mut notes);
+    let ctx = Ctx {
+        cw: w as f32,
+        ch: h as f32,
+    };
+    // Plain text is 1/45 of the canvas height (24 px on 1080 lines); CSS pixels are canvas pixels.
+    let mut root = Style::root();
+    root.size = (h as f32 / 45.0).max(8.0);
+    let mut lay = Layouter {
+        rules: &rules,
+        ctx,
+        notes,
+        t,
+    };
+    let top = lay.block(
+        &parsed.root.children,
+        root,
+        0.0,
+        0.0,
+        w as f32,
+        false,
+        Some(w as f32),
+    );
+    let mut canvas = Canvas {
+        w: w as usize,
+        h: h as usize,
+        px: vec![0.0; w as usize * h as usize * 4],
+    };
+    paint(&mut canvas, &top);
+    // Crop to what was drawn.
+    let (mut x0, mut y0, mut x1, mut y1) = (w as usize, h as usize, 0usize, 0usize);
+    for y in 0..canvas.h {
+        for x in 0..canvas.w {
+            if canvas.px[(y * canvas.w + x) * 4 + 3] > 0.002 {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x + 1);
+                y1 = y1.max(y + 1);
+            }
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (fw, fh) = (x1 - x0, y1 - y0);
+    let mut rgba = Vec::with_capacity(fw * fh * 4);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let i = (y * canvas.w + x) * 4;
+            for k in 0..4 {
+                rgba.push((canvas.px[i + k].clamp(0.0, 1.0) * 255.0).round() as u8);
+            }
+        }
+    }
+    Some(RenderedTitle {
+        frame: Frame::new(fw as u32, fh as u32, rgba, 0),
+        rect: Rect {
+            x: x0 as f32 / w as f32,
+            y: y0 as f32 / h as f32,
+            w: fw as f32 / w as f32,
+            h: fh as f32 / h as f32,
+        },
+    })
+}
+
+/// The rasteriser for [`Program::set_title_rasterizer`](crate::program::Program): the finished
+/// look of each title (animations are driven by the engine's own title player, or by
+/// [`render`] with a time).
+#[derive(Default)]
+pub struct HtmlTitleRaster;
+
+impl TitleRasterizer for HtmlTitleRaster {
+    fn rasterize(&self, html: &str, canvas_w: u32, canvas_h: u32) -> RenderedTitle {
+        render(html, canvas_w, canvas_h, None).unwrap_or(RenderedTitle {
+            frame: Frame::solid(1, 1, [0, 0, 0, 0], 0),
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 1.0 / canvas_w as f32,
+                h: 1.0 / canvas_h as f32,
+            },
+        })
+    }
+}

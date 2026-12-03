@@ -1,0 +1,273 @@
+//! The HTML/CSS title renderer: boxes, colours, text, wrapping, alignment, positioning,
+//! animations, what is reported as unsupported, and a title through the real program.
+
+use studio_video::htmltitle::{render, unsupported, HtmlTitleRaster};
+use studio_video::titleraster::TitleRasterizer;
+
+const W: u32 = 960;
+const H: u32 = 540;
+
+fn solid_box(css: &str) -> studio_video::titleraster::RenderedTitle {
+    render(&format!(r#"<div style="{css}"></div>"#), W, H, None).expect("something is drawn")
+}
+
+#[test]
+fn a_box_has_its_size_colour_and_place() {
+    let t = solid_box(
+        "position:absolute;left:100px;top:50px;width:200px;height:80px;background:#ff0000",
+    );
+    assert_eq!((t.frame.width, t.frame.height), (200, 80));
+    assert_eq!(t.frame.pixel(100, 40), [255, 0, 0, 255]);
+    assert!((t.rect.x - 100.0 / W as f32).abs() < 0.002);
+    assert!((t.rect.y - 50.0 / H as f32).abs() < 0.002);
+}
+
+#[test]
+fn colours_come_in_hex_rgb_and_with_alpha() {
+    for (css, want) in [
+        ("#0f0", [0, 255, 0, 255]),
+        ("#00ff0080", [0, 255, 0, 128]),
+        ("rgb(10, 20, 30)", [10, 20, 30, 255]),
+        ("rgba(10,20,30,0.5)", [10, 20, 30, 128]),
+        ("blue", [0, 0, 255, 255]),
+    ] {
+        let t = solid_box(&format!("width:40px;height:40px;background:{css}"));
+        let p = t.frame.pixel(20, 20);
+        for k in 0..4 {
+            assert!(p[k].abs_diff(want[k]) <= 1, "{css}: {p:?} vs {want:?}");
+        }
+    }
+}
+
+#[test]
+fn padding_border_and_radius_shape_the_box() {
+    let t = solid_box(
+        "width:100px;height:60px;background:#00ff00;border:6px solid #ffffff;border-radius:20px;padding:10px",
+    );
+    assert_eq!(
+        t.frame.width, 100,
+        "width is the content box plus nothing extra only when given"
+    );
+    assert_eq!(
+        t.frame.pixel(50, 3)[..3],
+        [255, 255, 255],
+        "the border is drawn"
+    );
+    assert_eq!(
+        t.frame.pixel(50, 30)[..3],
+        [0, 255, 0],
+        "the fill inside it"
+    );
+    assert_eq!(t.frame.pixel(0, 0)[3], 0, "the corner is rounded away");
+}
+
+#[test]
+fn text_is_drawn_in_its_colour_and_grows_with_its_size() {
+    let small = render(
+        r#"<div style="color:#ffffff;font-size:20px">Hello</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let big = render(
+        r#"<div style="color:#ffffff;font-size:60px">Hello</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(big.frame.width > small.frame.width * 2);
+    assert!(big.frame.height > small.frame.height * 2);
+    assert!(small.frame.rgba.chunks(4).any(|p| p[3] > 200 && p[0] > 200));
+    let none = render("<div></div>", W, H, None);
+    assert!(none.is_none(), "nothing to draw");
+}
+
+#[test]
+fn bold_is_wider_than_regular() {
+    let reg = render(
+        r#"<span style="font-size:40px">Wide Words</span>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let bold = render(r#"<b style="font-size:40px">Wide Words</b>"#, W, H, None).unwrap();
+    assert!(bold.frame.width > reg.frame.width);
+}
+
+#[test]
+fn long_text_wraps_inside_a_set_width() {
+    let one = render(
+        r#"<div style="font-size:30px">alpha beta gamma delta</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    let wrapped = render(
+        r#"<div style="font-size:30px;width:200px">alpha beta gamma delta</div>"#,
+        W,
+        H,
+        None,
+    )
+    .unwrap();
+    assert!(wrapped.frame.width <= 200);
+    assert!(
+        wrapped.frame.height > one.frame.height * 2,
+        "{} vs {}",
+        wrapped.frame.height,
+        one.frame.height
+    );
+}
+
+#[test]
+fn text_align_moves_the_text_inside_a_box() {
+    let draw = |align: &str| {
+        let t = render(
+            &format!(r#"<div style="width:400px;background:rgba(0,0,0,0.01);font-size:30px;text-align:{align}">Hi</div>"#),
+            W,
+            H,
+            None,
+        )
+        .unwrap();
+        // Centre of the bright pixels, left to right.
+        let (mut sum, mut n) = (0usize, 0usize);
+        for y in 0..t.frame.height {
+            for x in 0..t.frame.width {
+                if t.frame.pixel(x, y)[0] > 200 {
+                    sum += x as usize;
+                    n += 1;
+                }
+            }
+        }
+        sum as f32 / n.max(1) as f32
+    };
+    let (l, c, r) = (draw("left"), draw("center"), draw("right"));
+    assert!(l < c && c < r, "{l} {c} {r}");
+    assert!((c - 200.0).abs() < 25.0, "centred in 400 px: {c}");
+}
+
+#[test]
+fn stylesheets_apply_by_tag_class_and_id_with_the_right_precedence() {
+    let html = r#"<style>
+        div { background:#ff0000; width:50px; height:50px }
+        .a { background:#00ff00 }
+        #b { background:#0000ff }
+    </style>
+    <div style="position:absolute;left:0;top:0"></div>
+    <div class="a" style="position:absolute;left:100px;top:0"></div>
+    <div class="a" id="b" style="position:absolute;left:200px;top:0"></div>
+    <div id="b" class="a" style="position:absolute;left:300px;top:0;background:#ffffff"></div>"#;
+    let t = render(html, W, H, None).unwrap();
+    assert_eq!(t.frame.pixel(10, 10)[..3], [255, 0, 0], "tag");
+    assert_eq!(t.frame.pixel(110, 10)[..3], [0, 255, 0], "class beats tag");
+    assert_eq!(t.frame.pixel(210, 10)[..3], [0, 0, 255], "id beats class");
+    assert_eq!(
+        t.frame.pixel(310, 10)[..3],
+        [255, 255, 255],
+        "inline beats id"
+    );
+}
+
+#[test]
+fn a_lower_third_sits_where_the_css_says() {
+    let html = r#"<div style="position:absolute;left:5%;bottom:10%;background:rgba(10,10,10,0.8);padding:16px 24px;border-radius:8px">
+        <div style="font-size:44px;font-weight:bold;color:#fff">Pastor Sam</div>
+        <div style="font-size:26px;color:#cccccc">Welcome</div></div>"#;
+    let t = render(html, W, H, None).unwrap();
+    assert!((t.rect.x - 0.05).abs() < 0.005);
+    assert!(
+        (t.rect.y + t.rect.h - 0.90).abs() < 0.01,
+        "bottom edge at 90%: {}",
+        t.rect.y + t.rect.h
+    );
+    assert!(t.frame.width > 150 && t.frame.height > 70);
+}
+
+#[test]
+fn opacity_and_display_none() {
+    let t = solid_box("width:30px;height:30px;background:#ffffff;opacity:0.5");
+    assert!(t.frame.pixel(15, 15)[3].abs_diff(128) <= 2);
+    assert!(render(
+        r#"<div style="display:none;background:#fff;width:20px;height:20px"></div>"#,
+        W,
+        H,
+        None
+    )
+    .is_none());
+}
+
+#[test]
+fn animations_run_by_name_over_their_duration() {
+    let html = r#"<div style="animation:fade 1s;width:40px;height:40px;background:#ffffff"></div>"#;
+    let a0 = render(html, W, H, Some(0));
+    let half = render(html, W, H, Some(500_000)).unwrap();
+    let full = render(html, W, H, Some(1_000_000)).unwrap();
+    assert!(a0.is_none(), "invisible at the start");
+    let a = half.frame.pixel(20, 20)[3];
+    assert!((100..=156).contains(&a), "about half: {a}");
+    assert_eq!(full.frame.pixel(20, 20)[3], 255);
+    let slide = r#"<div style="animation:slide-up 1s;position:absolute;left:0;top:200px;width:40px;height:40px;background:#fff"></div>"#;
+    let s_half = render(slide, W, H, Some(500_000)).unwrap();
+    let s_full = render(slide, W, H, Some(1_000_000)).unwrap();
+    assert!(s_half.rect.y > s_full.rect.y, "it rises into place");
+    let tw = r#"<div style="animation:typewriter 2s;font-size:40px">abcdefghij</div>"#;
+    let part = render(tw, W, H, Some(1_000_000)).unwrap();
+    let all = render(tw, W, H, Some(2_000_000)).unwrap();
+    assert!(part.frame.width < all.frame.width, "half the letters");
+}
+
+#[test]
+fn what_is_not_supported_is_said_not_hidden() {
+    let notes = unsupported(
+        r#"<style>
+            @keyframes spin { from {opacity:0} to {opacity:1} }
+            .a .b { color: red }
+            p { font-family: Comic Sans MS }
+        </style>
+        <div style="display:flex;transform:rotate(3deg);background:linear-gradient(red, blue)"><img src="x.png"></div>"#,
+    );
+    let all = notes.join(" | ");
+    for want in [
+        "@keyframes",
+        "selector",
+        "display: flex",
+        "transform",
+        "gradient",
+        "img",
+        "font-family",
+    ] {
+        assert!(all.contains(want), "{want} missing from: {all}");
+    }
+    assert!(unsupported(r#"<div style="color:red;padding:4px">Hi</div>"#).is_empty());
+}
+
+#[test]
+fn entities_and_line_breaks_are_handled() {
+    let one = render(r#"<div style="font-size:30px">A &amp; B</div>"#, W, H, None).unwrap();
+    let two = render(r#"<div style="font-size:30px">A<br>B</div>"#, W, H, None).unwrap();
+    assert!(
+        two.frame.height > one.frame.height + 20,
+        "a break makes a second line"
+    );
+}
+
+#[test]
+fn it_plugs_into_the_program_as_the_title_rasteriser() {
+    let t = HtmlTitleRaster.rasterize(
+        r#"<div style="position:absolute;left:10%;top:10%;background:#ff0000;width:20%;height:10%"></div>"#,
+        1920,
+        1080,
+    );
+    assert_eq!(t.frame.width, 384);
+    assert_eq!(t.frame.height, 108);
+    assert!((t.rect.x - 0.1).abs() < 0.002);
+    let empty = HtmlTitleRaster.rasterize("<div></div>", 1920, 1080);
+    assert_eq!(
+        empty.frame.pixel(0, 0)[3],
+        0,
+        "nothing drawn is a clear pixel"
+    );
+}
