@@ -1,0 +1,33 @@
+#!/bin/sh
+# Run inside a container (or VM) after installing a package: the command-line tool can see a
+# screen and take a picture, and the tray app starts. Needs xvfb-run and dbus-run-session.
+# usage: smoke.sh [snapeye-cli command] [snapeye command]
+set -eu
+cli=${1:-snapeye-cli}
+app=${2:-snapeye}
+out=$(mktemp -d)
+export HOME=$out/home XDG_CONFIG_HOME=$out/home/.config
+mkdir -p "$HOME"
+
+cat > "$out/inner.sh" <<INNER
+set -eu
+$cli doctor | tee "$out/doctor.txt"
+grep -q "backend: linux (X11)" "$out/doctor.txt"
+grep -q "screen *yes" "$out/doctor.txt"
+$cli shot -o "$out/shot.png"
+file "$out/shot.png" | grep -q "PNG image data, 1280 x 720"
+$cli shot --region 10,10,300,200 -o "$out/region.png"
+file "$out/region.png" | grep -q "300 x 200"
+# The app starts and builds its tray (or the no-tray window) without crashing.
+$app --show-settings > "$out/app.out" 2>&1 &
+pid=\$!
+for i in \$(seq 1 60); do
+  grep -qE "tray built|no tray on this desktop" "\$XDG_CONFIG_HOME/SnapEye/app.log" 2>/dev/null && break
+  kill -0 \$pid 2>/dev/null || { cat "$out/app.out"; echo "the app exited"; exit 1; }
+  sleep 0.5
+done
+grep -qE "tray built|no tray on this desktop" "\$XDG_CONFIG_HOME/SnapEye/app.log" || { cat "$out/app.out"; echo "the app did not start"; exit 1; }
+kill \$pid
+echo SMOKE-OK
+INNER
+xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh "$out/inner.sh"

@@ -1,0 +1,56 @@
+# Flatpak manifest. Build and install locally with
+#   scripts/ci/flatpak-build.sh
+# For Flathub, replace the `dir` source with the tagged git source (see design/RELEASING-LINUX.md).
+app-id: io.github.blaineam.SnapEye
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: snapeye
+
+finish-args:
+  - --share=ipc
+  - --share=network            # the phone remote listens on the local network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio        # system sound and the microphone (PipeWire's PulseAudio socket)
+  - --device=all               # the webcam (/dev/video*) and the GPU for hardware encoding
+  - --filesystem=xdg-desktop   # where screenshots are saved by default
+  - --filesystem=xdg-pictures
+  - --filesystem=xdg-videos
+  - --talk-name=org.kde.StatusNotifierWatcher   # the tray icon
+  - --own-name=org.kde.StatusNotifierItem-*-*
+  # Screenshots, screen casts and global shortcuts go through the desktop portal, which needs no
+  # permission here.
+
+add-extensions:
+  org.freedesktop.Platform.openh264:
+    directory: lib/openh264
+    version: '2.5.1'
+    autodelete: false
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/snapeye/cargo
+    CARGO_NET_OFFLINE: 'true'
+
+modules:
+  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
+
+  - name: snapeye
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release --locked -p snapeye-app -p snapeye-cli
+      - install -Dm755 target/release/SnapEye /app/bin/snapeye
+      - install -Dm755 target/release/snapeye-cli /app/bin/snapeye-cli
+      - install -Dm644 packaging/linux/io.github.blaineam.SnapEye.desktop /app/share/applications/io.github.blaineam.SnapEye.desktop
+      - install -Dm644 packaging/linux/io.github.blaineam.SnapEye.metainfo.xml /app/share/metainfo/io.github.blaineam.SnapEye.metainfo.xml
+      - for s in 32 128 256; do install -Dm644 crates/snapeye-app/icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.blaineam.SnapEye.png; done
+      - mkdir -p /app/lib/openh264
+    sources:
+      - type: dir
+        path: ../../..
+        skip: [target, .git, dist]
+      - cargo-sources.json

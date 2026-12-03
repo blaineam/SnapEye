@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SnapEye
+GenericName=Screenshots and screen recording
+Comment=Screenshots, screen recording and a webcam overlay, from the tray
+Exec=snapeye
+Icon=io.github.blaineam.SnapEye
+Categories=Utility;Graphics;
+Keywords=screenshot;screen;capture;record;video;webcam;
+Terminal=false
+StartupWMClass=SnapEye

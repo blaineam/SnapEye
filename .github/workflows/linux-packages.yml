@@ -1,0 +1,217 @@
+name: Linux packages
+# Builds the release binaries once per architecture, packages them (deb, rpm, AppImage, tarball),
+# installs each package in a clean container of the matching distribution and runs the command-line
+# tool and the tray app there. Also builds the Arch package, the Nix flake and the Flatpak.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/linux/**"
+      - "flake.nix"
+      - "crates/snapeye-app/**"
+      - "crates/snapeye-cli/**"
+      - "crates/snapeye-platform/**"
+      - "Cargo.lock"
+      - ".github/workflows/linux-packages.yml"
+      - "scripts/ci/flatpak-build.sh"
+  pull_request:
+    paths:
+      - "packaging/linux/**"
+      - "flake.nix"
+      - ".github/workflows/linux-packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    # The oldest supported glibc and WebKitGTK 4.1: the same binaries then run on everything newer.
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-22.04, tool: x86_64, tool_sha: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm, tool: aarch64, tool_sha: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install build libraries and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev rpm dpkg-dev binutils
+      - run: cargo build --release --locked -p snapeye-app -p snapeye-cli
+      - name: Fetch appimagetool (pinned release, checked against its published digest)
+        env:
+          TOOL: ${{ matrix.tool }}
+          SHA: ${{ matrix.tool_sha }}
+        run: |
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$TOOL.AppImage"
+          echo "$SHA  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+      - run: APPIMAGETOOL=$PWD/appimagetool packaging/linux/make-packages.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist
+          retention-days: 14
+
+  deb:
+    name: .deb in ${{ matrix.image }} (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist
+      - name: Install the package in a clean ${{ matrix.image }} and run it
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -e DEBIAN_FRONTEND=noninteractive "$IMAGE" sh -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 file ca-certificates fonts-dejavu-core
+            apt-get install -y /src/dist/snapeye_*.deb
+            sh /src/packaging/linux/smoke.sh
+          '
+
+  rpm:
+    name: .rpm in ${{ matrix.image }} (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        image: ["fedora:latest", "rockylinux/rockylinux:10"]
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist
+      - name: Install the package in a clean ${{ matrix.image }} and run it
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh -ec '
+            case "$(. /etc/os-release; echo $ID)" in rocky) dnf -y install epel-release || true ;; esac
+            dnf -y install xorg-x11-server-Xvfb xauth dbus-x11 file dbus-daemon
+            dnf -y install /src/dist/snapeye-*.rpm
+            sh /src/packaging/linux/smoke.sh
+          '
+
+  appimage:
+    name: AppImage (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 file libwebkit2gtk-4.1-0 libayatana-appindicator3-1 fonts-dejavu-core
+      - name: Run the AppImage (no FUSE needed, it unpacks itself)
+        run: |
+          chmod +x dist/SnapEye-*.AppImage
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          sh packaging/linux/smoke.sh "$(ls $PWD/dist/SnapEye-*.AppImage) cli" "$(ls $PWD/dist/SnapEye-*.AppImage)"
+
+  arch:
+    name: Arch (PKGBUILD)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm base-devel git rust webkit2gtk-4.1 gtk3 libayatana-appindicator xdg-utils openssl xorg-server-xvfb dbus xorg-xauth file
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package with makepkg, from a tarball of this checkout
+        run: |
+          useradd -m builder
+          ver=$(sed -n 's/^pkgver=//p' packaging/linux/PKGBUILD)
+          git config --global --add safe.directory "$PWD"
+          git archive --prefix="SnapEye-$ver/" -o "/home/builder/snapeye-$ver.tar.gz" HEAD
+          cp packaging/linux/PKGBUILD /home/builder/PKGBUILD
+          sed -i "s|^source=.*|source=(\"snapeye-$ver.tar.gz\")|" /home/builder/PKGBUILD
+          chown -R builder /home/builder
+          su builder -c 'cd ~ && makepkg --noconfirm --nodeps'
+      - name: Install it and run it
+        run: |
+          pacman -U --noconfirm /home/builder/snapeye-*.pkg.tar.zst
+          sh packaging/linux/smoke.sh
+
+  nix:
+    name: Nix flake
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - run: nix build .#default --print-build-logs
+      - name: Run the built package
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 file
+          sh packaging/linux/smoke.sh "$PWD/result/bin/snapeye-cli" "$PWD/result/bin/snapeye"
+
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install flatpak-builder and the generator's dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder python3-aiohttp python3-tomlkit python3-yaml xvfb xauth dbus-x11 file
+          # Ubuntu 24.04 blocks the user namespaces bubblewrap needs; this is a throwaway runner.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: scripts/ci/flatpak-build.sh
+      - name: Run the installed Flatpak
+        run: |
+          cat > inner.sh <<'INNER'
+          set -e
+          flatpak run --command=snapeye-cli io.github.blaineam.SnapEye doctor
+          flatpak run --command=snapeye-cli io.github.blaineam.SnapEye shot -o /tmp/flatpak-shot.png
+          INNER
+          xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh inner.sh

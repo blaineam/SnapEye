@@ -1,0 +1,48 @@
+# Built from prebuilt binaries by make-packages.sh (the binaries are built once, on the oldest
+# supported glibc, and packaged several ways).
+%global debug_package %{nil}
+%global __strip /bin/true
+%define _build_id_links none
+%define _binary_payload w19.xzdio
+
+Name:           snapeye
+Version:        @VERSION@
+Release:        1
+Summary:        Screenshots and screen recording from the tray
+License:        AGPL-3.0-or-later
+URL:            https://github.com/blaineam/SnapEye
+BuildArch:      @RPMARCH@
+
+Requires:       webkit2gtk4.1
+Requires:       gtk3
+Requires:       libayatana-appindicator-gtk3
+Requires:       xdg-utils
+Recommends:     gstreamer1
+Recommends:     gstreamer1-plugins-base
+Recommends:     gstreamer1-plugins-good
+Recommends:     gstreamer1-plugins-good-extras
+Recommends:     gstreamer1-plugin-libav
+Recommends:     gstreamer1-plugins-ugly
+Recommends:     pipewire-gstreamer
+Recommends:     xdg-desktop-portal
+Recommends:     wl-clipboard
+Recommends:     xclip
+Recommends:     grim
+Suggests:       gstreamer1-vaapi
+
+%description
+SnapEye takes screenshots and records the screen from a tray icon and global shortcuts, on Wayland
+(through the desktop portal) and on X11, with system sound, the microphone and a webcam overlay.
+H.264 encoders come from RPM Fusion (x264) or the Flathub codec extension; without one, recording
+reports what to install.
+
+%install
+cp -a @ROOT@/. %{buildroot}/
+
+%files
+/usr/bin/snapeye
+/usr/bin/snapeye-cli
+/usr/share/applications/io.github.blaineam.SnapEye.desktop
+/usr/share/icons/hicolor/*/apps/io.github.blaineam.SnapEye.png
+/usr/share/metainfo/io.github.blaineam.SnapEye.metainfo.xml
+%license /usr/share/licenses/snapeye/LICENSE

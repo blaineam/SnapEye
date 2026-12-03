@@ -38,13 +38,23 @@ Legend: Built = works in the app. Tested = covered by a CI test. `-` = not start
 
 ## Linux (SteamOS, Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky, Arch and others)
 
+CI is `.github/workflows/linux.yml` (code on real X11 and Wayland sessions, x86-64 and arm64) and
+`linux-packages.yml` (packages installed in clean containers). `design/TESTING.md` says what each
+test proves; "Tested" below is only set once those jobs are green.
+
 | Feature | Built | Tested | Notes |
 |---|---|---|---|
-| Stills over the desktop portal and PipeWire (Wayland and X11) | - | - | |
-| Video, audio (PipeWire), webcam (V4L2) | - | - | |
-| Global shortcuts (portal, X11, fallback command) | - | - | |
-| Tray app | - | - | |
-| Packages: Flatpak, deb, rpm, AppImage; AUR and Nix | - | - | |
+| Stills on X11: screen, window, region, displays, window list | yes | - | real Xvfb with two RandR monitors |
+| Stills on Wayland: portal Screenshot, `grim` on wlroots | yes | - | mock portal and headless Sway in CI. Not covered: the GNOME (Mutter) and KDE (KWin) portal backends and their permission dialogs; single-window capture does not exist on Wayland (region and screen do) |
+| Clipboard (X11 `xclip`, Wayland `wl-copy`, in-process fallback) | yes | - | read back with `xclip` and `wl-paste` in CI. GNOME Mutter's clipboard rules are untested |
+| Region picker overlay (drag a rectangle) | - | - | Linux has `snapeye-cli shot --region` and the tray app's capture area; an X11 overlay like Windows' is not written |
+| Global shortcuts: X11 grabs, GlobalShortcuts portal, bind-this-command fallback | yes | - | X11 with synthetic key events and portal protocol with a mock in CI. Not covered: a real GNOME 48 or Plasma portal |
+| Video: H.264 via GStreamer (VA-API, V4L2, x264, OpenH264), 30 fps cap on low-power CPUs | yes | - | X11 in CI. Wayland records through the portal's ScreenCast and PipeWire, which CI runs on headless Sway. Not covered: a real GPU encoder, a Raspberry Pi 5, a Steam Deck |
+| System audio and microphone (PipeWire/PulseAudio), mixed or separate tracks, A/V sync | yes | - | real PipeWire with two virtual cards in CI; the audio offset setting is not supported |
+| Webcam overlay and separate file (V4L2) | yes | - | CI uses GStreamer's test pattern as the camera; the V4L2 device path is not exercised without hardware |
+| Tray app (StatusNotifier tray; a normal window on desktops without one), settings, installer | yes | - | CI starts the real app on Xvfb with a fake tray host and without one |
+| Phone remote | yes | - | shared with Windows |
+| Packages: .deb, .rpm, AppImage, Flatpak, AUR PKGBUILD, Nix flake | yes | - | installed in clean containers in CI; Rocky 9 is Flatpak-only (see `RELEASING-LINUX.md`) |
 
 ## macOS
 

@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   projects. Contributions come with a grant so the owner can also distribute on app stores.
 
 ### Added
+- Linux: screenshots (X11, and Wayland through the desktop portal or `grim`), the display and
+  window lists, the clipboard, global shortcuts (X11 grabs, the GlobalShortcuts portal, or a
+  printed "bind this command" hint), video recording through GStreamer with system sound,
+  microphone and webcam overlay, the tray app (a normal window on desktops without a tray) and
+  packages: .deb, .rpm, AppImage, Flatpak, AUR and a Nix flake. Tested on real X11, Wayland
+  (headless Sway) and PipeWire sessions in CI. See `design/RELEASING-LINUX.md`.
 - Native iOS and iPadOS app (Swift, SwiftUI, in `apple/iOS`) and the shared `apple/SnapEyeKit` package:
   the phone as a camera and microphone for SnapEye on a computer (scan or paste the link, WebRTC answer
   code to copy, share or scan back), the phone remote (pair by QR or link, buttons from the computer),

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.blaineam.SnapEye</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>SnapEye</name>
+  <summary>Screenshots and screen recording from the tray</summary>
+  <description>
+    <p>SnapEye takes screenshots and records the screen from a quiet tray icon and global shortcuts.
+    Capture the whole screen, one window or a region; record video with system sound, the microphone
+    and a webcam overlay; copy to the clipboard or save to a folder.</p>
+    <p>It works on Wayland (through the desktop portal) and on X11. Everything stays on the computer.</p>
+  </description>
+  <launchable type="desktop-id">io.github.blaineam.SnapEye.desktop</launchable>
+  <url type="homepage">https://github.com/blaineam/SnapEye</url>
+  <url type="bugtracker">https://github.com/blaineam/SnapEye/issues</url>
+  <categories>
+    <category>Utility</category>
+    <category>Graphics</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>snapeye</binary>
+    <binary>snapeye-cli</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-02"/>
+  </releases>
+</component>
