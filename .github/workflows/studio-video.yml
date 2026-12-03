@@ -12,6 +12,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/studio-video.yml"
+      - ".github/requirements/studio-video.txt"
   workflow_dispatch:
 
 permissions:
@@ -66,7 +67,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: ONNX Runtime
         run: |
-          python3 -m pip install "onnxruntime>=1.32"
+          python3 -m pip install --require-hashes --no-deps -r .github/requirements/studio-video.txt
           lib=$(python3 - <<'PY'
           import glob, os, onnxruntime
           d = os.path.join(os.path.dirname(onnxruntime.__file__), "capi")
