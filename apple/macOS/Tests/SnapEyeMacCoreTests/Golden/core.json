@@ -27,6 +27,11 @@
     224
   ],
   "settings": {
+    "captions": {
+      "enabled": false,
+      "library": null,
+      "model": null
+    },
     "capture_delay_seconds": 0,
     "destination": "desktop",
     "folder": null,
@@ -52,6 +57,7 @@
     "video": {
       "audio": {
         "app": null,
+        "clean_microphone": false,
         "microphone": false,
         "separate_tracks": false,
         "system_audio": true
