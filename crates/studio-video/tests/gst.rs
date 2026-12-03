@@ -256,3 +256,54 @@ fn a_real_recording_re_renders_to_the_live_picture() {
         "worst PSNR {worst:.1} dB between the re-render and the live program"
     );
 }
+
+fn fixture(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+/// 64x36, 8 frames, left half opaque red and right half transparent (made with ffmpeg:
+/// `geq` alpha, VP9 yuva420p / ProRes 4444 yuva444p10le).
+#[test]
+fn stingers_come_from_videos_with_alpha() {
+    use studio_video::stinger::Stinger;
+    if !studio_video::gstmedia::available() {
+        assert!(
+            std::env::var("STUDIO_REQUIRE_GST").is_err(),
+            "GStreamer is required here"
+        );
+        return;
+    }
+    for name in ["alpha.webm", "alpha.mov"] {
+        let s = match Stinger::from_video(&fixture(name), Fps::F25) {
+            Ok(s) => s,
+            Err(e) => {
+                // A GStreamer without the VP9 or ProRes decoder cannot play that file; CI sets
+                // the requirement so a missing decoder there is a failure.
+                assert!(
+                    std::env::var("STUDIO_REQUIRE_GST").is_err(),
+                    "{name} did not decode: {e}"
+                );
+                continue;
+            }
+        };
+        // The VP9 alpha decoder sometimes drops the very last picture at end of stream.
+        assert!((7..=8).contains(&s.len()), "{name}: {} frames", s.len());
+        let f = s.frame_at(0).unwrap();
+        assert_eq!((f.width, f.height), (64, 36));
+        let (left, right) = (f.pixel(10, 10), f.pixel(50, 10));
+        assert_eq!(left[3], 255, "{name}: the left half is opaque: {left:?}");
+        assert!(left[0] > 200 && left[1] < 60, "{name}: and red: {left:?}");
+        assert!(
+            right[3] < 10,
+            "{name}: the right half is transparent: {right:?}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_video_is_an_error_not_a_panic() {
+    use studio_video::stinger::Stinger;
+    assert!(Stinger::from_video(Path::new("/no/such/file.webm"), Fps::F25).is_err());
+}

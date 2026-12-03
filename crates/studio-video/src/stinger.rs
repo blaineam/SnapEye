@@ -1,5 +1,6 @@
 //! Stinger transitions: a short animation with its own alpha that plays over the switch. The
-//! frames come from a numbered PNG sequence (PNG carries alpha; H.264 does not).
+//! frames come from a numbered PNG sequence (PNG carries alpha; H.264 does not) or from a video
+//! with an alpha channel (WebM VP9 with alpha, ProRes 4444), decoded through GStreamer.
 
 use std::path::Path;
 
@@ -38,6 +39,24 @@ impl Stinger {
             )));
         }
         Ok(Stinger { frames, fps })
+    }
+
+    /// Decode a video that carries alpha (WebM VP9 with alpha, ProRes 4444 in a `.mov`) through
+    /// GStreamer, to frames with their transparency. `fps` is the stinger's playback rate. A file
+    /// with no alpha channel decodes fully opaque; say so to the user when that is not wanted.
+    pub fn from_video(path: &Path, fps: Fps) -> Result<Self, SourceError> {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir =
+            std::env::temp_dir().join(format!("snapeye-stinger-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| SourceError::Open(format!("{}: {e}", dir.display())))?;
+        let result = crate::gstmedia::decode_to_pngs(path, &dir)
+            .map_err(SourceError::Open)
+            .and_then(|()| Stinger::from_png_folder(&dir, fps));
+        let _ = std::fs::remove_dir_all(&dir);
+        result
     }
 
     pub fn len(&self) -> usize {

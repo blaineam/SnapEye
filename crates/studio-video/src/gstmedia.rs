@@ -104,6 +104,43 @@ pub fn read_pipeline(path: &Path) -> Vec<String> {
     args
 }
 
+/// The arguments that decode a video, alpha and all, to numbered PNG files in `dir`.
+pub fn png_pipeline(path: &Path, dir: &Path) -> Vec<String> {
+    let mut args = vec![
+        "-q".to_string(),
+        "filesrc".into(),
+        format!("location=\"{}\"", path.display()),
+    ];
+    args.extend(
+        "! decodebin ! videoconvert ! video/x-raw,format=RGBA ! pngenc ! multifilesink"
+            .split_whitespace()
+            .map(String::from),
+    );
+    args.push(format!("location=\"{}\"", dir.join("f%05d.png").display()));
+    args
+}
+
+/// Decode a video with alpha to `dir/f00000.png`, `f00001.png`, ...
+pub fn decode_to_pngs(path: &Path, dir: &Path) -> Result<(), String> {
+    if !path.exists() {
+        return Err(format!("{} does not exist", path.display()));
+    }
+    let out = Command::new("gst-launch-1.0")
+        .args(png_pipeline(path, dir))
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("could not start GStreamer: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "GStreamer could not decode {}: {}",
+            path.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
 /// Is a GStreamer element installed?
 pub fn has_element(name: &str) -> bool {
     Command::new("gst-inspect-1.0")
