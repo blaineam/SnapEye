@@ -201,7 +201,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        let want = include_str!("../tests/golden/sample.edl");
+        let want = include_str!("../tests/golden/sample.edl").replace("\r\n", "\n");
         assert_eq!(got, want, "\n--- got ---\n{got}");
     }
 
@@ -215,7 +215,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        let want = include_str!("../tests/golden/layouts.edl");
+        let want = include_str!("../tests/golden/layouts.edl").replace("\r\n", "\n");
         assert_eq!(got, want, "\n--- got ---\n{got}");
         // the shot structure is the same as without layouts
         let plain = to_cmx3600(

@@ -190,14 +190,14 @@ mod tests {
     #[test]
     fn matches_the_golden_file() {
         let got = to_fcpxml(&sample(), secs(20), &opts());
-        let want = include_str!("../tests/golden/sample.fcpxml");
+        let want = include_str!("../tests/golden/sample.fcpxml").replace("\r\n", "\n");
         assert_eq!(got, want, "\n--- got ---\n{got}");
     }
 
     #[test]
     fn layouts_are_markers_in_the_golden_file() {
         let got = to_fcpxml(&crate::edit::sample_with_layouts(), secs(20), &opts());
-        let want = include_str!("../tests/golden/layouts.fcpxml");
+        let want = include_str!("../tests/golden/layouts.fcpxml").replace("\r\n", "\n");
         assert_eq!(got, want, "\n--- got ---\n{got}");
     }
 
