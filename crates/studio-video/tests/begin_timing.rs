@@ -1,0 +1,73 @@
+//! Starting a recording must not stall the show: with real writers (a new GStreamer pipeline takes
+//! a quarter of a second to start reading), the first pictures go into a queue, so beginning a
+//! recording and the first ticks after it stay fast.
+
+use std::time::Instant;
+use studio_core::edit::Origin;
+use studio_core::project::Project;
+use studio_core::scene::{Layer, Scene, Source, SourceKind};
+use studio_core::studio::Studio;
+use studio_core::time::Fps;
+use studio_video::engine::Engine;
+use studio_video::program::Program;
+use studio_video::sources::TestPattern;
+use studio_video::{default_sinks, gpu_for_tests};
+
+#[test]
+fn beginning_a_recording_and_its_first_ticks_do_not_wait_for_the_writers_to_start() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let Some(sinks) = default_sinks(false) else {
+        return;
+    };
+    let mut p = Project::new("t");
+    p.canvas.width = 1280;
+    p.canvas.height = 720;
+    p.fps = Fps::F30;
+    for id in ["a", "b", "c"] {
+        p.sources.push(Source {
+            id: id.into(),
+            name: id.into(),
+            kind: SourceKind::Camera { device: id.into() },
+        });
+        p.scenes.push(Scene {
+            id: id.into(),
+            name: id.into(),
+            layers: vec![Layer::full(id)],
+        });
+    }
+    let mut eng = Engine::new(Studio::new(p), Program::new(gpu, 1280, 720));
+    for id in ["a", "b", "c"] {
+        eng.add_source(id, Box::new(TestPattern::new(1280, 720, Fps::F30)));
+    }
+    eng.studio.switch(0, "a", None, Origin::Manual).unwrap();
+    for n in 0..3 {
+        eng.tick(Fps::F30.time_of(n)).unwrap();
+    }
+    let t = Instant::now();
+    let prepared = eng
+        .prepare_recording(
+            std::path::Path::new(&std::env::temp_dir().join("bt")),
+            sinks,
+            None,
+        )
+        .unwrap();
+    let prepare = t.elapsed();
+    let t = Instant::now();
+    eng.begin_recording(prepared, 1_000_000).unwrap();
+    let begin = t.elapsed();
+    let t = Instant::now();
+    eng.tick(1_040_000).unwrap();
+    let first = t.elapsed();
+    eng.tick(1_080_000).unwrap();
+    let dir = std::env::temp_dir().join("bt");
+    let m = eng.stop_recording(1_120_000).unwrap();
+    assert!(m.problems.is_empty(), "{:?}", m.problems);
+    let _ = std::fs::remove_dir_all(dir);
+    // Generous bounds (a loaded CI runner): the stall this guards against was 0.27 to 0.35 s.
+    let limit = std::time::Duration::from_millis(150);
+    assert!(
+        begin < limit,
+        "begin_recording took {begin:?} (prepare {prepare:?})"
+    );
+    assert!(first < limit * 2, "the first tick after it took {first:?}");
+}

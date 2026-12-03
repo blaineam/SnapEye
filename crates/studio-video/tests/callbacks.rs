@@ -267,7 +267,11 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
         let files = g.as_ref().unwrap();
         let (w, h, pics) = &files[&iso_path];
         assert_eq!((*w, *h), (64, 36));
-        assert_eq!(pics.len(), 1, "a still source is one picture");
+        assert_eq!(
+            pics.len(),
+            2,
+            "a still source: its picture, held to the stop time"
+        );
         assert!(
             pics.windows(2).all(|w| w[0].0 <= w[1].0),
             "times go forward"
@@ -278,7 +282,11 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
             "BGRA order for a red-ish picture"
         );
         let program = &files[&dir.join("program.mp4").display().to_string()];
-        assert_eq!(program.2.len(), 10, "a program picture every tick");
+        assert_eq!(
+            program.2.len(),
+            11,
+            "a picture every tick, and the last held to the stop time"
+        );
     }
 
     // Audio went through the same writer, into the program file, in order.
@@ -287,7 +295,10 @@ fn a_registered_writer_and_reader_record_and_replay_a_session() {
         let (rate, ch, _, samples) =
             &g.as_ref().unwrap()[&dir.join("program.mp4").display().to_string()];
         assert_eq!((*rate, *ch), (48_000, 2));
-        assert_eq!(samples.len(), 5 * 480 * 2);
+        // 50 ms of signal, then silence up to the 1 s the recording ran.
+        assert_eq!(samples.len(), 48_000 * 2);
+        assert!(samples[..5 * 480 * 2].iter().all(|v| *v == 0.1));
+        assert!(samples[5 * 480 * 2..].iter().all(|v| *v == 0.0));
         assert!(g.as_ref().unwrap().len() == 1, "only the program had audio");
     }
 

@@ -9,7 +9,7 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use studio_core::time::{Fps, Micros};
 
@@ -294,10 +294,22 @@ impl SinkFactory for GstSinks {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| RecordError::Sink(format!("could not start GStreamer: {e}")))?;
-        let stdin = child.stdin.take();
+        let mut stdin = child.stdin.take().expect("piped");
+        // A thread owns the pipe, so the engine's tick never waits for GStreamer to start up (a
+        // new pipeline takes a quarter of a second before it reads its first picture) or for an
+        // encoder that is briefly behind. The queue is bounded: a long way behind makes the
+        // engine wait rather than fill memory with pictures.
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(24);
+        let writer = std::thread::spawn(move || -> Result<(), String> {
+            for b in rx {
+                stdin.write_all(&b).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        });
         Ok(Box::new(GstSink {
             child,
-            stdin,
+            tx: Some(tx),
+            writer: Some(writer),
             width,
             ew: ew as usize,
             eh: eh as usize,
@@ -316,7 +328,8 @@ impl SinkFactory for GstSinks {
 
 struct GstSink {
     child: Child,
-    stdin: Option<ChildStdin>,
+    tx: Option<std::sync::mpsc::SyncSender<Vec<u8>>>,
+    writer: Option<std::thread::JoinHandle<Result<(), String>>>,
     /// The width pictures arrive with (the file is that rounded down to even).
     width: u32,
     ew: usize,
@@ -340,18 +353,18 @@ struct GstSink {
 /// An AAC encoder delays the sound by one 1024-frame block and pads the end by about as much, so a
 /// file's audio would start about 21 ms late and run about 43 ms long. The writer drops the first
 /// 1024 frames before encoding (the delay then puts the rest back where it belongs) and keeps the
-/// last 1536 frames out (the padding then brings the length back to within a packet of the true
-/// one; about 30 ms of the very end of the sound is the price).
+/// last 1024 frames out (the padding then brings the length back to within a packet of the true
+/// one; the recorder tops the sound up to the exact length first, so nothing real is lost).
 pub const AAC_DELAY: usize = 1024;
 
 impl GstSink {
     fn put(&mut self, bgra: &[u8]) -> Result<(), RecordError> {
-        let Some(stdin) = self.stdin.as_mut() else {
+        let Some(tx) = self.tx.as_ref() else {
             return Err(RecordError::Sink("the file is already finished".into()));
         };
-        stdin.write_all(bgra).map_err(|e| {
+        tx.send(bgra.to_vec()).map_err(|_| {
             RecordError::Sink(format!(
-                "GStreamer stopped taking pictures ({e}) for {}",
+                "GStreamer stopped taking pictures for {}",
                 self.path.display()
             ))
         })?;
@@ -404,7 +417,7 @@ impl FrameSink for GstSink {
                 "the audio format changed mid-file".into(),
             ));
         }
-        let hold = (AAC_DELAY + AAC_DELAY / 2) * usize::from(*ch) * 4;
+        let hold = AAC_DELAY * usize::from(*ch) * 4;
         let mut bytes: Vec<u8> = Vec::with_capacity(b.samples.len() * 4);
         for s in &b.samples {
             bytes.extend_from_slice(&s.to_le_bytes());
@@ -427,7 +440,15 @@ impl FrameSink for GstSink {
     }
 
     fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
-        drop(self.stdin.take()); // end of input: GStreamer ends the stream and closes the file
+        drop(self.tx.take()); // end of input: the writer thread drains, then GStreamer ends the file
+        let wrote = self
+            .writer
+            .take()
+            .map(|w| {
+                w.join()
+                    .unwrap_or_else(|_| Err("the writer thread stopped".into()))
+            })
+            .unwrap_or(Ok(()));
         let mut err = String::new();
         if let Some(mut e) = self.child.stderr.take() {
             let _ = e.read_to_string(&mut err);
@@ -441,6 +462,12 @@ impl FrameSink for GstSink {
                 "GStreamer failed on {} ({status}): {}",
                 self.path.display(),
                 err.trim()
+            )));
+        }
+        if let Err(e) = wrote {
+            return Err(RecordError::Sink(format!(
+                "GStreamer stopped taking pictures for {}: {e}",
+                self.path.display()
             )));
         }
         if let (Some((raw, mut w, rate, ch)), Some(aac)) = (self.audio.take(), self.aac) {

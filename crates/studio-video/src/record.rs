@@ -319,6 +319,8 @@ struct Track {
     width: u32,
     height: u32,
     sink: Box<dyn FrameSink>,
+    /// The newest picture written (on the recording clock), so the file can be held to the end.
+    last: Option<Frame>,
 }
 
 // ---- audio into the files ---------------------------------------------------------------------
@@ -366,6 +368,8 @@ struct AudioLane {
     ended: bool,
     /// Blocks thrown away because the file's writer cannot carry audio.
     dropped: u64,
+    /// Sound past this time (recording clock) is not written: the recording has ended.
+    limit_us: Option<Micros>,
 }
 
 impl AudioLane {
@@ -379,6 +383,7 @@ impl AudioLane {
                 written: 0,
                 ended: false,
                 dropped: 0,
+                limit_us: None,
             },
             Box::new(ChannelAudioSink { tx, frames: 0 }),
         )
@@ -410,10 +415,20 @@ impl AudioLane {
                     }
                     self.rate = b.rate;
                     self.channels = b.channels;
-                    let placed = AudioBlock {
+                    let mut placed = AudioBlock {
                         at_us: (self.written as u128 * 1_000_000 / u128::from(b.rate)) as u64,
                         ..b
                     };
+                    if let Some(limit_us) = self.limit_us {
+                        // Nothing after the stop instant, whenever the audio side got around to
+                        // delivering it.
+                        let limit = (limit_us as u128 * u128::from(placed.rate) / 1_000_000) as u64;
+                        let room = limit.saturating_sub(self.written) as usize;
+                        placed.samples.truncate(room * usize::from(placed.channels));
+                        if placed.samples.is_empty() {
+                            continue;
+                        }
+                    }
                     self.written += placed.frames() as u64;
                     sink.write_audio(&placed)?;
                 }
@@ -443,6 +458,8 @@ pub struct IsoRecorder {
     audio_format: Option<AudioFormat>,
     /// The recording-clock time of the last program picture, to notice a stall.
     last_program_rel: Option<Micros>,
+    /// The newest program picture (on the recording clock), to hold the file to the end.
+    last_program: Option<Frame>,
     /// Notes about stalls, added to the manifest's problems.
     stalls: Vec<String>,
     program_audio: Option<AudioLane>,
@@ -487,6 +504,7 @@ impl IsoRecorder {
             titles: TitleTrack::default(),
             audio_format: None,
             last_program_rel: None,
+            last_program: None,
             stalls: Vec::new(),
             program_audio: None,
             source_audio: BTreeMap::new(),
@@ -509,6 +527,60 @@ impl IsoRecorder {
             program,
             sources: map,
         }
+    }
+
+    /// Bring every file to `length_us` on the recording clock: the last picture of the program
+    /// and of each source is held up to the final frame slot, sound that arrived after the stop
+    /// is dropped, and sound that is short is topped up with silence.
+    fn close_to(&mut self, length_us: Micros) -> Result<(), RecordError> {
+        let slots = self.fps.frame_at(length_us);
+        if slots > 0 {
+            let at = self.fps.time_of(slots - 1);
+            if let (Some(f), Some((_, sink))) = (&self.last_program, &mut self.program) {
+                if f.pts < at {
+                    let mut hold = f.clone();
+                    hold.pts = at;
+                    sink.write(&hold)?;
+                }
+            }
+            for t in &mut self.tracks {
+                if let Some(f) = &t.last {
+                    if f.pts < at {
+                        let mut hold = f.clone();
+                        hold.pts = at;
+                        t.sink.write(&hold)?;
+                    }
+                }
+            }
+        }
+        let top_up = |lane: &mut AudioLane, sink: &mut dyn FrameSink| -> Result<(), RecordError> {
+            lane.limit_us = Some(length_us);
+            lane.drain(sink)?;
+            // A lane that never saw a block has no format to top up.
+            if lane.rate > 0 && lane.channels > 0 && sink.carries_audio() {
+                let limit = (length_us as u128 * u128::from(lane.rate) / 1_000_000) as u64;
+                if lane.written < limit {
+                    let gap = (limit - lane.written) as usize;
+                    sink.write_audio(&AudioBlock {
+                        at_us: (lane.written as u128 * 1_000_000 / u128::from(lane.rate)) as u64,
+                        rate: lane.rate,
+                        channels: lane.channels,
+                        samples: vec![0.0; gap * usize::from(lane.channels)],
+                    })?;
+                    lane.written = limit;
+                }
+            }
+            Ok(())
+        };
+        if let (Some(lane), Some((_, sink))) = (&mut self.program_audio, &mut self.program) {
+            top_up(lane, sink.as_mut())?;
+        }
+        for (id, lane) in &mut self.source_audio {
+            if let Some(t) = self.tracks.iter_mut().find(|t| &t.source == id) {
+                top_up(lane, t.sink.as_mut())?;
+            }
+        }
+        Ok(())
     }
 
     /// Write the audio that has arrived into the files. Called on every engine tick.
@@ -559,6 +631,7 @@ impl IsoRecorder {
                 width: size.0,
                 height: size.1,
                 sink,
+                last: None,
             });
         }
         Ok(())
@@ -603,6 +676,7 @@ impl IsoRecorder {
                     width: f.width,
                     height: f.height,
                     sink,
+                    last: None,
                 });
                 self.tracks.len() - 1
             }
@@ -610,6 +684,7 @@ impl IsoRecorder {
         let mut out = f.clone();
         out.pts = self.rel(f.pts);
         self.tracks[idx].sink.write(&out)?;
+        self.tracks[idx].last = Some(out);
         *self.frames_written.entry(source.into()).or_default() += 1;
         Ok(())
     }
@@ -644,6 +719,7 @@ impl IsoRecorder {
             let mut out = f.clone();
             out.pts = rel;
             sink.write(&out)?;
+            self.last_program = Some(out);
         }
         Ok(())
     }
@@ -667,9 +743,10 @@ impl IsoRecorder {
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
         let mut problems = std::mem::take(&mut self.stalls);
-        // Audio that arrived since the last tick goes into the files before they are closed.
-        if let Err(e) = self.drain_audio() {
-            problems.push(format!("audio: {e}"));
+        // Hold every file to the recording's real length: the last picture stays up to the stop
+        // instant, and sound is cut at it (or topped up with silence if the audio side was behind).
+        if let Err(e) = self.close_to(length_us) {
+            problems.push(format!("closing the files at the stop time: {e}"));
         }
         // Audio the writers could not take is said out loud, never silently missing.
         if self.program_audio.as_ref().is_some_and(|l| l.dropped > 0) {

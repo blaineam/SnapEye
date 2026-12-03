@@ -518,15 +518,18 @@ fn audio_blocks_land_in_the_program_and_source_files_after_silence_up_to_their_s
         .audio(&dir.path().join("program.mp4"))
         .expect("program audio");
     assert_eq!((prog.rate, prog.channels), (48_000, 2));
-    // 0.5 s of silence, then 1 s of signal.
-    assert_eq!(prog.samples.len(), (24_000 + 48_000) * 2);
+    // 0.5 s of silence, 1 s of signal, then silence up to the 2 s the recording ran.
+    assert_eq!(prog.samples.len(), 2 * 96_000);
     assert!(prog.samples[..24_000 * 2].iter().all(|s| *s == 0.0));
-    assert!(prog.samples[24_000 * 2..].iter().all(|s| *s == 0.25));
+    assert!(prog.samples[24_000 * 2..72_000 * 2]
+        .iter()
+        .all(|s| *s == 0.25));
+    assert!(prog.samples[72_000 * 2..].iter().all(|s| *s == 0.0));
     let cam = store
         .audio(&dir.path().join("iso-cam1.mp4"))
         .expect("camera audio");
     assert_eq!((cam.rate, cam.channels), (48_000, 1));
-    assert_eq!(cam.samples.len(), 24_000 + 48_000);
+    assert_eq!(cam.samples.len(), 96_000, "mono, held to the full 2 s");
     assert!(
         store.audio(&dir.path().join("iso-cam2.mp4")).is_none(),
         "no audio, no track"
