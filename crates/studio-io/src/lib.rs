@@ -11,4 +11,5 @@ pub mod ndi;
 pub mod rtmp;
 #[doc(hidden)]
 pub mod rtmp_server;
+pub mod secrets;
 pub mod stream;
