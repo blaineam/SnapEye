@@ -220,6 +220,10 @@ public final class MP4Reader: @unchecked Sendable {
 
 /// Blocking readers for the engine's synchronous file hooks and for tests (the async `load` API is the supported one;
 /// these wait on it).
+extension AVAssetTrack {
+    public var durationSecondsSync: Double { Blocking.run { try await self.load(.timeRange).duration.seconds } ?? 0 }
+}
+
 extension AVAsset {
     public func tracksSync(_ type: AVMediaType) -> [AVAssetTrack] { Blocking.run { try await self.loadTracks(withMediaType: type) } ?? [] }
 }
@@ -229,7 +233,7 @@ enum Blocking {
     static func run<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> T? {
         let box = ResultBox<T>()
         let done = DispatchSemaphore(value: 0)
-        Task.detached { box.value = try? await work(); done.signal() }
+        Task.detached(priority: .userInitiated) { box.value = try? await work(); done.signal() }
         done.wait()
         return box.value
     }

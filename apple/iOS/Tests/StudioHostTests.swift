@@ -96,8 +96,8 @@ final class StudioHostTests: XCTestCase {
         let audio = AVURLAsset(url: program).tracksSync(.audio)
         XCTAssertEqual(audio.count, 1, "the recording has a sound track")
         guard let track = audio.first else { return }
-        print("RECDIAG audio \(track.timeRange.duration.seconds) s, manifest \(manifestSeconds) s")
-        XCTAssertEqual(track.timeRange.duration.seconds, manifestSeconds, accuracy: 0.3, "the sound is as long as the engine says")
+        print("RECDIAG audio \(track.durationSecondsSync) s, manifest \(manifestSeconds) s")
+        XCTAssertEqual(track.durationSecondsSync, manifestSeconds, accuracy: 0.3, "the sound is as long as the engine says")
     }
 
     func testModelDrivesTheRealEngine() async {

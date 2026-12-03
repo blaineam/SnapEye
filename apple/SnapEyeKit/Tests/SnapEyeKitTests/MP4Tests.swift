@@ -82,7 +82,7 @@ final class MP4AudioTests: XCTestCase {
         let tracks = asset.tracksSync(.audio)
         XCTAssertEqual(tracks.count, 1, "a sound track")
         XCTAssertEqual(asset.tracksSync(.video).count, 1)
-        XCTAssertEqual(try XCTUnwrap(tracks.first).timeRange.duration.seconds, 2.0, accuracy: 0.1)
+        XCTAssertEqual(try XCTUnwrap(tracks.first).durationSecondsSync, 2.0, accuracy: 0.1)
         // Decode it and look for the tone.
         let reader = try AVAssetReader(asset: asset)
         let out = AVAssetReaderTrackOutput(track: tracks[0], outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
