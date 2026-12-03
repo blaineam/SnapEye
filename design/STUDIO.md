@@ -207,10 +207,14 @@ only wants the cameras never sees it.
   themeable and editable and lyrics can be restyled; a flattened-image fallback through a headless
   LibreOffice run (MPL-2.0, used as a separate program) for anything the parser cannot draw faithfully;
   PDF import; Keynote and Google Slides via their PPTX/PDF export (stated honestly in the UI).
+- **No bundled content (owner decision, 2026-12-02)**: SnapEye ships no songs, no lyrics and no scripture
+  text. Everything is parsed from the user's own decks and files (lyrics from song slides, verses from
+  scripture slides, key points from slide text and notes), so there is nothing to license on our side and
+  nothing to keep current. An optional "add a Bible or songbook file" lets a user bring their own text
+  for references that are not on a prepared slide.
 - **Content**: song library with lyrics sections and arrangements (verse/chorus order), CCLI-friendly
   metadata and a usage log the user can report from (SnapEye does not hold any licence for the user),
-  scripture with public-domain and open-licensed translations built in and a way to add licensed
-  translations the user owns, announcements, countdown and clock, lower thirds, backgrounds and motion
+  scripture, announcements, countdown and clock, lower thirds, backgrounds and motion
   loops, video and audio cues, props and messages.
 - **Outputs**, each chosen per output and hidden when the platform cannot do it: **physical displays**
   (a borderless full-screen window on each selected monitor, with a live preview and identify), **stage
@@ -240,9 +244,10 @@ the people on stage actually do, in whatever order and wording they use.
   ending), and falls back to staying put, never guessing wildly. Tempo and section timing priors help
   when words are unclear.
 - **Speaking** (sermon, announcements, readings): the speaker's microphone is recognised and matched
-  against the loaded content: spoken **scripture references** ("turn to John chapter 3, verse 16") show
-  that verse even if it was not prepared (the scripture library is searched), **quoted scripture** is
-  recognised from its words even in a different translation, and **key points** advance the prepared
+  against the content parsed from the user's slides: spoken **scripture references** ("turn to John chapter 3, verse 16") show
+  that verse when it is in the loaded deck or in a Bible file the user added (nothing is bundled; with
+  neither, the tracker only notes the reference and does not invent text), **quoted scripture** is
+  recognised from its words against the loaded content, tolerant of wording differences, and **key points** advance the prepared
   slides when the spoken content matches a slide's text or notes, in the prepared order or close to it
   (allowing skips, going back, and tangents without losing the place). Local sentence-level matching
   (small embedding model run through ONNX, with keyword and phrase evidence) plus an order prior.
