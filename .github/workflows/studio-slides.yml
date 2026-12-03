@@ -92,9 +92,13 @@ jobs:
           toolchain: stable
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Software graphics adapter for the compositor layer tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
       - run: cargo fmt -p studio-slides-out --check
       - run: cargo clippy --locked -p studio-slides-out --all-targets -- -D warnings
-      - name: Tests, including the simulated Cast receiver and the fake NDI runtime
+      - name: Tests, including the simulated Cast receiver, the fake NDI runtime and the compositor layer
+        env:
+          SLIDES_REQUIRE_GPU: "1"
         run: cargo test --locked -p studio-slides-out
       - run: cargo build --locked -p studio-slides-out --example demo_server
       - run: npm ci --ignore-scripts

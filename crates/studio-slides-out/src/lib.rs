@@ -9,4 +9,5 @@ pub mod display;
 pub mod engine;
 pub mod mdns;
 pub mod ndi;
+pub mod source;
 pub mod ws;
