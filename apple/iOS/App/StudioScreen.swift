@@ -112,9 +112,8 @@ final class StudioController: ObservableObject {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let copy = dir.appendingPathComponent(url.lastPathComponent)
             try FileManager.default.copyItem(at: url, to: copy)
-            let info = try await ClipFileProbe.probe(url: copy)
-            await model.addClip(info)
-            importMessage = model.message
+            let ok = await model.importMedia(copy)
+            importMessage = ok ? nil : model.message
         } catch {
             importMessage = "Couldn't add \(url.lastPathComponent): \(error.localizedDescription)"
         }
