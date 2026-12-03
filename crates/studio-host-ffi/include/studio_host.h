@@ -45,7 +45,10 @@ void snapeye_studio_set_reader_callbacks(void *user,
     void *(*open)(void *user, const char *path, unsigned *w, unsigned *h),
     int (*next)(void *user, void *handle, unsigned char *rgba, unsigned long capacity, unsigned long long *pts_us),
     int (*rewind)(void *user, void *handle),
-    void (*close)(void *user, void *handle));
+    void (*close)(void *user, void *handle),
+    // optional (NULL = silent re-renders): fill `out` with `frames` interleaved stereo float samples at 48 kHz starting
+    // at_us into the file, zero-padded past the end; return the number of real sample frames (0 = no sound, <0 error).
+    int (*read_audio)(void *user, void *handle, unsigned long long at_us, unsigned frames, float *out));
 // Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
 int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
 // Stop the engine and free the host.

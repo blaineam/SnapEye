@@ -326,6 +326,7 @@ type ReaderOpen = extern "C" fn(*mut c_void, *const c_char, *mut u32, *mut u32) 
 type ReaderNext = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
 type ReaderRewind = extern "C" fn(*mut c_void, *mut c_void) -> i32;
 type ReaderClose = extern "C" fn(*mut c_void, *mut c_void);
+type ReaderReadAudio = extern "C" fn(*mut c_void, *mut c_void, u64, u32, *mut f32) -> i32;
 
 /// Register the app's own MP4 writer (AVAssetWriter in Swift): once set, recordings go through it ahead of
 /// GStreamer. Pass NULL for any function to clear it. `create` returns a handle (NULL on failure), `write` gets one
@@ -354,7 +355,9 @@ pub extern "C" fn snapeye_studio_set_sink_callbacks(
 }
 
 /// Register the app's own MP4 reader (AVAssetReader in Swift) for re-rendering ISO recordings. Pass NULL for any
-/// function to clear it.
+/// function (except `read_audio`) to clear it. `read_audio` is optional (NULL: re-renders are silent): fill `out`
+/// with `frames` interleaved stereo float samples at 48 kHz starting `at_us` into the file, zero-padded past the
+/// end; return the number of real sample frames (0 = no sound track, negative = error).
 #[no_mangle]
 pub extern "C" fn snapeye_studio_set_reader_callbacks(
     user: *mut c_void,
@@ -362,6 +365,7 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
     next: Option<ReaderNext>,
     rewind: Option<ReaderRewind>,
     close: Option<ReaderClose>,
+    read_audio: Option<ReaderReadAudio>,
 ) {
     studio_video::callbacks::set_reader_callbacks(match (open, next, rewind, close) {
         (Some(open), Some(next), Some(rewind), Some(close)) => {
@@ -371,8 +375,7 @@ pub extern "C" fn snapeye_studio_set_reader_callbacks(
                 next,
                 rewind,
                 close,
-                // The audio reader joins the C interface with the Swift AVAssetReader side (se-macos).
-                read_audio: None,
+                read_audio,
             })
         }
         _ => None,
@@ -658,9 +661,10 @@ mod tests {
             Some(fake_next),
             Some(fake_rewind),
             Some(fake_close),
+            None,
         );
         assert!(reader_callbacks().is_some());
-        snapeye_studio_set_reader_callbacks(std::ptr::null_mut(), None, None, None, None);
+        snapeye_studio_set_reader_callbacks(std::ptr::null_mut(), None, None, None, None, None);
         assert!(reader_callbacks().is_none());
     }
 

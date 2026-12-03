@@ -39,6 +39,6 @@ enum VideoFileBridge {
             return (try? Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().rewind()) != nil ? 0 : -1
         }, { _, handle in
             if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release() }
-        })
+        }, nil)   // read_audio: not wired yet (re-renders are silent)
     }
 }
