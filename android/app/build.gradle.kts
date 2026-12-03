@@ -1,0 +1,93 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.blainemiller.snapeye"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.blainemiller.snapeye"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = providers.gradleProperty("snapeyeVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("snapeyeVersionName").orNull ?: "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+
+    // Release signing comes from the environment (CI secrets), never from the repository.
+    // See design/RELEASING-ANDROID.md. `-PdebugSignedRelease` signs with the debug key for tests.
+    val ks = System.getenv("SNAPEYE_ANDROID_KEYSTORE")
+    if (!ks.isNullOrEmpty() && File(ks).exists()) {
+        signingConfigs.create("release") {
+            storeFile = File(ks)
+            storePassword = System.getenv("SNAPEYE_ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("SNAPEYE_ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("SNAPEYE_ANDROID_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    } else if (providers.gradleProperty("debugSignedRelease").isPresent) {
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("debug")
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+        allWarningsAsErrors = true
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    packaging { jniLibs.useLegacyPackaging = false }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
+    }
+    lint {
+        warningsAsErrors = true
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "ChromeOsAbiSupport")
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.core:core-ktx:1.15.0")
+
+    // Phone camera: CameraX would feed Camera2 frames; WebRTC's own Camera2 capturer does the same
+    // job with fewer copies, so the picture goes straight to the encoder. libwebrtc is BSD-3-Clause.
+    implementation("io.github.webrtc-sdk:android:125.6422.07")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+}

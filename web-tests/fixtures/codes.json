@@ -1,0 +1,29 @@
+{
+ "note": "Codes made by docs/app/phone.js; every client must decode them to description. See also kotlin-codes check in CI.",
+ "cases": [
+  {
+   "name": "js-offer-compressed",
+   "code": "17YtBDsIgEAC_stmzEHZbq5LwgF6MD-gFC2gvpQHaxBgf5Dv8mOELnj1NMpN5YkGNMQSfcIcZNW5GDWmYoxFAwNCfob-0QHyQSipJtWUjKqwZ7ewmZ4vXBASrW4CJmTvF3ACdWFJ3lCRZwb5tmKA8FrjHXP737_c0erGGZG_aXj_v6vD1BQ",
+   "description": {
+    "type": "offer",
+    "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=ice-ufrag:abé\r\n"
+   }
+  },
+  {
+   "name": "js-answer-compressed",
+   "code": "17YuxDcIwEABXeX2NX_5PCGDJA6RBDJDGxAbSJJHtBCHEQMzBYsgrUFOddKd7YkaDbkz3EHGDCQ2uVnexGyergEGgPUJ7qoFlR5o0cWnJqgJnezf6wbscDAPD4mcQFpFGi1TAByFu9sQkGrZ1JQz5McNtSvl__34PfVDLJbqrcefPuzh8fQE",
+   "description": {
+    "type": "answer",
+    "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host\r\na=ice-ufrag:abé\r\n"
+   }
+  },
+  {
+   "name": "plain-prefix-0",
+   "code": "0eyJ0Ijoib2ZmZXIiLCJzIjoidj0wXHJcbiJ9",
+   "description": {
+    "type": "offer",
+    "sdp": "v=0\r\n"
+   }
+  }
+ ]
+}
