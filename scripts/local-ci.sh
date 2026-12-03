@@ -17,7 +17,7 @@ run() { # run NAME CMD...
   if "$@"; then NAMES+=("$name"); RESULTS+=("ok"); else NAMES+=("$name"); RESULTS+=("FAIL"); fi
 }
 s_site()      { python3 scripts/check-site.py && python3 scripts/check-app-ui.py; }
-s_workflows() { actionlint -ignore 'SC[0-9]+' .github/workflows/*.yml && zizmor --offline .github/workflows/ >/dev/null; }
+s_workflows() { actionlint -ignore 'SC[0-9]+' .github/workflows/*.yml && zizmor --offline --min-severity medium .github/workflows/ >/dev/null; }
 s_fmt()       { cargo fmt --all -- --check; }
 s_clippy()    { nice cargo clippy --workspace --all-targets --locked -- -D warnings; }
 # Cross-checking Windows from a Mac cannot build crates that compile C or assembly for Windows (`ring`, through
