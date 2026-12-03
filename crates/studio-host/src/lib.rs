@@ -1877,7 +1877,14 @@ fn start(config: &HostConfig) -> Running {
                         Some(v) => v
                             .tick(now)
                             .map(|out| {
-                                let f = out.live.scaled(SIZE.0, SIZE.1);
+                                // What the operator sees has the brand marks that are on for the
+                                // preview drawn in.
+                                let marked = v.frame_for(
+                                    studio_core::bug::OutputKind::Preview,
+                                    &out.live,
+                                    now,
+                                );
+                                let f = marked.as_ref().unwrap_or(&out.live).scaled(SIZE.0, SIZE.1);
                                 live = Some((f.width, f.height, f.rgba));
                             })
                             .map_err(|e| e.to_string()),
@@ -3339,6 +3346,70 @@ mod tests {
             worst < Duration::from_millis(100),
             "a press took {worst:?} while a tick was rendering"
         );
+    }
+
+    #[test]
+    fn a_brand_mark_shows_on_the_outputs_it_is_switched_on_for() {
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("snapeye-bugpix-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let logo = dir.join("red.svg");
+        std::fs::write(
+            &logo,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>"##,
+        )
+        .unwrap();
+        let press =
+            |id: &str, arg: Value| handle(&s, &json!({"op": "press", "id": id, "arg": arg}));
+        let r = press(
+            "bug_set",
+            json!({"image": logo, "anchor": "bottom_right", "size_pct": 20,
+            "margin_pct": 2, "opacity": 1, "fade_in_ms": 0, "fade_out_ms": 0}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        // The corner of the preview picture, where the mark sits.
+        let red_corner = || -> bool {
+            let f = s.program_frame().expect("a program picture");
+            let (x, y) = (f.width as usize * 9 / 10, f.height as usize * 9 / 10);
+            let i = (y * f.width as usize + x) * 4;
+            f.rgba[i] > 200 && f.rgba[i + 1] < 60 && f.rgba[i + 2] < 60
+        };
+        let settle = |want: bool| -> bool {
+            for _ in 0..60 {
+                std::thread::sleep(Duration::from_millis(50));
+                if red_corner() == want {
+                    return true;
+                }
+            }
+            false
+        };
+        assert!(settle(false), "no mark before it is put up");
+        press("bug_enable", json!({"mark": "bug", "on": true}));
+        assert!(settle(true), "the preview shows the mark once it is up");
+        press(
+            "bug_set",
+            json!({"mark": "bug", "outputs": {"preview": false}}),
+        );
+        assert!(
+            settle(false),
+            "with the preview switched off the operator's picture has no mark"
+        );
+        press(
+            "bug_set",
+            json!({"mark": "bug", "outputs": {"preview": true}}),
+        );
+        assert!(
+            settle(true),
+            "and it comes back when the preview is switched on again"
+        );
+        press("bug_enable", json!({"mark": "bug", "on": false}));
+        assert!(settle(false), "taking it down clears it");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
