@@ -14,7 +14,9 @@ final class OnDeviceSpeech {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var running = false
-    private var origin = Date()
+    /// Word times are milliseconds since this moment, which should be when the engine's show clock started.
+    var clockStart = Date()
+    private var origin: Date { clockStart }
     /// Receives the words the system heard; set by the owner.
     var onWords: (([SpokenWord]) -> Void)?
 
@@ -30,7 +32,7 @@ final class OnDeviceSpeech {
 
     func start() {
         guard !running, availability == .ready else { return }
-        running = true; origin = Date()
+        running = true
         begin()
     }
 

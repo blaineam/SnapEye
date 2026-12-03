@@ -72,6 +72,7 @@ final class StudioController: ObservableObject {
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
         host = StudioHost(recordingsDirectory: docs, keysFile: support?.appendingPathComponent("studio-keys.json"))
         model = StudioModel(transport: host)
+        speech.clockStart = Date()
         // Apple's stores forbid downloading code, so the speech engine is the system's on-device recogniser; the engine
         // gets words, not sound. If the system cannot do it, the PCM path stays (it only works with an installed engine).
         let flag = flag, host = host
