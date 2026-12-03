@@ -4,7 +4,6 @@
 //!
 //! Everything that can run without a camera or a window is tested on a software adapter in CI.
 
-pub mod autolayout;
 pub mod caption;
 pub mod capture_source;
 pub mod chroma;

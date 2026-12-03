@@ -10,7 +10,6 @@ use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::{ms, secs, Fps};
-use studio_video::autolayout::{apply, AutoConfig, AutoInputs, AutoLayout};
 use studio_video::engine::Engine;
 use studio_video::program::Program;
 use studio_video::sources::{encode_png, ImageSource, ScriptedSource, VideoSource};
@@ -344,43 +343,4 @@ fn a_keyed_presenter_tile_sits_over_content() {
         "the presenter stays"
     );
     drop(e);
-}
-
-#[test]
-fn auto_layout_choices_are_applied_to_a_studio() {
-    let Some(mut e) = engine() else { return };
-    let mut auto = AutoLayout::new(AutoConfig::default());
-    auto.arm(true);
-    let mut i = AutoInputs {
-        cameras: vec!["cam1".into(), "cam2".into()],
-        ..AutoInputs::default()
-    };
-    let c = auto.tick(0, &i).unwrap();
-    apply(&mut e.studio, 0, "show", &c).unwrap();
-    assert_eq!(
-        e.studio.current_layout("show").map(String::as_str),
-        Some("gallery-2")
-    );
-    let f = e.tick(0).unwrap().live;
-    assert_ne!(
-        f.pixel(60, 90),
-        f.pixel(260, 90),
-        "two different cameras side by side"
-    );
-    // A video starts playing: same cast would glide; a different cast re-fills the slots.
-    i.content = Some("slides".into());
-    i.content_playing = true;
-    let c = auto.tick(secs(1), &i).unwrap();
-    assert_eq!(c.layout, "content-sidebar-2");
-    apply(&mut e.studio, secs(1), "show", &c).unwrap();
-    assert_eq!(
-        e.studio.current_layout("show").map(String::as_str),
-        Some("content-sidebar-2")
-    );
-    let f = e.tick(secs(1)).unwrap().live;
-    let left = f.pixel(40, 40);
-    assert!(
-        left[1] > 140 && left[2] >= left[1],
-        "the slides fill the left: {left:?}"
-    );
 }
