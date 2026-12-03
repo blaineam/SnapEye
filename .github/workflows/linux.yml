@@ -37,3 +37,41 @@ jobs:
         run: xvfb-run -a -s "-screen 0 3840x1080x24" cargo test --locked -p snapeye-platform --test x11_session -- --nocapture
       - name: The command-line tool on a real X session
         run: xvfb-run -a -s "-screen 0 1920x1080x24" bash scripts/ci/linux-x11.sh
+
+  wayland-portal:
+    # SnapEye's side of the desktop portal protocol, against a mock portal on a private bus.
+    name: Wayland portal, mock (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus
+      - run: dbus-run-session -- cargo test --locked -p snapeye-platform --test wayland_portal -- --nocapture
+
+  sway:
+    # A real Wayland compositor (Sway, headless), a real screen copy (grim) and clipboard (wl-clipboard).
+    name: Wayland, Sway headless (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sway grim wl-clipboard imagemagick dbus
+      - run: dbus-run-session -- bash scripts/ci/linux-sway.sh
