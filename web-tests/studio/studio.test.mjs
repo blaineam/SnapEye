@@ -393,6 +393,9 @@ const tid = (page, id) => page.getByTestId(id);
   await tid(p, "wizard-finish").click();
   const s = await p.evaluate(() => window.studioTest.engine.state());
   check(s.wizard.done && s.wizard.picked.join() === "cam1,slides" && s.wizard.layout === "pip", "setup: sources and a layout are saved", JSON.stringify(s.wizard));
+  await p.locator("[data-login]").waitFor();
+  await p.locator("[data-studiologin]").check();
+  check(await p.evaluate(() => window.studioTest.engine.login.get()) === true, "setup: Studio can be set to open at sign-in", "login toggle not saved");
   await p.screenshot({ path: join(shots, "setup-light.png") });
   await ctx.close();
 }

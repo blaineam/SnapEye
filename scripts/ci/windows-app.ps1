@@ -407,6 +407,9 @@ $u = Get-ItemProperty $unKey -ErrorAction SilentlyContinue
 Check ($u -and $u.DisplayName -eq 'SnapEye' -and $u.UninstallString -like '*--uninstall*') "it is listed in Settings > Apps (version $($u.DisplayVersion))" 'no Settings > Apps entry'
 Check ((Get-ItemProperty HKCU:\Environment).Path -like "*Programs\SnapEye*") 'the command-line tool is on the PATH' 'not on the PATH'
 Check (Test-Path $link) 'there is a Start menu shortcut' 'no Start menu shortcut'
+$studioLink = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\SnapEye Studio.lnk'
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($studioLink)
+Check ((Test-Path $studioLink) -and $lnk.Arguments -eq '--studio' -and $lnk.TargetPath -like '*Programs\SnapEye\SnapEye.exe') 'there is a Start menu shortcut that opens Studio (SnapEye Studio, --studio)' "the Studio shortcut is missing or wrong: $($lnk.TargetPath) $($lnk.Arguments)"
 Check ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').SnapEye -like '*Programs\SnapEye\SnapEye.exe*--background*') 'it starts with Windows' 'no start-with-Windows entry'
 & "$dirI\snapeye-cli.exe" --version
 # The installed copy runs, and uninstalling stops it.
@@ -421,5 +424,6 @@ Check ($left.Count -eq 0) 'the files are gone' "files were left behind: $($left.
 Check (-not (Test-Path $unKey)) 'the Settings > Apps entry is gone' 'the Settings > Apps entry is still there'
 Check (-not ((Get-ItemProperty HKCU:\Environment).Path -like "*Programs\SnapEye*")) 'the PATH entry is gone' 'the PATH entry is still there'
 Check (-not (Test-Path $link)) 'the Start menu shortcut is gone' 'the Start menu shortcut is still there'
+Check (-not (Test-Path $studioLink)) 'the Studio shortcut is gone' 'the Studio shortcut is still there'
 Check (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').SnapEye) 'the start-with-Windows entry is gone' 'the start-with-Windows entry is still there'
 Finish

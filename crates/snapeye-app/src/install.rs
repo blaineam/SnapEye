@@ -55,6 +55,14 @@ fn start_menu_link() -> PathBuf {
         .join("SnapEye.lnk")
 }
 
+fn studio_link() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    base.join(r"Microsoft\Windows\Start Menu\Programs")
+        .join("SnapEye Studio.lnk")
+}
+
 fn ok(code: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
     if code.0 == 0 {
         Ok(())
@@ -160,6 +168,25 @@ pub fn set_login_start(exe: &Path, on: bool) -> Result<(), String> {
     }
 }
 
+/// Open Studio when signing in to Windows (instead of the tray alone).
+pub fn set_studio_login(exe: &Path, on: bool) -> Result<(), String> {
+    if on {
+        set_string(
+            RUN_KEY,
+            "SnapEyeStudio",
+            &format!("\"{}\" --studio", exe.display()),
+            REG_SZ,
+        )
+    } else {
+        delete_value(RUN_KEY, "SnapEyeStudio");
+        Ok(())
+    }
+}
+
+pub fn studio_login_enabled() -> bool {
+    get_string(RUN_KEY, "SnapEyeStudio").is_some()
+}
+
 pub fn login_start_enabled() -> bool {
     get_string(RUN_KEY, "SnapEye").is_some()
 }
@@ -179,7 +206,7 @@ fn tell_windows_the_environment_changed() {
     }
 }
 
-fn make_shortcut(link: &Path, target: &Path) -> Result<(), String> {
+fn make_shortcut(link: &Path, target: &Path, args: &str, description: &str) -> Result<(), String> {
     // SAFETY: ordinary COM use of the shell's link object.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -189,7 +216,10 @@ fn make_shortcut(link: &Path, target: &Path) -> Result<(), String> {
             .SetPath(&HSTRING::from(target.as_os_str()))
             .map_err(|e| e.to_string())?;
         shell
-            .SetDescription(w!("SnapEye: screenshots and screen recording"))
+            .SetDescription(&HSTRING::from(description))
+            .map_err(|e| e.to_string())?;
+        shell
+            .SetArguments(&HSTRING::from(args))
             .map_err(|e| e.to_string())?;
         if let Some(dir) = target.parent() {
             shell
@@ -254,7 +284,18 @@ pub fn install(quiet: bool) -> Result<PathBuf, String> {
     set_dword(UNINSTALL_KEY, "NoModify", 1)?;
     set_dword(UNINSTALL_KEY, "NoRepair", 1)?;
 
-    make_shortcut(&start_menu_link(), &target)?;
+    make_shortcut(
+        &start_menu_link(),
+        &target,
+        "",
+        "SnapEye: screenshots and screen recording",
+    )?;
+    make_shortcut(
+        &studio_link(),
+        &target,
+        "--studio",
+        "SnapEye Studio: switch cameras, mix sound, stream and record",
+    )?;
     set_login_start(&target, true)?;
     if has_cli {
         let current = get_string("Environment", "Path").unwrap_or_default();
@@ -292,6 +333,8 @@ pub fn uninstall(keep_data: bool) -> Result<(), String> {
         let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(UNINSTALL_KEY));
     }
     let _ = std::fs::remove_file(start_menu_link());
+    let _ = std::fs::remove_file(studio_link());
+    delete_value(RUN_KEY, "SnapEyeStudio");
     let dir = install_dir();
     let current = get_string("Environment", "Path").unwrap_or_default();
     if envpath::contains(&current, &dir.display().to_string()) {

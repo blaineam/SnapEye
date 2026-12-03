@@ -34,10 +34,14 @@ views.setup = {
       <h3>3. Go</h3>
       <div class="row"><button class="btn primary big" data-act="wizard_done" ${picked.size ? "" : "disabled"} data-testid="wizard-finish">Finish setup</button>
       ${w.done ? `<button class="btn big" data-act="tab" data-arg="switcher">Open the switcher</button>` : ""}</div>
+      <label class="row" data-login hidden><input type="checkbox" data-studiologin> <b>Open Studio when I sign in to this computer</b> <span class="muted small">for a broadcast computer that runs the show</span></label>
       <p class="muted small">Nothing else to configure first: scenes, a standby card and the local backup are made for you. Change anything later in Scenes.</p>
     </div></div>`;
   },
   mount(main, s, ctx) {
+    const lg = ctx.engine.login, box = main.querySelector("[data-studiologin]");
+    if (lg && box) Promise.resolve(lg.get()).then((v) => { if (v === null || v === undefined) return; box.checked = !!v; main.querySelector("[data-login]").hidden = false; }).catch(() => {});
+    box?.addEventListener("change", () => Promise.resolve(lg.set(box.checked)).catch((e) => { box.checked = !box.checked; ctx.ui.error = e?.message || String(e); ctx.send("dismiss_notice", 0); }));
     main.querySelectorAll("[data-pick]").forEach((el) => el.addEventListener("change", () => ctx.send("wizard_pick", [...main.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick))));
   },
 };

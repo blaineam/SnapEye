@@ -9,7 +9,11 @@ const SRC_COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: 
 /** The desktop app: Tauri commands `studio_dispatch` (wire format of STUDIO-PROTOCOL.md). */
 export function tauriEngine() {
   const call = (req) => window.__TAURI__.core.invoke("studio_dispatch", { request: req }).then(unwrap);
-  return remoteLike(call);
+  const eng = remoteLike(call);
+  const inv = window.__TAURI__.core.invoke;
+  // Open Studio when signing in: only where the app supports it (Windows today).
+  eng.login = { get: () => inv("studio_login_get"), set: (on) => inv("studio_login_set", { on }) };
+  return eng;
 }
 /** A browser on the phone-remote server: POST /api/studio with the same bearer token. */
 export function httpEngine(token) {
@@ -45,6 +49,8 @@ function remoteLike(call) {
 export function fakeEngine(params) {
   const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done" });
   let timer = 0;
+  let login = false;
+  eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
   eng.start = () => { if (params.get("clock") !== "manual") timer = setInterval(() => eng.tick(100), 100); };
   eng.stop = () => clearInterval(timer);
   return eng;

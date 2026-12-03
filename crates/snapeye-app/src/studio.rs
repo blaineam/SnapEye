@@ -162,6 +162,30 @@ pub fn studio_dispatch(state: tauri::State<'_, StudioState>, request: Value) -> 
     handle(&state, &request)
 }
 
+/// Whether Studio opens at sign-in; `None` where that is not supported.
+#[tauri::command]
+pub fn studio_login_get() -> Option<bool> {
+    #[cfg(windows)]
+    return Some(crate::install::studio_login_enabled());
+    #[cfg(not(windows))]
+    None
+}
+
+/// Turn "open Studio when I sign in" on or off.
+#[tauri::command]
+pub fn studio_login_set(on: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        crate::install::set_studio_login(&exe, on)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on;
+        Err("Starting Studio at sign-in is not available on this system yet".into())
+    }
+}
+
 /// Open the Studio window (or bring it forward). The engine starts with its first request.
 pub fn open_studio(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("studio") {
