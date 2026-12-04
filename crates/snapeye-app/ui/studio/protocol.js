@@ -52,6 +52,10 @@ export function toSnapshot(sv, ctx = {}) {
       if (!marks.length && !set && !controls.some((c) => c.id === "bug_enable")) return null;
       return { marks: marks.map((m) => ({ outputs: {}, alpha: 0, visible: false, enabled: false, ...m })), safeArea: set?.safe_area ?? "off", live: !!set?.live };
     })(),
+    streamOut: (() => {
+      const st = items.find((i) => i.kind === "stream"); if (!st) return null;
+      return { live: !!st.live, destinations: st.destinations ?? [], backup: st.backup ?? { on: false, dir: "" }, ndi: st.ndi ?? { on: false, name: "", note: "" }, notice: st.notice ?? "" };
+    })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
     keys: items.find((i) => i.kind === "keys") ?? null,
@@ -79,7 +83,7 @@ export function toSnapshot(sv, ctx = {}) {
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: !!sv.live, phase: items.find((i) => i.kind === "recording")?.phase ?? (sv.live ? "recording" : "idle"), startedAt: ctx.recStart ?? now, isos: [] },
     backup: { on: false, bytes: 0, path: "" },
-    stream: { service: "youtube", keySet: false, live: false, startedAt: 0 },
+    stream: (() => { const st = items.find((i) => i.kind === "stream"); return { service: "", keySet: !!st?.destinations?.some((d) => d.keySet), live: !!st?.live, startedAt: 0 }; })(),
     edit: (() => { const e = items.find((i) => i.kind === "edit"); return { duration: 1000, events: [], titles: [], rendered: false, version: 1, exported: null, ...(e ?? {}) }; })(),
     captions,
     log: ctx.log ?? [], wizard: { done: true, picked: [], layout: "single" },
@@ -97,6 +101,8 @@ export function toRequest(id, arg, snap) {
     case "take": case "cut": case "record": return press(id);
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);
+    case "stream": return snap?.streamOut?.live ? press("stream_stop") : press("stream_start");
+    case "stream_dest_save": case "stream_dest_remove": case "stream_key": case "stream_start": case "stream_stop": case "stream_backup": case "stream_ndi": return press(id, arg);
     case "live": case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);

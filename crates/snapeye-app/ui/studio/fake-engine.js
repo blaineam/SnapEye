@@ -217,6 +217,7 @@ export function createFakeEngine(opts = {}) {
   const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...(s.bug ? ["bug_enable"] : []), ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
+  s.streamOut = opts.stream ? { live: false, destinations: [], backup: { on: true, dir: "Documents\\SnapEye\\Backups" }, ndi: { on: false, name: "SnapEye Studio", note: "" }, notice: "" } : null;
   s.bug = opts.bug ? { marks: [], safeArea: "off", live: false } : null;
   if (s.keys) s.keys.offered = keyOffered();
   s.media = opts.media ? { clips: [] } : null;
@@ -268,6 +269,7 @@ export function createFakeEngine(opts = {}) {
           }
         }
       }
+      if (s.streamOut) { for (const d of s.streamOut.destinations) { if (d.state === "connecting" && now - d.since >= 1000) d.state = "live"; if (d.state === "live") { d.uptimeSecs += ms / 1000; d.kbps = d.video_kbps + d.audio_kbps; } if (d.state === "reconnecting" && now - d.since >= 3000) { d.state = "live"; d.message = ""; } } s.streamOut.live = s.streamOut.destinations.some((x) => x.state === "live"); if (s.bug) s.bug.live = s.streamOut.live; }
       if (s.bug) for (const m of s.bug.marks) { const up = m.enabled && (!m.only_while_live || s.bug.live), fade = Math.max(1, up ? m.fade_in_ms : m.fade_out_ms); m.alpha = Math.max(0, Math.min(1, m.alpha + (up ? 1 : -1) * ms / fade)); m.visible = m.alpha > 0; }
       if (s.recording.phase === "preparing" && now >= recStartAt) startRecording();
       if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
@@ -353,6 +355,32 @@ export function createFakeEngine(opts = {}) {
           break;
         }
         case "bug_enable": { const B = s.bug; if (!B?.marks.length) throw new Error("Add a mark first"); const ms = arg?.mark ? B.marks.filter((x) => x.id === arg.mark) : B.marks; if (!ms.length) throw new Error("No such mark"); const on = arg?.on ?? !ms.some((x) => x.enabled); for (const m of ms) m.enabled = !!on; break; }
+        case "stream_dest_save": {
+          const S = s.streamOut; if (!S) throw new Error("This engine has no streaming");
+          const name = String(arg.name ?? "").trim(); if (!name) throw new Error("Give it a name");
+          if (!["rtmp", "srt", "whip"].includes(arg.kind)) throw new Error("Choose RTMP, SRT or WebRTC (WHIP)");
+          if (!String(arg.url ?? "").trim()) throw new Error("Give the address to stream to");
+          for (const k of ["width", "height"]) if (arg[k] !== undefined && (!(arg[k] > 0) || arg[k] % 2)) throw new Error("The picture size must be even numbers");
+          const id = arg.id ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          let d = S.destinations.find((x) => x.id === id);
+          if (!d) { d = { id, state: "idle", message: "", kbps: 0, dropped: 0, uptimeSecs: 0, reconnects: 0, backupPath: "", keySet: false, width: 1920, height: 1080, fps: 30, video_kbps: 6000, audio_kbps: 160 }; S.destinations.push(d); }
+          Object.assign(d, { name, kind: arg.kind, url: String(arg.url).trim() });
+          for (const k of ["width", "height", "fps", "video_kbps", "audio_kbps"]) if (arg[k] !== undefined) d[k] = +arg[k];
+          if (arg.key) d.keySet = true; S.notice = ""; break;
+        }
+        case "stream_key": { if (!s.streamOut) { s.stream.keySet = !!arg; break; } const d = s.streamOut.destinations.find((x) => x.id === arg.id); if (!d) throw new Error("No such place to stream to"); d.keySet = !!arg.key; break; }
+        case "stream_dest_remove": { const S = s.streamOut; if (!S.destinations.some((x) => x.id === arg.id)) throw new Error("No such place to stream to"); S.destinations = S.destinations.filter((x) => x.id !== arg.id); break; }
+        case "stream_start": {
+          const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations;
+          if (!ds.length) { S.notice = "Add a place to stream to first"; throw new Error(S.notice); }
+          S.notice = "";
+          for (const d of ds) { if (d.state === "live" || d.state === "connecting") continue; if (!d.keySet) { d.state = "error"; d.message = "There is no stream key for this place yet"; continue; } d.state = "connecting"; d.message = ""; d.since = now; }
+          break;
+        }
+        case "stream_stop": { const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations; for (const d of ds) { d.state = "idle"; d.message = ""; d.kbps = 0; d.uptimeSecs = 0; } S.live = S.destinations.some((x) => x.state === "live"); break; }
+        case "stream_backup": s.streamOut.backup.on = !!arg.on; break;
+        case "stream_ndi": { const N = s.streamOut.ndi; if (arg.on && opts.noNdi) { N.note = "NDI isn't installed on this computer"; throw new Error(N.note); } N.on = !!arg.on; if (arg.name) N.name = arg.name; N.note = ""; break; }
+        case "stream_demo_drop": { const d = s.streamOut.destinations.find((x) => x.id === arg); d.state = "reconnecting"; d.since = now; d.message = "The connection was lost; trying again in 2 seconds"; d.reconnects++; break; }
         case "live": { if (!s.bug) throw new Error("This engine has no brand mark"); s.bug.live = arg?.on ?? !s.bug.live; break; }
         case "bug_clear": { const B = s.bug; if (!B) throw new Error("This engine has no brand mark"); B.marks = arg?.mark ? B.marks.filter((x) => x.id !== arg.mark) : []; break; }
         case "cue_bug": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); c.bug = arg.on === null || arg.on === undefined ? null : { mark: arg.mark ?? null, on: !!arg.on }; break; }
@@ -475,6 +503,7 @@ export function createFakeEngine(opts = {}) {
         case "stream_key": s.stream.keySet = !!arg; break;
         case "stream_service": s.stream.service = arg; break;
         case "stream": {
+          if (s.streamOut) { const S = s.streamOut, on = S.destinations.some((x) => ["live", "connecting", "reconnecting"].includes(x.state)); return api.press(on ? "stream_stop" : "stream_start", {}); }
           if (s.stream.live) { s.stream.live = false; note("Stream ended. The local recording keeps going."); break; }
           if (!s.stream.keySet) throw new Error("Add your stream key first");
           if (!s.recording.on) { s.recording = { on: true, startedAt: now, isos: s.sources.filter((x) => x.kind !== "image").map((x) => x.id) }; s.backup.on = true; s.backup.bytes = 0; s.edit.titles = []; s.edit.events = [{ at: 0, scene: s.program, origin: "manual", transition: "cut" }]; note("Recording started as the local backup"); }

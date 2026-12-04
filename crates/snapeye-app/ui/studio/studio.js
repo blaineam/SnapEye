@@ -30,6 +30,7 @@ const volatile = (s) => {
   delete c.director.speaking; for (const x of Object.values(c.cleanup || {})) for (const f of Object.values(x.features)) delete f.working; delete c.director.holdMs;
   if (c.standby.pending) delete c.standby.pending.until; c.standby.undoUntil = !!c.standby.undoUntil;
   if (c.edit?.rerender) c.edit.rerender.fraction = Math.round((c.edit.rerender.fraction ?? 0) * 20);
+  if (c.streamOut) for (const d of c.streamOut.destinations) { delete d.kbps; delete d.dropped; delete d.uptimeSecs; }
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
   if (c.transition.active) c.transition.active = { to: c.transition.active.to };
   return JSON.stringify([tab, c, ui.selection, ui.sig]);

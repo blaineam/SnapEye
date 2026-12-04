@@ -23,6 +23,7 @@ import { followView } from "./follow.js";
 import { phoneCard, mountPhone } from "./phone.js";
 import { mediaView, clipOfScene } from "./media.js";
 import { brandCard, mountBrand } from "./bug.js";
+import { streamCard, mountStream, liveStats } from "./stream.js";
 import { layoutsView } from "./layouts.js";
 export const views = {};
 views.presentation = presentationView;
@@ -590,14 +591,15 @@ views.stream = {
       <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
       ${r.on ? `<div class="small">Also saving: ${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</div>` : ""}</div></div>
-    <div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">
+    ${s.streamOut ? streamCard(s, ctx) : `<div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">
       <label class="f">Service ${sel("Streaming service", [["youtube", "YouTube Live"], ["custom", "Custom RTMP(S) server"]], st.service, 'data-change="stream_service"')}</label>
       <label class="f">Stream key <input type="password" autocomplete="off" data-streamkey placeholder="${st.keySet ? "Saved in the Windows credential store" : "Paste the key from YouTube Studio"}"></label>
       <button class="btn big ${st.live ? "danger" : "primary"}" data-act="stream" data-testid="go-live">${st.live ? "End stream" : "Go live"}</button>
-      <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div></div>`;
+      <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div>`}</div>`;
   },
   mount(main, s, ctx) {
     mountBrand(main, s, ctx);
+    mountStream(main, s, ctx);
     const vc = (sel2, ev, fn) => main.querySelector(sel2)?.addEventListener(ev, fn);
     vc("[data-vcamon]", "change", (e) => ctx.send("vcam_on", e.target.checked));
     vc("[data-vcamsrc]", "change", (e) => ctx.send("vcam_source", { source: e.target.value, layout: s.vcam.layout }));
@@ -606,7 +608,7 @@ views.stream = {
     vc("[data-vcammirror]", "change", (e) => ctx.send("vcam_mirror", e.target.checked));
     vc("[data-vcamflip]", "change", (e) => ctx.send("vcam_flip", e.target.checked));
     vc("[data-vmicon]", "change", (e) => ctx.send("vmic_on", e.target.checked));
-    main.querySelector("[data-streamkey]").addEventListener("change", (e) => { ctx.send("stream_key", !!e.target.value); e.target.value = ""; });
+    main.querySelector("[data-streamkey]")?.addEventListener("change", (e) => { ctx.send("stream_key", !!e.target.value); e.target.value = ""; });
     wire(main, ctx);
   },
 };
@@ -622,6 +624,7 @@ export function patchLive(root, s) {
   q("[data-bar=pending]").forEach((e) => (e.style.width = sb.pending ? clamp(100 - ((sb.pending.until - now) / sb.pending.total) * 100, 0, 100) + "%" : "0"));
   q("[data-count=undo]").forEach((e) => (e.textContent = fmtSec(sb.undoUntil - now)));
   q("[data-count=hold]").forEach((e) => (e.textContent = fmtSec(s.director.holdMs)));
+  { const st = liveStats(s); q("[data-dest-stat]").forEach((e) => (e.textContent = st[e.dataset.deststat ?? e.dataset.destStat] ?? "")); }
   q("[data-rectime]").forEach((e) => (e.textContent = s.recording.on ? fmtTime(now - s.recording.startedAt) : e.textContent));
   q("[data-backup]").forEach((e) => (e.textContent = fmtBytes(s.backup.bytes)));
   for (const [id, c] of Object.entries(s.cleanup || {})) for (const [f, v] of Object.entries(c.features)) q(`[data-work="${id}:${f}"]`).forEach((e) => (e.style.width = Math.round(v.working * 100) + "%"));

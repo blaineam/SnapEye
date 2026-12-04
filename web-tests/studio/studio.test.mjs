@@ -937,7 +937,7 @@ if (want("the-page-against-the-real-wire-format")) {
   await tab(page, "Switcher");
   await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
   await tab(page, "Record & stream");
-  await page.getByTestId("go-live").click();
+  await page.locator('[data-change="stream_service"]').selectOption("custom");
   check((await page.locator(".banner.warn[role=alert]").textContent()).includes("doesn't have this yet"), "something the engine lacks says so in plain words", "silent failure");
   {
     const full = await open("");
@@ -1518,6 +1518,68 @@ if (want("file-picker")) {
   const plain = await open("&bug=1&media=1"); await tab(plain, "Media");
   check(await tid(plain, "media-choose").count() === 0, "without a file window the path box is all there is", "button shown");
   await plain.context().close();
+}
+
+// ---- streaming out: destinations, key, start and stop, states, backup and NDI
+if (want("stream-out")) {
+  const page = await open("&stream=1&bug=1");
+  await tab(page, "Record & stream");
+  check(await tid(page, "no-dests").count() === 1, "with no destinations the card says so", "empty");
+  await tid(page, "dest-new").click();
+  await page.locator('[data-destform] [name="name"]').fill("YouTube");
+  await page.locator('[data-destform] [name="url"]').fill("rtmps://a.rtmp.youtube.com/live2");
+  await page.locator("[data-destform] summary").click();
+  await page.locator('[data-destform] [name="width"]').fill("1921");
+  await tid(page, "dest-save").click();
+  await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("even numbers"));
+  check((await state(page)).streamOut.destinations.length === 0, "an odd picture size is refused in words and saves nothing", "saved");
+  check((await page.locator('[data-destform] [name="name"]').inputValue()) === "YouTube" && (await page.locator('[data-destform] [name="width"]').inputValue()) === "1921", "a refused save keeps what was typed", "form wiped");
+  await page.locator('[data-destform] [name="width"]').fill("1920");
+  await page.locator('[data-destform] [name="key"]').fill("abcd-1234");
+  await tid(page, "dest-save").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
+  const d0 = (await state(page)).streamOut.destinations[0];
+  check(d0.id === "youtube" && d0.keySet === true && !JSON.stringify(await state(page)).includes("abcd-1234"), "a destination is saved with its key, and the key never comes back", JSON.stringify(d0));
+  check(!(await page.content()).includes("abcd-1234"), "and the key is not on the page", "key shown");
+  // start: connecting, then on air with figures; the bug's live state follows
+  await tid(page, "dest-toggle-youtube").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "connecting");
+  check((await tid(page, "dest-state-youtube").textContent()).includes("Connecting"), "starting shows Connecting…", "state");
+  await advance(page, 2500);
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "live");
+  check((await tid(page, "stream-pill").textContent()).includes("On air") && (await page.locator("[data-dest-stat]").first().textContent()).includes("kbps"), "on air shows the figures", "stats");
+  check((await state(page)).bug.live === true, "going live tells the brand mark the show is live", "bug live");
+  // a lost connection says so and comes back
+  await page.evaluate(() => window.studioTest.engine.press("stream_demo_drop", "youtube"));
+  await tid(page, "dest-msg-youtube").waitFor();
+  check((await tid(page, "dest-state-youtube").textContent()).includes("Reconnecting") && (await tid(page, "dest-msg-youtube").textContent()).includes("trying again"), "a lost connection says what is happening", "reconnect");
+  await advance(page, 4000);
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "live");
+  // stop
+  await tid(page, "dest-toggle-youtube").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "idle");
+  check((await state(page)).streamOut.live === false, "stopping ends the stream", "still live");
+  // a destination with no key can't go on air, in words
+  await tid(page, "dest-new").click();
+  await page.locator('[data-destform] [name="name"]').fill("Church site");
+  await page.locator('[data-destform] [name="url"]').fill("srt://example.org:9000");
+  await page.locator('[data-destform] [name="kind"]').selectOption("srt");
+  await tid(page, "dest-save").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 2);
+  await tid(page, "dest-toggle-church-site").click();
+  await tid(page, "dest-msg-church-site").waitFor();
+  check((await tid(page, "dest-msg-church-site").textContent()).includes("no stream key"), "no key: it says so", "msg");
+  // backup, NDI, remove
+  await page.locator("[data-backup-on]").uncheck();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.backup.on === false);
+  await page.locator("[data-ndi-on]").check();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.ndi.on === true);
+  check((await page.content()).includes("SnapEye Studio"), "NDI shows the name it is sent as", "ndi name");
+  await tid(page, "dest-remove-church-site").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
+  // the top button is Go live / End stream for all
+  check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go live"), "the top bar offers Go live", "top");
+  await page.context().close();
 }
 
 // ---- dark mode and reduced motion
