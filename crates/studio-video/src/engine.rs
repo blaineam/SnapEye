@@ -207,6 +207,7 @@ pub struct Engine {
     aux: AuxRenders,
     render_delay: Option<std::time::Duration>,
     bug: crate::bug::BugPainter,
+    overlays: crate::overlay::OverlayPainter,
 }
 
 impl Engine {
@@ -230,6 +231,7 @@ impl Engine {
             last: BTreeMap::new(),
             stream_captions: None,
             bug: crate::bug::BugPainter::new(),
+            overlays: crate::overlay::OverlayPainter::new(),
             grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
@@ -826,16 +828,13 @@ impl Engine {
         } = rendered;
         self.program = Some(program);
         self.apply_queued();
-        if let Some(iso) = &mut self.iso {
-            // The recording carries the bug only when the mark's switches say so.
-            let marks = self
-                .studio
-                .bug_layers(now, studio_core::bug::OutputKind::Recording);
-            match self.bug.painted(&live, &marks) {
-                Some(f) => iso.program_frame(&f)?,
-                None => iso.program_frame(&live)?,
+        if self.iso.is_some() {
+            // The recording carries the bug and the overlays only where their switches say so.
+            let dressed = self.dress(&live, studio_core::bug::OutputKind::Recording, now);
+            if let Some(iso) = &mut self.iso {
+                iso.program_frame(dressed.as_ref().unwrap_or(&live))?;
+                iso.tick_audio(now)?;
             }
-            iso.tick_audio(now)?;
         }
         let delayed = match &mut self.delay {
             Some(d) => {
@@ -851,10 +850,11 @@ impl Engine {
             }
             (d, _) => d,
         };
-        let marks = self
-            .studio
-            .bug_layers(now, studio_core::bug::OutputKind::Stream);
-        let stream_bugged = self.bug.painted(delayed.as_ref().unwrap_or(&live), &marks);
+        let stream_bugged = self.dress(
+            delayed.as_ref().unwrap_or(&live),
+            studio_core::bug::OutputKind::Stream,
+            now,
+        );
         let (mut preview, mut sanctuary, mut scene_frames) =
             (None, None, std::collections::HashMap::new());
         for (kind, f) in aux {
@@ -885,8 +885,26 @@ impl Engine {
         frame: &Frame,
         now: Micros,
     ) -> Option<Frame> {
+        self.dress(frame, output, now)
+    }
+
+    /// `frame` with the bug and then the overlays that apply to `output` drawn in (one copy), or
+    /// `None` when none apply.
+    fn dress(
+        &mut self,
+        frame: &Frame,
+        output: studio_core::bug::OutputKind,
+        now: Micros,
+    ) -> Option<Frame> {
         let marks = self.studio.bug_layers(now, output);
-        self.bug.painted(frame, &marks)
+        let ovs = self.studio.overlay_layers(now, output);
+        if marks.is_empty() && ovs.is_empty() {
+            return None;
+        }
+        let mut f = frame.clone();
+        self.bug.paint(&mut f, &marks);
+        self.overlays.paint(&mut f, &ovs);
+        Some(f)
     }
 }
 

@@ -27,6 +27,7 @@ pub mod htmltitle;
 pub mod keyer;
 pub mod neural;
 pub mod outputs;
+pub mod overlay;
 pub mod program;
 pub mod record;
 pub mod rerender;

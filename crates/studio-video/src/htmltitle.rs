@@ -1110,6 +1110,7 @@ enum Format {
     Png,
     Jpeg,
     Webp,
+    Gif,
     Svg,
     Unknown,
 }
@@ -1121,6 +1122,8 @@ fn sniff(b: &[u8]) -> Format {
         Format::Jpeg
     } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
         Format::Webp
+    } else if b.starts_with(b"GIF8") {
+        Format::Gif
     } else if String::from_utf8_lossy(&b[..b.len().min(512)]).contains("<svg") {
         Format::Svg
     } else {
@@ -1137,7 +1140,7 @@ pub(crate) fn load_image(
     let bytes = source_bytes(src, base)?;
     match sniff(&bytes) {
         Format::Png => decode_png(bytes),
-        Format::Jpeg | Format::Webp => {
+        Format::Jpeg | Format::Webp | Format::Gif => {
             let img = image::load_from_memory(&bytes).ok()?.to_rgba8();
             Some(Img {
                 w: img.width(),

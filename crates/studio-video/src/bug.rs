@@ -53,10 +53,10 @@ fn from_linear_lut() -> &'static [u8; FROM_LINEAR_STEPS + 1] {
 }
 
 /// A mark at some size: premultiplied linear RGBA, row by row.
-struct Scaled {
-    w: u32,
-    h: u32,
-    px: Vec<f32>,
+pub(crate) struct Scaled {
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+    pub(crate) px: Vec<f32>,
 }
 
 /// What is known about one mark's file.
@@ -77,7 +77,7 @@ pub struct BugPainter {
     cache: HashMap<String, Cached>,
 }
 
-fn premultiplied_linear(img: &Img) -> Scaled {
+pub(crate) fn premultiplied_linear(img: &Img) -> Scaled {
     let lut = to_linear_lut();
     let mut px = Vec::with_capacity(img.rgba.len());
     for p in img.rgba.as_chunks::<4>().0 {
@@ -98,7 +98,7 @@ fn premultiplied_linear(img: &Img) -> Scaled {
 
 /// Scale premultiplied linear pixels to `w` x `h`: the area under each new pixel averaged
 /// (exact for a shrink, bilinear for a stretch), so edges are crisp without ringing.
-fn scale(src: &Scaled, w: u32, h: u32) -> Scaled {
+pub(crate) fn scale(src: &Scaled, w: u32, h: u32) -> Scaled {
     if (src.w, src.h) == (w, h) {
         return Scaled {
             w,
@@ -175,7 +175,7 @@ impl BugPainter {
     }
 
     /// The mark's picture size, loading it if needed; `None` if the file cannot be read.
-    fn natural(&mut self, path: &str) -> Option<(u32, u32)> {
+    pub(crate) fn natural(&mut self, path: &str) -> Option<(u32, u32)> {
         let now = stamp(path);
         if self.cache.get(path).is_none_or(|c| c.stamp != now) {
             let bytes = std::fs::read(path).ok()?;
@@ -205,7 +205,7 @@ impl BugPainter {
     }
 
     /// The mark at `w` x `h`, from the cache when the size has not changed.
-    fn at_size(&mut self, path: &str, w: u32, h: u32) -> Option<&Scaled> {
+    pub(crate) fn at_size(&mut self, path: &str, w: u32, h: u32) -> Option<&Scaled> {
         self.natural(path)?;
         let c = self.cache.get_mut(path)?;
         if c.scaled.as_ref().is_none_or(|s| (s.w, s.h) != (w, h)) {
@@ -238,7 +238,7 @@ impl BugPainter {
             let Some(m) = self.at_size(&d.mark.image, w, h) else {
                 continue;
             };
-            blend(frame, m, x0, y0, alpha);
+            blend(frame, m, x0 as i32, y0 as i32, alpha);
         }
     }
 
@@ -254,22 +254,30 @@ impl BugPainter {
     }
 }
 
-fn blend(frame: &mut Frame, m: &Scaled, x0: u32, y0: u32, alpha: f32) {
+pub(crate) fn blend(frame: &mut Frame, m: &Scaled, x0: i32, y0: i32, alpha: f32) {
     let to_lin = to_linear_lut();
     let from_lin = from_linear_lut();
-    let fw = frame.width as usize;
-    for row in 0..m.h as usize {
-        let dst = ((y0 as usize + row) * fw + x0 as usize) * 4;
-        let src = row * m.w as usize * 4;
-        for col in 0..m.w as usize {
-            let s = &m.px[src + col * 4..src + col * 4 + 4];
+    let (fw, fh) = (frame.width as i32, frame.height as i32);
+    for row in 0..m.h as i32 {
+        let y = y0 + row;
+        if y < 0 || y >= fh {
+            continue;
+        }
+        for col in 0..m.w as i32 {
+            let x = x0 + col;
+            if x < 0 || x >= fw {
+                continue;
+            }
+            let si = (row as usize * m.w as usize + col as usize) * 4;
+            let s = &m.px[si..si + 4];
             let a = s[3] * alpha;
             if a <= 0.0 {
                 continue;
             }
-            let d = &mut frame.rgba[dst + col * 4..dst + col * 4 + 4];
+            let di = (y as usize * fw as usize + x as usize) * 4;
+            let d = &mut frame.rgba[di..di + 4];
             for c in 0..3 {
-                // premultiplied source, scaled by the mark's opacity, over the program.
+                // premultiplied source, scaled by the opacity, over the program.
                 let lin = s[c] * alpha + to_lin[d[c] as usize] * (1.0 - a);
                 let i = (lin.clamp(0.0, 1.0) * FROM_LINEAR_STEPS as f32 + 0.5) as usize;
                 d[c] = from_lin[i.min(FROM_LINEAR_STEPS)];
