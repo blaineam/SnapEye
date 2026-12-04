@@ -236,7 +236,9 @@ public final class LiveEncoder: @unchecked Sendable {
         converter = AVAudioConverter(from: pcmFormat, to: aacFormat)
         converter?.bitRate = max(32, audioKbps) * 1000
         guard converter != nil else { return nil }
-        let spec: [CFString: Any] = [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: true]
+        // Hardware encoding is the default where available; the key to ask for it exists from iOS 17.4 and macOS 13.
+        var spec: [CFString: Any] = [:]
+        if #available(iOS 17.4, macOS 13.0, *) { spec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = true }
         var s: VTCompressionSession?
         guard VTCompressionSessionCreate(allocator: nil, width: Int32(self.width), height: Int32(self.height), codecType: kCMVideoCodecType_H264,
                                          encoderSpecification: spec as CFDictionary, imageBufferAttributes: nil, compressedDataAllocator: nil,
