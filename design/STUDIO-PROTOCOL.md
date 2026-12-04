@@ -269,6 +269,8 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
 - `guides_set {action_safe?, title_safe?, thirds?, center_cross?, aspects?: ["16:9"|"9:16"|"4:5"|"1:1"]}`
   turns the operator's preview guides on or off (every field absent means off). They are drawn only on the
   operator's preview (`frame_for(Preview)`), never on the stream, recording or any other output.
+- State item `{"kind":"guides", action_safe, title_safe, thirds, center_cross, aspects:["9:16",...]}` shows the
+  guides now on.
 - The pause card's words, logo and countdown are the studio's (`pause_card_set`); the host gives them to the card source
   each tick. The card is the engine source `pause_card` and the audio-only picture (bars from the program mix) is the
   engine source `visualizer`; `builtin_scene_add {source}` makes the scenes that show them.

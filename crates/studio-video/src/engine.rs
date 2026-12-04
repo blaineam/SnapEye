@@ -461,6 +461,11 @@ impl Engine {
         self.guides = guides;
     }
 
+    /// The preview guides now on.
+    pub fn guides(&self) -> &crate::guides::Guides {
+        &self.guides
+    }
+
     /// Ask for live thumbnails of sources and scenes (for the operator's strip), or stop them.
     /// They are made from the newest source pictures at the requested rate, skipped while the
     /// show is behind, and never touch the GPU.

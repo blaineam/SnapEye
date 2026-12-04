@@ -185,6 +185,18 @@ pub fn after_tick(v: &mut Engine, out: &TickOutput, thumbs: &ThumbStore) {
     }
 }
 
+/// The preview guides as a state item: `{kind:"guides", action_safe, title_safe, thirds,
+/// center_cross, aspects:["9:16", ...]}`.
+pub fn guides_item(v: &Engine) -> Value {
+    let g = v.guides();
+    serde_json::json!({
+        "kind": "guides", "id": "guides",
+        "action_safe": g.action_safe, "title_safe": g.title_safe, "thirds": g.thirds,
+        "center_cross": g.center_cross,
+        "aspects": g.aspects.iter().map(|a| a.name()).collect::<Vec<_>>(),
+    })
+}
+
 fn flag(arg: &Value, key: &str) -> bool {
     arg.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
@@ -413,6 +425,16 @@ mod tests {
         })
         .unwrap();
         assert!(on, "guides are drawn on the preview");
+        let st = handle(&s, &json!({"op": "state"}));
+        let item = st["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "guides")
+            .cloned()
+            .expect("a guides item");
+        assert_eq!(item["thirds"], true);
+        assert_eq!(item["aspects"], json!(["9:16"]));
         let bad = press(&s, "guides_set", json!({"aspects": ["3:2"]}));
         assert_eq!(bad["ok"], false);
         assert!(

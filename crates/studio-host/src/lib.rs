@@ -1447,6 +1447,7 @@ impl Surface for RigSurface {
         g.pilot.decorate(&mut s, g.studio());
         if let Some(v) = &g.video {
             s.items.extend(v.chroma_items());
+            s.items.push(extras::guides_item(v));
         }
         s.items.push(g.captions.item());
         // A clip still opening its first pictures and sound says so; one that cannot open says why.
