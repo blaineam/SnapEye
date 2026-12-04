@@ -77,7 +77,11 @@ pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
         .arg(&uri)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| SourceError::Open(format!("could not run gst-discoverer-1.0: {e}")))?;
+        .map_err(|e| {
+            SourceError::Open(format!(
+                "could not run gst-discoverer-1.0 ({e}); on Linux it comes with gstreamer1.0-plugins-base-apps (Debian, Ubuntu) or gstreamer1-plugins-base-tools (Fedora)"
+            ))
+        })?;
     if !out.status.success() {
         return Err(SourceError::Open(format!(
             "{} could not be read: {}",

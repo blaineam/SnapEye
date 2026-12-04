@@ -15,6 +15,7 @@
           runtimeTools = [
             pkgs.xdg-utils pkgs.xclip pkgs.wl-clipboard pkgs.grim pkgs.pulseaudio
             (pkgs.lib.getBin gst.gstreamer)
+            (pkgs.lib.getBin gst.gst-plugins-base)
           ];
         in {
           default = pkgs.rustPlatform.buildRustPackage {

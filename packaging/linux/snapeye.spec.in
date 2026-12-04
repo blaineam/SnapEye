@@ -19,6 +19,7 @@ Requires:       libayatana-appindicator-gtk3
 Requires:       xdg-utils
 Requires:       gstreamer1
 Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-base-tools
 Requires:       gstreamer1-plugins-good
 Requires:       gstreamer1-plugins-bad-free
 Recommends:     gstreamer1-plugins-good-extras

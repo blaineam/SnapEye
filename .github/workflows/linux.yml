@@ -102,7 +102,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils dbus dbus-x11 ffmpeg \
-            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-pulseaudio \
             pipewire pipewire-pulse wireplumber pulseaudio-utils
       - run: xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- bash scripts/ci/linux-record.sh
@@ -154,7 +154,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends sway grim dbus dbus-x11 ffmpeg xdg-desktop-portal xdg-desktop-portal-wlr \
-            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire \
             pipewire pipewire-pulse wireplumber pulseaudio-utils
       - run: dbus-run-session -- bash scripts/ci/linux-sway-record.sh
@@ -175,5 +175,5 @@ jobs:
       - name: Install v4l2loopback and GStreamer
         run: |
           bash scripts/ci/install-v4l2loopback.sh xvfb xauth ffmpeg \
-            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
+            gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x
       - run: bash scripts/ci/linux-v4l2.sh

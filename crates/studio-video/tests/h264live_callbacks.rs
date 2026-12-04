@@ -1,6 +1,9 @@
 //! The live H.264 decoder through the app's callbacks (VideoToolbox on Apple), with a fake app:
 //! no GStreamer needed.
 
+// (Windows reads clips and live H.264 through Media Foundation, not the app's callbacks.)
+#![cfg(not(windows))]
+
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 

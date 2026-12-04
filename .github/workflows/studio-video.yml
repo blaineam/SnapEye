@@ -37,7 +37,7 @@ jobs:
       # MP4 files on macOS and Linux go through the platform's GStreamer (run as its own process).
       - name: GStreamer (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+        run: sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
       - name: GStreamer (macOS)
         if: runner.os == 'macOS'
         run: brew install gstreamer
@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
       - name: GStreamer, base and good plugins only
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - name: No H.264 encoder is present
         run: |
           for e in x264enc openh264enc vah264enc nvh264enc; do

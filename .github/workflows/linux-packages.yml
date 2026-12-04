@@ -131,7 +131,9 @@ jobs:
             dnf -y install dbus-x11 file dbus-daemon
             # Rocky 10 has no X server package; the smoke test then runs its reduced form.
             dnf -y install xorg-x11-server-Xvfb xauth || echo "no Xvfb in this image"
-            dnf -y install --setopt=install_weak_deps=False /src/dist/snapeye-*.rpm
+            dnf clean all
+            for i in 1 2 3; do dnf -y --refresh install --setopt=install_weak_deps=False /src/dist/snapeye-*.rpm && break; dnf clean all; sleep 5; done
+            rpm -q snapeye
             SMOKE_RECORD=1 sh /src/packaging/linux/smoke.sh
           '
 
@@ -224,9 +226,9 @@ jobs:
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye doctor
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye shot -o /tmp/flatpak-shot.png
           # Which encoders the sandbox has (the report decides whether the runtime needs an extension).
-          flatpak run --command=sh io.github.blaineam.SnapEye -c 'for e in x264enc openh264enc vp9enc avenc_aac opusenc mp4mux webmmux h264parse aacparse; do if gst-inspect-1.0 "$e" >/dev/null 2>&1; then echo "flatpak encoder $e: yes"; else echo "flatpak encoder $e: no"; fi; done'
+          flatpak run --command=sh io.github.blaineam.SnapEye -c 'command -v gst-discoverer-1.0 >/dev/null && echo "flatpak tool gst-discoverer-1.0: yes" || echo "flatpak tool gst-discoverer-1.0: no"; for e in x264enc openh264enc vp9enc avenc_aac opusenc mp4mux webmmux h264parse aacparse; do if gst-inspect-1.0 "$e" >/dev/null 2>&1; then echo "flatpak encoder $e: yes"; else echo "flatpak encoder $e: no"; fi; done'
           # A 2 s recording inside the sandbox (H.264 MP4, or WebM when the runtime has no H.264 encoder).
-          flatpak run --command=snapeye-cli io.github.blaineam.SnapEye record --seconds 2 -o /tmp/flatpak-rec.mp4 || echo "flatpak recording failed"
+          flatpak run --command=snapeye-cli io.github.blaineam.SnapEye record --seconds 2 --audio none -o /tmp/flatpak-rec.mp4 || echo "flatpak recording failed"
           ls -l /tmp/flatpak-rec* || true
           INNER
           xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh inner.sh

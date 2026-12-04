@@ -1,6 +1,9 @@
 //! Clips through the app's reader functions (AVAssetReader on Apple), with a fake app: pictures
 //! count their number in the first byte, the sound is a ramp, seeking is by time.
 
+// (Windows reads clips and live H.264 through Media Foundation, not the app's callbacks.)
+#![cfg(not(windows))]
+
 use std::ffi::{c_char, c_void};
 use std::time::{Duration, Instant};
 

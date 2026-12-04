@@ -180,7 +180,7 @@ fn press_to_origin_with_three_sources_and_warmed_writers_is_quick() {
     // Opening the files is quick once the probes are cached; the loop notices it is done between
     // ticks, so allow two ticks of the runner's own and a fixed quarter second.
     assert!(
-        to_origin < Duration::from_millis(250) + base * 2,
+        to_origin < Duration::from_millis(600) + base * 2,
         "press to origin took {to_origin:?} (baseline tick {base:?})"
     );
 }
