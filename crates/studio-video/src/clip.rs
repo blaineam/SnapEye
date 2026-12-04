@@ -85,6 +85,85 @@ fn guarded<T: Default>(what: &str, f: impl FnOnce() -> T) -> T {
     }
 }
 
+/// How long a clip may take to show its first picture (or sound) before it is called failed.
+pub const PREP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Whether a clip can play yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipHealth {
+    /// Opening: the first picture has not arrived.
+    Preparing,
+    /// Pictures (and sound) are coming.
+    Ready,
+    /// It will not play; the reason is in plain words.
+    Failed(String),
+}
+
+impl ClipHealth {
+    pub fn is_failed(&self) -> bool {
+        matches!(self, ClipHealth::Failed(_))
+    }
+
+    pub fn worse(self, other: ClipHealth) -> ClipHealth {
+        match (&self, &other) {
+            (ClipHealth::Failed(_), _) => self,
+            (_, ClipHealth::Failed(_)) => other,
+            (ClipHealth::Preparing, _) | (_, ClipHealth::Preparing) => ClipHealth::Preparing,
+            _ => ClipHealth::Ready,
+        }
+    }
+}
+
+fn health_of(
+    what: &str,
+    had: bool,
+    eof: bool,
+    born: std::time::Instant,
+    timeout: std::time::Duration,
+    logged: &mut bool,
+) -> ClipHealth {
+    if had {
+        return ClipHealth::Ready;
+    }
+    let failed = if eof {
+        Some(format!("the file's {what} could not be decoded"))
+    } else if born.elapsed() > timeout {
+        Some(format!(
+            "the first {what} did not arrive in {} s: the decoder is not answering",
+            timeout.as_secs_f32()
+        ))
+    } else {
+        None
+    };
+    match failed {
+        Some(why) => {
+            if !*logged {
+                *logged = true;
+                eprintln!("studio: clip failed: {why}");
+            }
+            ClipHealth::Failed(why)
+        }
+        None => ClipHealth::Preparing,
+    }
+}
+
+/// Wait for a decoder thread to end, but not for ever: one stuck inside an app's decoder call
+/// (a reader that never answers) is left behind rather than hanging whoever dropped the clip.
+fn join_or_detach(t: std::thread::JoinHandle<()>) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(800);
+    while !t.is_finished() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    if t.is_finished() {
+        let _ = t.join();
+    } else {
+        eprintln!("studio: a clip decoder did not stop; it is left behind");
+    }
+}
+
+/// Makes a clip's second decoder when it is wanted (see [`ClipVideo::with_spare_factory`]).
+pub type SpareFactory<T> = Box<dyn FnOnce() -> Option<T> + Send>;
+
 // ---- pictures ---------------------------------------------------------------------------------
 
 struct VState {
@@ -107,6 +186,11 @@ struct VState {
     head_epoch: u64,
     /// The head was taken as the new window: the two threads swap their decoders.
     swap: bool,
+    /// A picture has been decoded at least once.
+    had: bool,
+    born: std::time::Instant,
+    timeout: std::time::Duration,
+    logged: bool,
     to_main: Option<Box<dyn VideoDecoder>>,
     to_head: Option<Box<dyn VideoDecoder>>,
 }
@@ -130,8 +214,24 @@ impl ClipVideo {
     /// As [`ClipVideo::new`], with a second decoder of the same file that keeps the start of the
     /// clip (or the point given to [`ClipVideo::prime`]) decoded, so a jump back there is seamless.
     pub fn with_spare(
-        mut dec: Box<dyn VideoDecoder>,
+        dec: Box<dyn VideoDecoder>,
         spare: Option<Box<dyn VideoDecoder>>,
+        info: ClipInfo,
+        fit: Option<(u32, u32)>,
+    ) -> ClipVideo {
+        Self::with_spare_factory(
+            dec,
+            spare.map(|s| Box::new(move || Some(s)) as _),
+            info,
+            fit,
+        )
+    }
+
+    /// As [`ClipVideo::with_spare`], opening the second decoder only once the first has
+    /// pictures ready (`None` from the factory: no head cache, the clip plays on one decoder).
+    pub fn with_spare_factory(
+        mut dec: Box<dyn VideoDecoder>,
+        spare: Option<SpareFactory<Box<dyn VideoDecoder>>>,
         info: ClipInfo,
         fit: Option<(u32, u32)>,
     ) -> ClipVideo {
@@ -149,6 +249,10 @@ impl ClipVideo {
                 head_eof: false,
                 head_epoch: 0,
                 swap: false,
+                had: false,
+                born: std::time::Instant::now(),
+                timeout: PREP_TIMEOUT,
+                logged: false,
                 to_main: None,
                 to_head: None,
             }),
@@ -199,7 +303,10 @@ impl ClipVideo {
                         continue; // a seek came in while decoding: this picture is stale
                     }
                     match f {
-                        Some(f) => st.frames.push_back(f),
+                        Some(f) => {
+                            st.had = true;
+                            st.frames.push_back(f);
+                        }
                         None => st.eof = true,
                     }
                     cv.notify_all(); // the head thread waits for the window to fill
@@ -208,12 +315,14 @@ impl ClipVideo {
             .expect("a thread can be spawned");
         // The head: its own thread, so refilling it (starting a decoder takes a while) never holds
         // up the window.
-        let head_thread = spare.map(|mut spare| {
+        let head_thread = spare.map(|factory| {
             let s3 = shared.clone();
             std::thread::Builder::new()
                 .name("studio-clip-video-head".into())
                 .spawn(move || {
                     let (lock, cv) = &*s3;
+                    let mut factory = Some(factory);
+                    let mut spare: Option<Box<dyn VideoDecoder>> = None;
                     loop {
                         let (epoch, jump) = {
                             let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -221,8 +330,8 @@ impl ClipVideo {
                                 if st.stop {
                                     return;
                                 }
-                                if st.swap && st.to_main.is_none() {
-                                    st.to_main = Some(spare);
+                                if st.swap && st.to_main.is_none() && spare.is_some() {
+                                    st.to_main = spare.take();
                                     cv.notify_all();
                                     while st.to_head.is_none() {
                                         if st.stop {
@@ -230,14 +339,33 @@ impl ClipVideo {
                                         }
                                         st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                     }
-                                    spare = st.to_head.take().expect("handed back");
+                                    spare = st.to_head.take();
                                     st.head.clear();
                                     st.head_seek = true;
                                     st.head_eof = false;
                                     st.head_epoch += 1;
                                     continue;
                                 }
-                                if !st.swap
+                                if spare.is_none()
+                                    && !st.swap
+                                    && (st.eof || st.frames.len() >= VIDEO_AHEAD)
+                                {
+                                    // The window is producing: only now open the second decoder
+                                    // (a second open at the same moment as the first is what a
+                                    // busy app reader may refuse or stall on).
+                                    let Some(make) = factory.take() else {
+                                        return;
+                                    };
+                                    drop(st);
+                                    spare = make();
+                                    if spare.is_none() {
+                                        return; // no second decoder: the window alone plays
+                                    }
+                                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                                    continue;
+                                }
+                                if spare.is_some()
+                                    && !st.swap
                                     && (st.eof || st.frames.len() >= VIDEO_AHEAD)
                                     && !st.head_eof
                                     && st.head.len() < VIDEO_HEAD
@@ -250,9 +378,9 @@ impl ClipVideo {
                             }
                         };
                         if let Some(t) = jump {
-                            guarded("video", || spare.seek(t));
+                            guarded("video", || spare.as_mut().expect("made").seek(t));
                         }
-                        let f = guarded("video", || spare.next());
+                        let f = guarded("video", || spare.as_mut().expect("made").next());
                         let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         if st.swap {
                             // The head became the window while this picture was decoded: it is
@@ -284,6 +412,23 @@ impl ClipVideo {
 
     pub fn info(&self) -> &ClipInfo {
         &self.info
+    }
+
+    /// Whether pictures are coming: `Failed` (with the reason) once the first picture has not
+    /// arrived within the preparation timeout, or the file has none.
+    pub fn health(&self) -> ClipHealth {
+        let mut st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+        let (had, eof, born, timeout) = (st.had, st.eof, st.born, st.timeout);
+        health_of("picture", had, eof, born, timeout, &mut st.logged)
+    }
+
+    /// Change how long the first picture may take (the default is [`PREP_TIMEOUT`]).
+    pub fn set_prep_timeout(&self, d: std::time::Duration) {
+        self.shared
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .timeout = d;
     }
 
     /// The picture for clip position `pos_us`, or `None` if that picture has already been
@@ -406,7 +551,7 @@ impl Drop for ClipVideo {
             .into_iter()
             .flatten()
         {
-            let _ = t.join();
+            join_or_detach(t);
         }
     }
 }
@@ -453,6 +598,10 @@ struct AState {
     /// crossfade tail at a loop wrap) is still served.
     prev: Vec<f32>,
     prev_base: u64,
+    had: bool,
+    born: std::time::Instant,
+    timeout: std::time::Duration,
+    logged: bool,
     to_main: Option<Box<dyn AudioDecoder>>,
     to_head: Option<Box<dyn AudioDecoder>>,
 }
@@ -473,8 +622,22 @@ impl ClipAudio {
     /// As [`ClipAudio::new`], with a second decoder that keeps the start of the clip (or the
     /// point given to [`ClipAudio::prime`]) decoded, so a jump back there is seamless.
     pub fn with_spare(
-        mut dec: Box<dyn AudioDecoder>,
+        dec: Box<dyn AudioDecoder>,
         spare: Option<Box<dyn AudioDecoder>>,
+        duration_frames: u64,
+    ) -> ClipAudio {
+        Self::with_spare_factory(
+            dec,
+            spare.map(|s| Box::new(move || Some(s)) as _),
+            duration_frames,
+        )
+    }
+
+    /// As [`ClipAudio::with_spare`], opening the second decoder only once the first has sound
+    /// ready.
+    pub fn with_spare_factory(
+        mut dec: Box<dyn AudioDecoder>,
+        spare: Option<SpareFactory<Box<dyn AudioDecoder>>>,
         duration_frames: u64,
     ) -> ClipAudio {
         let shared = Arc::new((
@@ -494,6 +657,10 @@ impl ClipAudio {
                 swap: false,
                 prev: Vec::new(),
                 prev_base: 0,
+                had: false,
+                born: std::time::Instant::now(),
+                timeout: PREP_TIMEOUT,
+                logged: false,
                 to_main: None,
                 to_head: None,
             }),
@@ -543,6 +710,7 @@ impl ClipAudio {
                     }
                     match chunk {
                         Some(c) => {
+                            st.had = true;
                             st.end += (c.len() / 2) as u64;
                             st.samples.extend(c);
                         }
@@ -552,12 +720,14 @@ impl ClipAudio {
                 }
             })
             .expect("a thread can be spawned");
-        let head_thread = spare.map(|mut spare| {
+        let head_thread = spare.map(|factory| {
             let s3 = shared.clone();
             std::thread::Builder::new()
                 .name("studio-clip-audio-head".into())
                 .spawn(move || {
                     let (lock, cv) = &*s3;
+                    let mut factory = Some(factory);
+                    let mut spare: Option<Box<dyn AudioDecoder>> = None;
                     loop {
                         let (epoch, jump) = {
                             let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -565,8 +735,8 @@ impl ClipAudio {
                                 if st.stop {
                                     return;
                                 }
-                                if st.swap && st.to_main.is_none() {
-                                    st.to_main = Some(spare);
+                                if st.swap && st.to_main.is_none() && spare.is_some() {
+                                    st.to_main = spare.take();
                                     cv.notify_all();
                                     while st.to_head.is_none() {
                                         if st.stop {
@@ -574,14 +744,33 @@ impl ClipAudio {
                                         }
                                         st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                     }
-                                    spare = st.to_head.take().expect("handed back");
+                                    spare = st.to_head.take();
                                     st.head.clear();
                                     st.head_seek = true;
                                     st.head_eof = false;
                                     st.head_epoch += 1;
                                     continue;
                                 }
-                                if !st.swap
+                                if spare.is_none()
+                                    && !st.swap
+                                    && (st.eof || st.samples.len() / 2 >= AUDIO_AHEAD)
+                                {
+                                    // The window is producing: only now open the second decoder
+                                    // (a second open at the same moment as the first is what a
+                                    // busy app reader may refuse or stall on).
+                                    let Some(make) = factory.take() else {
+                                        return;
+                                    };
+                                    drop(st);
+                                    spare = make();
+                                    if spare.is_none() {
+                                        return; // no second decoder: the window alone plays
+                                    }
+                                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                                    continue;
+                                }
+                                if spare.is_some()
+                                    && !st.swap
                                     && (st.eof || st.samples.len() / 2 >= AUDIO_AHEAD)
                                     && !st.head_eof
                                     && st.head.len() / 2 < AUDIO_HEAD
@@ -594,9 +783,9 @@ impl ClipAudio {
                             }
                         };
                         if let Some(f) = jump {
-                            guarded("audio", || spare.seek(f));
+                            guarded("audio", || spare.as_mut().expect("made").seek(f));
                         }
-                        let chunk = guarded("audio", || spare.next());
+                        let chunk = guarded("audio", || spare.as_mut().expect("made").next());
                         let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         if st.swap {
                             match chunk {
@@ -623,6 +812,22 @@ impl ClipAudio {
             head_thread,
             duration_frames,
         }
+    }
+
+    /// Whether sound is coming (see [`ClipVideo::health`]).
+    pub fn health(&self) -> ClipHealth {
+        let mut st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+        let (had, eof, born, timeout) = (st.had, st.eof, st.born, st.timeout);
+        health_of("sound", had, eof, born, timeout, &mut st.logged)
+    }
+
+    /// Change how long the first sound may take (the default is [`PREP_TIMEOUT`]).
+    pub fn set_prep_timeout(&self, d: std::time::Duration) {
+        self.shared
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .timeout = d;
     }
 
     /// Keep the sound from sample frame `frame` decoded in the spare decoder (a loop's start
@@ -749,7 +954,7 @@ impl Drop for ClipAudio {
             .into_iter()
             .flatten()
         {
-            let _ = t.join();
+            join_or_detach(t);
         }
     }
 }
@@ -771,9 +976,20 @@ pub struct ClipPosition {
     /// Whether the clip's picture is wanted at all (a clip that is not playing or armed shows
     /// nothing new).
     active: AtomicBool,
+    health: Mutex<Option<ClipHealth>>,
 }
 
 impl ClipPosition {
+    /// Whether the clip's pictures are coming, as the source last saw (updated every tick, so a
+    /// host that holds only this can show "preparing" or why a clip failed).
+    pub fn health(&self) -> ClipHealth {
+        self.health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .unwrap_or(ClipHealth::Preparing)
+    }
+
     /// Set the clip position and whether the clip is on.
     pub fn set(&self, pos_us: Micros, active: bool) {
         self.pos_us.store(pos_us, Ordering::SeqCst);
@@ -804,6 +1020,7 @@ impl ClipSource {
 
 impl VideoSource for ClipSource {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
+        *self.pos.health.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.video.health());
         let mut f = self.video.frame_at(self.pos.get())?;
         f.pts = now; // the picture belongs to the show clock from now
         Some(f)
@@ -953,12 +1170,73 @@ impl Clip {
         }
     }
 
-    /// Open a file with the platform's decoder.
+    /// Open a file with the platform's decoder. A second set of decoders (for a seamless loop
+    /// wrap) is opened later, once the first is producing, and shares nothing with it.
     pub fn open(path: &Path, fit: Option<(u32, u32)>) -> Result<Clip, SourceError> {
         let parts = open_parts(path)?;
-        // The spare decoders are for the loop wrap; if they cannot be opened the clip still plays.
-        let spare = open_parts(path).ok();
-        Ok(Clip::from_parts_with_spare(parts, spare, fit))
+        let lazy = Arc::new(LazySpare {
+            path: path.to_path_buf(),
+            parts: Mutex::new(None),
+        });
+        let frames = (parts.info.duration_us as u128 * 48_000 / 1_000_000) as u64;
+        let (lv, la) = (lazy.clone(), lazy);
+        Ok(Clip {
+            video: parts.video.map(|d| {
+                ClipVideo::with_spare_factory(
+                    d,
+                    Some(Box::new(move || lv.video())),
+                    parts.info.clone(),
+                    fit,
+                )
+            }),
+            audio: parts.audio.map(|d| {
+                ClipAudio::with_spare_factory(d, Some(Box::new(move || la.audio())), frames)
+            }),
+            info: parts.info,
+        })
+    }
+
+    /// Whether the clip can play: the worse of its pictures and its sound.
+    pub fn health(&self) -> ClipHealth {
+        let v = self
+            .video
+            .as_ref()
+            .map_or(ClipHealth::Ready, ClipVideo::health);
+        let a = self
+            .audio
+            .as_ref()
+            .map_or(ClipHealth::Ready, ClipAudio::health);
+        v.worse(a)
+    }
+
+    /// Change how long the first picture or sound may take before the clip is `Failed`.
+    pub fn set_prep_timeout(&self, d: std::time::Duration) {
+        if let Some(v) = &self.video {
+            v.set_prep_timeout(d);
+        }
+        if let Some(a) = &self.audio {
+            a.set_prep_timeout(d);
+        }
+    }
+}
+
+/// The second set of decoders of a file, opened on first need and handed out in two pieces.
+struct LazySpare {
+    path: std::path::PathBuf,
+    parts: Mutex<Option<Option<ClipParts>>>,
+}
+
+impl LazySpare {
+    fn with<T>(&self, f: impl FnOnce(&mut ClipParts) -> Option<T>) -> Option<T> {
+        let mut g = self.parts.lock().unwrap_or_else(|e| e.into_inner());
+        let p = g.get_or_insert_with(|| open_parts(&self.path).ok());
+        p.as_mut().and_then(f)
+    }
+    fn video(&self) -> Option<Box<dyn VideoDecoder>> {
+        self.with(|p| p.video.take())
+    }
+    fn audio(&self) -> Option<Box<dyn AudioDecoder>> {
+        self.with(|p| p.audio.take())
     }
 }
 
@@ -1027,4 +1305,30 @@ pub fn thumbnail_from(parts: ClipParts, at_us: Micros, max_w: u32) -> Result<Fra
     } else {
         f
     })
+}
+
+/// Whether this machine can decode video files for clips: the app's reader (Apple), Media
+/// Foundation (Windows), or GStreamer with `gst-discoverer-1.0` (Linux, macOS). Tests that play
+/// a clip use this to skip, loudly, where no decoder exists.
+pub fn decoder_available() -> bool {
+    #[cfg(windows)]
+    {
+        true
+    }
+    #[cfg(not(windows))]
+    {
+        use std::sync::OnceLock;
+        static GST: OnceLock<bool> = OnceLock::new();
+        let app = crate::callbacks::reader_callbacks().is_some()
+            && crate::callbacks::clip_reader_callbacks().is_some();
+        app || *GST.get_or_init(|| {
+            crate::gstmedia::available()
+                && std::process::Command::new("gst-discoverer-1.0")
+                    .arg("--version")
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success())
+        })
+    }
 }

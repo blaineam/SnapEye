@@ -631,6 +631,9 @@ fn open_handle(cb: &ReaderCallbacks, path: &Path) -> Result<(*mut c_void, u32, u
 pub fn open_clip(path: &Path) -> Option<Result<crate::clip::ClipParts, SourceError>> {
     let cb = reader_callbacks()?;
     let extra = clip_reader_callbacks()?;
+    // One open at a time: an app's reader may refuse or stall on two at once.
+    static OPEN: Mutex<()> = Mutex::new(());
+    let _one = OPEN.lock().unwrap_or_else(|e| e.into_inner());
     Some(open_clip_with(cb, extra, path))
 }
 
