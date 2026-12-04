@@ -73,6 +73,18 @@ const AUDIO_AHEAD: usize = 72_000;
 /// Sound kept behind the position, so a read that steps back a little does not seek.
 const AUDIO_BEHIND: usize = 4_800;
 
+/// Run a decoder call so that a panic inside it ends that clip's decoding (as the end of the
+/// file, with the reason logged) instead of killing the thread that reads the clip.
+fn guarded<T: Default>(what: &str, f: impl FnOnce() -> T) -> T {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(v) => v,
+        Err(_) => {
+            eprintln!("studio: the clip's {what} decoder panicked; the clip stops");
+            T::default()
+        }
+    }
+}
+
 // ---- pictures ---------------------------------------------------------------------------------
 
 struct VState {
@@ -150,7 +162,7 @@ impl ClipVideo {
                 loop {
                     // Wait for something to do: a swap, a seek, or room for another picture.
                     let (epoch, jump) = {
-                        let mut st = lock.lock().expect("clip video lock");
+                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         loop {
                             if st.stop {
                                 return;
@@ -163,7 +175,7 @@ impl ClipVideo {
                                     if st.stop {
                                         return;
                                     }
-                                    st = cv.wait(st).expect("clip video wait");
+                                    st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                 }
                                 let newdec = st.to_main.take().expect("handed over");
                                 st.to_head = Some(std::mem::replace(&mut dec, newdec));
@@ -174,15 +186,15 @@ impl ClipVideo {
                             if st.seek_to.is_some() || (!st.eof && st.frames.len() < VIDEO_AHEAD) {
                                 break;
                             }
-                            st = cv.wait(st).expect("clip video wait");
+                            st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                         }
                         (st.epoch, st.seek_to.take())
                     };
                     if let Some(t) = jump {
-                        dec.seek(t);
+                        guarded("video", || dec.seek(t));
                     }
-                    let f = dec.next();
-                    let mut st = lock.lock().expect("clip video lock");
+                    let f = guarded("video", || dec.next());
+                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                     if st.epoch != epoch {
                         continue; // a seek came in while decoding: this picture is stale
                     }
@@ -204,7 +216,7 @@ impl ClipVideo {
                     let (lock, cv) = &*s3;
                     loop {
                         let (epoch, jump) = {
-                            let mut st = lock.lock().expect("clip video lock");
+                            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                             loop {
                                 if st.stop {
                                     return;
@@ -216,7 +228,7 @@ impl ClipVideo {
                                         if st.stop {
                                             return;
                                         }
-                                        st = cv.wait(st).expect("clip video wait");
+                                        st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                     }
                                     spare = st.to_head.take().expect("handed back");
                                     st.head.clear();
@@ -234,14 +246,14 @@ impl ClipVideo {
                                     st.head_seek = false;
                                     break (st.head_epoch, jump);
                                 }
-                                st = cv.wait(st).expect("clip video wait");
+                                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                             }
                         };
                         if let Some(t) = jump {
-                            spare.seek(t);
+                            guarded("video", || spare.seek(t));
                         }
-                        let f = spare.next();
-                        let mut st = lock.lock().expect("clip video lock");
+                        let f = guarded("video", || spare.next());
+                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         if st.swap {
                             // The head became the window while this picture was decoded: it is
                             // the next picture of the window.
@@ -278,7 +290,7 @@ impl ClipVideo {
     /// returned or none is ready (the caller keeps showing the last one). Never waits.
     pub fn frame_at(&mut self, pos_us: Micros) -> Option<Frame> {
         let (lock, cv) = &*self.shared;
-        let mut st = lock.lock().expect("clip video lock");
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         st.want = pos_us;
         let first = st.frames.front().map(|f| f.pts);
         let last = st.frames.back().map(|f| f.pts);
@@ -336,7 +348,7 @@ impl ClipVideo {
     /// point), so a jump there shows its picture at once. The start of the clip is primed already.
     pub fn prime(&self, pos_us: Micros) {
         let (lock, cv) = &*self.shared;
-        let mut st = lock.lock().expect("clip video lock");
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         if st.head_at.abs_diff(pos_us) < 20_000 && !st.head_seek {
             return;
         }
@@ -350,7 +362,7 @@ impl ClipVideo {
 
     /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
     pub fn head_ready(&self) -> bool {
-        let st = self.shared.0.lock().expect("clip video lock");
+        let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
         st.head.len() >= VIDEO_HEAD || st.head_eof
     }
 
@@ -358,20 +370,28 @@ impl ClipVideo {
     pub fn wait_ready(&self, ms: u64) -> bool {
         let (lock, cv) = &*self.shared;
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
-        let mut st = lock.lock().expect("clip video lock");
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         while st.frames.is_empty() && !st.eof {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             if left.is_zero() {
                 return false;
             }
-            st = cv.wait_timeout(st, left).expect("clip video wait").0;
+            st = cv
+                .wait_timeout(st, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
         !st.frames.is_empty()
     }
 
     /// Pictures decoded and waiting.
     pub fn buffered(&self) -> usize {
-        self.shared.0.lock().expect("clip video lock").frames.len()
+        self.shared
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .frames
+            .len()
     }
 }
 
@@ -379,7 +399,7 @@ impl Drop for ClipVideo {
     fn drop(&mut self) {
         {
             let (lock, cv) = &*self.shared;
-            lock.lock().expect("clip video lock").stop = true;
+            lock.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
             cv.notify_all();
         }
         for t in [self.thread.take(), self.head_thread.take()]
@@ -486,7 +506,7 @@ impl ClipAudio {
                 let (lock, cv) = &*s2;
                 loop {
                     let (epoch, jump) = {
-                        let mut st = lock.lock().expect("clip audio lock");
+                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         loop {
                             if st.stop {
                                 return;
@@ -496,7 +516,7 @@ impl ClipAudio {
                                     if st.stop {
                                         return;
                                     }
-                                    st = cv.wait(st).expect("clip audio wait");
+                                    st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                 }
                                 let newdec = st.to_main.take().expect("handed over");
                                 st.to_head = Some(std::mem::replace(&mut dec, newdec));
@@ -509,15 +529,15 @@ impl ClipAudio {
                             {
                                 break;
                             }
-                            st = cv.wait(st).expect("clip audio wait");
+                            st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                         }
                         (st.epoch, st.seek_to.take())
                     };
                     if let Some(f) = jump {
-                        dec.seek(f);
+                        guarded("audio", || dec.seek(f));
                     }
-                    let chunk = dec.next();
-                    let mut st = lock.lock().expect("clip audio lock");
+                    let chunk = guarded("audio", || dec.next());
+                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                     if st.epoch != epoch {
                         continue;
                     }
@@ -540,7 +560,7 @@ impl ClipAudio {
                     let (lock, cv) = &*s3;
                     loop {
                         let (epoch, jump) = {
-                            let mut st = lock.lock().expect("clip audio lock");
+                            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                             loop {
                                 if st.stop {
                                     return;
@@ -552,7 +572,7 @@ impl ClipAudio {
                                         if st.stop {
                                             return;
                                         }
-                                        st = cv.wait(st).expect("clip audio wait");
+                                        st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                                     }
                                     spare = st.to_head.take().expect("handed back");
                                     st.head.clear();
@@ -570,14 +590,14 @@ impl ClipAudio {
                                     st.head_seek = false;
                                     break (st.head_epoch, jump);
                                 }
-                                st = cv.wait(st).expect("clip audio wait");
+                                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
                             }
                         };
                         if let Some(f) = jump {
-                            spare.seek(f);
+                            guarded("audio", || spare.seek(f));
                         }
-                        let chunk = spare.next();
-                        let mut st = lock.lock().expect("clip audio lock");
+                        let chunk = guarded("audio", || spare.next());
+                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                         if st.swap {
                             match chunk {
                                 Some(c) => {
@@ -609,7 +629,7 @@ impl ClipAudio {
     /// point), so a jump there plays at once. The start of the clip is primed already.
     pub fn prime(&self, frame: u64) {
         let (lock, cv) = &*self.shared;
-        let mut st = lock.lock().expect("clip audio lock");
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         if st.head_at == frame && !st.head_seek {
             return;
         }
@@ -623,7 +643,7 @@ impl ClipAudio {
 
     /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
     pub fn head_ready(&self) -> bool {
-        let st = self.shared.0.lock().expect("clip audio lock");
+        let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
         st.head.len() / 2 >= AUDIO_HEAD || st.head_eof
     }
 
@@ -631,13 +651,16 @@ impl ClipAudio {
     pub fn wait_ready(&self, frames: usize, ms: u64) -> bool {
         let (lock, cv) = &*self.shared;
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
-        let mut st = lock.lock().expect("clip audio lock");
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         while st.samples.len() / 2 < frames && !st.eof {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             if left.is_zero() {
                 return false;
             }
-            st = cv.wait_timeout(st, left).expect("clip audio wait").0;
+            st = cv
+                .wait_timeout(st, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
         st.samples.len() / 2 >= frames
     }
@@ -719,7 +742,7 @@ impl Drop for ClipAudio {
     fn drop(&mut self) {
         {
             let (lock, cv) = &*self.shared;
-            lock.lock().expect("clip audio lock").stop = true;
+            lock.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
             cv.notify_all();
         }
         for t in [self.thread.take(), self.head_thread.take()]
