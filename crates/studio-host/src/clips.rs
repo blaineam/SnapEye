@@ -231,6 +231,16 @@ impl ClipHost {
                 .store(view.as_ref().is_some_and(|v| v.black), Ordering::Relaxed);
             if let Some(p) = &o.pos {
                 p.set(position, state != ClipState::Idle || position > 0);
+                // Tell the show whether the pictures are coming, so it holds the clip's clock
+                // while it prepares and reports why it failed.
+                use studio_core::media::ClipHealth as Core;
+                use studio_video::clip::ClipHealth as Vid;
+                let h = match p.health() {
+                    Vid::Preparing => Core::Preparing,
+                    Vid::Ready => Core::Ready,
+                    Vid::Failed(why) => Core::Failed(why),
+                };
+                let _ = video.studio.set_clip_health(now, id, h);
             }
             // Armed: an idle clip keeps its start decoded, so it starts at once when taken.
             let idle = state == ClipState::Idle;
