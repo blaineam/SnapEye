@@ -239,6 +239,12 @@ final class StudioHostTests: XCTestCase {
         XCTAssertEqual(s.follow?.raw["shown"]?.double, 1, "the slides followed the words to the chorus")
     }
 
+    /// A clip primes ("preparing") before it plays, as long as the reader takes (slow on a loaded runner): wait for the state, up to 20 s.
+    @MainActor func waitForClip(_ model: StudioModel, _ state: String, seconds: Double = 20) async {
+        let deadline = Date().addingTimeInterval(seconds)
+        while model.state.clips.first?.state != state && Date() < deadline { try? await Task.sleep(nanoseconds: 100_000_000); await model.refresh() }
+    }
+
     /// A generated clip goes through the real engine's media presses: import (facts from the probe), clip and scene, play
     /// (by taking the scene), pause, seek, loop, stop, refuse a missing file. (The picture and sound of the playing
     /// clip are the decoder's own test.)
@@ -265,12 +271,14 @@ final class StudioHostTests: XCTestCase {
         await model.press("media_scene", arg: ["id": cid])
         let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == clip.name }, "a scene over the clip")
         await model.press("preview:" + scene.itemID); await model.press("cut")
+        await waitForClip(model, "playing")
         XCTAssertEqual(model.state.clips.first?.state, "playing", "taking the scene starts the clip")
         await model.press("media_pause", arg: ["clip": cid])
         XCTAssertEqual(model.state.clips.first?.state, "paused")
         // The keys: Ctrl+P plays or pauses the clip on the program, Ctrl+. stops it (the engine's default key map).
         XCTAssertTrue(model.state.items("keys").first?.raw["bindings"]?.array?.contains { $0["chord"]?.string == "Ctrl+P" } ?? false, "Ctrl+P is bound")
         await model.press("key", arg: ["chord": "Ctrl+P"])
+        await waitForClip(model, "playing")
         XCTAssertEqual(model.state.clips.first?.state, "playing", "Ctrl+P plays a paused clip")
         await model.press("key", arg: ["chord": "Ctrl+P"])
         XCTAssertEqual(model.state.clips.first?.state, "paused", "and pauses it again")
