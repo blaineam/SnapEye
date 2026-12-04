@@ -15,6 +15,15 @@ final class SnapEyeUITests: XCTestCase {
         app.launch()
     }
 
+    /// On any failed assertion, print the element tree and every accessibility id found, so a CI log says what exists.
+    override func record(_ issue: XCTIssue) {
+        let ids = Set(app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map { $0.identifier }.filter { !$0.isEmpty }).sorted()
+        print("UITREE-ON-FAILURE: \(issue.compactDescription)\nids found (\(ids.count)): \(ids.joined(separator: ", "))\n\(app.debugDescription)")
+        let note = XCTAttachment(string: app.debugDescription); note.name = "element tree"; note.lifetime = .keepAlways
+        add(note)
+        super.record(issue)
+    }
+
     func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).sorted() }
 
     func testCaptureScreenWritesAnAppleStyleFile() throws {
@@ -40,7 +49,7 @@ final class SnapEyeUITests: XCTestCase {
         app.terminate()
         let studio = XCUIApplication()
         studio.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
-        studio.launch()
+        studio.launch(); app = studio   // failures dump the Studio tree
         XCTAssertTrue(studio.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
         XCTAssertEqual(studio.webViews.count, 0, "Studio is native, never a web view")
         // The new layout: a rail of panels on the right; the Mac's own outputs are in Destinations.

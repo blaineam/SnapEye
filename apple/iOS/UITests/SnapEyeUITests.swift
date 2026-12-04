@@ -10,6 +10,15 @@ final class SnapEyeUITests: XCTestCase {
         app.launch()
     }
 
+    /// On any failed assertion, print the element tree and every accessibility id found, so a CI log says what exists.
+    override func record(_ issue: XCTIssue) {
+        let ids = Set(app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map { $0.identifier }.filter { !$0.isEmpty }).sorted()
+        print("UITREE-ON-FAILURE: \(issue.compactDescription)\nids found (\(ids.count)): \(ids.joined(separator: ", "))\n\(app.debugDescription)")
+        let note = XCTAttachment(string: app.debugDescription); note.name = "element tree"; note.lifetime = .keepAlways
+        add(note)
+        super.record(issue)
+    }
+
     /// iPhone has a bottom tab bar; iPad has a floating top bar (which pages with a "Next Page" button when the
     /// tabs do not fit, as on iPad mini) or a sidebar. Look everywhere, paging the bar if needed.
     func openTab(_ name: String) {
