@@ -71,7 +71,7 @@ extension StudioView {
             if isWide { wideShell } else { compactShell }
         }
         .background(Color.black)
-        .accessibilityIdentifier("studio-root")
+        .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-root"))   // a background: an id on the container would override every child's id
         .confirmationDialog("End the show?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End the show", role: .destructive) { Task { await model.press("stream_stop") } }
             Button("Keep going", role: .cancel) {}
@@ -368,13 +368,21 @@ extension StudioView {
     }
 
     var recordButton: some View {
-        Button { Task { await model.press("record") } } label: {
-            Label(s.recording ? "Stop" : s.preparingRecording ? "Starting…" : "Record", systemImage: s.recording ? "stop.circle.fill" : "record.circle")
+        let label = stopping ? "Stopping…" : s.recording ? "Stop" : s.preparingRecording ? "Starting…" : "Record"
+        return Button {
+            if s.recording { stopping = true }
+            Task { await model.press("record") }
+        } label: {
+            Label(label, systemImage: s.recording || stopping ? "stop.circle.fill" : "record.circle")
                 .font(.callout.weight(.semibold)).padding(.horizontal, SE.s2).frame(height: 40)
-                .background(s.recording ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
+                .background(s.recording || stopping ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
+                .opacity(stopping ? 0.8 : 1)
                 .environment(\.colorScheme, .dark)
         }
-        .buttonStyle(.plain).accessibilityValue(s.recordingPhase).accessibilityIdentifier("studio-record")
+        .buttonStyle(.plain).disabled(stopping)
+        .accessibilityValue(stopping ? "stopping" : s.recordingPhase).accessibilityIdentifier("studio-record")
+        .onChange(of: s.recordingPhase) { _, p in if p == "idle" { stopping = false } }
+        .onChange(of: model.message) { _, m in if m != nil { stopping = false } }
     }
 
     /// Cut and Take as one group, right-aligned: Take only when there is a preview to take.
