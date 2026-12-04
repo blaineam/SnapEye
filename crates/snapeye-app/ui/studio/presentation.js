@@ -119,8 +119,8 @@ function autopilotView(s, ctx) {
       <div class="row"><button class="btn" data-pstep="-1">Back one</button><button class="btn" data-pstep="1">Next slide</button>${A.armed && A.holdMs === 0 ? `<button class="btn" data-ahold data-testid="ap-holdbtn" title="Stay on this slide until you continue">Hold here</button>` : ""}</div>${/speech model/i.test(A.notice ?? "") && s.follow ? `<button class="btn primary" data-ainstall data-testid="ap-install">Install the speech model</button>` : ""}</div></div>
     <div class="grid"><div class="card"><h2>Sensitivity <span class="muted small">how sure it must be to move</span></h2><div class="stack">${SENS.map(([k, l]) => `<label class="f">${l} <span data-testid="sens-${k}-val">${Math.round(A.sensitivity[k] * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${A.sensitivity[k]}" data-asens="${k}" aria-label="${l} sensitivity"></label>`).join("")}<p class="muted small" style="margin:0">Higher moves sooner and may guess; lower waits for clearer evidence. When it is not sure it stays where it is.</p></div></div>
       <div class="card" data-testid="ap-test"><h2>Test with a past service</h2><div class="stack"><p class="muted small" style="margin:0">Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.</p>
-        <div class="row"><input type="text" data-arec value="${esc(A.test?.recording ?? "last-sunday.wav")}" aria-label="Recording" style="flex:1"><button class="btn" data-atest data-testid="ap-run-test">Replay it</button></div>
-        <label class="f">Or paste what was said <textarea data-atext rows="3" aria-label="Pasted text to rehearse with" placeholder="Paste the words from a past service"></textarea></label>
+        <label class="f">Paste what was said <textarea data-atext rows="3" aria-label="Words to rehearse with" placeholder="Paste the words from a past service">${esc(ctx.ui.selection.atext ?? "")}</textarea></label>
+        <div class="row"><label class="btn small" style="cursor:pointer">Or choose a recording (WAV)<input type="file" accept=".wav,audio/wav" data-awav hidden></label><span class="muted small" data-awavname></span><button class="btn" data-atest data-testid="ap-run-test" ${(ctx.ui.selection.atext ?? "").trim() ? "" : "disabled"}>Replay it</button></div>
         ${A.test ? `<div class="tl" data-testid="ap-results"><div class="muted small">${A.test.advances} moves in ${fmtTime(A.test.results.at(-1).at)} at these settings</div>${A.test.results.map((r) => `<div class="tlrow"><span class="pill small"><i></i>${fmtTime(r.at)}</span><span class="pill small ${r.advanced ? "ok" : ""}"><i></i>${r.advanced ? "would move" : "would stay"}</span><span class="small">${Math.round(r.confidence * 100)}% · ${esc(r.why)}</span></div>`).join("")}</div>` : ""}</div></div></div></div>`;
 }
 
@@ -195,7 +195,17 @@ export const presentationView = {
     main.querySelector("[data-castscan]")?.addEventListener("click", () => send("pres_cast_scan"));
     main.querySelector("[data-aundo]")?.addEventListener("click", () => send("auto_undo"));
     on("[data-asens]", "change", (e) => send("auto_sensitivity", { event: e.dataset.asens, value: +e.value }));
-    main.querySelector("[data-atest]")?.addEventListener("click", () => { const t = main.querySelector("[data-atext]")?.value.trim(); send("auto_test", t ? { recording: "pasted text", text: t } : { recording: main.querySelector("[data-arec]").value }); });
+    { // Rehearse: needs words or a recording; the button waits for one
+      const btn = main.querySelector("[data-atest]"), txt = main.querySelector("[data-atext]"), wav = main.querySelector("[data-awav]");
+      if (btn) {
+        const sync = () => { btn.disabled = !(txt.value.trim() || wav.files[0]); main.querySelector("[data-awavname]").textContent = wav.files[0]?.name ?? ""; };
+        txt.addEventListener("input", () => { ctx.ui.selection.atext = txt.value; sync(); }); wav.addEventListener("change", sync);
+        btn.addEventListener("click", async () => {
+          const f = wav.files[0], t = txt.value.trim();
+          send("auto_test", t ? { recording: "pasted text", text: t } : { recording: f.name, data: await fileData(f) });
+        });
+      }
+    }
     main.querySelector("[data-role]")?.addEventListener("change", (e) => { si.role = e.target.value; ctx.rerender(); });
     main.querySelector("[data-leadslides]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, slides: +e.target.value }));
     main.querySelector("[data-leadlines]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, lines: +e.target.value }));

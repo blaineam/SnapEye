@@ -608,6 +608,7 @@ if (want("stage")) {
   await page.getByRole("button", { name: "Remove my-reference.xml" }).click();
   check(await page.locator("[data-trans]").count() === 0 && (await tid(page, "resources").textContent()).includes("No reference"), "without a reference file there is no translation to pick", "reference removal");
   await page.locator("[data-resadd]").setInputFiles({ name: "kjv-reference.xml", mimeType: "text/xml", buffer: Buffer.from("x") });
+  await page.waitForSelector("[data-trans]", { timeout: 3000 }).catch(() => {});
   check(await page.locator("[data-trans]").count() === 1, "adding a reference file makes it available", "reference add");
   // autopilot
   await page.getByRole("radio", { name: "Run" }).click(); await page.locator('[data-pitem="i2"]').click(); await page.locator('[data-pgo="i2:0"]').click();
@@ -625,7 +626,8 @@ if (want("stage")) {
   check((await P()).autopilot.holdMs === 0, "Resume now ends the pause", "resume");
   await page.locator("[data-asens=\"lyrics\"]").fill("0.0"); await page.locator("[data-asens=\"lyrics\"]").dispatchEvent("change");
   check((await P()).autopilot.sensitivity.lyrics === 0, "sensitivity can be set per kind of event", "sens");
-  await tid(page, "ap-run-test").click();
+  check(await tid(page, "ap-run-test").isDisabled(), "Replay waits until there are words or a recording", "enabled with nothing to replay");
+  await page.locator("[data-atext]").fill("Twinkle, twinkle, little star how I wonder what you are"); await tid(page, "ap-run-test").click();
   const T = (await P()).autopilot.test;
   check(T && T.results.length === 5 && await page.locator('[data-testid="ap-results"] .tlrow').count() === 5 && T.advances < 5, `the replay test marks where it would move or stay (${T?.advances} moves at low sensitivity)`, "test results");
   await page.locator("[data-asens=\"lyrics\"]").fill("1"); await page.locator("[data-asens=\"lyrics\"]").dispatchEvent("change"); await tid(page, "ap-run-test").click();
