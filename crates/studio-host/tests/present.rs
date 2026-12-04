@@ -545,3 +545,43 @@ fn a_project_saves_and_opens_with_everything_in_it() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn the_program_layer_reaches_the_compositor_source() {
+    use studio_video::sources::VideoSource;
+    let mut r = rig();
+    let tick = r.pres.ticker();
+    let mut src = tick.program_source();
+    ok(&mut r, "pres_announce_add", json!("Lower third words"));
+    let s = ok(&mut r, "pres_program", json!({"on": true, "mode": "lower"}));
+    assert_eq!(s["program"], json!({"on": true, "mode": "lower"}));
+    assert_eq!(
+        press(&mut r, "pres_program", json!({"mode": "wide"}))["error"],
+        "Pick full screen, lower third or luma key"
+    );
+    assert!(src.poll(0).is_none(), "nothing before the first slide");
+    ok(&mut r, "pres_step", json!(1));
+    tick.tick(1_000_000);
+    let f = src.poll(1_000_000).expect("a picture of the slide");
+    assert_eq!((f.width, f.height), (1280, 720));
+    let alpha = |x: usize, y: usize| f.rgba[(y * f.width as usize + x) * 4 + 3];
+    assert_eq!(
+        alpha(0, 0),
+        0,
+        "lyrics over video: the layer is transparent where there are no words"
+    );
+    assert!(
+        f.rgba.chunks(4).any(|p| p[3] > 0),
+        "and opaque where the words are"
+    );
+    assert!(
+        src.poll(1_000_001).is_none(),
+        "an unchanged show is not sent again"
+    );
+    // the whole slide for a luma key
+    ok(&mut r, "pres_program", json!({"mode": "luma"}));
+    tick.tick(2_000_000);
+    let f = src.poll(2_000_000).expect("the whole slide");
+    assert_eq!(f.rgba[3], 255, "luma and full draw the whole slide");
+    ok(&mut r, "pres_program", json!({"on": false}));
+}

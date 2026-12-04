@@ -80,6 +80,68 @@ struct OutputSlot {
     maker: Option<OutputMaker>,
 }
 
+/// The newest picture of the program layer, shared between the hub's output and the compositor source.
+#[derive(Default)]
+struct ProgramSlot {
+    version: u64,
+    frame: Option<studio_slides::Frame>,
+    size: (u32, u32),
+}
+
+type SharedProgram = Arc<Mutex<ProgramSlot>>;
+
+struct ProgramOutput(SharedProgram);
+
+impl PresentationOutput for ProgramOutput {
+    fn label(&self) -> String {
+        "Program layer".into()
+    }
+    fn size(&self) -> (u32, u32) {
+        self.0.lock().map_or((1280, 720), |s| s.size)
+    }
+    fn present(
+        &mut self,
+        frame: &studio_slides::Frame,
+        _seq: u64,
+    ) -> Result<(), studio_slides::output::OutputError> {
+        if let Ok(mut s) = self.0.lock() {
+            s.version += 1;
+            s.frame = Some(frame.clone());
+        }
+        Ok(())
+    }
+}
+
+/// The presentation as a compositor source (`SourceKind::PresentationOverlay`): lyrics over camera
+/// (mode `lower`, transparent), the whole slide (`full`) or a slide a luma key sits over (`luma`).
+pub struct ProgramSource {
+    slot: SharedProgram,
+    seen: u64,
+}
+
+impl studio_video::sources::VideoSource for ProgramSource {
+    fn poll(&mut self, now: Micros) -> Option<studio_video::frame::Frame> {
+        let s = self.slot.lock().ok()?;
+        if s.version == self.seen {
+            return None;
+        }
+        self.seen = s.version;
+        let f = s.frame.as_ref()?;
+        Some(studio_video::frame::Frame::new(
+            f.width,
+            f.height,
+            f.rgba.clone(),
+            now,
+        ))
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        self.slot.lock().ok().map(|s| s.size)
+    }
+    fn describe(&self) -> String {
+        "Presentation".into()
+    }
+}
+
 /// The outputs and stage layouts, shared by the surface and the engine's tick.
 pub struct Outputs {
     hub: OutputHub,
@@ -90,6 +152,10 @@ pub struct Outputs {
     lan: String,
     /// Minutes east of UTC, sent by the page (it knows the time zone) for the stage clock.
     utc_offset_min: i64,
+    program_on: bool,
+    program_mode: String,
+    program: SharedProgram,
+    program_sources: std::collections::HashSet<String>,
 }
 
 impl Outputs {
@@ -110,6 +176,13 @@ impl Outputs {
             browser: None,
             lan: lan_address(),
             utc_offset_min: 0,
+            program_on: false,
+            program_mode: "lower".into(),
+            program: Arc::new(Mutex::new(ProgramSlot {
+                size: (1280, 720),
+                ..Default::default()
+            })),
+            program_sources: Default::default(),
         };
         for (id, name, content) in [
             (
@@ -196,6 +269,22 @@ impl Outputs {
         }
     }
 
+    fn apply_program(&mut self) {
+        self.hub.remove("program");
+        if self.program_on {
+            let feed = if self.program_mode == "lower" {
+                Feed::Fill
+            } else {
+                Feed::Main
+            };
+            self.hub.add(
+                "program",
+                feed,
+                Box::new(ProgramOutput(self.program.clone())),
+            );
+        }
+    }
+
     fn refeed(&mut self) {
         for i in 0..self.slots.len() {
             if self.slots[i].on {
@@ -236,6 +325,62 @@ pub struct PresentationTicker {
 }
 
 impl PresentationTicker {
+    /// A compositor source reading the program layer (the engine adds one per overlay source).
+    pub fn program_source(&self) -> ProgramSource {
+        ProgramSource {
+            slot: self
+                .outputs
+                .lock()
+                .map(|o| o.program.clone())
+                .unwrap_or_default(),
+            seen: 0,
+        }
+    }
+
+    /// Give the compositor a source for every `PresentationOverlay` the project has, and drop the
+    /// ones it lost. Called from the engine tick with the video engine.
+    pub fn sync_sources(&self, video: &mut studio_video::engine::Engine) {
+        let Ok(mut o) = self.outputs.lock() else {
+            return;
+        };
+        let canvas = {
+            let c = &video.studio.project().canvas;
+            (c.width, c.height)
+        };
+        let wanted: Vec<String> = video
+            .studio
+            .project()
+            .sources
+            .iter()
+            .filter(|s| matches!(s.kind, studio_core::scene::SourceKind::PresentationOverlay))
+            .map(|s| s.id.clone())
+            .collect();
+        let gone: Vec<String> = o
+            .program_sources
+            .iter()
+            .filter(|id| !wanted.contains(id))
+            .cloned()
+            .collect();
+        for id in gone {
+            o.program_sources.remove(&id);
+            video.remove_source(&id);
+        }
+        for id in wanted {
+            if o.program_sources.insert(id.clone()) {
+                if let Ok(mut s) = o.program.lock() {
+                    s.size = canvas;
+                }
+                video.add_source(
+                    &id,
+                    Box::new(ProgramSource {
+                        slot: o.program.clone(),
+                        seen: 0,
+                    }),
+                );
+            }
+        }
+    }
+
     /// `now` is the show clock; the stage clock follows the wall clock in the page's time zone.
     pub fn tick(&self, now: Micros) {
         let snap = match self.host.lock() {
@@ -1095,7 +1240,7 @@ impl PresentationSurface {
             "outputs": self.outputs_json(),
             "roles": self.roles_json(),
             "stage": {"elements": stage_elements(&self.outputs.lock().map(|o| o.stage.clone()).unwrap_or_default())},
-            "program": {"on": false, "mode": "lower"},
+            "program": self.outputs.lock().map(|o| json!({"on": o.program_on, "mode": o.program_mode})).unwrap_or(Value::Null),
             "importReport": self.import_report,
             "autopilot": self.autopilot_json(),
         });
@@ -1407,6 +1552,21 @@ impl Surface for PresentationSurface {
                 let path = need("path")?.get("path").and_then(Value::as_str).ok_or_else(|| refuse("Give a path"))?.to_owned();
                 let text = std::fs::read_to_string(&path).map_err(|e| refuse(format!("Cannot read {path}: {e}")))?;
                 self.open_project_json(&text).map_err(refuse)
+            }
+            "pres_program" => {
+                let a = need("program")?;
+                let mut o = self.outputs.lock().map_err(|_| refuse("The engine stopped"))?;
+                if let Some(m) = a.get("mode").and_then(Value::as_str) {
+                    if !["full", "lower", "luma"].contains(&m) {
+                        return Err(refuse("Pick full screen, lower third or luma key"));
+                    }
+                    o.program_mode = m.to_owned();
+                }
+                if let Some(on) = a.get("on").and_then(Value::as_bool) {
+                    o.program_on = on;
+                }
+                o.apply_program();
+                Ok(())
             }
             "pres_clock_offset" => {
                 let m = need("minutes")?

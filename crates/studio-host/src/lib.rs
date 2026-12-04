@@ -1923,6 +1923,7 @@ fn start(config: &HostConfig) -> Running {
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
                             ch.sync(v, &audio, now, &*tick_log);
+                            pres_tick.sync_sources(v);
                         }
                         g.clip_host = ch;
                         match &mut g.video {
