@@ -54,6 +54,12 @@ pub struct Project {
     /// `ndi`, `srt`, `preview`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub output_formats: BTreeMap<String, crate::outformat::OutputFormat>,
+    /// How the audio-only picture moves (bars or a wave).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::show::VisualizerStyle::is_default"
+    )]
+    pub visualizer: crate::show::VisualizerStyle,
     /// The overlay library (additive).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overlays: Vec<crate::overlay::Overlay>,
@@ -109,6 +115,7 @@ impl Project {
             media: vec![],
             bug: Default::default(),
             overlays: vec![],
+            visualizer: Default::default(),
             output_formats: BTreeMap::new(),
             shows: vec![],
             presets: BTreeMap::new(),
@@ -131,6 +138,31 @@ impl Project {
                     .into_iter()
                     .find(|l| l.id == id)
             })
+    }
+
+    /// Add the scenes over the engine's own pictures if they are not there: `pause-card` named
+    /// "Paused" (the holding card) and `audio-only` (bars or a wave for a show with no cameras).
+    /// They stay out of the strip until used (see the scene items' `hidden`).
+    pub fn add_builtin_scenes(&mut self) {
+        for (src, scene, name) in [
+            ("pause_card", "pause-card", "Paused"),
+            ("visualizer", "audio-only", "Audio only"),
+        ] {
+            if !self.sources.iter().any(|s| s.id == src) {
+                self.sources.push(Source {
+                    id: src.into(),
+                    name: name.into(),
+                    kind: crate::scene::SourceKind::Generated { name: src.into() },
+                });
+            }
+            if self.scene(scene).is_none() {
+                self.scenes.push(Scene {
+                    id: scene.into(),
+                    name: name.into(),
+                    layers: vec![crate::scene::Layer::full(src)],
+                });
+            }
+        }
     }
 
     pub fn scene(&self, id: &str) -> Option<&Scene> {

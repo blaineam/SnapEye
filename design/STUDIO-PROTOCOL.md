@@ -185,6 +185,7 @@ pause
 pause_set
 pause_card_set
 builtin_scene_add
+visualizer_set
 preflight_inputs
 cue_add
 cue_remove
@@ -365,6 +366,11 @@ All local to the project file; no accounts and no network.
   message and logo are saved in the project (`pause.card`), the countdown is of the running show. State item
   `{"kind":"pause_card", message, logo, countdown_to_us}`; the compositor reads `Studio::pause_card()`, which
   replaces the host's own `pause_card_set`.
+- **Built-in scenes.** `Project::add_builtin_scenes()` (what a starter project calls) adds, once, the scene
+  `pause-card` named "Paused" over `pause_card` and `audio-only` over `visualizer`; scene items carry
+  `hidden: true` for these two until they are used (on air, in preview, named by a cue or by `pause.scene`), so a
+  strip can leave them out. `visualizer_set {style: bars|wave}` is the audio-only picture's style (project
+  `visualizer`; state item `{"kind":"visualizer", style}`; `Studio::visualizer_style()`).
 - **Before going live.** The host gives the facts only it knows with `preflight_inputs {mode:
   "stream"|"record"|"both", destinations:[{id, name, enabled, key_present}], disk_free_bytes,
   record_kbps, expected_minutes?, audio_peak_db, sources_live:{source id: bool}, upload_kbps,

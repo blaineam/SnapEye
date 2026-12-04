@@ -1315,7 +1315,7 @@ impl Surface for Studio {
         let mut items: Vec<Value> = p
             .scenes
             .iter()
-            .map(|s| json!({"kind": "scene", "id": s.id, "name": s.name, "program": self.program.as_deref() == Some(&s.id), "preview": self.preview.as_deref() == Some(&s.id)}))
+            .map(|s| json!({"kind": "scene", "id": s.id, "name": s.name, "program": self.program.as_deref() == Some(&s.id), "preview": self.preview.as_deref() == Some(&s.id), "hidden": self.scene_hidden(&s.id)}))
             .collect();
         let cur = self
             .program
@@ -1369,6 +1369,7 @@ impl Surface for Studio {
                     "active": self.active_preset.as_deref() == Some(pid.as_str()),
                 }));
             }
+            items.push(json!({"kind": "visualizer", "style": p.visualizer}));
             items.push(json!({
                 "kind": "pause_card", "message": p.pause.card.message, "logo": p.pause.card.logo,
                 "countdown_to_us": self.pause_countdown_to,
@@ -1701,6 +1702,20 @@ impl Surface for Studio {
             | "thumbnails_unwatch" => {
                 self.format_press(now, id, arg)
                     .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "visualizer_set" => {
+                let style = arg
+                    .and_then(|a| a.get("style").or(Some(a)))
+                    .and_then(Value::as_str)
+                    .and_then(|v| {
+                        serde_json::from_value::<crate::show::VisualizerStyle>(Value::String(
+                            v.into(),
+                        ))
+                        .ok()
+                    })
+                    .ok_or_else(|| PressError::Refused("style is bars or wave".into()))?;
+                self.project.visualizer = style;
                 return Ok(());
             }
             "pause_card_set" | "builtin_scene_add" => {
@@ -3809,27 +3824,34 @@ impl Studio {
     /// A scene over a picture the engine draws itself (`pause_card` or `visualizer`), made once:
     /// returns its id (`pause-card` or `audio-only`). The source is `SourceKind::Generated`.
     pub fn ensure_builtin_scene(&mut self, source: &str) -> Id {
-        let (scene_id, name) = match source {
-            "visualizer" => ("audio-only", "Audio only"),
-            _ => ("pause-card", "Pause card"),
+        let scene_id = if source == "visualizer" {
+            "audio-only"
+        } else {
+            "pause-card"
         };
-        if !self.project.sources.iter().any(|s| s.id == source) {
-            self.project.sources.push(Source {
-                id: source.into(),
-                name: name.into(),
-                kind: crate::scene::SourceKind::Generated {
-                    name: source.into(),
-                },
-            });
-        }
-        if self.project.scene(scene_id).is_none() {
-            self.project.scenes.push(Scene {
-                id: scene_id.into(),
-                name: name.into(),
-                layers: vec![Layer::full(source)],
-            });
-        }
+        self.project.add_builtin_scenes();
         scene_id.into()
+    }
+
+    /// The engine-made scenes (`pause-card`, `audio-only`) stay out of the strip until they are
+    /// used: on air, in preview, named by a cue or by the pause setting, or the pause in progress.
+    fn scene_hidden(&self, id: &str) -> bool {
+        if !["pause-card", "audio-only"].contains(&id) {
+            return false;
+        }
+        let named = self.project.rundown.cues.iter().any(|c| {
+            c.actions
+                .iter()
+                .any(|a| matches!(a, CueAction::Scene { scene, .. } if scene == id))
+        });
+        !(self.program.as_deref() == Some(id)
+            || self.preview.as_deref() == Some(id)
+            || self.project.pause.scene.as_deref() == Some(id)
+            || named)
+    }
+
+    pub fn visualizer_style(&self) -> crate::show::VisualizerStyle {
+        self.project.visualizer
     }
 
     fn card_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {

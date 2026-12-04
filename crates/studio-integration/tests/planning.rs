@@ -903,3 +903,97 @@ fn the_pause_card_has_words_a_logo_and_a_countdown_and_audio_only_has_its_scene(
     // and the audio-only scene can be taken like any other
     assert!(ok(&press(&mut s, 0, "preview:audio-only", json!(null))));
 }
+
+#[test]
+fn the_built_in_scenes_are_named_hidden_until_used_and_the_visualizer_has_a_style() {
+    let mut s = studio();
+    let mut p = s.project().clone();
+    p.add_builtin_scenes();
+    p.add_builtin_scenes();
+    assert_eq!(
+        p.scenes
+            .iter()
+            .filter(|x| x.id == "pause-card" || x.id == "audio-only")
+            .count(),
+        2,
+        "made once"
+    );
+    assert_eq!(
+        p.scenes.iter().find(|x| x.id == "pause-card").unwrap().name,
+        "Paused"
+    );
+    assert!(p.problems().is_empty());
+    let mut s2 = Studio::new(p);
+    s2.switch(0, "wide", None, Origin::Manual).unwrap();
+    let hidden = |s: &Studio, id: &str| {
+        items(s, "scene")
+            .into_iter()
+            .find(|i| i["id"] == id)
+            .unwrap()["hidden"]
+            .clone()
+    };
+    assert_eq!(
+        (
+            hidden(&s2, "pause-card"),
+            hidden(&s2, "audio-only"),
+            hidden(&s2, "wide")
+        ),
+        (json!(true), json!(true), json!(false))
+    );
+    // used: in preview, on air through a pause, named by a cue
+    assert!(ok(&press(&mut s2, 0, "preview:audio-only", json!(null))));
+    assert_eq!(hidden(&s2, "audio-only"), json!(false));
+    assert!(ok(&press(
+        &mut s2,
+        secs(1),
+        "pause",
+        json!({"scene":"pause-card"})
+    )));
+    assert_eq!(hidden(&s2, "pause-card"), json!(false));
+    assert!(ok(&press(&mut s2, secs(2), "pause", json!({}))));
+    assert_eq!(
+        hidden(&s2, "pause-card"),
+        json!(true),
+        "back to hidden once it is off air"
+    );
+    assert!(ok(&press(
+        &mut s2,
+        secs(2),
+        "cue_add",
+        json!({"name":"Break","actions":[{"type":"scene","scene":"pause-card"}]})
+    )));
+    assert_eq!(hidden(&s2, "pause-card"), json!(false));
+    // pausing on the "Paused" scene shows the card source
+    assert_eq!(
+        s2.project()
+            .scenes
+            .iter()
+            .find(|x| x.id == "pause-card")
+            .unwrap()
+            .layers[0]
+            .source,
+        "pause_card"
+    );
+    // the visualizer style
+    assert_eq!(
+        s2.visualizer_style(),
+        studio_core::show::VisualizerStyle::Bars
+    );
+    assert!(ok(&press(
+        &mut s2,
+        0,
+        "visualizer_set",
+        json!({"style":"wave"})
+    )));
+    assert_eq!(items(&s2, "visualizer")[0]["style"], "wave");
+    assert!(!ok(&press(
+        &mut s2,
+        0,
+        "visualizer_set",
+        json!({"style":"fireworks"})
+    )));
+    let back = Project::from_json(&s2.project().to_json()).unwrap();
+    assert_eq!(back.visualizer, studio_core::show::VisualizerStyle::Wave);
+    assert!(!common::project().to_json().contains("visualizer"));
+    let _ = &mut s;
+}

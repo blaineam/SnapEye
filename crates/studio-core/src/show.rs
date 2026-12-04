@@ -75,6 +75,21 @@ pub enum PauseRecording {
     Continue,
 }
 
+/// How the audio-only picture moves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VisualizerStyle {
+    #[default]
+    Bars,
+    Wave,
+}
+
+impl VisualizerStyle {
+    pub fn is_default(&self) -> bool {
+        *self == VisualizerStyle::Bars
+    }
+}
+
 /// The words and logo on the pause card (the countdown is of the running show, so not saved).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PauseCardConfig {
