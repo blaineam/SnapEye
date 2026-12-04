@@ -47,9 +47,15 @@ public final class StudioModel: ObservableObject {
 
     /// Put a probed file in the pool and make a clip (and its scene) from it. The file must already be inside the app's folder.
     public func addClip(_ m: ClipFileInfo, loop: Bool = false) async {
-        await press("media_import", arg: m.importArgument)
+        let before = Set(state.engineClips.map(\.id))
+        var arg = m.importArgument; arg.removeValue(forKey: "id")   // the engine makes the id from the file name
+        await press("media_import", arg: arg)
         guard message == nil else { return }
-        await press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name, "loop": loop])
+        // The engine made the clip; give it a scene so it can be taken.
+        if let c = state.engineClips.first(where: { !before.contains($0.id) }), c.sceneId == nil {
+            await press("media_scene", arg: ["id": c.id])
+        }
+        if loop, let c = state.engineClips.first(where: { !before.contains($0.id) }) { await press("media_set", arg: ["id": c.id, "loop": true]) }
     }
     public func transport(_ command: String, clip: String, _ extra: [String: Any] = [:]) async {
         var arg: [String: Any] = ["clip": clip]; for (k, v) in extra { arg[k] = v }
