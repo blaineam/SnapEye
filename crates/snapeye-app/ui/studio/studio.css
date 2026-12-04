@@ -324,3 +324,4 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .controls .rec-controls > :first-child { justify-self: end; margin-right: 18px; }
 @media (max-width: 760px) { .controls .rec-controls > :first-child { margin-right: 0; } }
 @media (max-width: 760px) { .sourcestrip { position: static; margin-top: 6px; background: var(--surface-2); backdrop-filter: none; } .sourcestrip .scene .nm { color: #fff; } .floatctl { background: var(--surface-2); color: var(--text); } .floatctl .seg button, .floatctl label { color: var(--text); } .floatctl .seg { flex-wrap: wrap; } }
+.sourcestrip .thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--mon); }

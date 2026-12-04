@@ -58,7 +58,7 @@ const volatile = (s) => {
   if (c.streamOut) for (const d of c.streamOut.destinations) { delete d.kbps; delete d.dropped; delete d.uptimeSecs; }
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
   if (c.transition.active) c.transition.active = { to: c.transition.active.to };
-  return JSON.stringify([panel, tab, ui.previewMode, c, ui.selection, ui.sig]);
+  return JSON.stringify([panel, tab, ui.previewMode, c, ui.selection, ui.sig, s.scenes.map((x) => !!engine.thumb?.(x.id))]);
 };
 
 

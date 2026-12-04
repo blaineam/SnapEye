@@ -2300,6 +2300,21 @@ fn start(config: &HostConfig) -> Running {
 
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
+    // A picture, not a press: the newest thumbnail of a source or scene (see `thumbnails_watch`),
+    // as a PNG data URI, or null when there is none yet. It never starts the engine.
+    if request["op"] == "thumbnail" {
+        let id = request["id"].as_str().unwrap_or_default();
+        let png = state.thumbnail_frame(id).map(|f| {
+            let png = studio_video::sources::encode_png(&studio_video::frame::Frame {
+                width: f.width,
+                height: f.height,
+                rgba: f.rgba,
+                pts: 0,
+            });
+            format!("data:image/png;base64,{}", media::base64(&png))
+        });
+        return serde_json::json!({"ok": true, "thumbnail": png});
+    }
     let asked = Instant::now();
     let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());
     let waited = asked.elapsed();
@@ -3728,6 +3743,66 @@ mod tests {
         assert_eq!(r["ok"], true, "{r}");
         assert!(marks(&r).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_thumbnail_request_answers_without_starting_the_engine() {
+        let s = StudioState::default();
+        let r = handle(&s, &json!({"op": "thumbnail", "id": "cam1"}));
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(
+            r["thumbnail"].is_null(),
+            "no picture before anyone watches: {r}"
+        );
+        assert!(
+            s.running.lock().unwrap().is_none(),
+            "asking for a picture does not start Studio"
+        );
+    }
+
+    #[test]
+    fn a_watched_scene_gets_a_thumbnail_the_page_can_fetch() {
+        let _turn = heavy();
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let scene = st["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "scene")
+            .and_then(|i| i["id"].as_str())
+            .unwrap()
+            .to_string();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "thumbnails_watch", "arg": {"client": "test", "scenes": [scene], "max_w": 160, "fps": 10}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let mut uri = Value::Null;
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(100));
+            uri = handle(&s, &json!({"op": "thumbnail", "id": scene}))["thumbnail"].clone();
+            if !uri.is_null() {
+                break;
+            }
+        }
+        assert!(
+            uri.as_str()
+                .is_some_and(|u| u.starts_with("data:image/png;base64,")),
+            "a picture arrives for the watched scene: {uri}"
+        );
+        let item = handle(&s, &json!({"op": "state"}))["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "thumbnails")
+            .cloned()
+            .expect("the state lists what is watched");
+        assert!(item["versions"][&scene].as_u64().unwrap_or(0) > 0, "{item}");
     }
 
     #[test]

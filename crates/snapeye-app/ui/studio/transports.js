@@ -8,8 +8,9 @@ const SRC_COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: 
 
 /** The desktop app: Tauri commands `studio_dispatch` (wire format of STUDIO-PROTOCOL.md). */
 export function tauriEngine() {
-  const call = (req) => window.__TAURI__.core.invoke("studio_dispatch", { request: req }).then(unwrap);
-  const eng = remoteLike(call);
+  const raw = (req) => window.__TAURI__.core.invoke("studio_dispatch", { request: req });
+  const call = (req) => raw(req).then(unwrap);
+  const eng = remoteLike(call, raw);
   const inv = window.__TAURI__.core.invoke;
   // Open Studio when signing in: only where the app supports it (Windows today).
   eng.login = { get: () => inv("studio_login_get"), set: (on) => inv("studio_login_set", { on }) };
@@ -17,14 +18,32 @@ export function tauriEngine() {
 }
 /** A browser on the phone-remote server: POST /api/studio with the same bearer token. */
 export function httpEngine(token) {
-  const call = (req) => fetch("/api/studio", {
+  const raw = (req) => fetch("/api/studio", {
     method: "POST", headers: { "Content-Type": "application/json", "X-SnapEye": "1" }, body: JSON.stringify(req),
-  }).then((r) => r.json()).then(unwrap);
-  return remoteLike(call);
+  }).then((r) => r.json());
+  return remoteLike((req) => raw(req).then(unwrap), raw);
 }
 const unwrap = (r) => { if (!r.ok) throw new Error(r.error || "That didn't work"); return r.state; };
 /** Wraps a wire-format caller (Tauri or HTTP) in the page's engine shape via protocol.js. */
-function remoteLike(call) {
+function remoteLike(call, raw) {
+  // Live pictures for the source strip: ask the host to make them (renewed every few seconds, it
+  // lapses on its own), and fetch only the ones whose version changed.
+  const thumbs = new Map(); let watchAt = 0;
+  const watch = () => {
+    const now = Date.now(); if (!snap || now - watchAt < 4000) return; watchAt = now;
+    call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-page", scenes: snap.scenes.map((x) => x.id), max_w: 160, fps: 5 } }).catch(() => {});
+  };
+  const fetchThumbs = (sv) => {
+    const item = (sv.items || []).find((i) => i.kind === "thumbnails"); if (!item) return;
+    for (const [id, v] of Object.entries(item.versions || {})) {
+      const c = thumbs.get(id); if (c && (c.v === v || c.busy)) continue;
+      thumbs.set(id, { ...(c || {}), busy: true });
+      raw({ op: "thumbnail", id }).then((r) => {
+        thumbs.set(id, { v, uri: r?.thumbnail || c?.uri || null });
+        const uri = thumbs.get(id).uri; if (uri) document.querySelectorAll(`[data-thumb="${CSS.escape(id)}"]`).forEach((im) => { im.src = uri; });
+      }, () => thumbs.set(id, { ...(c || {}), busy: false }));
+    }
+  };
   let snap = null, timer = 0, t0 = Date.now(), noticeId = 0, lastStatus = ""; const subs = new Set();
   const take = (sv) => {
     const ctx = { now: Date.now() - t0, log: snap?.log, recStart: snap?.recording.on ? snap.recording.startedAt : Date.now() - t0 };
@@ -35,10 +54,10 @@ function remoteLike(call) {
     snap = next; subs.forEach((f) => f()); return snap;
   };
   let lastError = "";
-  const poll = () => call({ op: "state" }).then((sv) => { lastError = ""; return take(sv); }, (e) => { lastError = (e && e.message) || String(e); if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
+  const poll = () => call({ op: "state" }).then((sv) => { lastError = ""; const r = take(sv); watch(); fetchThumbs(sv); return r; }, (e) => { lastError = (e && e.message) || String(e); if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
   const send = async (id, arg) => { const req = toRequest(id, arg, snap); return req ? take(await call(req)) : snap; };
   return {
-    state: () => snap, colors: SRC_COLORS, lastError: () => lastError,
+    state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, lastError: () => lastError,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     press: (id, arg) => send(id, arg),
@@ -52,6 +71,8 @@ export function fakeEngine(params) {
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
+  // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)
+  if (params.has("thumbs")) eng.thumb = () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   eng.start = () => { if (params.get("clock") !== "manual") timer = setInterval(() => eng.tick(100), 100); };
   eng.stop = () => clearInterval(timer);
   return eng;

@@ -910,6 +910,15 @@ if (want("live-mode")) {
   await page.context().close();
 }
 
+// ---- live pictures in the source strip come from the host when it has them
+if (want("strip-thumbnails")) {
+  const page = await open("&thumbs=1", { live: true });
+  check(await page.locator("#stage .sourcestrip img.thumb").count() === 5, "every source tile shows the host's picture when it has one", "tiles not drawn from pictures");
+  const plain = await open("", { live: true });
+  check(await plain.locator("#stage .sourcestrip img.thumb").count() === 0, "and the drawn stand-in otherwise", "pictures without a host");
+  await page.context().close(); await plain.context().close();
+}
+
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) {
   const outDir = process.env.STUDIO_SHOTS || shots;
