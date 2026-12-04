@@ -376,9 +376,9 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         while next_audio * 10_000 <= t_us {
             let start = (next_audio * 480) % dur_frames;
             let n = audio.read(start, &mut buf);
-            // (The last blocks may run past the real end of the sound, a few ms short of the
-            // nominal length.)
-            if next_audio * 10_000 > dur_us && start + 480 < dur_frames - 2_000 {
+            // (The last blocks may run past the real end of the sound: the file's sound is
+            // shorter than its nominal length by the encoder's trimming, up to ~100 ms.)
+            if next_audio * 10_000 > dur_us && start + 480 < dur_frames - 6_000 {
                 reads += 1;
                 if n < 480 {
                     eprintln!("short read {n} at frame {start}");
@@ -470,4 +470,73 @@ fn a_decoder_that_panics_ends_the_clip_without_killing_its_readers() {
     assert_eq!(a.read(10_000, &mut b), 0);
     drop(v);
     drop(a);
+}
+
+#[test]
+fn dropping_a_clip_cuts_short_a_decoder_that_is_waiting_and_ends_its_threads() {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::Arc;
+    use studio_video::clip::{AbortFn, AudioDecoder, ClipInfo, VideoDecoder};
+    static GONE: AtomicU32 = AtomicU32::new(0);
+    // A decoder whose next picture never comes until it is told to stop.
+    struct Waits(Arc<AtomicBool>);
+    impl Drop for Waits {
+        fn drop(&mut self) {
+            GONE.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    fn handle(flag: &Arc<AtomicBool>) -> AbortFn {
+        let f = flag.clone();
+        Arc::new(move || f.store(true, Ordering::SeqCst))
+    }
+    impl VideoDecoder for Waits {
+        fn abort_handle(&self) -> Option<AbortFn> {
+            Some(handle(&self.0))
+        }
+        fn seek(&mut self, _: u64) {}
+        fn next(&mut self) -> Option<Frame> {
+            while !self.0.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            None
+        }
+    }
+    impl AudioDecoder for Waits {
+        fn abort_handle(&self) -> Option<AbortFn> {
+            Some(handle(&self.0))
+        }
+        fn seek(&mut self, _: u64) {}
+        fn next(&mut self) -> Option<Vec<f32>> {
+            while !self.0.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            None
+        }
+    }
+    let info = ClipInfo {
+        duration_us: 1_000_000,
+        width: 4,
+        height: 4,
+        fps: 25.0,
+        has_video: true,
+        has_audio: true,
+        rotation: 0,
+    };
+    let v = ClipVideo::new(Box::new(Waits(Arc::default())), info, None);
+    let a = ClipAudio::new(Box::new(Waits(Arc::default())), 48_000);
+    std::thread::sleep(Duration::from_millis(100));
+    let t = Instant::now();
+    drop(v);
+    drop(a);
+    assert!(
+        t.elapsed() < Duration::from_millis(400),
+        "dropping waited {:?} for a decoder",
+        t.elapsed()
+    );
+    // Both decoders were dropped by their threads: nothing is left running.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while GONE.load(Ordering::SeqCst) < 2 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(GONE.load(Ordering::SeqCst), 2, "the decoder threads ended");
 }

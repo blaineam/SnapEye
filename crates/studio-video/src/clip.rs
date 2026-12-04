@@ -43,7 +43,17 @@ pub struct ClipInfo {
 }
 
 /// Decodes a clip's pictures in order. Pictures carry their time in the clip (`pts`).
+/// Stops a decoder's blocked read from another thread (kills its process): see
+/// [`VideoDecoder::abort_handle`].
+pub type AbortFn = Arc<dyn Fn() + Send + Sync>;
+
 pub trait VideoDecoder: Send {
+    /// A way to cut short a call that is waiting on the decoder, so dropping the clip never has
+    /// to wait for one. `None` when the decoder cannot be interrupted.
+    fn abort_handle(&self) -> Option<AbortFn> {
+        None
+    }
+
     /// Continue from the picture at or just before `to_us`.
     fn seek(&mut self, to_us: Micros);
     /// The next picture, or `None` at the end of the clip.
@@ -52,6 +62,11 @@ pub trait VideoDecoder: Send {
 
 /// Decodes a clip's sound in order, as 48 kHz stereo interleaved float.
 pub trait AudioDecoder: Send {
+    /// See [`VideoDecoder::abort_handle`].
+    fn abort_handle(&self) -> Option<AbortFn> {
+        None
+    }
+
     /// Continue from sample frame `frame`.
     fn seek(&mut self, frame: u64);
     /// The next run of sound (a whole number of stereo frames), or `None` at the end.
@@ -191,6 +206,7 @@ struct VState {
     born: std::time::Instant,
     timeout: std::time::Duration,
     logged: bool,
+    aborts: Vec<AbortFn>,
     to_main: Option<Box<dyn VideoDecoder>>,
     to_head: Option<Box<dyn VideoDecoder>>,
 }
@@ -253,11 +269,18 @@ impl ClipVideo {
                 born: std::time::Instant::now(),
                 timeout: PREP_TIMEOUT,
                 logged: false,
+                aborts: Vec::new(),
                 to_main: None,
                 to_head: None,
             }),
             Condvar::new(),
         ));
+        shared
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aborts
+            .extend(dec.abort_handle());
         let s2 = shared.clone();
         let thread = std::thread::Builder::new()
             .name("studio-clip-video".into())
@@ -362,6 +385,8 @@ impl ClipVideo {
                                         return; // no second decoder: the window alone plays
                                     }
                                     st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                                    st.aborts
+                                        .extend(spare.as_ref().and_then(|s| s.abort_handle()));
                                     continue;
                                 }
                                 if spare.is_some()
@@ -542,10 +567,16 @@ impl ClipVideo {
 
 impl Drop for ClipVideo {
     fn drop(&mut self) {
-        {
+        let aborts = {
             let (lock, cv) = &*self.shared;
-            lock.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
+            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+            st.stop = true;
             cv.notify_all();
+            st.aborts.clone()
+        };
+        // Cut short any read that is waiting on a decoder, so the threads end now.
+        for a in aborts {
+            a();
         }
         for t in [self.thread.take(), self.head_thread.take()]
             .into_iter()
@@ -602,6 +633,7 @@ struct AState {
     born: std::time::Instant,
     timeout: std::time::Duration,
     logged: bool,
+    aborts: Vec<AbortFn>,
     to_main: Option<Box<dyn AudioDecoder>>,
     to_head: Option<Box<dyn AudioDecoder>>,
 }
@@ -661,11 +693,18 @@ impl ClipAudio {
                 born: std::time::Instant::now(),
                 timeout: PREP_TIMEOUT,
                 logged: false,
+                aborts: Vec::new(),
                 to_main: None,
                 to_head: None,
             }),
             Condvar::new(),
         ));
+        shared
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aborts
+            .extend(dec.abort_handle());
         let s2 = shared.clone();
         let thread = std::thread::Builder::new()
             .name("studio-clip-audio".into())
@@ -767,6 +806,8 @@ impl ClipAudio {
                                         return; // no second decoder: the window alone plays
                                     }
                                     st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                                    st.aborts
+                                        .extend(spare.as_ref().and_then(|s| s.abort_handle()));
                                     continue;
                                 }
                                 if spare.is_some()
@@ -945,10 +986,16 @@ impl ClipAudioSource for ClipAudio {
 
 impl Drop for ClipAudio {
     fn drop(&mut self) {
-        {
+        let aborts = {
             let (lock, cv) = &*self.shared;
-            lock.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
+            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+            st.stop = true;
             cv.notify_all();
+            st.aborts.clone()
+        };
+        // Cut short any read that is waiting on a decoder, so the threads end now.
+        for a in aborts {
+            a();
         }
         for t in [self.thread.take(), self.head_thread.take()]
             .into_iter()
@@ -964,6 +1011,10 @@ impl Drop for ClipAudio {
 /// A [`VideoSource`] that shows a clip at the position it is told: the host calls
 /// [`ClipPosition::set`] each tick with the position the audio reports (or a [`ClipTimeline`]).
 pub struct ClipSource {
+    /// Pictures handed to the engine so far, and the health last reported (for
+    /// `STUDIO_CLIP_TRACE=1`).
+    delivered: u64,
+    last_health: Option<ClipHealth>,
     video: ClipVideo,
     pos: Arc<ClipPosition>,
     name: String,
@@ -1005,6 +1056,8 @@ impl ClipSource {
         let pos = Arc::new(ClipPosition::default());
         (
             ClipSource {
+                delivered: 0,
+                last_health: None,
                 video,
                 pos: pos.clone(),
                 name: name.into(),
@@ -1020,9 +1073,30 @@ impl ClipSource {
 
 impl VideoSource for ClipSource {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
-        *self.pos.health.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.video.health());
+        let health = self.video.health();
+        if std::env::var_os("STUDIO_CLIP_TRACE").is_some()
+            && self.last_health.as_ref() != Some(&health)
+        {
+            eprintln!(
+                "clip trace '{}': health {health:?} at position {} us, {} pictures delivered, {} buffered",
+                self.name,
+                self.pos.get(),
+                self.delivered,
+                self.video.buffered()
+            );
+        }
+        self.last_health = Some(health.clone());
+        *self.pos.health.lock().unwrap_or_else(|e| e.into_inner()) = Some(health);
         let mut f = self.video.frame_at(self.pos.get())?;
         f.pts = now; // the picture belongs to the show clock from now
+        self.delivered += 1;
+        if self.delivered == 1 && std::env::var_os("STUDIO_CLIP_TRACE").is_some() {
+            eprintln!(
+                "clip trace '{}': first picture at position {} us",
+                self.name,
+                self.pos.get()
+            );
+        }
         Some(f)
     }
     fn size(&self) -> Option<(u32, u32)> {

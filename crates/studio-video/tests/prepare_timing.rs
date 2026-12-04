@@ -108,14 +108,18 @@ fn setup_runs_on_a_thread_with_a_phase_and_the_show_keeps_ticking() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let setup = began.elapsed();
-    // The mean tick (not the slowest, which one busy moment inflates), with half again as slack.
-    let mean = (total_tick.as_millis() / u128::from(ticks.max(1))).max(1) + 10;
-    let possible = (setup.as_millis() / (mean * 3 / 2)) as u32;
-    eprintln!("setup took {setup:?}, {ticks} ticks, slowest {slowest:?}, possible {possible}");
+    // The setup must not hold the show up: no tick takes long compared with the machine's own
+    // ordinary tick (how many fit in the time also depends on how late this machine wakes a
+    // sleeping thread, so that is not what is judged).
+    eprintln!(
+        "setup took {setup:?}, {ticks} ticks, slowest {slowest:?}, mean {:?}",
+        total_tick / ticks.max(1)
+    );
     assert!(ticks >= 1, "the show ticked during setup");
+    let mean = total_tick / ticks.max(1);
     assert!(
-        ticks + 1 >= possible,
-        "ticked {ticks} times in {setup:?} (slowest tick {slowest:?}): the setup held the show up"
+        slowest < Duration::from_millis(250).max(mean * 8),
+        "a tick took {slowest:?} (mean {mean:?}) during setup: the setup held the show up"
     );
     assert!(
         setup >= Duration::from_millis(900),

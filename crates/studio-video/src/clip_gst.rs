@@ -131,12 +131,33 @@ pub fn audio_pipeline(path: &Path) -> Vec<String> {
 }
 
 struct Pipe {
-    child: Child,
+    child: std::sync::Arc<std::sync::Mutex<Child>>,
     out: ChildStdout,
 }
 
+/// Where a decoder's current process can be reached from another thread, to stop a read that is
+/// waiting on it (dropping a clip must not wait for a decoder that has not answered yet).
+#[derive(Clone, Default)]
+struct Killer(std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<std::sync::Mutex<Child>>>>>);
+
+impl Killer {
+    fn set(&self, c: &std::sync::Arc<std::sync::Mutex<Child>>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(c.clone());
+    }
+
+    fn handle(&self) -> crate::clip::AbortFn {
+        let k = self.clone();
+        std::sync::Arc::new(move || {
+            let child = k.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(c) = child {
+                let _ = c.lock().unwrap_or_else(|e| e.into_inner()).kill();
+            }
+        })
+    }
+}
+
 impl Pipe {
-    fn spawn(args: &[String]) -> Option<Pipe> {
+    fn spawn(args: &[String], killer: &Killer) -> Option<Pipe> {
         let mut child = Command::new("gst-launch-1.0")
             .args(args)
             .stdin(Stdio::null())
@@ -145,14 +166,17 @@ impl Pipe {
             .spawn()
             .ok()?;
         let out = child.stdout.take()?;
+        let child = std::sync::Arc::new(std::sync::Mutex::new(child));
+        killer.set(&child);
         Some(Pipe { child, out })
     }
 }
 
 impl Drop for Pipe {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = c.kill();
+        let _ = c.wait();
     }
 }
 
@@ -161,6 +185,7 @@ pub struct GstVideo {
     size: (u32, u32),
     fps: (u32, u32),
     pipe: Option<Pipe>,
+    killer: Killer,
     /// The index of the next picture the pipe will give.
     next_index: u64,
     /// Pictures to throw away before the one wanted.
@@ -175,6 +200,7 @@ impl GstVideo {
             size,
             fps,
             pipe: None,
+            killer: Killer::default(),
             next_index: 0,
             skip: 0,
             buf: vec![0; size.0 as usize * size.1 as usize * 4],
@@ -187,6 +213,10 @@ impl GstVideo {
 }
 
 impl VideoDecoder for GstVideo {
+    fn abort_handle(&self) -> Option<crate::clip::AbortFn> {
+        Some(self.killer.handle())
+    }
+
     fn seek(&mut self, to_us: Micros) {
         let target = (to_us as f64 * self.rate() / 1e6).floor() as u64;
         // Already there or just behind: keep reading. Otherwise start the pipe again.
@@ -204,7 +234,10 @@ impl VideoDecoder for GstVideo {
 
     fn next(&mut self) -> Option<Frame> {
         if self.pipe.is_none() {
-            self.pipe = Some(Pipe::spawn(&video_pipeline(&self.path, self.fps))?);
+            self.pipe = Some(Pipe::spawn(
+                &video_pipeline(&self.path, self.fps),
+                &self.killer,
+            )?);
             self.next_index = 0;
         }
         let pipe = self.pipe.as_mut()?;
@@ -228,6 +261,7 @@ impl VideoDecoder for GstVideo {
 pub struct GstAudio {
     path: PathBuf,
     pipe: Option<Pipe>,
+    killer: Killer,
     next_frame: u64,
     skip: u64,
 }
@@ -237,6 +271,7 @@ impl GstAudio {
         GstAudio {
             path: path.to_path_buf(),
             pipe: None,
+            killer: Killer::default(),
             next_frame: 0,
             skip: 0,
         }
@@ -244,6 +279,10 @@ impl GstAudio {
 }
 
 impl AudioDecoder for GstAudio {
+    fn abort_handle(&self) -> Option<crate::clip::AbortFn> {
+        Some(self.killer.handle())
+    }
+
     fn seek(&mut self, frame: u64) {
         match &self.pipe {
             Some(_) if frame >= self.next_frame && frame - self.next_frame < 48_000 => {
@@ -259,7 +298,7 @@ impl AudioDecoder for GstAudio {
 
     fn next(&mut self) -> Option<Vec<f32>> {
         if self.pipe.is_none() {
-            self.pipe = Some(Pipe::spawn(&audio_pipeline(&self.path))?);
+            self.pipe = Some(Pipe::spawn(&audio_pipeline(&self.path), &self.killer)?);
             self.next_frame = 0;
         }
         let pipe = self.pipe.as_mut()?;
