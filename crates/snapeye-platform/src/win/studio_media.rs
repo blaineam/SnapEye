@@ -1,6 +1,6 @@
 //! Media glue for Studio's video engine (`studio-video`): an MP4 writer and reader over Media
 //! Foundation for ISO and program recording and the re-render, the cameras (capture cards are
-//! cameras to Windows), and output windows for the program, preview and venue screens.
+//! cameras to Windows), and output windows for the program, preview and monitor screens.
 //!
 //! Plain types only: this crate knows nothing about Studio, `studio-video` wraps these in its own
 //! traits.
@@ -509,7 +509,7 @@ pub struct OutputPlacement {
     pub borderless: bool,
 }
 
-/// A window that shows pictures handed to it (program, preview, a venue screen).
+/// A window that shows pictures handed to it (program, preview, a monitor screen).
 pub struct OutputWindow {
     shared: Arc<Mutex<Shared>>,
     hwnd: isize,

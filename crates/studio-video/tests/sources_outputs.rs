@@ -91,20 +91,20 @@ fn outputs_receive_pictures_by_role() {
     );
     let mut set = OutputSet::default();
     set.add(OutputRole::Program, Box::new(prog.clone()));
-    set.add(OutputRole::Sanctuary, Box::new(sanct.clone()));
-    set.add(OutputRole::Sanctuary, Box::new(sanct2.clone()));
-    assert_eq!(set.count(OutputRole::Sanctuary), 2);
+    set.add(OutputRole::Monitor, Box::new(sanct.clone()));
+    set.add(OutputRole::Monitor, Box::new(sanct2.clone()));
+    assert_eq!(set.count(OutputRole::Monitor), 2);
     let slides = Frame::solid(2, 2, [255, 255, 255, 255], 0);
     let cams = Frame::solid(2, 2, [1, 2, 3, 255], 0);
     // The venue shows the slides while the program shows the cameras.
-    set.present(OutputRole::Sanctuary, &slides);
+    set.present(OutputRole::Monitor, &slides);
     set.present(OutputRole::Program, &cams);
     assert_eq!(prog.frames.lock().unwrap().len(), 1);
     assert_eq!(prog.frames.lock().unwrap()[0], cams);
     assert_eq!(sanct.frames.lock().unwrap()[0], slides);
     assert_eq!(sanct2.frames.lock().unwrap()[0], slides);
-    set.close(OutputRole::Sanctuary);
-    set.present(OutputRole::Sanctuary, &slides);
+    set.close(OutputRole::Monitor);
+    set.present(OutputRole::Monitor, &slides);
     assert_eq!(
         sanct.frames.lock().unwrap().len(),
         1,

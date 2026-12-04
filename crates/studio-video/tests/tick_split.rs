@@ -169,15 +169,15 @@ fn a_source_that_blocks_in_poll_does_not_hold_the_tick_when_threaded() {
 }
 
 #[test]
-fn preview_sanctuary_and_scene_pictures_are_drawn_in_the_render_phase() {
+fn preview_monitor_and_scene_pictures_are_drawn_in_the_render_phase() {
     use studio_video::engine::AuxRenders;
     use studio_video::outputs::{MemoryOutput, OutputRole, OutputSet};
     let Some(mut e) = engine() else { return };
     e.studio.set_preview("b").unwrap();
-    e.set_sanctuary_scene(Some("b"));
+    e.set_monitor_scene(Some("b"));
     e.set_aux_renders(AuxRenders {
         preview: true,
-        sanctuary: true,
+        monitor: true,
         scenes: vec!["a".into(), "b".into()],
     });
     // begin, then (the lock is free here) render, then finish: all the pictures come out of the
@@ -189,7 +189,7 @@ fn preview_sanctuary_and_scene_pictures_are_drawn_in_the_render_phase() {
         [0, 0, 255]
     );
     assert_eq!(
-        centre(out.sanctuary.as_ref().expect("a sanctuary picture")),
+        centre(out.monitor.as_ref().expect("a monitor picture")),
         [0, 0, 255]
     );
     assert_eq!(centre(&out.scene_frames["a"]), [255, 0, 0]);
@@ -213,5 +213,5 @@ fn preview_sanctuary_and_scene_pictures_are_drawn_in_the_render_phase() {
     // Without a request nothing extra is drawn.
     e.set_aux_renders(AuxRenders::default());
     let out = e.tick(140_000).unwrap();
-    assert!(out.preview.is_none() && out.sanctuary.is_none() && out.scene_frames.is_empty());
+    assert!(out.preview.is_none() && out.monitor.is_none() && out.scene_frames.is_empty());
 }

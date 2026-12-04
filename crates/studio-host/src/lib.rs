@@ -1989,7 +1989,7 @@ fn start(config: &HostConfig) -> Running {
                                 // the same render phase, with no lock held.
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
                                     preview: matches!(want, Some(CamWant::Preview)),
-                                    sanctuary: false,
+                                    monitor: false,
                                     scenes: match &want {
                                         Some(CamWant::Scene(k)) => vec![k.to_string()],
                                         _ => Vec::new(),

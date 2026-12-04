@@ -74,7 +74,7 @@ struct PendingPrep {
 }
 
 pub struct TickOutput {
-    /// The program as it is right now (what the venue screens and the local recording get).
+    /// The program as it is right now (what the monitor screens and the local recording get).
     pub live: Frame,
     /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
     /// no delay is set (then `live` is what goes out).
@@ -86,8 +86,8 @@ pub struct TickOutput {
     /// The operator's preview picture (the scene a take would put on air), drawn in the render
     /// phase when [`Engine::set_aux_renders`] asked for it.
     pub preview: Option<Frame>,
-    /// The venue screens' picture, when they show a scene of their own and it was asked for.
-    pub sanctuary: Option<Frame>,
+    /// The monitor screens' picture, when they show a scene of their own and it was asked for.
+    pub monitor: Option<Frame>,
     /// The scenes asked for with [`AuxRenders::scenes`] (by the key they were asked with).
     pub scene_frames: std::collections::HashMap<String, Frame>,
     /// Thumbnails made this tick for the operator's strip (see [`Engine::set_thumbnails`]); the
@@ -100,7 +100,7 @@ pub struct TickOutput {
 #[derive(Clone, Debug, Default)]
 pub struct AuxRenders {
     pub preview: bool,
-    pub sanctuary: bool,
+    pub monitor: bool,
     /// Scenes (by id or name) to draw on their own: the virtual camera's layout, slides-only sources.
     pub scenes: Vec<String>,
 }
@@ -129,7 +129,7 @@ pub struct TickJob {
     fx: SceneFx,
     stinger_frame: Option<Frame>,
     uploads: Vec<(String, Frame)>,
-    /// Scenes to draw besides the program: (key, scene id), plus the preview and venue ones.
+    /// Scenes to draw besides the program: (key, scene id), plus the preview and monitor ones.
     aux: Vec<(AuxKind, String)>,
     /// Test hook: how long `render` pretends the GPU takes.
     delay: Option<std::time::Duration>,
@@ -140,7 +140,7 @@ pub struct TickJob {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum AuxKind {
     Preview,
-    Sanctuary,
+    Monitor,
     Scene(String),
 }
 
@@ -214,7 +214,7 @@ pub struct Engine {
     stream_captions: Option<crate::caption::CaptionLayer>,
     grades: BTreeMap<String, studio_color::Grade>,
     stinger: Option<crate::stinger::Stinger>,
-    sanctuary_scene: Option<String>,
+    monitor_scene: Option<String>,
     aux: AuxRenders,
     render_delay: Option<std::time::Duration>,
     bug: crate::bug::BugPainter,
@@ -259,7 +259,7 @@ impl Engine {
             behind: false,
             grades: BTreeMap::new(),
             stinger: None,
-            sanctuary_scene: None,
+            monitor_scene: None,
             aux: AuxRenders::default(),
             render_delay: None,
         }
@@ -406,10 +406,10 @@ impl Engine {
         self.stinger = s;
     }
 
-    /// The scene the venue screens show, independent of the program (slides to the room while
+    /// The scene the monitor screens show, independent of the program (slides to the room while
     /// the stream shows cameras). `None` mirrors the program.
-    pub fn set_sanctuary_scene(&mut self, scene: Option<&str>) {
-        self.sanctuary_scene = scene.map(String::from);
+    pub fn set_monitor_scene(&mut self, scene: Option<&str>) {
+        self.monitor_scene = scene.map(String::from);
     }
 
     /// For tests: make every tick's render phase take at least this long, as a slow GPU would
@@ -502,7 +502,7 @@ impl Engine {
         Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
     }
 
-    /// Show this tick on the open outputs: program, preview and the venue screens.
+    /// Show this tick on the open outputs: program, preview and the monitor screens.
     pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
         use crate::outputs::OutputRole;
         outputs.present(OutputRole::Program, &out.live);
@@ -517,17 +517,17 @@ impl Engine {
                 }
             }
         }
-        if outputs.count(OutputRole::Sanctuary) > 0 {
-            match (&out.sanctuary, self.sanctuary_scene.clone()) {
-                (Some(f), _) => outputs.present(OutputRole::Sanctuary, f),
+        if outputs.count(OutputRole::Monitor) > 0 {
+            match (&out.monitor, self.monitor_scene.clone()) {
+                (Some(f), _) => outputs.present(OutputRole::Monitor, f),
                 (None, Some(id)) => {
                     let fx = self.effective_fx();
                     if let Some(p) = self.program.as_mut() {
                         let f = p.render_scene(self.studio.project(), &id, &fx).0;
-                        outputs.present(OutputRole::Sanctuary, &f);
+                        outputs.present(OutputRole::Monitor, &f);
                     }
                 }
-                (None, None) => outputs.present(OutputRole::Sanctuary, &out.live),
+                (None, None) => outputs.present(OutputRole::Monitor, &out.live),
             }
         }
     }
@@ -881,9 +881,9 @@ impl Engine {
                 aux.push((AuxKind::Preview, id.clone()));
             }
         }
-        if self.aux.sanctuary {
-            if let Some(id) = &self.sanctuary_scene {
-                aux.push((AuxKind::Sanctuary, id.clone()));
+        if self.aux.monitor {
+            if let Some(id) = &self.monitor_scene {
+                aux.push((AuxKind::Monitor, id.clone()));
             }
         }
         for key in &self.aux.scenes {
@@ -955,12 +955,12 @@ impl Engine {
             studio_core::bug::OutputKind::Stream,
             now,
         );
-        let (mut preview, mut sanctuary, mut scene_frames) =
+        let (mut preview, mut monitor, mut scene_frames) =
             (None, None, std::collections::HashMap::new());
         for (kind, f) in aux {
             match kind {
                 AuxKind::Preview => preview = Some(f),
-                AuxKind::Sanctuary => sanctuary = Some(f),
+                AuxKind::Monitor => monitor = Some(f),
                 AuxKind::Scene(key) => {
                     scene_frames.insert(key, f);
                 }
@@ -971,7 +971,7 @@ impl Engine {
             delayed,
             stream_bugged,
             preview,
-            sanctuary,
+            monitor,
             scene_frames,
             thumbnails: made_thumbs
                 .into_iter()

@@ -29,7 +29,7 @@ fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 /// Words that are identifiers of the public API (the output role every host names), not shown.
-const IDENTIFIERS: &[&str] = &["sanctuary"];
+const IDENTIFIERS: &[&str] = &[];
 
 #[test]
 fn no_forbidden_words_in_strings_or_comments() {

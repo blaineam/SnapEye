@@ -180,7 +180,7 @@ fn stingers_load_from_a_png_folder_in_order() {
 }
 
 #[test]
-fn program_preview_and_sanctuary_show_different_things() {
+fn program_preview_and_monitor_show_different_things() {
     let Some(mut eng) = engine() else { return };
     let (prog, prev, sanct) = (
         MemoryOutput::default(),
@@ -190,9 +190,9 @@ fn program_preview_and_sanctuary_show_different_things() {
     let mut set = OutputSet::default();
     set.add(OutputRole::Program, Box::new(prog.clone()));
     set.add(OutputRole::Preview, Box::new(prev.clone()));
-    set.add(OutputRole::Sanctuary, Box::new(sanct.clone()));
+    set.add(OutputRole::Monitor, Box::new(sanct.clone()));
     eng.studio.set_preview("speaker").unwrap();
-    eng.set_sanctuary_scene(Some("slides"));
+    eng.set_monitor_scene(Some("slides"));
     let out = eng.tick(0).unwrap();
     eng.present(&mut set, &out);
     let first = |m: &MemoryOutput| m.frames.lock().unwrap()[0].pixel(80, 45);
@@ -200,7 +200,7 @@ fn program_preview_and_sanctuary_show_different_things() {
     assert_eq!(first(&prev), BLUE, "the preview shows what is next");
     assert_eq!(first(&sanct), WHITE, "the room sees the slides");
     // With no venue scene the room mirrors the program.
-    eng.set_sanctuary_scene(None);
+    eng.set_monitor_scene(None);
     let out = eng.tick(ms(40)).unwrap();
     eng.present(&mut set, &out);
     assert_eq!(sanct.frames.lock().unwrap()[1].pixel(80, 45), RED);
