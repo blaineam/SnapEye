@@ -223,6 +223,11 @@ jobs:
           set -e
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye doctor
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye shot -o /tmp/flatpak-shot.png
+          # Which encoders the sandbox has (the report decides whether the runtime needs an extension).
+          flatpak run --command=sh io.github.blaineam.SnapEye -c 'for e in x264enc openh264enc vp9enc avenc_aac opusenc mp4mux webmmux h264parse aacparse; do if gst-inspect-1.0 "$e" >/dev/null 2>&1; then echo "flatpak encoder $e: yes"; else echo "flatpak encoder $e: no"; fi; done'
+          # A 2 s recording inside the sandbox (H.264 MP4, or WebM when the runtime has no H.264 encoder).
+          flatpak run --command=snapeye-cli io.github.blaineam.SnapEye record --seconds 2 -o /tmp/flatpak-rec.mp4 || echo "flatpak recording failed"
+          ls -l /tmp/flatpak-rec* || true
           INNER
           xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh inner.sh
       - name: Export the Flatpak as a single-file bundle (the release pipeline attaches it)
