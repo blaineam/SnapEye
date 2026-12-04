@@ -286,3 +286,84 @@ fn drawing_overlays_is_cheap_once_laid_out_and_works_at_4k() {
         assert!(changed(&f, [90, 90, 90]) > 0);
     }
 }
+
+#[test]
+fn a_re_render_draws_the_overlays_that_were_on_air_in_the_phase_they_were_in() {
+    use studio_core::edit::{EditList, OverlayEvent, OverlayOp};
+    use studio_core::scene::{Layer, Scene, Source, SourceKind};
+    use studio_core::time::Fps;
+    use studio_video::program::Program;
+    use studio_video::record::{FrameSink, MemoryFactory, MemoryStore, SinkFactory};
+    let Some(gpu) = studio_video::gpu_for_tests() else {
+        return;
+    };
+    let mut p = Project::new("t");
+    p.canvas.width = 320;
+    p.canvas.height = 180;
+    p.fps = Fps::F25;
+    p.sources.push(Source {
+        id: "c".into(),
+        name: "c".into(),
+        kind: SourceKind::Color {
+            rgba: [255, 255, 255, 255],
+        },
+    });
+    p.scenes.push(Scene {
+        id: "s".into(),
+        name: "s".into(),
+        layers: vec![Layer::full("c")],
+    });
+    let mut o = overlay(
+        "lt",
+        OverlayKind::LowerThird,
+        &[("title", "Sam"), ("subtitle", "Host")],
+    );
+    o.size_pct = 50.0;
+    let mut list = EditList::new(Fps::F25);
+    let ev = |at, op| OverlayEvent {
+        at,
+        overlay: "lt".into(),
+        op,
+    };
+    list.record_overlay(ev(0, OverlayOp::Set { def: o.clone() }));
+    list.record_overlay(ev(1_000_000, OverlayOp::Show));
+    list.record_overlay(ev(2_000_000, OverlayOp::Hide));
+    p.overlays.push(o);
+    let mut prog = Program::new(gpu, 320, 180);
+    let store = MemoryStore::default();
+    let mut f = MemoryFactory(store.clone());
+    let mut sink = f
+        .create(std::path::Path::new("out.mp4"), 320, 180, Fps::F25)
+        .unwrap();
+    let mut readers = std::collections::HashMap::new();
+    studio_video::rerender::render(
+        &p,
+        &list,
+        &mut readers,
+        &mut prog,
+        Fps::F25,
+        3_000_000,
+        sink.as_mut(),
+    )
+    .unwrap();
+    let _ = sink.finish();
+    let frames = store.0.lock().unwrap().values().next().unwrap().clone();
+    // How far the picture is from the one before anything was shown.
+    let base = frames[0].clone();
+    let ink = |f: &Frame| -> u64 {
+        f.rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(base.rgba.as_chunks::<4>().0)
+            .map(|(q, b)| (0..3).map(|c| u64::from(q[c].abs_diff(b[c]))).sum::<u64>())
+            .sum::<u64>()
+    };
+    let at = |us: u64| ink(&frames[(us / 40_000) as usize]);
+    assert_eq!(at(500_000), 0, "before it was shown");
+    assert!(at(900_000) == 0 && at(1_100_000) > 0, "in at its show time");
+    let (mid_in, held) = (at(1_100_000), at(1_700_000));
+    assert!(held > mid_in, "fading in: {mid_in} then {held}");
+    assert!(at(2_100_000) < held, "fading out after its hide");
+    assert_eq!(at(2_800_000), 0, "gone after the out animation");
+}

@@ -308,6 +308,7 @@ pub fn render_kept_media(
     let total = fps.frame_at(length_us);
     let mut edit_titles = EditTitles::new(edit);
     let mut bug = crate::bug::BugPainter::new();
+    let mut overlays = crate::overlay::OverlayPainter::new();
     for n in 0..total {
         let t = fps.time_of(n);
         let src_t = kept.map_or(t, |k| source_time(k, t));
@@ -356,6 +357,11 @@ pub fn render_kept_media(
         let marks = bug_draws_at(edit, t, project.bug.safe_area);
         if !marks.is_empty() {
             bug.paint(&mut frame, &marks);
+        }
+        // The overlays that were on air, on top of it, in the phase they were in.
+        let ovs = edit.overlay_draws_at(t, project.bug.safe_area);
+        if !ovs.is_empty() {
+            overlays.paint(&mut frame, &ovs);
         }
         sink.write(&frame)?;
         if !progress(n + 1, total) {
