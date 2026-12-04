@@ -37,6 +37,20 @@ use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::Micros;
 use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
+
+/// Set by tests to make the host record with the WebM writer, as on a machine with no H.264 encoder.
+#[cfg(test)]
+static FORCE_WEBM: AtomicBool = AtomicBool::new(false);
+
+/// The recording writer: the platform's own, or (in tests) the forced WebM one.
+fn host_sinks() -> Option<Box<dyn studio_video::record::SinkFactory>> {
+    #[cfg(test)]
+    if FORCE_WEBM.load(Ordering::SeqCst) {
+        return studio_video::gstmedia::GstSinks::webm()
+            .map(|s| Box::new(s) as Box<dyn studio_video::record::SinkFactory>);
+    }
+    studio_video::default_sinks(true)
+}
 use studio_io::cameras::CameraManager;
 use studio_io::secrets::{default_store, SecretStore};
 use studio_video::caption::{CaptionCue, CaptionLayer, CaptionPosition, CaptionStyle};
@@ -328,7 +342,7 @@ impl EditorPart {
         ) else {
             return Err(refuse("Record a show first, then edit it here"));
         };
-        let sinks = studio_video::default_sinks(true).ok_or_else(|| {
+        let sinks = host_sinks().ok_or_else(|| {
             refuse("No H.264 encoder found (install GStreamer with x264 or VideoToolbox)")
         })?;
         let gpu = Gpu::shared(Prefer::Fastest)
@@ -336,10 +350,12 @@ impl EditorPart {
             .map_err(|e| PressError::Refused(format!("No graphics adapter: {e}")))?;
         let mut n = 1;
         let out = loop {
+            // The file's type follows the writer: WebM when there is no H.264 encoder.
+            let ext = sinks.extension();
             let name = if n == 1 {
-                "program-edited.mp4".to_string()
+                format!("program-edited.{ext}")
             } else {
-                format!("program-edited-{n}.mp4")
+                format!("program-edited-{n}.{ext}")
             };
             let p = dir.join(name);
             if !p.exists() {
@@ -1145,6 +1161,12 @@ impl Rig {
                 }
             }
             self.note.push_str(&audio_note);
+            // Things to know that are not problems (for example: the files are WebM because no
+            // H.264 encoder is installed).
+            for n in &m.notes {
+                self.note.push_str(". ");
+                self.note.push_str(n.trim_end_matches('.'));
+            }
             if !m.problems.is_empty() {
                 self.note.push_str(&format!(
                     ". {} problems: {}",
@@ -1165,7 +1187,7 @@ impl Rig {
         let dir = (self.recordings)().map_err(refuse)?;
         std::fs::create_dir_all(&dir)
             .map_err(|e| refuse(format!("Could not make {}: {e}", dir.display())))?;
-        let Some(factory) = studio_video::default_sinks(true) else {
+        let Some(factory) = host_sinks() else {
             let _ = std::fs::remove_dir(&dir);
             return Err(refuse(
                 "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)".into(),
@@ -1935,13 +1957,25 @@ fn start(config: &HostConfig) -> Running {
                         }
                         g.clip_host = ch;
                         match &mut g.video {
-                            Some(v) => match v.begin_tick(now) {
+                            Some(v) => {
+                                // The pictures the outputs need besides the program are drawn in
+                                // the same render phase, with no lock held.
+                                v.set_aux_renders(studio_video::engine::AuxRenders {
+                                    preview: matches!(want, Some(CamWant::Preview)),
+                                    sanctuary: false,
+                                    scenes: match &want {
+                                        Some(CamWant::Scene(k)) => vec![k.to_string()],
+                                        _ => Vec::new(),
+                                    },
+                                });
+                                match v.begin_tick(now) {
                                 Ok(j) => Some(j),
                                 Err(e) => {
                                     tick_log(&format!("studio tick: {e}"));
                                     None
                                 }
-                            },
+                                }
+                            }
                             None => None,
                         }
                     }
@@ -1991,19 +2025,18 @@ fn start(config: &HostConfig) -> Running {
                                     }
                                 }
                                 live = Some((f.width, f.height, f.rgba));
+                                let aux = match &want {
+                                    Some(CamWant::Preview) => out.preview.clone(),
+                                    Some(CamWant::Scene(k)) => out.scene_frames.get(k.as_str()).cloned(),
+                                    None => None,
+                                };
+                                preview = aux.map(|f| {
+                                    let f = f.scaled(SIZE.0, SIZE.1);
+                                    (f.width, f.height, f.rgba)
+                                });
                             }
                             Err(e) => tick_log(&format!("studio tick: {e}")),
                         }
-                    }
-                    if let (Some(w), Some(v)) = (&want, &mut g.video) {
-                        let f = match w {
-                            CamWant::Preview => v.render_preview(),
-                            CamWant::Scene(k) => v.render_scene_frame(k),
-                        };
-                        preview = f.map(|f| {
-                            let f = f.scaled(SIZE.0, SIZE.1);
-                            (f.width, f.height, f.rgba)
-                        });
                     }
                     g.poll_recording();
                     g.captions.now = now;
@@ -2874,9 +2907,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Puts the writer back to the platform's own when a test is done, even when it fails.
+    struct WebmGuard;
+    impl Drop for WebmGuard {
+        fn drop(&mut self) {
+            FORCE_WEBM.store(false, Ordering::SeqCst);
+        }
+    }
+
     #[test]
     fn a_recorded_show_can_be_edited_and_rerendered_through_the_host() {
+        rerender_scenario(false);
+    }
+
+    #[test]
+    fn a_show_recorded_as_webm_can_be_edited_and_rerendered_through_the_host() {
+        if studio_video::gstmedia::GstSinks::webm().is_none() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_GST").is_none(),
+                "STUDIO_REQUIRE_GST is set but this machine cannot write WebM"
+            );
+            eprintln!("SKIPPED: this machine cannot write WebM (set STUDIO_REQUIRE_GST to make this an error)");
+            return;
+        }
+        rerender_scenario(true);
+    }
+
+    fn rerender_scenario(webm: bool) {
         let _turn = heavy();
+        let _guard = WebmGuard;
+        FORCE_WEBM.store(webm, Ordering::SeqCst);
+        let ext = if webm { "webm" } else { "mp4" };
         let dir = std::env::temp_dir().join(format!(
             "snapeye-host-rerender-{}",
             std::time::SystemTime::now()
@@ -2912,6 +2973,33 @@ mod tests {
                 .unwrap()
                 .clone()
         };
+        {
+            let manifest: Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join("iso.json")).unwrap())
+                    .unwrap();
+            let files: Vec<&str> = manifest["sources"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|f| f["file"].as_str())
+                .chain(manifest["program"].as_str())
+                .collect();
+            assert!(
+                !files.is_empty() && files.iter().all(|f| f.ends_with(ext)),
+                "files are .{ext}: {files:?}"
+            );
+            if webm {
+                assert!(
+                    manifest["notes"].to_string().contains("WebM"),
+                    "the manifest says why: {}",
+                    manifest["notes"]
+                );
+                assert!(
+                    r.to_string().contains("WebM"),
+                    "the Record note says it too: {r}"
+                );
+            }
+        }
         let e0 = edit(&r);
         assert_eq!(e0["editable"], true);
         // Edit it: cut to another scene half a second in, and add a lower third.
@@ -2954,6 +3042,11 @@ mod tests {
         assert_eq!(last["upToDate"], true);
         let path = std::path::PathBuf::from(last["path"].as_str().unwrap());
         assert!(path.exists() && std::fs::metadata(&path).unwrap().len() > 1000);
+        assert_eq!(
+            path.extension().and_then(|e| e.to_str()),
+            Some(ext),
+            "the edited cut keeps the writer's type"
+        );
         // An edit after the render says the render is older than the cut.
         let r = handle(&s, &json!({"op": "press", "id": "edit:undo"}));
         assert_eq!(edit(&r)["rerender"]["upToDate"], false);
@@ -3161,6 +3254,14 @@ mod tests {
     #[test]
     fn a_media_file_goes_into_the_pool_plays_and_gets_a_scene() {
         let _turn = heavy();
+        if !studio_video::clip::decoder_available() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_GST").is_none(),
+                "STUDIO_REQUIRE_GST is set but this machine has no media decoder"
+            );
+            eprintln!("SKIPPED: no media decoder on this machine (set STUDIO_REQUIRE_GST to make this an error)");
+            return;
+        }
         let tools = |n: &str| {
             std::process::Command::new(n)
                 .arg("-version")
@@ -3354,6 +3455,14 @@ mod tests {
     #[test]
     fn a_clip_does_what_it_was_told_when_it_ends() {
         let _turn = heavy();
+        if !studio_video::clip::decoder_available() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_GST").is_none(),
+                "STUDIO_REQUIRE_GST is set but this machine has no media decoder"
+            );
+            eprintln!("SKIPPED: no media decoder on this machine (set STUDIO_REQUIRE_GST to make this an error)");
+            return;
+        }
         let tools = |n: &str| {
             std::process::Command::new(n)
                 .arg("-version")
@@ -3588,21 +3697,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A picture source that takes half a second to answer, standing in for a slow render.
-    struct SlowSource;
-    impl studio_video::sources::VideoSource for SlowSource {
-        fn poll(&mut self, _now: Micros) -> Option<studio_video::frame::Frame> {
-            std::thread::sleep(Duration::from_millis(500));
-            None
-        }
-        fn size(&self) -> Option<(u32, u32)> {
-            None
-        }
-        fn describe(&self) -> String {
-            "slow".into()
-        }
-    }
-
     #[test]
     fn a_press_does_not_wait_for_a_slow_tick() {
         let _turn = heavy();
@@ -3617,12 +3711,11 @@ mod tests {
             let rig = g.as_ref().unwrap().rig.clone();
             drop(g);
             let mut rig = rig.lock().unwrap();
-            rig.video.as_mut().unwrap().add_source(
-                "slow",
-                Box::new(studio_video::sources::ThreadedSource::new(Box::new(
-                    SlowSource,
-                ))),
-            );
+            // Drawing the picture takes half a second, with no lock held.
+            rig.video
+                .as_mut()
+                .unwrap()
+                .set_render_delay_for_tests(Some(Duration::from_millis(500)));
         }
         // Every tick now takes half a second. A press must still answer quickly.
         std::thread::sleep(Duration::from_millis(300));
@@ -3645,7 +3738,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(70));
         }
         assert!(
-            worst < Duration::from_millis(200), // a 500 ms tick used to make this ~480 ms; the rest is the reply and a loaded machine
+            worst < Duration::from_millis(150), // a 500 ms render used to make this ~480 ms; the rest is the reply and a loaded machine
             "a press took {worst:?} while a tick was rendering"
         );
     }
