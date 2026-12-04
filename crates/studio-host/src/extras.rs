@@ -193,7 +193,7 @@ fn flag(arg: &Value, key: &str) -> bool {
 /// other press.
 pub fn press(
     g: &mut Rig,
-    now: Micros,
+    _now: Micros,
     id: &str,
     arg: Option<&Value>,
 ) -> Option<Result<(), PressError>> {
