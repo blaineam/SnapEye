@@ -52,6 +52,8 @@ pub struct Preset {
     #[serde(default)]
     pub bug: BugConfig,
     #[serde(default)]
+    pub output_formats: BTreeMap<String, crate::outformat::OutputFormat>,
+    #[serde(default)]
     pub rundown: Rundown,
     pub default_transition: Transition,
     /// The audio state the host gave when it was saved (its own JSON; handed back on apply).

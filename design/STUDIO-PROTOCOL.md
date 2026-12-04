@@ -149,6 +149,10 @@ bug_enable
 bug_clear
 cue_bug
 live
+output_format_set
+output_format_clear
+thumbnails_watch
+thumbnails_unwatch
 overlay_add
 overlay_edit
 overlay_delete
@@ -228,6 +232,32 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## Output formats and thumbnails
+
+- **Formats.** Each output (`stream`, `recording`, `vcam`, `ndi`, `srt`, `preview`) can have a shape
+  of its own cut from the program, saved in the project (`output_formats`) and in presets.
+  `output_format_set {output, preset?, crop?, follow_speed?}`: `preset` is `wide` (1920x1080),
+  `vertical` (1080x1920), `square` (1080x1080), `portrait` (1080x1350) (also `16:9`, `9:16`, `1:1`,
+  `4:5`) or `{w, h}` (16 to 7680 each way); `crop` is `"center"`, `"follow_program"` (the topmost
+  visible layer of the scene on air), `{"mode":"manual","rect":{x,y,w,h}}` (canvas units inside 0 to 1:
+  the window of the output's shape that fits in it) or `{"mode":"follow_source","id"}` (where that
+  source is in the scene on air; a removed source turns it back to centre); `follow_speed` 0.01 to 1
+  (1 jumps, 0.1 glides). Only what is given changes on an output that already has a format.
+  `output_format_clear {output}` goes back to the canvas's own shape. State items `{"kind":
+  "output_format", output, width, height, preset, crop, follow_speed}`; the compositor reads
+  `Studio::output_format(OutputKind)`. The bug and the overlays are drawn after the cut, on the
+  output's own canvas.
+- **Thumbnails.** A shell asks for the pictures its source strip needs with `thumbnails_watch
+  {client?, sources?, scenes?, max_w? (32 to 640, default 160), fps? (1 to 15, default 5)}`; each
+  client has one request, renewed by pressing again about every 5 s (it lapses after 10 s, so a
+  shell that goes away stops costing anything), and `thumbnails_unwatch {client?}` ends it. The
+  union of the live requests is `Studio::thumbnail_request(now)` (source ids, scene ids, the
+  largest `max_w`, the highest `fps`): the host gives it to the compositor each tick. The pictures
+  do not travel in the state. When the host makes a new one it calls `Studio::note_thumbnail(id)`,
+  and the state item `{"kind":"thumbnails", sources, scenes, max_w, fps, versions: {id: n}}` lets a
+  shell see which changed: it then fetches just those through the host's picture channel (a
+  `thumbnail` request returning a JPEG or PNG for an id), never a picture per tick in JSON.
 
 ## Overlay library, guests and comments
 

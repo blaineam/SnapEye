@@ -14,6 +14,7 @@ pub mod keys;
 pub mod layout;
 pub mod luma;
 pub mod media;
+pub mod outformat;
 pub mod overlay;
 pub mod project;
 pub mod rundown;

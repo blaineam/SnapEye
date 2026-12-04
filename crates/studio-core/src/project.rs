@@ -50,6 +50,10 @@ pub struct Project {
     /// Where the program holds when paused.
     #[serde(default, skip_serializing_if = "crate::show::PauseConfig::is_default")]
     pub pause: crate::show::PauseConfig,
+    /// Outputs that are not the canvas's own shape, by output name (`stream`, `recording`, `vcam`,
+    /// `ndi`, `srt`, `preview`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub output_formats: BTreeMap<String, crate::outformat::OutputFormat>,
     /// The overlay library (additive).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overlays: Vec<crate::overlay::Overlay>,
@@ -105,6 +109,7 @@ impl Project {
             media: vec![],
             bug: Default::default(),
             overlays: vec![],
+            output_formats: BTreeMap::new(),
             shows: vec![],
             presets: BTreeMap::new(),
             pause: Default::default(),
@@ -211,6 +216,21 @@ impl Project {
                 }
                 if !(0.0..=1.5).contains(volume) {
                     out.push(format!("clip '{}' has a volume outside 0..1.5", src.id));
+                }
+            }
+        }
+        for (name, f) in &self.output_formats {
+            if crate::outformat::parse_output(name).is_none() {
+                out.push(format!("no output called '{name}'"));
+            }
+            out.extend(
+                f.problems()
+                    .into_iter()
+                    .map(|p| format!("output '{name}': {p}")),
+            );
+            if let crate::outformat::Crop::FollowSource { id } = &f.crop {
+                if !self.sources.iter().any(|s| &s.id == id) {
+                    out.push(format!("output '{name}' follows unknown source '{id}'"));
                 }
             }
         }

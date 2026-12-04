@@ -197,7 +197,23 @@ pub struct Studio {
     comments: Vec<Comment>,
     comment_seq: u64,
     comment_on_screen: Option<String>,
+    /// What each shell wants thumbnails of, by client name, renewed by pressing again.
+    thumb_watch: BTreeMap<String, (ThumbWatch, Micros)>,
+    /// How many times each thumbnail has been remade (so a shell fetches only what changed).
+    thumb_versions: BTreeMap<Id, u64>,
 }
+
+/// What one shell wants thumbnails of.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThumbWatch {
+    pub sources: Vec<Id>,
+    pub scenes: Vec<Id>,
+    pub max_w: u32,
+    pub fps: u32,
+}
+
+/// How long a thumbnail request lives without being renewed.
+const THUMB_TTL: Micros = 10_000_000;
 
 /// The rundown as it was before an edit (for undo and redo).
 #[derive(Clone)]
@@ -247,6 +263,8 @@ impl Studio {
             comments: vec![],
             comment_seq: 0,
             comment_on_screen: None,
+            thumb_watch: BTreeMap::new(),
+            thumb_versions: BTreeMap::new(),
         }
     }
 
@@ -357,6 +375,11 @@ impl Studio {
         }
         self.project.scenes.retain(|s| !mine.contains(&s.id));
         self.project.sources.retain(|s| s.id != source);
+        for f in self.project.output_formats.values_mut() {
+            if matches!(&f.crop, crate::outformat::Crop::FollowSource { id } if id == source) {
+                f.crop = crate::outformat::Crop::Center;
+            }
+        }
         self.clips.remove(source);
         self.retire.retain(|(c, _)| c != source);
         // cues that switched to a removed scene lose that action; the rest of the cue stays
@@ -1364,6 +1387,18 @@ impl Surface for Studio {
                 "active": p.rundown_name.as_deref() == Some(name.as_str()),
             }));
         }
+        for (name, f) in &p.output_formats {
+            items.push(json!({
+                "kind": "output_format", "output": name, "width": f.width, "height": f.height,
+                "preset": f.preset, "crop": f.crop, "follow_speed": f.follow_speed,
+            }));
+        }
+        if let Some(req) = self.thumbnail_request(self.last_now) {
+            items.push(json!({
+                "kind": "thumbnails", "sources": req.sources, "scenes": req.scenes,
+                "max_w": req.max_w, "fps": req.fps, "versions": self.thumb_versions,
+            }));
+        }
         for pr in &crate::overlay::PRESETS {
             items.push(json!({"kind": "overlay_preset", "id": pr.id, "name": pr.name, "overlay_kind": pr.kind}));
         }
@@ -1650,6 +1685,14 @@ impl Surface for Studio {
             "comment_add" | "comment_pin" | "comment_hide" | "comment_ban" | "comment_show"
             | "comment_clear" => {
                 self.comment_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "output_format_set"
+            | "output_format_clear"
+            | "thumbnails_watch"
+            | "thumbnails_unwatch" => {
+                self.format_press(now, id, arg)
                     .map_err(PressError::Refused)?;
                 return Ok(());
             }
@@ -3484,6 +3527,7 @@ impl Studio {
                     scene_layouts: p.scene_layouts.clone(),
                     layouts: p.layouts.clone(),
                     bug: p.bug.clone(),
+                    output_formats: p.output_formats.clone(),
                     rundown: p.rundown.clone(),
                     default_transition: self.transition.clone(),
                     audio: a.get("audio").cloned().unwrap_or(Value::Null),
@@ -3606,6 +3650,7 @@ impl Studio {
         self.project.scene_layouts = p.scene_layouts;
         self.project.layouts = p.layouts;
         self.project.bug = p.bug;
+        self.project.output_formats = p.output_formats;
         self.bug_rt.clear();
         self.project.rundown = p.rundown.clone();
         self.project.rundown_name = None;
@@ -3738,6 +3783,193 @@ impl Studio {
             show_minutes,
         };
         crate::show::preflight(self.preflight_inputs.as_ref(), &facts)
+    }
+}
+
+// ----- output formats and thumbnails -----
+
+impl Studio {
+    /// The shape of an output, when it is not the canvas's own.
+    pub fn output_format(
+        &self,
+        output: crate::bug::OutputKind,
+    ) -> Option<&crate::outformat::OutputFormat> {
+        self.project
+            .output_formats
+            .get(crate::outformat::output_name(output))
+    }
+
+    /// What thumbnails the shells want now (the union of every shell's live request): the host
+    /// hands it to the compositor each tick.
+    pub fn thumbnail_request(&self, now: Micros) -> Option<ThumbWatch> {
+        let mut out = ThumbWatch::default();
+        for (w, at) in self.thumb_watch.values() {
+            if now.saturating_sub(*at) > THUMB_TTL {
+                continue;
+            }
+            for s in &w.sources {
+                if !out.sources.contains(s) {
+                    out.sources.push(s.clone());
+                }
+            }
+            for s in &w.scenes {
+                if !out.scenes.contains(s) {
+                    out.scenes.push(s.clone());
+                }
+            }
+            out.max_w = out.max_w.max(w.max_w);
+            out.fps = out.fps.max(w.fps);
+        }
+        out.sources.sort();
+        out.scenes.sort();
+        (!out.sources.is_empty() || !out.scenes.is_empty()).then_some(out)
+    }
+
+    /// The host made a new picture for `id`: its version goes up (shells compare the versions in
+    /// the state and fetch only the pictures that changed).
+    pub fn note_thumbnail(&mut self, id: &str) {
+        *self.thumb_versions.entry(id.into()).or_insert(0) += 1;
+    }
+
+    fn format_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        match id {
+            "output_format_set" => {
+                // output_format_set {output, preset: "wide"|"vertical"|"square"|"portrait" | {w,h},
+                //                    crop?: "center"|"follow_program"|{mode:"manual",rect}|{mode:"follow_source",id},
+                //                    follow_speed?}
+                let name = text("output").ok_or("'output_format_set' needs 'output'")?;
+                if crate::outformat::parse_output(name).is_none() {
+                    return Err(format!(
+                        "'{name}' is not stream, recording, vcam, ndi, srt or preview"
+                    ));
+                }
+                let old = self.project.output_formats.get(name).cloned();
+                let (width, height, preset) = match a.get("preset") {
+                    Some(Value::String(p)) => {
+                        let pr = crate::outformat::CanvasPreset::parse(p).ok_or_else(|| {
+                            format!("'{p}' is not wide, vertical, square or portrait")
+                        })?;
+                        let (w, h) = pr.size();
+                        (w, h, Some(pr))
+                    }
+                    Some(Value::Object(o)) => {
+                        let g = |k: &str| {
+                            o.get(k)
+                                .and_then(Value::as_u64)
+                                .ok_or(format!("a size needs '{k}'"))
+                        };
+                        (g("w")? as u32, g("h")? as u32, None)
+                    }
+                    Some(_) => return Err("preset is a name or {w, h}".into()),
+                    None => match &old {
+                        Some(o) => (o.width, o.height, o.preset),
+                        None => return Err("'output_format_set' needs a preset or a size".into()),
+                    },
+                };
+                let crop = match a.get("crop") {
+                    None => old.as_ref().map_or(crate::outformat::Crop::Center, |o| o.crop.clone()),
+                    Some(Value::String(c)) => match c.as_str() {
+                        "center" => crate::outformat::Crop::Center,
+                        "follow_program" => crate::outformat::Crop::FollowProgram,
+                        other => return Err(format!("'{other}' is not center or follow_program (use an object for manual and follow_source)")),
+                    },
+                    Some(v) => serde_json::from_value(v.clone()).map_err(|e| format!("bad crop: {e}"))?,
+                };
+                let follow_speed = match a.get("follow_speed") {
+                    None => old.as_ref().map_or(0.12, |o| o.follow_speed),
+                    Some(v) => v.as_f64().ok_or("follow_speed is a number")? as f32,
+                };
+                let f = crate::outformat::OutputFormat {
+                    width,
+                    height,
+                    preset,
+                    crop,
+                    follow_speed,
+                };
+                if let Some(p) = f.problems().into_iter().next() {
+                    return Err(p);
+                }
+                if let crate::outformat::Crop::FollowSource { id } = &f.crop {
+                    if !self.project.sources.iter().any(|s| &s.id == id) {
+                        return Err(StudioError::UnknownSource(id.clone()).to_string());
+                    }
+                }
+                self.project.output_formats.insert(name.to_string(), f);
+                Ok(())
+            }
+            "output_format_clear" => {
+                let name = text("output")
+                    .or(a.as_str())
+                    .ok_or("'output_format_clear' needs 'output'")?;
+                self.project
+                    .output_formats
+                    .remove(name)
+                    .map(|_| ())
+                    .ok_or_else(|| format!("'{name}' has no format of its own"))
+            }
+            "thumbnails_watch" => {
+                // thumbnails_watch {client?, sources?, scenes?, max_w?, fps?}: renew it about every 5 s
+                let list = |k: &str| -> Result<Vec<Id>, String> {
+                    match a.get(k) {
+                        None => Ok(vec![]),
+                        Some(v) => v
+                            .as_array()
+                            .ok_or(format!("{k} is a list of ids"))?
+                            .iter()
+                            .map(|i| {
+                                i.as_str()
+                                    .map(String::from)
+                                    .ok_or(format!("{k} is a list of ids"))
+                            })
+                            .collect(),
+                    }
+                };
+                let sources = list("sources")?;
+                let scenes = list("scenes")?;
+                if let Some(s) = sources
+                    .iter()
+                    .find(|s| !self.project.sources.iter().any(|x| &&x.id == s))
+                {
+                    return Err(StudioError::UnknownSource(s.clone()).to_string());
+                }
+                if let Some(s) = scenes.iter().find(|s| self.project.scene(s).is_none()) {
+                    return Err(StudioError::UnknownScene(s.clone()).to_string());
+                }
+                if sources.len() + scenes.len() > 64 {
+                    return Err("at most 64 thumbnails at a time".into());
+                }
+                let max_w = a.get("max_w").and_then(Value::as_u64).unwrap_or(160);
+                let fps = a.get("fps").and_then(Value::as_u64).unwrap_or(5);
+                if !(32..=640).contains(&max_w) {
+                    return Err("max_w is 32 to 640 pixels".into());
+                }
+                if !(1..=15).contains(&fps) {
+                    return Err("fps is 1 to 15".into());
+                }
+                let client = text("client").unwrap_or("default").to_string();
+                self.thumb_watch.insert(
+                    client,
+                    (
+                        ThumbWatch {
+                            sources,
+                            scenes,
+                            max_w: max_w as u32,
+                            fps: fps as u32,
+                        },
+                        now,
+                    ),
+                );
+                Ok(())
+            }
+            _ => {
+                let client = text("client").or(a.as_str()).unwrap_or("default");
+                self.thumb_watch.remove(client);
+                Ok(())
+            }
+        }
     }
 }
 
