@@ -58,6 +58,8 @@ export function toSnapshot(sv, ctx = {}) {
     })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
+    pause: items.find((i) => i.kind === "pause") ?? { paused: false, scene: null, recording: null, recording_paused: false },
+    pauseCard: items.find((i) => i.kind === "pause_card") ?? null,
     keys: items.find((i) => i.kind === "keys") ?? null,
     keyers,
     cleanup,
@@ -114,6 +116,8 @@ export function toRequest(id, arg, snap) {
     case "set_duration": case "opt:transition_ms": return { op: "set_option", id: "duration_ms", value: +arg };
     case "title_show": return press("title:" + arg.template, arg.values);
     case "title_hide": return press("title_off");
+    case "pause": return press("pause", arg);
+    case "pause_card_set": return press("pause_card_set", arg);
     case "director_on": return snap.director.on === !!(arg ?? !snap.director.on) ? null : press("auto");
     case "director_resume": return press("auto_resume");
     case "director_pace": return { op: "set_option", id: "pace", value: +arg };

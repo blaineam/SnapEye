@@ -65,6 +65,8 @@ export function createFakeEngine(opts = {}) {
     keyers: { builtin: { available: true }, neural: { available: false, why: "No background-removal model is installed" }, external: { available: false, command: "" } },
     program: "wide", preview: "closeup", beforeStandby: null,
     transition: { kind: "fade", ms: 500, active: null },
+    pause: { paused: false, scene: null, recording: null, recording_paused: false },
+    pauseCard: { message: "We'll be right back", logo: null, countdown_to_us: null },
     cues: [
       { id: "c1", name: "Welcome", scene: "wide", note: "Fade up on the wide shot" },
       { id: "c2", name: "Reading", scene: "closeup", title: { template: "lower", values: { name: "Sam Rivera", role: "Reading" } } },
@@ -489,6 +491,8 @@ export function createFakeEngine(opts = {}) {
         }
         case "standby_confirm": if (s.standby.pending) { const k = s.standby.pending.kind; s.standby.pending = null; doStandby(k); } break;
         case "standby_cancel": s.standby.pending = null; break;
+        case "pause": s.pause = { ...s.pause, paused: typeof arg === "boolean" ? arg : !s.pause.paused }; break;
+        case "pause_card_set": { const a = arg || {}; if ("message" in a) s.pauseCard.message = a.message; if ("logo" in a) s.pauseCard.logo = a.logo; if ("countdown_s" in a) s.pauseCard.countdown_to_us = a.countdown_s == null ? null : a.countdown_s * 1e6; break; }
         case "standby_now": doStandby("standby"); break;
         case "standby_resume": doStandby("resume"); break;
         case "standby_undo": undoStandby(); break;

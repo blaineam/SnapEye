@@ -931,6 +931,24 @@ if (want("hidden-scenes")) {
   await page.context().close();
 }
 
+// ---- pause: the holding card, the button next to Go live, Ctrl+H, the card's settings in Scenes
+if (want("pause")) {
+  const page = await open("&builtin=1", { live: true });
+  check(await page.getByTestId("pause").count() === 0, "Pause only shows once there is something to pause", "pause shown when idle");
+  await page.evaluate(() => window.studioTest.engine.press("record")); await advance(page, 300);
+  await page.getByTestId("pause").click();
+  check((await state(page)).pause.paused === true && await page.getByTestId("paused-pill").count() === 1, "Pause puts the pause card up and says so", "not paused");
+  await page.keyboard.press("Control+h");
+  check((await state(page)).pause.paused === false, "Ctrl+H resumes", "still paused");
+  await tab(page, "Scenes");
+  check(await page.getByTestId("more-scenes").getByText("Paused").count() === 1, "the Paused scene is under More scenes", "not listed");
+  await page.locator('[data-pc="message"]').fill("Back at 7:30"); await page.locator('[data-pc="countdown_s"]').fill("90");
+  await page.getByTestId("pause-card-save").click();
+  const pc = (await state(page)).pauseCard;
+  check(pc.message === "Back at 7:30" && pc.countdown_to_us === 90e6, "the pause card's message and countdown can be set", JSON.stringify(pc));
+  await page.context().close();
+}
+
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) {
   const outDir = process.env.STUDIO_SHOTS || shots;

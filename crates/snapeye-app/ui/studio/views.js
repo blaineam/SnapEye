@@ -109,6 +109,29 @@ function chromaPanel(s, L, si) {
     <div><div class="muted small">View</div><div class="seg" role="radiogroup" aria-label="Key view">${[["result", "Result"], ["before", "Before"], ["matte", "Matte only"], ["split", "Before | After"]].map(([v, l]) => `<button role="radio" aria-checked="${view === v}" data-ckview="${v}">${l}</button>`).join("")}</div></div></div>`;
 }
 
+/* Scenes the engine keeps out of the strip until they are used (Paused, Audio only), and the holding card's settings. */
+function moreScenes(s) {
+  const hidden = s.scenes.filter((x) => x.hidden); if (!hidden.length) return "";
+  return `<div class="card" data-testid="more-scenes"><h2>More scenes <span class="muted small">kept out of the strip until you use them</span></h2><div class="stack">${hidden.map((x) => `<div class="row between"><span>${esc(x.name)}</span><button class="btn small" data-act="set_preview" data-arg="${esc(x.id)}" aria-label="Put ${esc(x.name)} in preview">Preview</button></div>`).join("")}</div></div>`;
+}
+function pauseCardEditor(s) {
+  const p = s.pauseCard; if (!p) return "";
+  const secs = p.countdown_to_us ? "" : "";
+  return `<div class="card" data-testid="pause-card-editor"><h2>Pause card <span class="muted small">shown when you pause: <kbd>Ctrl</kbd>+<kbd>H</kbd></span></h2><div class="stack">
+    <label class="f">Message <input type="text" data-pc="message" value="${esc(p.message ?? "")}" placeholder="We'll be right back"></label>
+    <label class="f">Logo (picture file) <span class="row"><input type="text" data-pc="logo" value="${esc(p.logo ?? "")}" placeholder="C:\\Brand\\logo.png"><button class="btn small quiet" data-pc-nologo ${p.logo ? "" : "disabled"}>Remove</button></span></label>
+    <label class="f">Countdown (seconds, empty for none) <input type="number" min="0" max="3600" step="5" data-pc="countdown_s" value="${secs}" style="width:120px"></label>
+    <div class="row"><button class="btn small primary" data-pc-save data-testid="pause-card-save">Save</button><button class="btn small" data-act="pause" data-testid="pause-toggle">${s.pause?.paused ? "Resume" : "Pause now"}</button></div></div></div>`;
+}
+function wirePauseCard(main, ctx) {
+  main.querySelector("[data-pc-save]")?.addEventListener("click", () => {
+    const g = (k) => main.querySelector(`[data-pc="${k}"]`).value.trim();
+    const n = g("countdown_s");
+    ctx.send("pause_card_set", { message: g("message"), logo: g("logo") || null, countdown_s: n === "" ? null : +n });
+  });
+  main.querySelector("[data-pc-nologo]")?.addEventListener("click", () => ctx.send("pause_card_set", { logo: null }));
+}
+
 views.scenes = {
   render(s, ctx) {
     const sc = s.scenes.find((x) => x.id === ctx.ui.selection.scene) ?? s.scenes[0]; ctx.ui.selection.scene = sc.id;
@@ -131,9 +154,10 @@ views.scenes = {
           <label class="f">Softness <span>${pct(L.luma.softness)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.softness)}" data-lk="softness" aria-label="Luma key softness"></label>
           <label class="row"><input type="checkbox" data-lk="invert" ${L.luma.invert ? "checked" : ""}> Invert (keep the dark parts)</label>` : ""}
           ${chromaPanel(s, L, ctx.ui.selection)}
-          <button class="btn small danger" data-removelayer>Remove layer</button></div>` : ""}</div></div>`;
+          <button class="btn small danger" data-removelayer>Remove layer</button></div>` : ""}</div></div>${moreScenes(s)}${pauseCardEditor(s)}`;
   },
   mount(main, s, ctx) {
+    wirePauseCard(main, ctx);
     const sc = s.scenes.find((x) => x.id === ctx.ui.selection.scene); const si = ctx.ui.selection;
     const rectEl = (el) => { const st = el.style; return { x: parseFloat(st.left) / 100, y: parseFloat(st.top) / 100, w: parseFloat(st.width) / 100, h: parseFloat(st.height) / 100 }; };
     main.querySelector("[data-scenepick]").addEventListener("change", (e) => { si.scene = e.target.value; si.layer = 0; ctx.rerender(); });

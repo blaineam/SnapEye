@@ -124,6 +124,7 @@ function renderChrome(s) {
   $("#status").innerHTML = [
     live ? `<span class="pill onair" data-testid="onair" id="studio-pill-live"><i></i>Live</span>` : "",
     rec ? `<span class="pill onair" data-testid="recording" id="studio-pill-rec"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
+    s.pause?.paused ? `<span class="pill info" data-testid="paused-pill"><i></i>Paused</span>` : "",
     s.standby.active ? `<span class="pill info" data-testid="standby-pill"><i></i>Standby</span>` : "",
     s.director.on ? `<span class="pill info" data-testid="auto-pill"><i></i>Auto</span>` : "",
     s.captions.enabled ? `<span class="pill info" data-testid="cc-pill"><i></i>CC${s.captions.hidden ? " hidden" : ""}</span>` : "",
@@ -134,6 +135,7 @@ function renderChrome(s) {
   const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""}>${esc(x.name)}</option>`).join("");
   const phase = s.recording.phase, mode = ui.outMode;
   $("#recctl").innerHTML = (mode !== "stream" ? `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` : `<span></span>`) +
+    ((live || rec || s.pause?.paused) ? `<button class="btn ${s.pause?.paused ? "primary" : ""}" id="studio-pause" data-act="pause" aria-pressed="${!!s.pause?.paused}" data-testid="pause" title="Pause: put the holding card on air (Ctrl+H)">${s.pause?.paused ? "Resume" : "Pause"}</button>` : "") +
     (mode !== "record" ? `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>` : "");
 }
 
@@ -206,6 +208,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest?.("#subtabs") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
     const g = last && groupsOf(last).find((x) => x.id === panel); if (g) { const i = g.subs.findIndex(([k]) => k === tab) + (e.key === "ArrowRight" ? 1 : -1); tabTo(g.subs[(i + g.subs.length) % g.subs.length][0]); $("#subtabs [aria-selected=true]")?.focus(); return; }
   }
+  if (e.ctrlKey && (e.key === "h" || e.key === "H") && last && !last.keys) { e.preventDefault(); send("pause"); return; }
   if (e.altKey && /^[1-9]$/.test(e.key) && last) { const g = groupsOf(last)[+e.key - 1]; if (g) { e.preventDefault(); openGroup(g.id); return; } }
   if (e.key === "Escape" && panel && !e.target.closest("dialog") && !ui.capturing) { e.preventDefault(); closePanel(); $(`#rail [data-panel]`)?.blur(); return; }
   if (last?.keys && !ui.capturing && !e.target.closest("input, select, textarea, dialog")) {

@@ -325,3 +325,6 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 @media (max-width: 760px) { .controls .rec-controls > :first-child { margin-right: 0; } }
 @media (max-width: 760px) { .sourcestrip { position: static; margin-top: 6px; background: var(--surface-2); backdrop-filter: none; } .sourcestrip .scene .nm { color: #fff; } .floatctl { background: var(--surface-2); color: var(--text); } .floatctl .seg button, .floatctl label { color: var(--text); } .floatctl .seg { flex-wrap: wrap; } }
 .sourcestrip .thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--mon); }
+.controls .rec-controls { grid-template-columns: 1fr auto 1fr; } .controls .rec-controls > #studio-pause { grid-column: 3; justify-self: start; margin-left: 18px; }
+@media (max-width: 760px) { .controls .rec-controls { grid-template-columns: auto auto 1fr; } .controls .rec-controls > #studio-pause { grid-column: auto; margin-left: 0; } }
+.controls .rec-controls > * { grid-row: 1; } @media (max-width: 760px) { .controls .rec-controls > * { grid-row: auto; } }
