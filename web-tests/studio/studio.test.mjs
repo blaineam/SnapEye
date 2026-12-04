@@ -949,6 +949,15 @@ if (want("pause")) {
   await page.context().close();
 }
 
+// ---- the stage clock follows this computer's time zone
+if (want("clock-offset")) {
+  const page = await open();
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true)); await advance(page, 300);
+  const [got, want_] = await page.evaluate(() => [window.studioTest.engine.state().clockOffset, -new Date().getTimezoneOffset()]);
+  check(got === want_, "the page tells the slides engine its time zone once", `sent ${got}, expected ${want_}`);
+  await page.context().close();
+}
+
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) {
   const outDir = process.env.STUDIO_SHOTS || shots;

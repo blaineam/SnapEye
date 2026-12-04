@@ -46,7 +46,7 @@ const keep = (k, v) => { try { localStorage.setItem("studio." + k, v); } catch {
 const ui = { dragging: false, selection: {}, notice: null, previewMode: stored("previewMode", "0") === "1", outMode: OUT_MODES.some(([k]) => k === stored("outMode", "both")) ? stored("outMode", "both") : "both" };
 // Dots on the rail for things that are happening right now.
 const BADGES = { destinations: (s) => s.stream.live, media: (s) => !!s.media?.clips?.some((c) => c.state === "playing"), rundown: (s) => s.cueIndex >= 0 && s.cueIndex < s.cues.length - 1 && false };
-let last = null, lastSig = "", lastBanner = "";
+let last = null, lastSig = "", lastBanner = "", sentClock = false;
 const $ = (s) => document.querySelector(s);
 
 const volatile = (s) => {
@@ -172,6 +172,8 @@ function render(force) {
   const open = groups.find((g) => g.id === panel);
   if (open && !open.subs.some(([k]) => k === tab)) tab = open.subs[0][0];
   last = s;
+  // The stage clock follows this computer's time zone (sent once, when the engine has slides).
+  if (s.presentation?.available && s.presentation?.enabled && !sentClock) { sentClock = true; send("pres_clock_offset", { minutes: -new Date().getTimezoneOffset() }); }
   const sig = volatile(s);
   if (force || sig !== lastSig) {
     lastSig = sig;

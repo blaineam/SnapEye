@@ -491,6 +491,7 @@ export function createFakeEngine(opts = {}) {
         }
         case "standby_confirm": if (s.standby.pending) { const k = s.standby.pending.kind; s.standby.pending = null; doStandby(k); } break;
         case "standby_cancel": s.standby.pending = null; break;
+        case "pres_clock_offset": s.clockOffset = arg?.minutes; break;
         case "pause": s.pause = { ...s.pause, paused: typeof arg === "boolean" ? arg : !s.pause.paused }; break;
         case "pause_card_set": { const a = arg || {}; if ("message" in a) s.pauseCard.message = a.message; if ("logo" in a) s.pauseCard.logo = a.logo; if ("countdown_s" in a) s.pauseCard.countdown_to_us = a.countdown_s == null ? null : a.countdown_s * 1e6; break; }
         case "standby_now": doStandby("standby"); break;

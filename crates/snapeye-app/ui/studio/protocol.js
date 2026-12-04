@@ -116,6 +116,7 @@ export function toRequest(id, arg, snap) {
     case "set_duration": case "opt:transition_ms": return { op: "set_option", id: "duration_ms", value: +arg };
     case "title_show": return press("title:" + arg.template, arg.values);
     case "title_hide": return press("title_off");
+    case "pres_clock_offset": return press("pres_clock_offset", arg);
     case "pause": return press("pause", arg);
     case "pause_card_set": return press("pause_card_set", arg);
     case "director_on": return snap.director.on === !!(arg ?? !snap.director.on) ? null : press("auto");
