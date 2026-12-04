@@ -216,29 +216,102 @@ final class StudioHostTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = try TestClip.make(seconds: 6, at: dir.appendingPathComponent("Intro.mp4"))
-        let info = try await ClipFileProbe.probe(url: url)
+        let info = try await MediaProbe.probe(url: url)
         XCTAssertTrue(info.hasAudio); XCTAssertNotNil(info.thumbnailPath)
         let h = host()
         let model = StudioModel(transport: h)
         await model.refresh()
         await model.addClip(info)
         XCTAssertNil(model.message, model.message ?? "")
-        var clip = try XCTUnwrap(model.state.engineClips.first, "a clip from the file")
+        var clip = try XCTUnwrap(model.state.clips.first, "a clip from the file")
         XCTAssertEqual(Double(clip.durationUs) / 1e6, 6.0, accuracy: 0.3); XCTAssertTrue(clip.audio); XCTAssertEqual(clip.state, "idle")
         let id = clip.id
         let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == clip.sceneId || $0.name.contains("Intro") }, "a scene for the clip")
         // Taking the scene starts the clip.
         await model.press("preview:" + scene.itemID); await model.press("cut")
-        clip = try XCTUnwrap(model.state.engineClips.first); XCTAssertEqual(clip.state, "playing")
+        clip = try XCTUnwrap(model.state.clips.first); XCTAssertEqual(clip.state, "playing")
         await model.press("media_pause", arg: ["clip": id])
-        XCTAssertEqual(try XCTUnwrap(model.state.engineClips.first).state, "paused")
+        XCTAssertEqual(try XCTUnwrap(model.state.clips.first).state, "paused")
         await model.press("media_seek", arg: ["clip": id, "ms": 4000])
-        XCTAssertEqual(Double(try XCTUnwrap(model.state.engineClips.first).positionUs) / 1e6, 4.0, accuracy: 0.3)
+        XCTAssertEqual(Double(try XCTUnwrap(model.state.clips.first).positionUs) / 1e6, 4.0, accuracy: 0.3)
         await model.press("media_stop", arg: ["clip": id])
-        XCTAssertEqual(try XCTUnwrap(model.state.engineClips.first).state, "idle")
+        XCTAssertEqual(try XCTUnwrap(model.state.clips.first).state, "idle")
         // Not a video: refused in words.
         let bad = dir.appendingPathComponent("notes.txt"); try Data("hello".utf8).write(to: bad)
         await model.press("media_import", arg: ["path": bad.path, "name": "notes", "duration_us": 1_000_000])
         XCTAssertNotNil(model.message)
+    }
+
+    /// A playing clip reaches the program: the picture changes colour each second and the recording has the clip's tone.
+    func testAPlayingClipReachesTheProgramPictureAndTheRecordedSound() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("play-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try TestClip.make(seconds: 6, at: dir.appendingPathComponent("Colours.mp4"))
+        let recDir = dir.appendingPathComponent("rec"); try FileManager.default.createDirectory(at: recDir, withIntermediateDirectories: true)
+        let h = StudioHost(recordingsDirectory: recDir, keysFile: nil)
+        let model = StudioModel(transport: h)
+        await model.refresh()
+        try XCTSkipIf(model.state.preview["video"] == .null, "the video engine did not start on this simulator")
+        await model.addClip(try await MediaProbe.probe(url: url))
+        let clip = try XCTUnwrap(model.state.clips.first); let id = clip.id
+        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == clip.sceneId || $0.name.contains("Colours") })
+        await model.press("record")
+        let t0 = Date()
+        while !model.state.recording && Date().timeIntervalSince(t0) < 90 { try await Task.sleep(for: .milliseconds(100)); await model.refresh() }
+        XCTAssertTrue(model.state.recording)
+        await model.press("preview:" + scene.itemID); await model.press("cut")   // taking the scene plays the clip
+        // Sample the program picture for about five seconds: the colour of the middle pixel.
+        func name(_ p: (UInt8, UInt8, UInt8)) -> String? {
+            let (r, g, b) = p
+            if r > 160 && g < 110 && b < 110 { return "red" }
+            if g > 140 && r < 110 && b < 130 { return "green" }
+            if b > 160 && r < 120 && g < 140 { return "blue" }
+            if r > 200 && g > 200 && b > 200 { return "white" }
+            return nil
+        }
+        var seen: [String] = []
+        let sampleStart = Date()
+        while Date().timeIntervalSince(sampleStart) < 5.5 {
+            if let f = h.frame(), f.rgba.count >= f.width * f.height * 4 {
+                let i = ((f.height / 2) * f.width + f.width / 2) * 4
+                if let c = name((f.rgba[i], f.rgba[i + 1], f.rgba[i + 2])), seen.last != c { seen.append(c) }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        print("RECDIAG colours seen \(seen), clip state \(model.state.clips.first?.state ?? "?")")
+        await model.press("media_stop", arg: ["clip": id])
+        await model.press("record")
+        let t1 = Date()
+        while model.state.recordingPhase != "idle" && Date().timeIntervalSince(t1) < 90 { try await Task.sleep(for: .milliseconds(100)); await model.refresh() }
+        XCTAssertGreaterThanOrEqual(seen.count, 3, "the program showed the clip's colours changing: \(seen)")
+        XCTAssertEqual(Array(seen.prefix(3)), ["red", "green", "blue"], "in the clip's order: \(seen)")
+        // The recorded program file carries the clip's 440 Hz tone.
+        try await Task.sleep(for: .seconds(1))
+        let files = (FileManager.default.enumerator(at: recDir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
+        let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
+        let program = try XCTUnwrap(files.max { size($0) < size($1) })
+        let asset = AVURLAsset(url: program)
+        let track = try XCTUnwrap(asset.tracksSync(.audio).first, "a sound track")
+        let reader = try AVAssetReader(asset: asset)
+        let out = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000])
+        reader.add(out); XCTAssertTrue(reader.startReading())
+        var mono: [Float] = []
+        while let sb = out.copyNextSampleBuffer(), let bb = CMSampleBufferGetDataBuffer(sb) {
+            var len = 0; var ptr: UnsafeMutablePointer<CChar>?
+            CMBlockBufferGetDataPointer(bb, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &ptr)
+            if let ptr { ptr.withMemoryRebound(to: Float.self, capacity: len / 4) { mono += Array(UnsafeBufferPointer(start: $0, count: len / 4)) } }
+        }
+        func goertzel(_ x: ArraySlice<Float>, _ f: Double) -> Double {
+            let k = 2 * cos(2 * .pi * f / 48_000); var s1 = 0.0, s2 = 0.0
+            for v in x { let s0 = Double(v) + k * s1 - s2; s2 = s1; s1 = s0 }
+            return (s1 * s1 + s2 * s2 - k * s1 * s2) / Double(x.count * x.count)
+        }
+        var best = 0.0, other = 1e-12, i = 0
+        while i + 8192 <= mono.count { let w = mono[i..<(i + 8192)]; let t = goertzel(w, 440); if t > best { best = t; other = goertzel(w, 1_000) + 1e-12 }; i += 8192 }
+        print("RECDIAG tone power \(best) vs 1 kHz \(other), \(mono.count) samples")
+        XCTAssertGreaterThan(best, 1e-4, "the clip's 440 Hz tone is in the recording")
+        XCTAssertGreaterThan(best, 20 * other)
     }
 }

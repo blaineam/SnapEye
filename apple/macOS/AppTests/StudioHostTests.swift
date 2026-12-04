@@ -242,7 +242,7 @@ final class StudioHostTests: XCTestCase {
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let model = StudioModel(transport: host)
         await model.refresh()
-        let info = try await ClipFileProbe.probe(url: url, id: "bumper")
+        let info = try await MediaProbe.probe(url: url, id: "bumper")
         XCTAssertTrue(info.hasAudio); XCTAssertEqual(Double(info.durationUs) / 1e6, 3.0, accuracy: 0.2)
         await model.press("media_import", arg: info.importArgument)
         if let m = model.message, m.contains("isn't a video or sound file") {
@@ -250,23 +250,23 @@ final class StudioHostTests: XCTestCase {
         }
         XCTAssertNil(model.message, model.message ?? "")
         // The import already made a clip (named from the file); make its scene, then take it.
-        let clip = try XCTUnwrap(model.state.engineClips.first, "the clip is in the state (message: \(model.message ?? "none"); items: \(model.state.items.filter { ["clip", "media_item", "media"].contains($0.kind) }.map { "\($0.kind):\($0.itemID)" }))")
+        let clip = try XCTUnwrap(model.state.clips.first, "the clip is in the state (message: \(model.message ?? "none"); items: \(model.state.items.filter { ["clip", "media_item", "media"].contains($0.kind) }.map { "\($0.kind):\($0.itemID)" }))")
         let cid = clip.id
         XCTAssertEqual(clip.state, "idle"); XCTAssertTrue(clip.audio); XCTAssertEqual(Double(clip.durationUs) / 1e6, 3.0, accuracy: 0.2)
         await model.press("media_scene", arg: ["id": cid])
         let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == clip.name }, "a scene over the clip")
         await model.press("preview:" + scene.itemID); await model.press("cut")
-        XCTAssertEqual(model.state.engineClips.first?.state, "playing", "taking the scene starts the clip")
+        XCTAssertEqual(model.state.clips.first?.state, "playing", "taking the scene starts the clip")
         await model.press("media_pause", arg: ["clip": cid])
-        XCTAssertEqual(model.state.engineClips.first?.state, "paused")
+        XCTAssertEqual(model.state.clips.first?.state, "paused")
         // The keys: Ctrl+P plays or pauses the clip on the program, Ctrl+. stops it (the engine's default key map).
         XCTAssertTrue(model.state.items("keys").first?.raw["bindings"]?.array?.contains { $0["chord"]?.string == "Ctrl+P" } ?? false, "Ctrl+P is bound")
         await model.press("key", arg: ["chord": "Ctrl+P"])
-        XCTAssertEqual(model.state.engineClips.first?.state, "playing", "Ctrl+P plays a paused clip")
+        XCTAssertEqual(model.state.clips.first?.state, "playing", "Ctrl+P plays a paused clip")
         await model.press("key", arg: ["chord": "Ctrl+P"])
-        XCTAssertEqual(model.state.engineClips.first?.state, "paused", "and pauses it again")
+        XCTAssertEqual(model.state.clips.first?.state, "paused", "and pauses it again")
         await model.press("media_seek", arg: ["clip": cid, "position_us": 2_000_000])
-        XCTAssertEqual(Double(model.state.engineClips.first?.positionUs ?? 0) / 1e6, 2.0, accuracy: 0.3)
+        XCTAssertEqual(Double(model.state.clips.first?.positionUs ?? 0) / 1e6, 2.0, accuracy: 0.3)
         // A cue can run a clip: author a cue for the scene, set it to play the clip, and the cue's state item says so.
         await model.addCue(name: "Bumper cue", scene: scene.itemID)
         XCTAssertNil(model.message, model.message ?? "")
@@ -279,9 +279,9 @@ final class StudioHostTests: XCTestCase {
         await model.removeCue(model.state.cues[cueIndex].itemID)
         XCTAssertFalse(model.state.cues.contains { $0.name == "Bumper cue" }, "and the cue removed")
         await model.press("media_set", arg: ["id": cid, "loop": true])
-        XCTAssertEqual(model.state.engineClips.first?.loop, true)
+        XCTAssertEqual(model.state.clips.first?.loop, true)
         await model.press("media_stop", arg: ["clip": cid])
-        XCTAssertEqual(model.state.engineClips.first?.state, "idle")
+        XCTAssertEqual(model.state.clips.first?.state, "idle")
         await model.press("media_clip_add", arg: ["id": "nope", "media": "nope"])
         XCTAssertNotNil(model.message, "a clip of a file that is not in the pool is refused in words")
     }
@@ -299,12 +299,12 @@ final class StudioHostTests: XCTestCase {
         let model = StudioModel(transport: host)
         await model.refresh()
         try XCTSkipIf({ for _ in 0..<20 where host.frame() == nil { Thread.sleep(forTimeInterval: 0.1) }; return host.frame() == nil }(), "no graphics adapter")
-        let info = try await ClipFileProbe.probe(url: url, id: "loop")
+        let info = try await MediaProbe.probe(url: url, id: "loop")
         await model.press("media_import", arg: info.importArgument)
         if let m = model.message, m.contains("isn't a video or sound file") { throw XCTSkip(m) }
-        let cid = try XCTUnwrap(model.state.engineClips.first?.id)
+        let cid = try XCTUnwrap(model.state.clips.first?.id)
         await model.press("media_scene", arg: ["id": cid])
-        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == model.state.engineClips.first?.name })
+        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == model.state.clips.first?.name })
         await model.press("preview:" + scene.itemID); await model.press("cut")
         func dominant() -> String {
             guard let f = host.frame() else { return "none" }
@@ -397,11 +397,11 @@ final class StudioHostTests: XCTestCase {
         let model = StudioModel(transport: host)
         await model.refresh()
         try XCTSkipIf({ for _ in 0..<20 where host.frame() == nil { Thread.sleep(forTimeInterval: 0.1) }; return host.frame() == nil }(), "no graphics adapter")
-        await model.press("media_import", arg: try await ClipFileProbe.probe(url: url, id: "tone").importArgument)
+        await model.press("media_import", arg: try await MediaProbe.probe(url: url, id: "tone").importArgument)
         if let m = model.message, m.contains("isn't a video or sound file") { throw XCTSkip(m) }
-        let cid = try XCTUnwrap(model.state.engineClips.first?.id)
+        let cid = try XCTUnwrap(model.state.clips.first?.id)
         await model.press("media_scene", arg: ["id": cid])
-        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == model.state.engineClips.first?.name })
+        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == model.state.clips.first?.name })
         await model.press("record")
         try await Task.sleep(for: .milliseconds(500))
         await model.press("preview:" + scene.itemID); await model.press("cut")

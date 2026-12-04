@@ -12,7 +12,7 @@ final class MediaFixtureTests: XCTestCase {
     }
 
     func testTheRealEnginesClipItemIsReadWithItsPositionLengthAndFlags() throws {
-        let clip = try XCTUnwrap(try state().engineClips.first, "a clip (kind \"clip\")")
+        let clip = try XCTUnwrap(try state().clips.first, "a clip (kind \"clip\")")
         XCTAssertEqual(clip.id, "Intro"); XCTAssertEqual(clip.state, "paused")
         XCTAssertEqual(clip.positionUs, 1_500_000); XCTAssertEqual(clip.durationUs, 3_000_000)
         XCTAssertEqual(clip.progress, 0.5, accuracy: 0.001)
@@ -22,11 +22,11 @@ final class MediaFixtureTests: XCTestCase {
     }
 
     func testThePoolFileThatHasNoClipIsListedAndTheClipsFileIsInUse() throws {
-        let files = try state().poolFiles
+        let files = try state().mediaPool
         let loose = try XCTUnwrap(files.first { $0.id == "Loose" })
         XCTAssertEqual(loose.durationUs, 5_000_000); XCTAssertFalse(loose.hasAudio); XCTAssertEqual(loose.width, 640)
         XCTAssertNil(loose.thumbnail, "no thumbnail was given")
-        XCTAssertEqual(try state().engineClips.count, 1)
+        XCTAssertEqual(try state().clips.count, 1)
     }
 
     func testAThumbnailDataURLDecodesAndAFilePathToo() throws {

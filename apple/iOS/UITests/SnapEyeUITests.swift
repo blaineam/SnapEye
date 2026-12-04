@@ -166,8 +166,12 @@ final class SnapEyeUITests: XCTestCase {
             return XCTWaiter().wait(for: [e], timeout: seconds) == .completed
         }
         XCTAssertTrue(waitForLabel("Stop recording"), "recording started: \(app.buttons["studio-record"].label)")
+        let stopTapped = Date()
         app.buttons["studio-record"].tap()
-        XCTAssertTrue(waitForLabel("Record"), "stopping returns to Record: \(app.buttons["studio-record"].label)")
+        // Stop finishes the files (a slow runner can take a while): the button says "Stopping…" until the engine is idle.
+        let stopped = waitForLabel("Record", 90)
+        print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, label \(app.buttons["studio-record"].label)")
+        XCTAssertTrue(stopped, "stopping returns to Record: \(app.buttons["studio-record"].label)")
         XCTAssertTrue(app.buttons["studio-mute-mic1"].exists)
         app.buttons["studio-mute-mic1"].tap()
         XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")

@@ -36,6 +36,8 @@ public struct StudioView: View {
     @State private var songs = true
     @State private var newCue = ""
     @State private var editingCues = false
+    /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
+    @State private var stopping = false
 
     public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil) {
         self.chooseLogo = chooseLogo
@@ -72,10 +74,15 @@ public struct StudioView: View {
             }
             Spacer()
             if s.recording { Label("Recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(SE.rec) }
-            // Pressing it again while it is starting cancels the start.
-            Button(s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record") { Task { await model.press("record") } }
-                .buttonStyle(SEPrimaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-record")
-                .accessibilityValue(s.recordingPhase)
+            // Pressing it again while it is starting cancels the start. After Stop it says so until the files are finished.
+            Button(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record") {
+                if s.recording { stopping = true }
+                Task { await model.press("record") }
+            }
+            .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(stopping).accessibilityIdentifier("studio-record")
+            .accessibilityValue(stopping ? "stopping" : s.recordingPhase)
+            .onChange(of: s.recordingPhase) { _, p in if p == "idle" { stopping = false } }
+            .onChange(of: model.message) { _, m in if m != nil { stopping = false } }
         }
     }
 
@@ -159,18 +166,18 @@ public struct StudioView: View {
 
     // MARK: video clips
     @ViewBuilder private var mediaCard: some View {
-        if mediaImport != nil || !s.poolFiles.isEmpty {
+        if mediaImport != nil || !s.mediaPool.isEmpty {
             SECard {
                 HStack { Text("Video clips").font(.headline); Spacer() }
                 if let mediaImport { mediaImport }
-                if s.poolFiles.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").font(.footnote).foregroundStyle(SE.muted) }
-                ForEach(s.poolFiles) { m in poolRow(m) }
-                ForEach(s.engineClips) { c in clipRow(c) }
+                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").font(.footnote).foregroundStyle(SE.muted) }
+                ForEach(s.mediaPool) { m in poolRow(m) }
+                ForEach(s.clips) { c in clipRow(c) }
             }
         }
     }
 
-    private func poolRow(_ m: PoolFile) -> some View {
+    private func poolRow(_ m: MediaItem) -> some View {
         HStack(spacing: 10) {
             thumbnail(m)
             VStack(alignment: .leading, spacing: 2) {
@@ -192,7 +199,7 @@ public struct StudioView: View {
         .accessibilityIdentifier("studio-media-item-" + m.id)
     }
 
-    private func thumbnail(_ m: PoolFile) -> some View {
+    private func thumbnail(_ m: MediaItem) -> some View {
         Group {
             if let p = m.thumbnail, let cg = Self.thumbnailImage(p) {
                 Image(decorative: cg, scale: 1).resizable().scaledToFill()
@@ -201,7 +208,7 @@ public struct StudioView: View {
         .frame(width: 64, height: 36).clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    /// A pool thumbnail: the engine sends a JPEG data URL (its own probe) or the app a file path (ClipFileProbe).
+    /// A pool thumbnail: the engine sends a JPEG data URL (its own probe) or the app a file path (MediaProbe).
     static func thumbnailImage(_ t: String) -> CGImage? {
         let src: CGImageSource?
         if t.hasPrefix("data:"), let comma = t.firstIndex(of: ","), let d = Data(base64Encoded: String(t[t.index(after: comma)...])) {
@@ -210,7 +217,7 @@ public struct StudioView: View {
         return src.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
-    private func clipRow(_ c: EngineClip) -> some View {
+    private func clipRow(_ c: MediaClip) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(c.name).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -269,7 +276,7 @@ public struct StudioView: View {
         let label = current?["op"]?.string.map { op in (Self.cueOps.first { $0.0 == op }?.1 ?? op) + " " + (current?["clip"]?.string ?? "") } ?? "No clip action"
         return Menu {
             Button("No clip action") { Task { await model.press("cue_media", arg: ["index": index, "op": NSNull()]) } }
-            ForEach(s.engineClips) { clip in
+            ForEach(s.clips) { clip in
                 Menu(clip.name) {
                     ForEach(Self.cueOps, id: \.0) { op, title in
                         Button(title) { Task { await model.press("cue_media", arg: ["index": index, "op": op, "clip": clip.id]) } }
@@ -314,7 +321,7 @@ public struct StudioView: View {
                         Button(role: .destructive) { Task { await model.removeCue(c.itemID) } } label: { Image(systemName: "trash") }
                             .accessibilityLabel("Remove cue").accessibilityIdentifier("studio-cue-remove-" + c.itemID)
                     }
-                    if !s.engineClips.isEmpty { cueClipMenu(index: index, cue: c) }
+                    if !s.clips.isEmpty { cueClipMenu(index: index, cue: c) }
                 }
             }
             if editingCues {

@@ -94,7 +94,7 @@ final class StudioController: ObservableObject {
         let urls = panel.urls, model = model
         Task {
             for u in urls {
-                do { await model.addClip(try await ClipFileProbe.probe(url: u, id: Self.clipID(for: u))) }
+                do { await model.addClip(try await MediaProbe.probe(url: u, id: Self.clipID(for: u))) }
                 catch { await model.showMessage(error.localizedDescription) }
             }
         }
