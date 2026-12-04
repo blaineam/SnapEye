@@ -142,14 +142,14 @@ fn control_surfaces_drive_the_engine_and_screens_follow() {
 fn showing_a_song_through_the_engine_writes_the_usage_log() {
     let mut lib = Library::default();
     lib.songs.push(studio_slides::songs::parse_plain(
-        "Hymn\nccli: 55\n[Verse 1]\nla la",
+        "Tune\nccli: 55\n[Verse 1]\nla la",
     ));
     let (show, _) = Show::load(
         &lib,
         &Playlist {
             name: "p".into(),
             items: vec![PlaylistItem::Song {
-                song: "hymn".into(),
+                song: "tune".into(),
             }],
         },
         &Look::plain("p"),
@@ -161,5 +161,5 @@ fn showing_a_song_through_the_engine_writes_the_usage_log() {
     e.run(&Action::Next);
     assert_eq!(e.library.usage.len(), 1);
     assert_eq!(e.library.usage[0].ccli_number.as_deref(), Some("55"));
-    assert!(e.library.usage_csv().contains("Hymn,55,1"));
+    assert!(e.library.usage_csv().contains("Tune,55,1"));
 }

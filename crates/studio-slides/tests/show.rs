@@ -60,7 +60,7 @@ fn lib() -> (Library, Playlist) {
         ..Default::default()
     });
     let list = Playlist {
-        name: "Sunday".into(),
+        name: "Weekly show".into(),
         items: vec![
             PlaylistItem::Deck { deck: "d".into() },
             PlaylistItem::Song {
@@ -124,7 +124,7 @@ fn playlist_flattens_in_order_and_reports_what_could_not_load() {
     let (mut show, skipped) = Show::load(&lib, &list, &Look::plain("p"));
     assert_eq!(skipped.iter().map(|s| s.0).collect::<Vec<_>>(), [3, 4]);
     assert!(skipped[0].1.contains("missing") && skipped[1].1.contains("Nowhere"));
-    // deck 2 + song (verse, chorus) 2 + scripture 1 + message 1
+    // deck 2 + song (verse, chorus) 2 + reference 1 + message 1
     assert_eq!(show.len(), 6);
     show.apply(&Action::Next); // x
     show.apply(&Action::NextItem);
@@ -133,7 +133,7 @@ fn playlist_flattens_in_order_and_reports_what_could_not_load() {
     show.apply(&Action::NextItem);
     assert!(show.cues()[show.index().unwrap()]
         .item
-        .starts_with("Scripture"));
+        .starts_with("Reference"));
     show.apply(&Action::PrevItem);
     assert!(
         show.cues()[show.index().unwrap()].item.starts_with("Song"),
@@ -399,7 +399,7 @@ fn stage_display_shows_now_next_notes_and_timer() {
     show.apply(&Action::Next);
     show.apply(&Action::Countdown {
         seconds: 20,
-        label: "Sermon".into(),
+        label: "Talk".into(),
     });
     let f = render_feed(
         &Feed::Stage(StageLayout::default()),

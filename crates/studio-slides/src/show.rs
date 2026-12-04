@@ -37,7 +37,7 @@ struct Countdown {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cue {
     pub slide: Slide,
-    /// "Song: Amazing Grace", "Deck: Announcements", "Scripture: John 3:16"...
+    /// "Song: Daily Tune", "Deck: Announcements", "Reference: Chapter 3:16"...
     pub item: String,
     /// Index of the playlist item it came from.
     pub item_index: usize,
@@ -74,7 +74,7 @@ pub enum Action {
         label: String,
     },
     StopCountdown,
-    /// Show a slide that is not in the playlist (a quick scripture or announcement), then step on.
+    /// Show a slide that is not in the playlist (a quick reference or announcement), then step on.
     Insert {
         slide_json: String,
     },
@@ -222,7 +222,7 @@ impl Show {
                                 if slides.is_empty() {
                                     skipped.push((i, format!("{reference} is not in {translation}")));
                                 } else {
-                                    add(format!("Scripture: {reference}"), None, slides)
+                                    add(format!("Reference: {reference}"), None, slides)
                                 }
                             }
                             Err(e) => skipped.push((i, e.to_string())),
@@ -230,7 +230,7 @@ impl Show {
                         (Err(e), _) => skipped.push((i, e.to_string())),
                         (_, None) => skipped.push((
                             i,
-                            format!("no Bible file named \"{translation}\" has been added (SnapEye includes no scripture; add your own file)"),
+                            format!("no reference text named \"{translation}\" has been added (SnapEye includes none; add your own file)"),
                         )),
                     }
                 }

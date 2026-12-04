@@ -17,7 +17,7 @@ pub enum ProjectError {
     TooNew { found: u32, max: u32 },
 }
 
-/// One use of a song, for the usage report the church sends to its licensing body.
+/// One use of a song, for the usage report sent to a licensing body.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UsageEntry {
     pub song: String,
@@ -27,7 +27,7 @@ pub struct UsageEntry {
     pub at: u64,
 }
 
-/// A Bible file the user added (`BOOK chapter:verse text`, one verse per line), kept in their project.
+/// A reference text file the user added (`BOOK chapter:verse text`, one verse per line), kept in their project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UserBible {
     pub id: String,
@@ -132,7 +132,7 @@ impl Library {
                 .entry((u.title.clone(), u.ccli_number.clone().unwrap_or_default()))
                 .or_default() += 1;
         }
-        let mut out = String::from("title,ccli_number,times_used\n");
+        let mut out = String::from("title,license_number,times_used\n");
         for ((t, n), c) in counts {
             out.push_str(&format!("{},{},{}\n", csv_field(&t), csv_field(&n), c));
         }
@@ -149,4 +149,4 @@ fn csv_field(s: &str) -> String {
 }
 
 /// The wording the UI shows next to the usage log.
-pub const LICENCE_NOTICE: &str = "SnapEye does not hold a licence for you. Your church needs its own licence (for example CCLI) to display song lyrics. This log only lists what was shown so you can report it.";
+pub const LICENCE_NOTICE: &str = "SnapEye does not hold a licence for you. You need your own licence to display song lyrics. This log only lists what was shown so you can report it.";

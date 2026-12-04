@@ -1,6 +1,6 @@
 [package]
 name = "studio-slides"
-description = "SnapEye Studio presentation mode: slide, song and scripture model, layout and text engine, importers and show control (pure Rust, no OS code)"
+description = "SnapEye Studio presentation mode: slide, song and reference-text model, layout and text engine, importers and show control (pure Rust, no OS code)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

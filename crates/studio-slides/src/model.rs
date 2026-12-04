@@ -510,7 +510,7 @@ pub struct Song {
     pub title: String,
     #[serde(default)]
     pub authors: Vec<String>,
-    /// CCLI song number if the church has one; SnapEye holds no licence for the user.
+    /// Licence number (optional) for the song; SnapEye holds no licence for the user.
     #[serde(default)]
     pub ccli_number: Option<String>,
     #[serde(default)]

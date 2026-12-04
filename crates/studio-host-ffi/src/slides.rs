@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn load_frame_stage_and_errors_over_the_c_interface() {
-        let json = br#"{"titles":["Welcome","Worship"],"notes":["hi",""]}"#;
+        let json = br#"{"titles":["Welcome","Warm-up"],"notes":["hi",""]}"#;
         // SAFETY: valid pointers and lengths throughout.
         unsafe {
             let d = se_deck_load(json.as_ptr(), json.len());
@@ -198,7 +198,7 @@ mod tests {
             let st: serde_json::Value =
                 serde_json::from_str(&text(se_deck_stage_json(d, 0))).unwrap();
             assert_eq!(st["title"], "Welcome");
-            assert_eq!(st["next"], "Worship");
+            assert_eq!(st["next"], "Warm-up");
             assert_eq!(st["count"], 2);
             assert!(text(se_deck_report_json(d)).contains("Synthetic"));
             // errors: empty buffers plus a message

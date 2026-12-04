@@ -731,7 +731,7 @@ fn shapes(d: &Deck) -> Vec<&Shape> {
 fn tables_become_editable_cells_with_fills_borders_merges_and_text() {
     let tbl = r#"<a:tbl><a:tblPr firstRow="1"/><a:tblGrid><a:gridCol w="3657600"/><a:gridCol w="3657600"/></a:tblGrid>
       <a:tr h="914400"><a:tc gridSpan="2"><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2400"/><a:t>Schedule</a:t></a:r></a:p></a:txBody><a:tcPr><a:solidFill><a:srgbClr val="1E3A8A"/></a:solidFill></a:tcPr></a:tc><a:tc hMerge="1"><a:txBody><a:bodyPr/><a:p/></a:txBody><a:tcPr/></a:tc></a:tr>
-      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>9am</a:t></a:r></a:p></a:txBody><a:tcPr anchor="ctr"><a:lnB w="25400"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:lnB></a:tcPr></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>Worship</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl>"#;
+      <a:tr h="914400"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>9am</a:t></a:r></a:p></a:txBody><a:tcPr anchor="ctr"><a:lnB w="25400"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:lnB></a:tcPr></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000"/><a:t>Intro</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl>"#;
     let slide = sld(&frame_xml(
         "http://schemas.openxmlformats.org/drawingml/2006/table",
         tbl,
@@ -758,7 +758,7 @@ fn tables_become_editable_cells_with_fills_borders_merges_and_text() {
         .iter()
         .filter_map(|c| c.text.as_ref().map(|t| t.paragraphs[0].text()))
         .collect();
-    assert_eq!(texts, ["Schedule", "9am", "Worship"]);
+    assert_eq!(texts, ["Schedule", "9am", "Intro"]);
     assert_eq!(
         cells[1].stroke.map(|s| s.0),
         Some(Color::rgb(255, 0, 0)),
@@ -1396,10 +1396,10 @@ fn smartart_picture_lists_use_the_pictures_the_nodes_carry() {
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
         .unwrap();
     let data = r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dgm:ptLst><dgm:pt modelId="doc" type="doc"/>
-      <dgm:pt modelId="a"><dgm:spPr><a:blipFill><a:blip r:embed="rId1"/></a:blipFill></dgm:spPr><dgm:t><a:bodyPr/><a:p><a:r><a:t>Choir</a:t></a:r></a:p></dgm:t></dgm:pt>
+      <dgm:pt modelId="a"><dgm:spPr><a:blipFill><a:blip r:embed="rId1"/></a:blipFill></dgm:spPr><dgm:t><a:bodyPr/><a:p><a:r><a:t>Chorus line</a:t></a:r></a:p></dgm:t></dgm:pt>
       <dgm:pt modelId="b"><dgm:t><a:bodyPr/><a:p><a:r><a:t>Band</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst>
       <dgm:cxnLst><dgm:cxn modelId="c0" srcId="doc" destId="a" srcOrd="0"/><dgm:cxn modelId="c1" srcId="doc" destId="b" srcOrd="1"/></dgm:cxnLst></dgm:dataModel>"#;
-    let data_rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/choir.png"/></Relationships>"#;
+    let data_rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/guest.png"/></Relationships>"#;
     let layout = r#"<dgm:layoutDef xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" uniqueId="urn:microsoft.com/office/officeart/2008/layout/PictureAccentList"/>"#;
     let slide = sld(&frame_xml(
         "http://schemas.openxmlformats.org/drawingml/2006/diagram",
@@ -1418,7 +1418,7 @@ fn smartart_picture_lists_use_the_pictures_the_nodes_carry() {
         ),
         ("ppt/diagrams/layout1.xml", layout.as_bytes().to_vec()),
     ];
-    parts.push(("ppt/media/choir.png", png));
+    parts.push(("ppt/media/guest.png", png));
     let d = pptx::import(std::io::Cursor::new(zip_of(&parts)), "t").unwrap();
     let pics: Vec<&Picture> = d.slides[0]
         .elements
@@ -1437,12 +1437,12 @@ fn smartart_picture_lists_use_the_pictures_the_nodes_carry() {
         "only the node with a picture has one: {:?}",
         d.warnings
     );
-    assert_eq!(pics[0].image.name, "choir.png");
+    assert_eq!(pics[0].image.name, "guest.png");
     let caps: Vec<String> = shapes(&d)
         .iter()
         .filter_map(|s| s.text.as_ref().map(|t| t.paragraphs[0].text()))
         .collect();
-    assert_eq!(caps, ["Choir", "Band"], "both have a caption");
+    assert_eq!(caps, ["Chorus line", "Band"], "both have a caption");
     let (f, _) = render_slide(&d.slides[0], 640, 480);
     assert!(
         (0..480u32).any(|y| (0..640u32).any(|x| f.px(x, y) == [10, 200, 10, 255])),

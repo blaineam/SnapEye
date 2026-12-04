@@ -466,7 +466,7 @@ type ClipSeek = extern "C" fn(*mut c_void, *mut c_void, u64) -> i32;
 type ClipInfoFn =
     extern "C" fn(*mut c_void, *mut c_void, *mut studio_video::callbacks::ClipInfoC) -> i32;
 
-/// Register the app's extra reader functions for playing a video file on a cue (a bumper, a sermon clip), beside
+/// Register the app's extra reader functions for playing a video file on a cue (a bumper, an interview clip), beside
 /// `snapeye_studio_set_reader_callbacks` (whose open/next/close give the pictures and `read_audio` the sound).
 /// `seek(handle, at_us)` positions so the next `next` returns the picture at or just before `at_us` (decode from
 /// the keyframe before it, discard up to there); `info(handle, out)` fills the file's duration, upright size, frame

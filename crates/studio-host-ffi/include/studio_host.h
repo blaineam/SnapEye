@@ -79,7 +79,7 @@ void snapeye_studio_set_live_encode_callbacks(void *user,
     int (*next_packet)(void *user, void *handle, SnapEyeEncodedPacket *out, unsigned char *buf, unsigned long capacity),
     int (*finish)(void *user, void *handle),
     void (*destroy)(void *user, void *handle));
-// Playing a video file on a cue (bumper, sermon clip): extra reader functions beside the reader above (its open/next/close
+// Playing a video file on a cue (bumper, interview clip): extra reader functions beside the reader above (its open/next/close
 // give the pictures, read_audio the sound). seek: position so the next `next` returns the picture at or just before at_us
 // (decode from the keyframe before it, discard up to there). info: fill the file's facts. Both return 0, or <0 on error.
 typedef struct {

@@ -4,7 +4,7 @@ use studio_slides::Frame;
 
 fn synth() -> SlidesHost {
     SlidesHost::load(
-        br#"{"titles":["Welcome","Worship","Message"],"notes":["say hi","","wrap up"]}"#,
+        br#"{"titles":["Welcome","Warm-up","Message"],"notes":["say hi","","wrap up"]}"#,
     )
     .unwrap()
 }
@@ -25,7 +25,7 @@ fn synthetic_deck_round_trips_frame_and_stage_info() {
     assert_eq!(st["index"], 0);
     assert_eq!(st["count"], 3);
     assert_eq!(st["title"], "Welcome");
-    assert_eq!(st["next"], "Worship");
+    assert_eq!(st["next"], "Warm-up");
     assert_eq!(st["notes"], "say hi");
     let last: serde_json::Value = serde_json::from_str(&h.stage_json(2).unwrap()).unwrap();
     assert!(last["next"].is_null());

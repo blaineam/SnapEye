@@ -23,7 +23,7 @@ fn deck(slides: Vec<Slide>) -> Deck {
 #[test]
 fn song_labels_repeats_and_groups_are_read_from_the_slides() {
     let d = deck(vec![
-        slide("a", &["Welcome to church", "Please silence phones"], ""),
+        slide("a", &["Welcome to the show", "Please silence phones"], ""),
         slide(
             "s1",
             &["Verse 1", "Amazing grace how sweet", "That saved a wretch"],

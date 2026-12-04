@@ -1,7 +1,7 @@
 //! Structure found in the user's own slides, for the autopilot and the stage display. SnapEye ships
-//! no songs or scripture (owner decision 2026-12-02), so everything is read from what the user
+//! no songs or reference text (owner decision 2026-12-02), so everything is read from what the user
 //! imported: song section labels (Verse 1, Chorus, Bridge...), slides repeated word for word (a
-//! chorus shown again), scripture references with their verse text, and notes.
+//! chorus shown again), references with their passage text, and notes.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +19,7 @@ pub enum SectionKind {
     Outro,
     Tag,
     Scripture,
-    /// Words that are not sung or read from the Bible: announcements, sermon points.
+    /// Words that are not sung or read from a reference text: announcements, talking points.
     Text,
     Blank,
 }
@@ -48,11 +48,11 @@ pub struct DetectedSection {
     pub label: String,
     /// The text lines without the label line.
     pub lines: Vec<String>,
-    /// Songs found in a row share a group number; each scripture or text slide has its own.
+    /// Songs found in a row share a group number; each reference or text slide has its own.
     pub group: u32,
     /// Set when this slide repeats an earlier one word for word.
     pub repeat_of: Option<usize>,
-    /// Scripture reference text as written, e.g. "John 3:16-18".
+    /// Reference text as written, e.g. "John 3:16-18".
     pub reference: Option<String>,
     pub notes: String,
     /// True when the kind was guessed from repetition rather than read from a label.
@@ -123,7 +123,7 @@ fn label_kind(line: &str) -> Option<(SectionKind, String)> {
     ))
 }
 
-/// Find scripture references such as "John 3:16", "1 Cor 13:4-7", "Ps. 23:1–6" in a line.
+/// Find references such as "John 3:16", "1 Cor 13:4-7", "Ps. 23:1–6" in a line.
 pub fn find_references(text: &str) -> Vec<String> {
     let toks: Vec<&str> = text.split_whitespace().collect();
     let mut out = Vec::new();
@@ -305,7 +305,7 @@ pub fn speech_slides(deck: &Deck, d: &[DetectedSection]) -> Vec<SpeechSlide> {
         .collect()
 }
 
-/// "John 3:16" -> "Gospel of John"? No: just the book's English name, for display.
+/// "John 3:16" -> the book's English name, for display.
 pub fn pretty_reference(r: &str) -> String {
     let words: Vec<&str> = r.split_whitespace().collect();
     for len in (1..words.len()).rev() {

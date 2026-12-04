@@ -1,8 +1,8 @@
-//! Scripture: reference parsing and lookup over text the user brings. **SnapEye ships no scripture**
-//! (owner decision 2026-12-02): verses come from the user's own scripture slides (see
-//! [`crate::detect`]) or from a Bible file they add.
+//! Reference text: reference parsing and lookup over text the user brings. **SnapEye ships no reference
+//! text** (owner decision 2026-12-02): passages come from the user's own slides (see
+//! [`crate::detect`]) or from a text file they add.
 //!
-//! A user adds a translation from a plain text file with one verse per line,
+//! A user adds a reference text from a plain text file with one verse per line,
 //! `BOOK chapter:verse text` (the eBible "vpl" layout), via [`Translation::from_vpl`]. SnapEye
 //! ships none of the licensed translations and keeps what the user adds only in their project.
 
@@ -335,7 +335,7 @@ impl Translation {
             reference.shadow = look.shadow;
             let mut s = Slide::new(format!("{}-{}-{}", self.id, label.replace(' ', "-"), i));
             s.label = label.clone();
-            s.group = "Scripture".into();
+            s.group = "Reference".into();
             s.background = look.background.clone();
             s.elements = vec![Element::Text(body), Element::Text(reference)];
             out.push(s);

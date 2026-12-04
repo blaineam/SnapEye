@@ -20,18 +20,18 @@ def png(color, size=(64, 48)):
 p = Presentation()
 s = p.slides.add_slide(p.slide_layouts[0])
 s.shapes.title.text = "Welcome Home"
-s.placeholders[1].text = "Sunday service"
+s.placeholders[1].text = "Weekly show"
 s.notes_slide.notes_text_frame.text = "Greet everyone"
 s = p.slides.add_slide(p.slide_layouts[1])
 s.shapes.title.text = "Announcements"
 tf = s.placeholders[1].text_frame
-tf.text = "Potluck after service"
-tf.add_paragraph().text = "Youth night Friday"
-s.notes_slide.notes_text_frame.text = "Mention the sign-up sheet"
+tf.text = "Snacks after the show"
+tf.add_paragraph().text = "Class night Friday"
+s.notes_slide.notes_text_frame.text = "Mention the sign-up list"
 p.save(out / "basic.pptx")
 exp["basic.pptx"] = {"slides": 2, "aspect": 4 / 3,
-    "texts": [["Welcome Home", "Sunday service"], ["Announcements", "Potluck after service", "Youth night Friday"]],
-    "notes": ["Greet everyone", "Mention the sign-up sheet"], "warnings": 0}
+    "texts": [["Welcome Home", "Weekly show"], ["Announcements", "Snacks after the show", "Class night Friday"]],
+    "notes": ["Greet everyone", "Mention the sign-up list"], "warnings": 0}
 
 # 2. styled: runs, colours, shapes, picture, background, 16:9
 p = Presentation(); p.slide_width = Inches(13.333); p.slide_height = Inches(7.5)
@@ -90,7 +90,7 @@ def make_pdf(pages):
     for o in offs: out += f"{o:010d} 00000 n \n".encode()
     out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n".encode()
     return out
-(out / "text.pdf").write_bytes(make_pdf(["Hello Church", "Page Two"]))
+(out / "text.pdf").write_bytes(make_pdf(["Hello World", "Page Two"]))
 
 (out / "expectations.json").write_text(json.dumps(exp, indent=1))
 print("wrote", out)

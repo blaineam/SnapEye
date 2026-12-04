@@ -5,7 +5,7 @@ use studio_slides::*;
 const OL: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
  <properties>
-  <titles><title>Test Hymn</title></titles>
+  <titles><title>Test Song</title></titles>
   <authors><author>A. Writer</author></authors>
   <ccliNo>12345</ccliNo><copyright>Public Domain</copyright>
   <verseOrder>v1 c v2 c</verseOrder>
@@ -20,7 +20,7 @@ const OL: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 #[test]
 fn openlyrics_import_and_arrangement() {
     let s = parse_openlyrics(OL).unwrap();
-    assert_eq!(s.title, "Test Hymn");
+    assert_eq!(s.title, "Test Song");
     assert_eq!(s.ccli_number.as_deref(), Some("12345"));
     assert_eq!(s.sections.len(), 3);
     assert_eq!(s.sections[0].parts[0], vec!["Line one", "Line two"]);
@@ -98,7 +98,7 @@ fn usage_report_counts_and_quotes() {
     let mut lib = Library::default();
     let a = Song {
         id: "a".into(),
-        title: "Hymn, The".into(),
+        title: "Song, The".into(),
         ccli_number: Some("1".into()),
         ..Default::default()
     };
@@ -106,7 +106,7 @@ fn usage_report_counts_and_quotes() {
     lib.log_usage(&a, 2);
     assert_eq!(
         lib.usage_csv(),
-        "title,ccli_number,times_used\n\"Hymn, The\",1,2\n"
+        "title,license_number,times_used\n\"Song, The\",1,2\n"
     );
     assert!(LICENCE_NOTICE.contains("does not hold a licence"));
 }

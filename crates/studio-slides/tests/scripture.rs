@@ -50,8 +50,7 @@ fn lookup_ranges_and_slides() {
 fn a_users_own_translation_can_be_added() {
     let mine =
         "GEN 1:1 In the beginning my licensed words\nGEN 1:2 Second verse\n\nJOH 3:16 Sixteen";
-    let t = Translation::from_vpl("mine", "My Licensed Version", "Licensed to my church", mine)
-        .unwrap();
+    let t = Translation::from_vpl("mine", "My Licensed Version", "Licensed to me", mine).unwrap();
     assert_eq!(
         t.lookup(&parse_reference("Gen 1:2").unwrap())[0].text,
         "Second verse"

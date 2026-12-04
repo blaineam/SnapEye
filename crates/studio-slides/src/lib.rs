@@ -1,6 +1,6 @@
-//! SnapEye Studio presentation mode: the slide, song and scripture model, the layout and text
+//! SnapEye Studio presentation mode: the slide, song and reference-text model, the layout and text
 //! engine that draws a slide deterministically, importers (PowerPoint, PDF, OpenLyrics, plain
-//! text, scripture), the show state machine and the output/Cast/browser plumbing. Pure Rust with
+//! text, reference text), the show state machine and the output/Cast/browser plumbing. Pure Rust with
 //! no operating-system code in the model and engine, so it builds for every target including
 //! WebAssembly (the `net` and `cast` modules are native-only).
 

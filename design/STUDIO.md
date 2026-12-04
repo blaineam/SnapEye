@@ -42,7 +42,7 @@ screen sources).
 | Edit a mix or the timing of switches | Record every source as an "ISO" file and the switches as an edit list (JSON). A small editor moves cuts, changes shots and re-renders; export to FCPXML/EDL for Resolve and Premiere | The editor reuses the live compositor, so the render looks identical |
 | Sound plugins (Sonible and others) | A VST3 host: plugin chains per input and on the master bus, running in a separate process so a crashing plugin can't take down the stream | The VST3 SDK has been MIT-licensed since 3.8 (October 2025), so hosting is open to us. Sonible's smart:EQ, smart:comp and similar are VST3 and load in any host; their licences activate per machine and stay the user's own. Audio Units (built-in Apple effects and AUv3 plug-ins) are hosted on macOS by `studio-au` through the same chain interface, with parameters and automation. AAX is Pro Tools-only |
 | Music recording | Multitrack audio: one WAV/FLAC per input, monitoring with plugin chains, overdubs | WASAPI on Windows, CoreAudio on macOS, ALSA on Linux, through `cpal`. **ASIO is intentionally not included:** no CI runner can exercise a driver, so it would ship untested. (cpal has no WASAPI exclusive mode either; shared mode is what is tested.) |
-| Church workflow: slides plus a capture-card camera, black made transparent | A luma key ("black to transparent") effect on the slides source; the program feed is separate from what the sanctuary screens show, with a window per output | The slides desktop can stay a normal desktop. The key runs on the GPU |
+| Live-event workflow: slides plus a capture-card camera, black made transparent | A luma key ("black to transparent") effect on the slides source; the program feed is separate from what the monitor screens show, with a window per output | The slides desktop can stay a normal desktop. The key runs on the GPU |
 | Cue controls | A rundown: an ordered list of cues (scene, camera, title, music bed, standby), advanced with a key, MIDI, Stream Deck, or a phone browser page on the local network | The same cues can run on a timer for scripted shows |
 | Title banners, transitions, effects | Lower thirds and titles as small HTML/CSS templates with fill-in fields (name, role), animated in and out; transitions: cut, fade, dip to colour, slide, wipe, stinger (video with alpha) | HTML rendering reuses the webview already in the app |
 | Switch cameras by who is talking, smoothly | Auto-director (below) | The hard part is not disorienting viewers |
@@ -197,8 +197,8 @@ sources and lets you adjust them from Studio, so nobody has to switch to the cam
 
 ## Presentation mode: slides, songs and screens (owner idea, 2026-12-02)
 
-For a church or any event that would otherwise need ProPresenter: Studio can run the whole presentation.
-Import a deck, build a service from slides, songs, scripture and media, and send it to the screens in the
+For a organisation or any event that would otherwise need ProPresenter: Studio can run the whole presentation.
+Import a deck, build a service from slides, songs, reference text and media, and send it to the screens in the
 room and to network displays, in step with the camera switching and the rundown. Optional: a user who
 only wants the cameras never sees it.
 
@@ -213,23 +213,23 @@ only wants the cameras never sees it.
   song slides); a flattened-image fallback through a headless
   LibreOffice run (MPL-2.0, used as a separate program) for anything the parser cannot draw faithfully;
   PDF import; Keynote and Google Slides via their PPTX/PDF export (stated honestly in the UI).
-- **No bundled content (owner decision, 2026-12-02)**: SnapEye ships no songs, no lyrics and no scripture
+- **No bundled content (owner decision, 2026-12-02)**: SnapEye ships no songs, no lyrics and no reference text
   text. Everything is parsed from the user's own decks and files (lyrics from song slides, verses from
-  scripture slides, key points from slide text and notes), so there is nothing to license on our side and
+  reference slides, key points from slide text and notes), so there is nothing to license on our side and
   nothing to keep current. An optional "add a Bible or songbook file" lets a user bring their own text
   for references that are not on a prepared slide.
-- **ProPresenter library import** (so a church can move over): ProPresenter 7 documents (`.pro`, the
+- **ProPresenter library import** (so a organisation can move over): ProPresenter 7 documents (`.pro`, the
   protobuf format), ProPresenter 6 (`.pro6`, XML), exported bundles (`.probundle`, with their media) and
   playlists, read from files the user has (no ProPresenter install needed), mapped into the same slide
-  model with groups/arrangements, backgrounds, media references, fonts and text styling, CCLI metadata,
+  model with groups/arrangements, backgrounds, media references, fonts and text styling, licence-number metadata,
   and cues/macros listed in an import report as not carried over where we have no equivalent. Format
   knowledge must come from openly licensed community documentation or protobuf definitions with licences
   checked (never from ProPresenter's own software or proprietary files we are not entitled to), and the
   importer reads only the user's own files. Each import ends with a report of what was preserved,
   approximated and dropped.
-- **Content**: song library with lyrics sections and arrangements (verse/chorus order), CCLI-friendly
+- **Content**: song library with lyrics sections and arrangements (verse/chorus order), licence-number-friendly
   metadata and a usage log the user can report from (SnapEye does not hold any licence for the user),
-  scripture, announcements, countdown and clock, lower thirds, backgrounds and motion
+  reference text, announcements, countdown and clock, lower thirds, backgrounds and motion
   loops, video and audio cues, props and messages.
 - **Outputs**, each chosen per output and hidden when the platform cannot do it: **physical displays**
   (a borderless full-screen window on each selected monitor, with a live preview and identify), **stage
@@ -244,7 +244,7 @@ only wants the cameras never sees it.
 - **Running it**: triggers with keyboard, clicker, phone remote, MIDI, Stream Deck; groups and
   playlists; "looks" (a saved arrangement of backgrounds, fonts and screens); live edit of a slide; clear
   layers (text, media, props, all); the presentation output can be composited into the program feed as
-  a layer (church livestream with lyrics or a luma-keyed deck) and driven by the rundown cues.
+  a layer (organisation livestream with lyrics or a luma-keyed deck) and driven by the rundown cues.
 
 ## Autopilot: follow the singers and the speaker (owner idea, 2026-12-02)
 
@@ -258,10 +258,10 @@ the people on stage actually do, in whatever order and wording they use.
   slide when the singers reach the next section, handles jumps (back to the chorus, "again", a tag
   ending), and falls back to staying put, never guessing wildly. Tempo and section timing priors help
   when words are unclear.
-- **Speaking** (sermon, announcements, readings): the speaker's microphone is recognised and matched
-  against the content parsed from the user's slides: spoken **scripture references** ("turn to John chapter 3, verse 16") show
+- **Speaking** (talks, announcements, readings): the speaker's microphone is recognised and matched
+  against the content parsed from the user's slides: spoken **references** ("turn to John chapter 3, verse 16") show
   that verse when it is in the loaded deck or in a Bible file the user added (nothing is bundled; with
-  neither, the tracker only notes the reference and does not invent text), **quoted scripture** is
+  neither, the tracker only notes the reference and does not invent text), **quoted reference text** is
   recognised from its words against the loaded content, tolerant of wording differences, and **key points** advance the prepared
   slides when the spoken content matches a slide's text or notes, in the prepared order or close to it
   (allowing skips, going back, and tangents without losing the place). Local sentence-level matching
@@ -279,7 +279,7 @@ with the position marked, **the next slide or lines before the audience sees the
 wanted, notes, the clock and a countdown. A configurable **lead** lets the stage show the next slide a
 set time before the audience advances (or as soon as the current one is reached), and the audience
 advance follows the tracker with the program delay taken into account. Stage layouts are editable per
-role (worship leader, preacher, band, tech) and can show different content per role.
+role (lead singer, speaker, band, tech) and can show different content per role.
 
 ## Multi-view layouts: picture-in-picture and Zoom-style (owner idea, 2026-12-02)
 

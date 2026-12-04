@@ -1,6 +1,6 @@
 # ProPresenter library import
 
-Studio's presentation mode can read a church's existing ProPresenter libraries so it can move over.
+Studio's presentation mode can read an existing ProPresenter libraries so it can move over.
 The importer is the crate `studio-import-propresenter`. It reads only files the user has: no
 ProPresenter install, no network, no ProPresenter software or assets involved.
 
@@ -16,7 +16,7 @@ ProPresenter install, no network, no ProPresenter software or assets involved.
 | a folder | every file above, recursively; hidden files and symlinks skipped; media found in the folder or its `Media` subfolder | read |
 
 API (`import_path`, `import_bytes`, both returning `ImportOutcome { presentations, playlists, report }`):
-presentations hold groups of slides (verse, chorus), arrangements and the selected one, CCLI
+presentations hold groups of slides (verse, chorus), arrangements and the selected one, licence number
 metadata, positioned text boxes (fonts, sizes, colours, alignment, bold/italic/underline,
 outline, shadow, vertical alignment, fit behaviour), shapes, pictures, backgrounds (colour,
 gradient, image, video), notes, transitions and a media table whose files can be written next
@@ -64,7 +64,7 @@ Everything below runs in CI (`studio-propresenter.yml`) on Linux, macOS and Wind
 - field mapping of positions, sizes, fonts, colours, bold/italic/underline, alignment, outline,
   shadow (angle and offset to dx/dy), vertical alignment, shrink/fill fit, margins;
 - groups, slide order, arrangements (selected, repeated groups, empty, naming a missing group),
-  ungrouped slides, CCLI, notes, transitions, background media from a bundle, missing media;
+  ungrouped slides, licence number, notes, transitions, background media from a bundle, missing media;
 - `.probundle` (flat and absolute names, stored and deflated), `.proplaylist` (with the ZIP64
   end-record quirk simulated by destroying the end record), nested playlists, headers, entries
   naming songs that are not in the import, folder scan with progress and a broken file;
@@ -94,8 +94,8 @@ real exports:
    silently, but not interpreted.
 
 **Please supply, for a manual comparison**: one song with several groups and arrangements, a
-sermon deck with pictures and text styling, one `.probundle`, one `.proplaylist`, and if any
-church still has them one `.pro6` song and playlist. Import them, then compare each against
+talk deck with pictures and text styling, one `.probundle`, one `.proplaylist`, and if any
+organisation still has them one `.pro6` song and playlist. Import them, then compare each against
 ProPresenter itself.
 
 ## Status
