@@ -415,6 +415,53 @@ pub extern "C" fn snapeye_studio_set_live_decode_callbacks(
     });
 }
 
+/// Register the app's live encoder (VideoToolbox and AudioToolbox in Swift) for streaming: see the contract in
+/// `studio_video::callbacks::LiveEncodeCallbacks` and `studio_host.h`. Pass NULL for any to clear. Without it
+/// streaming needs Media Foundation (Windows); elsewhere a start is refused in words.
+#[no_mangle]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub extern "C" fn snapeye_studio_set_live_encode_callbacks(
+    user: *mut c_void,
+    create: Option<extern "C" fn(*mut c_void, u32, u32, u32, u32, u32) -> *mut c_void>,
+    push_video: Option<
+        extern "C" fn(*mut c_void, *mut c_void, *const u8, usize, u32, u32, u64) -> i32,
+    >,
+    push_audio: Option<extern "C" fn(*mut c_void, *mut c_void, *const f32, usize, u64) -> i32>,
+    next_packet: Option<
+        extern "C" fn(
+            *mut c_void,
+            *mut c_void,
+            *mut studio_video::callbacks::EncodedPacketC,
+            *mut u8,
+            usize,
+        ) -> i32,
+    >,
+    finish: Option<extern "C" fn(*mut c_void, *mut c_void) -> i32>,
+    destroy: Option<extern "C" fn(*mut c_void, *mut c_void)>,
+) {
+    studio_video::callbacks::set_live_encode_callbacks(
+        match (create, push_video, push_audio, next_packet, finish, destroy) {
+            (
+                Some(create),
+                Some(push_video),
+                Some(push_audio),
+                Some(next_packet),
+                Some(finish),
+                Some(destroy),
+            ) => Some(studio_video::callbacks::LiveEncodeCallbacks {
+                user,
+                create,
+                push_video,
+                push_audio,
+                next_packet,
+                finish,
+                destroy,
+            }),
+            _ => None,
+        },
+    );
+}
+
 type ClipSeek = extern "C" fn(*mut c_void, *mut c_void, u64) -> i32;
 type ClipInfoFn =
     extern "C" fn(*mut c_void, *mut c_void, *mut studio_video::callbacks::ClipInfoC) -> i32;

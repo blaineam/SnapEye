@@ -110,6 +110,17 @@ pub fn start_best(
     settings: EncoderSettings,
     prefer_hardware: bool,
 ) -> Result<(Box<dyn ProgramEncoder>, Selection), String> {
+    // An encoder the app registered (VideoToolbox on the Apple platforms) comes first.
+    if let Some(started) = crate::callback_encoder::CallbackEncoder::start(&settings) {
+        let enc = started?;
+        return Ok((
+            Box::new(enc),
+            Selection {
+                chosen: snapeye_core::encoder::EncoderInfo::software("The app's own encoder"),
+                skipped: vec![],
+            },
+        ));
+    }
     // Windows: Media Foundation's own encoders need nothing installed. (GPU encoders are
     // asynchronous MFTs and are not driven yet, so the choice is the Microsoft software one.)
     #[cfg(windows)]

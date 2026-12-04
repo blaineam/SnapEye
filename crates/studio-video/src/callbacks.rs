@@ -169,6 +169,90 @@ pub struct LiveDecodeCallbacks {
 unsafe impl Send for LiveDecodeCallbacks {}
 unsafe impl Sync for LiveDecodeCallbacks {}
 
+/// One encoded packet from the app's live encoder (see [`LiveEncodeCallbacks`]).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct EncodedPacketC {
+    /// 1 = a video access unit (Annex B, with the parameter sets in front of every keyframe),
+    /// 2 = one raw AAC frame (no ADTS header), 3 = the AAC AudioSpecificConfig (2 or more bytes,
+    /// sent once before the first frame).
+    pub kind: u32,
+    /// 1 when a video access unit is a keyframe (an IDR picture).
+    pub key: u32,
+    /// Presentation time in microseconds (the `pts_us` / `at_us` of the input it came from for
+    /// video; counted from the first audio sample for sound).
+    pub pts_us: u64,
+    /// Bytes written to the buffer (on a return of -2, the bytes the packet needs).
+    pub len: usize,
+}
+
+/// The app's live encoder for streaming (VideoToolbox and AudioToolbox through Swift): H.264 and
+/// AAC for RTMP, SRT and WHIP, where the machine has no other encoder.
+///
+/// `create` makes an encoder for the given size, frame rate and bitrates (stereo 48 kHz sound)
+/// and returns a handle (null on failure). `push_video` gets one top-down BGRA picture (`stride`
+/// bytes per row) with its time in microseconds; `push_audio` gets `frames` interleaved stereo
+/// 32-bit float samples at 48 kHz starting at `at_us`. Both return 0, or negative on error. The
+/// engine calls `next_packet` until it returns 0 (nothing ready): it returns 1 after filling `out`
+/// and writing the packet into `buf` (`capacity` bytes), 0 for none, -2 when `capacity` is too
+/// small (set `out.len` to what it needs; the engine calls again with a bigger buffer), other
+/// negatives on error. Keyframes come at least every 2 seconds; no B-frames, so presentation and
+/// decode order agree. `finish` flushes (the remaining packets come out of `next_packet`) and
+/// `destroy` releases the handle.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LiveEncodeCallbacks {
+    pub user: *mut c_void,
+    pub create: extern "C" fn(
+        user: *mut c_void,
+        width: u32,
+        height: u32,
+        fps: u32,
+        video_kbps: u32,
+        audio_kbps: u32,
+    ) -> *mut c_void,
+    pub push_video: extern "C" fn(
+        user: *mut c_void,
+        handle: *mut c_void,
+        bgra: *const u8,
+        stride: usize,
+        width: u32,
+        height: u32,
+        pts_us: u64,
+    ) -> i32,
+    pub push_audio: extern "C" fn(
+        user: *mut c_void,
+        handle: *mut c_void,
+        samples: *const f32,
+        frames: usize,
+        at_us: u64,
+    ) -> i32,
+    pub next_packet: extern "C" fn(
+        user: *mut c_void,
+        handle: *mut c_void,
+        out: *mut EncodedPacketC,
+        buf: *mut u8,
+        capacity: usize,
+    ) -> i32,
+    pub finish: extern "C" fn(user: *mut c_void, handle: *mut c_void) -> i32,
+    pub destroy: extern "C" fn(user: *mut c_void, handle: *mut c_void),
+}
+
+// SAFETY: as for the other callbacks.
+unsafe impl Send for LiveEncodeCallbacks {}
+unsafe impl Sync for LiveEncodeCallbacks {}
+
+static LIVE_ENCODERS: Mutex<Option<LiveEncodeCallbacks>> = Mutex::new(None);
+
+/// Register (or remove) the app's live encoder.
+pub fn set_live_encode_callbacks(cb: Option<LiveEncodeCallbacks>) {
+    *LIVE_ENCODERS.lock().expect("live encode callbacks lock") = cb;
+}
+
+pub fn live_encode_callbacks() -> Option<LiveEncodeCallbacks> {
+    *LIVE_ENCODERS.lock().expect("live encode callbacks lock")
+}
+
 static LIVE_DECODERS: Mutex<Option<LiveDecodeCallbacks>> = Mutex::new(None);
 
 /// Register (or remove) the app's live H.264 decoder.

@@ -7,6 +7,7 @@
 pub mod amf;
 pub mod avc;
 pub mod broadcast;
+pub mod callback_encoder;
 pub mod camera;
 pub mod camera_source;
 pub mod cameras;

@@ -57,6 +57,28 @@ void snapeye_studio_set_live_decode_callbacks(void *user,
     int (*push)(void *user, void *handle, const unsigned char *data, unsigned long len, unsigned long long pts_us),
     int (*latest)(void *user, void *handle, unsigned char *rgba, unsigned long capacity, unsigned long long *pts_us),
     void (*destroy)(void *user, void *handle));
+// Live encoder for streaming (RTMP/SRT/WHIP): the app's VideoToolbox + AudioToolbox. create(w,h,fps,video_kbps,audio_kbps) ->
+// handle (NULL on failure). push_video: one top-down BGRA picture (stride bytes per row) with its time in microseconds.
+// push_audio: `frames` interleaved stereo float samples at 48 kHz starting at at_us. Both return 0, <0 on error. The engine
+// calls next_packet until it returns 0: it fills `out` and writes the packet into buf (capacity bytes) and returns 1; 0 = none
+// ready; -2 = capacity too small (set out->len to the size needed; called again with a bigger buffer); other <0 = error.
+// Packet kinds: 1 = H.264 access unit, Annex B, parameter sets (SPS, PPS) in front of every keyframe, key = 1 on an IDR picture;
+// 2 = one raw AAC-LC frame (no ADTS); 3 = the AAC AudioSpecificConfig, sent once before the first frame. No B-frames; a keyframe
+// at least every 2 seconds. pts_us counts from the first picture (video) or the first sample (sound). finish flushes (the rest
+// comes out of next_packet); destroy releases the handle. Pass NULL for any to clear.
+typedef struct {
+    unsigned kind;            // 1 video, 2 AAC frame, 3 AudioSpecificConfig
+    unsigned key;             // 1 for a keyframe
+    unsigned long long pts_us;
+    unsigned long len;        // bytes written to buf (on -2: bytes needed)
+} SnapEyeEncodedPacket;
+void snapeye_studio_set_live_encode_callbacks(void *user,
+    void *(*create)(void *user, unsigned w, unsigned h, unsigned fps, unsigned video_kbps, unsigned audio_kbps),
+    int (*push_video)(void *user, void *handle, const unsigned char *bgra, unsigned long stride, unsigned w, unsigned h, unsigned long long pts_us),
+    int (*push_audio)(void *user, void *handle, const float *samples, unsigned long frames, unsigned long long at_us),
+    int (*next_packet)(void *user, void *handle, SnapEyeEncodedPacket *out, unsigned char *buf, unsigned long capacity),
+    int (*finish)(void *user, void *handle),
+    void (*destroy)(void *user, void *handle));
 // Playing a video file on a cue (bumper, sermon clip): extra reader functions beside the reader above (its open/next/close
 // give the pictures, read_audio the sound). seek: position so the next `next` returns the picture at or just before at_us
 // (decode from the keyframe before it, discard up to there). info: fill the file's facts. Both return 0, or <0 on error.
