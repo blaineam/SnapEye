@@ -1,5 +1,5 @@
 //! Word normalisation, a small phonetic code and word similarity. All matching in this crate
-//! (lyrics, scripture, key points) goes through here so a recogniser's homophones and near misses
+//! (lyrics, references, key points) goes through here so a recogniser's homophones and near misses
 //! still count as a match.
 
 /// A word prepared for matching.

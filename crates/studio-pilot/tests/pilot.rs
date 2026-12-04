@@ -1,6 +1,6 @@
 use studio_follow::controller::{AutopilotConfig, State};
 use studio_follow::replay::parse_transcript;
-use studio_pilot::{bible_from_text, text_slide, Mode, ShowPilot};
+use studio_pilot::{reference_from_text, text_slide, Mode, ShowPilot};
 use studio_slides::show::{Action, Show};
 
 fn songs() -> Show {
@@ -300,14 +300,14 @@ fn a_spoken_reference_shows_the_reference_slide_from_the_users_deck() {
 
 #[test]
 fn the_users_reference_file_is_read_in_either_book_form() {
-    let b = bible_from_text(
+    let b = reference_from_text(
         "JOH 3:16 For God so loved the world\nPsalm 23:1 The Lord is my shepherd\n",
     );
     assert_eq!(b.verses.len(), 2);
 }
 
 #[test]
-fn the_teleprompter_scrolls_with_the_speaker() {
+fn the_teleprompter_scrolls_with_the_presenter() {
     let mut p = ShowPilot::new(
         Show::from_slides(vec![text_slide("a", "", &["x"])]),
         Mode::Speech,

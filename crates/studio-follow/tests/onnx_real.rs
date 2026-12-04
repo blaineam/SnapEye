@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use studio_follow::embed::{cosine, Embedder};
 use studio_follow::onnx::OnnxEmbedder;
-use studio_follow::speech::{Bible, SpeechConfig, SpeechFollower, SpeechSlide};
+use studio_follow::speech::{ReferenceText, SpeechConfig, SpeechFollower, SpeechSlide};
 use studio_follow::{Follower, TimedWord};
 
 fn model() -> Option<OnnxEmbedder> {
@@ -73,7 +73,7 @@ fn key_points_are_followed_through_paraphrase_that_shares_no_words() {
     ];
     let mut f = SpeechFollower::new(
         &slides,
-        Bible::default(),
+        ReferenceText::default(),
         Some(Box::new(m)),
         SpeechConfig::default(),
     );

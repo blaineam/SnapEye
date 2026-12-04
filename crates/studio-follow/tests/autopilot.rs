@@ -66,7 +66,7 @@ fn manual_trigger_wins_pauses_then_resumes_from_the_new_place() {
     let (mut a, secs) = ap();
     a.arm(Some(0));
     let g = perform(&secs, &[0, 1, 2, 3, 4], &Errors::clean(), 3, W, 1_000_000);
-    // Operator forces slide 4 (the bridge) at 20 s while the singers are still in the chorus.
+    // Operator forces slide 4 (the bridge) at 20 s while the performers are still in the chorus.
     let mut adv = vec![];
     let mut forced = false;
     for w in &g.words {
@@ -84,7 +84,7 @@ fn manual_trigger_wins_pauses_then_resumes_from_the_new_place() {
         }
     }
     assert_eq!(a.state(), State::Armed);
-    // After the pause it carried on from the operator's place and may follow the singers again.
+    // After the pause it carried on from the operator's place and may follow the performers again.
     let st = a.status(g.end_us);
     assert!(st.shown.is_some());
 }
@@ -363,7 +363,7 @@ fn audio_replay_plumbing_with_a_fake_recogniser() {
 // ---- teleprompter ------------------------------------------------------------
 
 #[test]
-fn teleprompter_scrolls_with_the_speaker_and_survives_skips() {
+fn teleprompter_scrolls_with_the_presenter_and_survives_skips() {
     let script = "Good morning everyone. It is wonderful to see you here today. We have a lot to share.\n\nFirst, let us talk about hospitality. Hospitality is a practice, not a mood. It begins at the door.\n\nSecond, consider the table. Jesus ate with sinners and tax collectors. Nobody was turned away.\n\nFinally, make room this week. Invite one neighbour for a meal.";
     let mut tp = Teleprompter::new(script);
     assert_eq!(tp.lines.len(), 11);

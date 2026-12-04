@@ -1,4 +1,4 @@
-//! The song follower: tracks where singers are in a set of lyric sections from the stream of
+//! The song follower: tracks where the performers are in a set of lyric sections from the stream of
 //! recognised words.
 //!
 //! Method: a hidden Markov model whose states are the words of the lyrics (all sections laid end
@@ -232,7 +232,7 @@ impl SongTracker {
         }
     }
 
-    /// Where in the lyrics the singers are as a fractional global line number (line 2.5 = halfway
+    /// Where in the lyrics the performers are as a fractional global line number (line 2.5 = halfway
     /// through the third line), averaged over the lines around the most likely one, and the mass
     /// behind it. Used for smooth scrolling.
     pub fn expected_line(&self) -> Option<(f32, f32)> {

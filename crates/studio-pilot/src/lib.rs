@@ -11,9 +11,9 @@ pub mod installer;
 pub mod surface;
 
 use studio_follow::controller::{Advance, Autopilot, AutopilotConfig, Status};
-use studio_follow::scripture::find_references;
+use studio_follow::reference::find_references;
 use studio_follow::song::{SongTracker, TrackerConfig};
-use studio_follow::speech::{Bible, SpeechConfig, SpeechFollower, SpeechSlide};
+use studio_follow::speech::{ReferenceText, SpeechConfig, SpeechFollower, SpeechSlide};
 use studio_follow::teleprompter::Teleprompter;
 use studio_follow::{Micros, Section, SectionKind, TimedWord};
 use studio_slides::detect::{self, DetectedSection};
@@ -23,7 +23,7 @@ use studio_slides::{Deck, Slide};
 /// What the autopilot follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Singers: lyrics on the song slides (other slides are skipped over).
+    /// Lyrics: lines on the song slides (other slides are skipped over).
     Songs,
     /// A talk: reference citations, quoted passages and key points on every slide.
     Speech,
@@ -59,7 +59,7 @@ fn song_kind(k: detect::SectionKind) -> SectionKind {
 }
 
 /// The user's reference text (`JOH 3:16 For God so loved...` or `John 3:16 For God...`, one verse a line).
-pub fn bible_from_text(text: &str) -> Bible {
+pub fn reference_from_text(text: &str) -> ReferenceText {
     let fixed: Vec<String> = text
         .lines()
         .map(|l| {
@@ -75,12 +75,17 @@ pub fn bible_from_text(text: &str) -> Bible {
             }
         })
         .collect();
-    Bible::from_lines(&fixed.join("\n"))
+    ReferenceText::from_lines(&fixed.join("\n"))
 }
 
 impl ShowPilot {
-    /// `bible` is the user's own reference text, if they added one.
-    pub fn new(show: Show, mode: Mode, bible: Option<&str>, cfg: AutopilotConfig) -> ShowPilot {
+    /// `reference_text` is the user's own reference text, if they added one.
+    pub fn new(
+        show: Show,
+        mode: Mode,
+        reference_text: Option<&str>,
+        cfg: AutopilotConfig,
+    ) -> ShowPilot {
         let deck = Deck {
             id: "show".into(),
             slides: show.cues().iter().map(|c| c.slide.clone()).collect(),
@@ -123,10 +128,10 @@ impl ShowPilot {
                     })
                     .collect();
                 let map = found.iter().map(|s| s.slide_index).collect();
-                let bible = bible.map(bible_from_text).unwrap_or_default();
+                let reference_text = reference_text.map(reference_from_text).unwrap_or_default();
                 (
                     Inner::Speech(Box::new(Autopilot::new(
-                        SpeechFollower::new(&slides, bible, None, SpeechConfig::default()),
+                        SpeechFollower::new(&slides, reference_text, None, SpeechConfig::default()),
                         cfg,
                     ))),
                     map,
@@ -344,7 +349,7 @@ pub fn text_slide(id: &str, group: &str, lines: &[&str]) -> Slide {
     text_slide_notes(id, group, lines, "")
 }
 
-/// A slide with text lines and speaker notes.
+/// A slide with text lines and presenter notes.
 pub fn text_slide_notes(id: &str, group: &str, lines: &[&str], notes: &str) -> Slide {
     use studio_slides::{Element, Paragraph, Rect, Run, TextBox};
     let mut s = Slide::new(id);

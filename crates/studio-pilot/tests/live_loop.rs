@@ -223,9 +223,9 @@ fn a_recorder_program_feeds_the_loop_like_the_linux_microphone() {
 }
 
 #[test]
-fn a_recorded_sermon_advances_the_slides_by_key_points_and_a_reference() {
+fn a_recorded_talk_advances_the_slides_by_key_points_and_a_reference() {
     let Some(env) = env() else { return };
-    let spoken = clips(&env, "sermon-");
+    let spoken = clips(&env, "talk-");
     assert!(spoken.len() >= 10);
     let slides = json!([
         {"id":"s0","lines":["Welcome and the heart of hospitality"],"notes":"open doors table neighbours welcome strangers kitchen invitation generosity"},
@@ -240,17 +240,17 @@ fn a_recorded_sermon_advances_the_slides_by_key_points_and_a_reference() {
     arm_at_start(
         &h,
         json!({"mode": "speech", "slides": slides, "lead_ms": 0,
-               "reference": std::fs::read_to_string(env.data.join("bible.txt")).unwrap()}),
+               "reference": std::fs::read_to_string(env.data.join("reference_text.txt")).unwrap()}),
     );
     let seen = run(&h, &stream(&all, 0.75));
     eprintln!("slides on air over time: {seen:?}");
     assert!(
         seen.windows(2).all(|w| w[1] > w[0]),
-        "only forward through the sermon: {seen:?}"
+        "only forward through the talk: {seen:?}"
     );
     assert!(
         seen.last().is_some_and(|&l| l >= 3),
-        "followed the sermon at least to the fourth point: {seen:?}"
+        "followed the talk at least to the fourth point: {seen:?}"
     );
 }
 

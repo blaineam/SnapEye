@@ -1,8 +1,8 @@
-//! The speech follower: scripture references said aloud, quoted verses, and key points matched to
+//! The speech follower: reference citations (book chapter:verse) said aloud, quoted passages, and key points matched to
 //! the prepared slides, in the prepared order or close to it.
 //!
-//! Nothing is bundled. Verse text comes only from the user's own scripture slides or a Bible file
-//! they add ([`Bible`]); with neither, a spoken reference is reported as a reference and nothing
+//! Nothing is bundled. Quoted text comes only from the user's own reference slides or reference text file
+//! they add ([`ReferenceText`]); with neither, a spoken reference is reported as a reference and nothing
 //! more.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -11,7 +11,7 @@ use crate::align::local_align;
 use crate::embed::{cosine, Embedder};
 use crate::follower::Follower;
 use crate::model::{Estimate, Micros, Moved, TimedWord};
-use crate::scripture::{find_references, Reference};
+use crate::reference::{find_references, Reference};
 use crate::text::{self, Tok};
 
 /// A prepared slide as the speech follower sees it.
@@ -20,7 +20,7 @@ pub struct SpeechSlide {
     pub id: String,
     pub text: String,
     pub notes: String,
-    /// The verse(s) this slide shows, when it is a scripture slide. If `None`, a reference written
+    /// The verse(s) this slide shows, when it is a reference slide. If `None`, a reference written
     /// in the slide text ("John 3:16") is used.
     pub reference: Option<Reference>,
 }
@@ -36,16 +36,16 @@ impl SpeechSlide {
     }
 }
 
-/// A Bible (or any verse list) the user added. Only used to recognise quoted verses and to show
+/// A reference text (any passage list) the user added. Only used to recognise quoted verses and to show
 /// what a spoken reference says.
 #[derive(Clone, Debug, Default)]
-pub struct Bible {
+pub struct ReferenceText {
     pub verses: Vec<(Reference, String)>,
 }
 
-impl Bible {
+impl ReferenceText {
     /// One verse per line: `John 3:16 For God so loved...` (also `John 3:16<TAB>text`).
-    pub fn from_lines(text: &str) -> Bible {
+    pub fn from_lines(text: &str) -> ReferenceText {
         let mut verses = vec![];
         for line in text.lines() {
             let line = line.trim();
@@ -57,7 +57,7 @@ impl Bible {
                 }
             }
         }
-        Bible { verses }
+        ReferenceText { verses }
     }
     pub fn lookup(&self, r: &Reference) -> Option<&str> {
         self.verses
@@ -115,7 +115,7 @@ impl Default for SpeechConfig {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpeechEvent {
     /// A reference was said. `slide` is the prepared slide that shows it, `text` what the user's
-    /// Bible file says about it (if one was added).
+    /// reference text file says about it (if one was added).
     Reference {
         reference: Reference,
         slide: Option<usize>,
@@ -148,9 +148,9 @@ pub struct SpeechFollower {
     cfg: SpeechConfig,
     slides: Vec<SlideData>,
     idf: HashMap<String, f32>,
-    bible: Bible,
-    bible_index: HashMap<String, Vec<usize>>,
-    bible_toks: Vec<Vec<Tok>>,
+    reference_text: ReferenceText,
+    ref_index: HashMap<String, Vec<usize>>,
+    ref_toks: Vec<Vec<Tok>>,
     embedder: Option<Box<dyn Embedder>>,
     window: VecDeque<(Tok, Micros)>,
     total_words: usize,
@@ -179,7 +179,7 @@ fn content_stems(text: &str) -> Vec<String> {
 impl SpeechFollower {
     pub fn new(
         slides: &[SpeechSlide],
-        bible: Bible,
+        reference_text: ReferenceText,
         embedder: Option<Box<dyn Embedder>>,
         cfg: SpeechConfig,
     ) -> Self {
@@ -236,23 +236,23 @@ impl SpeechFollower {
                 }
             })
             .collect();
-        let mut bible_index: HashMap<String, Vec<usize>> = HashMap::new();
-        let mut bible_toks = vec![];
-        for (i, (_, t)) in bible.verses.iter().enumerate() {
+        let mut ref_index: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut ref_toks = vec![];
+        for (i, (_, t)) in reference_text.verses.iter().enumerate() {
             let toks = text::tokens(t);
             let stems: HashSet<String> = content_stems(t).into_iter().collect();
             for s in stems {
-                bible_index.entry(s).or_default().push(i);
+                ref_index.entry(s).or_default().push(i);
             }
-            bible_toks.push(toks);
+            ref_toks.push(toks);
         }
         SpeechFollower {
             cfg,
             slides: data,
             idf,
-            bible,
-            bible_index,
-            bible_toks,
+            reference_text,
+            ref_index,
+            ref_toks,
             embedder,
             window: VecDeque::new(),
             total_words: 0,
@@ -316,7 +316,7 @@ impl SpeechFollower {
         let slide = self.slide_for_reference(&full);
         let text = full
             .verse
-            .and_then(|_| self.bible.lookup(&full))
+            .and_then(|_| self.reference_text.lookup(&full))
             .map(String::from);
         self.events.push(SpeechEvent::Reference {
             reference: full,
@@ -546,7 +546,7 @@ impl SpeechFollower {
             .map(|t| text::stem(&t.norm).to_string())
             .collect();
         for s in &seen {
-            if let Some(vs) = self.bible_index.get(s) {
+            if let Some(vs) = self.ref_index.get(s) {
                 for &v in vs {
                     *hits.entry(v).or_default() += 1;
                 }
@@ -556,14 +556,14 @@ impl SpeechFollower {
         cands.sort_by_key(|x| std::cmp::Reverse(x.1));
         let mut best: Option<(Reference, f32)> = None;
         for (v, _) in cands.into_iter().take(6) {
-            let toks = &self.bible_toks[v];
+            let toks = &self.ref_toks[v];
             let a = local_align(&tail, toks);
             let cov = a.matched as f32 / toks.len().max(1) as f32;
             if a.matched >= 6 && cov >= 0.6 && best.as_ref().is_none_or(|b| cov > b.1) {
-                best = Some((self.bible.verses[v].0, cov));
+                best = Some((self.reference_text.verses[v].0, cov));
             }
         }
-        // Verses on the user's own scripture slides count too.
+        // Passages on the user's own reference slides count too.
         for (si, s) in self.slides.iter().enumerate() {
             let Some(r) = s.reference else { continue };
             let body: Vec<Tok> = s

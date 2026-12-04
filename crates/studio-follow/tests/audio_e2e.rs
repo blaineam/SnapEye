@@ -17,7 +17,7 @@ use studio_follow::controller::{Autopilot, AutopilotConfig};
 use studio_follow::partial::PartialFeeder;
 use studio_follow::sim::{score, Rng, Score};
 use studio_follow::song::{SongTracker, TrackerConfig};
-use studio_follow::speech::{Bible, SpeechConfig, SpeechFollower, SpeechSlide};
+use studio_follow::speech::{ReferenceText, SpeechConfig, SpeechFollower, SpeechSlide};
 use studio_follow::{Follower, Micros, Moved, Section, SectionKind, TimedWord};
 use studio_speech::audio::{read_wav, to_16k_i16};
 use studio_speech::vosk::{CaptionRecogniser, Heard, Vosk};
@@ -81,7 +81,7 @@ fn assemble(clips: &[(Vec<i16>, usize)]) -> (Vec<i16>, Vec<Micros>) {
     (pcm, onsets)
 }
 
-/// Band-like bed: low-passed noise at the given signal-to-noise ratio, plus a harmony singer: a
+/// Band-like bed: low-passed noise at the given signal-to-noise ratio, plus a harmony voice: a
 /// delayed copy resampled a major third up, 6 dB down.
 fn band_and_harmony(pcm: &[i16], snr_db: f64, seed: u64) -> Vec<i16> {
     let mut rng = Rng(seed);
@@ -397,7 +397,7 @@ fn sung_like_audio_is_followed() {
 }
 
 #[test]
-fn spoken_sermon_is_followed_by_key_points_references_and_quotes() {
+fn spoken_talk_is_followed_by_key_points_references_and_quotes() {
     let Some(env) = env() else { return };
     let mut clips: Vec<(String, PathBuf)> = std::fs::read_dir(&env.clips)
         .unwrap()
@@ -406,7 +406,7 @@ fn spoken_sermon_is_followed_by_key_points_references_and_quotes() {
             p.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("sermon-")
+                .starts_with("talk-")
         })
         .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), p))
         .collect();
@@ -435,7 +435,7 @@ fn spoken_sermon_is_followed_by_key_points_references_and_quotes() {
             truth.push((*at, *slide));
         }
     }
-    let said: Vec<String> = std::fs::read_to_string(env.data.join("sermon.txt"))
+    let said: Vec<String> = std::fs::read_to_string(env.data.join("talk.txt"))
         .unwrap()
         .lines()
         .flat_map(|l| studio_follow::text::words(l.split_once('|').unwrap().1))
@@ -474,13 +474,15 @@ fn spoken_sermon_is_followed_by_key_points_references_and_quotes() {
             "invite neighbour coworker meal calendar text message one person",
         ),
     ];
-    let bible = Bible::from_lines(&std::fs::read_to_string(env.data.join("bible.txt")).unwrap());
-    let f = SpeechFollower::new(&slides, bible, None, SpeechConfig::default());
+    let reference_text = ReferenceText::from_lines(
+        &std::fs::read_to_string(env.data.join("reference_text.txt")).unwrap(),
+    );
+    let f = SpeechFollower::new(&slides, reference_text, None, SpeechConfig::default());
     let mut ap = Autopilot::new(f, AutopilotConfig::default());
     let moves = run_follower(&mut ap, &deliveries, 0);
     let s = score(&moves, &truth, 2_000_000, 25_000_000);
     let mut report = Report(vec![]);
-    report.row("spoken sermon (key points, reference)", wer, &s);
+    report.row("spoken talk (key points, reference)", wer, &s);
     eprintln!(
         "  heard: {}\n  moves {:?}",
         heard.join(" "),

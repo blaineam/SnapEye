@@ -1,6 +1,6 @@
-//! Scripture references from speech and from slide text: "turn to John chapter three verse
+//! Reference citations from speech and from slide text: "turn to John chapter three verse
 //! sixteen", "first Corinthians thirteen four through seven", "Psalm 23", "Romans 8:28-30".
-//! Only references are parsed here; no scripture text is bundled anywhere.
+//! Only references are parsed here; no reference text is bundled anywhere.
 
 use serde::{Deserialize, Serialize};
 
@@ -84,7 +84,7 @@ const BOOKS: [(&str, u32, &[&str]); 66] = [
     ("Revelation", 22, &["revelation", "revelations", "rev"]),
 ];
 
-/// A book of the Bible, 1 (Genesis) to 66 (Revelation).
+/// A book of the reference text, numbered 1 to 66.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Book(pub u8);
 
@@ -122,7 +122,7 @@ impl Reference {
     pub fn is_complete(&self) -> bool {
         self.book.is_some() && self.chapter.is_some()
     }
-    /// Fill the missing parts from where the speaker already was.
+    /// Fill the missing parts from where the presenter already was.
     pub fn resolve(&self, ctx: &Reference) -> Reference {
         let book = self.book.or(ctx.book);
         let chapter = if self.book.is_some() {
@@ -376,7 +376,7 @@ fn book_names_at(t: &[Tk], i: usize) -> Option<(Vec<usize>, usize)> {
 }
 
 /// A reference found in text, with where it sat and whether it was introduced as one
-/// ("turn to", "open your Bibles to", "reading from").
+/// ("turn to", "open your copy to", "reading from").
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub reference: Reference,
@@ -478,7 +478,7 @@ fn numbers_after(t: &[Tk], mut i: usize, book: Option<Book>) -> Option<(Referenc
     ))
 }
 
-/// Every scripture reference in `text` (spoken or written). Books must be followed by numbers;
+/// Every reference citation in `text` (spoken or written). Books must be followed by numbers;
 /// bare "chapter 3 verse 16" or "verse 16" give partial references with `book: None`.
 pub fn find_references(text: &str) -> Vec<Found> {
     let t = lex(text);

@@ -10,8 +10,8 @@ pub mod model;
 #[cfg(feature = "onnx")]
 pub mod onnx;
 pub mod partial;
+pub mod reference;
 pub mod replay;
-pub mod scripture;
 pub mod sim;
 pub mod song;
 pub mod speech;

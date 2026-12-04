@@ -1,6 +1,6 @@
 [package]
 name = "studio-follow"
-description = "SnapEye Studio: autopilot that makes slides follow singers and speakers (song tracker, scripture references, key points, teleprompter, controller, replay). Pure Rust, no I/O."
+description = "SnapEye Studio: autopilot that makes slides follow lyrics and presenters (song tracker, reference citations (book chapter:verse), key points, teleprompter, controller, replay). Pure Rust, no I/O."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,5 +1,5 @@
-//! A large table of spoken and written forms of scripture references.
-use studio_follow::scripture::{find_references, Reference};
+//! A large table of spoken and written forms of reference citations (book chapter:verse).
+use studio_follow::reference::{find_references, Reference};
 
 fn first(s: &str) -> Option<String> {
     find_references(s).first().map(|f| f.reference.display())
@@ -119,7 +119,7 @@ fn spoken_and_written_forms() {
         ("Ruth one sixteen", "Ruth 1:16"),
         ("Judges six twelve", "Judges 6:12"),
         ("In Romans 12:2 Paul says", "Romans 12:2"),
-        ("open your Bibles to Matthew 6:33", "Matthew 6:33"),
+        ("open your copy to Matthew 6:33", "Matthew 6:33"),
         ("Gen 1:1", "Genesis 1:1"),
         ("Rom 5:8", "Romans 5:8"),
         ("Heb 12:1-2", "Hebrews 12:1-2"),
@@ -196,7 +196,7 @@ fn verse_ranges_cover_spoken_verses() {
     assert!(!slide.covers(&Reference::new(45, 8, 31, None)));
     assert!(!slide.covers(&Reference::new(46, 8, 29, None)));
     let whole_chapter = Reference {
-        book: Some(studio_follow::scripture::Book(45)),
+        book: Some(studio_follow::reference::Book(45)),
         chapter: Some(8),
         verse: None,
         verse_end: None,

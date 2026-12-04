@@ -1,6 +1,6 @@
-//! Teleprompter: scroll a script or notes to follow the speaker's place. The script is tracked
+//! Teleprompter: scroll a script or notes to follow the presenter's place. The script is tracked
 //! with the same word-level model as songs (a paragraph is a section, a sentence a line), but with
-//! more forgiving jumps because speakers paraphrase, skip and go back.
+//! more forgiving jumps because presenters paraphrase, skip and go back.
 
 use crate::model::{Micros, Section, SectionKind, TimedWord};
 use crate::song::{SongTracker, TrackerConfig};
@@ -67,7 +67,7 @@ impl Teleprompter {
         self.tracker.push(w);
     }
 
-    /// Where the speaker is, in sentences from the top (fractional), smoothed to `now`.
+    /// Where the presenter is, in sentences from the top (fractional), smoothed to `now`.
     pub fn scroll(&mut self, now: Micros) -> f32 {
         let target = match self.tracker.expected_line() {
             Some((t, mass)) if mass > 0.0 => t,
@@ -80,7 +80,7 @@ impl Teleprompter {
         self.scroll
     }
 
-    /// Where the tracker thinks the speaker is right now, unsmoothed.
+    /// Where the tracker thinks the presenter is right now, unsmoothed.
     pub fn target(&self) -> Option<f32> {
         self.tracker.expected_line().map(|x| x.0)
     }

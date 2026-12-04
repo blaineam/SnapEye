@@ -1,8 +1,10 @@
-//! Sermon-style timelines: key points matched to invented slides, in order, out of order,
+//! Talk-style timelines: key points matched to invented slides, in order, out of order,
 //! with tangents and recognition errors; plus spoken references and quoted verses.
 use studio_follow::embed::HashEmbedder;
 use studio_follow::sim::{score, speak, Errors, Talk};
-use studio_follow::speech::{Bible, SpeechConfig, SpeechEvent, SpeechFollower, SpeechSlide};
+use studio_follow::speech::{
+    ReferenceText, SpeechConfig, SpeechEvent, SpeechFollower, SpeechSlide,
+};
 use studio_follow::{Follower, Moved, TimedWord};
 
 fn deck() -> Vec<(String, String)> {
@@ -43,7 +45,7 @@ fn follower(with_embed: bool) -> SpeechFollower {
         .collect();
     SpeechFollower::new(
         &slides,
-        Bible::default(),
+        ReferenceText::default(),
         with_embed.then(|| Box::new(HashEmbedder::default()) as _),
         SpeechConfig::default(),
     )
@@ -189,7 +191,7 @@ fn feed(f: &mut SpeechFollower, text: &str, mut at: u64) -> (u64, Vec<Moved>) {
 }
 
 #[test]
-fn spoken_reference_goes_to_the_scripture_slide_and_notes_unknown_ones() {
+fn spoken_reference_goes_to_the_reference_slide_and_notes_unknown_ones() {
     let slides = vec![
         SpeechSlide::new("intro", "Welcome to the service", ""),
         SpeechSlide::new(
@@ -203,7 +205,12 @@ fn spoken_reference_goes_to_the_scripture_slide_and_notes_unknown_ones() {
             "",
         ),
     ];
-    let mut f = SpeechFollower::new(&slides, Bible::default(), None, SpeechConfig::default());
+    let mut f = SpeechFollower::new(
+        &slides,
+        ReferenceText::default(),
+        None,
+        SpeechConfig::default(),
+    );
     let (at, moves) = feed(&mut f, "friends please turn with me to Romans chapter eight verse twenty nine and let us read together", 1_000_000);
     assert_eq!(moves.len(), 1, "{moves:?}");
     assert_eq!(moves[0].to, 2);
@@ -213,7 +220,7 @@ fn spoken_reference_goes_to_the_scripture_slide_and_notes_unknown_ones() {
         at,
     );
     assert_eq!(moves.last().map(|m| m.to), Some(1));
-    // A reference with no slide and no Bible: reported, nothing invented, no slide change.
+    // A reference with no slide and no ReferenceText: reported, nothing invented, no slide change.
     let (_, moves) = feed(
         &mut f,
         "and also look at Isaiah fifty three verse five when you get home",
@@ -230,7 +237,12 @@ fn reference_at_the_end_of_a_pause_still_counts() {
         SpeechSlide::new("a", "x", ""),
         SpeechSlide::new("jn", "John 3:16 for God so loved", ""),
     ];
-    let mut f = SpeechFollower::new(&slides, Bible::default(), None, SpeechConfig::default());
+    let mut f = SpeechFollower::new(
+        &slides,
+        ReferenceText::default(),
+        None,
+        SpeechConfig::default(),
+    );
     let (at, moves) = feed(&mut f, "open to John three sixteen", 1_000_000);
     assert!(moves.is_empty());
     let m = f.tick(at + 1_200_000).expect("settled after the pause");
@@ -238,18 +250,18 @@ fn reference_at_the_end_of_a_pause_still_counts() {
 }
 
 #[test]
-fn quoted_verse_is_recognised_from_the_users_bible_file() {
-    let bible = Bible::from_lines("John 3:16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish\nJohn 3:17 For God sent not his Son into the world to condemn the world");
-    assert_eq!(bible.verses.len(), 2);
-    assert!(bible
-        .lookup(&bible.verses[0].0)
+fn quoted_verse_is_recognised_from_the_users_reference_file() {
+    let reference_text = ReferenceText::from_lines("John 3:16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish\nJohn 3:17 For God sent not his Son into the world to condemn the world");
+    assert_eq!(reference_text.verses.len(), 2);
+    assert!(reference_text
+        .lookup(&reference_text.verses[0].0)
         .unwrap()
         .starts_with("For God so loved"));
     let slides = vec![
         SpeechSlide::new("intro", "Welcome", ""),
         SpeechSlide::new("jn", "John 3:16", ""),
     ];
-    let mut f = SpeechFollower::new(&slides, bible, None, SpeechConfig::default());
+    let mut f = SpeechFollower::new(&slides, reference_text, None, SpeechConfig::default());
     let (_, moves) = feed(&mut f, "you know it says for god so loved the world that he gave his only begotten son that whoever believes in him", 1_000_000);
     assert_eq!(moves.last().map(|m| m.to), Some(1), "{moves:?}");
     assert!(f.take_events().iter().any(
@@ -258,9 +270,14 @@ fn quoted_verse_is_recognised_from_the_users_bible_file() {
 }
 
 #[test]
-fn no_text_is_invented_without_a_bible() {
+fn no_text_is_invented_without_a_reference_text() {
     let slides = vec![SpeechSlide::new("intro", "Welcome", "")];
-    let mut f = SpeechFollower::new(&slides, Bible::default(), None, SpeechConfig::default());
+    let mut f = SpeechFollower::new(
+        &slides,
+        ReferenceText::default(),
+        None,
+        SpeechConfig::default(),
+    );
     feed(&mut f, "turn to John three sixteen please", 1_000_000);
     f.tick(10_000_000);
     for e in f.take_events() {

@@ -32,7 +32,7 @@ impl Rng {
 pub struct Errors {
     pub drop: f32,
     pub substitute: f32,
-    /// A word is also heard a moment later (a harmony singer, an echo).
+    /// A word is also heard a moment later (a harmony voice, an echo).
     pub duplicate: f32,
     /// A word the lyrics do not contain is heard.
     pub insert: f32,
@@ -167,7 +167,7 @@ pub fn perform(
     }
 }
 
-/// A speaker who talks about each slide: for each `(section index, extra tangent words)` the
+/// A presenter who talks about each slide: for each `(section index, extra tangent words)` the
 /// text of the slide is paraphrased loosely (words kept with probability `keep`) interleaved with
 /// unrelated filler talk.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -266,7 +266,7 @@ pub struct Talk {
     pub tangent_words: usize,
 }
 
-/// A speaker following (loosely) the prepared slides: the slide's own words and its notes are
+/// A presenter following (loosely) the prepared slides: the slide's own words and its notes are
 /// kept with probability `keep` in each sentence, mixed with neutral talk.
 pub fn speak(
     slides: &[(String, String)],

@@ -1,5 +1,5 @@
 //! Lead logic: the stage (confidence) view shows the next slide before the audience sees it, and
-//! the audience screens advance when the tracker says the singers or speaker have reached it,
+//! the audience screens advance when the tracker says the lyrics or presenter have reached it,
 //! accounting for the program delay when the slides are added to the delayed program feed.
 
 use serde::{Deserialize, Serialize};

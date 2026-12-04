@@ -17,7 +17,7 @@ all lyrics, verses and key points come from the user's own slides (`studio-slide
 |---|---|
 | `text` | normalisation, phonetic skeleton, fuzzy word similarity (homophones, plurals, near misses) |
 | `song` | **song follower**: a hidden Markov model over the words of the lyrics (all sections laid end to end) |
-| `scripture` (module) | spoken and written reference citations, partial citations, ranges |
+| `reference` | spoken and written reference citations, partial citations, ranges |
 | `speech` | **speech follower**: spoken references, quoted verses, key points (lexical + phrase + optional embedding) with an order prior |
 | `embed`, `onnx`, `wordpiece` | sentence embeddings: deterministic fake for CI, real model through ONNX Runtime (`--features onnx`) |
 | `teleprompter` | smooth scrolling that follows a script or notes by the presenter's place |

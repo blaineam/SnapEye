@@ -1,4 +1,4 @@
-//! What the autopilot controller needs from a tracker, so songs, sermons and scripts all plug in.
+//! What the autopilot controller needs from a tracker, so songs, talks and scripts all plug in.
 
 use crate::model::{Estimate, Micros, Moved, TimedWord};
 use crate::song::SongTracker;
