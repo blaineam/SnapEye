@@ -233,4 +233,17 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["studio-clip-stop-" + id].tap()
         XCTAssertTrue(waitFor("Ready"), "stop returns to ready: \(state())")
     }
+
+    /// The shared rundown editor and the brand-mark card are on the Studio tab (the pickers themselves are manual).
+    func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
+        openTab("Studio")
+        let edit = app.buttons["studio-cues-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the cue card has an Edit mode")
+        XCTAssertEqual(edit.label, "Edit")
+        edit.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Done'"), evaluatedWith: app.buttons["studio-cues-edit"])], timeout: 5), .completed)
+        app.buttons["studio-cues-edit"].tap()
+        let logo = app.buttons["Choose logo…"]
+        XCTAssertTrue(logo.waitForExistence(timeout: 5) || app.buttons["Change logo…"].exists, "the brand mark card offers a logo")
+    }
 }

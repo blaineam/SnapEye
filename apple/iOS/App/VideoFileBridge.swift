@@ -62,5 +62,46 @@ enum VideoFileBridge {
                                           has_audio: info.hasAudio ? 1 : 0, rotation: UInt32(info.rotation))
             return 0
         })
+        // A phone camera's live H.264, decoded by VideoToolbox (see studio_host.h).
+        snapeye_studio_set_live_decode_callbacks(nil, { _, _, _ in
+            Unmanaged.passRetained(LiveH264Decoder()).toOpaque()
+        }, { _, handle, data, len, pts in
+            guard let handle, let data else { return -1 }
+            let d = Unmanaged<LiveH264Decoder>.fromOpaque(handle).takeUnretainedValue()
+            return d.push(Data(bytes: data, count: Int(len)), ptsUs: UInt64(pts)) ? 0 : -1
+        }, { _, handle, rgba, capacity, pts in
+            guard let handle, let rgba, let pts,
+                  let p = Unmanaged<LiveH264Decoder>.fromOpaque(handle).takeUnretainedValue().latest(), p.rgba.count <= Int(capacity) else { return 0 }
+            p.rgba.withUnsafeBytes { rgba.update(from: $0.bindMemory(to: UInt8.self).baseAddress!, count: p.rgba.count) }
+            pts.pointee = p.ptsUs
+            return 1
+        }, { _, handle in
+            if let handle { Unmanaged<LiveH264Decoder>.fromOpaque(handle).release() }
+        })
+        // The streaming encoder: VideoToolbox H.264 and AAC-LC (RTMP, SRT, WHIP go out without GStreamer).
+        snapeye_studio_set_live_encode_callbacks(nil, { _, w, h, fps, vk, ak in
+            guard let e = LiveEncoder(width: Int(w), height: Int(h), fps: Int(fps), videoKbps: Int(vk), audioKbps: Int(ak)) else { return nil }
+            return Unmanaged.passRetained(e).toOpaque()
+        }, { _, handle, bgra, stride, w, h, pts in
+            guard let handle, let bgra else { return -1 }
+            return Unmanaged<LiveEncoder>.fromOpaque(handle).takeUnretainedValue().pushVideo(bgra: bgra, stride: Int(stride), width: Int(w), height: Int(h), ptsUs: UInt64(pts)) ? 0 : -1
+        }, { _, handle, samples, frames, at in
+            guard let handle, let samples else { return -1 }
+            return Unmanaged<LiveEncoder>.fromOpaque(handle).takeUnretainedValue().pushAudio(samples, frames: Int(frames), atUs: UInt64(at)) ? 0 : -1
+        }, { _, handle, out, buf, capacity in
+            guard let handle, let out, let buf else { return -1 }
+            let e = Unmanaged<LiveEncoder>.fromOpaque(handle).takeUnretainedValue()
+            guard let size = e.peekPacketSize() else { return 0 }
+            if size > Int(capacity) { out.pointee.len = UInt(size); return -2 }
+            guard let p = e.nextPacket() else { return 0 }
+            p.data.withUnsafeBytes { buf.update(from: $0.bindMemory(to: UInt8.self).baseAddress!, count: p.data.count) }
+            out.pointee = SnapEyeEncodedPacket(kind: p.kind.rawValue, key: p.key ? 1 : 0, pts_us: p.ptsUs, len: UInt(p.data.count))
+            return 1
+        }, { _, handle in
+            guard let handle else { return -1 }
+            Unmanaged<LiveEncoder>.fromOpaque(handle).takeUnretainedValue().finish(); return 0
+        }, { _, handle in
+            if let handle { Unmanaged<LiveEncoder>.fromOpaque(handle).release() }
+        })
     }
 }

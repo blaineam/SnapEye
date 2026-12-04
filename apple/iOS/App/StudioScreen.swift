@@ -120,6 +120,27 @@ final class StudioController: ObservableObject {
         }
     }
     @Published var importMessage: String?
+    /// The brand-mark card asks for a logo file; the picker's answer comes back through this.
+    var logoContinuation: CheckedContinuation<URL?, Never>?
+    @Published var pickingLogo = false
+
+    func chooseLogo() async -> URL? {
+        await withCheckedContinuation { c in logoContinuation = c; pickingLogo = true }
+    }
+    /// Copies the chosen logo into the app's folder (the engine reads it by path) and answers the card.
+    func logoChosen(_ result: Result<URL, Error>) {
+        defer { pickingLogo = false }
+        guard case .success(let url) = result else { logoContinuation?.resume(returning: nil); logoContinuation = nil; return }
+        let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let dir = try mediaFolder().appendingPathComponent("logos", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let copy = dir.appendingPathComponent(UUID().uuidString.lowercased() + "-" + url.lastPathComponent)
+            try FileManager.default.copyItem(at: url, to: copy)
+            logoContinuation?.resume(returning: copy)
+        } catch { importMessage = "Couldn't use that logo: \(error.localizedDescription)"; logoContinuation?.resume(returning: nil) }
+        logoContinuation = nil
+    }
 
     private func mediaFolder() throws -> URL {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -206,13 +227,15 @@ struct StudioScreen: View {
     var body: some View {
         NavigationStack {
             StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
-                       mediaImport: AnyView(importButtons))
+                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() })
                 .navigationTitle("Studio")
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { Task { await controller.importVideo(url) } }
             else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }
         }
+        .fileImporter(isPresented: Binding(get: { controller.pickingLogo }, set: { if !$0, controller.pickingLogo { controller.logoChosen(.failure(CocoaError(.userCancelled))) } }),
+                      allowedContentTypes: [.png, .svg, .webP, .image]) { controller.logoChosen($0) }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {
