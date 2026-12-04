@@ -283,6 +283,12 @@ $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
 $errLog = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
 # The web views listen for a debugger on 9222, so a blank Studio window can be asked what went wrong.
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+# A web view browser process left over from an earlier launch (they linger after the app exits) is shared by
+# every app with the same data folder, and it keeps ITS arguments: ours would be ignored and port 9222 never open.
+# A folder of its own for this launch always starts a browser process that has them.
+Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP ('webview-' + [guid]::NewGuid().ToString('N'))
 $env:SNAPEYE_PICK_FILE = ''   # the file window answers 'cancelled' at once instead of waiting for a person
 $p = Start-Process $app -ArgumentList '--background' -PassThru -RedirectStandardError $errLog -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'app-stdout.txt')
 $base = 'http://127.0.0.1:7878'
@@ -294,9 +300,18 @@ $handler = [System.Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirec
 $http = [System.Net.Http.HttpClient]::new($handler)
 # Run a JavaScript expression in the Studio page through the web view's debugger (awaiting a promise); returns its value.
 function Invoke-StudioPage([string]$expr) {
-    $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5
-    $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0]
-    if (-not $pg) { return $null }
+    # The debugging port opens a moment after the window does: ask again for a few seconds before giving up.
+    $pg = $null
+    for ($try = 0; $try -lt 20 -and -not $pg; $try++) {
+        try { $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5; $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0] } catch { $lastErr = $_.Exception.Message }
+        if (-not $pg) { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $pg) {
+        # Say what is listening, so a closed port can be told from a page that is not there.
+        $listen = (netstat -ano | Select-String ':9222') -join '; '
+        $wv = (Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object { "$($_.ProcessId): $($_.CommandLine.Substring(0, [math]::Min(220, $_.CommandLine.Length)))" }) -join ' | '
+        throw "the web view's debugging port 9222 is not answering ($lastErr). Listening: [$listen]. Web view browser processes: [$wv]"
+    }
     $ws = [System.Net.WebSockets.ClientWebSocket]::new()
     $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $msg = (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; awaitPromise = $true; returnByValue = $true } } | ConvertTo-Json -Depth 5 -Compress)
