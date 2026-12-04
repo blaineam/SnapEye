@@ -571,7 +571,7 @@ mod tests {
     #[test]
     fn a_cue_round_trips_through_the_608_decoder() {
         for text in [
-            "Hello, church.",
+            "Hello, everyone.",
             "Good morning,\nand welcome to Grace",
             "Señor José — café ñ",
         ] {

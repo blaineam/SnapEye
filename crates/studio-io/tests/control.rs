@@ -37,13 +37,13 @@ fn the_composite_exposes_cues_switcher_standby_and_mixer_faders_together() {
         "back",
         "standby",
         "record",
-        "mute:pulpit",
+        "mute:podium",
         "mutebus:main",
     ] {
         assert!(ids.contains(&want), "missing {want} in {ids:?}");
     }
     assert!(
-        s.options.iter().any(|o| o.id == "gain:pulpit")
+        s.options.iter().any(|o| o.id == "gain:podium")
             && s.options.iter().any(|o| o.id == "transition")
     );
     assert_eq!(s.title, "Test");
@@ -52,26 +52,26 @@ fn the_composite_exposes_cues_switcher_standby_and_mixer_faders_together() {
 #[test]
 fn presses_and_options_reach_the_right_part() {
     let (ctl, _) = controller();
-    ctl.press("preview:pastor", None).unwrap();
+    ctl.press("preview:speaker", None).unwrap();
     ctl.press("cut", None).unwrap();
     assert!(
-        ctl.state().status.contains("PASTOR"),
+        ctl.state().status.contains("SPEAKER"),
         "{}",
         ctl.state().status
     );
     ctl.press("standby", None).unwrap();
     assert_eq!(ctl.state().status, "On standby");
-    ctl.press("mute:pulpit", None).unwrap();
+    ctl.press("mute:podium", None).unwrap();
     assert!(
         ctl.state()
             .controls
             .iter()
-            .find(|c| c.id == "mute:pulpit")
+            .find(|c| c.id == "mute:podium")
             .unwrap()
             .active
     );
-    ctl.set_option("gain:pulpit", &json!(-6.0)).unwrap();
-    assert_eq!(option_value(&ctl, "gain:pulpit"), -6.0);
+    ctl.set_option("gain:podium", &json!(-6.0)).unwrap();
+    assert_eq!(option_value(&ctl, "gain:podium"), -6.0);
     ctl.set_option("duration_ms", &json!(800)).unwrap();
     assert_eq!(option_value(&ctl, "duration_ms"), 800.0);
     assert!(ctl
@@ -80,7 +80,7 @@ fn presses_and_options_reach_the_right_part() {
         .contains("nonsense"));
     // A refusal from the engine is shown as it is, not swallowed as "unknown".
     assert!(ctl
-        .set_option("gain:pulpit", &json!(99.0))
+        .set_option("gain:podium", &json!(99.0))
         .unwrap_err()
         .contains("must be"));
 }
@@ -106,7 +106,7 @@ fn midi_pads_and_faders_drive_the_show() {
                     channel: None,
                 },
                 then: Action::Press {
-                    id: "preview:pastor".into(),
+                    id: "preview:speaker".into(),
                     arg: None,
                 },
             },
@@ -136,7 +136,7 @@ fn midi_pads_and_faders_drive_the_show() {
                     channel: Some(1),
                 },
                 then: Action::Option {
-                    id: "gain:pulpit".into(),
+                    id: "gain:podium".into(),
                     min: -60.0,
                     max: 12.0,
                 },
@@ -147,7 +147,7 @@ fn midi_pads_and_faders_drive_the_show() {
                     channel: None,
                 },
                 then: Action::Press {
-                    id: "mute:pulpit".into(),
+                    id: "mute:podium".into(),
                     arg: None,
                 },
             },
@@ -158,28 +158,28 @@ fn midi_pads_and_faders_drive_the_show() {
     let mut port = FakeMidiPort::default();
     let router = attach(&mut port, MidiRouter::new(map, ctl.clone())).unwrap();
 
-    port.send(&[0x90, 37, 100]); // pads: note 37 on any channel previews PASTOR
+    port.send(&[0x90, 37, 100]); // pads: note 37 on any channel previews SPEAKER
     port.send(&[0x90, 38, 100]); // cut
     assert!(
-        ctl.state().status.contains("PASTOR"),
+        ctl.state().status.contains("SPEAKER"),
         "{}",
         ctl.state().status
     );
     // Note-on with velocity 0 is a note-off and does nothing; a wrong channel does nothing.
     port.send(&[0x90, 36, 0]);
     port.send(&[0x91, 36, 100]);
-    assert!(ctl.state().status.contains("PASTOR"));
+    assert!(ctl.state().status.contains("SPEAKER"));
     port.send(&[0x90, 36, 100]);
     port.send(&[0x90, 38, 100]);
     assert!(ctl.state().status.contains("WIDE"));
 
     // A fader: 0 is the bottom of the range, 127 the top, in between is scaled.
     port.send(&[0xB0, 7, 0]);
-    assert_eq!(option_value(&ctl, "gain:pulpit"), -60.0);
+    assert_eq!(option_value(&ctl, "gain:podium"), -60.0);
     port.send(&[0xB0, 7, 127]);
-    assert_eq!(option_value(&ctl, "gain:pulpit"), 12.0);
+    assert_eq!(option_value(&ctl, "gain:podium"), 12.0);
     port.send(&[0xB0, 7, 64]);
-    assert!((option_value(&ctl, "gain:pulpit") - (-60.0 + 72.0 * 64.0 / 127.0)).abs() < 1e-4);
+    assert!((option_value(&ctl, "gain:podium") - (-60.0 + 72.0 * 64.0 / 127.0)).abs() < 1e-4);
 
     // A sustain-style pedal press-and-release presses once: only the rising edge counts.
     port.send(&[0xB0, 64, 127]);
@@ -189,7 +189,7 @@ fn midi_pads_and_faders_drive_the_show() {
         ctl.state()
             .controls
             .iter()
-            .find(|c| c.id == "mute:pulpit")
+            .find(|c| c.id == "mute:podium")
             .unwrap()
             .active
     );
@@ -198,7 +198,7 @@ fn midi_pads_and_faders_drive_the_show() {
         !ctl.state()
             .controls
             .iter()
-            .find(|c| c.id == "mute:pulpit")
+            .find(|c| c.id == "mute:podium")
             .unwrap()
             .active
     );
@@ -285,27 +285,27 @@ fn the_phone_remote_runs_the_show_including_arguments_and_faders() {
     let p = remote.port();
     // The plain press endpoint (what the existing page uses).
     assert_eq!(
-        post(p, &token, "/api/press", r#"{"id":"preview:pastor"}"#).0,
+        post(p, &token, "/api/press", r#"{"id":"preview:speaker"}"#).0,
         200
     );
     // The Studio endpoint: protocol requests with arguments and options.
     let (c, v) = post(p, &token, "/api/studio", r#"{"op":"press","id":"cut"}"#);
     assert_eq!(c, 200);
-    assert!(v["state"]["status"].as_str().unwrap().contains("PASTOR"));
+    assert!(v["state"]["status"].as_str().unwrap().contains("SPEAKER"));
     let (c, v) = post(
         p,
         &token,
         "/api/studio",
-        r#"{"op":"set_option","id":"gain:pulpit","value":-12}"#,
+        r#"{"op":"set_option","id":"gain:podium","value":-12}"#,
     );
     assert_eq!(c, 200);
-    assert_eq!(option_value(&ctl, "gain:pulpit"), -12.0);
+    assert_eq!(option_value(&ctl, "gain:podium"), -12.0);
     assert!(v["state"]["controls"].is_array());
     let (c, v) = post(
         p,
         &token,
         "/api/studio",
-        r#"{"op":"set_option","id":"gain:pulpit","value":500}"#,
+        r#"{"op":"set_option","id":"gain:podium","value":500}"#,
     );
     assert_eq!(c, 422);
     assert!(v["error"].as_str().unwrap().contains("must be"));

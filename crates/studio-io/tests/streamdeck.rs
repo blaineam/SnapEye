@@ -98,7 +98,7 @@ fn keys_run_the_show_and_faces_follow_it() {
     let fake = Arc::new(Mutex::new(FakeDeck::default()));
     let layout = vec![
         Some("preview:wide".to_owned()),
-        Some("preview:pastor".to_owned()),
+        Some("preview:speaker".to_owned()),
         Some("cut".to_owned()),
         None,
         Some("standby".to_owned()),
@@ -117,7 +117,7 @@ fn keys_run_the_show_and_faces_follow_it() {
         "unchanged faces are not re-sent"
     );
 
-    // Press key 1 (preview PASTOR) then key 2 (cut).
+    // Press key 1 (preview SPEAKER) then key 2 (cut).
     fake.lock()
         .unwrap()
         .inputs
@@ -134,7 +134,7 @@ fn keys_run_the_show_and_faces_follow_it() {
         assert!(deck.poll(10).unwrap().is_empty());
     }
     assert!(
-        ctl.state().status.contains("PASTOR"),
+        ctl.state().status.contains("SPEAKER"),
         "{}",
         ctl.state().status
     );

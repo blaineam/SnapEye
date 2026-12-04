@@ -37,7 +37,7 @@ fn cues() -> Vec<Cue> {
     };
     vec![
         c(1, 1, 3, "Good morning, everyone."),
-        c(2, 3, 4, "Please open your Bibles"),
+        c(2, 3, 4, "Please open your books"),
         c(3, 5, 8, "to the book of Romans,\nchapter eight."),
         c(4, 8, 9, "Let us pray."),
     ]

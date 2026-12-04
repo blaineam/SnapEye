@@ -7,7 +7,7 @@ use studio_io::surface::{CompositeSurface, SurfaceController};
 
 pub fn controller() -> (SurfaceController, Arc<Mutex<CompositeSurface>>) {
     let mut p = Project::new("Test");
-    for (id, scene) in [("cam1", "wide"), ("cam2", "pastor"), ("cam3", "standby")] {
+    for (id, scene) in [("cam1", "wide"), ("cam2", "speaker"), ("cam3", "standby")] {
         p.sources.push(Source {
             id: id.into(),
             name: id.into(),
@@ -21,7 +21,7 @@ pub fn controller() -> (SurfaceController, Arc<Mutex<CompositeSurface>>) {
     }
     let mixer = Mixer::new(
         48000,
-        vec![Channel::new("pulpit", "Pulpit", "main")],
+        vec![Channel::new("podium", "Podium", "main")],
         vec![Bus::new("main", "Main")],
     );
     let surface = Arc::new(Mutex::new(
