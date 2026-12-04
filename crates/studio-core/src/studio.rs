@@ -9,8 +9,8 @@ use serde_json::{json, Value};
 use crate::edit::{EditEvent, EditList, LayoutEvent, Origin, SpeakingEvent};
 use crate::layout::{self, LayoutMove, LayoutUse, TileLayer};
 use crate::media::{
-    ClipAudio, ClipEvent, ClipEventKind, ClipParams, ClipRt, ClipState, ClipView, MediaCommand,
-    MediaItem, OnEnd,
+    ClipAudio, ClipEvent, ClipEventKind, ClipHealth, ClipParams, ClipRt, ClipState, ClipView,
+    MediaCommand, MediaItem, OnEnd,
 };
 use crate::project::Project;
 use crate::rundown::{CueAction, Fired, Runner};
@@ -70,6 +70,8 @@ pub enum StudioError {
     NotPaused,
     #[error("add a scene to pause on (a 'standby' scene, or choose one in the pause settings)")]
     NoPauseScene,
+    #[error("clip '{0}' cannot play: {1}")]
+    ClipFailed(String, String),
     #[error("{0}")]
     BadOverlay(String),
     #[error("no overlay called '{0}'")]
@@ -898,9 +900,11 @@ impl Studio {
             let position_us = rt.position(&p, now);
             let op = match rt.state {
                 ClipState::Playing => crate::edit::MediaOp::Play { position_us },
-                ClipState::Paused => crate::edit::MediaOp::Pause { position_us },
+                ClipState::Paused | ClipState::Preparing => {
+                    crate::edit::MediaOp::Pause { position_us }
+                }
                 ClipState::Ended => crate::edit::MediaOp::Ended { position_us },
-                ClipState::Idle => continue,
+                ClipState::Idle | ClipState::Error => continue,
             };
             edit.record_media(crate::edit::MediaEvent {
                 at: 0,
@@ -1478,7 +1482,7 @@ impl Surface for Studio {
                     "positionMs": v.as_ref().map_or(0, |v| ms(v.position_us)),
                     "loop": looped, "volume": self.clip_volume(&src.id),
                     "playOnTake": play_on_take, "onEnd": on_end.as_text(),
-                    "error": Value::Null,
+                    "error": self.clips.get(&src.id).and_then(|c| c.error.clone()),
                     "position_us": v.as_ref().map_or(0, |v| v.position_us),
                     "duration_us": v.as_ref().map(|v| v.duration_us),
                     "black": v.as_ref().is_some_and(|v| v.black),
@@ -1585,6 +1589,31 @@ impl Surface for Studio {
                 self.media_pool_press(now, id, arg)
                     .map_err(PressError::Refused)?;
                 return Ok(());
+            }
+            "clip_health" => {
+                let a = arg.ok_or_else(|| {
+                    PressError::Refused("'clip_health' needs its arguments".into())
+                })?;
+                let clip = a
+                    .get("clip")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| PressError::Refused("'clip_health' needs 'clip'".into()))?;
+                let h = match a.get("state").and_then(Value::as_str) {
+                    Some("preparing") => ClipHealth::Preparing,
+                    Some("ready") => ClipHealth::Ready,
+                    Some("failed") => ClipHealth::Failed(
+                        a.get("reason")
+                            .and_then(Value::as_str)
+                            .unwrap_or("the file cannot be played")
+                            .to_string(),
+                    ),
+                    _ => {
+                        return Err(PressError::Refused(
+                            "state is preparing, ready or failed".into(),
+                        ))
+                    }
+                };
+                self.set_clip_health(now, clip, h)
             }
             "media_play" | "media_pause" | "media_stop" | "media_restart" | "media_seek"
             | "media_set_volume" | "media_toggle" => {
@@ -2458,6 +2487,7 @@ impl Studio {
             position_us: rt.position(&p, now),
             state: rt.state,
             black: rt.black,
+            error: rt.error.clone(),
             path: p.path,
             duration_us,
         })
@@ -2525,39 +2555,40 @@ impl Studio {
         let mut rt = self.clips.get(clip).cloned().unwrap_or_else(ClipRt::new);
         let pos = rt.position(&p, now);
         match cmd {
-            MediaCommand::Play => {
-                if rt.state == ClipState::Playing {
+            MediaCommand::Play | MediaCommand::Restart => {
+                let restart = matches!(cmd, MediaCommand::Restart);
+                if !restart && matches!(rt.state, ClipState::Playing | ClipState::Preparing) {
                     return Ok(());
                 }
-                let from = if matches!(rt.state, ClipState::Idle | ClipState::Ended) {
+                if let ClipHealth::Failed(reason) = &rt.health {
+                    return Err(StudioError::ClipFailed(clip.into(), reason.clone()));
+                }
+                let from = if restart || matches!(rt.state, ClipState::Idle | ClipState::Ended) {
                     p.from
                 } else {
                     pos
                 };
                 rt.pos = from;
-                rt.since = now;
-                rt.state = ClipState::Playing;
                 rt.black = false;
-                self.clips.insert(clip.into(), rt);
-                self.note_clip(now, clip, ClipEventKind::Started);
-                self.record_clip(now, clip, MediaOp::Play { position_us: from });
-            }
-            MediaCommand::Restart => {
-                rt.pos = p.from;
-                rt.since = now;
-                rt.state = ClipState::Playing;
-                rt.black = false;
-                self.clips.insert(clip.into(), rt);
-                self.note_clip(now, clip, ClipEventKind::Started);
-                self.record_clip(
-                    now,
-                    clip,
-                    MediaOp::Play {
-                        position_us: p.from,
-                    },
-                );
+                if rt.health == ClipHealth::Preparing {
+                    // the decoder is not ready: the clock starts when it is
+                    rt.state = ClipState::Preparing;
+                    self.clips.insert(clip.into(), rt);
+                } else {
+                    rt.since = now;
+                    rt.state = ClipState::Playing;
+                    self.clips.insert(clip.into(), rt);
+                    self.note_clip(now, clip, ClipEventKind::Started);
+                    self.record_clip(now, clip, MediaOp::Play { position_us: from });
+                }
             }
             MediaCommand::Pause => {
+                if rt.state == ClipState::Preparing {
+                    // cancel the start that was waiting for the decoder
+                    rt.state = ClipState::Paused;
+                    self.clips.insert(clip.into(), rt);
+                    return Ok(());
+                }
                 if rt.state != ClipState::Playing {
                     return Err(StudioError::NotPlaying(clip.into()));
                 }
@@ -2568,15 +2599,18 @@ impl Studio {
                 self.record_clip(now, clip, MediaOp::Pause { position_us: pos });
             }
             MediaCommand::Stop => {
-                if rt.state == ClipState::Idle {
+                if matches!(rt.state, ClipState::Idle | ClipState::Error) {
                     return Ok(());
                 }
+                let was_preparing = rt.state == ClipState::Preparing;
                 rt.pos = p.from;
                 rt.state = ClipState::Idle;
                 rt.black = false;
                 self.clips.insert(clip.into(), rt);
-                self.note_clip(now, clip, ClipEventKind::Stopped);
-                self.record_clip(now, clip, MediaOp::Stop);
+                if !was_preparing {
+                    self.note_clip(now, clip, ClipEventKind::Stopped);
+                    self.record_clip(now, clip, MediaOp::Stop);
+                }
             }
             MediaCommand::Seek { position_us } => {
                 if *position_us < p.from || *position_us > p.to {
@@ -2584,6 +2618,9 @@ impl Studio {
                         "seek to {position_us} us is outside the clip ({} to {} us)",
                         p.from, p.to
                     )));
+                }
+                if let ClipHealth::Failed(reason) = &rt.health {
+                    return Err(StudioError::ClipFailed(clip.into(), reason.clone()));
                 }
                 if matches!(rt.state, ClipState::Idle | ClipState::Ended) {
                     rt.state = ClipState::Paused;
@@ -2698,31 +2735,117 @@ impl Studio {
             };
             self.note_clip(at, &id, ClipEventKind::Ended);
             self.record_clip(at, &id, crate::edit::MediaOp::Ended { position_us: p.to });
-            match p.on_end.clone() {
-                OnEnd::Hold | OnEnd::Black => {}
-                OnEnd::Scene(to) => {
-                    let showing = self
-                        .program
-                        .as_deref()
-                        .is_some_and(|pr| self.clips_in_scene(pr).contains(&id));
-                    if showing && self.project.scene(&to).is_some() {
-                        self.switch(now, &to, None, Origin::Cue)?;
+            self.follow_on_end(now, &id, p.on_end.clone(), taken_from)?;
+        }
+        Ok(())
+    }
+
+    /// What a clip does when it is over (or cannot play): hold, black, back, on to a scene or the
+    /// next cue.
+    fn follow_on_end(
+        &mut self,
+        now: Micros,
+        id: &str,
+        on_end: OnEnd,
+        taken_from: Option<Id>,
+    ) -> Result<(), StudioError> {
+        let showing = self
+            .program
+            .as_deref()
+            .is_some_and(|pr| self.clips_in_scene(pr).iter().any(|c| c == id));
+        match on_end {
+            OnEnd::Hold | OnEnd::Black => {}
+            OnEnd::Scene(to) => {
+                if showing && self.project.scene(&to).is_some() {
+                    self.switch(now, &to, None, Origin::Cue)?;
+                }
+            }
+            OnEnd::Previous => {
+                if let (true, Some(back)) = (showing, taken_from) {
+                    if self.project.scene(&back).is_some() {
+                        self.switch(now, &back, None, Origin::Cue)?;
                     }
                 }
-                OnEnd::Previous => {
-                    let showing = self
-                        .program
-                        .as_deref()
-                        .is_some_and(|pr| self.clips_in_scene(pr).contains(&id));
-                    if let (true, Some(back)) = (showing, taken_from) {
-                        if self.project.scene(&back).is_some() {
-                            self.switch(now, &back, None, Origin::Cue)?;
-                        }
+            }
+            OnEnd::NextCue => {
+                let f = self.runner.go(now);
+                self.run(now, f)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The host's decoder says how a clip's picture is doing (call it each tick with the clip's
+    /// `ClipPosition::health()`). A clip asked to play while it is `Preparing` waits, in state
+    /// `preparing`, and its clock starts when it turns `Ready`; a clip that goes `Failed` stops,
+    /// reports the reason in words, and does what its `on_end` says; a `Preparing` clip that was
+    /// playing holds its place until it is ready again.
+    pub fn set_clip_health(
+        &mut self,
+        now: Micros,
+        clip: &str,
+        health: ClipHealth,
+    ) -> Result<(), StudioError> {
+        use crate::edit::MediaOp;
+        let p = self.media_params(clip)?;
+        let mut rt = self.clips.get(clip).cloned().unwrap_or_else(ClipRt::new);
+        if rt.health == health {
+            return Ok(());
+        }
+        let pos = rt.position(&p, now);
+        let was = rt.state;
+        rt.health = health.clone();
+        match health {
+            ClipHealth::Ready => {
+                rt.error = None;
+                match was {
+                    ClipState::Preparing => {
+                        rt.since = now;
+                        rt.state = ClipState::Playing;
+                        let position_us = rt.pos;
+                        self.clips.insert(clip.into(), rt);
+                        self.note_clip(now, clip, ClipEventKind::Started);
+                        self.record_clip(now, clip, MediaOp::Play { position_us });
+                    }
+                    ClipState::Error => {
+                        rt.state = ClipState::Idle;
+                        rt.pos = p.from;
+                        self.clips.insert(clip.into(), rt);
+                    }
+                    _ => {
+                        self.clips.insert(clip.into(), rt);
                     }
                 }
-                OnEnd::NextCue => {
-                    let f = self.runner.go(now);
-                    self.run(now, f)?;
+            }
+            ClipHealth::Preparing => {
+                if was == ClipState::Playing {
+                    rt.pos = pos;
+                    rt.state = ClipState::Preparing;
+                    self.clips.insert(clip.into(), rt);
+                    self.note_clip(now, clip, ClipEventKind::Paused);
+                    self.record_clip(now, clip, MediaOp::Pause { position_us: pos });
+                } else {
+                    if was == ClipState::Error {
+                        rt.state = ClipState::Idle;
+                        rt.error = None;
+                    }
+                    self.clips.insert(clip.into(), rt);
+                }
+            }
+            ClipHealth::Failed(reason) => {
+                let active = matches!(was, ClipState::Playing | ClipState::Preparing);
+                rt.state = ClipState::Error;
+                rt.error = Some(reason);
+                rt.pos = if active { pos } else { p.from };
+                rt.black = active && p.on_end == OnEnd::Black;
+                let taken_from = rt.taken_from.clone();
+                self.clips.insert(clip.into(), rt);
+                if active {
+                    self.note_clip(now, clip, ClipEventKind::Failed);
+                    if was == ClipState::Playing {
+                        self.record_clip(now, clip, MediaOp::Stop);
+                    }
+                    self.follow_on_end(now, clip, p.on_end.clone(), taken_from)?;
                 }
             }
         }

@@ -91,6 +91,10 @@ pub enum ClipState {
     Playing,
     Paused,
     Ended,
+    /// Asked to play, waiting for the decoder: the clock has not started.
+    Preparing,
+    /// The decoder failed (see the clip's error): it does not play.
+    Error,
 }
 
 impl ClipState {
@@ -100,8 +104,20 @@ impl ClipState {
             ClipState::Playing => "playing",
             ClipState::Paused => "paused",
             ClipState::Ended => "ended",
+            ClipState::Preparing => "preparing",
+            ClipState::Error => "error",
         }
     }
+}
+
+/// What the host's decoder says about a clip: its picture is not ready, ready, or cannot be had.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ClipHealth {
+    Preparing,
+    /// Also what a clip is taken to be until the host says otherwise.
+    #[default]
+    Ready,
+    Failed(String),
 }
 
 /// A command to a clip, from a press or a cue.
@@ -146,6 +162,8 @@ pub(crate) struct ClipRt {
     pub since: Micros,
     pub volume: Option<f32>,
     pub black: bool,
+    pub health: ClipHealth,
+    pub error: Option<String>,
     /// The scene that was on the program when this clip's scene was taken (for `Previous`).
     pub taken_from: Option<Id>,
 }
@@ -158,6 +176,8 @@ impl ClipRt {
             since: 0,
             volume: None,
             black: false,
+            health: ClipHealth::Ready,
+            error: None,
             taken_from: None,
         }
     }
@@ -166,7 +186,9 @@ impl ClipRt {
     pub fn position(&self, p: &ClipParams, now: Micros) -> Micros {
         match self.state {
             ClipState::Idle => p.from,
-            ClipState::Paused | ClipState::Ended => self.pos,
+            ClipState::Paused | ClipState::Ended | ClipState::Preparing | ClipState::Error => {
+                self.pos
+            }
             ClipState::Playing => {
                 let raw = self.pos + now.saturating_sub(self.since);
                 if p.looped {
@@ -205,6 +227,8 @@ pub enum ClipEventKind {
     Sought,
     /// Played to its end (what `on_end` asked for has been done).
     Ended,
+    /// The decoder failed; the clip does not play.
+    Failed,
 }
 
 /// What the audio engine needs about a clip: a mixer input named with the clip's id.
@@ -226,4 +250,6 @@ pub struct ClipView {
     pub duration_us: Micros,
     /// Show black instead of the picture (ended with `on_end: black`).
     pub black: bool,
+    /// Why it cannot play, when `state` is `Error`.
+    pub error: Option<String>,
 }

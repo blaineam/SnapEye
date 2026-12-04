@@ -103,7 +103,7 @@ Cameras (`studio_camera::surface::CameraRig`, merged like the mixer; `arg` is an
 carries the camera `id`): `cam_set` (`{control, value | auto}`), `cam_ptz` (`{dir, speed?}` with
 `dir` one of up, down, left, right, the four diagonals or home, or `{zoom: -1..1}`), `cam_ptz_stop`,
 `cam_preset` (`{action: save | recall | delete, name | preset}`), `match_reference` (`{id}`),
-`match_run`, `match_lock` (`{on}`), `match_clear`. State items have kind `camera` and `match`
+`match_run`, `match_auto` (the one-click match), `match_lock` (`{on}`), `match_clear`. State items have kind `camera` and `match`
 (shape in `design/STUDIO-UI.md`). Scene-to-shot lists belong in the project's `extensions`.
 
 Following the scenes: `Studio::take_scene_changes()` returns, once, every scene that went to the
@@ -143,6 +143,7 @@ media_seek
 media_set_volume
 media_toggle
 media_toggle:<id>
+clip_health
 bug_set
 bug_enable
 bug_clear
@@ -217,6 +218,7 @@ cam_ptz_stop
 cam_preset
 match_reference
 match_run
+match_auto
 match_lock
 match_clear
 cleanup_feature
@@ -430,6 +432,16 @@ microseconds into the file; the state also carries milliseconds for the window.
   file imported with `clip: false` shows as `{"kind":"media_item", id, name, path, duration_us,
   size_bytes, has_audio, width, height, thumbnail, in_use}`. Position is as of the last tick or
   press the engine saw; extrapolate while `playing`.
+- **Decoder health.** The host tells the engine how a clip's picture is doing each tick
+  (`Studio::set_clip_health(now, clip, Preparing|Ready|Failed(reason))`, or the press `clip_health
+  {clip, state: preparing|ready|failed, reason?}`); a clip with no report is taken as ready. A clip
+  asked to play while `preparing` waits in state `preparing` (its clock and sound do not run, so it
+  never plays at wall speed with a frozen picture) and starts when it turns `ready`, which is when
+  its play is recorded. A playing clip that turns `preparing` holds its place until ready. A clip
+  that turns `failed` goes to state `error` with the reason in words in the item's `error`, a clip
+  event `Failed`, and does what its `on_end` says (hold, black, back to the previous scene, to a
+  scene, or the next cue); playing, seeking or restarting it is refused with the reason, stop does
+  nothing, and `ready` makes it idle and playable again.
 - **The end.** A clip that does not loop reaches the end of its range once: state `ended`, a clip
   event `Ended` stamped when it got there (`Studio::take_clip_events`, also started, paused,
   stopped, sought), then `on_end`: `hold` keeps the last frame, `black` sets `black`, `previous`

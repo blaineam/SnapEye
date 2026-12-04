@@ -744,3 +744,222 @@ fn the_studio_window_flow_import_scene_set_toggle_cue_and_remove() {
     assert_eq!(item(&s, "clip", "Walk-In"), Value::Null);
     assert!(s.project().scenes.iter().all(|x| x.id != "Walk-In"));
 }
+
+#[test]
+fn a_clip_waits_for_its_decoder_before_its_clock_starts() {
+    use studio_core::media::ClipHealth;
+    let mut s = show(json!({}));
+    s.set_clip_health(0, "bumper", ClipHealth::Preparing)
+        .unwrap();
+    // taking the scene asks it to play, but nothing runs yet
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    assert_eq!(
+        s.clip_view("bumper", secs(3)).unwrap().state,
+        ClipState::Preparing
+    );
+    assert_eq!(
+        s.clip_view("bumper", secs(3)).unwrap().position_us,
+        0,
+        "not at wall speed"
+    );
+    assert_eq!(item(&s, "clip", "bumper")["state"], "preparing");
+    assert!(s.clip_audio(secs(3)).is_empty(), "no sound while preparing");
+    // ready at 4 s: the clock starts then
+    s.start_recording(secs(3)).unwrap();
+    s.set_clip_health(secs(4), "bumper", ClipHealth::Ready)
+        .unwrap();
+    assert_eq!(s.clip_view("bumper", secs(6)).unwrap().position_us, secs(2));
+    assert_eq!(
+        s.clip_view("bumper", secs(6)).unwrap().state,
+        ClipState::Playing
+    );
+    let (list, _) = s.stop_recording(secs(8)).unwrap();
+    let plays: Vec<_> = list
+        .media_events
+        .iter()
+        .filter(|e| matches!(e.op, MediaOp::Play { .. }))
+        .collect();
+    assert_eq!(
+        plays.last().unwrap().at,
+        secs(1),
+        "the clock started when it was ready (1 s into the recording)"
+    );
+    // pausing a clip that is still waiting cancels the start
+    let mut s = show(json!({}));
+    s.set_clip_health(0, "bumper", ClipHealth::Preparing)
+        .unwrap();
+    s.media_command(secs(1), "bumper", &MediaCommand::Play)
+        .unwrap();
+    s.media_command(secs(2), "bumper", &MediaCommand::Pause)
+        .unwrap();
+    s.set_clip_health(secs(3), "bumper", ClipHealth::Ready)
+        .unwrap();
+    assert_eq!(
+        s.clip_view("bumper", secs(9)).unwrap().state,
+        ClipState::Paused
+    );
+    // a clip that was playing and stalls holds its place, then goes on
+    let mut s = show(json!({}));
+    s.media_command(secs(1), "bumper", &MediaCommand::Play)
+        .unwrap();
+    s.set_clip_health(secs(3), "bumper", ClipHealth::Preparing)
+        .unwrap();
+    assert_eq!(s.clip_view("bumper", secs(8)).unwrap().position_us, secs(2));
+    assert_eq!(
+        s.clip_view("bumper", secs(8)).unwrap().state,
+        ClipState::Preparing
+    );
+    s.set_clip_health(secs(8), "bumper", ClipHealth::Ready)
+        .unwrap();
+    assert_eq!(s.clip_view("bumper", secs(9)).unwrap().position_us, secs(3));
+}
+
+#[test]
+fn a_clip_whose_decoder_fails_says_why_and_falls_back_as_its_end_says() {
+    use studio_core::media::ClipHealth;
+    for (on_end, check) in [
+        ("hold", "hold"),
+        ("black", "black"),
+        ("previous", "previous"),
+        ("scene:cam1", "scene"),
+    ] {
+        let mut s = show(json!({"on_end": on_end}));
+        s.set_clip_health(0, "bumper", ClipHealth::Preparing)
+            .unwrap();
+        s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+        s.set_clip_health(
+            secs(6),
+            "bumper",
+            ClipHealth::Failed("the file has no picture".into()),
+        )
+        .unwrap();
+        let v = s.clip_view("bumper", secs(7)).unwrap();
+        assert_eq!(v.state, ClipState::Error, "{on_end}");
+        assert_eq!(v.error.as_deref(), Some("the file has no picture"));
+        assert_eq!(v.position_us, 0, "never ran at wall speed");
+        let it = item(&s, "clip", "bumper");
+        assert_eq!(
+            (it["state"].clone(), it["error"].clone()),
+            (json!("error"), json!("the file has no picture"))
+        );
+        assert!(s.clip_audio(secs(7)).is_empty());
+        let events: Vec<_> = s.take_clip_events().into_iter().map(|e| e.kind).collect();
+        assert!(events.contains(&ClipEventKind::Failed), "{on_end}");
+        match check {
+            "black" => assert!(v.black),
+            "previous" => assert_eq!(s.program().map(String::as_str), Some("wide")),
+            "scene" => assert_eq!(s.program().map(String::as_str), Some("cam1")),
+            _ => assert_eq!(s.program().map(String::as_str), Some("bumper")),
+        }
+        // it will not play, and says why; stop is harmless
+        let r = press(&mut s, secs(8), "media_play", json!({"clip":"bumper"}));
+        assert!(
+            !ok(&r)
+                && r["error"]
+                    .as_str()
+                    .unwrap()
+                    .contains("the file has no picture"),
+            "{r}"
+        );
+        assert!(!ok(&press(
+            &mut s,
+            secs(8),
+            "media_seek",
+            json!({"clip":"bumper","position_us":0})
+        )));
+        assert!(ok(&press(
+            &mut s,
+            secs(8),
+            "media_stop",
+            json!({"clip":"bumper"})
+        )));
+        // the host makes it good again: back to idle, playable
+        s.set_clip_health(secs(9), "bumper", ClipHealth::Ready)
+            .unwrap();
+        assert_eq!(
+            s.clip_view("bumper", secs(9)).unwrap().state,
+            ClipState::Idle
+        );
+        assert!(ok(&press(
+            &mut s,
+            secs(9),
+            "media_play",
+            json!({"clip":"bumper"})
+        )));
+        assert_eq!(
+            s.clip_view("bumper", secs(10)).unwrap().state,
+            ClipState::Playing
+        );
+    }
+    // next_cue chains on, a playing clip that fails stops where it was
+    let mut s = show(json!({"on_end":"next_cue"}));
+    let mut p = s.project().clone();
+    p.rundown = Rundown {
+        cues: vec![Cue {
+            id: "after".into(),
+            name: "After".into(),
+            actions: vec![CueAction::Scene {
+                scene: "cam1".into(),
+                transition: None,
+            }],
+            timer_us: None,
+        }],
+    };
+    let mut s2 = Studio::new(p);
+    std::mem::swap(&mut s, &mut s2);
+    s.switch(0, "wide", None, Origin::Manual).unwrap();
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    s.set_clip_health(
+        secs(3),
+        "bumper",
+        ClipHealth::Failed("decoder stopped".into()),
+    )
+    .unwrap();
+    assert_eq!(
+        s.program().map(String::as_str),
+        Some("cam1"),
+        "the next cue ran"
+    );
+    assert_eq!(
+        s.clip_view("bumper", secs(4)).unwrap().position_us,
+        secs(2),
+        "held where it was"
+    );
+}
+
+#[test]
+fn the_host_reports_clip_health_through_a_press() {
+    let mut s = show(json!({}));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "clip_health",
+        json!({"clip":"bumper","state":"preparing"})
+    )));
+    s.switch(secs(1), "bumper", None, Origin::Manual).unwrap();
+    assert_eq!(item(&s, "clip", "bumper")["state"], "preparing");
+    assert!(ok(&press(
+        &mut s,
+        secs(2),
+        "clip_health",
+        json!({"clip":"bumper","state":"ready"})
+    )));
+    assert_eq!(item(&s, "clip", "bumper")["state"], "playing");
+    assert!(ok(&press(
+        &mut s,
+        secs(3),
+        "clip_health",
+        json!({"clip":"bumper","state":"failed"})
+    )));
+    assert_eq!(item(&s, "clip", "bumper")["state"], "error");
+    for arg in [
+        json!({"clip":"ghost","state":"ready"}),
+        json!({"clip":"bumper","state":"asleep"}),
+        json!({"state":"ready"}),
+    ] {
+        assert!(
+            !ok(&press(&mut s, secs(4), "clip_health", arg.clone())),
+            "{arg}"
+        );
+    }
+}

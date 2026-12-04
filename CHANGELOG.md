@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio media: clip decoder health. `Studio::set_clip_health` / press `clip_health`: a clip waits in `preparing` until its decoder is ready (no wall-speed play with a frozen picture), a failed clip goes to `error` with the reason and falls back per its `on_end`. Pending wave.
 - Studio: the overlay library (lower thirds, banners, tickers, countdowns, social handles, images, comments; presets, animations, holds, per-output, cue action, recorded in the edit list), guests (waiting, ready, live, muted; green-room preview; host cues for the transport) and a comments feed (pin, hide, ban, show on screen). Pending wave.
 - Studio: shows and scheduling (`show_*`, calendar file), presets (`preset_*`), pause (`pause`, `pause_set`; a paused recording skips the pause), pre-flight checks (`preflight_inputs` and a `preflight` state item), neutral words in engine tests and docs with a lint test. Pending wave.
 - Studio: rundown authoring through presses: `cue_add`, `cue_remove`, `cue_move`, `cue_rename`, `cue_set_actions`, `rundown_new`, `rundown_save`, `rundown_load`, `rundown_delete`, `rundown_undo`, `rundown_redo`, a `host` cue action for camera, audio, stream and NDI commands, cue state items with their actions, named rundowns saved in the project. Pending wave.
