@@ -53,6 +53,18 @@ pub enum StageRole {
     Tech,
 }
 
+impl StageRole {
+    /// The neutral label shells show (the ids are internal).
+    pub fn label(self) -> &'static str {
+        match self {
+            StageRole::WorshipLeader => "Lead",
+            StageRole::Preacher => "Speaker",
+            StageRole::Band => "Band",
+            StageRole::Tech => "Tech",
+        }
+    }
+}
+
 impl StageLayout {
     /// Starting points the user can then edit rect by rect.
     pub fn for_role(role: StageRole) -> StageLayout {

@@ -599,6 +599,44 @@ pub enum PlaylistItem {
     },
 }
 
+/// The slide kinds the state reports (`kind`) and the neutral label every shell shows (`kindLabel`).
+/// Ids are internal and never shown; shells use the label from the state, not one made from the id.
+pub const KIND_LABELS: &[(&str, &str)] = &[
+    ("announce", "Announcement"),
+    ("song", "Song"),
+    ("scripture", "Reference"),
+    ("deck", "Deck"),
+    ("media", "Media"),
+    ("countdown", "Countdown"),
+];
+
+/// The neutral label for a kind id, or the id itself when it is unknown.
+pub fn kind_label(kind: &str) -> &str {
+    KIND_LABELS
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map_or(kind, |(_, l)| l)
+}
+
+impl PlaylistItem {
+    /// The kind id used in the state.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            PlaylistItem::Deck { .. } => "deck",
+            PlaylistItem::Song { .. } => "song",
+            PlaylistItem::Scripture { .. } => "scripture",
+            PlaylistItem::Countdown { .. } => "countdown",
+            PlaylistItem::Message { .. } => "announce",
+            PlaylistItem::Media { .. } => "media",
+        }
+    }
+
+    /// The neutral label shells show for this item's kind.
+    pub fn kind_label(&self) -> &'static str {
+        kind_label(self.kind())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Playlist {
     pub name: String,

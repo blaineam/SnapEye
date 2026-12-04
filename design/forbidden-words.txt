@@ -1,0 +1,16 @@
+# Words that must not appear in anything a person sees (UI labels, errors, sample data, store copy).
+# One word per line, matched case-insensitively as a substring. Shared by every lint that checks wording
+# (studio-slides tests/words.rs, the Studio UI lint). Internal identifiers are exempt, labels are not.
+pulpit
+choir
+sanctuary
+sermon
+pastor
+preacher
+scripture
+hymn
+congregation
+church
+worship
+bible
+ccli

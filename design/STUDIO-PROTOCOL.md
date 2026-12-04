@@ -663,3 +663,21 @@ audio_kbps, note}`. The numbers are the services' public guidance as understood 
 not verified against live accounts. Each destination also reports `targetKbps` and `health`
 (`idle|good|poor|bad`, from dropped pictures and the bitrate against the target); network round-trip
 time and latency are not measured yet.
+
+## Slide kinds and labels (presentation state)
+
+Ids are internal; no user-visible string is made from an id. Every presentation item in the state carries
+`kind` (the id) and `kindLabel` (the neutral label); shells show `kindLabel` and never derive a label from `kind`.
+The table lives in `studio_slides::KIND_LABELS` (`kind_label`, `PlaylistItem::kind_label`) and is tested for neutral words.
+
+| `kind` | `kindLabel` |
+|---|---|
+| `announce` | Announcement |
+| `song` | Song |
+| `scripture` | Reference |
+| `deck` | Deck |
+| `media` | Media |
+| `countdown` | Countdown |
+
+Stage roles carry `role` (`worship_leader`, `preacher`, `band`, `tech`) and `roleLabel` (Lead, Speaker, Band, Tech)
+from `StageRole::label`. The word list every wording lint reads is `design/forbidden-words.txt`.

@@ -4,21 +4,15 @@
 
 use std::path::Path;
 
-const FORBIDDEN: &[&str] = &[
-    "pulpit",
-    "choir",
-    "sanctuary",
-    "sermon",
-    "pastor",
-    "preacher",
-    "scripture",
-    "hymn",
-    "congregation",
-    "church",
-    "worship",
-    "bible",
-    "ccli",
-];
+fn forbidden() -> Vec<String> {
+    let f = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design/forbidden-words.txt");
+    std::fs::read_to_string(f)
+        .expect("design/forbidden-words.txt")
+        .lines()
+        .map(|l| l.trim().to_lowercase())
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect()
+}
 
 /// Literals that are file-format keys or accepted input prefixes, not words shown to anyone.
 const ALLOWED: &[&str] = &["ccli:", "ccliNo"];
@@ -43,6 +37,7 @@ fn literals(line: &str) -> Vec<String> {
 }
 
 fn check(path: &Path, quoted_only: bool, bad: &mut Vec<String>) {
+    let words = forbidden();
     let text = std::fs::read_to_string(path).unwrap_or_default();
     for (n, line) in text.lines().enumerate() {
         let t = line.trim_start();
@@ -60,7 +55,7 @@ fn check(path: &Path, quoted_only: bool, bad: &mut Vec<String>) {
                 continue;
             }
             let low = p.to_lowercase();
-            if let Some(w) = FORBIDDEN.iter().find(|w| low.contains(**w)) {
+            if let Some(w) = words.iter().find(|w| low.contains(w.as_str())) {
                 bad.push(format!("{}:{}: {w}: {p}", path.display(), n + 1));
             }
         }
@@ -86,4 +81,39 @@ fn visible_strings_and_fixtures_use_neutral_words() {
     );
     check(&root.join("tests/decks/expectations.json"), false, &mut bad);
     assert!(bad.is_empty(), "forbidden words:\n{}", bad.join("\n"));
+}
+
+#[test]
+fn kind_labels_are_neutral_and_cover_every_playlist_kind() {
+    use studio_slides::output::StageRole;
+    use studio_slides::*;
+    let words = forbidden();
+    for (id, label) in KIND_LABELS {
+        assert!(
+            !words
+                .iter()
+                .any(|w| label.to_lowercase().contains(w.as_str())),
+            "{id}"
+        );
+    }
+    assert_eq!(kind_label("scripture"), "Reference");
+    let item = PlaylistItem::Scripture {
+        reference: "x".into(),
+        translation: "y".into(),
+    };
+    assert_eq!((item.kind(), item.kind_label()), ("scripture", "Reference"));
+    assert_eq!(
+        PlaylistItem::Message { text: "t".into() }.kind_label(),
+        "Announcement"
+    );
+    for r in [
+        StageRole::WorshipLeader,
+        StageRole::Preacher,
+        StageRole::Band,
+        StageRole::Tech,
+    ] {
+        assert!(!words
+            .iter()
+            .any(|w| r.label().to_lowercase().contains(w.as_str())));
+    }
 }
