@@ -15,6 +15,13 @@ public enum SE {
 
     public static let rSm: CGFloat = 10, rMd: CGFloat = 14, rLg: CGFloat = 22
 
+    /// The one scale: 8-pt grid and these three radii (rSm 10, rMd 14, rLg 22); text is headline / callout / caption.
+    public static let s1: CGFloat = 8, s2: CGFloat = 16, s3: CGFloat = 24
+    /// Go Live: brand teal, quiet. Red is for the live and end states only.
+    public static var goLiveGradient: LinearGradient {
+        LinearGradient(colors: [accent2, Color(red: 0x0f / 255, green: 0x76 / 255, blue: 0x6e / 255)], startPoint: .top, endPoint: .bottom)
+    }
+
     public static var accentGradient: LinearGradient {
         LinearGradient(colors: [accent, accent2], startPoint: .topLeading, endPoint: .bottomTrailing)
     }

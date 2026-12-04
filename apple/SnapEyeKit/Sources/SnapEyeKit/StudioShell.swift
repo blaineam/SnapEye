@@ -24,6 +24,17 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .destinations: return "Destinations"
         }
     }
+    /// The rail's label under the icon.
+    public var short: String {
+        switch self {
+        case .scenes: return "Scenes"
+        case .titles: return "Titles"
+        case .audio: return "Audio"
+        case .media: return "Media"
+        case .rundown: return "Rundown"
+        case .destinations: return "Outputs"
+        }
+    }
     public var symbol: String {
         switch self {
         case .scenes: return "rectangle.3.group"
@@ -73,37 +84,40 @@ extension StudioView {
     }
 
     // MARK: wide: Mac window, iPad
+    /// The picture is the window. The top bar, the rail, the panel, the controls and the strip float over it on materials.
     var wideShell: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                topBar
-                ZStack(alignment: .bottom) {
-                    programPicture
-                    bottomArea
-                    if let p = panel {
-                        HStack(spacing: 0) { Spacer(minLength: 0); panelView(p).frame(width: panelWidth) }
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .animation(.easeOut(duration: 0.2), value: panel)
+        ZStack {
+            programPicture(fill: true).ignoresSafeArea()
+            VStack(spacing: SE.s1) {
+                topBar.padding(.horizontal, SE.s2).padding(.top, SE.s1)
+                Spacer(minLength: 0)
+                bottomArea.padding(.trailing, panel == nil ? railWidth + SE.s2 : railWidth + panelWidth + SE.s3)
             }
-            rail
+            HStack(alignment: .top, spacing: SE.s1) {
+                Spacer(minLength: 0)
+                if let p = panel {
+                    panelView(p).frame(width: panelWidth)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                rail
+            }
+            .padding(.top, 64).padding(.bottom, SE.s2).padding(.trailing, SE.s1)
         }
+        .animation(.easeOut(duration: 0.2), value: panel)
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
-    var panelWidth: CGFloat { 400 }
+    var panelWidth: CGFloat { 392 }
+    var railWidth: CGFloat { 72 }
 
     // MARK: compact: iPhone
     var compactShell: some View {
         VStack(spacing: 8) {
             topBar
-            programPicture.aspectRatio(16.0 / 9.0, contentMode: .fit).frame(maxWidth: .infinity)
+            programPicture(fill: false).aspectRatio(16.0 / 9.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous)).frame(maxWidth: .infinity)
             sourceStrip
             controls
             Spacer(minLength: 0)
-            Button { panel = panel == nil ? .scenes : nil } label: { Label("Panels", systemImage: "ellipsis.circle") }
-                .buttonStyle(.bordered).accessibilityIdentifier("studio-rail-more")
-                .padding(.bottom, 8)
+            compactRail
         }
         .padding(.horizontal, 10)
         .sheet(item: Binding(get: { panel }, set: { panel = $0 })) { p in
@@ -124,17 +138,38 @@ extension StudioView {
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
 
+    /// iPhone: the rail as a row of one-tap icons; each opens its panel as a sheet.
+    var compactRail: some View {
+        HStack(spacing: 0) {
+            ForEach(visiblePanels) { p in
+                Button { panel = p } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                        Text(p.short).font(.caption2).lineLimit(1)
+                    }.frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.white.opacity(0.9)).accessibilityLabel(p.title)
+                .accessibilityIdentifier("studio-rail-" + p.rawValue)
+            }
+        }
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+        .environment(\.colorScheme, .dark).padding(.bottom, SE.s1)
+    }
+
     // MARK: the picture
-    var programPicture: some View {
+    func programPicture(fill: Bool) -> some View {
         let image = previewMode ? pictures.preview : pictures.program
         return ZStack {
-            Color.black
-            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-            else { Text("No picture yet").font(.callout).foregroundStyle(.white.opacity(0.55)) }
+            LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.14), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom)
+            if let image {
+                if fill { Color.clear.overlay(Image(decorative: image, scale: 1).resizable().scaledToFill()) }   // overlay: the picture never sizes the window
+                else { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+            } else { Text("No picture yet").font(.callout).foregroundStyle(.white.opacity(0.55)) }
         }
+        .clipped()
         .overlay(alignment: .topLeading) {
-            if previewMode { Text("PREVIEW").font(.caption2.weight(.bold)).padding(.horizontal, 6).padding(.vertical, 3)
-                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(10) }
+            if previewMode { Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
+                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(isWide ? EdgeInsets(top: 64, leading: SE.s2, bottom: 0, trailing: 0) : EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0)) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(previewMode ? "Preview picture" : "Program picture")
@@ -153,8 +188,7 @@ extension StudioView {
             Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityIdentifier("studio-output-mode")
             Spacer(minLength: 4)
-            if isLive { pill("LIVE", since: liveSince, color: SE.rec, id: "studio-pill-live") }
-            if s.recording { pill("REC", since: recordingSince, color: SE.rec, id: "studio-pill-rec") }
+            pills
             Toggle(isOn: $previewMode) { Image(systemName: "eye") }
                 .toggleStyle(.button).controlSize(.small).accessibilityLabel("Preview mode").accessibilityIdentifier("studio-preview-mode")
         }
@@ -171,15 +205,23 @@ extension StudioView {
                 .menuStyle(.borderlessButton).fixedSize().accessibilityIdentifier("studio-source-picker")
             Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented).fixedSize().labelsHidden().accessibilityIdentifier("studio-output-mode")
-            Spacer(minLength: 4)
-            if isLive { pill("LIVE", since: liveSince, color: SE.rec, id: "studio-pill-live") }
-            if s.recording { pill("REC", since: recordingSince, color: SE.rec, id: "studio-pill-rec") }
-            Toggle(isOn: $previewMode) { Label("Preview", systemImage: "eye") }
+            Spacer(minLength: SE.s1)
+            pills
+            Toggle(isOn: $previewMode) { Label("Preview Mode", systemImage: "eye") }
                 .toggleStyle(.button).controlSize(.small).accessibilityIdentifier("studio-preview-mode")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, SE.s2).padding(.vertical, SE.s1)
+        .background(.ultraThinMaterial, in: Capsule())
         .environment(\.colorScheme, .dark)
+    }
+
+    /// LIVE and REC; the space is kept while idle so the bar does not jump when they appear.
+    var pills: some View {
+        HStack(spacing: 6) {
+            if isLive { pill("LIVE", since: liveSince, color: SE.rec, id: "studio-pill-live") }
+            if s.recording { pill("REC", since: recordingSince, color: SE.rec, id: "studio-pill-rec") }
+        }
+        .frame(minWidth: isWide ? 150 : 0, alignment: .trailing)
     }
 
     func pill(_ text: String, since: Date?, color: Color, id: String) -> some View {
@@ -199,35 +241,47 @@ extension StudioView {
     var rail: some View {
         VStack(spacing: 4) {
             ForEach(visiblePanels) { p in
-                Button { panel = panel == p ? nil : p } label: {
-                    Image(systemName: p.symbol).font(.system(size: 17)).frame(width: 40, height: 40)
-                        .background(panel == p ? AnyShapeStyle(SE.accent.opacity(0.9)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(panel == p ? .white : .white.opacity(0.85))
+                let on = panel == p
+                Button { panel = on ? nil : p } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                        Text(p.short).font(.caption2.weight(on ? .semibold : .regular)).lineLimit(1)
+                    }
+                    .frame(width: 56, height: 52)
+                    .background(on ? AnyShapeStyle(SE.accent) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
+                    .foregroundStyle(on ? .white : .white.opacity(0.88))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help(p.title).accessibilityLabel(p.title)
-                .accessibilityAddTraits(panel == p ? .isSelected : [])
+                .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("studio-rail-" + p.rawValue)
             }
-            Spacer()
         }
-        .padding(.top, 8).padding(.horizontal, 8).frame(width: 56).frame(maxHeight: .infinity)
-        .background(.ultraThinMaterial).environment(\.colorScheme, .dark)
+        .padding(.vertical, SE.s1).padding(.horizontal, 8).frame(width: railWidth)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+        .environment(\.colorScheme, .dark)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: panels
     func panelView(_ p: StudioPanel) -> some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(p.title).font(.headline)
+            HStack(spacing: SE.s1) {
+                Image(systemName: p.symbol).foregroundStyle(SE.accent)
+                Text(p.title).font(.headline).foregroundStyle(SE.text)
                 Spacer()
-                Button { panel = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                Button { panel = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(SE.muted) }.buttonStyle(.plain)
                     .accessibilityLabel("Close panel").accessibilityIdentifier("studio-panel-close")
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            Divider()
+            .padding(.horizontal, SE.s2).frame(height: 48)
+            .background(SE.surface)
+            Divider().overlay(SE.line)
             panelBody(p)
         }
-        .background(.regularMaterial)
+        .background(SE.bg)
+        .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
+        .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-panel-" + p.rawValue)
     }
 
@@ -242,8 +296,9 @@ extension StudioView {
                 case .rundown: cues; autopilot
                 case .destinations: destinationsPanel
                 }
-            }.padding(14)
+            }.padding(SE.s2)
         }
+        .background(SE.bg)
     }
 
     func messageBar(_ m: String) -> some View {
@@ -253,35 +308,40 @@ extension StudioView {
     }
 
     // MARK: the strip of sources
-    var sourceStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(s.scenes.enumerated()), id: \.element.id) { index, sc in tile(sc, key: index < 9 ? "\(index + 1)" : nil) }
-                Button { panel = .scenes } label: {
-                    Image(systemName: "plus").frame(width: 64, height: 66).background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                }.buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("Add a source").accessibilityIdentifier("studio-strip-add")
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
+    var stripContent: some View {
+        HStack(spacing: SE.s1) {
+            ForEach(Array(s.scenes.enumerated()), id: \.element.id) { index, sc in tile(sc, key: index < 9 ? "\(index + 1)" : nil) }
+            Button { panel = .scenes } label: {
+                Image(systemName: "plus").font(.title3).frame(width: 56, height: 56).background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
+            }.buttonStyle(.plain).foregroundStyle(.white).help("Add a source").accessibilityLabel("Add a source").accessibilityIdentifier("studio-strip-add")
         }
-        .background(.ultraThinMaterial).environment(\.colorScheme, .dark)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, SE.s2).padding(.vertical, SE.s1)
+    }
+
+    var sourceStrip: some View {
+        ViewThatFits(in: .horizontal) {
+            stripContent
+            ScrollView(.horizontal, showsIndicators: false) { stripContent }
+        }
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+        .environment(\.colorScheme, .dark)
+        .padding(.horizontal, SE.s2)
     }
 
     func tile(_ sc: StudioItem, key: String?) -> some View {
-        let image = sc.program ? pictures.program : sc.preview ? pictures.preview : nil
-        let tally: Color = sc.program ? SE.rec : sc.preview ? SE.ok : .white.opacity(0.18)
-        return Button { Task { await model.press(previewMode || sc.program ? "preview:" + sc.itemID : "preview:" + sc.itemID); if !previewMode && !sc.program { await model.press("take") } } } label: {
-            VStack(spacing: 3) {
+        let image = pictures.thumbs[sc.itemID] ?? (sc.program ? pictures.program : sc.preview ? pictures.preview : nil)
+        let tally: Color = sc.program ? SE.rec : sc.preview ? SE.ok : .white.opacity(0.2)
+        return Button { Task { await model.press("preview:" + sc.itemID); if !previewMode && !sc.program { await model.press("take") } } } label: {
+            VStack(spacing: 4) {
                 ZStack {
                     Color.black.opacity(0.55)
                     if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
                     else { Image(systemName: "video").foregroundStyle(.white.opacity(0.5)) }
                 }
-                .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
+                .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
                 HStack(spacing: 4) {
-                    if let key { Text(key).font(.caption2.monospaced()).padding(.horizontal, 3).background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 3)) }
+                    if let key { Text(key).font(.caption2.monospaced()).padding(.horizontal, 4).background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 4)) }
                     Text(sc.name).font(.caption).lineLimit(1)
                 }.foregroundStyle(.white)
             }.frame(width: 96)
@@ -301,11 +361,7 @@ extension StudioView {
             HStack(spacing: 10) {
                 recordButton
                 Spacer(minLength: 0)
-                if previewMode {
-                    Button("Take") { Task { await model.press("take") } }.buttonStyle(.borderedProminent).tint(SE.accent)
-                        .disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
-                }
-                Button("Cut") { Task { await model.press("cut") } }.buttonStyle(.bordered).tint(.white).accessibilityIdentifier("studio-cut")
+                takeCut
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -314,33 +370,45 @@ extension StudioView {
     var recordButton: some View {
         Button { Task { await model.press("record") } } label: {
             Label(s.recording ? "Stop" : s.preparingRecording ? "Starting…" : "Record", systemImage: s.recording ? "stop.circle.fill" : "record.circle")
-                .font(.callout.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 10)
-                .background(s.recording ? SE.rec : .white.opacity(0.14), in: Capsule()).foregroundStyle(.white)
+                .font(.callout.weight(.semibold)).padding(.horizontal, SE.s2).frame(height: 40)
+                .background(s.recording ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
+                .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.plain).accessibilityValue(s.recordingPhase).accessibilityIdentifier("studio-record")
     }
 
+    /// Cut and Take as one group, right-aligned: Take only when there is a preview to take.
+    var takeCut: some View {
+        HStack(spacing: 0) {
+            Button("Cut") { Task { await model.press("cut") } }.accessibilityIdentifier("studio-cut")
+                .frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
+            if previewMode {
+                Divider().frame(height: 20).overlay(.white.opacity(0.3))
+                Button("Take") { Task { await model.press("take") } }.disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
+                    .frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.white)
+        .background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
+    }
+
     var wideControls: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: SE.s2) {
             recordButton
             Spacer(minLength: 0)
             goLive
             Spacer(minLength: 0)
-            if previewMode {
-                Button("Take") { Task { await model.press("take") } }.buttonStyle(.borderedProminent).tint(SE.accent)
-                    .disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
-            }
-            Button("Cut") { Task { await model.press("cut") } }.buttonStyle(.bordered).tint(.white).accessibilityIdentifier("studio-cut")
+            takeCut
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, SE.s2)
     }
 
     var bottomArea: some View {
-        VStack(spacing: 6) { sourceStrip; controls }
-            .padding(.bottom, 4)
+        VStack(spacing: SE.s1) { controls; sourceStrip }
+            .padding(.bottom, SE.s1)
     }
 
-    /// The big button in the middle: Go Live, Starting…, Reconnecting… or End.
+    /// The button in the middle: Go Live, Starting…, Reconnecting… or End. Teal at rest; red only while live.
     var goLive: some View {
         let busy = streamBusy
         let title = busy ?? (isLive ? "End" : "Go Live")
@@ -349,8 +417,9 @@ extension StudioView {
             else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage("Add a destination first, then press Go Live.") } }
             else { Task { await model.press("stream_start") } }
         } label: {
-            Text(title).font(.title3.weight(.bold)).frame(minWidth: 150).padding(.vertical, 12).padding(.horizontal, 24)
-                .background(isLive ? AnyShapeStyle(SE.rec) : AnyShapeStyle(SE.accentGradient), in: Capsule())
+            Text(title).font(.headline).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
+                .background(isLive ? AnyShapeStyle(SE.rec) : AnyShapeStyle(SE.goLiveGradient), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.25)))
                 .foregroundStyle(.white).opacity(busy == nil ? 1 : 0.8)
         }
         .buttonStyle(.plain).disabled(busy == "Starting…")

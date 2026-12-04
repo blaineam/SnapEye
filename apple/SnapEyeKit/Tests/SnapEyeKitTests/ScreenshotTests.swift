@@ -36,7 +36,10 @@ final class ScreenshotTests: XCTestCase {
     func render(_ device: Device, panel: StudioPanel?, dark: Bool) async throws -> NSImage {
         let model = StudioModel(transport: StudioDemoTransport())
         await model.refresh()
-        let pictures = StudioPictures(program: StudioDemoTransport.testPicture(0), preview: StudioDemoTransport.testPicture(1))
+        let ids = ["wide", "cam1", "closeup", "guest", "slides"]
+        var thumbs: [String: CGImage] = [:]
+        for (i, id) in ids.enumerated() { thumbs[id] = StudioDemoTransport.testPicture(i, size: CGSize(width: 320, height: 180)) }
+        let pictures = StudioPictures(program: StudioDemoTransport.testPicture(0), preview: StudioDemoTransport.testPicture(1), thumbs: thumbs)
         let view = StudioView(model: model, pictures: pictures, cameras: [StudioCamera(id: "c", name: "Built-in camera", on: true)],
                               mediaImport: AnyView(Text("Add video…")), chooseLogo: { nil }, layout: device.layout,
                               initialPanel: device.layout == .wide ? panel : nil)

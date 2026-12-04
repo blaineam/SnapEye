@@ -5,7 +5,9 @@ import ImageIO
 public struct StudioPictures {
     public var program: CGImage?
     public var preview: CGImage?
-    public init(program: CGImage? = nil, preview: CGImage? = nil) { self.program = program; self.preview = preview }
+    /// Small pictures of each source or scene by id, for the strip's tiles (the engine's thumbnails; see STUDIO-PROTOCOL).
+    public var thumbs: [String: CGImage]
+    public init(program: CGImage? = nil, preview: CGImage? = nil, thumbs: [String: CGImage] = [:]) { self.program = program; self.preview = preview; self.thumbs = thumbs }
 }
 
 /// A local camera the host can offer as a Studio source.
@@ -101,42 +103,42 @@ public struct StudioView: View {
 
     // MARK: scenes
     var scenes: some View {
-        SECard {
-            Text("Scenes").font(.headline)
-            if s.scenes.isEmpty { Text("No scenes yet.").foregroundStyle(SE.muted) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
-                ForEach(s.scenes) { sc in
-                    sceneButton(sc)
-                    .accessibilityIdentifier("studio-strip-" + sc.itemID)
-                    .accessibilityValue(sc.program ? "on air" : sc.preview ? "preview" : "")
+        VStack(spacing: SE.s2) {
+            SECard {
+                Text("Layout").font(.headline)
+                Text("How the sources sit on screen. The sources themselves are in the strip below the picture.").font(.caption).foregroundStyle(SE.muted)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: SE.s1)], spacing: SE.s1) {
+                    ForEach(StudioLayoutChoice.all) { c in
+                        Button { Task { await model.press("layout:" + c.id) } } label: {
+                            VStack(spacing: 6) {
+                                c.icon.frame(height: 44).frame(maxWidth: .infinity)
+                                    .background(SE.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                Text(c.name).font(.caption).foregroundStyle(SE.text).lineLimit(1)
+                            }
+                        }.buttonStyle(.plain).help(c.name).accessibilityLabel(c.name).accessibilityIdentifier("studio-layout-" + c.id)
+                    }
                 }
             }
-            HStack {
-                Button("Take") { Task { await model.press("take") } }.buttonStyle(SEPrimaryButtonStyle()).disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
-                Button("Cut") { Task { await model.press("cut") } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-cut")
-                Button((s.control("standby")?.active ?? false) ? "Back from standby" : "Standby") { Task { await model.press("standby") } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-standby")
-            }
-            if let t = s.option("transition") {
-                HStack {
-                    Text("Transition")
-                    Spacer()
+            SECard {
+                Text("Transition").font(.headline)
+                if let t = s.option("transition") {
                     Picker("Transition", selection: Binding(get: { t.text }, set: { v in Task { await model.set("transition", v) } })) {
                         ForEach(t.choices ?? [], id: \.first) { c in Text(c.last ?? "").tag(c.first ?? "") }
-                    }.labelsHidden().accessibilityIdentifier("studio-transition")
+                    }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("studio-transition")
+                }
+                if let d = s.option("duration_ms") { slider(d, id: "studio-duration", format: { "\(Int($0)) ms" }) }
+            }
+            SECard {
+                Text("On air").font(.headline)
+                Button((s.control("standby")?.active ?? false) ? "Back from standby" : "Standby") { Task { await model.press("standby") } }
+                    .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-standby")
+                if let a = s.control("auto") {
+                    Toggle("Auto-director", isOn: Binding(get: { a.active }, set: { _ in Task { await model.press("auto") } }))
+                        .accessibilityIdentifier("studio-auto")
+                    Text("Cuts between sources for you, by who is speaking.").font(.caption).foregroundStyle(SE.muted)
                 }
             }
-            if let d = s.option("duration_ms") { slider(d, id: "studio-duration", format: { "\(Int($0)) ms" }) }
-            if let a = s.control("auto") {
-                Toggle("Auto-director", isOn: Binding(get: { a.active }, set: { _ in Task { await model.press("auto") } }))
-                    .accessibilityIdentifier("studio-auto")
-            }
         }
-    }
-    @ViewBuilder private func sceneButton(_ sc: StudioItem) -> some View {
-        let tap = { Task { await model.press("preview:" + sc.itemID) } }
-        let label = Text(sc.name + (sc.preview ? " · preview" : "")).lineLimit(1).frame(maxWidth: .infinity)
-        if sc.program { Button(action: { _ = tap() }) { label }.buttonStyle(SEPrimaryButtonStyle()) }
-        else { Button(action: { _ = tap() }) { label }.buttonStyle(SESecondaryButtonStyle()) }
     }
 
     // MARK: cameras
@@ -487,4 +489,24 @@ public struct StudioView: View {
             return lines.isEmpty ? nil : ["id": "s\(i + 1)", "group": "", "lines": lines]
         }
     }
+}
+
+/// The built-in layouts the engine switches to with `layout:<id>`, each drawn as a small diagram.
+struct StudioLayoutChoice: Identifiable {
+    let id: String, name: String, rects: [CGRect]
+    var icon: some View {
+        Canvas { ctx, size in
+            let inset = CGRect(x: 8, y: 6, width: size.width - 16, height: size.height - 12)
+            for (i, r) in rects.enumerated() {
+                let f = CGRect(x: inset.minX + r.minX * inset.width, y: inset.minY + r.minY * inset.height, width: r.width * inset.width, height: r.height * inset.height)
+                ctx.fill(Path(roundedRect: f, cornerRadius: 2), with: .color(i == 0 ? SE.accent.opacity(0.9) : SE.accent2.opacity(0.85)))
+            }
+        }
+    }
+    static let all: [StudioLayoutChoice] = [
+        .init(id: "full", name: "Full", rects: [CGRect(x: 0, y: 0, width: 1, height: 1)]),
+        .init(id: "pip-br", name: "Picture in picture", rects: [CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 0.66, y: 0.62, width: 0.3, height: 0.32)]),
+        .init(id: "side-by-side", name: "Side by side", rects: [CGRect(x: 0, y: 0.1, width: 0.49, height: 0.8), CGRect(x: 0.51, y: 0.1, width: 0.49, height: 0.8)]),
+        .init(id: "gallery-4", name: "Four across", rects: [CGRect(x: 0, y: 0, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0, width: 0.49, height: 0.49), CGRect(x: 0, y: 0.51, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0.51, width: 0.49, height: 0.49)]),
+    ]
 }

@@ -60,16 +60,38 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
          "enabled": true, "visible": true]
     }
 
-    /// A test card standing in for the program and preview pictures (a different tint each, so they read apart).
-    public static func testPicture(_ tint: Int, size: CGSize = CGSize(width: 960, height: 540)) -> CGImage? {
+    /// A pretend camera picture: a backdrop, one or two people, a lower-third bar and a moving dot (so a live preview
+    /// visibly moves). `tint` picks the source: 0 wide, 1 camera, 2 close-up, 3 guest, 4 slides.
+    public static func testPicture(_ tint: Int, size: CGSize = CGSize(width: 960, height: 540), phase: Double = 0.3) -> CGImage? {
         let w = Int(size.width), h = Int(size.height)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let colors: [[CGFloat]] = [[0.12, 0.22, 0.40, 1, 0.05, 0.45, 0.45, 1], [0.30, 0.18, 0.45, 1, 0.10, 0.35, 0.50, 1]]
-        let c = colors[tint % 2]
-        let g = CGGradient(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: c, locations: [0, 1], count: 2)!
-        ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: w, y: h), options: [])
-        ctx.setFillColor(CGColor(gray: 1, alpha: 0.18))
-        ctx.fillEllipse(in: CGRect(x: CGFloat(w) * 0.38, y: CGFloat(h) * 0.22, width: CGFloat(w) * 0.24, height: CGFloat(w) * 0.24))
+        let W = CGFloat(w), H = CGFloat(h)
+        let backs: [[CGFloat]] = [[0.10, 0.20, 0.34, 1, 0.20, 0.38, 0.46, 1], [0.26, 0.16, 0.38, 1, 0.10, 0.30, 0.46, 1], [0.34, 0.22, 0.16, 1, 0.14, 0.18, 0.28, 1], [0.12, 0.30, 0.28, 1, 0.08, 0.16, 0.30, 1], [0.93, 0.94, 0.97, 1, 0.80, 0.84, 0.92, 1]]
+        let g = CGGradient(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: backs[tint % 5], locations: [0, 1], count: 2)!
+        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: H), end: CGPoint(x: W, y: 0), options: [])
+        func person(_ cx: CGFloat, _ scale: CGFloat, _ shade: CGFloat) {
+            ctx.setFillColor(CGColor(gray: shade, alpha: 0.9))
+            let r = H * 0.13 * scale
+            ctx.fillEllipse(in: CGRect(x: cx - r, y: H * 0.40 + (scale - 1) * H * 0.05, width: r * 2, height: r * 2.2))
+            ctx.fillEllipse(in: CGRect(x: cx - r * 2.3, y: -H * 0.25, width: r * 4.6, height: H * 0.55 + r))
+        }
+        switch tint % 5 {
+        case 0: person(W * 0.34, 1, 0.16); person(W * 0.66, 1, 0.24)
+        case 1: person(W * 0.5, 1.15, 0.18)
+        case 2: person(W * 0.5, 1.9, 0.14)
+        case 3: person(W * 0.5, 1.15, 0.2)
+        default:
+            ctx.setFillColor(CGColor(red: 0.3, green: 0.27, blue: 0.9, alpha: 1)); ctx.fill(CGRect(x: W * 0.08, y: H * 0.62, width: W * 0.5, height: H * 0.09))
+            ctx.setFillColor(CGColor(gray: 0.55, alpha: 1))
+            for i in 0..<3 { ctx.fill(CGRect(x: W * 0.08, y: H * (0.46 - 0.1 * CGFloat(i)), width: W * (0.7 - 0.12 * CGFloat(i)), height: H * 0.04)) }
+        }
+        if tint % 5 != 4 {                                   // lower third
+            ctx.setFillColor(CGColor(gray: 0, alpha: 0.55)); ctx.fill(CGRect(x: W * 0.05, y: H * 0.24, width: W * 0.34, height: H * 0.11))
+            ctx.setFillColor(CGColor(red: 0.18, green: 0.83, blue: 0.75, alpha: 1)); ctx.fill(CGRect(x: W * 0.05, y: H * 0.24, width: W * 0.008, height: H * 0.11))
+        }
+        ctx.setFillColor(CGColor(gray: 1, alpha: 0.85))      // the moving dot
+        let dx = W * (0.08 + 0.84 * CGFloat(phase.truncatingRemainder(dividingBy: 1)))
+        ctx.fillEllipse(in: CGRect(x: dx, y: H * 0.9, width: H * 0.03, height: H * 0.03))
         return ctx.makeImage()
     }
 }
