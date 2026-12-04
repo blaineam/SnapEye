@@ -152,7 +152,7 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         XCTAssertTrue(status.label.contains("Wide"), "program is Wide: \(status.label)")
         // The second scene (the first is on air): pick it, cut to it, and the status names it.
-        let scenes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-'"))
+        let scenes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'"))
         XCTAssertTrue(scenes.element(boundBy: 1).waitForExistence(timeout: 5))
         let second = scenes.element(boundBy: 1)
         let secondName = second.label.replacingOccurrences(of: " · preview", with: "")
@@ -185,7 +185,7 @@ final class SnapEyeUITests: XCTestCase {
         let cam = app.switches["studio-camera-cam-test"]
         XCTAssertTrue(cam.waitForExistence(timeout: 10), "the test pattern camera is offered")
         cam.tap()
-        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-' AND label CONTAINS 'camera'")).firstMatch
+        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'camera'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene")
     }
 
@@ -215,7 +215,7 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["studio-clip-state-" + id].exists)
         XCTAssertEqual(app.staticTexts["studio-clip-state-" + id].label, "Ready")
         // Take its scene: it starts playing.
-        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-' AND label CONTAINS 'Test clip'")).firstMatch
+        let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'Test clip'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 5)); scene.tap()
         app.buttons["studio-cut"].tap()
         func state() -> String { app.staticTexts["studio-clip-state-" + id].label }

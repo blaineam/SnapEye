@@ -289,7 +289,7 @@ extension StudioView {
         .buttonStyle(.plain)
         .help(key.map { "Press \($0) to switch" } ?? sc.name)
         .accessibilityLabel(sc.name).accessibilityValue(sc.program ? "on air" : sc.preview ? "preview" : "")
-        .accessibilityIdentifier("studio-scene-" + sc.itemID)
+        .accessibilityIdentifier("studio-strip-" + sc.itemID)
     }
 
     // MARK: Record, Go Live, and the rest
@@ -355,7 +355,7 @@ extension StudioView {
         }
         .buttonStyle(.plain).disabled(busy == "Starting…")
         .keyboardShortcut("l", modifiers: [.command, .shift])
-        .accessibilityIdentifier("studio-golive").accessibilityLabel(title)
+        .accessibilityIdentifier("studio-go-live").accessibilityLabel(title)
     }
 }
 

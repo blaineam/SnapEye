@@ -44,14 +44,14 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(studio.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
         XCTAssertEqual(studio.webViews.count, 0, "Studio is native, never a web view")
         // The new layout: a rail of panels on the right; the Mac's own outputs are in Destinations.
-        XCTAssertTrue(studio.descendants(matching: .any)["studio-golive"].waitForExistence(timeout: 20), "the Go Live button")
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-go-live"].waitForExistence(timeout: 20), "the Go Live button")
         let rail = studio.descendants(matching: .any)["studio-rail-destinations"]
         XCTAssertTrue(rail.waitForExistence(timeout: 20), "the rail")
         rail.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-vcam-toggle"].waitForExistence(timeout: 20), "Mac output controls")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-mic-toggle"].exists)
         // Something only the engine can have supplied: the starter project's scenes, with the shared view's ids.
-        let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-'")).firstMatch
+        let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
     }
 

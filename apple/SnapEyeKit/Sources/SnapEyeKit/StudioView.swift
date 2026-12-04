@@ -107,7 +107,7 @@ public struct StudioView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
                 ForEach(s.scenes) { sc in
                     sceneButton(sc)
-                    .accessibilityIdentifier("studio-scene-" + sc.itemID)
+                    .accessibilityIdentifier("studio-strip-" + sc.itemID)
                     .accessibilityValue(sc.program ? "on air" : sc.preview ? "preview" : "")
                 }
             }
