@@ -358,6 +358,19 @@ impl PilotHost {
         Ok(())
     }
 
+    /// A fresh recogniser for a rehearsal on a recording (not the live one), or why there is none.
+    pub fn new_listener(&mut self) -> Result<Box<dyn Listener>, String> {
+        if self.factory.is_none() {
+            if let Some((lib, model)) = self.engine.clone() {
+                self.factory = Some(vosk_factory(&lib, &model)?);
+            }
+        }
+        match &self.factory {
+            Some(f) => f(),
+            None => Err("A recording needs the speech model (Install speech engine). Paste the words instead to rehearse without it".into()),
+        }
+    }
+
     /// Disarm: the recogniser stops (nothing is listened to while off).
     pub fn disarm(&mut self) {
         if let Some(p) = &mut self.pilot {

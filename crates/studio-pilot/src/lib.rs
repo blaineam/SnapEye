@@ -187,6 +187,23 @@ impl ShowPilot {
         }
     }
 
+    /// Hold the autopilot for `ms` (or until [`Self::resume`]); it keeps listening but does not move.
+    pub fn hold(&mut self, ms: Option<u32>) {
+        let now = self.clock_us;
+        match &mut self.inner {
+            Inner::Song(a) => a.hold(now, ms),
+            Inner::Speech(a) => a.hold(now, ms),
+        }
+    }
+
+    /// End a pause or hold now.
+    pub fn resume(&mut self) {
+        match &mut self.inner {
+            Inner::Song(a) => a.resume(),
+            Inner::Speech(a) => a.resume(),
+        }
+    }
+
     pub fn set_sensitivity(&mut self, s: f32) {
         match &mut self.inner {
             Inner::Song(a) => a.set_sensitivity(s),

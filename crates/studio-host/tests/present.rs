@@ -15,13 +15,15 @@ const DECK: &[u8] = include_bytes!("../../studio-slides/tests/decks/basic.pptx")
 struct Rig {
     pres: PresentationSurface,
     pilot: PilotSurface,
+    host: Arc<Mutex<PilotHost>>,
 }
 
 fn rig() -> Rig {
     let host = Arc::new(Mutex::new(PilotHost::default()));
     Rig {
         pres: PresentationSurface::new(host.clone()),
-        pilot: PilotSurface(host),
+        pilot: PilotSurface(host.clone()),
+        host,
     }
 }
 
@@ -678,4 +680,238 @@ fn ndi_and_airplay_are_listed_honestly() {
             false
         );
     }
+}
+
+fn song_rig() -> Rig {
+    let mut r = rig();
+    let song = json!({"title": "Daily Tune", "sections": [
+        {"id": "v1", "name": "Verse 1", "text": "morning light is breaking over quiet hills\nwaking up the valley with a song"},
+        {"id": "c", "name": "Chorus", "text": "carry me along the river running home\nsing it out together everyone"},
+        {"id": "v2", "name": "Verse 2", "text": "evening comes and settles on the water\nstars are gathering above the town"}],
+        "arrangement": ["v1", "c", "v2"]});
+    let s = ok(&mut r, "pres_song_save", song);
+    let sid = s["songs"][0]["id"].clone();
+    ok(&mut r, "pres_song_add", sid);
+    r
+}
+
+#[test]
+fn a_rehearsal_reports_what_the_autopilot_would_do_without_moving_the_show() {
+    let mut r = song_rig();
+    ok(&mut r, "pres_step", json!(1));
+    let s = ok(
+        &mut r,
+        "auto_test",
+        json!({"recording": "Run-through", "text": "morning light is breaking over quiet hills\nwaking up the valley with a song\ncarry me along the river running home\nsing it out together everyone"}),
+    );
+    let t = &s["autopilot"]["test"];
+    assert_eq!(t["recording"], "Run-through");
+    assert!(t["advances"].as_u64().unwrap() >= 1, "{t}");
+    let first = t["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["advanced"] == true)
+        .unwrap();
+    assert_eq!(first["to"]["item"], s["playlist"][0]["id"]);
+    assert!(
+        first["to"]["slide"].as_u64().unwrap() >= 1,
+        "it moved on to the chorus: {first}"
+    );
+    assert_eq!(first["event"], "lyrics");
+    // the live show stayed where the operator put it
+    assert_eq!(s["live"]["slide"], 0);
+    assert_eq!(press(&mut r, "auto_test", json!({}))["ok"], false);
+    let empty = rig();
+    let mut empty = empty;
+    assert_eq!(
+        press(&mut empty, "auto_test", json!({"text": "x"}))["error"],
+        "Add something to the playlist first"
+    );
+}
+
+#[test]
+fn hold_and_continue_pause_the_autopilot() {
+    let mut r = song_rig();
+    r.host.lock().unwrap().set_external_speech(true);
+    assert_eq!(
+        press(&mut r, "auto_hold", json!({"ms": 1000}))["error"],
+        "Arm the autopilot first"
+    );
+    ok(&mut r, "auto_arm", json!({"on": true}));
+    let s = ok(&mut r, "auto_hold", json!({"ms": 5000}));
+    assert_eq!(s["autopilot"]["status"], "paused");
+    let left = s["autopilot"]["holdMs"].as_i64().unwrap();
+    assert!((1..=5000).contains(&left), "{left}");
+    let s = ok(&mut r, "auto_continue", Value::Null);
+    assert_eq!(s["autopilot"]["status"], "waiting");
+    assert_eq!(s["autopilot"]["holdMs"], 0);
+    let s = ok(&mut r, "auto_hold", Value::Null);
+    assert_eq!(s["autopilot"]["status"], "paused");
+    assert_eq!(s["autopilot"]["holdMs"], -1, "held until resumed");
+    ok(&mut r, "auto_arm", json!({"on": false}));
+}
+
+fn png_size(reply: &[u8]) -> Option<(u32, u32)> {
+    let at = reply
+        .windows(8)
+        .position(|w| w == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])?;
+    let ihdr = &reply[at + 16..at + 24];
+    Some((
+        u32::from_be_bytes(ihdr[0..4].try_into().ok()?),
+        u32::from_be_bytes(ihdr[4..8].try_into().ok()?),
+    ))
+}
+
+fn view_of(o: &Value) -> (String, String) {
+    let addr = o["address"].as_str().unwrap();
+    let rest = addr.strip_prefix("http://").unwrap();
+    let (hostport, query) = rest.split_once("/?").unwrap();
+    let port = hostport.rsplit(':').next().unwrap().to_owned();
+    let token = query
+        .split('&')
+        .next()
+        .unwrap()
+        .trim_start_matches("t=")
+        .to_owned();
+    (port, token)
+}
+
+#[test]
+fn end_to_end_a_deck_and_a_lyrics_file_to_the_audience_and_stage_pictures() {
+    let mut r = rig();
+    let tick = r.pres.ticker();
+    // a generated deck and a plain-text lyrics file
+    ok(
+        &mut r,
+        "pres_import",
+        json!({"name": "basic.pptx", "data": b64(DECK)}),
+    );
+    let lyrics = "Daily Tune\nauthor: Me\n\n[Verse 1]\nmorning light is breaking\nover quiet hills\n\n[Chorus]\ncarry me along\nthe river running home\n";
+    let s = ok(
+        &mut r,
+        "pres_import",
+        json!({"name": "daily.txt", "text": lyrics}),
+    );
+    assert_eq!(s["playlist"].as_array().unwrap().len(), 2);
+    let song = &s["playlist"][1];
+    assert_eq!(
+        (song["kind"].as_str(), song["name"].as_str()),
+        (Some("song"), Some("Daily Tune"))
+    );
+    assert_eq!(song["slides"].as_array().unwrap().len(), 2);
+    assert_eq!(s["songs"][0]["author"], "Me");
+    assert_eq!(
+        press(
+            &mut r,
+            "pres_import",
+            json!({"name": "empty.txt", "text": "Only a title\n"})
+        )["ok"],
+        false
+    );
+
+    // both browser outputs on: the audience and the stage
+    let s = ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "browser-slides", "on": true}),
+    );
+    let s = {
+        let _ = s;
+        ok(
+            &mut r,
+            "pres_output",
+            json!({"id": "browser-stage", "on": true, "role": "preacher"}),
+        )
+    };
+    let outs = s["outputs"].as_array().unwrap().clone();
+    let aud = view_of(outs.iter().find(|o| o["id"] == "browser-slides").unwrap());
+    let stage = view_of(outs.iter().find(|o| o["id"] == "browser-stage").unwrap());
+    let fetch = |view: &str, which: &(String, String)| {
+        http_get(
+            &format!("127.0.0.1:{}", which.0),
+            &format!("/frame/{view}.png?t={}", which.1),
+        )
+    };
+
+    // step through the whole playlist; every step draws both pictures
+    let mut audience_pngs = vec![];
+    for step in 0..4 {
+        let s = ok(&mut r, "pres_step", json!(1));
+        let (item, slide) = [(0, 0), (0, 1), (1, 0), (1, 1)][step];
+        assert_eq!(
+            (s["live"]["item"].clone(), s["live"]["slide"].clone()),
+            (s["playlist"][item]["id"].clone(), json!(slide))
+        );
+        tick.tick(1_000_000 * (step as u64 + 2));
+        let a = fetch("slides", &aud);
+        let st = fetch("stage", &stage);
+        let (aw, ah) = png_size(&a).expect("an audience picture");
+        assert_eq!((aw, ah), (1280, 720));
+        assert_eq!(png_size(&st), Some((1280, 720)), "a stage picture");
+        assert_ne!(a, st, "the stage view is not the audience picture");
+        audience_pngs.push(a);
+    }
+    assert_eq!(
+        press(&mut r, "pres_step", json!(1))["error"],
+        "That was the last slide"
+    );
+    assert!(
+        audience_pngs.windows(2).all(|w| w[0] != w[1]),
+        "each slide looks different"
+    );
+
+    // a different look redraws the audience picture and the state names it
+    let before = audience_pngs.last().unwrap().clone();
+    let s = ok(&mut r, "pres_look_apply", json!("look2"));
+    assert_eq!(s["look"], "look2");
+    ok(
+        &mut r,
+        "pres_goto",
+        json!({"item": s["playlist"][1]["id"], "slide": 1}),
+    );
+    tick.tick(10_000_000);
+    let after = fetch("slides", &aud);
+    assert_ne!(before, after, "the new look changed the picture");
+
+    // the state agrees with what was shown
+    let s = r.pres.state().items[0].clone();
+    assert_eq!(s["live"]["item"], s["playlist"][1]["id"]);
+    assert_eq!(s["live"]["slide"], 1);
+    assert_eq!(s["usage"][0]["title"], "Daily Tune");
+    let wav_silence: Vec<u8> = {
+        let mut v = b"RIFF".to_vec();
+        v.extend_from_slice(&(36u32 + 3200).to_le_bytes());
+        v.extend_from_slice(b"WAVEfmt ");
+        v.extend_from_slice(&16u32.to_le_bytes());
+        v.extend_from_slice(&[1, 0, 1, 0]);
+        v.extend_from_slice(&16000u32.to_le_bytes());
+        v.extend_from_slice(&32000u32.to_le_bytes());
+        v.extend_from_slice(&[2, 0, 16, 0]);
+        v.extend_from_slice(b"data");
+        v.extend_from_slice(&3200u32.to_le_bytes());
+        v.extend_from_slice(&[0; 3200]);
+        v
+    };
+    let rec = press(
+        &mut r,
+        "auto_test",
+        json!({"recording": "x.wav", "data": b64(&wav_silence)}),
+    );
+    if rec["ok"] == false {
+        assert!(
+            rec["error"].as_str().unwrap().contains("speech model"),
+            "{rec}"
+        );
+    }
+    ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "browser-slides", "on": false}),
+    );
+    ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "browser-stage", "on": false}),
+    );
 }

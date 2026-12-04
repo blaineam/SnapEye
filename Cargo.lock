@@ -6047,6 +6047,7 @@ dependencies = [
  "studio-pilot",
  "studio-slides",
  "studio-slides-out",
+ "studio-speech",
  "studio-vcam",
  "studio-video",
 ]
@@ -6058,6 +6059,7 @@ dependencies = [
  "serde_json",
  "studio-core",
  "studio-host",
+ "studio-pilot",
  "studio-slides",
  "studio-vcam",
  "studio-video",

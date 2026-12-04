@@ -59,6 +59,41 @@ struct Item {
 /// device). Shells register these for what only they can reach.
 pub type OutputMaker = Box<dyn FnMut() -> Result<Box<dyn PresentationOutput>, String> + Send>;
 
+/// A screen a shell registered for the whole process (see [`register_screen`]).
+struct Screen {
+    id: String,
+    name: String,
+    kind: String,
+    content: String,
+    maker: Arc<Mutex<OutputMaker>>,
+}
+
+static SCREENS: Mutex<Vec<Screen>> = Mutex::new(Vec::new());
+
+/// A shell registers a screen it can reach (an external display, a window on another monitor, an NDI
+/// or Cast sink of its own). The page lists it under `name`; turning it on calls `maker`, which returns
+/// the output (see [`PresentationOutput`]); turning it off drops that output. Safe to call before or
+/// after the host starts, from any thread; replacing an `id` replaces the registration.
+pub fn register_screen(id: &str, name: &str, kind: &str, content: &str, maker: OutputMaker) {
+    if let Ok(mut s) = SCREENS.lock() {
+        s.retain(|x| x.id != id);
+        s.push(Screen {
+            id: id.into(),
+            name: name.into(),
+            kind: kind.into(),
+            content: content.into(),
+            maker: Arc::new(Mutex::new(maker)),
+        });
+    }
+}
+
+/// A screen went away (the display was unplugged, the window closed).
+pub fn unregister_screen(id: &str) {
+    if let Ok(mut s) = SCREENS.lock() {
+        s.retain(|x| x.id != id);
+    }
+}
+
 /// What the page lists for an output.
 pub struct OutputSpec {
     pub id: String,
@@ -80,6 +115,8 @@ struct OutputSlot {
     maker: Option<OutputMaker>,
     cast: Option<studio_slides_out::cast::CastDevice>,
     note: Option<String>,
+    /// Came from [`register_screen`].
+    global: bool,
 }
 
 /// The newest picture of the program layer, shared between the hub's output and the compositor source.
@@ -251,6 +288,7 @@ impl Outputs {
                 maker: None,
                 cast: None,
                 note: None,
+                global: false,
             });
         }
         if let studio_slides_out::airplay::Availability::Unavailable { reason } =
@@ -275,6 +313,7 @@ impl Outputs {
                 maker: None,
                 cast: None,
                 note: None,
+                global: false,
             });
         }
         o.slots.push(OutputSlot {
@@ -293,6 +332,7 @@ impl Outputs {
             maker: Some(Box::new(make_ndi)),
             cast: None,
             note: None,
+            global: false,
         });
         o
     }
@@ -403,6 +443,59 @@ impl Outputs {
             Err(e) => {
                 self.slots[at].on = false;
                 self.slots[at].error = Some(e);
+            }
+        }
+    }
+
+    /// Bring the outputs in line with the screens shells registered for the process.
+    fn sync_screens(&mut self) {
+        let Ok(list) = SCREENS.lock() else {
+            return;
+        };
+        let known: Vec<String> = self
+            .slots
+            .iter()
+            .filter(|s| s.global)
+            .map(|s| s.spec.id.clone())
+            .collect();
+        for id in known {
+            if !list.iter().any(|x| x.id == id) {
+                if let Some(at) = self.slots.iter().position(|s| s.spec.id == id) {
+                    self.hub.remove(&id);
+                    self.slots.remove(at);
+                }
+            }
+        }
+        for s in list.iter() {
+            match self.slots.iter_mut().find(|x| x.spec.id == s.id) {
+                Some(x) if x.global => {
+                    x.spec.name = s.name.clone();
+                }
+                Some(_) => {}
+                None => {
+                    let maker = s.maker.clone();
+                    self.slots.push(OutputSlot {
+                        spec: OutputSpec {
+                            id: s.id.clone(),
+                            name: s.name.clone(),
+                            kind: s.kind.clone(),
+                            address: None,
+                            unavailable: None,
+                        },
+                        on: false,
+                        content: s.content.clone(),
+                        role: None,
+                        identify: false,
+                        error: None,
+                        maker: Some(Box::new(move || match maker.lock() {
+                            Ok(mut m) => m(),
+                            Err(_) => Err("The screen is not available".into()),
+                        })),
+                        cast: None,
+                        note: None,
+                        global: true,
+                    });
+                }
             }
         }
     }
@@ -528,6 +621,9 @@ impl PresentationTicker {
             }
             Err(_) => None,
         };
+        if let Ok(mut o) = self.outputs.lock() {
+            o.sync_screens();
+        }
         if let (Some(snap), Ok(mut o)) = (snap, self.outputs.lock()) {
             let utc_ms = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -553,6 +649,7 @@ pub struct PresentationSurface {
     import_report: Option<Value>,
     now: Micros,
     outputs: Arc<Mutex<Outputs>>,
+    rehearsal: Option<Value>,
     discovery: std::net::SocketAddr,
 }
 
@@ -586,6 +683,7 @@ impl PresentationSurface {
             import_report: None,
             now: 0,
             outputs: Arc::new(Mutex::new(Outputs::new())),
+            rehearsal: None,
             discovery: std::net::SocketAddr::new(studio_slides_out::mdns::MDNS_ADDR.into(), 5353),
         }
     }
@@ -617,6 +715,7 @@ impl PresentationSurface {
                 maker: Some(maker),
                 cast: None,
                 note: None,
+                global: false,
             });
         }
     }
@@ -640,13 +739,14 @@ impl PresentationSurface {
     }
 
     /// Build the show from the playlist and hand it to the shared host, keeping the live position.
-    fn rebuild(&mut self) {
+    /// The show the playlist makes (with the operator's edits), and why some items cannot be shown.
+    fn build_show(&self) -> (Show, HashMap<String, String>) {
         let list = Playlist {
             name: "Playlist".into(),
             items: self.items.iter().map(|i| i.item.clone()).collect(),
         };
         let (mut show, skipped) = Show::load(&self.lib, &list, &self.current_look());
-        self.skipped = skipped
+        let skipped = skipped
             .iter()
             .filter_map(|(i, why)| self.items.get(*i).map(|it| (it.id.clone(), why.clone())))
             .collect();
@@ -657,24 +757,42 @@ impl PresentationSurface {
                 show.edit_slide(i, |s| set_text(s, &text));
             }
         }
+        (show, skipped)
+    }
+
+    fn rebuild(&mut self) {
+        let (show, skipped) = self.build_show();
+        self.skipped = skipped;
         let (mode, reference) = self.follow_mode();
         let live = self.host.lock().ok().and_then(|h| {
-            h.pilot()
-                .and_then(|p| p.show.index().map(|i| (i, p.show.cues().len())))
+            h.pilot().and_then(|p| {
+                p.show
+                    .index()
+                    .and_then(|i| p.show.cues().get(i).map(|c| c.slide.id.clone()))
+            })
         });
         let mut h = match self.host.lock() {
             Ok(h) => h,
             Err(_) => return,
         };
         h.load_show(show, mode, reference.as_deref());
+        drop(h);
+        // a new show counts its changes from zero again: make every output draw it
+        if let Ok(mut o) = self.outputs.lock() {
+            o.refeed();
+        }
+        let Ok(mut h) = self.host.lock() else {
+            return;
+        };
         // stay on the same slide when the list only grew or changed behind it
-        if let (Some((i, n)), Some(p)) = (live, h.pilot_mut()) {
-            if n == p.show.cues().len() {
+        if let (Some(id), Some(p)) = (live, h.pilot_mut()) {
+            if let Some(i) = p.show.cues().iter().position(|c| c.slide.id == id) {
                 p.show.apply(&Action::Goto { index: i });
             }
         }
     }
 
+    /// Songs when the playlist sings (a song, or a deck whose slides read as lyrics), otherwise a talk.
     fn follow_mode(&self) -> (Mode, Option<String>) {
         let reference = self
             .lib
@@ -683,7 +801,18 @@ impl PresentationSurface {
             .map(|b| b.text.as_str())
             .collect::<Vec<_>>()
             .join("\n");
-        (Mode::Songs, (!reference.is_empty()).then_some(reference))
+        let sings = self.items.iter().any(|i| match &i.item {
+            PlaylistItem::Song { .. } => true,
+            PlaylistItem::Deck { deck } => self
+                .lib
+                .decks
+                .iter()
+                .find(|d| &d.id == deck)
+                .is_some_and(|d| detect::detect(d).iter().any(|s| s.kind.is_song())),
+            _ => false,
+        });
+        let mode = if sings { Mode::Songs } else { Mode::Speech };
+        (mode, (!reference.is_empty()).then_some(reference))
     }
 
     fn with_show<R>(&self, f: impl FnOnce(&Show) -> R) -> Option<R> {
@@ -748,6 +877,25 @@ impl PresentationSurface {
             .rsplit_once('.')
             .map_or(name.as_str(), |(a, _)| a)
             .to_owned();
+        if low.ends_with(".txt") || low.ends_with(".lyrics") || low.ends_with(".xml") {
+            let text =
+                String::from_utf8(bytes).map_err(|_| refuse("A lyrics file must be UTF-8 text"))?;
+            let mut song = if low.ends_with(".xml") {
+                songs::parse_openlyrics(&text).map_err(|e| refuse(e.to_string()))?
+            } else {
+                songs::parse_plain(&text)
+            };
+            if song.sections.is_empty() {
+                return Err(refuse("No lyrics found in that file"));
+            }
+            if self.lib.songs.iter().any(|s| s.id == song.id) {
+                song.id = self.next_id("song");
+            }
+            let (sid, title) = (song.id.clone(), song.title.clone());
+            self.lib.songs.push(song);
+            self.add_item(PlaylistItem::Song { song: sid }, title);
+            return Ok(());
+        }
         if [".pro", ".pro6", ".probundle", ".proplaylist"]
             .iter()
             .any(|e| low.ends_with(e))
@@ -1096,6 +1244,125 @@ impl PresentationSurface {
         Some((self.items.get(item)?.id.clone(), cue - first))
     }
 
+    /// Run the words (or a recording) through a copy of the autopilot on a copy of the show and report what it
+    /// would have done. The live show and the live autopilot are not touched.
+    fn rehearse(&mut self, a: &Value) -> Result<(), PressError> {
+        use studio_follow::controller::AutopilotConfig;
+        use studio_follow::TimedWord;
+        if self.items.is_empty() {
+            return Err(refuse("Add something to the playlist first"));
+        }
+        let name = a
+            .get("recording")
+            .and_then(Value::as_str)
+            .unwrap_or("Typed words")
+            .to_owned();
+        // the words, with times: typed lines, or what the speech model hears in a WAV recording
+        let mut batches: Vec<Vec<TimedWord>> = vec![];
+        if let Some(text) = a.get("text").and_then(Value::as_str) {
+            let mut t = 1_000_000u64;
+            for line in text.lines().filter(|l| !l.trim().is_empty()) {
+                let mut words = vec![];
+                for w in line.split_whitespace() {
+                    words.push(TimedWord::new(w, t, t + 300_000, 0.9));
+                    t += 350_000;
+                }
+                batches.push(words);
+                t += 600_000;
+            }
+        } else if a.get("data").is_some() || a.get("path").is_some() {
+            let bytes = file_bytes(a).map_err(refuse)?;
+            let (rate, mono) = studio_speech::audio::read_wav(&bytes).map_err(refuse)?;
+            let pcm = studio_speech::audio::to_16k_i16(&mono, rate);
+            let mut l = self
+                .host
+                .lock()
+                .map_err(|_| refuse("The engine stopped"))?
+                .new_listener()
+                .map_err(refuse)?;
+            for (k, chunk) in pcm.chunks(8000).enumerate() {
+                let words = l.accept(k as u64 * 500_000, chunk);
+                if !words.is_empty() {
+                    batches.push(words);
+                }
+            }
+            let rest = l.finish();
+            if !rest.is_empty() {
+                batches.push(rest);
+            }
+        } else {
+            return Err(refuse(
+                "Give the words (text) or a WAV recording (data or path)",
+            ));
+        }
+        let (show, _) = self.build_show();
+        let (mode, reference) = self.follow_mode();
+        let sens = self.host.lock().map(|h| h.sensitivity()).unwrap_or(0.5);
+        let start = self
+            .with_show(|s| s.index())
+            .flatten()
+            .unwrap_or(0)
+            .min(show.len().saturating_sub(1));
+        let mut p = studio_pilot::ShowPilot::new(
+            show,
+            mode,
+            reference.as_deref(),
+            AutopilotConfig {
+                sensitivity: sens,
+                ..AutopilotConfig::default()
+            },
+        );
+        p.show.apply(&Action::Goto { index: start });
+        p.sync(0);
+        p.arm();
+        let event = match mode {
+            Mode::Songs => "lyrics",
+            Mode::Speech => "points",
+        };
+        let mut results: Vec<Value> = vec![];
+        let mut last_refusal = None;
+        for words in &batches {
+            let at = words.last().map_or(0, |w| w.end_us);
+            p.sync(at.saturating_sub(1));
+            let moves = p.on_words(words);
+            p.sync(at);
+            for m in moves {
+                let to = self.locate_in(&p.show, m.to);
+                results.push(
+                    json!({"at": m.at_us / 1000, "confidence": m.confidence, "why": m.why,
+                    "event": event, "advanced": true, "to": to}),
+                );
+            }
+            let st = p.status();
+            if st.last_refusal != last_refusal {
+                if let Some(why) = &st.last_refusal {
+                    results.push(
+                        json!({"at": at / 1000, "confidence": st.confidence, "why": why,
+                        "event": event, "advanced": false, "to": null}),
+                    );
+                }
+                last_refusal = st.last_refusal;
+            }
+        }
+        let advances = results.iter().filter(|r| r["advanced"] == true).count();
+        self.rehearsal = Some(json!({"recording": name, "advances": advances, "results": results}));
+        Ok(())
+    }
+
+    fn locate_in(&self, show: &Show, cue: usize) -> Value {
+        let found = show.cues().get(cue).and_then(|c| {
+            let first = show
+                .cues()
+                .iter()
+                .position(|x| x.item_index == c.item_index)?;
+            Some((self.items.get(c.item_index)?.id.clone(), cue - first))
+        });
+        match found {
+            Some((item, slide)) => json!({"item": item, "slide": slide}),
+            None => Value::Null,
+        }
+    }
+
     fn autopilot_json(&self) -> Value {
         let Ok(h) = self.host.lock() else {
             return Value::Null;
@@ -1113,7 +1380,15 @@ impl PresentationSurface {
             studio_follow::controller::State::Armed if h.listening() => "listening",
             studio_follow::controller::State::Armed => "waiting",
         };
+        let now = h.now();
         drop(h);
+        let hold_ms = match st.state {
+            studio_follow::controller::State::Paused { until_us } if until_us == u64::MAX => -1,
+            studio_follow::controller::State::Paused { until_us } => {
+                (until_us.saturating_sub(now) / 1000) as i64
+            }
+            _ => 0,
+        };
         let position = st
             .believed
             .and_then(|c| self.locate(c))
@@ -1126,15 +1401,16 @@ impl PresentationSurface {
             json!({"until": u / 1000, "why": st.last_advance.as_ref().map(|a| a.why.clone()).unwrap_or_default()})
         });
         json!({"armed": status != "disarmed", "status": status, "position": position, "undo": undo,
-            "holdMs": 0, "holdTotal": 0,
+            "holdMs": hold_ms, "holdTotal": hold_ms,
             "sensitivity": {"lyrics": st.sensitivity, "scripture": st.sensitivity, "points": st.sensitivity},
-            "test": null, "notice": st.last_refusal.unwrap_or_default()})
+            "test": self.rehearsal, "notice": st.last_refusal.unwrap_or_default()})
     }
 
     fn outputs_json(&self) -> Value {
-        let Ok(o) = self.outputs.lock() else {
+        let Ok(mut o) = self.outputs.lock() else {
             return json!([]);
         };
+        o.sync_screens();
         let status = o.hub.status();
         Value::Array(
             o.slots
@@ -1219,6 +1495,7 @@ impl PresentationSurface {
                 maker: None,
                 cast: Some(d),
                 note: None,
+                global: false,
             });
         }
         Ok(())
@@ -1230,6 +1507,7 @@ impl PresentationSurface {
             .outputs
             .lock()
             .map_err(|_| refuse("The engine stopped"))?;
+        o.sync_screens();
         let at = o
             .slots
             .iter()
@@ -1723,26 +2001,66 @@ impl Surface for PresentationSurface {
             }
             "auto_sensitivity" => {
                 let a = need("sensitivity")?;
-                let v = a.get("value").and_then(Value::as_f64).ok_or_else(|| refuse("Give a number from 0 to 1"))?;
-                if !["lyrics", "scripture", "points"].contains(&a.get("event").and_then(Value::as_str).unwrap_or("")) {
+                let v = a
+                    .get("value")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| refuse("Give a number from 0 to 1"))?;
+                if !["lyrics", "scripture", "points"]
+                    .contains(&a.get("event").and_then(Value::as_str).unwrap_or(""))
+                {
                     return Err(refuse("Pick lyrics, reference quotes or talking points"));
                 }
-                self.host.lock().map_err(|_| refuse("The engine stopped"))?.set_sensitivity(v as f32);
+                self.host
+                    .lock()
+                    .map_err(|_| refuse("The engine stopped"))?
+                    .set_sensitivity(v as f32);
                 Ok(())
             }
-            "auto_test" => Err(refuse("Rehearsing from a recording is not available yet; type or speak the lines with the autopilot armed")),
+            "auto_test" => self.rehearse(need("rehearsal")?),
+            "auto_hold" => {
+                let ms = arg
+                    .and_then(|a| a.get("ms").and_then(Value::as_u64).or_else(|| a.as_u64()))
+                    .map(|m| m.min(u32::MAX as u64) as u32);
+                let mut h = self.host.lock().map_err(|_| refuse("The engine stopped"))?;
+                if !h.armed() {
+                    return Err(refuse("Arm the autopilot first"));
+                }
+                if let Some(p) = h.pilot_mut() {
+                    p.hold(ms);
+                }
+                Ok(())
+            }
+            "auto_continue" => {
+                let mut h = self.host.lock().map_err(|_| refuse("The engine stopped"))?;
+                if let Some(p) = h.pilot_mut() {
+                    p.resume();
+                }
+                Ok(())
+            }
             "pres_project_save" => {
-                let path = need("path")?.get("path").and_then(Value::as_str).ok_or_else(|| refuse("Give a path"))?;
-                std::fs::write(path, self.project_json()).map_err(|e| refuse(format!("Cannot save {path}: {e}")))
+                let path = need("path")?
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| refuse("Give a path"))?;
+                std::fs::write(path, self.project_json())
+                    .map_err(|e| refuse(format!("Cannot save {path}: {e}")))
             }
             "pres_project_open" => {
-                let path = need("path")?.get("path").and_then(Value::as_str).ok_or_else(|| refuse("Give a path"))?.to_owned();
-                let text = std::fs::read_to_string(&path).map_err(|e| refuse(format!("Cannot read {path}: {e}")))?;
+                let path = need("path")?
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| refuse("Give a path"))?
+                    .to_owned();
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|e| refuse(format!("Cannot read {path}: {e}")))?;
                 self.open_project_json(&text).map_err(refuse)
             }
             "pres_program" => {
                 let a = need("program")?;
-                let mut o = self.outputs.lock().map_err(|_| refuse("The engine stopped"))?;
+                let mut o = self
+                    .outputs
+                    .lock()
+                    .map_err(|_| refuse("The engine stopped"))?;
                 if let Some(m) = a.get("mode").and_then(Value::as_str) {
                     if !["full", "lower", "luma"].contains(&m) {
                         return Err(refuse("Pick full screen, lower third or luma key"));

@@ -951,3 +951,56 @@ move one show. Additions to the page's list:
 Outputs of the page's own kinds: `browser` (built in: `browser-slides`, `browser-stage`, with `address`), `ndi`, `cast`, `display`
 and `airplay`. A shell registers screens it can reach with `PresentationSurface::register_output`; AirPlay is listed only where it
 cannot work, with the reason and the alternatives (`STUDIO-AIRPLAY.md`). The engine tick calls `PresentationTicker::tick`.
+
+### Screens: what a shell calls to show slides on a display it can reach
+
+The page lists outputs and the operator turns them on (`pres_output {id, on, content, role}`); a shell supplies the ones only it can
+reach (external displays, a window on another monitor). One registration per screen, from any thread, before or after the host starts:
+
+- **Rust** (Windows/Linux app, tests): `studio_host::present::register_screen(id, name, kind, content, maker)` where
+  `maker: Box<dyn FnMut() -> Result<Box<dyn PresentationOutput>, String> + Send>` runs each time the operator turns the screen on (return
+  `Err` with a sentence if the display is gone) and the returned output is dropped when it is turned off.
+  `unregister_screen(id)` when the display is unplugged. `PresentationOutput` (from `studio_slides::output`): `label()`, `size()`
+  (called before every draw: return the screen's current pixel size, a resize is just a new answer), `present(&Frame, seq)`,
+  optional `identify(on)`. Per instance (tests) `PresentationSurface::register_output(OutputSpec, content, maker)`.
+- **C** (macOS and iOS apps), `studio_host.h`: `se_screen_register(id, name, kind, content, w, h, user, present, identify)`,
+  `se_screen_resize(id, w, h)`, `se_screen_unregister(id)`.
+
+Rules for all of them:
+
+- `kind`: `display` (a monitor or window; only this kind can identify itself), `ndi`, `cast` or `browser`. `content` is the default
+  the page starts it with: `slides` (the audience picture), `stage` (the stage view, with the output's `role`) or `key` (white where
+  content is, black elsewhere); the operator can change it, you just draw what `present` receives.
+- **Frame format**: RGBA, 8 bits per channel, straight (not premultiplied) alpha, top row first, tightly packed (`width * height * 4`
+  bytes), at the size you reported. The buffer is valid only during `present`; copy it if you draw later. Return an error (Rust) or non-zero (C)
+  when the screen is gone: the output shows the problem and stays listed.
+- **Timing**: `present` is called on the engine's tick thread, only when the picture changed (the stage view also once a second for its clock),
+  so it must not block; hand the pixels to your UI thread and return.
+- **Resize**: report the new size (`size()` or `se_screen_resize`); the next picture is drawn at that size.
+- **Identify**: `pres_identify {id}` calls `identify(true)`: show the screen's own number large until `identify(false)` (`pres_identify_stop`).
+- **Order**: an id is stable per physical display (use its OS identifier). Registering an id again replaces it.
+
+Examples. Windows/Linux (Rust):
+
+```rust
+studio_host::present::register_screen("display-2", "Screen 2 (1920x1080)", "display", "slides", Box::new(|| {
+    let window = open_fullscreen_window(2).map_err(|e| e.to_string())?;
+    Ok(Box::new(WindowOutput::new(window)))   // implements PresentationOutput
+}));
+```
+
+macOS / iOS external display (Swift):
+
+```swift
+let user = Unmanaged.passRetained(screen).toOpaque()      // screen: an object owning the NSWindow or UIWindow on the display
+se_screen_register("display-\(id)", "External display", "display", "slides", UInt32(w), UInt32(h), user,
+    { user, w, h, rgba, seq in
+        let screen = Unmanaged<Screen>.fromOpaque(user!).takeUnretainedValue()
+        screen.enqueue(Data(bytes: rgba!, count: Int(w * h * 4)), Int(w), Int(h))   // draw on the main thread
+        return 0 },
+    { user, on in Unmanaged<Screen>.fromOpaque(user!).takeUnretainedValue().identify(on != 0) })
+// the window changed size: se_screen_resize(id, w, h)      // unplugged: se_screen_unregister(id), then release `user`
+```
+
+On a Mac an AirPlay display chosen in System Settings is just another monitor: register it like any display (`STUDIO-AIRPLAY.md`).
+On iPhone and iPad register the external `UIScreen`'s window when `UIScreen.didConnectNotification` fires and unregister on disconnect.

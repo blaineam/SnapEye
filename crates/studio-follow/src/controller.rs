@@ -143,6 +143,26 @@ impl<F: Follower> Autopilot<F> {
         self.undo_until = None;
     }
 
+    /// The operator holds the autopilot (it keeps listening but does not move) for `ms`, or until
+    /// [`Self::resume`] when `ms` is `None`. Ignored while disarmed.
+    pub fn hold(&mut self, now: Micros, ms: Option<u32>) {
+        if self.state != State::Disarmed {
+            self.state = State::Paused {
+                until_us: ms.map_or(Micros::MAX, |m| now + m as u64 * 1000),
+            };
+        }
+    }
+
+    /// End a pause or hold now and follow from the slide on the screens.
+    pub fn resume(&mut self) {
+        if matches!(self.state, State::Paused { .. }) {
+            self.state = State::Armed;
+            if let Some(s) = self.shown {
+                self.follower.relocate(s);
+            }
+        }
+    }
+
     /// Take back the last advance if it is recent enough. Returns the slide to show again.
     pub fn undo(&mut self, now: Micros) -> Option<usize> {
         let until = self.undo_until?;

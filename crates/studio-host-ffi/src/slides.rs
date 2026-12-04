@@ -170,6 +170,150 @@ pub unsafe extern "C" fn se_deck_free(d: *mut SeDeck) {
     }
 }
 
+// ---- screens: a native shell registers a display it can reach -----------------------------------------------
+
+use std::ffi::{c_char, c_void, CStr};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use studio_slides::output::{OutputError, PresentationOutput};
+
+/// Draw one picture on the screen: `rgba` is `w * h * 4` bytes, straight (not premultiplied) alpha, top row
+/// first, valid only during the call. Return 0 when shown, anything else when the screen is gone.
+pub type SePresentFn =
+    extern "C" fn(user: *mut c_void, w: u32, h: u32, rgba: *const u8, seq: u64) -> i32;
+/// Flash (on = 1) or stop flashing (on = 0) the screen's own number.
+pub type SeIdentifyFn = extern "C" fn(user: *mut c_void, on: i32);
+
+struct CScreen {
+    user: *mut c_void,
+    present: SePresentFn,
+    identify: Option<SeIdentifyFn>,
+    size: Arc<(AtomicU32, AtomicU32)>,
+    label: String,
+}
+
+// SAFETY: the shell promises `user` and both functions may be used from any thread (see studio_host.h).
+unsafe impl Send for CScreen {}
+
+impl PresentationOutput for CScreen {
+    fn label(&self) -> String {
+        self.label.clone()
+    }
+    fn size(&self) -> (u32, u32) {
+        (
+            self.size.0.load(Ordering::Relaxed),
+            self.size.1.load(Ordering::Relaxed),
+        )
+    }
+    fn present(&mut self, f: &studio_slides::Frame, seq: u64) -> Result<(), OutputError> {
+        if (self.present)(self.user, f.width, f.height, f.rgba.as_ptr(), seq) == 0 {
+            Ok(())
+        } else {
+            Err(OutputError::Closed)
+        }
+    }
+    fn identify(&mut self, on: bool) -> Result<(), OutputError> {
+        if let Some(f) = self.identify {
+            f(self.user, on as i32);
+        }
+        Ok(())
+    }
+}
+
+type Sizes = std::collections::HashMap<String, Arc<(AtomicU32, AtomicU32)>>;
+static SIZES: Mutex<Option<Sizes>> = Mutex::new(None);
+
+fn cstr(p: *const c_char) -> Option<String> {
+    if p.is_null() {
+        return None;
+    }
+    // SAFETY: the caller passes a NUL-terminated string.
+    unsafe { CStr::from_ptr(p) }
+        .to_str()
+        .ok()
+        .map(str::to_owned)
+}
+
+/// Register a screen. `kind` is "display" (a monitor or window; it can identify itself), "ndi", "cast" or
+/// "browser"; `content` is "slides" (the audience picture), "stage" or "key". `w` x `h` is the screen's size in
+/// pixels; the picture is drawn at that size. 0 on success.
+#[no_mangle]
+pub extern "C" fn se_screen_register(
+    id: *const c_char,
+    name: *const c_char,
+    kind: *const c_char,
+    content: *const c_char,
+    w: u32,
+    h: u32,
+    user: *mut c_void,
+    present: Option<SePresentFn>,
+    identify: Option<SeIdentifyFn>,
+) -> i32 {
+    let (Some(id), Some(name), Some(kind), Some(content), Some(present)) =
+        (cstr(id), cstr(name), cstr(kind), cstr(content), present)
+    else {
+        fail("a screen needs an id, a name, a kind, a content and a present function");
+        return 1;
+    };
+    if w == 0 || h == 0 {
+        fail("a screen needs a size");
+        return 1;
+    }
+    let size = Arc::new((AtomicU32::new(w), AtomicU32::new(h)));
+    if let Ok(mut s) = SIZES.lock() {
+        s.get_or_insert_with(Default::default)
+            .insert(id.clone(), size.clone());
+    }
+    let label = name.clone();
+    let user = user as usize;
+    studio_host::present::register_screen(
+        &id,
+        &name,
+        &kind,
+        &content,
+        Box::new(move || {
+            Ok(Box::new(CScreen {
+                user: user as *mut c_void,
+                present,
+                identify,
+                size: size.clone(),
+                label: label.clone(),
+            }))
+        }),
+    );
+    0
+}
+
+/// The screen changed size (its window was resized, the resolution changed): the next picture is drawn at
+/// the new size.
+#[no_mangle]
+pub extern "C" fn se_screen_resize(id: *const c_char, w: u32, h: u32) {
+    let Some(id) = cstr(id) else {
+        return;
+    };
+    if let Ok(s) = SIZES.lock() {
+        if let Some(sz) = s.as_ref().and_then(|m| m.get(&id)) {
+            sz.0.store(w.max(1), Ordering::Relaxed);
+            sz.1.store(h.max(1), Ordering::Relaxed);
+        }
+    }
+}
+
+/// The screen went away (unplugged, closed). Its output stops and it disappears from the list. After this
+/// returns the shell may free `user`; a picture already being drawn has finished.
+#[no_mangle]
+pub extern "C" fn se_screen_unregister(id: *const c_char) {
+    let Some(id) = cstr(id) else {
+        return;
+    };
+    if let Ok(mut s) = SIZES.lock() {
+        if let Some(m) = s.as_mut() {
+            m.remove(&id);
+        }
+    }
+    studio_host::present::unregister_screen(&id);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,5 +361,131 @@ mod tests {
             });
             se_deck_free(std::ptr::null_mut());
         }
+    }
+
+    use std::sync::atomic::AtomicUsize;
+
+    struct Seen {
+        shown: AtomicUsize,
+        last: Mutex<(u32, u32, usize)>,
+        flashing: AtomicUsize,
+    }
+
+    extern "C" fn on_present(user: *mut c_void, w: u32, h: u32, rgba: *const u8, _seq: u64) -> i32 {
+        // SAFETY: `user` is the `Seen` the test keeps alive; rgba is w*h*4 bytes during the call.
+        let s = unsafe { &*(user as *const Seen) };
+        let px = unsafe { std::slice::from_raw_parts(rgba, (w * h * 4) as usize) };
+        *s.last.lock().unwrap() = (w, h, px.iter().filter(|b| **b != 0).count());
+        s.shown.fetch_add(1, Ordering::SeqCst);
+        0
+    }
+
+    extern "C" fn on_identify(user: *mut c_void, on: i32) {
+        // SAFETY: as above.
+        let s = unsafe { &*(user as *const Seen) };
+        s.flashing.store(on as usize, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn a_shell_registers_a_screen_through_the_c_interface() {
+        use serde_json::json;
+        use studio_core::ui::{dispatch, Surface};
+        use studio_host::present::PresentationSurface;
+        use studio_pilot::host::PilotHost;
+        let seen = Arc::new(Seen {
+            shown: AtomicUsize::new(0),
+            last: Mutex::new((0, 0, 0)),
+            flashing: AtomicUsize::new(0),
+        });
+        let user = Arc::as_ptr(&seen) as *mut c_void;
+        let c = |s: &str| std::ffi::CString::new(s).unwrap();
+        let (id, name, kind, content) = (
+            c("ffi-screen"),
+            c("Screen 2 (ffi)"),
+            c("display"),
+            c("slides"),
+        );
+        assert_eq!(
+            se_screen_register(
+                id.as_ptr(),
+                name.as_ptr(),
+                kind.as_ptr(),
+                content.as_ptr(),
+                320,
+                180,
+                user,
+                Some(on_present),
+                Some(on_identify)
+            ),
+            0
+        );
+        assert_eq!(
+            se_screen_register(
+                std::ptr::null(),
+                name.as_ptr(),
+                kind.as_ptr(),
+                content.as_ptr(),
+                1,
+                1,
+                user,
+                Some(on_present),
+                None
+            ),
+            1
+        );
+
+        let host = Arc::new(Mutex::new(PilotHost::default()));
+        let mut pres = PresentationSurface::new(host);
+        let tick = pres.ticker();
+        let go = |p: &mut PresentationSurface, id: &str, arg: serde_json::Value| {
+            let v = dispatch(p, 1_000_000, &json!({"op": "press", "id": id, "arg": arg}));
+            assert_eq!(v["ok"], true, "{id}: {v}");
+            v["state"]["items"][0].clone()
+        };
+        let s = go(&mut pres, "pres_announce_add", json!("Hello screen"));
+        let o = s["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "ffi-screen")
+            .expect("listed")
+            .clone();
+        assert_eq!(
+            (o["name"].as_str(), o["kind"].as_str()),
+            (Some("Screen 2 (ffi)"), Some("display"))
+        );
+        go(
+            &mut pres,
+            "pres_output",
+            json!({"id": "ffi-screen", "on": true}),
+        );
+        go(&mut pres, "pres_step", json!(1));
+        tick.tick(2_000_000);
+        assert!(seen.shown.load(Ordering::SeqCst) >= 1);
+        let (w, h, ink) = *seen.last.lock().unwrap();
+        assert_eq!((w, h), (320, 180));
+        assert!(ink > 0);
+
+        // resized: the next picture is drawn at the new size
+        se_screen_resize(id.as_ptr(), 640, 360);
+        go(&mut pres, "pres_announce_add", json!("Another"));
+        go(&mut pres, "pres_step", json!(1));
+        tick.tick(3_000_000);
+        let (w2, h2, _) = *seen.last.lock().unwrap();
+        assert_eq!((w2, h2), (640, 360));
+
+        go(&mut pres, "pres_identify", json!("ffi-screen"));
+        assert_eq!(seen.flashing.load(Ordering::SeqCst), 1);
+        go(&mut pres, "pres_identify_stop", serde_json::Value::Null);
+        assert_eq!(seen.flashing.load(Ordering::SeqCst), 0);
+
+        // unplugged: gone from the list
+        se_screen_unregister(id.as_ptr());
+        let st = pres.state().items[0].clone();
+        assert!(st["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|o| o["id"] != "ffi-screen"));
     }
 }

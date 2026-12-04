@@ -23,6 +23,7 @@ studio-vcam = { path = "../studio-vcam" }
 studio-pilot = { path = "../studio-pilot" }
 studio-slides = { path = "../studio-slides" }
 studio-follow = { path = "../studio-follow" }
+studio-speech = { path = "../studio-speech" }
 studio-import-propresenter = { path = "../studio-import-propresenter" }
 base64 = "0.22"
 studio-slides-out = { path = "../studio-slides-out" }

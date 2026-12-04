@@ -117,3 +117,16 @@ SeBuf   se_last_error(void);   // UTF-8 message of the last failure on this thre
 void    se_buf_free(SeBuf);
 void    se_deck_free(SeDeck *);
 #endif
+
+// ---- Screens: a native shell registers a display it can reach (see design/STUDIO-PROTOCOL.md "Screens") ----
+// present: draw one picture, rgba = w*h*4 bytes, straight alpha, top row first, valid only during the call;
+// return 0 when shown, non-zero when the screen is gone. identify: flash (on=1) or stop (on=0) the screen's
+// own number. Both may be called from any thread. kind: "display", "ndi", "cast" or "browser"; content:
+// "slides" (audience), "stage" or "key". Returns 0, else se_last_error.
+typedef int32_t (*SePresentFn)(void *user, uint32_t w, uint32_t h, const uint8_t *rgba, uint64_t seq);
+typedef void (*SeIdentifyFn)(void *user, int32_t on);
+int32_t se_screen_register(const char *id, const char *name, const char *kind, const char *content,
+                           uint32_t w, uint32_t h, void *user, SePresentFn present, SeIdentifyFn identify);
+void se_screen_resize(const char *id, uint32_t w, uint32_t h);   // the next picture is drawn at the new size
+void se_screen_unregister(const char *id);                        // after it returns, `user` may be freed
+
