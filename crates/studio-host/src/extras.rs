@@ -298,6 +298,75 @@ mod tests {
     }
 
     #[test]
+    fn the_virtual_camera_gets_its_own_format_and_the_brand_mark() {
+        let _turn = heavy();
+        let Some(s) = started() else { return };
+        // A square virtual camera makes square frames from the 16:9 program.
+        let r = press(
+            &s,
+            "output_format_set",
+            json!({"output": "vcam", "preset": "square", "crop": "center"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let grey = |w: u32, h: u32| {
+            studio_video::Frame::new(w, h, [20u8, 20, 20, 255].repeat((w * h) as usize), 0)
+        };
+        wait_for("the vcam format", || {
+            with_video(&s, |v| {
+                v.frame_for(OutputKind::VirtualCamera, &grey(64, 36), 0)
+                    .is_some_and(|f| f.width == f.height)
+            })
+            .unwrap()
+        });
+        // The other outputs are untouched.
+        assert!(with_video(&s, |v| v
+            .frame_for(OutputKind::Recording, &grey(64, 36), 0)
+            .is_none())
+        .unwrap());
+        // Clearing it sends the program as it is again.
+        let r = press(&s, "output_format_clear", json!({"output": "vcam"}));
+        assert_eq!(r["ok"], true, "{r}");
+        wait_for("the vcam format to clear", || {
+            with_video(&s, |v| {
+                v.frame_for(OutputKind::VirtualCamera, &grey(64, 36), 0)
+                    .is_none()
+            })
+            .unwrap()
+        });
+        // A brand mark that is on for the virtual camera is drawn into what the camera gets.
+        let dir = std::env::temp_dir().join(format!("snapeye-vcam-bug-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let logo = dir.join("red.svg");
+        std::fs::write(
+            &logo,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>"##,
+        )
+        .unwrap();
+        let r = press(
+            &s,
+            "bug_set",
+            json!({"image": logo, "anchor": "bottom_right", "size_pct": 20,
+            "margin_pct": 2, "opacity": 1, "fade_in_ms": 0, "fade_out_ms": 0}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        wait_for("a program picture", || s.program_frame().is_some());
+        let r = press(&s, "bug_enable", json!({"mark": "bug", "on": true}));
+        assert_eq!(r["ok"], true, "{r}");
+        wait_for("the mark on the virtual camera", || {
+            with_video(&s, |v| {
+                let (w, h) = (320u32, 180u32);
+                v.frame_for(OutputKind::VirtualCamera, &grey(w, h), 60_000_000)
+                    .is_some_and(|f| {
+                        let i = ((h as usize * 9 / 10) * w as usize + w as usize * 9 / 10) * 4;
+                        f.rgba[i] > 200 && f.rgba[i + 1] < 60
+                    })
+            })
+            .unwrap()
+        });
+        s.stop();
+    }
+
+    #[test]
     fn thumbnails_a_shell_asked_for_are_made_kept_and_versioned() {
         let _turn = heavy();
         let Some(s) = started() else { return };

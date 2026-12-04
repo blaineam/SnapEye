@@ -1031,6 +1031,21 @@ impl VcamHost {
         studio_vcam::health::Health::Off
     }
 
+    /// The camera is on and sends the program (so the tick should dress a program picture for it).
+    fn sends_program(&self) -> bool {
+        #[allow(unused_mut)]
+        let mut on = false;
+        #[cfg(target_os = "linux")]
+        {
+            on |= self.lin.is_some();
+        }
+        #[cfg(windows)]
+        {
+            on |= self.running.is_some();
+        }
+        on && self.wanted().is_none()
+    }
+
     /// One program picture for the camera (only when the camera sends the program).
     fn send(&mut self, rgba: &[u8], w: u32, h: u32, alt: Option<&(u32, u32, Vec<u8>)>) {
         // A preview, layout or slides camera sends its own picture; when that scene has none the
@@ -1963,6 +1978,10 @@ fn start(config: &HostConfig) -> Running {
                     mic = None;
                 }
                 let mut live: Option<(u32, u32, Vec<u8>)> = None;
+                // The program as the virtual camera should get it: its own format, brand mark and
+                // overlays (`frame_for(VirtualCamera)`), at the engine's size; the camera session
+                // then fits it to the device's fixed size.
+                let mut vcam_px: Option<(u32, u32, Vec<u8>)> = None;
                 let mut preview: Option<(u32, u32, Vec<u8>)> = None;
                 let mut want = vcam_tick.lock().ok().and_then(|v| v.wanted());
                 if want.is_none() && outputs_tick.want_preview.load(Ordering::Relaxed) {
@@ -2053,6 +2072,15 @@ fn start(config: &HostConfig) -> Running {
                                             b.push_ndi(&ndi);
                                         }
                                     }
+                                }
+                                if vcam_tick.try_lock().is_ok_and(|h| h.sends_program()) {
+                                    let dressed = v.frame_for(
+                                        studio_core::bug::OutputKind::VirtualCamera,
+                                        &out.live,
+                                        now,
+                                    );
+                                    let vf = dressed.as_ref().unwrap_or(&out.live);
+                                    vcam_px = Some((vf.width, vf.height, vf.rgba.clone()));
                                 }
                                 live = Some((f.width, f.height, f.rgba));
                                 let aux = match &want {
@@ -2204,7 +2232,10 @@ fn start(config: &HostConfig) -> Running {
                 }
                 if let Some((w, h, px)) = live {
                     if let Ok(mut v) = vcam_tick.lock() {
-                        v.send(&px, w, h, preview.as_ref());
+                        match &vcam_px {
+                            Some((vw, vh, vpx)) => v.send(vpx, *vw, *vh, preview.as_ref()),
+                            None => v.send(&px, w, h, preview.as_ref()),
+                        }
                     }
                     let frame = Frame {
                         width: w,
