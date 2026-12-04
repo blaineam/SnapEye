@@ -287,6 +287,24 @@ impl PilotHost {
         Ok(())
     }
 
+    /// Follow a show the presentation surface built (the playlist as cues), keeping the operator's
+    /// sensitivity. The same `Show` then serves the screens and the autopilot.
+    pub fn load_show(&mut self, show: Show, mode: Mode, reference: Option<&str>) {
+        let mut p = ShowPilot::new(
+            show,
+            mode,
+            reference,
+            AutopilotConfig {
+                sensitivity: self.sensitivity,
+                ..AutopilotConfig::default()
+            },
+        );
+        p.sync(self.now);
+        self.stop_listening();
+        self.pilot = Some(p);
+        self.mode = mode;
+    }
+
     pub fn loaded(&self) -> bool {
         self.pilot.is_some()
     }

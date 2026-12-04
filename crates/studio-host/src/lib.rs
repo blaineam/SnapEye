@@ -17,6 +17,7 @@ mod clips;
 mod guests;
 mod media;
 mod phone;
+pub mod present;
 mod stream;
 
 use serde_json::Value;
@@ -1837,6 +1838,7 @@ fn start(config: &HostConfig) -> Running {
         ))
         .with(clean)
         .with(studio_pilot::surface::PilotSurface(follow.clone()))
+        .with(present::PresentationSurface::new(follow.clone()))
         .with(VcamSurface(vcam.clone()))
         .with(EditorSurface(editor.clone()))
         .with(phone::PhoneSurface::new(
