@@ -28,19 +28,24 @@ struct SharedVideo {
     /// The clip ended with "go to black": show black instead of its last picture (once).
     black: Arc<AtomicBool>,
     sent_black: bool,
+    black_polls: u32,
     size: (u32, u32),
 }
 
 impl VideoSource for SharedVideo {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
         if self.black.load(Ordering::Relaxed) {
-            if self.sent_black {
+            // Send the black picture again every so often: it costs a picture's worth of memory and
+            // an upload, and a missed one (a tick that drew the last picture) would show.
+            self.black_polls += 1;
+            if self.sent_black && !self.black_polls.is_multiple_of(8) {
                 return None;
             }
             self.sent_black = true;
             return Some(Frame::solid(self.size.0, self.size.1, [0, 0, 0, 255], now));
         }
         self.sent_black = false;
+        self.black_polls = 0;
         self.src.try_lock().ok()?.poll(now)
     }
     fn size(&self) -> Option<(u32, u32)> {
@@ -176,6 +181,7 @@ impl ClipHost {
                                 src: shared.clone(),
                                 black: open.black.clone(),
                                 sent_black: false,
+                                black_polls: 0,
                                 size: canvas,
                             }),
                         );
