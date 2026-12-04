@@ -1,5 +1,33 @@
 [
   {
+    "alpha": 0.0,
+    "anchor": "top_right",
+    "enabled": true,
+    "fade_in_ms": 400,
+    "fade_out_ms": 600,
+    "id": "bug",
+    "image": "/media/logo.png",
+    "kind": "bug",
+    "margin_pct": 3.0,
+    "only_while_live": false,
+    "opacity": 0.800000011920929,
+    "outputs": {
+      "ndi": true,
+      "preview": true,
+      "recording": false,
+      "srt": true,
+      "stream": true,
+      "virtual_camera": true
+    },
+    "size_pct": 12.0,
+    "visible": false
+  },
+  {
+    "kind": "bug_settings",
+    "live": false,
+    "safe_area": "off"
+  },
+  {
     "duration_us": 5000000,
     "has_audio": false,
     "height": 360,

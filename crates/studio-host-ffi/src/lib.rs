@@ -785,11 +785,22 @@ mod tests {
             "media_seek",
             serde_json::json!({"clip": "Intro", "position_us": 1_500_000}),
         );
+        press(
+            &mut s,
+            "bug_set",
+            serde_json::json!({"image": "/media/logo.png", "anchor": "top_right", "margin_pct": 3.0, "size_pct": 12.0, "opacity": 0.8, "fade_in_ms": 400, "fade_out_ms": 600, "outputs": {"recording": false}}),
+        );
+        press(&mut s, "bug_enable", serde_json::json!({}));
         let items: Vec<_> = s
             .state()
             .items
             .into_iter()
-            .filter(|i| i["kind"] == "clip" || i["kind"] == "media_item")
+            .filter(|i| {
+                matches!(
+                    i["kind"].as_str(),
+                    Some("clip" | "media_item" | "bug" | "bug_settings")
+                )
+            })
             .collect();
         assert!(items.iter().any(|i| i["kind"] == "clip"), "{items:?}");
         let text = serde_json::to_string_pretty(&items).unwrap() + "\n";

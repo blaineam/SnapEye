@@ -25,6 +25,7 @@ public struct StudioView: View {
     var cameras: [StudioCamera]
     var onToggleCamera: ((StudioCamera) -> Void)?
     var mediaImport: AnyView?
+    var chooseLogo: (() async -> URL?)?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var wide: Bool { sizeClass == .regular }
@@ -34,7 +35,8 @@ public struct StudioView: View {
     @State private var pasted = ""
     @State private var songs = true
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil) {
+        self.chooseLogo = chooseLogo
         self.model = model; self.pictures = pictures; self.cameras = cameras; self.onToggleCamera = onToggleCamera; self.mediaImport = mediaImport
     }
 
@@ -47,10 +49,10 @@ public struct StudioView: View {
                 pictureRow
                 if wide {
                     HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { scenes; cameraCard; mediaCard; titles; cues }.frame(maxWidth: .infinity)
+                        VStack(spacing: 16) { scenes; cameraCard; mediaCard; titles; brandMarkCard; cues }.frame(maxWidth: .infinity)
                         VStack(spacing: 16) { mixer; autopilot }.frame(maxWidth: .infinity)
                     }
-                } else { scenes; cameraCard; mediaCard; titles; cues; mixer; autopilot }
+                } else { scenes; cameraCard; mediaCard; titles; brandMarkCard; cues; mixer; autopilot }
             }
             .padding(16)
             .frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -147,6 +149,10 @@ public struct StudioView: View {
                 Text("A camera you switch on becomes a scene you can cut to.").font(.caption).foregroundStyle(SE.muted)
             }
         }
+    }
+
+    @ViewBuilder private var brandMarkCard: some View {
+        if let chooseLogo { BrandMarkCard(model: model, chooseLogo: chooseLogo) }
     }
 
     // MARK: video clips
@@ -255,6 +261,24 @@ public struct StudioView: View {
     }
 
     // MARK: titles and cues
+    /// What a cue does with a clip when it runs (`cue_media {index, op, clip}`; the cue's state item carries `media: {op, clip}`).
+    private func cueClipMenu(index: Int, cue: StudioItem) -> some View {
+        let current = cue.raw["media"]
+        let label = current?["op"]?.string.map { op in (Self.cueOps.first { $0.0 == op }?.1 ?? op) + " " + (current?["clip"]?.string ?? "") } ?? "No clip action"
+        return Menu {
+            Button("No clip action") { Task { await model.press("cue_media", arg: ["index": index, "op": NSNull()]) } }
+            ForEach(s.engineClips) { clip in
+                Menu(clip.name) {
+                    ForEach(Self.cueOps, id: \.0) { op, title in
+                        Button(title) { Task { await model.press("cue_media", arg: ["index": index, "op": op, "clip": clip.id]) } }
+                    }
+                }
+            }
+        } label: { Label(label, systemImage: "film").font(.caption) }
+        .accessibilityIdentifier("studio-cue-clip-\(index)")
+    }
+    static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
+
     private var titles: some View {
         SECard {
             Text("Titles").font(.headline)
@@ -272,11 +296,12 @@ public struct StudioView: View {
         SECard {
             Text("Cues").font(.headline)
             if s.cues.isEmpty { Text("No cues in this show.").foregroundStyle(SE.muted) }
-            ForEach(s.cues) { c in
+            ForEach(Array(s.cues.enumerated()), id: \.element.id) { index, c in
                 HStack {
                     Image(systemName: c.current ? "play.fill" : c.raw["next"]?.bool == true ? "forward.fill" : "circle").foregroundStyle(c.current ? SE.accent : SE.muted)
                     Button(c.name) { Task { await model.press("cue:" + c.itemID) } }.accessibilityIdentifier("studio-cue-" + c.itemID)
                     Spacer()
+                    if !s.engineClips.isEmpty { cueClipMenu(index: index, cue: c) }
                 }
             }
             HStack {

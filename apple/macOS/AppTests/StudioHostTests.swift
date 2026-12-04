@@ -259,8 +259,22 @@ final class StudioHostTests: XCTestCase {
         XCTAssertEqual(model.state.engineClips.first?.state, "playing", "taking the scene starts the clip")
         await model.press("media_pause", arg: ["clip": cid])
         XCTAssertEqual(model.state.engineClips.first?.state, "paused")
+        // The keys: Ctrl+P plays or pauses the clip on the program, Ctrl+. stops it (the engine's default key map).
+        XCTAssertTrue(model.state.items("keys").first?.raw["bindings"]?.array?.contains { $0["chord"]?.string == "Ctrl+P" } ?? false, "Ctrl+P is bound")
+        await model.press("key", arg: ["chord": "Ctrl+P"])
+        XCTAssertEqual(model.state.engineClips.first?.state, "playing", "Ctrl+P plays a paused clip")
+        await model.press("key", arg: ["chord": "Ctrl+P"])
+        XCTAssertEqual(model.state.engineClips.first?.state, "paused", "and pauses it again")
         await model.press("media_seek", arg: ["clip": cid, "position_us": 2_000_000])
         XCTAssertEqual(Double(model.state.engineClips.first?.positionUs ?? 0) / 1e6, 2.0, accuracy: 0.3)
+        // A cue can run a clip: set cue 0 to play it, and the cue's state item says so (then clear it).
+        if !model.state.cues.isEmpty {
+            await model.press("cue_media", arg: ["index": 0, "op": "play", "clip": cid])
+            XCTAssertNil(model.message, model.message ?? "")
+            XCTAssertEqual(model.state.cues.first?.raw["media"]?["op"]?.string, "play"); XCTAssertEqual(model.state.cues.first?.raw["media"]?["clip"]?.string, cid)
+            await model.press("cue_media", arg: ["index": 0, "op": NSNull()])
+            XCTAssertNil(model.state.cues.first?.raw["media"]?["op"]?.string, "the clip action was taken away")
+        } else { print("note: the starter show has no cues, cue actions not exercised here") }
         await model.press("media_set", arg: ["id": cid, "loop": true])
         XCTAssertEqual(model.state.engineClips.first?.loop, true)
         await model.press("media_stop", arg: ["clip": cid])
@@ -304,14 +318,36 @@ final class StudioHostTests: XCTestCase {
             for c in model.state.channels where c.itemID.contains(cid) { loudest = max(loudest, c.peakDB) }
             try await Task.sleep(for: .milliseconds(100))
         }
-        // KNOWN GAP (engine/host, not the Apple decoder): on this engine the program stays black and the clip has no mixer
-        // channel, i.e. the host's tick does not yet render or mix a playing clip. Strict: when the engine does it, this
-        // "unexpected success" fails and the expectation must be removed so the assertions guard it for real.
-        let options = XCTExpectedFailure.Options(); options.isStrict = true
-        XCTExpectFailure("the engine host does not render or mix a playing clip yet (program black, no clip mixer channel)", options: options) {
-            XCTAssertTrue(seen.contains("red"), "the clip's first second (red) reached the program: \(seen)")
-            XCTAssertTrue(seen.contains("green"), "and then its green second: \(seen)")
-            XCTAssertGreaterThan(loudest, -50, "the clip's sound reached its mixer channel (peak \(loudest) dB; channels \(model.state.channels.map { $0.itemID }))")
-        }
+        XCTAssertTrue(seen.contains("red"), "the clip's first second (red) reached the program: \(seen)")
+        XCTAssertTrue(seen.contains("green"), "and then its green second: \(seen)")
+        XCTAssertGreaterThan(loudest, -50, "the clip's sound reached its mixer channel (peak \(loudest) dB; channels \(model.state.channels.map { $0.itemID }))")
+    }
+
+    /// The brand mark through the real engine: choose a logo, move it, set outputs, show and hide, remove.
+    @MainActor
+    func testABrandMarkIsSetShownAndRemovedThroughTheEngine() async throws {
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("logo-\(UUID().uuidString).png")
+        try png.write(to: url); defer { try? FileManager.default.removeItem(at: url) }
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let model = StudioModel(transport: host)
+        await model.refresh()
+        XCTAssertTrue(model.state.bugMarks.isEmpty)
+        await model.setBug(["image": url.path])
+        XCTAssertNil(model.message, model.message ?? "")
+        var m = try XCTUnwrap(model.state.bugMarks.first); XCTAssertFalse(m.enabled, "a new mark starts down")
+        await model.setBug(["anchor": "bottom_left", "size_pct": 20.0, "margin_pct": 5.0, "opacity": 0.5, "fade_in_ms": 800])
+        await model.setBugOutput("recording", false)
+        m = try XCTUnwrap(model.state.bugMarks.first)
+        XCTAssertEqual(m.anchor, "bottom_left"); XCTAssertEqual(m.sizePct, 20, accuracy: 0.01); XCTAssertEqual(m.marginPct, 5, accuracy: 0.01)
+        XCTAssertEqual(m.opacity, 0.5, accuracy: 0.01); XCTAssertEqual(m.fadeInMs, 800); XCTAssertEqual(m.outputs["recording"], false); XCTAssertEqual(m.outputs["stream"], true)
+        await model.showBug(true)
+        XCTAssertEqual(model.state.bugMarks.first?.enabled, true)
+        await model.showBug(false)
+        XCTAssertEqual(model.state.bugMarks.first?.enabled, false)
+        await model.setBug(["size_pct": 99.0])                       // out of range: refused in words, nothing changes
+        XCTAssertNotNil(model.message); XCTAssertEqual(model.state.bugMarks.first?.sizePct ?? 0, 20, accuracy: 0.01)
+        await model.removeBug()
+        XCTAssertTrue(model.state.bugMarks.isEmpty)
     }
 }

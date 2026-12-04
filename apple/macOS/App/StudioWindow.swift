@@ -100,6 +100,20 @@ final class StudioController: ObservableObject {
         }
     }
 
+    /// Pick the picture for the brand mark: PNG, SVG or WebP with a transparent background (the engine reads files up to 300 KB).
+    func chooseLogo() async -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .svg, .webP]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a logo: PNG, SVG or WebP with a transparent background (up to 300 KB)"
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// Whether the engine's key map binds this chord (the state's `keys` item lists the bindings).
+    func isBound(_ chord: String) -> Bool {
+        model.state.items("keys").first?.raw["bindings"]?.array?.contains { $0["chord"]?.string == chord } ?? false
+    }
+
     /// A safe clip id from a file name: letters, digits and dashes.
     nonisolated static func clipID(for url: URL) -> String {
         let base = url.deletingPathExtension().lastPathComponent.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
@@ -152,7 +166,8 @@ struct StudioWindowContent: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
             StudioView(model: controller.model, pictures: controller.pictures,
-                       mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")))
+                       mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
+                       chooseLogo: { await controller.chooseLogo() })
         }
         .onAppear { controller.start() }
     }
@@ -163,6 +178,7 @@ struct StudioWindowContent: View {
 final class StudioWindowController: NSObject, NSWindowDelegate {
     static let shared = StudioWindowController()
     private var window: NSWindow?
+    private var keyMonitor: Any?
 
     var isOpen: Bool { window?.isVisible ?? false }
 
@@ -176,6 +192,17 @@ final class StudioWindowController: NSObject, NSWindowDelegate {
             win.delegate = self
             window = win
         }
+        if keyMonitor == nil {
+            // Keys typed in the Studio window run what the engine's key map binds them to (Space take, Ctrl+P play or pause a
+            // clip, ...). Only chords the map binds are taken, and never while a text field is being edited.
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let win = self.window, event.window === win, !(win.firstResponder is NSText),
+                      let chord = KeyChord(event).chord, StudioController.shared.isBound(chord) else { return event }
+                let model = StudioController.shared.model
+                Task { await model.press("key", arg: ["chord": chord]) }
+                return nil
+            }
+        }
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -183,5 +210,8 @@ final class StudioWindowController: NSObject, NSWindowDelegate {
 
     func present(deck: SlideDeck) { StudioController.shared.present(deck: deck) }
     func close() { window?.close() }
-    func windowWillClose(_ notification: Notification) { StudioController.shared.stop(); window = nil }
+    func windowWillClose(_ notification: Notification) {
+        if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
+        StudioController.shared.stop(); window = nil
+    }
 }

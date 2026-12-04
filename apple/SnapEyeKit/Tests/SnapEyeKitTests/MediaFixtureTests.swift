@@ -38,4 +38,16 @@ final class MediaFixtureTests: XCTestCase {
         XCTAssertNotNil(StudioView.thumbnailImage(url.path))
         XCTAssertNil(StudioView.thumbnailImage("/no/such/file.png"))
     }
+
+    func testTheBrandMarkIsReadFromTheRealEnginesState() throws {
+        let s = try state()
+        let m = try XCTUnwrap(s.bugMarks.first, "a mark (kind \"bug\")")
+        XCTAssertEqual(m.id, "bug"); XCTAssertEqual(m.anchor, "top_right"); XCTAssertEqual(m.imageName, "logo.png")
+        XCTAssertEqual(m.sizePct, 12, accuracy: 0.01); XCTAssertEqual(m.marginPct, 3, accuracy: 0.01); XCTAssertEqual(m.opacity, 0.8, accuracy: 0.01)
+        XCTAssertEqual(m.fadeInMs, 400); XCTAssertEqual(m.fadeOutMs, 600)
+        XCTAssertEqual(m.outputs["recording"], false); XCTAssertEqual(m.outputs["stream"], true)
+        XCTAssertTrue(m.enabled); XCTAssertFalse(m.visible, "up but not yet faded in at the instant of the dump")
+        XCTAssertEqual(Set(BugMark.outputNames.map(\.id)), Set(m.outputs.keys), "the card offers every output the engine has")
+        XCTAssertEqual(Set(BugMark.anchors.map(\.id)).count, 6)
+    }
 }
