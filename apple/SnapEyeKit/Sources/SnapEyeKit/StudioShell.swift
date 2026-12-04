@@ -171,9 +171,25 @@ extension StudioView {
             if previewMode { Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
                 .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(isWide ? EdgeInsets(top: 64, leading: SE.s2, bottom: 0, trailing: 0) : EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0)) }
         }
+        .overlay(alignment: .bottom) { clipBanner.padding(.bottom, isWide ? 200 : SE.s1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(previewMode ? "Preview picture" : "Program picture")
         .accessibilityIdentifier(previewMode ? "studio-preview-picture" : "studio-program-picture")
+    }
+
+    /// The clip on the shown scene: Preparing… while it loads, or why it couldn't play. Never a silent black picture.
+    @ViewBuilder var clipBanner: some View {
+        let shown = previewMode ? previewScene : onAirScene
+        if let sc = shown, let c = s.clips.first(where: { $0.sceneId == sc.itemID || $0.id == sc.itemID }) {
+            if c.failed {
+                clipProblem(c).frame(maxWidth: 420).accessibilityIdentifier("studio-program-clip-failed").padding(.horizontal, SE.s2)
+            } else if c.preparing {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing…").font(.callout.weight(.semibold)) }
+                    .foregroundStyle(.white).padding(.horizontal, SE.s2).frame(height: 36)
+                    .background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
+                    .accessibilityElement(children: .combine).accessibilityLabel("Preparing the clip").accessibilityIdentifier("studio-program-clip-preparing")
+            }
+        }
     }
 
     // MARK: top bar
@@ -328,6 +344,19 @@ extension StudioView {
         .padding(.horizontal, SE.s2)
     }
 
+    /// A scene over a clip shows Preparing… or a warning on its tile.
+    @ViewBuilder func tileClipBadge(_ sc: StudioItem) -> some View {
+        if let c = s.clips.first(where: { $0.sceneId == sc.itemID || $0.id == sc.itemID }) {
+            if c.failed {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white).padding(6).background(SE.rec, in: Circle())
+                    .accessibilityLabel("Couldn't play this clip").accessibilityIdentifier("studio-strip-failed-" + sc.itemID)
+            } else if c.preparing {
+                ProgressView().controlSize(.small).padding(6).background(.ultraThinMaterial, in: Circle())
+                    .accessibilityLabel("Preparing").accessibilityIdentifier("studio-strip-preparing-" + sc.itemID)
+            }
+        }
+    }
+
     func tile(_ sc: StudioItem, key: String?) -> some View {
         let image = pictures.thumbs[sc.itemID] ?? (sc.program ? pictures.program : sc.preview ? pictures.preview : nil)
         let tally: Color = sc.program ? SE.rec : sc.preview ? SE.ok : .white.opacity(0.2)
@@ -340,6 +369,7 @@ extension StudioView {
                 }
                 .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
+                .overlay { tileClipBadge(sc) }
                 HStack(spacing: 4) {
                     if let key { Text(key).font(.caption2.monospaced()).padding(.horizontal, 4).background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 4)) }
                     Text(sc.name).font(.caption).lineLimit(1)

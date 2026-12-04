@@ -137,6 +137,9 @@ public struct MediaClip: Equatable, Sendable, Identifiable {
     public var loop: Bool, audio: Bool, black: Bool
     public var playOnTake: Bool = true
     public var sceneId: String?
+    /// Decoder health (design/STUDIO-PROTOCOL.md "Decoder health"): loading, or could not play, with the reason in words.
+    public var preparing: Bool = false, failed: Bool = false
+    public var reason: String?
     public var playing: Bool { state == "playing" }
     public var progress: Double { durationUs > 0 ? min(1, max(0, Double(positionUs) / Double(durationUs))) : 0 }
 }
@@ -162,6 +165,9 @@ extension StudioState {
                                audio: r["hasAudio"]?.bool ?? false, black: r["black"]?.bool ?? false)
             c.playOnTake = r["playOnTake"]?.bool ?? true
             c.sceneId = r["sceneId"]?.string
+            c.preparing = r["preparing"]?.bool ?? (c.state == "preparing")
+            c.failed = r["failed"]?.bool ?? (c.state == "error")
+            c.reason = r["reason"]?.string ?? r["error"]?.string
             return c
         }
     }

@@ -31,4 +31,21 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(s.mediaPool.first?.durationSeconds, 3.0); XCTAssertEqual(s.mediaPool.first?.hasAudio, true); XCTAssertEqual(s.mediaPool.first?.inUse, true)
         let c = try XCTUnwrap(s.clips.first); XCTAssertTrue(c.playing); XCTAssertEqual(c.progress, 0.5, accuracy: 1e-9); XCTAssertEqual(c.volume, 0.8)
     }
+
+    /// Decoder health: preparing and failed (with the reason) come through, from either the flags or the engine's states.
+    func testClipHealthIsParsed() throws {
+        func state(_ item: String) throws -> StudioState {
+            let json = #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"items":["# + item + #"],"preview":null}}"#
+            return try StudioClient(transport: FakeStudio([json])).state()
+        }
+        let base = #""kind":"clip","id":"c1","name":"Bumper","position_us":0,"duration_us":3000000,"hasAudio":true,"loop":false,"volume":1.0,"black":false,"sceneId":"c1""#
+        let ok = try XCTUnwrap(try state("{" + base + #","state":"idle"}"#).clips.first)
+        XCTAssertFalse(ok.preparing); XCTAssertFalse(ok.failed); XCTAssertNil(ok.reason)
+        let prep = try XCTUnwrap(try state("{" + base + #","state":"preparing"}"#).clips.first)
+        XCTAssertTrue(prep.preparing); XCTAssertFalse(prep.failed)
+        let bad = try XCTUnwrap(try state("{" + base + #","state":"error","error":"the file has no picture track"}"#).clips.first)
+        XCTAssertTrue(bad.failed); XCTAssertEqual(bad.reason, "the file has no picture track")
+        let flags = try XCTUnwrap(try state("{" + base + #","state":"idle","failed":true,"reason":"codec not supported"}"#).clips.first)
+        XCTAssertTrue(flags.failed); XCTAssertEqual(flags.reason, "codec not supported")
+    }
 }

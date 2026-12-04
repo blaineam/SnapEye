@@ -212,15 +212,31 @@ public struct StudioView: View {
         return src.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
+    /// "Couldn't play this clip" with the reason, so a failed clip is never a silent black picture.
+    func clipProblem(_ c: MediaClip) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("Couldn't play this clip", systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold))
+            if let r = c.reason, !r.isEmpty { Text(r).font(.caption) }
+        }
+        .foregroundStyle(.white).padding(SE.s1).frame(maxWidth: .infinity, alignment: .leading)
+        .background(SE.rec.opacity(0.9), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
     private func clipRow(_ c: MediaClip) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(c.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Text(["idle": "Ready", "playing": "Playing", "paused": "Paused", "ended": "Ended"][c.state] ?? c.state)
-                    .font(.caption.weight(.semibold)).foregroundStyle(c.playing ? SE.accent : SE.muted)
+                Text(c.failed ? "Problem" : c.preparing ? "Preparing…" : ["idle": "Ready", "playing": "Playing", "paused": "Paused", "ended": "Ended"][c.state] ?? c.state)
+                    .font(.caption.weight(.semibold)).foregroundStyle(c.failed ? SE.rec : c.playing ? SE.accent : SE.muted)
                     .accessibilityIdentifier("studio-clip-state-" + c.id)
             }
+            if c.preparing {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Preparing…").font(.caption).foregroundStyle(SE.muted) }
+                    .accessibilityElement(children: .combine).accessibilityLabel("Preparing the clip").accessibilityIdentifier("studio-clip-preparing-" + c.id)
+            }
+            if c.failed { clipProblem(c).accessibilityIdentifier("studio-clip-failed-" + c.id) }
             TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
                 let extra = c.playing ? Int64(max(0, ctx.date.timeIntervalSince(model.stateStamp)) * 1e6) : 0
                 let pos = min(c.durationUs, c.positionUs + extra)
