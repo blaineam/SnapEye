@@ -82,7 +82,9 @@ if grep -e "stopped by force" -e "no end of stream" "$out/wl.txt"; then
   echo "FAIL: the recorder had to be killed on Stop"; exit 1
 fi
 if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 7 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
-python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720
+python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720 || {
+  echo "== the recorder log"; grep -v "^$" "$out/recorder.log" | cut -c1-300 | { head -n 50; echo ...; tail -n 70; }; exit 1; }
+unset GST_DEBUG
 ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -
 y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)
 echo "average luma of the recorded desktop: $y (red is about 80, black 16)"

@@ -236,6 +236,9 @@ impl Recording for LinuxRecording {
             c.close();
         }
         let log = std::fs::read_to_string(&self.log).unwrap_or_default();
+        if let Some(keep) = std::env::var_os("SNAPEYE_RECORDER_LOG") {
+            let _ = std::fs::write(keep, &log);
+        }
         let _ = std::fs::remove_file(&self.log);
         let tail: String = log
             .lines()
