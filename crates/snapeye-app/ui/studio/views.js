@@ -66,18 +66,16 @@ views.setup = {
 views.switcher = {
   render(s) {
     const cue = s.cues[s.cueIndex], next = s.cues[s.cueIndex + 1];
-    return `<div class="livestage">
-      <div class="pictures">
-        <div class="mon-wrap pgmwrap"><div class="picbox"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}
-          <div class="sourcestrip scenes" role="group" aria-label="Sources" data-testid="studio-strip">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}" data-testid="studio-strip-${sc.id}">${monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>${originLine(s)}</div>
-        <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
-      </div>
-      <div class="takebar"><button class="btn primary" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
+    const e = s.log.at(-1);
+    return `<div class="livestage"><div class="picbox">
+      <div class="mon-wrap pgmwrap"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${e ? originLine(s) : ""}</div>
+      <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
+      <button class="nextchip" data-act="cue_go" data-testid="cue-go" title="Go to the next cue (Space)" ${next ? "" : "disabled"}><span class="muted small">${cue ? `Cue ${s.cueIndex + 1} of ${s.cues.length}` : "Rundown"}</span> <b>${next ? "Next: " + esc(next.name) : cue ? "End of the rundown" : "No cues"}</b> <kbd>Space</kbd><span class="sr-only" data-testid="cue-card">Now: ${esc(cue?.name ?? "not started")}</span></button>
+      <div class="floatctl" role="group" aria-label="Switching"><button class="btn primary" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
         <div class="seg" role="radiogroup" aria-label="Transition">${TRANSITIONS.map(([k, l]) => `<button role="radio" aria-checked="${s.transition.kind === k}" data-act="set_transition" data-arg="${k}">${l}</button>`).join("")}</div>
-        <label class="row small muted">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:80px" aria-label="Transition length in milliseconds"> ms</label></div>
-      <div class="cuebar" data-testid="cue-card"><span class="muted small">Cue ${s.cueIndex + 1} of ${s.cues.length}</span> <b>${esc(cue?.name ?? "Not started")}</b> <span class="muted small">next: ${esc(next?.name ?? "end of the rundown")}</span>
-        <button class="btn small primary" data-act="cue_go" data-testid="cue-go">Next cue <kbd>Space</kbd></button><button class="btn small" data-act="cue_back">Back <kbd>B</kbd></button></div>
-      <details class="auto"><summary>Automatic things</summary>${autoStrip(s)}</details></div>`;
+        <label class="row small">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:72px" aria-label="Transition length in milliseconds"> ms</label></div>
+      <div class="sourcestrip scenes" role="group" aria-label="Sources" data-testid="studio-strip">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}" data-testid="studio-strip-${sc.id}" aria-label="${esc(sc.name)}${sc.id === s.program ? ", on air" : sc.id === s.preview ? ", preview" : ""}">${monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span class="nm">${esc(sc.name)}</span><kbd>${i + 1}</kbd></button>`).join("")}</div>
+    </div></div>`;
   },
   mount(main, s, ctx) { wire(main, ctx); },
 };
@@ -320,7 +318,7 @@ views.mixer = {
 views.director = {
   render(s) {
     const d = s.director, sb = s.standby, mics = [["cam1", "Close-up"], ["cam2", "Room"], ["cam3", "Side shot"]];
-    return `<div class="grid cols2"><div class="card" data-testid="director"><h2>Auto-director <button class="btn small ${d.on ? "primary" : ""}" data-act="director_on" aria-pressed="${d.on}" data-testid="director-toggle">${d.on ? "On" : "Off"}</button></h2><div class="stack">
+    return `<div class="grid cols2"><div class="card"><h2>Right now</h2>${autoStrip(s)}</div><div class="card" data-testid="director"><h2>Auto-director <button class="btn small ${d.on ? "primary" : ""}" data-act="director_on" aria-pressed="${d.on}" data-testid="director-toggle">${d.on ? "On" : "Off"}</button></h2><div class="stack">
       <p class="muted small" style="margin:0">Picks the camera of whoever is speaking. It never cuts faster than the pace allows, goes wide when several people talk or nobody does, and steps aside the moment you cut by hand.</p>
       <label class="f">Pace <span class="row between"><span>Calm</span><span data-testid="pace-val">${d.pace}</span><span>Lively</span></span><input type="range" min="0" max="100" value="${d.pace}" data-change="director_pace" aria-label="Pace, calm to lively"></label>
       <div><div class="muted small">Who is speaking now</div><div class="who" data-testid="who">${mics.map(([id, n]) => `<span class="pill" data-talk="${id}"><i></i>${n}</span>`).join("")}</div></div>

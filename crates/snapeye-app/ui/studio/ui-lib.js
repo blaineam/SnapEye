@@ -15,7 +15,7 @@ export function layoutTiles(s, layoutId, sceneId) {
   const L = s.layouts?.find((l) => l.id === layoutId); if (!L) return "";
   const slots = s.sceneLayouts?.[sceneId]?.slots ?? {};
   return L.tiles.map((tl) => { const st = tl.style || {}, src = slots[tl.slot];
-    return `<div class="lyr tile" data-slot="${esc(tl.slot)}" style="left:${tl.rect.x * 100}%;top:${tl.rect.y * 100}%;width:${tl.rect.w * 100}%;height:${tl.rect.h * 100}%;z-index:${tl.z};background-color:${src ? colorOf(src) : "#2a2f42"};border-radius:${(st.corner_radius || 0) * 100}cqw;${st.border ? `border:${Math.max(1, st.border.width * 300)}px solid ${st.border.color || "#fff"};` : ""}${st.shadow ? "box-shadow:0 .6cqw 1.6cqw rgba(0,0,0,.6);" : ""}${st.mirror ? "transform:scaleX(-1);" : ""}"><span class="${st.mirror ? "mirrored" : ""}">${st.label ? esc(src ? srcName(s, src) : tl.slot) : ""}</span></div>`; }).join("");
+    return `<div data-kind="${esc(s.sources.find((x) => x.id === src)?.kind ?? "")}" class="lyr tile" data-slot="${esc(tl.slot)}" style="left:${tl.rect.x * 100}%;top:${tl.rect.y * 100}%;width:${tl.rect.w * 100}%;height:${tl.rect.h * 100}%;z-index:${tl.z};background-color:${src ? colorOf(src) : "#2a2f42"};border-radius:${(st.corner_radius || 0) * 100}cqw;${st.border ? `border:${Math.max(1, st.border.width * 300)}px solid ${st.border.color || "#fff"};` : ""}${st.shadow ? "box-shadow:0 .6cqw 1.6cqw rgba(0,0,0,.6);" : ""}${st.mirror ? "transform:scaleX(-1);" : ""}"><span class="${st.mirror ? "mirrored" : ""}">${st.label ? esc(src ? srcName(s, src) : tl.slot) : ""}</span></div>`; }).join("");
 }
 export function monitor(s, sceneId, kind, titles = true) {
   const sc = s.scenes.find((x) => x.id === sceneId);
@@ -27,13 +27,13 @@ export function monitor(s, sceneId, kind, titles = true) {
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
   return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${tiled}${layers}${t}${cap}${kind === "pgm" ? bugOverlay(s) : ""}${tr}<span class="tag">${esc(sc?.name ?? "No scene")}</span></div>`;
 }
-export const lyr = (s, l, extra = "") => `<div class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
+export const lyr = (s, l, extra = "") => `<div data-kind="${esc(s.sources.find((x) => x.id === l.source)?.kind ?? "")}" class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra}>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {
   const tpl = s.titleTemplates.find((t) => t.id === o.template); const v = o.values || {};
   return `<div class="lowerthird" data-testid="title-on-air">${esc(v.name ?? v.text ?? tpl?.name)}${v.role ? `<small>${esc(v.role)}</small>` : ""}</div>`;
 }
 export const originLine = (s) => {
-  const e = s.log.at(-1); if (!e) return `<span class="origin">Nothing switched yet</span>`;
+  const e = s.log.at(-1); if (!e) return "";
   const how = { auto: `<span class="auto">Auto-director</span>${s.director.lastReason && s.director.lastReason !== "Off" ? ": " + esc(s.director.lastReason) : ""}`, manual: "<b>You</b> (manual)", cue: "<b>Cue</b>", standby: "<b>Standby</b> phrase" }[e.origin] || esc(e.origin);
   return `<span class="origin" data-testid="origin">Last change: ${how} → ${esc(sceneName(s, e.scene))}</span>`;
 };

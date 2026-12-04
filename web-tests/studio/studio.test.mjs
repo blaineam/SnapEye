@@ -65,6 +65,8 @@ async function open(query = "", opts = {}) {
   page.on("console", (m) => { if (m.type() === "error") { console.log("console error:", m.text()); failures++; } });
   await page.goto(`${base}?engine=fake&clock=manual&wizard=done${query}`);
   await page.waitForSelector("#rail .railbtn");
+  // Most tests drive the Preview/Take flow; the live (picture-only) mode has its own tests.
+  if (!opts.live) { await page.locator("#previewmode").click(); await page.evaluate(() => document.activeElement?.blur()); }
   return page;
 }
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
@@ -891,13 +893,33 @@ if (want("setup-wizard")) {
   await ctx.close();
 }
 
+// ---- the picture alone (live mode): sources cut straight to air, the output mode and main source in the top bar
+if (want("live-mode")) {
+  const page = await open("", { live: true });
+  check(!(await page.locator(".floatctl").isVisible()) && !(await page.locator(".pvwwrap").isVisible()), "without Preview Mode there is no Take row and no second picture", "preview controls shown");
+  await page.getByTestId("studio-strip-side").click();
+  check((await state(page)).program === "side", "a click on a source goes straight to air", `program ${(await state(page)).program}`);
+  await page.getByTestId("studio-main-source").selectOption("closeup");
+  check((await state(page)).program === "closeup", "the main source picker puts a source on air", "program unchanged");
+  await page.getByRole("radio", { name: "Stream", exact: true }).click();
+  check(await page.locator("#studio-golive").count() === 1 && await page.locator("#studio-record").count() === 0, "Stream mode shows Go live and no Record", "wrong controls");
+  await page.getByRole("radio", { name: "Record", exact: true }).click();
+  check(await page.locator("#studio-golive").count() === 0 && await page.locator("#studio-record").count() === 1, "Record mode shows Record and no Go live", "wrong controls");
+  await page.reload(); await page.waitForSelector("#rail .railbtn");
+  check((await page.getByRole("radio", { name: "Record", exact: true }).getAttribute("aria-checked")) === "true", "the output mode is remembered", "mode forgotten");
+  await page.context().close();
+}
+
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) {
   const outDir = process.env.STUDIO_SHOTS || shots;
   for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844]].map((r) => [c, ...r]))) {
-    const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1", { viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: scheme === "dark" ? "reduce" : "no-preference" });
+    const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1", { live: true, viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: scheme === "dark" ? "reduce" : "no-preference" });
     await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
     await page.screenshot({ path: join(outDir, `${scheme}-${label}-picture.png`) });
+    await page.locator("#previewmode").click(); await page.waitForTimeout(100);
+    await page.screenshot({ path: join(outDir, `${scheme}-${label}-preview-mode.png`) });
+    await page.locator("#previewmode").click();
     for (const id of await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.dataset.panel))) {
       await page.locator(`#studio-rail-${id}`).click(); await page.waitForTimeout(260);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -952,7 +974,7 @@ if (want("the-page-against-the-real-wire-format")) {
   check(true, "wire format: Next cue sends go and the cue shows", "");
   await page.getByRole("radio", { name: "Wipe" }).click();
   check(mock.presses.some((p) => p.op === "set_option" && p.id === "transition" && p.value === "wipe"), "wire format: the transition picker sends set_option", "no set_option");
-  await page.locator("details.auto summary").click();
+  await tab(page, "Auto-director");
   await tid(page, "standby-now").click();
   await page.waitForFunction(() => document.querySelector('[data-testid="standby-pill"]'));
   check(true, "wire format: standby is sent and shown in the top bar", "");

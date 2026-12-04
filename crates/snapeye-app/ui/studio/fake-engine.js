@@ -122,7 +122,7 @@ export function createFakeEngine(opts = {}) {
         autopilot: { armed: false, status: "disarmed", position: null, undo: null, holdMs: 0, holdTotal: 10000, sensitivity: { lyrics: 0.4, scripture: 0.5, points: 0.4 }, test: null, lastAt: 0, armedAt: 0, nextIdx: 0, notice: "" },
         roles: [
           { id: "leader", name: "Host", lead: { slides: 1, lines: 2 }, elements: [{ id: "r1", kind: "current", rect: [0.03, 0.05, 0.6, 0.4] }, { id: "r2", kind: "next", rect: [0.03, 0.5, 0.6, 0.3] }, { id: "r3", kind: "clock", rect: [0.68, 0.05, 0.28, 0.25] }] },
-          { id: "preacher", name: "Preacher", lead: { slides: 1, lines: 0 }, elements: [{ id: "r4", kind: "current", rect: [0.03, 0.05, 0.45, 0.4] }, { id: "r5", kind: "notes", rect: [0.5, 0.05, 0.47, 0.55] }, { id: "r6", kind: "next", rect: [0.03, 0.5, 0.45, 0.3] }, { id: "r7", kind: "timer", rect: [0.5, 0.65, 0.3, 0.3] }] },
+          { id: "presenter", name: "Presenter", lead: { slides: 1, lines: 0 }, elements: [{ id: "r4", kind: "current", rect: [0.03, 0.05, 0.45, 0.4] }, { id: "r5", kind: "notes", rect: [0.5, 0.05, 0.47, 0.55] }, { id: "r6", kind: "next", rect: [0.03, 0.5, 0.45, 0.3] }, { id: "r7", kind: "timer", rect: [0.5, 0.65, 0.3, 0.3] }] },
           { id: "band", name: "Band", lead: { slides: 2, lines: 2 }, elements: [{ id: "r8", kind: "current", rect: [0.03, 0.05, 0.5, 0.4] }, { id: "r9", kind: "next", rect: [0.55, 0.05, 0.4, 0.4] }] },
           { id: "tech", name: "Tech", lead: { slides: 1, lines: 0 }, elements: [{ id: "r10", kind: "current", rect: [0.03, 0.05, 0.4, 0.4] }, { id: "r11", kind: "next", rect: [0.5, 0.05, 0.4, 0.4] }, { id: "r12", kind: "clock", rect: [0.03, 0.55, 0.25, 0.3] }] },
         ],

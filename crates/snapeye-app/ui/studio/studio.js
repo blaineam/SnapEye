@@ -15,14 +15,14 @@ document.body.classList.toggle("remote", remote);
 // The rail: each group is a panel that slides over the right of the picture; a group with several
 // views shows them as small tabs at the top of the panel. [key, label, may the phone remote use it]
 const GROUPS = [
-  { id: "scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
-  { id: "titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["brand", "Brand mark", false]] },
-  { id: "audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
-  { id: "effects", label: "Effects", subs: [["cameras", "Cameras", true], ["captions", "Captions", true]] },
-  { id: "media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
-  { id: "rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
-  { id: "destinations", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
-  { id: "settings", label: "Settings", subs: [["setup", "Setup", false]] },
+  { id: "scenes", short: "Scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
+  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["brand", "Brand mark", false]] },
+  { id: "audio", short: "Audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
+  { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["captions", "Captions", true]] },
+  { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
+  { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
+  { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
+  { id: "settings", short: "Settings", label: "Settings", subs: [["setup", "Setup", false]] },
 ];
 const ICONS = {
   scenes: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
@@ -40,7 +40,12 @@ const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "p
 const groupsOf = (s) => GROUPS.map((g) => ({ ...g, subs: subsOf(g, s) })).filter((g) => g.subs.length);
 const groupOfTab = (k) => GROUPS.find((g) => g.subs.some(([x]) => x === k));
 { const t0 = params.get("tab"), g0 = t0 && groupOfTab(t0); if (g0) { panel = g0.id; tab = t0; } }
-const ui = { dragging: false, selection: {}, notice: null, previewMode: false };
+const OUT_MODES = [["stream", "Stream"], ["record", "Record"], ["both", "Stream + Record"]];
+const stored = (k, d) => { try { return localStorage.getItem("studio." + k) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem("studio." + k, v); } catch { /* nothing to remember with */ } };
+const ui = { dragging: false, selection: {}, notice: null, previewMode: stored("previewMode", "0") === "1", outMode: OUT_MODES.some(([k]) => k === stored("outMode", "both")) ? stored("outMode", "both") : "both" };
+// Dots on the rail for things that are happening right now.
+const BADGES = { destinations: (s) => s.stream.live, media: (s) => !!s.media?.clips?.some((c) => c.state === "playing"), rundown: (s) => s.cueIndex >= 0 && s.cueIndex < s.cues.length - 1 && false };
 let last = null, lastSig = "", lastBanner = "";
 const $ = (s) => document.querySelector(s);
 
@@ -106,7 +111,7 @@ function closePanel() { panel = null; render(true); }
 
 function renderChrome(s) {
   const groups = groupsOf(s);
-  $("#rail").innerHTML = groups.map((g) => `<button class="railbtn" data-panel="${g.id}" id="studio-rail-${g.id}" data-testid="studio-rail-${g.id}" aria-pressed="${g.id === panel}" aria-label="${g.label}" title="${g.label}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[g.id] ?? ""}</svg><span class="railtip">${g.label}</span></button>`).join("");
+  $("#rail").innerHTML = groups.map((g) => `<button class="railbtn" data-panel="${g.id}" id="studio-rail-${g.id}" data-testid="studio-rail-${g.id}" aria-pressed="${g.id === panel}" aria-label="${g.label}" title="${g.label}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[g.id] ?? ""}</svg><span class="raillabel" aria-hidden="true">${g.short ?? g.label}</span>${BADGES[g.id]?.(s) ? `<i class="dot" aria-hidden="true"></i>` : ""}<span class="railtip">${g.label}</span></button>`).join("");
   const open = groups.find((g) => g.id === panel);
   $("#panel").hidden = !open;
   document.body.classList.toggle("panel-open", !!open);
@@ -125,10 +130,11 @@ function renderChrome(s) {
     s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
   ].join("");
   $("#previewmode").setAttribute("aria-pressed", String(ui.previewMode));
-  const phase = s.recording.phase;
-  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` +
-    `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>`;
-  $("#foot").innerHTML = `Keys: <kbd>Enter</kbd> take · <kbd>C</kbd> cut · <kbd>1</kbd>–<kbd>9</kbd> preview · <kbd>Space</kbd> next cue · <kbd>B</kbd> back · <kbd>Esc</kbd> close the panel · <kbd>?</kbd> all shortcuts`;
+  $("#outmode").innerHTML = OUT_MODES.map(([k, l]) => `<button role="radio" aria-checked="${ui.outMode === k}" data-outmode="${k}" tabindex="${ui.outMode === k ? 0 : -1}">${l}</button>`).join("");
+  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  const phase = s.recording.phase, mode = ui.outMode;
+  $("#recctl").innerHTML = (mode !== "stream" ? `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` : `<span></span>`) +
+    (mode !== "record" ? `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>` : "");
 }
 
 function renderBanners(s) {
@@ -179,10 +185,15 @@ function render(force) {
   patchLive(document, s);
 }
 
+$("#mainsrc").addEventListener("change", (e) => { send("set_preview", e.target.value); send("cut"); });
 document.addEventListener("click", (e) => {
   const r = e.target.closest("[data-panel]"); if (r) { if (r.dataset.panel === panel) closePanel(); else openGroup(r.dataset.panel); return; }
   if (e.target.closest("#panel-close")) { closePanel(); return; }
-  if (e.target.closest("#previewmode")) { ui.previewMode = !ui.previewMode; render(true); return; }
+  if (e.target.closest("#previewmode")) { ui.previewMode = !ui.previewMode; keep("previewMode", ui.previewMode ? "1" : "0"); render(true); return; }
+  const om = e.target.closest("[data-outmode]"); if (om) { ui.outMode = om.dataset.outmode; keep("outMode", ui.outMode); render(true); return; }
+  if (e.target.closest("#helpbtn")) { showHelp(); return; }
+  // Without Preview Mode a click on a source goes straight to air.
+  const tile = !ui.previewMode && e.target.closest("#stage .sourcestrip .scene"); if (tile && !tile.disabled) { send("set_preview", tile.dataset.sceneId); send("cut"); return; }
   const t = e.target.closest("[data-tab]"); if (t) { tabTo(t.dataset.tab); return; }
   const a = e.target.closest("[data-act]"); if (!a || a.disabled) return;
   const arg = a.dataset.arg;
@@ -205,7 +216,7 @@ document.addEventListener("keydown", (e) => {
   const s = last; if (!s) return;
   const k = e.key;
   if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && s.layouts?.[+e.code.slice(5) - 1]) { send("layout:" + s.layouts[+e.code.slice(5) - 1].id); return; }
-  if (k === "?") { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); return; }
+  if (k === "?") { showHelp(); return; }
   if (s.keys) return; // the engine's key map is in charge; keys it doesn't bind do nothing
   if (k === "Enter" && (!e.target.closest("button, a, [role=button]") || picks(e.target))) send("take");
   else if (k === "c" || k === "C") send("cut");
@@ -215,7 +226,8 @@ document.addEventListener("keydown", (e) => {
   else if (k === "S") send("standby_now");
   else if (k === "R" && e.shiftKey) send("record");
 });
-const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Switch section</td></tr></table><p class="muted small">Change these in Setup.</p>` : `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+const showHelp = () => { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); };
+const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Open a panel</td></tr></table><p class="muted small">Change these in Setup.</p>` : `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
