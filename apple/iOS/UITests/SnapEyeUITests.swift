@@ -48,15 +48,8 @@ final class SnapEyeUITests: XCTestCase {
         anywhere.tap()
     }
 
-    /// Studio's panels open from the rail (a sheet on iPhone, a slide-over on iPad). Found by id, or by label while a container's
-    /// identifier overrides its children's (the shell's outer id), so the tests keep working either way.
-    private static let railLabels = ["scenes": "Scenes and layouts", "titles": "Titles and overlays", "audio": "Audio mixer", "media": "Media",
-                                     "rundown": "Rundown", "destinations": "Outputs"]
-    func rail(_ id: String) -> XCUIElement {
-        let byID = app.buttons["studio-rail-" + id]
-        if byID.exists { return byID }
-        return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.railLabels[id] ?? id)).firstMatch
-    }
+    /// Studio's panels open from the rail (a sheet on iPhone, a slide-over on iPad).
+    func rail(_ id: String) -> XCUIElement { app.buttons["studio-rail-" + id] }
     func openPanel(_ id: String) {
         let r = rail(id)
         if !r.waitForExistence(timeout: 10) { print("UIDUMP", app.debugDescription) }
@@ -74,9 +67,9 @@ final class SnapEyeUITests: XCTestCase {
         let close = panelCloseButton
         if close.exists { close.tap() }
     }
-    /// The Record button: its value is the engine's recording phase.
+    /// The Record button: its value is the engine's recording phase (idle, preparing, recording, stopping).
     var recordButton: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == 'studio-record' OR value IN {'idle', 'preparing', 'recording'}")).firstMatch
+        app.buttons["studio-record"]
     }
 
     /// A real code made by the browser client (shared fixture with the web and Android tests).
