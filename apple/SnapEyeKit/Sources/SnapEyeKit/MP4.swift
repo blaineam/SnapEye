@@ -229,9 +229,9 @@ public final class MP4Reader: @unchecked Sendable {
         var queue: [(pts: Int64, rgba: [UInt8])] = []
         if let l = lastBefore { queue.append(l) }
         if let f = firstAfter { queue.append(f) }
-        guard let tail = queue.last else { return }
-        try seek(toMicros: tail.pts)
-        skipThrough = tail.pts
+        guard !queue.isEmpty else { return }
+        // The reader is already positioned just past the last picture read, so it simply carries on after the held ones
+        // (no second AVAssetReader: each one costs tens of ms to hundreds under load).
         held = queue
     }
 

@@ -85,8 +85,9 @@ enum VideoFileBridge {
         snapeye_studio_set_clip_reader_callbacks(nil, { _, handle, at in
             guard let handle else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
+            let started = Date()
             let ok = (try? reader.seek(toMicros: Int64(at), accurate: true)) != nil
-            ReaderTrace.note("reader seek to \(Double(at) / 1e6) s \(ok ? "ok" : "FAILED")")
+            ReaderTrace.note("reader seek to \(Double(at) / 1e6) s \(ok ? "ok" : "FAILED") in \(String(format: "%.0f", Date().timeIntervalSince(started) * 1000)) ms")
             return ok ? 0 : -1
         }, { _, handle, out in
             guard let handle, let out else { return -1 }
