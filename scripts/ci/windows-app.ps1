@@ -283,6 +283,7 @@ $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
 $errLog = Join-Path $env:RUNNER_TEMP 'app-stderr.txt'
 # The web views listen for a debugger on 9222, so a blank Studio window can be asked what went wrong.
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+$env:SNAPEYE_WEBVIEW_DEBUG_PORT = '9222'   # the app passes the port to its web views itself (the variable above is overridden)
 # A web view browser process left over from an earlier launch (they linger after the app exits) is shared by
 # every app with the same data folder, and it keeps ITS arguments: ours would be ignored and port 9222 never open.
 # A folder of its own for this launch always starts a browser process that has them.
@@ -515,11 +516,7 @@ if ($up) {
             $bad = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_pick_file', { kind: 'secrets', multiple: false }).then(function (p) { return 'ok' }, function (e) { return String(e) })"
             Check ($bad -like "*not something Studio can ask for*") 'asking the file window for something it does not offer is refused in words' "bad kind gave: $bad"
         } catch {
-            if ($_.Exception.Message -like "the web view's debugging port*") {
-                # The command's refusals and its cancel are unit-tested in the app (pick.rs); this check only adds
-                # "the page can call it", which needs the web view's debugging port. Say so loudly instead of failing.
-                Write-Host "    (skipped, no debugging port on this runner: the file window command is not called from the page) $($_.Exception.Message)"
-            } else { Check $false 'the file window command can be called from the Studio page' "could not call it: $($_.Exception.Message)" }
+            Check $false 'the file window command can be called from the Studio page' "could not call it: $($_.Exception.Message)"
         }
         # Keyboard: the usual keys exist and an unbound key is harmless
         $k0 = Studio '{"op":"state"}'

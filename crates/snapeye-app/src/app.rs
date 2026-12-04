@@ -882,19 +882,23 @@ fn open_captions(app: &AppHandle) {
     close_window(app, "captions");
     let (ax, ay, aw, ah) = primary_area(app);
     let (w, h) = (1000.0, 110.0);
-    let built = WebviewWindowBuilder::new(app, "captions", WebviewUrl::App("captions.html".into()))
-        .title("SnapEye Captions")
-        .inner_size(w, h)
-        .position(ax + (aw - w) / 2.0, ay + ah - h - 70.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .content_protected(true)
-        .build();
+    let built = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        "captions",
+        WebviewUrl::App("captions.html".into()),
+    ))
+    .title("SnapEye Captions")
+    .inner_size(w, h)
+    .position(ax + (aw - w) / 2.0, ay + ah - h - 70.0)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(false)
+    .content_protected(true)
+    .build();
     if let Ok(w) = built {
         let _ = w.set_ignore_cursor_events(true);
     }
@@ -1058,18 +1062,22 @@ fn open_toolbar(app: &AppHandle) {
     }
     let (ax, ay, aw, ah) = primary_area(app);
     let (x, y) = (ax + (aw - TOOLBAR_W) / 2.0, ay + ah - TOOLBAR_H - 56.0);
-    let _ = WebviewWindowBuilder::new(app, "toolbar", WebviewUrl::App("toolbar.html".into()))
-        .title("SnapEye Toolbar")
-        .inner_size(TOOLBAR_W, TOOLBAR_H)
-        .position(x, y)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(true)
-        .build();
+    let _ = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        "toolbar",
+        WebviewUrl::App("toolbar.html".into()),
+    ))
+    .title("SnapEye Toolbar")
+    .inner_size(TOOLBAR_W, TOOLBAR_H)
+    .position(x, y)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(true)
+    .build();
 }
 
 fn open_settings(app: &AppHandle) {
@@ -1078,12 +1086,16 @@ fn open_settings(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title("SnapEye Settings")
-        .inner_size(640.0, 760.0)
-        .min_inner_size(520.0, 480.0)
-        .center()
-        .build();
+    let built = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        "settings",
+        WebviewUrl::App("settings.html".into()),
+    ))
+    .title("SnapEye Settings")
+    .inner_size(640.0, 760.0)
+    .min_inner_size(520.0, 480.0)
+    .center()
+    .build();
     if let Err(e) = built {
         log_line(&format!("could not open the settings window: {e}"));
     }
@@ -1127,18 +1139,22 @@ pub(crate) fn toast(app: &AppHandle, t: Toast) {
     close_window(app, "thumb");
     let (ax, ay, aw, ah) = primary_area(app);
     let (w, h) = (340.0, 236.0);
-    let _ = WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
-        .title("SnapEye")
-        .inner_size(w, h)
-        .position(ax + aw - w - 20.0, ay + ah - h - 64.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .build();
+    let _ = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        "thumb",
+        WebviewUrl::App("thumb.html".into()),
+    ))
+    .title("SnapEye")
+    .inner_size(w, h)
+    .position(ax + aw - w - 20.0, ay + ah - h - 64.0)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(false)
+    .build();
 }
 
 // ---------------------------------------------------------------- commands the web pages call

@@ -53,13 +53,17 @@ fn window(app: &AppHandle, label: &str, page: &str, title: &str, w: f64, h: f64)
     }
     let (ax, ay, aw, ah) = primary_area(app);
     let (w, h) = (w.min(aw - 40.0), h.min(ah - 80.0));
-    let _ = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
-        .title(title)
-        .inner_size(w, h)
-        .min_inner_size(640.0, 460.0)
-        .position(ax + (aw - w) / 2.0, ay + (ah - h) / 2.0)
-        .focused(true)
-        .build();
+    let _ = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        label,
+        WebviewUrl::App(page.into()),
+    ))
+    .title(title)
+    .inner_size(w, h)
+    .min_inner_size(640.0, 460.0)
+    .position(ax + (aw - w) / 2.0, ay + (ah - h) / 2.0)
+    .focused(true)
+    .build();
 }
 
 /// Open the markup window on the last screenshot.

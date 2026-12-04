@@ -94,6 +94,27 @@ fn watch_displays() {
     });
 }
 
+/// The web view's arguments for every window of this process. WebView2 starts one browser process
+/// per set of arguments, so every window must pass the same ones. Tests set
+/// `SNAPEYE_WEBVIEW_DEBUG_PORT` to open a debugging port the test script can talk to (the
+/// environment variable WebView2 reads for this is overridden by the arguments wry passes itself,
+/// so it has to be given here); normally nothing changes.
+pub(crate) fn debug_args<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    b: tauri::WebviewWindowBuilder<'a, R, M>,
+) -> tauri::WebviewWindowBuilder<'a, R, M> {
+    #[cfg(windows)]
+    if let Some(port) = std::env::var("SNAPEYE_WEBVIEW_DEBUG_PORT")
+        .ok()
+        .filter(|p| p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty())
+    {
+        // wry's own default arguments stay, then the port.
+        return b.additional_browser_args(&format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+        ));
+    }
+    b
+}
+
 /// Dispatch from the Studio window.
 #[tauri::command]
 pub fn studio_dispatch(state: tauri::State<'_, StudioState>, request: Value) -> Value {
@@ -133,12 +154,15 @@ pub fn open_studio(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built =
-        WebviewWindowBuilder::new(app, "studio", WebviewUrl::App("studio/index.html".into()))
-            .title("SnapEye Studio")
-            .inner_size(1360.0, 860.0)
-            .min_inner_size(900.0, 600.0)
-            .build();
+    let built = crate::studio::debug_args(WebviewWindowBuilder::new(
+        app,
+        "studio",
+        WebviewUrl::App("studio/index.html".into()),
+    ))
+    .title("SnapEye Studio")
+    .inner_size(1360.0, 860.0)
+    .min_inner_size(900.0, 600.0)
+    .build();
     match built {
         Ok(w) => {
             let app = app.clone();
