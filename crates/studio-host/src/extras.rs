@@ -157,6 +157,13 @@ pub fn before_tick(v: &mut Engine, ex: &mut Extras, thumbs: &ThumbStore, now: Mi
         }
         ex.card = card;
     }
+    // The audio-only picture's style (bars or wave) is the studio's setting.
+    if let Some(f) = &ex.feed {
+        f.set_style(match v.studio.visualizer_style() {
+            studio_core::show::VisualizerStyle::Bars => VisualizerStyle::Bars,
+            studio_core::show::VisualizerStyle::Wave => VisualizerStyle::Wave,
+        });
+    }
     // Thumbnails: what the shells have asked for lately.
     let req = v.studio.thumbnail_request(now).map(|r| ThumbRequest {
         sources: r.sources,
@@ -451,6 +458,18 @@ mod tests {
             v.frame_for(OutputKind::Preview, &f, 0).is_some()
         })
         .unwrap());
+        // The audio-only picture's style is the studio's setting.
+        let r = press(&s, "visualizer_set", json!({"style": "wave"}));
+        assert_eq!(r["ok"], true, "{r}");
+        wait_for("the wave style", || {
+            let g = s.running.lock().unwrap();
+            let rig = g.as_ref().unwrap().rig.clone();
+            drop(g);
+            let r = rig.lock().unwrap();
+            r.extras
+                .feed()
+                .is_some_and(|f| f.style() == VisualizerStyle::Wave)
+        });
         // The pause card is set by the studio's own press and reaches the card source.
         let r = press(
             &s,

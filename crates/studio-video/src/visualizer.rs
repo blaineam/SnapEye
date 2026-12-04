@@ -23,9 +23,26 @@ const WINDOW: usize = 4096;
 
 /// The sending end: push the mix (mono, 48 kHz) from any thread.
 #[derive(Clone)]
-pub struct VisualizerFeed(Arc<Mutex<VecDeque<f32>>>);
+pub struct VisualizerFeed(Arc<Mutex<VecDeque<f32>>>, Arc<std::sync::atomic::AtomicU8>);
 
 impl VisualizerFeed {
+    /// The style now in force.
+    pub fn style(&self) -> VisualizerStyle {
+        if self.1.load(std::sync::atomic::Ordering::Relaxed) == 1 {
+            VisualizerStyle::Wave
+        } else {
+            VisualizerStyle::Bars
+        }
+    }
+
+    /// Change the style of the picture, from any thread.
+    pub fn set_style(&self, style: VisualizerStyle) {
+        self.1.store(
+            u8::from(style == VisualizerStyle::Wave),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+
     pub fn push(&self, mono: &[f32]) {
         let mut q = self.0.lock().unwrap_or_else(|e| e.into_inner());
         q.extend(mono.iter().copied());
@@ -37,6 +54,7 @@ impl VisualizerFeed {
 
 pub struct VisualizerSource {
     feed: Arc<Mutex<VecDeque<f32>>>,
+    style_cell: Arc<std::sync::atomic::AtomicU8>,
     size: (u32, u32),
     style: VisualizerStyle,
     background: [u8; 3],
@@ -55,9 +73,13 @@ impl VisualizerSource {
         cover: Option<Frame>,
     ) -> (VisualizerSource, VisualizerFeed) {
         let feed = Arc::new(Mutex::new(VecDeque::new()));
+        let cell = Arc::new(std::sync::atomic::AtomicU8::new(u8::from(
+            style == VisualizerStyle::Wave,
+        )));
         (
             VisualizerSource {
                 feed: feed.clone(),
+                style_cell: cell.clone(),
                 size,
                 style,
                 background: [15, 23, 42],
@@ -65,7 +87,7 @@ impl VisualizerSource {
                 cover,
                 levels: vec![0.0; BANDS],
             },
-            VisualizerFeed(feed),
+            VisualizerFeed(feed, cell),
         )
     }
 
@@ -174,6 +196,11 @@ impl VisualizerSource {
 
 impl VideoSource for VisualizerSource {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
+        self.style = if self.style_cell.load(std::sync::atomic::Ordering::Relaxed) == 1 {
+            VisualizerStyle::Wave
+        } else {
+            VisualizerStyle::Bars
+        };
         let samples: Vec<f32> = {
             let q = self.feed.lock().unwrap_or_else(|e| e.into_inner());
             q.iter().copied().collect()
