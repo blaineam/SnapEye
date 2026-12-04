@@ -80,7 +80,7 @@ camera is on air or the match is locked.
   another), a real lens and sensor noise, rolling shutter and LED flicker.
 - Whether the result **looks** cohesive: skin tones, the look of the match between a warm and a cool
   camera, whether a correction is visible as banding in 8-bit footage. CIEDE2000 below about 2 is a
-  small difference; eyes decide whether that is good enough for the church's cameras.
+  small difference; eyes decide whether that is good enough for the cameras in use.
 - Windows UVC: `WinUvc` is compiled in CI but has no camera to run against. Linux: the `ioctl` device
   (`v4l2::dev`) compiles and its numbers are checked, but the runners have no webcam and no
   `vivid`/`v4l2loopback` module, so one real `/dev/video0` is the manual check.

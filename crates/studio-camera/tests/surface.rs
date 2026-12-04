@@ -245,12 +245,12 @@ fn presets_save_recall_delete_on_hardware_and_by_pose() {
         &mut rig,
         0,
         "cam_preset",
-        json!({"id": "ptz", "action": "save", "name": "Pulpit"}),
+        json!({"id": "ptz", "action": "save", "name": "Podium"}),
     );
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(
         cam(&r, "ptz")["presets"],
-        json!([{"id": "0", "name": "Pulpit"}])
+        json!([{"id": "0", "name": "Podium"}])
     );
     assert!(sim.lock().unwrap().presets.contains_key(&0));
     sim.lock().unwrap().pan = 0;
