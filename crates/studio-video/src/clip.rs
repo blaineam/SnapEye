@@ -1,4 +1,4 @@
-//! A video clip played on a cue (a bumper, a sermon clip, a walk-in loop, a countdown): its
+//! A video clip played on a cue (a bumper, a long clip, a walk-in loop, a countdown): its
 //! pictures and its sound, decoded on threads of their own and served by position.
 //!
 //! The audio engine is the clock. It asks [`ClipAudio`] for sound by sample position (the

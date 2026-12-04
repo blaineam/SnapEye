@@ -1,5 +1,5 @@
 //! Stinger transitions through the engine and the re-render, and the program, preview and
-//! sanctuary outputs.
+//! venue outputs.
 
 use std::collections::HashMap;
 
@@ -37,7 +37,7 @@ fn project() -> Project {
             kind: SourceKind::Camera { device: id.into() },
         });
     }
-    for (s, src) in [("wide", "cam1"), ("pastor", "cam2"), ("slides", "slides")] {
+    for (s, src) in [("wide", "cam1"), ("speaker", "cam2"), ("slides", "slides")] {
         p.scenes.push(Scene {
             id: s.into(),
             name: s.into(),
@@ -74,7 +74,7 @@ fn a_stinger_hides_the_switch_and_then_reveals_the_new_scene() {
     };
     eng.tick(0).unwrap();
     eng.studio
-        .switch(secs(1), "pastor", Some(t), Origin::Manual)
+        .switch(secs(1), "speaker", Some(t), Origin::Manual)
         .unwrap();
     let px = |eng: &mut Engine, at| eng.tick(secs(1) + at).unwrap().live.pixel(80, 45);
     assert_eq!(px(&mut eng, ms(40)), GREEN, "stinger covers the old scene");
@@ -110,7 +110,7 @@ fn a_stinger_re_renders_the_same_as_it_aired() {
         let now = Fps::F25.time_of(n);
         if n == 25 {
             eng.studio
-                .switch(now, "pastor", Some(t.clone()), Origin::Manual)
+                .switch(now, "speaker", Some(t.clone()), Origin::Manual)
                 .unwrap();
         }
         live.push(eng.tick(now).unwrap().live);
@@ -191,7 +191,7 @@ fn program_preview_and_sanctuary_show_different_things() {
     set.add(OutputRole::Program, Box::new(prog.clone()));
     set.add(OutputRole::Preview, Box::new(prev.clone()));
     set.add(OutputRole::Sanctuary, Box::new(sanct.clone()));
-    eng.studio.set_preview("pastor").unwrap();
+    eng.studio.set_preview("speaker").unwrap();
     eng.set_sanctuary_scene(Some("slides"));
     let out = eng.tick(0).unwrap();
     eng.present(&mut set, &out);
@@ -199,7 +199,7 @@ fn program_preview_and_sanctuary_show_different_things() {
     assert_eq!(first(&prog), RED, "the stream shows the camera");
     assert_eq!(first(&prev), BLUE, "the preview shows what is next");
     assert_eq!(first(&sanct), WHITE, "the room sees the slides");
-    // With no sanctuary scene the room mirrors the program.
+    // With no venue scene the room mirrors the program.
     eng.set_sanctuary_scene(None);
     let out = eng.tick(ms(40)).unwrap();
     eng.present(&mut set, &out);
@@ -222,7 +222,7 @@ fn titles_that_were_on_air_come_back_in_the_re_render() {
         let now = Fps::F25.time_of(n);
         if n == 25 {
             let mut v = BTreeMap::new();
-            v.insert("name".to_string(), "Pastor José".to_string());
+            v.insert("name".to_string(), "Guest José".to_string());
             v.insert("role".to_string(), "Teaching".to_string());
             eng.studio.show_title(now, "lower-third", v).unwrap();
         }
@@ -370,12 +370,12 @@ fn a_scene_can_be_drawn_on_its_own_by_id_or_name() {
         .project()
         .scenes
         .iter()
-        .find(|s| s.id == "pastor")
+        .find(|s| s.id == "speaker")
         .unwrap()
         .name
         .clone();
-    let pastor = eng.render_scene_frame(&name).expect("by name");
-    assert_eq!(pastor.pixel(80, 45), BLUE);
+    let speaker = eng.render_scene_frame(&name).expect("by name");
+    assert_eq!(speaker.pixel(80, 45), BLUE);
     assert!(eng.render_scene_frame("no such scene").is_none());
 }
 

@@ -116,7 +116,7 @@ pub struct ClipInfoC {
     pub rotation: u32,
 }
 
-/// Extra reader functions for playing a file on a cue (a bumper, a sermon clip), registered beside
+/// Extra reader functions for playing a file on a cue (a bumper, a long clip), registered beside
 /// [`ReaderCallbacks`]: the pictures come from the same `open`/`next`/`close`, the sound from
 /// `read_audio` (pulled by time, so it needs no seek of its own).
 ///

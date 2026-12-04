@@ -105,7 +105,7 @@ fn project() -> Project {
             kind: SourceKind::Camera { device: id.into() },
         });
     }
-    for (s, src) in [("wide", "cam1"), ("pastor", "cam2")] {
+    for (s, src) in [("wide", "cam1"), ("speaker", "cam2")] {
         p.scenes.push(Scene {
             id: s.into(),
             name: s.into(),
@@ -133,7 +133,7 @@ fn a_real_recording_re_renders_to_the_live_picture() {
             eng.studio
                 .switch(
                     now,
-                    "pastor",
+                    "speaker",
                     Some(Transition::Fade {
                         duration_us: 800_000,
                     }),
@@ -319,7 +319,7 @@ fn a_recording_with_a_tone_has_an_aac_track_of_the_right_length_pitch_and_sync()
             eng.studio
                 .switch(
                     now,
-                    "pastor",
+                    "speaker",
                     Some(studio_core::transition::Transition::Cut),
                     Origin::Manual,
                 )

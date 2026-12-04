@@ -36,8 +36,8 @@ fn project() -> Project {
         layers: vec![Layer::full("cam1")],
     });
     p.scenes.push(Scene {
-        id: "pastor".into(),
-        name: "pastor".into(),
+        id: "speaker".into(),
+        name: "speaker".into(),
         layers: vec![Layer::full("cam2")],
     });
     // A picture-in-picture scene exercises more than a full-frame copy.
@@ -70,7 +70,7 @@ fn run(dir: &std::path::Path, store: &MemoryStore) -> Option<(Manifest, Vec<Fram
     let switches = [
         (
             secs(2),
-            "pastor",
+            "speaker",
             Transition::Fade {
                 duration_us: ms(800),
             },
@@ -176,9 +176,9 @@ fn the_edit_list_and_manifest_are_written_beside_the_files() {
     assert_eq!(read, m);
     let text = std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap();
     let list = EditList::from_json(&text).unwrap();
-    // wide at 0 (recording started on it), then pastor, both, wide, relative to the start.
+    // wide at 0 (recording started on it), then speaker, both, wide, relative to the start.
     let scenes: Vec<&str> = list.events.iter().map(|e| e.scene.as_str()).collect();
-    assert_eq!(scenes, ["wide", "pastor", "both", "wide"]);
+    assert_eq!(scenes, ["wide", "speaker", "both", "wide"]);
     let times: Vec<u64> = list.events.iter().map(|e| e.at).collect();
     assert_eq!(times, [0, secs(1), ms(2520), secs(3)]);
 }
@@ -240,7 +240,7 @@ fn a_changed_edit_list_changes_the_mix_without_touching_the_sources() {
     let mut list =
         EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
             .unwrap();
-    // The editor moves the first cut from 1 s to 2 s: the pastor shot starts later.
+    // The editor moves the first cut from 1 s to 2 s: the speaker shot starts later.
     list.events[1].at = secs(2);
     let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
     for s in &m.sources {
@@ -265,7 +265,7 @@ fn a_changed_edit_list_changes_the_mix_without_touching_the_sources() {
     )
     .unwrap();
     let edited = out.frames(&path);
-    // Before the old cut both agree; at 1.5 s the live show had moved to the pastor, the edit has not.
+    // Before the old cut both agree; at 1.5 s the live show had moved to the speaker, the edit has not.
     assert_eq!(edited[10].rgba, live[10].rgba);
     assert_ne!(edited[37].rgba, live[37].rgba);
 }

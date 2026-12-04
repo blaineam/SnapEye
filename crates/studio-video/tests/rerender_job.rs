@@ -32,7 +32,7 @@ fn project() -> Project {
             kind: SourceKind::Camera { device: id.into() },
         });
     }
-    for (s, src) in [("wide", "cam1"), ("pastor", "cam2")] {
+    for (s, src) in [("wide", "cam1"), ("speaker", "cam2")] {
         p.scenes.push(Scene {
             id: s.into(),
             name: s.into(),
@@ -57,7 +57,7 @@ struct Recorded {
     gpu: Arc<Gpu>,
 }
 
-/// Red `cam1` and blue `cam2`; wide first, cut to pastor at 2 s, four seconds in all.
+/// Red `cam1` and blue `cam2`; wide first, cut to speaker at 2 s, four seconds in all.
 fn record() -> Option<Recorded> {
     record_with(None)
 }
@@ -77,7 +77,7 @@ fn record_with(captions: Option<studio_video::caption::CaptionLayer>) -> Option<
         let now = Fps::F25.time_of(n);
         if now == secs(2) {
             eng.studio
-                .switch(now, "pastor", None, Origin::Manual)
+                .switch(now, "speaker", None, Origin::Manual)
                 .unwrap();
         }
         eng.tick(now).unwrap();
@@ -140,7 +140,7 @@ fn the_unedited_edit_list_re_renders_the_recorded_cut() {
     let red = px(&store, &out, secs(1));
     let blue = px(&store, &out, secs(3));
     assert!(red[0] > 240 && red[2] < 15, "wide is red: {red:?}");
-    assert!(blue[2] > 240 && blue[0] < 15, "pastor is blue: {blue:?}");
+    assert!(blue[2] > 240 && blue[0] < 15, "speaker is blue: {blue:?}");
 }
 
 #[test]
@@ -325,7 +325,7 @@ fn recorded_captions_are_burned_into_the_re_render_across_a_cut_and_follow_a_tri
 }
 
 /// Four seconds of two counting test patterns; the shot changes at 1, 2 and 3 s
-/// (wide, pastor, wide, pastor), and a caption runs from 0.5 to 2.5 s.
+/// (wide, speaker, wide, speaker), and a caption runs from 0.5 to 2.5 s.
 fn record_counting() -> Option<Recorded> {
     use studio_video::caption::{CaptionCue, CaptionLayer, CaptionStyle};
     use studio_video::sources::TestPattern;
@@ -352,9 +352,9 @@ fn record_counting() -> Option<Recorded> {
         let now = Fps::F25.time_of(n);
         let scene = match now / 1_000_000 {
             0 => None,
-            1 => Some("pastor"),
+            1 => Some("speaker"),
             2 => Some("wide"),
-            _ => Some("pastor"),
+            _ => Some("speaker"),
         };
         if let Some(s) = scene {
             if now.is_multiple_of(1_000_000) {

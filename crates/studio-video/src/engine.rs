@@ -72,7 +72,7 @@ struct PendingPrep {
 }
 
 pub struct TickOutput {
-    /// The program as it is right now (what the sanctuary screens and the local recording get).
+    /// The program as it is right now (what the venue screens and the local recording get).
     pub live: Frame,
     /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
     /// no delay is set (then `live` is what goes out).
@@ -84,7 +84,7 @@ pub struct TickOutput {
     /// The operator's preview picture (the scene a take would put on air), drawn in the render
     /// phase when [`Engine::set_aux_renders`] asked for it.
     pub preview: Option<Frame>,
-    /// The sanctuary screens' picture, when they show a scene of their own and it was asked for.
+    /// The venue screens' picture, when they show a scene of their own and it was asked for.
     pub sanctuary: Option<Frame>,
     /// The scenes asked for with [`AuxRenders::scenes`] (by the key they were asked with).
     pub scene_frames: std::collections::HashMap<String, Frame>,
@@ -124,7 +124,7 @@ pub struct TickJob {
     fx: SceneFx,
     stinger_frame: Option<Frame>,
     uploads: Vec<(String, Frame)>,
-    /// Scenes to draw besides the program: (key, scene id), plus the preview and sanctuary ones.
+    /// Scenes to draw besides the program: (key, scene id), plus the preview and venue ones.
     aux: Vec<(AuxKind, String)>,
     /// Test hook: how long `render` pretends the GPU takes.
     delay: Option<std::time::Duration>,
@@ -374,7 +374,7 @@ impl Engine {
         self.stinger = s;
     }
 
-    /// The scene the sanctuary screens show, independent of the program (slides to the room while
+    /// The scene the venue screens show, independent of the program (slides to the room while
     /// the stream shows cameras). `None` mirrors the program.
     pub fn set_sanctuary_scene(&mut self, scene: Option<&str>) {
         self.sanctuary_scene = scene.map(String::from);
@@ -415,7 +415,7 @@ impl Engine {
         Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
     }
 
-    /// Show this tick on the open outputs: program, preview and the sanctuary screens.
+    /// Show this tick on the open outputs: program, preview and the venue screens.
     pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
         use crate::outputs::OutputRole;
         outputs.present(OutputRole::Program, &out.live);

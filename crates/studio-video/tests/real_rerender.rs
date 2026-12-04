@@ -29,7 +29,7 @@ fn project() -> Project {
             kind: SourceKind::Camera { device: id.into() },
         });
     }
-    for (s, src) in [("wide", "cam1"), ("pastor", "cam2")] {
+    for (s, src) in [("wide", "cam1"), ("speaker", "cam2")] {
         p.scenes.push(Scene {
             id: s.into(),
             name: s.into(),
@@ -58,7 +58,7 @@ fn a_recorded_session_is_edited_and_re_rendered_to_a_real_mp4_that_decodes_right
         return;
     };
     let dir = tempfile::tempdir().unwrap();
-    // Record 4 s: red "wide", cut to blue "pastor" at 2 s.
+    // Record 4 s: red "wide", cut to blue "speaker" at 2 s.
     let mut eng = Engine::new(
         Studio::new(project()),
         studio_video::program::Program::new(gpu.clone(), W, H),
@@ -71,7 +71,7 @@ fn a_recorded_session_is_edited_and_re_rendered_to_a_real_mp4_that_decodes_right
         let now = Fps::F25.time_of(n);
         if now == secs(2) {
             eng.studio
-                .switch(now, "pastor", None, Origin::Manual)
+                .switch(now, "speaker", None, Origin::Manual)
                 .unwrap();
         }
         eng.tick(now).unwrap();
@@ -236,7 +236,7 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
     for n in 0..100u64 {
         let now = Fps::F25.time_of(n);
         let scene = match now {
-            1_000_000 => Some("pastor"),
+            1_000_000 => Some("speaker"),
             2_000_000 => Some("third"),
             3_000_000 => Some("wide"),
             _ => None,

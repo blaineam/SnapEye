@@ -96,7 +96,7 @@ fn outputs_receive_pictures_by_role() {
     assert_eq!(set.count(OutputRole::Sanctuary), 2);
     let slides = Frame::solid(2, 2, [255, 255, 255, 255], 0);
     let cams = Frame::solid(2, 2, [1, 2, 3, 255], 0);
-    // The sanctuary shows the slides while the program shows the cameras.
+    // The venue shows the slides while the program shows the cameras.
     set.present(OutputRole::Sanctuary, &slides);
     set.present(OutputRole::Program, &cams);
     assert_eq!(prog.frames.lock().unwrap().len(), 1);

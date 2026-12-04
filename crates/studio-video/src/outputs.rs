@@ -1,4 +1,4 @@
-//! Output windows: the program, the preview and the sanctuary screens. A surface is anything that
+//! Output windows: the program, the preview and the venue screens. A surface is anything that
 //! can be shown a picture; Windows has a real window ([`crate::win::WinOutput`]) and tests use
 //! [`MemoryOutput`].
 
@@ -13,8 +13,8 @@ pub enum OutputRole {
     Program,
     /// What the next switch will put on air.
     Preview,
-    /// The screens the congregation sees: independent of the program, so slides can go to the
-    /// sanctuary while the stream shows cameras.
+    /// The screens the audience in the room sees: independent of the program, so slides can go to the
+    /// venue while the stream shows cameras.
     Sanctuary,
 }
 
@@ -38,7 +38,7 @@ impl OutputSurface for MemoryOutput {
     }
 }
 
-/// The outputs that are open, by role. A role can have several surfaces (two sanctuary screens).
+/// The outputs that are open, by role. A role can have several surfaces (two venue screens).
 #[derive(Default)]
 pub struct OutputSet {
     surfaces: Vec<(OutputRole, Box<dyn OutputSurface>)>,

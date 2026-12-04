@@ -174,7 +174,7 @@ fn stylesheets_apply_by_tag_class_and_id_with_the_right_precedence() {
 #[test]
 fn a_lower_third_sits_where_the_css_says() {
     let html = r#"<div style="position:absolute;left:5%;bottom:10%;background:rgba(10,10,10,0.8);padding:16px 24px;border-radius:8px">
-        <div style="font-size:44px;font-weight:bold;color:#fff">Pastor Sam</div>
+        <div style="font-size:44px;font-weight:bold;color:#fff">Guest Sam</div>
         <div style="font-size:26px;color:#cccccc">Welcome</div></div>"#;
     let t = render(html, W, H, None).unwrap();
     assert!((t.rect.x - 0.05).abs() < 0.005);

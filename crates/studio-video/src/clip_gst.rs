@@ -1,7 +1,7 @@
 //! Clips through GStreamer (macOS and Linux): the picture and the sound are decoded by two
 //! `gst-launch-1.0` processes (arm's length, like the file readers), each writing raw data to a
 //! pipe. A seek restarts the process and decodes forward to the target, so a far seek costs the
-//! time it takes to decode up to it (a bumper or a walk-in loop: instant; a long sermon: not).
+//! time it takes to decode up to it (a bumper or a walk-in loop: instant; a long talk: not).
 //!
 //! The picture is made a constant rate (`videorate`) at the clip's nominal rate, so a clip of
 //! variable frame rate plays at the right speed, and keeps its alpha channel (VP9 with alpha,

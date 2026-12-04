@@ -29,7 +29,7 @@ fn project() -> Project {
             kind: SourceKind::Camera { device: id.into() },
         });
     }
-    for (scene, src) in [("wide", "cam1"), ("pastor", "cam2")] {
+    for (scene, src) in [("wide", "cam1"), ("speaker", "cam2")] {
         p.scenes.push(Scene {
             id: scene.into(),
             name: scene.into(),
@@ -104,7 +104,7 @@ fn live_and_re_render_come_out_identical() {
         direction: Direction::Left,
     };
     // The show runs forward in time: switches happen when the clock reaches them.
-    let switches = [(secs(2), "pastor", fade), (secs(5), "wide", slide)];
+    let switches = [(secs(2), "speaker", fade), (secs(5), "wide", slide)];
     let looks = [
         0,
         ms(500),
@@ -154,7 +154,7 @@ fn a_lower_third_animates_in_and_out() {
     studio.switch(0, "wide", None, Origin::Manual).unwrap();
     feed(&mut prog, 0);
     let mut v = BTreeMap::new();
-    v.insert("name".to_string(), "Pastor Sam".to_string());
+    v.insert("name".to_string(), "Guest Sam".to_string());
     v.insert("role".to_string(), "Teaching".to_string());
     let bare = {
         let plan = Plan::from_studio(&mut studio, 0);
