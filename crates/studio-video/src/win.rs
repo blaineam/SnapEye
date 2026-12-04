@@ -191,6 +191,36 @@ impl FrameSink for Mp4Sink {
     }
 }
 
+/// What to tell the user when the writer could not be made. Windows N editions ship without the
+/// media codecs (no H.264 or AAC encoder), which Microsoft offers as the Media Feature Pack; when
+/// the failure looks like a missing encoder, say so in these words (so every host shows the same).
+///
+/// UNVERIFIED on a real Windows machine: the Settings path (Windows 11: Settings > System >
+/// Optional features; Windows 10: Settings > Apps > Optional features) and the exact HRESULTs. To
+/// be confirmed by hand on an N edition (a manual gate item).
+pub const MEDIA_FEATURE_PACK_HINT: &str = "Windows N editions need the Media Feature Pack. Open Settings > System > Optional features (or Apps > Optional features on Windows 10) > View features, search for \"Media Feature Pack\", install it and restart SnapEye.";
+
+pub fn explain_writer_error(e: &str) -> String {
+    let low = e.to_lowercase();
+    let codec_missing = [
+        "encoder",
+        "h.264",
+        "h264",
+        "0xc00d5212",
+        "0xc00d36b4",
+        "0xc00d36fa",
+        "codec",
+        "transform",
+    ]
+    .iter()
+    .any(|k| low.contains(k));
+    if codec_missing {
+        format!("No H.264 encoder is available ({e}). {MEDIA_FEATURE_PACK_HINT}")
+    } else {
+        e.to_string()
+    }
+}
+
 impl SinkFactory for Mp4Sinks {
     fn create_av(
         &mut self,
@@ -208,7 +238,7 @@ impl SinkFactory for Mp4Sinks {
             self.hardware,
             audio.map(|a| (a.rate, a.channels)),
         )
-        .map_err(|e| RecordError::Sink(e.to_string()))?;
+        .map_err(|e| RecordError::Sink(explain_writer_error(&e.to_string())))?;
         Ok(Box::new(Mp4Sink::new(
             writer,
             width,
@@ -224,7 +254,7 @@ impl SinkFactory for Mp4Sinks {
         fps: Fps,
     ) -> Result<Box<dyn FrameSink>, RecordError> {
         let writer = w::Mp4Writer::create(path, width, height, fps.nominal(), self.hardware)
-            .map_err(|e| RecordError::Sink(e.to_string()))?;
+            .map_err(|e| RecordError::Sink(explain_writer_error(&e.to_string())))?;
         Ok(Box::new(Mp4Sink::new(writer, width, None)))
     }
 }
@@ -324,5 +354,20 @@ impl OutputSurface for WinOutput {
     }
     fn describe(&self) -> String {
         format!("window {}", self.name)
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_encoder_gets_the_media_feature_pack_words_and_other_errors_stay_as_they_are() {
+        let m = explain_writer_error("could not find an H.264 encoder (0xC00D5212)");
+        assert!(
+            m.contains("Media Feature Pack") && m.contains("Optional features"),
+            "{m}"
+        );
+        assert_eq!(explain_writer_error("disk full"), "disk full");
     }
 }
