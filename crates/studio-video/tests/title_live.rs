@@ -68,7 +68,8 @@ fn an_animated_title_is_mid_animation_in_the_live_frame_and_the_re_render_matche
     let dir = tempfile::tempdir().unwrap();
     let store = MemoryStore::default();
     let mut eng = Engine::new(Studio::new(project()), Program::new(gpu.clone(), W, H));
-    eng.program.set_title_rasterizer(Box::new(HtmlTitleRaster));
+    eng.program_mut()
+        .set_title_rasterizer(Box::new(HtmlTitleRaster));
     eng.add_source("cam", Box::new(ColorSource::new(W, H, [0, 0, 0, 255])));
     eng.studio.switch(0, "s", None, Origin::Manual).unwrap();
     eng.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
@@ -190,7 +191,7 @@ fn a_still_title_is_drawn_once_and_kept_while_an_animated_one_is_drawn_each_fram
     let Some(gpu) = gpu_for_tests() else { return };
     let (still, animated) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
-    eng.program.set_title_rasterizer(Box::new(Counting {
+    eng.program_mut().set_title_rasterizer(Box::new(Counting {
         inner: HtmlTitleRaster,
         still: still.clone(),
         animated: animated.clone(),

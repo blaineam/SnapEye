@@ -93,9 +93,65 @@ impl TickOutput {
     }
 }
 
+/// A change to the compositor, held until it is back from a tick.
+type ProgramChange = Box<dyn FnOnce(&mut Program) + Send>;
+
+/// A tick between [`Engine::begin_tick`] and [`Engine::finish_tick`]: everything the render
+/// needs, and the compositor. It owns all of it, so it can be rendered on another thread while
+/// the engine is used for presses.
+pub struct TickJob {
+    now: Micros,
+    program: Program,
+    project: studio_core::project::Project,
+    plan: Plan,
+    fx: SceneFx,
+    stinger_frame: Option<Frame>,
+    uploads: Vec<(String, Frame)>,
+    tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
+}
+
+/// A rendered tick, to hand to [`Engine::finish_tick`].
+pub struct RenderedTick {
+    program: Program,
+    live: Frame,
+    now: Micros,
+}
+
+impl TickJob {
+    /// The GPU work: upload the new source pictures and draw the program. Takes as long as the
+    /// machine takes; holds no lock.
+    pub fn render(mut self) -> RenderedTick {
+        for (id, f) in &self.uploads {
+            self.program.set_source_frame(id, f);
+        }
+        self.program
+            .set_scene_tiles(std::mem::take(&mut self.tiles));
+        let live = self.program.render(
+            &self.project,
+            &self.plan,
+            &self.fx,
+            self.stinger_frame.as_ref(),
+            self.now,
+        );
+        RenderedTick {
+            program: self.program,
+            live,
+            now: self.now,
+        }
+    }
+}
+
 pub struct Engine {
     pub studio: Studio,
-    pub program: Program,
+    /// The compositor. `None` while a [`TickJob`] has it out for rendering (see
+    /// [`Engine::begin_tick`]); use [`Engine::program_mut`].
+    program: Option<Program>,
+    program_size: (u32, u32),
+    /// Changes to the compositor asked for while it was out rendering, applied when it is back.
+    queued: Vec<ProgramChange>,
+    /// The program's burned-in captions as the engine knows them (the compositor's own copy
+    /// follows, once it is back).
+    captions: Option<crate::caption::CaptionLayer>,
     sources: BTreeMap<String, Box<dyn VideoSource>>,
     pushers: BTreeMap<String, crate::sources::PushHandle>,
     iso: Option<IsoRecorder>,
@@ -118,7 +174,10 @@ impl Engine {
         let fps = studio.project().fps;
         Engine {
             studio,
-            program,
+            program_size: program.size(),
+            program: Some(program),
+            queued: Vec::new(),
+            captions: None,
             sources: BTreeMap::new(),
             pushers: BTreeMap::new(),
             iso: None,
@@ -134,6 +193,31 @@ impl Engine {
             grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
+        }
+    }
+
+    /// The compositor, for setup (title renderers, layouts) while no tick is rendering. Panics if
+    /// a tick has it out: between [`Engine::begin_tick`] and [`Engine::finish_tick`] use the
+    /// engine's own setters, which queue.
+    pub fn program_mut(&mut self) -> &mut Program {
+        self.program
+            .as_mut()
+            .expect("the compositor is out rendering a tick")
+    }
+
+    /// Change the compositor now, or when it is back from a tick that has it.
+    fn with_program(&mut self, f: impl FnOnce(&mut Program) + Send + 'static) {
+        match &mut self.program {
+            Some(p) => f(p),
+            None => self.queued.push(Box::new(f)),
+        }
+    }
+
+    fn apply_queued(&mut self) {
+        if let Some(p) = &mut self.program {
+            for f in std::mem::take(&mut self.queued) {
+                f(p);
+            }
         }
     }
 
@@ -181,7 +265,8 @@ impl Engine {
     pub fn remove_source(&mut self, id: &str) {
         self.pushers.remove(id);
         self.sources.remove(id);
-        self.program.forget_source(id);
+        let id = id.to_string();
+        self.with_program(move |p| p.forget_source(&id));
     }
 
     /// Captions for the delayed stream output only: they are burned after the delay, so the layer
@@ -198,13 +283,19 @@ impl Engine {
 
     /// Burn captions into the program (cues on the show clock, shifted by the layer's delay).
     pub fn set_captions(&mut self, layer: Option<crate::caption::CaptionLayer>) {
-        self.program.set_captions(layer);
+        self.captions = layer.clone();
+        self.with_program(move |p| p.set_captions(layer));
     }
 
     pub fn push_caption(&mut self, cue: crate::caption::CaptionCue) {
-        if let Some(l) = self.program.captions_mut() {
-            l.push(cue);
+        if let Some(l) = &mut self.captions {
+            l.push(cue.clone());
         }
+        self.with_program(move |p| {
+            if let Some(l) = p.captions_mut() {
+                l.push(cue);
+            }
+        });
     }
 
     /// A slot's person started or stopped speaking (from the voice-activity levels): drives the
@@ -215,13 +306,17 @@ impl Engine {
 
     /// Key a source wherever it appears as a layout tile.
     pub fn set_layout_key(&mut self, source: &str, key: Option<crate::compositor::ChromaKey>) {
-        self.program.set_layout_key(source, key);
+        let source = source.to_string();
+        self.with_program(move |p| p.set_layout_key(&source, key));
     }
 
     /// Set (or clear) the colour grade of a source. It is applied before keying and compositing
     /// and stored with the recording, so a re-render can use the same grade.
     pub fn set_source_grade(&mut self, id: &str, grade: Option<studio_color::Grade>) {
-        self.program.set_source_grade(id, grade.as_ref());
+        {
+            let (id, g) = (id.to_string(), grade.clone());
+            self.with_program(move |p| p.set_source_grade(&id, g.as_ref()));
+        }
         match grade {
             Some(g) if !g.is_identity() => {
                 self.grades.insert(id.to_string(), g);
@@ -247,7 +342,8 @@ impl Engine {
     pub fn render_preview(&mut self) -> Option<Frame> {
         let id = self.studio.preview()?.clone();
         let fx = self.effective_fx();
-        Some(self.program.render_scene(self.studio.project(), &id, &fx).0)
+        let project = self.studio.project();
+        Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
     }
 
     /// One scene drawn on its own, found by id or by name (the virtual camera's layout and
@@ -262,7 +358,8 @@ impl Engine {
             .id
             .clone();
         let fx = self.effective_fx();
-        Some(self.program.render_scene(self.studio.project(), &id, &fx).0)
+        let project = self.studio.project();
+        Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
     }
 
     /// Show this tick on the open outputs: program, preview and the sanctuary screens.
@@ -278,8 +375,10 @@ impl Engine {
         if outputs.count(OutputRole::Sanctuary) > 0 {
             match self.sanctuary_scene.clone() {
                 Some(id) => {
-                    let f = self.program.render_scene(self.studio.project(), &id, &fx).0;
-                    outputs.present(OutputRole::Sanctuary, &f);
+                    if let Some(p) = self.program.as_mut() {
+                        let f = p.render_scene(self.studio.project(), &id, &fx).0;
+                        outputs.present(OutputRole::Sanctuary, &f);
+                    }
                 }
                 None => outputs.present(OutputRole::Sanctuary, &out.live),
             }
@@ -414,7 +513,7 @@ impl Engine {
             dir: dir.to_path_buf(),
             fps: self.fps,
             canvas: (c.width, c.height),
-            program: self.program.size(),
+            program: self.program_size,
             sources: self
                 .last
                 .iter()
@@ -530,7 +629,7 @@ impl Engine {
             .iso
             .take()
             .ok_or_else(|| EngineError::Studio("not recording".into()))?;
-        let captions = self.program.captions_mut().map(|c| c.clone());
+        let captions = self.captions.clone();
         Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades)?)
     }
 
@@ -549,6 +648,27 @@ impl Engine {
 
     /// One program frame at `now` on the show clock.
     pub fn tick(&mut self, now: Micros) -> Result<TickOutput, EngineError> {
+        let job = self.begin_tick(now)?;
+        let rendered = job.render();
+        self.finish_tick(rendered)
+    }
+
+    /// First third of a tick, under the host's lock: step the show, poll the sources, make the
+    /// plan, and take the compositor out of the engine inside the returned [`TickJob`]. The slow
+    /// part, [`TickJob::render`], then runs on its own with no lock held, so a control press
+    /// (which needs the engine) never waits for a frame; [`Engine::finish_tick`] takes the
+    /// compositor back and finishes the tick. Changes asked for in between that touch the
+    /// compositor (captions, grades, keys) are queued and applied by `finish_tick`.
+    ///
+    /// Sources are polled here, so a source whose `poll` can block should be wrapped in
+    /// [`crate::sources::ThreadedSource`]. Errors if the previous tick has not been finished.
+    pub fn begin_tick(&mut self, now: Micros) -> Result<TickJob, EngineError> {
+        if self.program.is_none() {
+            return Err(EngineError::Studio(
+                "the previous tick is still rendering".into(),
+            ));
+        }
+        self.apply_queued();
         self.studio
             .tick(now)
             .map_err(|e| EngineError::Studio(e.to_string()))?;
@@ -564,6 +684,7 @@ impl Engine {
                     .map(|l| l.source.clone())
             })
             .collect();
+        let mut uploads = Vec::new();
         for (id, src) in self.sources.iter_mut() {
             if let Some(mut f) = src.poll(now) {
                 if external_sources.contains(id) {
@@ -574,10 +695,10 @@ impl Engine {
                         }
                     }
                 }
-                self.program.set_source_frame(id, &f);
                 if let Some(iso) = &mut self.iso {
                     iso.source_frame(id, &f)?;
                 }
+                uploads.push((id.clone(), f.clone()));
                 self.last.insert(id.clone(), f);
             }
         }
@@ -588,7 +709,6 @@ impl Engine {
                 tiles.insert(id.clone(), self.studio.scene_tiles(id, now));
             }
         }
-        self.program.set_scene_tiles(tiles);
         if let Some(iso) = &mut self.iso {
             iso.title_frame(now, &plan.titles);
         }
@@ -597,10 +717,26 @@ impl Engine {
             .transition
             .as_ref()
             .and_then(|t| t.stinger)
-            .and_then(|st| self.stinger.as_ref()?.frame_at(st.position_us));
-        let live = self
-            .program
-            .render(self.studio.project(), &plan, &fx, stinger_frame, now);
+            .and_then(|st| self.stinger.as_ref()?.frame_at(st.position_us))
+            .cloned();
+        Ok(TickJob {
+            now,
+            program: self.program.take().expect("checked above"),
+            project: self.studio.project().clone(),
+            plan,
+            fx,
+            stinger_frame,
+            uploads,
+            tiles,
+        })
+    }
+
+    /// Last third of a tick, under the host's lock: take the compositor back, apply what was
+    /// queued while it was out, and write the recording, the delay and the outputs.
+    pub fn finish_tick(&mut self, rendered: RenderedTick) -> Result<TickOutput, EngineError> {
+        let RenderedTick { program, live, now } = rendered;
+        self.program = Some(program);
+        self.apply_queued();
         if let Some(iso) = &mut self.iso {
             // The recording carries the bug only when the mark's switches say so.
             let marks = self
@@ -620,7 +756,10 @@ impl Engine {
             None => None,
         };
         let delayed = match (delayed, &self.stream_captions) {
-            (Some(f), Some(l)) => Some(self.program.burn_captions(&f, l, now)),
+            (Some(f), Some(l)) => {
+                let p = self.program.as_mut().expect("just put back");
+                Some(p.burn_captions(&f, l, now))
+            }
             (d, _) => d,
         };
         let marks = self

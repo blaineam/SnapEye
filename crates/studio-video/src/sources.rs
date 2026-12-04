@@ -422,3 +422,85 @@ impl VideoSource for PushSource {
         self.name.clone()
     }
 }
+
+/// A source polled on its own thread, for one whose `poll` can block (a camera that waits for its
+/// next picture, a network feed): the engine's tick then never waits for it. `poll` returns the
+/// newest picture the thread has produced since the last call.
+pub struct ThreadedSource {
+    slot: std::sync::Arc<std::sync::Mutex<ThreadedSlot>>,
+    now: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    name: String,
+}
+
+#[derive(Default)]
+struct ThreadedSlot {
+    frame: Option<Frame>,
+    size: Option<(u32, u32)>,
+}
+
+impl ThreadedSource {
+    pub fn new(mut inner: Box<dyn VideoSource>) -> ThreadedSource {
+        use std::sync::atomic::Ordering;
+        use std::sync::{atomic::AtomicBool, atomic::AtomicU64, Arc, Mutex};
+        let slot = Arc::new(Mutex::new(ThreadedSlot::default()));
+        let now = Arc::new(AtomicU64::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
+        let name = inner.describe();
+        let (s2, n2, st2) = (slot.clone(), now.clone(), stop.clone());
+        let thread = std::thread::Builder::new()
+            .name("studio-source-poll".into())
+            .spawn(move || {
+                while !st2.load(Ordering::SeqCst) {
+                    let f = inner.poll(n2.load(Ordering::SeqCst));
+                    let size = inner.size();
+                    let got = f.is_some();
+                    {
+                        let mut s = s2.lock().unwrap_or_else(|e| e.into_inner());
+                        if f.is_some() {
+                            s.frame = f;
+                        }
+                        s.size = size;
+                    }
+                    if !got {
+                        std::thread::sleep(std::time::Duration::from_millis(2));
+                    }
+                }
+            })
+            .expect("a thread can be spawned");
+        ThreadedSource {
+            slot,
+            now,
+            stop,
+            thread: Some(thread),
+            name,
+        }
+    }
+}
+
+impl VideoSource for ThreadedSource {
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        self.now.store(now, std::sync::atomic::Ordering::SeqCst);
+        self.slot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .frame
+            .take()
+    }
+    fn size(&self) -> Option<(u32, u32)> {
+        self.slot.lock().unwrap_or_else(|e| e.into_inner()).size
+    }
+    fn describe(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl Drop for ThreadedSource {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
