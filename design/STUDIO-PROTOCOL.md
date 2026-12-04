@@ -753,3 +753,22 @@ platform, author, text, at_ms}] (newest 100, oldest first), youtubeKeySet}`. Pre
 `chat_disconnect {id?}` (no id: all). Twitch reconnects by itself; YouTube follows the polling
 interval the service gives. Refusals and errors are plain words (a missing key, a video that is not
 live, an exhausted quota).
+
+## Guests (`studio-host` guests surface)
+
+A guest joins from a browser (`/guest/` in the web app) by an invite: the same WebRTC path as a phone
+camera. Each guest waits in a green room (nothing on air, no sound) until they are brought in.
+
+State item `{kind:"guests", id:"guests", guests:[{id, name, state:"invited"|"connecting"|"green_room"|"on"|
+"lost"|"failed"|"removed", offerCode, error, admitted, muted, pictureAgeMs, thumb (a small PNG data
+URL, green room and on), source (the source and scene id once on)}]}`. The guest's name is the one they
+typed on the page (it travels in the answer code); until then it is the invite's name or "Guest".
+
+Presses: `guest_invite {name?}` (makes the invite; give the guest `offerCode` as a link
+`<web app>/guest/#o=<offerCode>` or as the code), `guest_answer {id, code}` (the answer code the guest's
+page shows; paste or relay it), `guest_admit {id}` (a scene named after the guest, a mixer input, the
+picture and sound go live), `guest_unadmit {id}` (back to the green room), `guest_mute {id, on}`,
+`guest_reconnect {id}` (a fresh `offerCode` for the same guest after the link dropped; the guest opens
+it again), `guest_remove {id}`. Reaching a guest outside the local network needs a route for the media
+(a VPN or an open port); no relay server is built, and the signalling mailbox is not wired to guests yet
+(the answer is pasted).

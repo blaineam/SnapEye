@@ -74,6 +74,12 @@ pub fn encode(d: &Description) -> String {
 }
 
 pub fn decode(code: &str) -> Result<Description, CodeError> {
+    decode_with_name(code).map(|(d, _)| d)
+}
+
+/// As [`decode`], also returning the guest's name when the page put one in the code (the extra
+/// field `n` of a guest page's answer).
+pub fn decode_with_name(code: &str) -> Result<(Description, Option<String>), CodeError> {
     let text: String = code.split_whitespace().collect();
     // Like the browser, accept a code at the end of a longer pasted link.
     let start = text
@@ -98,10 +104,18 @@ pub fn decode(code: &str) -> Result<Description, CodeError> {
         v.get("s").and_then(Value::as_str),
     ) {
         (Some(t), Some(s)) if !t.is_empty() && !s.is_empty() && s.len() <= MAX_SDP => {
-            Ok(Description {
-                kind: t.to_owned(),
-                sdp: s.to_owned(),
-            })
+            let name = v
+                .get("n")
+                .and_then(Value::as_str)
+                .map(|n| n.trim().chars().take(40).collect::<String>())
+                .filter(|n| !n.is_empty());
+            Ok((
+                Description {
+                    kind: t.to_owned(),
+                    sdp: s.to_owned(),
+                },
+                name,
+            ))
         }
         _ => Err(CodeError::Damaged),
     }

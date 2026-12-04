@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 mod chat;
 mod clips;
+mod guests;
 mod media;
 mod phone;
 mod stream;
@@ -1839,6 +1840,13 @@ fn start(config: &HostConfig) -> Running {
         .with(VcamSurface(vcam.clone()))
         .with(EditorSurface(editor.clone()))
         .with(phone::PhoneSurface::new(
+            rig.clone(),
+            phone_start,
+            config.phone_bind.clone(),
+            phone_audio.clone(),
+            audio.clone(),
+        ))
+        .with(guests::GuestSurface::new(
             rig.clone(),
             phone_start,
             config.phone_bind.clone(),
@@ -3970,6 +3978,123 @@ mod tests {
             .unwrap()
             .len();
         assert_eq!(n, 2);
+    }
+
+    #[test]
+    fn a_guest_waits_in_the_green_room_is_brought_in_muted_and_removed() {
+        use studio_io::rtcio::PhoneSender;
+        studio_io::secrets::use_memory_store_for_tests();
+        let s = StudioState::new(HostConfig {
+            phone_bind: "127.0.0.1:0".into(),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let guests = |r: &Value| -> Vec<Value> {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "guests")
+                .unwrap()["guests"]
+                .as_array()
+                .unwrap()
+                .clone()
+        };
+        let scenes = |r: &Value| -> Vec<String> {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["kind"] == "scene")
+                .map(|i| i["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert!(guests(&st).is_empty());
+        // refusals in words
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_admit", "arg": {"id": "nobody"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        // an invite
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_invite", "arg": {"name": "Ann"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let g = guests(&r)[0].clone();
+        assert_eq!(
+            (g["state"].as_str(), g["name"].as_str()),
+            (Some("invited"), Some("Ann"))
+        );
+        let offer = g["offerCode"].as_str().unwrap().to_owned();
+        assert!(
+            !scenes(&r).contains(&"guest1".to_owned()),
+            "not in the show yet"
+        );
+        // the guest answers (a stand-in browser) with a name in the code
+        let (mut phone, answer) = PhoneSender::answer("127.0.0.1:0", &offer).unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_answer", "arg": {"id": "guest1", "code": "garbage"}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_answer", "arg": {"id": "guest1", "code": answer}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(phone.wait_connected(Duration::from_secs(15)));
+        let t = Instant::now();
+        let mut state = String::new();
+        while t.elapsed() < Duration::from_secs(20) {
+            let _ = phone.send_audio(&[0xf8, 0xff, 0xfe, 1], Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(100));
+            state = guests(&handle(&s, &json!({"op": "state"})))[0]["state"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            if state == "green_room" {
+                break;
+            }
+        }
+        assert_eq!(state, "green_room", "waiting, not on air");
+        let r = handle(&s, &json!({"op": "state"}));
+        assert!(!scenes(&r).contains(&"guest1".to_owned()));
+        // brought in: a scene and a mixer input
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_admit", "arg": {"id": "guest1"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(scenes(&r).contains(&"guest1".to_owned()));
+        assert!(r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["kind"] == "channel" && i["id"] == "guest1"));
+        assert_eq!(guests(&r)[0]["state"], "on");
+        // muted, then removed
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_mute", "arg": {"id": "guest1", "on": true}}),
+        );
+        assert_eq!(guests(&r)[0]["muted"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_remove", "arg": {"id": "guest1"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(guests(&r).is_empty());
+        assert!(
+            !scenes(&r).contains(&"guest1".to_owned()),
+            "taken out of the show"
+        );
+        phone.close();
     }
 
     #[test]

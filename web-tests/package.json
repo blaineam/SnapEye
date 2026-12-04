@@ -11,7 +11,7 @@
     "mobile": "node mobile.mjs",
     "visual": "node visual.mjs",
     "guest": "node guest.mjs",
-    "interop": "node interop.mjs && node interop-studio.mjs",
+    "interop": "node interop.mjs && node interop-studio.mjs && node interop-guest.mjs",
     "studio": "node studio/studio.test.mjs",
     "browser": "node e2e.mjs && node pwa.mjs && node a11y.mjs && node mobile.mjs && node visual.mjs",
     "slides": "node --test slides/slides.test.mjs"

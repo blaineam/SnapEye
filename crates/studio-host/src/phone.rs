@@ -28,13 +28,31 @@ pub const PHONE_SOURCE: &str = "phone";
 pub type PhoneAudio = Arc<Mutex<HashMap<String, VecDeque<f32>>>>;
 
 /// What the phone's link needs from the show.
-pub struct HostSink {
+pub(crate) struct HostSink {
     rig: Arc<Mutex<Rig>>,
     start: Instant,
     audio: PhoneAudio,
     mixer: Arc<Mutex<AudioEngine>>,
     last_picture: AtomicU64,
     state: Mutex<Option<SourceState>>,
+}
+
+impl HostSink {
+    pub(crate) fn new(
+        rig: Arc<Mutex<Rig>>,
+        start: Instant,
+        audio: PhoneAudio,
+        mixer: Arc<Mutex<AudioEngine>>,
+    ) -> Self {
+        HostSink {
+            rig,
+            start,
+            audio,
+            mixer,
+            last_picture: AtomicU64::new(0),
+            state: Mutex::new(None),
+        }
+    }
 }
 
 impl SourceSink for HostSink {

@@ -280,7 +280,7 @@ jobs:
           sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
           if command -v ffmpeg; then echo "ffmpeg is still on PATH"; exit 1; fi
       - run: cargo build --locked -p studio-io --example browser_receiver
-      - run: cargo build --locked -p studio-host --example phone_host
+      - run: cargo build --locked -p studio-host --example phone_host --example guest_host
       - run: npm ci --ignore-scripts
         working-directory: web-tests
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
@@ -290,6 +290,7 @@ jobs:
         env:
           SNAPEYE_RECEIVER_BIN: ${{ github.workspace }}/target/debug/examples/browser_receiver
           SNAPEYE_STUDIO_BIN: ${{ github.workspace }}/target/debug/examples/phone_host
+          SNAPEYE_GUEST_BIN: ${{ github.workspace }}/target/debug/examples/guest_host
           STUDIO_REQUIRE_ADAPTER: "1"
 
   scripts:
