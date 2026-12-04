@@ -399,6 +399,12 @@ impl Broadcaster {
 
     /// One picture of the program (at the canvas size) at `now_ms` since the show started.
     pub fn push_frame(&mut self, frame: &Arc<Frame>, now_ms: u32) {
+        self.push_frames(frame, frame, now_ms);
+    }
+
+    /// As [`Self::push_frame`] with a separate picture for SRT destinations (the program with the
+    /// marks that are on for SRT; RTMP and WHIP get `stream`).
+    pub fn push_frames(&mut self, stream: &Arc<Frame>, srt: &Arc<Frame>, now_ms: u32) {
         for (id, s) in &mut self.sessions {
             let Some(spec) = self.specs.get(id) else {
                 continue;
@@ -410,6 +416,11 @@ impl Broadcaster {
                 continue;
             }
             let Some(tx) = &s.tx else { continue };
+            let frame = if spec.kind == DestKind::Srt {
+                srt
+            } else {
+                stream
+            };
             match tx.try_send(Msg::Video(frame.clone(), now_ms)) {
                 Ok(()) => s.last_video_ms = Some(now_ms),
                 Err(TrySendError::Full(_)) => s.dropped_here += 1,

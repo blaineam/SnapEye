@@ -1924,14 +1924,16 @@ fn start(config: &HostConfig) -> Running {
                                 // for the stream (each scales it to its own size); NDI its own.
                                 if let Ok(mut b) = broadcast_tick.try_lock() {
                                     if b.active() {
-                                        let stream = v
+                                        // RTMP and WHIP get the stream's marks, SRT its own.
+                                        let stream = Arc::new(out.for_stream().clone());
+                                        let srt = v
                                             .frame_for(
-                                                studio_core::bug::OutputKind::Stream,
+                                                studio_core::bug::OutputKind::Srt,
                                                 &out.live,
                                                 now,
                                             )
-                                            .unwrap_or_else(|| out.live.clone());
-                                        b.push_frame(&Arc::new(stream), (now / 1000) as u32);
+                                            .map_or_else(|| stream.clone(), Arc::new);
+                                        b.push_frames(&stream, &srt, (now / 1000) as u32);
                                         if b.ndi_name().is_some() {
                                             let ndi = v
                                                 .frame_for(
@@ -3409,6 +3411,13 @@ mod tests {
         );
     }
 
+    fn red_png() -> Vec<u8> {
+        let h = "89504e470d0a1a0a0000000d4948445200000008000000080806000000c40fbe8b0000001249444154789c63f8cfc0f01f1f6618190a00c2d77f812f71e0010000000049454e44ae426082";
+        (0..h.len() / 2)
+            .map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap())
+            .collect()
+    }
+
     fn hex_png() -> Vec<u8> {
         let h = "89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000A49444154789C63000100000500010D0A2DB40000000049454E44AE426082";
         (0..h.len() / 2)
@@ -3598,6 +3607,156 @@ mod tests {
         );
         press("bug_enable", json!({"mark": "bug", "on": false}));
         assert!(settle(false), "taking it down clears it");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture from 1.5 s into an MP4 as RGB bytes (after the mark has faded in), via ffmpeg as an independent reader.
+    fn first_picture(path: &str) -> Option<(usize, usize, Vec<u8>)> {
+        let probe = std::process::Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "v",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(path)
+            .output()
+            .ok()?;
+        let wh = String::from_utf8_lossy(&probe.stdout);
+        let (w, h) = wh.trim().split_once(',')?;
+        let (w, h): (usize, usize) = (w.parse().ok()?, h.parse().ok()?);
+        let raw = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-ss", "1.5", "-i"])
+            .arg(path)
+            .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+            .output()
+            .ok()?
+            .stdout;
+        (raw.len() == w * h * 3).then_some((w, h, raw))
+    }
+
+    #[test]
+    fn the_brand_mark_is_on_the_stream_only_when_its_stream_switch_is_on() {
+        use studio_io::rtmp_server::RtmpTestServer;
+        if studio_io::encode::find_ffmpeg().is_none() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_FFMPEG").is_none(),
+                "ffmpeg is required here"
+            );
+            eprintln!("skipped: no ffmpeg");
+            return;
+        }
+        studio_io::secrets::use_memory_store_for_tests();
+        let dir = std::env::temp_dir().join(format!("studio-host-mark-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = StudioState::new(HostConfig {
+            keys_file: Some(dir.join("keys.json")),
+            ..HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        // A solid red mark in the top-left corner.
+        let logo = dir.join("mark.png");
+        std::fs::write(&logo, red_png()).unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"image": logo.display().to_string(),
+                "anchor": "top_left", "size_pct": 20, "margin_pct": 2, "outputs": {"stream": true, "recording": false}}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_enable", "arg": {"mark": "bug", "on": true}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let server = RtmpTestServer::start().unwrap();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"id": "d", "name": "D", "kind": "rtmp",
+                "url": server.url("live"), "key": "k", "width": 640, "height": 360, "video_kbps": 1500}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let run = |label: &str| -> (usize, usize, Vec<u8>) {
+            let r = handle(
+                &s,
+                &json!({"op": "press", "id": "stream_start", "arg": {"id": "d"}}),
+            );
+            assert_eq!(r["ok"], true, "{label}: {r}");
+            let t = Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_millis(250));
+                let r = handle(&s, &json!({"op": "state"}));
+                let d = r["state"]["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|i| i["kind"] == "stream")
+                    .unwrap()["destinations"][0]
+                    .clone();
+                if d["state"] == "live"
+                    && server.sessions().last().is_some_and(|x| x.video.len() > 90)
+                {
+                    break;
+                }
+                assert!(
+                    t.elapsed() < Duration::from_secs(30),
+                    "{label}: never live {d}"
+                );
+            }
+            let r = handle(
+                &s,
+                &json!({"op": "press", "id": "stream_stop", "arg": {"id": "d"}}),
+            );
+            assert_eq!(r["ok"], true);
+            let state = handle(&s, &json!({"op": "state"}));
+            let path = state["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "stream")
+                .unwrap()["destinations"][0]["backupPath"]
+                .as_str()
+                .map(str::to_owned);
+            let _ = path;
+            // the backup of the session just stopped is the newest file in the backup folder
+            let mut files: Vec<_> = std::fs::read_dir(dir.join("Stream backups"))
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .collect();
+            files.sort_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+            first_picture(files.last().unwrap().to_str().unwrap()).expect("decoded the backup")
+        };
+        let red = |p: &(usize, usize, Vec<u8>), x: usize, y: usize| {
+            let i = (y * p.0 + x) * 3;
+            p.2[i] > 180 && p.2[i + 1] < 90 && p.2[i + 2] < 90
+        };
+        // switch on: the corner of the streamed picture is the mark, the far corner is not
+        let on = run("mark on");
+        assert!(
+            red(&on, 30, 30),
+            "the mark is in the streamed picture's corner"
+        );
+        assert!(!red(&on, on.0 - 30, on.1 - 30));
+        // switch off for the stream: the same corner is the show again
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "bug_set", "arg": {"mark": "bug", "outputs": {"stream": false}}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        std::thread::sleep(Duration::from_millis(1100)); // a new backup file name
+        let off = run("mark off");
+        assert!(
+            !red(&off, 30, 30),
+            "no mark on the stream when its switch is off"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
