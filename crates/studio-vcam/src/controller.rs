@@ -183,9 +183,9 @@ mod tests {
         assert!(c.enabled);
         c.press(
             "vcam_source",
-            &json!({"source": "layout", "layout": "Sermon"}),
+            &json!({"source": "layout", "layout": "Main Layout"}),
         );
-        assert_eq!(c.cfg.source, VcamSource::Layout("Sermon".into()));
+        assert_eq!(c.cfg.source, VcamSource::Layout("Main Layout".into()));
         assert_eq!(
             c.press("vcam_source", &json!({"source": "layout"})),
             Effect::None
