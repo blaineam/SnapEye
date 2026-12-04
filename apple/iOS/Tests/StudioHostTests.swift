@@ -235,15 +235,30 @@ final class StudioHostTests: XCTestCase {
         // Taking the scene starts the clip.
         await model.press("preview:" + scene.itemID); await model.press("cut")
         // Starting is asynchronous: the clip is "preparing" until its first picture is ready.
+        ReaderTrace.reset()
         let started = Date()
         while model.state.clips.first?.state != "playing" && Date().timeIntervalSince(started) < 60 { try await Task.sleep(for: .milliseconds(200)); await model.refresh() }
         clip = try XCTUnwrap(model.state.clips.first); XCTAssertEqual(clip.state, "playing")
+        // Each control takes effect asynchronously on a slow runner (a seek reopens the file's reader): wait for the result, and
+        // when it never comes print what the engine and the reader did.
+        func settle(_ what: String, _ ok: (MediaClip) -> Bool) async throws {
+            let t = Date()
+            while Date().timeIntervalSince(t) < 60 {
+                await model.refresh()
+                if let c = model.state.clips.first, ok(c) { return }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            let c = model.state.clips.first
+            print("CLIPDIAG \(what): state \(c?.state ?? "none") position \(Double(c?.positionUs ?? 0) / 1e6) s message \(model.message ?? "-")")
+            ReaderTrace.dump().suffix(60).forEach { print("CLIPDIAG", $0) }
+            XCTFail("\(what): the clip is \(c?.state ?? "gone") at \(Double(c?.positionUs ?? 0) / 1e6) s")
+        }
         await model.press("media_pause", arg: ["clip": id])
-        XCTAssertEqual(try XCTUnwrap(model.state.clips.first).state, "paused")
+        try await settle("pause") { $0.state == "paused" }
         await model.press("media_seek", arg: ["clip": id, "ms": 4000])
-        XCTAssertEqual(Double(try XCTUnwrap(model.state.clips.first).positionUs) / 1e6, 4.0, accuracy: 0.3)
+        try await settle("seek to 4 s") { abs(Double($0.positionUs) / 1e6 - 4.0) <= 0.3 }
         await model.press("media_stop", arg: ["clip": id])
-        XCTAssertEqual(try XCTUnwrap(model.state.clips.first).state, "idle")
+        try await settle("stop") { $0.state == "idle" }
         // Not a video: refused in words.
         let bad = dir.appendingPathComponent("notes.txt"); try Data("hello".utf8).write(to: bad)
         await model.press("media_import", arg: ["path": bad.path, "name": "notes", "duration_us": 1_000_000])
