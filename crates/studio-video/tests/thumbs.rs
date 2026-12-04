@@ -126,9 +126,22 @@ fn thumbnails_come_at_the_asked_rate_and_not_while_behind() {
         .filter(|n| !t.update(n * 40_000, &frames, &p, false).is_empty())
         .count();
     assert!((9..=11).contains(&made), "{made} thumbnails in 2 s");
-    // Behind: none made, and ticking on makes one as soon as it catches up.
-    assert!(t.update(10_000_000, &frames, &p, true).is_empty());
-    assert!(!t.update(10_040_000, &frames, &p, false).is_empty());
+    // Behind: none made for a while, but not for ever (a machine that is always behind still
+    // gets its strip), and one is made as soon as it catches up.
+    assert!(
+        !t.update(10_000_000, &frames, &p, true).is_empty(),
+        "the first after a quiet spell"
+    );
+    assert!(
+        t.update(10_300_000, &frames, &p, true).is_empty(),
+        "held off while behind"
+    );
+    assert!(t.update(10_900_000, &frames, &p, true).is_empty());
+    assert!(
+        !t.update(11_100_000, &frames, &p, true).is_empty(),
+        "but not beyond a second"
+    );
+    assert!(!t.update(11_400_000, &frames, &p, false).is_empty());
     // Switched off: nothing, and nothing kept.
     t.set_request(None);
     assert!(t.update(20_000_000, &frames, &p, false).is_empty());

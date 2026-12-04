@@ -93,7 +93,10 @@ impl Thumbnails {
             return Vec::new();
         };
         let period = 1_000_000 / u64::from(req.fps.clamp(1, 30));
-        if behind || self.last_at.is_some_and(|t| now < t + period) {
+        // A tick that is running behind skips the strip's pictures, but never for more than a
+        // second: a machine whose every tick is slow (a software renderer) still gets them.
+        let held_off = behind && self.last_at.is_some_and(|t| now < t + 1_000_000);
+        if held_off || self.last_at.is_some_and(|t| now < t + period) {
             return Vec::new();
         }
         self.last_at = Some(now);

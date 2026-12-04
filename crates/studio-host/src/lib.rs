@@ -2596,7 +2596,8 @@ mod tests {
             s.feed_mic(&[0.0; 160], 16_000),
             "ignored unless armed, but accepted"
         );
-        for _ in 0..100 {
+        // (A software renderer on a hosted runner takes the better part of a second per picture.)
+        for _ in 0..500 {
             if ticks.load(Ordering::SeqCst) > 2 {
                 break;
             }
@@ -3114,7 +3115,8 @@ mod tests {
         let r = handle(&s, &json!({"op": "press", "id": "rerender"}));
         assert_eq!(r["ok"], true, "{r}");
         let mut last = Value::Null;
-        for _ in 0..450 {
+        // (4 s of 1080p through a software renderer: minutes on a hosted Windows runner.)
+        for _ in 0..1500 {
             std::thread::sleep(Duration::from_millis(200));
             last = edit(&handle(&s, &json!({"op": "state"})))["rerender"].clone();
             if last["state"] != "running" {
@@ -3835,7 +3837,7 @@ mod tests {
         );
         assert_eq!(r["ok"], true, "{r}");
         let mut uri = Value::Null;
-        for _ in 0..40 {
+        for _ in 0..150 {
             std::thread::sleep(Duration::from_millis(100));
             uri = handle(&s, &json!({"op": "thumbnail", "id": scene}))["thumbnail"].clone();
             if !uri.is_null() {
