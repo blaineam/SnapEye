@@ -56,6 +56,20 @@ pub enum StudioError {
     BadBug(String),
     #[error("no bug mark called '{0}'")]
     UnknownMark(String),
+    #[error("{0}")]
+    BadShow(String),
+    #[error("no show called '{0}'")]
+    UnknownShow(String),
+    #[error("no preset called '{0}'")]
+    UnknownPreset(String),
+    #[error("{0}")]
+    BadPreset(String),
+    #[error("already paused")]
+    AlreadyPaused,
+    #[error("not paused")]
+    NotPaused,
+    #[error("add a scene to pause on (a 'standby' scene, or choose one in the pause settings)")]
+    NoPauseScene,
     #[error("already on standby")]
     AlreadyStandby,
     #[error("not on standby")]
@@ -79,6 +93,26 @@ struct Active {
 struct Recording {
     started_at: Micros,
     edit: EditList,
+    /// While the recording is paused (see `Studio::pause`): since when, and how long it has been
+    /// paused before. The recording's clock does not run while it is paused.
+    paused_since: Option<Micros>,
+    paused_total: Micros,
+}
+
+impl Recording {
+    /// The recording clock at show time `now`.
+    fn at(&self, now: Micros) -> Micros {
+        self.paused_since
+            .unwrap_or(now)
+            .saturating_sub(self.started_at)
+            .saturating_sub(self.paused_total)
+    }
+}
+
+/// A paused program: where to come back to and whether the recording was paused with it.
+struct Paused {
+    return_to: Option<Id>,
+    recording_paused: bool,
 }
 
 /// A scene went to the program or the preview: what a camera rig, a light desk or a lyrics
@@ -146,6 +180,12 @@ pub struct Studio {
     live: bool,
     rundown_undo: Vec<RundownSnap>,
     rundown_redo: Vec<RundownSnap>,
+    /// Seconds since 1970 as the host last said (for "upcoming").
+    wall: Option<i64>,
+    open_show: Option<Id>,
+    active_preset: Option<Id>,
+    preflight_inputs: Option<crate::show::PreflightInputs>,
+    paused: Option<Paused>,
 }
 
 /// The rundown as it was before an edit (for undo and redo).
@@ -186,6 +226,11 @@ impl Studio {
             live: false,
             rundown_undo: vec![],
             rundown_redo: vec![],
+            wall: None,
+            open_show: None,
+            active_preset: None,
+            preflight_inputs: None,
+            paused: None,
         }
     }
 
@@ -484,7 +529,7 @@ impl Studio {
             },
         );
         if let Some(rec) = &mut self.recording {
-            let at = now.saturating_sub(rec.started_at);
+            let at = rec.at(now);
             let _ = rec.edit.record_layout(LayoutEvent {
                 at,
                 scene,
@@ -545,7 +590,7 @@ impl Studio {
             },
         );
         if let Some(rec) = &mut self.recording {
-            let at = now.saturating_sub(rec.started_at);
+            let at = rec.at(now);
             let _ = rec.edit.record_layout(LayoutEvent {
                 at,
                 scene: scene.into(),
@@ -582,7 +627,7 @@ impl Studio {
             self.speaking.retain(|s| s != slot);
         }
         if let Some(rec) = &mut self.recording {
-            let at = now.saturating_sub(rec.started_at);
+            let at = rec.at(now);
             rec.edit.record_speaking(SpeakingEvent {
                 at,
                 slot: slot.into(),
@@ -779,7 +824,7 @@ impl Studio {
                 .project
                 .scene(scene)
                 .and_then(|s| s.primary_source().cloned());
-            let at = now.saturating_sub(rec.started_at);
+            let at = rec.at(now);
             // A switch before the recording's first millisecond is the same instant.
             let _ = rec.edit.record(EditEvent {
                 at,
@@ -859,6 +904,8 @@ impl Studio {
         self.recording = Some(Recording {
             started_at: now,
             edit,
+            paused_since: None,
+            paused_total: 0,
         });
         self.last_edit = None;
         Ok(())
@@ -868,7 +915,8 @@ impl Studio {
     pub fn stop_recording(&mut self, now: Micros) -> Result<(EditList, Micros), StudioError> {
         let rec = self.recording.take().ok_or(StudioError::NotRecording)?;
         self.last_edit = Some(rec.edit.clone());
-        Ok((rec.edit, now.saturating_sub(rec.started_at)))
+        let len = rec.at(now);
+        Ok((rec.edit, len))
     }
 
     fn standby_scene(&self) -> Option<Id> {
@@ -923,7 +971,7 @@ impl Studio {
         p.show(now);
         self.titles.retain(|x| x.template != template);
         if let Some(rec) = &mut self.recording {
-            let at = now.saturating_sub(rec.started_at);
+            let at = rec.at(now);
             rec.edit.record_title(crate::edit::TitleEvent {
                 at,
                 template: template.into(),
@@ -941,7 +989,7 @@ impl Studio {
         }
         if let Some(rec) = &mut self.recording {
             if !self.titles.is_empty() {
-                let at = now.saturating_sub(rec.started_at);
+                let at = rec.at(now);
                 rec.edit.record_title(crate::edit::TitleEvent {
                     at,
                     template: String::new(),
@@ -1162,6 +1210,17 @@ impl Surface for Studio {
             Control::new("rundown_redo", "Redo rundown edit")
                 .disabled(self.rundown_redo.is_empty()),
         );
+        controls.push(
+            Control::new(
+                "pause",
+                if self.paused.is_some() {
+                    "Resume"
+                } else {
+                    "Pause"
+                },
+            )
+            .active(self.paused.is_some()),
+        );
         let any_bug = p.bug.marks.iter().any(|m| m.enabled);
         controls.push(
             Control::new("bug_enable", if any_bug { "Hide bug" } else { "Show bug" })
@@ -1219,6 +1278,45 @@ impl Surface for Studio {
         }
         for (scene, u) in &p.scene_layouts {
             items.push(json!({"kind": "scene_layout", "scene": scene, "layout": u.layout, "slots": u.slots}));
+        }
+        {
+            let mut shows: Vec<&crate::show::Show> = p.shows.iter().collect();
+            shows.sort_by_key(|s| s.starts_at.unwrap_or(i64::MAX));
+            for sh in shows {
+                let upcoming = self.wall.map(|w| {
+                    sh.starts_at
+                        .is_none_or(|t| t + i64::from(sh.duration_min.unwrap_or(60)) * 60 >= w)
+                });
+                items.push(json!({
+                    "kind": "show", "id": sh.id, "title": sh.title, "description": sh.description,
+                    "starts_at": sh.starts_at, "duration_min": sh.duration_min,
+                    "destinations": sh.destinations, "thumbnail": sh.thumbnail,
+                    "preset": sh.preset, "notes": sh.notes,
+                    "open": self.open_show.as_deref() == Some(sh.id.as_str()),
+                    "upcoming": upcoming,
+                }));
+            }
+            for (pid, pr) in &p.presets {
+                items.push(json!({
+                    "kind": "preset", "id": pid, "name": pr.name, "scenes": pr.scenes.len(),
+                    "cues": pr.rundown.cues.len(),
+                    "active": self.active_preset.as_deref() == Some(pid.as_str()),
+                }));
+            }
+            items.push(json!({
+                "kind": "pause", "paused": self.paused.is_some(),
+                "scene": p.pause.scene,
+                "recording": serde_json::to_value(p.pause.recording).unwrap_or(Value::Null),
+                "recording_paused": self.paused.as_ref().is_some_and(|x| x.recording_paused),
+            }));
+            let checks = self.preflight();
+            let ready = !checks
+                .iter()
+                .any(|c| c.status == crate::show::CheckStatus::Fail);
+            items.push(json!({
+                "kind": "preflight", "ready": ready, "known": self.preflight_inputs.is_some(),
+                "checks": checks,
+            }));
         }
         for (name, r) in &p.rundowns {
             items.push(json!({
@@ -1404,6 +1502,13 @@ impl Surface for Studio {
             | "rundown_new" | "rundown_save" | "rundown_load" | "rundown_delete"
             | "rundown_undo" | "rundown_redo" => {
                 self.rundown_press(id, arg).map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "show_add" | "show_edit" | "show_delete" | "show_duplicate" | "show_open"
+            | "wall_clock" | "preset_save" | "preset_apply" | "preset_delete" | "pause"
+            | "pause_set" | "preflight_inputs" => {
+                self.planning_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
                 return Ok(());
             }
             "live" => {
@@ -1850,7 +1955,7 @@ impl Studio {
     fn note_bug(&mut self, now: Micros, mark: &str, op: crate::edit::BugOp) {
         if let Some(rec) = &mut self.recording {
             rec.edit.record_bug(crate::edit::BugEvent {
-                at: now.saturating_sub(rec.started_at),
+                at: rec.at(now),
                 mark: mark.into(),
                 op,
             });
@@ -2285,7 +2390,7 @@ impl Studio {
     fn record_clip(&mut self, at: Micros, clip: &str, op: crate::edit::MediaOp) {
         if let Some(rec) = &mut self.recording {
             rec.edit.record_media(crate::edit::MediaEvent {
-                at: at.saturating_sub(rec.started_at),
+                at: rec.at(at),
                 clip: clip.into(),
                 op,
             });
@@ -2877,6 +2982,523 @@ fn command_op(c: &MediaCommand) -> &'static str {
     }
 }
 
+// ----- shows, presets, pause and pre-flight -----
+
+fn slug(s: &str) -> String {
+    let t: String = s
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    t.split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+impl Studio {
+    /// The host tells the engine the wall-clock time (seconds since 1970) so the shows list can say
+    /// what is still to come.
+    pub fn set_wall_clock(&mut self, unix_secs: i64) {
+        self.wall = Some(unix_secs);
+    }
+
+    /// The dated shows as an iCalendar (`.ics`) file.
+    pub fn shows_ics(&self) -> String {
+        crate::show::to_ics(&self.project.shows, self.wall.unwrap_or(0))
+    }
+
+    pub fn open_show(&self) -> Option<&Id> {
+        self.open_show.as_ref()
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.is_some()
+    }
+
+    fn show_fields(&self, a: &Value, show: &mut crate::show::Show) -> Result<(), String> {
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        if let Some(v) = a.get("title") {
+            show.title = v.as_str().ok_or("title is text")?.trim().to_string();
+        }
+        if show.title.is_empty() {
+            return Err("a show needs a title".into());
+        }
+        if let Some(t) = text("description") {
+            show.description = t.into();
+        }
+        if let Some(t) = text("notes") {
+            show.notes = t.into();
+        }
+        match a.get("starts_at") {
+            None => {}
+            Some(Value::Null) => show.starts_at = None,
+            Some(v) => show.starts_at = Some(v.as_i64().ok_or("starts_at is seconds since 1970")?),
+        }
+        match a.get("duration_min") {
+            None => {}
+            Some(Value::Null) => show.duration_min = None,
+            Some(v) => {
+                let m = v
+                    .as_u64()
+                    .filter(|m| (1..=1440).contains(m))
+                    .ok_or("a show runs 1 to 1440 minutes")?;
+                show.duration_min = Some(m as u32);
+            }
+        }
+        match a.get("thumbnail") {
+            None => {}
+            Some(Value::Null) => show.thumbnail = None,
+            Some(v) => {
+                show.thumbnail = Some(v.as_str().ok_or("thumbnail is a path or data URL")?.into())
+            }
+        }
+        match a.get("preset") {
+            None => {}
+            Some(Value::Null) => show.preset = None,
+            Some(v) => {
+                let p = v.as_str().ok_or("preset is a preset id")?;
+                if !self.project.presets.contains_key(p) {
+                    return Err(StudioError::UnknownPreset(p.into()).to_string());
+                }
+                show.preset = Some(p.into());
+            }
+        }
+        if let Some(v) = a.get("destinations") {
+            let list = v.as_array().ok_or("destinations is a list of ids")?;
+            show.destinations = list
+                .iter()
+                .map(|d| {
+                    d.as_str()
+                        .map(String::from)
+                        .ok_or("destinations is a list of ids")
+                })
+                .collect::<Result<_, _>>()?;
+        }
+        Ok(())
+    }
+
+    fn planning_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        let show_idx = |s: &Self| -> Result<usize, String> {
+            let sid = a
+                .get("id")
+                .and_then(Value::as_str)
+                .or(a.as_str())
+                .ok_or("name the show by 'id'")?;
+            s.project
+                .shows
+                .iter()
+                .position(|x| x.id == sid)
+                .ok_or_else(|| StudioError::UnknownShow(sid.into()).to_string())
+        };
+        match id {
+            "wall_clock" => {
+                let v = a
+                    .get("unix")
+                    .or(Some(a))
+                    .and_then(Value::as_i64)
+                    .ok_or("'wall_clock' needs 'unix' seconds")?;
+                self.wall = Some(v);
+                Ok(())
+            }
+            "show_add" => {
+                let mut show = crate::show::Show::default();
+                self.show_fields(a, &mut show)?;
+                show.id = match text("id") {
+                    Some("") => return Err("a show id cannot be empty".into()),
+                    Some(i) => {
+                        if self.project.shows.iter().any(|s| s.id == i) {
+                            return Err(format!("a show called '{i}' already exists"));
+                        }
+                        i.to_string()
+                    }
+                    None => {
+                        let base = slug(&show.title);
+                        let base = if base.is_empty() {
+                            "show".to_string()
+                        } else {
+                            base
+                        };
+                        let mut cand = base.clone();
+                        let mut n = 2;
+                        while self.project.shows.iter().any(|s| s.id == cand) {
+                            cand = format!("{base}-{n}");
+                            n += 1;
+                        }
+                        cand
+                    }
+                };
+                self.project.shows.push(show);
+                Ok(())
+            }
+            "show_edit" => {
+                let i = show_idx(self)?;
+                let mut show = self.project.shows[i].clone();
+                self.show_fields(a, &mut show)?;
+                self.project.shows[i] = show;
+                Ok(())
+            }
+            "show_delete" => {
+                let i = show_idx(self)?;
+                let gone = self.project.shows.remove(i);
+                if self.open_show.as_deref() == Some(gone.id.as_str()) {
+                    self.open_show = None;
+                }
+                Ok(())
+            }
+            "show_duplicate" => {
+                let i = show_idx(self)?;
+                let mut copy = self.project.shows[i].clone();
+                copy.title =
+                    text("title").map_or_else(|| format!("{} (copy)", copy.title), String::from);
+                if copy.title.trim().is_empty() {
+                    return Err("a show needs a title".into());
+                }
+                copy.starts_at = None;
+                let base = slug(&copy.title);
+                let base = if base.is_empty() {
+                    "show".to_string()
+                } else {
+                    base
+                };
+                let mut cand = base.clone();
+                let mut n = 2;
+                while self.project.shows.iter().any(|s| s.id == cand) {
+                    cand = format!("{base}-{n}");
+                    n += 1;
+                }
+                copy.id = cand;
+                self.project.shows.insert(i + 1, copy);
+                Ok(())
+            }
+            "show_open" => {
+                let i = show_idx(self)?;
+                let show = self.project.shows[i].clone();
+                if let Some(p) = &show.preset {
+                    self.apply_preset(now, p).map_err(|e| e.to_string())?;
+                }
+                if !show.destinations.is_empty() {
+                    self.push_host_cue(
+                        now,
+                        "destinations",
+                        json!({"type": "enable", "only": show.destinations}),
+                    );
+                }
+                self.open_show = Some(show.id);
+                Ok(())
+            }
+            "preset_save" => {
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .ok_or("a preset needs a name")?
+                    .to_string();
+                let pid = match text("id") {
+                    Some(i) if !i.is_empty() => i.to_string(),
+                    Some(_) => return Err("a preset id cannot be empty".into()),
+                    None => {
+                        let base = slug(&name);
+                        let base = if base.is_empty() {
+                            "preset".to_string()
+                        } else {
+                            base
+                        };
+                        let mut cand = base.clone();
+                        let mut n = 2;
+                        while self.project.presets.contains_key(&cand) {
+                            cand = format!("{base}-{n}");
+                            n += 1;
+                        }
+                        cand
+                    }
+                };
+                let destinations: Vec<Id> = match a.get("destinations") {
+                    None => vec![],
+                    Some(v) => v
+                        .as_array()
+                        .ok_or("destinations is a list of ids")?
+                        .iter()
+                        .map(|d| {
+                            d.as_str()
+                                .map(String::from)
+                                .ok_or("destinations is a list of ids")
+                        })
+                        .collect::<Result<_, _>>()?,
+                };
+                let p = &self.project;
+                let preset = crate::show::Preset {
+                    id: pid.clone(),
+                    name,
+                    scenes: p.scenes.clone(),
+                    scene_layouts: p.scene_layouts.clone(),
+                    layouts: p.layouts.clone(),
+                    bug: p.bug.clone(),
+                    rundown: p.rundown.clone(),
+                    default_transition: self.transition.clone(),
+                    audio: a.get("audio").cloned().unwrap_or(Value::Null),
+                    destinations,
+                };
+                self.project.presets.insert(pid.clone(), preset);
+                self.active_preset = Some(pid);
+                Ok(())
+            }
+            "preset_apply" => {
+                let pid = text("id").or(a.as_str()).ok_or("name the preset by 'id'")?;
+                self.apply_preset(now, pid).map_err(|e| e.to_string())
+            }
+            "preset_delete" => {
+                let pid = text("id").or(a.as_str()).ok_or("name the preset by 'id'")?;
+                if self.project.presets.remove(pid).is_none() {
+                    return Err(StudioError::UnknownPreset(pid.into()).to_string());
+                }
+                for s in &mut self.project.shows {
+                    if s.preset.as_deref() == Some(pid) {
+                        s.preset = None;
+                    }
+                }
+                if self.active_preset.as_deref() == Some(pid) {
+                    self.active_preset = None;
+                }
+                Ok(())
+            }
+            "pause" => {
+                let on = a.get("on").or(Some(a)).and_then(Value::as_bool);
+                let want = on.unwrap_or(self.paused.is_none());
+                if !want {
+                    return self.unpause(now).map_err(|e| e.to_string());
+                }
+                let recording = match text("recording") {
+                    None => None,
+                    Some("pause") => Some(crate::show::PauseRecording::Pause),
+                    Some("continue") => Some(crate::show::PauseRecording::Continue),
+                    Some(o) => return Err(format!("'{o}' is not pause or continue")),
+                };
+                self.pause(now, text("scene"), recording)
+                    .map_err(|e| e.to_string())
+            }
+            "pause_set" => {
+                let mut cfg = self.project.pause.clone();
+                match a.get("scene") {
+                    None => {}
+                    Some(Value::Null) => cfg.scene = None,
+                    Some(v) => {
+                        let sc = v.as_str().ok_or("scene is a scene id")?;
+                        if self.project.scene(sc).is_none() {
+                            return Err(StudioError::UnknownScene(sc.into()).to_string());
+                        }
+                        cfg.scene = Some(sc.into());
+                    }
+                }
+                match text("recording") {
+                    None => {}
+                    Some("pause") => cfg.recording = crate::show::PauseRecording::Pause,
+                    Some("continue") => cfg.recording = crate::show::PauseRecording::Continue,
+                    Some(o) => return Err(format!("'{o}' is not pause or continue")),
+                }
+                self.project.pause = cfg;
+                Ok(())
+            }
+            _ => {
+                // preflight_inputs {...}
+                let inputs: crate::show::PreflightInputs = serde_json::from_value(a.clone())
+                    .map_err(|e| format!("bad pre-flight facts: {e}"))?;
+                self.preflight_inputs = Some(inputs);
+                Ok(())
+            }
+        }
+    }
+
+    fn push_host_cue(&mut self, now: Micros, target: &str, payload: Value) {
+        if self.host_cues.len() >= 1024 {
+            self.host_cues.remove(0);
+        }
+        self.host_cues.push(HostCue {
+            at: now,
+            target: target.into(),
+            payload,
+            origin: Origin::Manual,
+        });
+    }
+
+    /// Bring a saved preset back: scenes, layouts, the bug, the rundown and the default
+    /// transition replace the current ones; the host is told the audio state and destinations to
+    /// restore (host cues for `audio` and `destinations`). Refused when a scene needs a source
+    /// that is not here, or the scene on air or in preview is not in the preset.
+    pub fn apply_preset(&mut self, now: Micros, id: &str) -> Result<(), StudioError> {
+        let p = self
+            .project
+            .presets
+            .get(id)
+            .cloned()
+            .ok_or_else(|| StudioError::UnknownPreset(id.into()))?;
+        for sc in &p.scenes {
+            for l in &sc.layers {
+                if !self.project.sources.iter().any(|s| s.id == l.source) {
+                    return Err(StudioError::BadPreset(format!(
+                        "'{}' needs the source '{}', which is not here",
+                        p.name, l.source
+                    )));
+                }
+            }
+        }
+        for (what, scene) in [("on air", &self.program), ("in preview", &self.preview)] {
+            if let Some(s) = scene {
+                if !p.scenes.iter().any(|x| &x.id == s) {
+                    return Err(StudioError::BadPreset(format!(
+                        "the scene '{s}' is {what} but not in '{}'; take another scene first",
+                        p.name
+                    )));
+                }
+            }
+        }
+        self.project.scenes = p.scenes;
+        self.project.scene_layouts = p.scene_layouts;
+        self.project.layouts = p.layouts;
+        self.project.bug = p.bug;
+        self.bug_rt.clear();
+        self.project.rundown = p.rundown.clone();
+        self.project.rundown_name = None;
+        self.runner.set_rundown(p.rundown);
+        self.runner.reset();
+        self.rundown_undo.clear();
+        self.rundown_redo.clear();
+        self.transition = p.default_transition.clone();
+        self.project.default_transition = p.default_transition;
+        self.live_layouts.clear();
+        self.active_preset = Some(id.into());
+        if !p.audio.is_null() {
+            self.push_host_cue(now, "audio", json!({"type": "restore", "state": p.audio}));
+        }
+        if !p.destinations.is_empty() {
+            self.push_host_cue(
+                now,
+                "destinations",
+                json!({"type": "enable", "only": p.destinations}),
+            );
+        }
+        Ok(())
+    }
+
+    /// Hold the program on a scene (the one given, else the project's pause scene, else the
+    /// standby scene) without ending the show. The stream goes on; the recording pauses or
+    /// goes on as asked (the project's setting when `None`).
+    pub fn pause(
+        &mut self,
+        now: Micros,
+        scene: Option<&str>,
+        recording: Option<crate::show::PauseRecording>,
+    ) -> Result<(), StudioError> {
+        if self.paused.is_some() {
+            return Err(StudioError::AlreadyPaused);
+        }
+        if self.on_standby {
+            return Err(StudioError::AlreadyStandby);
+        }
+        let hold: Id = match scene {
+            Some(s) => s.into(),
+            None => self
+                .project
+                .pause
+                .scene
+                .clone()
+                .filter(|s| self.project.scene(s).is_some())
+                .or_else(|| self.standby_scene())
+                .ok_or(StudioError::NoPauseScene)?,
+        };
+        self.has_scene(&hold)?;
+        let mode = recording.unwrap_or(self.project.pause.recording);
+        let pause_rec = mode == crate::show::PauseRecording::Pause;
+        let mut recording_paused = false;
+        if pause_rec {
+            if let Some(rec) = &mut self.recording {
+                rec.paused_since = Some(now);
+                recording_paused = true;
+            }
+        }
+        let return_to = self.program.clone();
+        self.paused = Some(Paused {
+            return_to,
+            recording_paused,
+        });
+        self.switch(now, &hold, Some(Transition::Cut), Origin::Manual)
+    }
+
+    /// Come back from a pause to the scene that was on.
+    pub fn unpause(&mut self, now: Micros) -> Result<(), StudioError> {
+        let p = self.paused.take().ok_or(StudioError::NotPaused)?;
+        if p.recording_paused {
+            if let Some(rec) = &mut self.recording {
+                if let Some(since) = rec.paused_since.take() {
+                    rec.paused_total += now.saturating_sub(since);
+                }
+            }
+        }
+        match p.return_to.filter(|r| self.project.scene(r).is_some()) {
+            Some(back) => self.switch(now, &back, None, Origin::Manual),
+            None => Ok(()),
+        }
+    }
+
+    /// The pre-flight checks now (see `design/STUDIO-PROTOCOL.md`, "Before going live").
+    pub fn preflight(&self) -> Vec<crate::show::Check> {
+        use crate::scene::SourceKind;
+        let scenes_with = |src: &str| -> Vec<Id> {
+            self.project
+                .scenes
+                .iter()
+                .filter(|sc| {
+                    sc.layers.iter().any(|l| l.visible && l.source == src)
+                        || self
+                            .project
+                            .scene_layouts
+                            .get(&sc.id)
+                            .is_some_and(|u| u.slots.values().any(|v| v == src))
+                })
+                .map(|sc| sc.id.clone())
+                .collect()
+        };
+        let live_sources = self
+            .project
+            .sources
+            .iter()
+            .filter(|s| {
+                matches!(
+                    s.kind,
+                    SourceKind::Camera { .. }
+                        | SourceKind::Phone { .. }
+                        | SourceKind::Ndi { .. }
+                        | SourceKind::Screen { .. }
+                        | SourceKind::Window { .. }
+                )
+            })
+            .map(|s| (s.id.clone(), s.name.clone(), scenes_with(&s.id)))
+            .filter(|(_, _, scenes)| !scenes.is_empty())
+            .collect();
+        let show_minutes = self
+            .open_show
+            .as_ref()
+            .and_then(|id| self.project.shows.iter().find(|s| &s.id == id))
+            .and_then(|s| s.duration_min);
+        let facts = crate::show::PreflightFacts {
+            program: self.program.as_ref(),
+            preview: self.preview.as_ref(),
+            live_sources,
+            problems: self.project.problems(),
+            show_minutes,
+        };
+        crate::show::preflight(self.preflight_inputs.as_ref(), &facts)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2887,7 +3509,7 @@ mod tests {
 
     fn project() -> Project {
         let mut p = Project::new("Test");
-        for (id, scene) in [("cam1", "wide"), ("cam2", "pastor"), ("cam3", "standby")] {
+        for (id, scene) in [("cam1", "wide"), ("cam2", "speaker"), ("cam3", "standby")] {
             p.sources.push(Source {
                 id: id.into(),
                 name: id.into(),
@@ -2914,7 +3536,7 @@ mod tests {
                 id: "c2".into(),
                 name: "Speaker".into(),
                 actions: vec![
-                    scene("pastor"),
+                    scene("speaker"),
                     CueAction::Title {
                         template: "lower-third".into(),
                         values: [("name".to_string(), "Ann".to_string())].into(),
@@ -2936,11 +3558,11 @@ mod tests {
             s.transition_frame(0).is_none(),
             "the first thing on air has nothing to fade from"
         );
-        s.set_preview("pastor").unwrap();
+        s.set_preview("speaker").unwrap();
         s.take(secs(1), Origin::Manual).unwrap();
         assert_eq!(s.preview().map(String::as_str), Some("wide"));
         let (from, to, f) = s.transition_frame(secs(1) + ms(250)).unwrap();
-        assert_eq!((from.unwrap().as_str(), to.as_str()), ("wide", "pastor"));
+        assert_eq!((from.unwrap().as_str(), to.as_str()), ("wide", "speaker"));
         assert!((f.incoming.alpha - 0.5).abs() < 1e-5);
         s.tick(secs(2)).unwrap();
         assert!(s.transition_frame(secs(2)).is_none());
@@ -2961,7 +3583,7 @@ mod tests {
         let mut s = Studio::new(project());
         s.switch(0, "wide", None, Origin::Manual).unwrap();
         s.start_recording(secs(10)).unwrap();
-        s.switch(secs(14), "pastor", Some(Transition::Cut), Origin::Auto)
+        s.switch(secs(14), "speaker", Some(Transition::Cut), Origin::Auto)
             .unwrap();
         s.switch(secs(20), "wide", None, Origin::Manual).unwrap();
         let (l, len) = s.stop_recording(secs(25)).unwrap();
@@ -2982,7 +3604,7 @@ mod tests {
             v,
             [
                 (0, "wide", "cam1", Origin::Manual),
-                (secs(4), "pastor", "cam2", Origin::Auto),
+                (secs(4), "speaker", "cam2", Origin::Auto),
                 (secs(10), "wide", "cam1", Origin::Manual)
             ]
         );
@@ -2993,7 +3615,7 @@ mod tests {
     #[test]
     fn standby_remembers_and_resume_returns() {
         let mut s = Studio::new(project());
-        s.switch(0, "pastor", None, Origin::Manual).unwrap();
+        s.switch(0, "speaker", None, Origin::Manual).unwrap();
         s.standby(secs(1), Origin::Voice).unwrap();
         assert_eq!(s.program().map(String::as_str), Some("standby"));
         assert_eq!(
@@ -3001,7 +3623,7 @@ mod tests {
             Err(StudioError::AlreadyStandby)
         );
         s.resume(secs(3), Origin::Voice).unwrap();
-        assert_eq!(s.program().map(String::as_str), Some("pastor"));
+        assert_eq!(s.program().map(String::as_str), Some("speaker"));
         assert_eq!(
             s.resume(secs(4), Origin::Voice),
             Err(StudioError::NotStandby)
@@ -3029,7 +3651,7 @@ mod tests {
         s.tick(secs(3)).unwrap();
         assert_eq!(
             s.program().map(String::as_str),
-            Some("pastor"),
+            Some("speaker"),
             "the timer advanced"
         );
         let looks = s.title_looks(secs(5));
@@ -3208,8 +3830,8 @@ mod tests {
         assert!(s.take_scene_changes().is_empty());
         s.press(1, "preview:wide", None).unwrap();
         s.press(2, "take", None).unwrap();
-        s.switch(secs(3), "pastor", None, Origin::Auto).unwrap();
-        s.switch(secs(4), "pastor", None, Origin::Auto).unwrap(); // already on: nothing
+        s.switch(secs(3), "speaker", None, Origin::Auto).unwrap();
+        s.switch(secs(4), "speaker", None, Origin::Auto).unwrap(); // already on: nothing
         s.go(secs(5)).unwrap(); // cue 1 -> wide
         let got: Vec<_> = s
             .take_scene_changes()
@@ -3223,7 +3845,7 @@ mod tests {
                 (2, "wide".to_string(), SceneTarget::Program, Origin::Manual),
                 (
                     secs(3),
-                    "pastor".to_string(),
+                    "speaker".to_string(),
                     SceneTarget::Program,
                     Origin::Auto
                 ),

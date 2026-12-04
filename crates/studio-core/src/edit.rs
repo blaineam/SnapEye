@@ -655,7 +655,7 @@ pub(crate) fn sample() -> EditList {
         .unwrap();
     l.record(ev(
         secs(4),
-        "pastor",
+        "speaker",
         "cam2",
         Transition::Fade {
             duration_us: secs(1),
@@ -663,7 +663,7 @@ pub(crate) fn sample() -> EditList {
         Origin::Auto,
     ))
     .unwrap();
-    l.record(ev(secs(9), "choir", "cam3", Transition::Cut, Origin::Cue))
+    l.record(ev(secs(9), "group", "cam3", Transition::Cut, Origin::Cue))
         .unwrap();
     l.record(ev(
         secs(12),
@@ -695,7 +695,7 @@ pub(crate) fn sample_with_layouts() -> EditList {
     };
     l.record_layout(ev(
         secs(6),
-        "pastor",
+        "speaker",
         "pip-br",
         500_000,
         Easing::EaseInOut,
@@ -704,7 +704,7 @@ pub(crate) fn sample_with_layouts() -> EditList {
     .unwrap();
     l.record_layout(ev(
         secs(10),
-        "choir",
+        "group",
         "gallery-4",
         0,
         Easing::Linear,
@@ -772,7 +772,7 @@ mod tests {
         let mut l = sample();
         let ev = EditEvent {
             at: secs(12),
-            scene: "choir".into(),
+            scene: "group".into(),
             source: None,
             transition: Transition::Cut,
             origin: Origin::Manual,
@@ -805,7 +805,7 @@ mod tests {
         assert_eq!(EditList::from_json(&l.to_json()).unwrap(), l);
         let late = LayoutEvent {
             at: secs(5),
-            scene: "pastor".into(),
+            scene: "speaker".into(),
             layout: "x".into(),
             duration_us: 0,
             easing: crate::layout::Easing::Linear,
@@ -814,7 +814,7 @@ mod tests {
         assert_eq!(l.record_layout(late), Err(EditError::OutOfOrder(secs(5))));
         let same = LayoutEvent {
             at: secs(10),
-            scene: "choir".into(),
+            scene: "group".into(),
             layout: "side-by-side".into(),
             duration_us: 0,
             easing: crate::layout::Easing::Linear,

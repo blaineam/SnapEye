@@ -148,6 +148,18 @@ bug_enable
 bug_clear
 cue_bug
 live
+show_add
+show_edit
+show_delete
+show_duplicate
+show_open
+wall_clock
+preset_save
+preset_apply
+preset_delete
+pause
+pause_set
+preflight_inputs
 cue_add
 cue_remove
 cue_move
@@ -195,6 +207,50 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## Shows, presets, pausing and going live
+
+All local to the project file; no accounts and no network.
+
+- **Shows.** A planned show is `{id, title, description, starts_at (seconds since 1970, UTC),
+  duration_min (1 to 1440), destinations[], thumbnail, preset, notes}`. `show_add {title, id?,
+  ...fields}` (the id is made from the title and kept unique), `show_edit {id, ...fields}` (only
+  what is given changes; `null` clears `starts_at`, `duration_min`, `thumbnail`, `preset`),
+  `show_delete {id}`, `show_duplicate {id, title?}` (a copy with no date), `show_open {id}`
+  (applies the show's preset, tells the host the destinations to turn on with a host cue
+  `destinations` `{"type":"enable","only":[...]}`, and marks the show open). `wall_clock {unix}`
+  (or `Studio::set_wall_clock`) gives the engine the time so the state can say `upcoming`.
+  State items `{"kind":"show", id, title, description, starts_at, duration_min, destinations,
+  thumbnail, preset, notes, open, upcoming}` in time order (undated last). The calendar file is
+  `Studio::shows_ics()`: one VEVENT per dated show (UTC times, escaped text, lines folded at 75
+  octets). A bad value, a repeated id or an unknown preset is refused and changes nothing.
+- **Presets.** `preset_save {name, id?, audio?, destinations?}` keeps the scenes, scene layouts,
+  custom layouts, the bug, the rundown and the default transition, plus the audio state and the
+  destinations the host hands over (opaque to the engine); the same id saves over. `preset_apply
+  {id}` brings it back and gives the host the audio state (host cue `audio`
+  `{"type":"restore","state":...}`) and destinations; refused (nothing changes) when a scene needs a
+  source that is not here or the scene on air or in preview is not in the preset. `preset_delete
+  {id}` also clears shows' links to it. State items `{"kind":"preset", id, name, scenes, cues,
+  active}`. Sources are not in a preset: devices differ between machines.
+- **Pause.** `pause {on?, scene?, recording?: "pause"|"continue"}` holds the program on a scene (the
+  given one, else the project's `pause.scene`, else the standby scene; a scene that shows a clip
+  plays it) without ending the show: the stream goes on, and the recording either stops advancing
+  (nothing of the pause is in it, its length and edit list skip the pause) or goes on with the
+  holding scene in it. Pressing again, or `on: false`, returns to the scene that was on. `pause_set
+  {scene?: id|null, recording?}` is the project's default (saved). Key Ctrl+H. State item
+  `{"kind":"pause", paused, scene, recording, recording_paused}` and the control `pause`.
+- **Before going live.** The host gives the facts only it knows with `preflight_inputs {mode:
+  "stream"|"record"|"both", destinations:[{id, name, enabled, key_present}], disk_free_bytes,
+  record_kbps, expected_minutes?, audio_peak_db, sources_live:{source id: bool}, upload_kbps,
+  stream_kbps}`; the state item `{"kind":"preflight", ready, known, checks:[{id, status:
+  pass|warn|fail, title, detail}]}` then lists: `program` (something on air), `destinations` and `keys`
+  (stream modes: one turned on, each with its key), `disk` (recording modes: free space against
+  the bitrate for the show's length, fail below it, warn below twice it), `audio` (peak under
+  -60 dB fails, under -40 dB warns), `cameras` (a camera, phone, NDI, screen or window source in a
+  scene that is on air or in preview fails when it is not sending, warns when it is not on air or
+  not checked), `network` (stream modes: upload under the stream's rate fails, under 1.5 times
+  warns) and `project` (the project's own problems). Without facts it is not `known` and cannot be
+  `ready`. `ready` is true when nothing fails; the details are plain sentences for the operator.
 
 ## Authoring the rundown
 
@@ -349,7 +405,7 @@ gallery grid (any count from 1 to 16, `gallery-N`), content and sidebar. Custom 
 the project as `layouts`.
 
 - **Project:** `layouts` (custom ones) and `scene_layouts`: for each scene the layout it starts with
-  and which source fills each slot (`{"talk": {"layout": "pip-br", "slots": {"content": "deck", "cam1": "pulpit"}}}`).
+  and which source fills each slot (`{"talk": {"layout": "pip-br", "slots": {"content": "deck", "cam1": "closeup"}}}`).
   A scene without an entry draws its own layers as before. Both fields are additive; older files load.
 - **Drawing:** the compositor asks `Studio::scene_tiles(scene, now)` for the tiles of a scene: resolved
   from its layout, and part-way between two layouts while a change is in progress (slots in both glide

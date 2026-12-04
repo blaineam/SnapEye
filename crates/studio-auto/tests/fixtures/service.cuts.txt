@@ -1,8 +1,8 @@
 0.0 wide Silence
 6.0 host Speaker
-19.1 pastor Speaker
+19.1 speaker Speaker
 67.3 wide Crosstalk
-75.3 pastor Speaker
+75.3 speaker Speaker
 81.3 wide Silence
 87.3 reader Speaker
 99.7 wide Silence

@@ -1,4 +1,4 @@
-//! Media clips: video files with their sound, played on a cue (lower-third bumpers, sermon clips,
+//! Media clips: video files with their sound, played on a cue (lower-third bumpers, talk clips,
 //! countdown videos, walk-in loops). This is the model and the clock; decoding the picture and
 //! mixing the sound are the video and audio engines' work, driven from [`crate::studio::Studio`]'s
 //! clip state (see `design/STUDIO-PROTOCOL.md`, "Media clips").

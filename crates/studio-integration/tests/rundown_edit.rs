@@ -102,7 +102,7 @@ fn cues_are_added_in_place_with_every_kind_of_action_and_run_in_order() {
         "cue_add",
         json!({"name":"Camera and mix","id":"mix","actions":[
             {"type":"host","target":"camera","action":{"type":"preset","camera":"c1","preset":2}},
-            {"type":"host","target":"audio","action":{"type":"snapshot","name":"sermon"}},
+            {"type":"host","target":"audio","action":{"type":"snapshot","name":"talk"}},
             {"type":"host","target":"stream","action":{"type":"start"}},
             {"type":"hide_title"},
                 {"type":"note","text":"smile"}

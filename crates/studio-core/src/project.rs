@@ -41,6 +41,15 @@ pub struct Project {
     /// Rundowns saved under a name (additive).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rundowns: BTreeMap<String, Rundown>,
+    /// Planned shows (local only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shows: Vec<crate::show::Show>,
+    /// Saved set-ups, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub presets: BTreeMap<Id, crate::show::Preset>,
+    /// Where the program holds when paused.
+    #[serde(default, skip_serializing_if = "crate::show::PauseConfig::is_default")]
+    pub pause: crate::show::PauseConfig,
     /// The bug: corner marks over the program (additive).
     #[serde(default, skip_serializing_if = "crate::bug::BugConfig::is_empty")]
     pub bug: crate::bug::BugConfig,
@@ -92,6 +101,9 @@ impl Project {
             rundowns: BTreeMap::new(),
             media: vec![],
             bug: Default::default(),
+            shows: vec![],
+            presets: BTreeMap::new(),
+            pause: Default::default(),
             layouts: vec![],
             scene_layouts: BTreeMap::new(),
             default_transition: default_transition(),

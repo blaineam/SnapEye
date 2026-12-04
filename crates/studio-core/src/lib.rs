@@ -17,6 +17,7 @@ pub mod media;
 pub mod project;
 pub mod rundown;
 pub mod scene;
+pub mod show;
 pub mod studio;
 pub mod time;
 pub mod title;

@@ -1,4 +1,4 @@
-//! Luma key: make black (or white) transparent, as church slides need.
+//! Luma key: make black (or white) transparent, as slides on a black background need.
 //! Works on gamma-encoded values, the way the picture is stored.
 
 use serde::{Deserialize, Serialize};

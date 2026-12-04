@@ -12,7 +12,7 @@ fn config() -> DirectorConfig {
                 mic: "m1".into(),
             },
             Camera {
-                scene: "pastor".into(),
+                scene: "speaker".into(),
                 mic: "m2".into(),
             },
             Camera {

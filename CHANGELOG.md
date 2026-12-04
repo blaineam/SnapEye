@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio: shows and scheduling (`show_*`, calendar file), presets (`preset_*`), pause (`pause`, `pause_set`; a paused recording skips the pause), pre-flight checks (`preflight_inputs` and a `preflight` state item), neutral words in engine tests and docs with a lint test. Pending wave.
 - Studio: rundown authoring through presses: `cue_add`, `cue_remove`, `cue_move`, `cue_rename`, `cue_set_actions`, `rundown_new`, `rundown_save`, `rundown_load`, `rundown_delete`, `rundown_undo`, `rundown_redo`, a `host` cue action for camera, audio, stream and NDI commands, cue state items with their actions, named rundowns saved in the project. Pending wave.
 - Studio: the bug (a corner brand mark over the program): up to two project-level marks with anchor, margin, size, opacity, fades, safe areas, per-output switches (stream, recording, virtual camera, NDI, SRT, preview), only-while-live, presses `bug_set`, `bug_enable`, `bug_clear`, a `bug` cue action, Ctrl+B, and `bug_events` in the edit list. The compositor and the window are the video and UI workers'. Pending wave.
 - Studio media: adopted the Studio window's names. `media_import {path, ...}` makes the clip, `media_scene`, `media_set {loop, volume, playOnTake, onEnd}`, `cue_media`, `media_toggle:<id>`, `media_seek {ms}`, `clip` state items in milliseconds (with the microsecond fields), volume up to 1.5, `onEnd` `scene:<id>`. Pending wave.
