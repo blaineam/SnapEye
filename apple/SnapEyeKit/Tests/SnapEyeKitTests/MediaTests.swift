@@ -7,9 +7,9 @@ final class MediaTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("probe-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let url = try TestClip.make(seconds: 3, at: dir.appendingPathComponent("Sermon intro.mp4"))
+        let url = try TestClip.make(seconds: 3, at: dir.appendingPathComponent("Intro clip.mp4"))
         let info = try await MediaProbe.probe(url: url, id: "c1")
-        XCTAssertEqual(info.name, "Sermon intro"); XCTAssertEqual(Double(info.durationUs) / 1e6, 3.0, accuracy: 0.15)
+        XCTAssertEqual(info.name, "Intro clip"); XCTAssertEqual(Double(info.durationUs) / 1e6, 3.0, accuracy: 0.15)
         XCTAssertEqual(info.width, 320); XCTAssertEqual(info.height, 180); XCTAssertTrue(info.hasAudio); XCTAssertGreaterThan(info.sizeBytes, 1000)
         let thumb = try XCTUnwrap(info.thumbnailPath); XCTAssertTrue(FileManager.default.fileExists(atPath: thumb))
         let arg = info.importArgument

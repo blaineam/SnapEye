@@ -151,13 +151,16 @@ final class SnapEyeUITests: XCTestCase {
         let status = app.staticTexts["studio-status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         XCTAssertTrue(status.label.contains("Wide"), "program is Wide: \(status.label)")
-        let pulpit = app.buttons["studio-scene-pulpit"]
-        XCTAssertTrue(pulpit.waitForExistence(timeout: 5))
-        pulpit.tap()
+        // The second scene (the first is on air): pick it, cut to it, and the status names it.
+        let scenes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-'"))
+        XCTAssertTrue(scenes.element(boundBy: 1).waitForExistence(timeout: 5))
+        let second = scenes.element(boundBy: 1)
+        let secondName = second.label.replacingOccurrences(of: " · preview", with: "")
+        second.tap()
         let cut = app.buttons["studio-cut"]
         cut.tap()
-        let now = NSPredicate(format: "label CONTAINS 'Pulpit'")
-        XCTAssertTrue(app.staticTexts.matching(identifier: "studio-status").matching(now).firstMatch.waitForExistence(timeout: 5), "cut put Pulpit on air")
+        let now = NSPredicate(format: "label CONTAINS %@", secondName)
+        XCTAssertTrue(app.staticTexts.matching(identifier: "studio-status").matching(now).firstMatch.waitForExistence(timeout: 5), "cut put the second scene on air")
         let record = app.buttons["studio-record"]
         record.tap()
         // Starting takes a moment ("Starting…"); wait for the phase, not for an instant change.

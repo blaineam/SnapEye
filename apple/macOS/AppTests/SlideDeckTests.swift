@@ -5,12 +5,12 @@ import SnapEyeKit
 /// The Rust slides engine through the C interface: a synthetic deck, its pictures and stage information.
 final class SlideDeckTests: XCTestCase {
     func testSyntheticDeckRendersAndReportsStageInfo() throws {
-        let deck = try SlideDeck(titles: ["Welcome", "Worship", "Sermon"], notes: ["hi", "", "closing"])
+        let deck = try SlideDeck(titles: ["Welcome", "Interview", "Closing"], notes: ["hi", "", "closing"])
         XCTAssertEqual(deck.count, 3)
         let img = try XCTUnwrap(deck.image(0, width: 640, height: 360))
         XCTAssertEqual(img.width, 640); XCTAssertEqual(img.height, 360)
         let st = try XCTUnwrap(deck.stage(0))
-        XCTAssertEqual(st, .init(index: 0, count: 3, title: "Welcome", next: "Worship", notes: "hi", clicks: 0))
+        XCTAssertEqual(st, .init(index: 0, count: 3, title: "Welcome", next: "Interview", notes: "hi", clicks: 0))
         XCTAssertNil(try XCTUnwrap(deck.stage(2)).next, "no next slide after the last")
     }
 

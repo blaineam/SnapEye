@@ -18,8 +18,9 @@ final class StudioHostTests: XCTestCase {
 
     func testPressesChangeTheRealEngine() throws {
         let c = StudioClient(transport: host())
-        var s = try c.press("preview:pulpit"); XCTAssertEqual(s.previewScene, "pulpit")
-        s = try c.press("cut"); XCTAssertEqual(s.programScene, "pulpit")
+        let other = try XCTUnwrap(try c.state().scenes.first { !$0.program }, "a second scene").itemID
+        var s = try c.press("preview:" + other); XCTAssertEqual(s.previewScene, other)
+        s = try c.press("cut"); XCTAssertEqual(s.programScene, other)
         s = try c.set(option: "duration_ms", value: 800); XCTAssertEqual(s.option("duration_ms")?.number, 800)
         s = try c.set(option: "transition", value: "cut"); XCTAssertEqual(s.option("transition")?.text, "cut")
         let ch = try XCTUnwrap(s.channels.first)
@@ -103,7 +104,8 @@ final class StudioHostTests: XCTestCase {
     func testModelDrivesTheRealEngine() async {
         let m = StudioModel(transport: host())
         await m.refresh(); XCTAssertEqual(m.state.programScene, "wide")
-        await m.press("preview:pulpit"); await m.press("take")
+        let other = try? XCTUnwrap(m.state.scenes.first { !$0.program }).itemID
+        await m.press("preview:" + (other ?? "")); await m.press("take")
         XCTAssertEqual(m.state.previewScene, "wide")   // a take swaps program and preview
     }
 

@@ -15,13 +15,13 @@ let sampleState = """
 {"id":"record","label":"Record","active":true,"disabled":false,"primary":false},
 {"id":"title:lower-third","label":"Lower third","active":false,"disabled":false,"primary":false}],
 "options":[{"id":"transition","label":"Transition","type":"select","value":"fade","choices":[["cut","Cut"],["fade","Fade"]]},
-{"id":"gain:mic1","label":"Pulpit mic level (dB)","type":"range","value":-3.5,"min":-60,"max":12}],
+{"id":"gain:mic1","label":"Camera mic level (dB)","type":"range","value":-3.5,"min":-60,"max":12}],
 "items":[{"id":"wide","kind":"scene","name":"Wide","preview":false,"program":true},
-{"id":"pulpit","kind":"scene","name":"Pulpit","preview":true,"program":false},
-{"id":"mic1","kind":"channel","name":"Pulpit mic","mute":true,"peak_db":-12.5,"hold_db":-6},
+{"id":"closeup","kind":"scene","name":"Close-up","preview":true,"program":false},
+{"id":"mic1","kind":"channel","name":"Camera mic","mute":true,"peak_db":-12.5,"hold_db":-6},
 {"kind":"cleanup","channel":"mic1","bypass":false,"features":{"noise":{"on":true,"strength":0.5,"working":0.2}}},
 {"kind":"follow","canInstall":true,"hasModel":false,"error":"","install":{"phase":"idle","done":0,"total":0}}],
-"preview":{"program":"wide","preview":"pulpit"}}}
+"preview":{"program":"wide","preview":"closeup"}}}
 """
 
 @MainActor
@@ -30,9 +30,9 @@ final class StudioClientTests: XCTestCase {
         let c = StudioClient(transport: FakeStudio([sampleState]))
         let s = try c.state()
         XCTAssertEqual(s.title, "My show"); XCTAssertEqual(s.status, "Program: Wide")
-        XCTAssertEqual(s.scenes.map(\.name), ["Wide", "Pulpit"])
+        XCTAssertEqual(s.scenes.map(\.name), ["Wide", "Close-up"])
         XCTAssertTrue(s.scenes[0].program); XCTAssertTrue(s.scenes[1].preview)
-        XCTAssertEqual(s.programScene, "wide"); XCTAssertEqual(s.previewScene, "pulpit")
+        XCTAssertEqual(s.programScene, "wide"); XCTAssertEqual(s.previewScene, "closeup")
         XCTAssertTrue(s.recording); XCTAssertEqual(s.titleControls.map(\.id), ["title:lower-third"])
         XCTAssertEqual(s.option("gain:mic1")?.number, -3.5)
         XCTAssertEqual(s.option("transition")?.choices?.last, ["fade", "Fade"])
