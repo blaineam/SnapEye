@@ -9,7 +9,7 @@ const NOT_YET = "The Studio engine doesn't have this yet";
 export function toSnapshot(sv, ctx = {}) {
   const items = sv.items || [], controls = sv.controls || [], opts = Object.fromEntries((sv.options || []).map((o) => [o.id, o]));
   const pv = sv.preview || {};
-  const scenes = items.filter((i) => i.kind === "scene").map((i) => ({ id: i.id, name: i.name, layers: [{ source: i.id, rect: FULL, opacity: 1, visible: true, luma: null }] }));
+  const scenes = items.filter((i) => i.kind === "scene").map((i) => ({ id: i.id, name: i.name, hidden: !!i.hidden, layers: [{ source: i.id, rect: FULL, opacity: 1, visible: true, luma: null }] }));
   // Chroma key: the engine adds {kind:"layer", scene, index, chroma} items and one {kind:"keyers", ...}.
   for (const it of items) if (it.kind === "layer" && it.chroma) { const L = scenes.find((s) => s.id === it.scene)?.layers[it.index ?? 0]; if (L) L.chroma = it.chroma; }
   const kk = items.find((i) => i.kind === "keyers");

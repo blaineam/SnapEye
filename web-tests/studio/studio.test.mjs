@@ -919,6 +919,15 @@ if (want("strip-thumbnails")) {
   await page.context().close(); await plain.context().close();
 }
 
+// ---- the engine's own scenes (Paused, audio only) stay out of the strip until they are used
+if (want("hidden-scenes")) {
+  const page = await open("&builtin=1", { live: true });
+  check(await page.locator("#stage .sourcestrip .scene").count() === 5 && (await page.getByTestId("studio-main-source").locator("option").count()) === 5, "a hidden built-in scene is left out of the strip and the main source list", "hidden scene listed");
+  await page.keyboard.press("6");
+  check((await state(page)).program !== "pause-card", "and the digit keys skip it", "a key chose the hidden scene");
+  await page.context().close();
+}
+
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) {
   const outDir = process.env.STUDIO_SHOTS || shots;

@@ -131,7 +131,7 @@ function renderChrome(s) {
   ].join("");
   $("#previewmode").setAttribute("aria-pressed", String(ui.previewMode));
   $("#outmode").innerHTML = OUT_MODES.map(([k, l]) => `<button role="radio" aria-checked="${ui.outMode === k}" data-outmode="${k}" tabindex="${ui.outMode === k ? 0 : -1}">${l}</button>`).join("");
-  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""}>${esc(x.name)}</option>`).join("");
   const phase = s.recording.phase, mode = ui.outMode;
   $("#recctl").innerHTML = (mode !== "stream" ? `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` : `<span></span>`) +
     (mode !== "record" ? `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>` : "");
@@ -220,7 +220,7 @@ document.addEventListener("keydown", (e) => {
   if (s.keys) return; // the engine's key map is in charge; keys it doesn't bind do nothing
   if (k === "Enter" && (!e.target.closest("button, a, [role=button]") || picks(e.target))) send("take");
   else if (k === "c" || k === "C") send("cut");
-  else if (/^[1-9]$/.test(k) && s.scenes[+k - 1]) send("set_preview", s.scenes[+k - 1].id);
+  else if (/^[1-9]$/.test(k) && s.scenes.filter((x) => !x.hidden)[+k - 1]) send("set_preview", s.scenes.filter((x) => !x.hidden)[+k - 1].id);
   else if (k === " " && !e.target.closest("button")) { e.preventDefault(); send("cue_go"); }
   else if (k === "b" || k === "B") send("cue_back");
   else if (k === "S") send("standby_now");

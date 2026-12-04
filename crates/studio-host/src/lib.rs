@@ -617,6 +617,9 @@ pub fn starter_project() -> Project {
         cue("message", "Message", "closeup"),
         cue("close", "Closing", "wide"),
     ];
+    // The holding card and the audio-only scene exist from the start (the strip leaves them out
+    // until they are used).
+    p.add_builtin_scenes();
     p
 }
 

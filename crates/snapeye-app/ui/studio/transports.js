@@ -72,6 +72,8 @@ export function fakeEngine(params) {
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
   // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)
+  // ?builtin=1: the engine's own "Paused" scene, which stays out of the strip until it is used
+  if (params.has("builtin")) { const base = eng.state; eng.state = () => { const s = base(); return s && { ...s, scenes: [...s.scenes, { id: "pause-card", name: "Paused", hidden: true, layers: [] }] }; }; }
   if (params.has("thumbs")) eng.thumb = () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   eng.start = () => { if (params.get("clock") !== "manual") timer = setInterval(() => eng.tick(100), 100); };
   eng.stop = () => clearInterval(timer);
