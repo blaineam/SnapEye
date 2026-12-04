@@ -137,6 +137,26 @@ pub fn before_tick(v: &mut Engine, ex: &mut Extras, thumbs: &ThumbStore, now: Mi
         }
         ex.formats = want;
     }
+    // The pause card: its words, logo and countdown live in the studio (press `pause_card_set`).
+    let card = {
+        let (message, logo, until) = v.studio.pause_card();
+        PauseCard {
+            message: if message.is_empty() {
+                PauseCard::default().message
+            } else {
+                message.to_string()
+            },
+            logo: logo.map(String::from),
+            countdown_to_us: until,
+            ..PauseCard::default()
+        }
+    };
+    if card != ex.card {
+        if let Some(h) = &ex.pause {
+            h.set(card.clone());
+        }
+        ex.card = card;
+    }
     // Thumbnails: what the shells have asked for lately.
     let req = v.studio.thumbnail_request(now).map(|r| ThumbRequest {
         sources: r.sources,
@@ -169,7 +189,8 @@ fn flag(arg: &Value, key: &str) -> bool {
     arg.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// The presses of the extras: `guides_set` and `pause_card_set`. `None` for any other press.
+/// The presses of the extras: `guides_set` (the pause card's press is the studio's). `None` for any
+/// other press.
 pub fn press(
     g: &mut Rig,
     now: Micros,
@@ -203,28 +224,6 @@ pub fn press(
                 center_cross: flag(a, "center_cross"),
                 aspects,
             });
-            Some(Ok(()))
-        }
-        "pause_card_set" => {
-            let null = Value::Null;
-            let a = arg.unwrap_or(&null);
-            let ex = &mut g.extras;
-            if let Some(m) = a.get("message").and_then(Value::as_str) {
-                ex.card.message = m.to_string();
-            }
-            if let Some(l) = a.get("logo") {
-                ex.card.logo = l.as_str().filter(|s| !s.is_empty()).map(String::from);
-            }
-            // `countdown_s`: count down this many seconds from now; null or 0 clears it.
-            if let Some(c) = a.get("countdown_s") {
-                ex.card.countdown_to_us = c
-                    .as_f64()
-                    .filter(|s| *s > 0.0)
-                    .map(|s| now + (s * 1_000_000.0) as u64);
-            }
-            if let Some(h) = &ex.pause {
-                h.set(ex.card.clone());
-            }
             Some(Ok(()))
         }
         _ => None,
@@ -361,21 +360,20 @@ mod tests {
             v.frame_for(OutputKind::Preview, &f, 0).is_some()
         })
         .unwrap());
-        // The pause card.
+        // The pause card is set by the studio's own press and reaches the card source.
         let r = press(
             &s,
             "pause_card_set",
             json!({"message": "Back at 7:30", "countdown_s": 90}),
         );
         assert_eq!(r["ok"], true, "{r}");
-        let g = s.running.lock().unwrap();
-        let rig = g.as_ref().unwrap().rig.clone();
-        drop(g);
-        {
-            let g = rig.lock().unwrap();
-            assert_eq!(g.extras.card.message, "Back at 7:30");
-            assert!(g.extras.card.countdown_to_us.is_some());
-        }
+        wait_for("the card to change", || {
+            let g = s.running.lock().unwrap();
+            let rig = g.as_ref().unwrap().rig.clone();
+            drop(g);
+            let r = rig.lock().unwrap();
+            r.extras.card.message == "Back at 7:30" && r.extras.card.countdown_to_us.is_some()
+        });
         s.stop();
     }
 }

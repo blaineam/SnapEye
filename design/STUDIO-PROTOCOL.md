@@ -268,11 +268,9 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
 - `guides_set {action_safe?, title_safe?, thirds?, center_cross?, aspects?: ["16:9"|"9:16"|"4:5"|"1:1"]}`
   turns the operator's preview guides on or off (every field absent means off). They are drawn only on the
   operator's preview (`frame_for(Preview)`), never on the stream, recording or any other output.
-- `pause_card_set {message?, logo?, countdown_s?}` sets the pause card (a branded holding picture:
-  message, optional logo path, optional countdown in seconds from now; 0 or null clears the countdown). The card
-  is the engine source `pause_card`: a scene that has a layer with source id `pause_card` shows it (the pause
-  scene, `standby`). The audio-only picture is the engine source `visualizer` (bars from the program mix): a
-  scene with a layer with source id `visualizer` is a show with no cameras.
+- The pause card's words, logo and countdown are the studio's (`pause_card_set`); the host gives them to the card source
+  each tick. The card is the engine source `pause_card` and the audio-only picture (bars from the program mix) is the
+  engine source `visualizer`; `builtin_scene_add {source}` makes the scenes that show them.
 - Output formats (`output_format_set`) and thumbnails (`thumbnails_watch`) are the studio's presses; the host
   hands the formats to the compositor each tick (including `recording`: the program file is cut to that shape,
   the camera files are not) and makes the thumbnails the shells asked for. The shells fetch a thumbnail's
