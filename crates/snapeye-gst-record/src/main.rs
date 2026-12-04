@@ -175,25 +175,43 @@ mod app {
                 }
                 if STOP.load(Ordering::SeqCst) && stop_at.is_none() {
                     stop_at = Some(Instant::now());
-                    send_event(pipeline, new_eos());
+                    // Asking the pipeline can block on a source that is stuck, so it is asked
+                    // from a side thread and this loop keeps its own clock.
+                    let p = pipeline as usize;
+                    std::thread::spawn(move || {
+                        // The pipeline lives until the process exits.
+                        send_event(p as *mut c_void, new_eos());
+                    });
+                    eprintln!("stop requested; asked the pipeline to finish");
                 }
                 if let Some(t) = stop_at {
                     let waited = t.elapsed();
                     if waited >= NUDGE_AFTER && !nudged {
                         nudged = true;
-                        let name = CString::new("pw").unwrap();
-                        let src = by_name(pipeline, name.as_ptr());
-                        if !src.is_null() {
-                            let pad_name = CString::new("src").unwrap();
-                            let pad = static_pad(src, pad_name.as_ptr());
-                            if !pad.is_null() {
-                                eprintln!(
-                                    "the screen source did not finish after {} ms (nothing on the screen changed); ending its stream",
-                                    waited.as_millis()
-                                );
-                                push_event(pad, new_eos());
+                        eprintln!(
+                            "the pipeline had not finished after {} ms; ending the screen source's stream",
+                            waited.as_millis()
+                        );
+                        let p = pipeline as usize;
+                        std::thread::spawn(move || {
+                            // The element and its pad are only read.
+                            {
+                                let name = CString::new("pw").unwrap();
+                                let src = by_name(p as *mut c_void, name.as_ptr());
+                                if src.is_null() {
+                                    eprintln!("there is no element named pw");
+                                    return;
+                                }
+                                let pad_name = CString::new("src").unwrap();
+                                let pad = static_pad(src, pad_name.as_ptr());
+                                if pad.is_null() {
+                                    eprintln!("the element pw has no src pad");
+                                    return;
+                                }
+                                let sent = push_event(pad, new_eos());
+                                eprintln!("end of stream pushed out of pw (accepted: {sent})");
                             }
-                        }
+                        });
                     }
                     if waited >= CAP {
                         eprintln!(
@@ -202,7 +220,7 @@ mod app {
                             if nudged {
                                 " (even after the screen source was told to end)"
                             } else {
-                                " (no element named pw to tell)"
+                                ""
                             }
                         );
                         break 1;

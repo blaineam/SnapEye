@@ -212,8 +212,13 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
+            // A compositor only sends a frame when something changed. keepalive-time (the setting
+            // GNOME Shell's own screen recorder uses) repeats the last one every second, so a
+            // still desktop still has frames for `videorate` to fill the gaps between. That timer
+            // keeps the source from answering an end-of-stream request, so `snapeye-gst-record`
+            // ends the stream out of the element named `pw` itself.
             let mut s = format!(
-                "pipewiresrc name=pw fd={fd} path={node} do-timestamp=true ! queue ! videoconvert"
+                "pipewiresrc name=pw fd={fd} path={node} do-timestamp=true keepalive-time=1000 ! queue ! videoconvert"
             );
             if let Some(c) = crop {
                 s += &format!(
@@ -224,17 +229,7 @@ fn source_fragment(plan: &Plan) -> String {
                     full.1 as i32 - c.y - c.height as i32
                 );
             }
-            // A compositor only sends a frame when something changed (a still desktop would
-            // record one frame), and pipewiresrc's keepalive timer stops the recorder from
-            // finishing on EOS. So the picture is laid over a black live clock source at the frame
-            // rate: the compositor then emits a frame every tick and repeats the last picture.
-            let (w, h) = crop.as_ref().map_or(*full, |c| (c.width, c.height));
-            let fps = plan.fps.max(1);
-            format!(
-                "videotestsrc is-live=true pattern=black ! video/x-raw,width={w},height={h},framerate={fps}/1 ! wlsrc. \
-                 {s} ! wlsrc. \
-                 compositor name=wlsrc sink_1::width={w} sink_1::height={h} ! video/x-raw,width={w},height={h},framerate={fps}/1"
-            )
+            s
         }
     }
 }
@@ -281,15 +276,8 @@ pub fn build(plan: &Plan) -> String {
     let mut parts: Vec<String> = Vec::new();
 
     let main = format!(
-        "{} ! videoconvert ! videoscale ! videorate{} ! {caps}",
-        source_fragment(plan),
-        // The portal's clock can jump; a rate converter that only drops never invents frames to
-        // fill the gap, so a still desktop gives exactly fps x seconds.
-        if matches!(plan.source, VideoSource::PipeWire { .. }) {
-            " drop-only=true"
-        } else {
-            ""
-        }
+        "{} ! videoconvert ! videoscale ! videorate ! {caps}",
+        source_fragment(plan)
     );
     match &plan.webcam {
         None => parts.push(format!(
@@ -466,20 +454,15 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.contains("pipewiresrc name=pw fd=7 path=42 do-timestamp=true ! queue"));
-        assert!(
-            !s.contains("keepalive"),
-            "the keepalive timer stops EOS from finishing"
-        );
-        assert!(s.starts_with("videotestsrc is-live=true pattern=black ! video/x-raw,width=640,height=480,framerate=30/1 ! wlsrc."));
-        assert!(s.contains("compositor name=wlsrc sink_1::width=640 sink_1::height=480"));
+        assert!(s.starts_with(
+            "pipewiresrc name=pw fd=7 path=42 do-timestamp=true keepalive-time=1000 ! queue"
+        ));
         assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
         assert!(
             s.contains("mp4mux name=mux reserved-max-duration=")
                 && s.contains("reserved-moov-update-period=250000000"),
             "a cut-short portal recording must still have its index"
         );
-        assert!(s.contains("videorate drop-only=true ! video/x-raw,width=1280"));
         assert!(!build(&plan()).contains("reserved-max-duration"));
     }
 
