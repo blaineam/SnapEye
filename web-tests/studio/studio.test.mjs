@@ -14,11 +14,11 @@ await mkdir(shots, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 // A stand-in for the app's /api/studio: speaks the StateView wire format of design/STUDIO-PROTOCOL.md
 // like studio-core does, so the page's adapter is tested against the real shape end to end.
-const mock = { program: "wide", preview: "pulpit", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
+const mock = { program: "wide", preview: "closeup", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
 const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
-  controls: [...["wide", "pulpit", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
+  controls: [...["wide", "closeup", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
   options: [{ id: "gain:mic1", type: "range", value: mock.gain, label: "g" }, { id: "busgain:master", type: "range", value: 0, label: "bg" }, { id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
-  items: [...["wide", "pulpit", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Pulpit mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "pulpit", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
+  items: [...["wide", "closeup", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Host mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "closeup", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
   preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
 const mockPress = (r) => {
   mock.presses.push(r); mock.status = "";
@@ -27,7 +27,7 @@ const mockPress = (r) => {
     const id = r.id;
     if (id.startsWith("preview:")) mock.preview = id.slice(8);
     else if (id === "take" || id === "cut") [mock.program, mock.preview] = [mock.preview, mock.program];
-    else if (id === "go") { mock.cue++; mock.program = mock.cue === 0 ? "wide" : "pulpit"; }
+    else if (id === "go") { mock.cue++; mock.program = mock.cue === 0 ? "wide" : "closeup"; }
     else if (id === "record") mock.rec = !mock.rec;
     else if (id === "auto") mock.auto = !mock.auto;
     else if (id === "mute:mic1") mock.mute = !mock.mute;
@@ -95,12 +95,12 @@ if (want("shell-tabs-accessibility-basics")) {
 if (want("switcher")) {
   const page = await open();
   let s = await state(page);
-  check(s.program === "wide" && s.preview === "pulpit", "Preview and Program start on different scenes", `${s.program}/${s.preview}`);
+  check(s.program === "wide" && s.preview === "closeup", "Preview and Program start on different scenes", `${s.program}/${s.preview}`);
   check(await page.locator(".mon.pgm").count() === 1 && await page.locator(".mon.pvw").count() === 1, "big Preview and Program monitors are shown", "monitors missing");
   await page.screenshot({ path: join(shots, "switcher-light.png") });
   await tid(page, "take").click();
   s = await state(page);
-  check(s.program === "pulpit" && s.preview === "wide", "Take swaps preview and program", `${s.program}/${s.preview}`);
+  check(s.program === "closeup" && s.preview === "wide", "Take swaps preview and program", `${s.program}/${s.preview}`);
   check((await tid(page, "origin").textContent()).includes("You"), "the last change says it was manual", "origin not shown");
   await page.getByRole("button", { name: /Slides over camera/ }).click();
   check((await state(page)).preview === "slides", "clicking a scene puts it in Preview", "scene click did not preview");
@@ -114,10 +114,10 @@ if (want("switcher")) {
   await advance(page, 600);
   check((await state(page)).transition.active === null, "the transition finishes by itself", "transition stuck");
   await page.keyboard.press("2");
-  check((await state(page)).preview === "pulpit", "digit keys pick the preview scene", "digit key ignored");
+  check((await state(page)).preview === "closeup", "digit keys pick the preview scene", "digit key ignored");
   await page.keyboard.press("c");
   s = await state(page);
-  check(s.program === "pulpit" && s.transition.active === null, "C cuts straight to the preview scene", "cut failed");
+  check(s.program === "closeup" && s.transition.active === null, "C cuts straight to the preview scene", "cut failed");
   await page.getByLabel("Transition length in milliseconds").fill("800"); await page.getByLabel("Transition length in milliseconds").press("Tab");
   check((await state(page)).transition.ms === 800, "the transition length can be changed", "length not saved");
   await page.keyboard.press("?");
@@ -134,8 +134,8 @@ if (want("rundown-and-cues")) {
   check(s.cueIndex === 0 && s.program === "wide", "Space runs the first cue", `cue ${s.cueIndex}`);
   await page.keyboard.press(" ");
   s = await state(page);
-  check(s.cueIndex === 1 && s.program === "pulpit" && s.titlesOn.length === 1, "the second cue switches scene and shows its title", JSON.stringify([s.cueIndex, s.program, s.titlesOn]));
-  check(await page.locator(".mon.pgm .lowerthird").innerText().then((t) => t.includes("Pastor Sam")), "the lower third is drawn on the program monitor", "no lower third");
+  check(s.cueIndex === 1 && s.program === "closeup" && s.titlesOn.length === 1, "the second cue switches scene and shows its title", JSON.stringify([s.cueIndex, s.program, s.titlesOn]));
+  check(await page.locator(".mon.pgm .lowerthird").innerText().then((t) => t.includes("Sam Rivera")), "the lower third is drawn on the program monitor", "no lower third");
   await page.keyboard.press("b");
   check((await state(page)).cueIndex === 0, "B goes back one cue", "back failed");
   await tab(page, "Rundown");
@@ -195,8 +195,8 @@ if (want("scenes-editor")) {
 if (want("chroma-key-and-background-removal")) {
   const page = await open();
   await tab(page, "Scenes");
-  await page.getByLabel("Scene", { exact: true }).selectOption("pulpit");
-  const L = async () => (await state(page)).scenes.find((x) => x.id === "pulpit").layers[0];
+  await page.getByLabel("Scene", { exact: true }).selectOption("closeup");
+  const L = async () => (await state(page)).scenes.find((x) => x.id === "closeup").layers[0];
   check(await tid(page, "key-state").textContent().then((x) => x.includes("Off")) && await page.locator("[data-ck]").count() === 0, "background removal starts off, with the controls out of the way", "key not off");
   await page.locator("[data-ckon]").check();
   check((await L()).chroma.on && (await tid(page, "key-state").textContent()).includes("Keying") && (await page.locator(".layerrow").first().textContent()).includes("keyed"), "turning it on shows a clear Keying indicator on the panel and the layer", "no indicator");
@@ -259,7 +259,7 @@ if (want("chroma-key-and-background-removal")) {
   // luma and chroma coexist; program monitor shows the keyed layer
   await page.locator("[data-ckon]").check();
   await tab(page, "Switcher");
-  await page.getByRole("button", { name: /Pulpit/ }).first().click();
+  await page.getByRole("button", { name: /Close-up/ }).first().click();
   check(await page.locator(".mon.pvw .lyr.keyed").count() === 1, "the preview monitor shows a keyed layer", "monitor not keyed");
   await page.context().close();
 }
@@ -268,11 +268,11 @@ if (want("chroma-key-and-background-removal")) {
 if (want("titles")) {
   const page = await open();
   await tab(page, "Titles");
-  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="role"]').fill("Worship leader");
+  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="role"]').fill("Host");
   await tid(page, "title-show").click();
   await page.waitForFunction(() => window.studioTest.engine.state().titlesOn[0]?.values?.name === "Dana Reyes");
   check((await state(page)).titlesOn[0].values.name === "Dana Reyes", "filled-in fields go to air", "title not shown");
-  check((await page.locator(".mon.pgm .lowerthird").innerText()).includes("Worship leader"), "and appear on the program monitor", "not drawn");
+  check((await page.locator(".mon.pgm .lowerthird").innerText()).includes("Host"), "and appear on the program monitor", "not drawn");
   await tid(page, "title-hide").click();
   check((await state(page)).titlesOn.length === 0, "Hide takes the title off", "title stayed");
   await page.context().close();
@@ -286,14 +286,14 @@ if (want("mixer")) {
   await advance(page, 3000);
   const h = await page.locator('[data-meter="mic1"]').evaluate((e) => e.style.height);
   check(parseFloat(h) > 0, `the meters move (${h})`, "meter flat");
-  const f = page.getByLabel("Pulpit mic level in dB");
+  const f = page.getByLabel("Host mic level in dB");
   await f.focus(); await f.press("ArrowUp");
   check((await state(page)).mixer.channels[0].gain === -5.5, "a fader moves with the keyboard", "gain unchanged");
   await page.getByRole("button", { name: "Mute" }).first().click();
   check((await state(page)).mixer.channels[0].mute === true, "mute works", "not muted");
-  await page.getByRole("button", { name: "Bypass smart:EQ on Pulpit mic" }).click();
+  await page.getByRole("button", { name: "Bypass smart:EQ on Host mic" }).click();
   check((await state(page)).mixer.channels[0].chain[0].bypass === true, "a plugin can be bypassed", "bypass failed");
-  await page.getByLabel("Add plugin to Choir mic").selectOption("smart:comp");
+  await page.getByLabel("Add plugin to Side mic").selectOption("smart:comp");
   check((await state(page)).mixer.channels[2].chain.length === 1, "a plugin can be added to a chain", "add failed");
   await page.getByLabel("Add plugin to Master").selectOption("De-esser");
   check((await state(page)).mixer.master.chain.length === 2, "the master has its own chain", "master chain");
@@ -496,7 +496,7 @@ if (want("stage")) {
   check(await page.locator(".slidecell").count() === 3 && await page.locator('[data-testid="trigger-bar"] button').count() === 3, "the slide grid, playlist and quick trigger bar are shown", "run view");
   await page.locator('[data-pitem="i2"]').click();
   await page.locator("[data-pgo]").nth(1).click();
-  check((await P()).live.item === "i2" && (await P()).live.slide === 1 && (await tid(page, "live-slide").textContent()).includes("once was lost"), "clicking a slide puts it on screen", "slide not live");
+  check((await P()).live.item === "i2" && (await P()).live.slide === 1 && (await tid(page, "live-slide").textContent()).includes("Up above the world"), "clicking a slide puts it on screen", "slide not live");
   check((await tid(page, "next-slide").textContent()).includes("taught my heart"), "and the next slide is previewed", "no next");
   await tid(page, "next").click();
   check((await P()).live.slide === 2, "Next advances", "next failed");
@@ -528,8 +528,8 @@ if (want("stage")) {
   check((await P()).program.on && (await P()).program.mode === "luma" && (await tid(page, "prog-toggle").textContent()).includes("On the stream"), "slides can be sent to the livestream as a luma-keyed layer, with a clear indicator", "program layer");
   await page.locator("[data-cdsec]").fill("90"); await page.locator("[data-pcount]").click(); await advance(page, 5000);
   check((await tid(page, "countdown").textContent()).includes("1:25"), "a countdown runs on the page", await tid(page, "countdown").textContent());
-  // songs and scripture
-  await page.getByRole("radio", { name: "Songs and scripture" }).click();
+  // songs and reference text
+  await page.getByRole("radio", { name: "Songs and reference text" }).click();
   await page.locator('[data-sf="title"]').fill("How Great Thou Art"); await page.locator('[data-sectext]').first().fill("O Lord my God, when I in awesome wonder");
   await page.locator("[data-secnew]").click(); await page.locator('[data-secname]').nth(1).fill("Chorus"); await page.locator('[data-sectext]').nth(1).fill("Then sings my soul");
   check(await page.locator('[data-testid="arrangement"] .pill').count() === 2, "sections are added to the order (verse and chorus order)", "arrangement");
@@ -538,11 +538,11 @@ if (want("stage")) {
   await page.locator('[data-songadd]').last().click();
   check((await P()).playlist.some((x) => x.kind === "song" && x.name === "How Great Thou Art" && x.slides.length === 2), "adding a song to the playlist makes one slide per section in order", "song add");
   await page.locator("[data-ref]").fill("Revelation 99:1"); await tid(page, "scr-add").click();
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Couldn't find"), "a scripture that can't be found says so", "no scripture error");
-  await page.locator("[data-ref]").fill("John 3:16"); await tid(page, "scr-add").click();
-  check((await P()).playlist.some((x) => x.kind === "scripture" && x.name.includes("John 3:16")), "scripture is added from a built-in public-domain translation", "scripture");
-  await page.getByRole("radio", { name: "Songs and scripture" }).click();
-  check((await tid(page, "usage").textContent()).includes("Amazing Grace"), "the usage log lists songs that were shown (for a CCLI report)", await tid(page, "usage").textContent());
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Couldn't find"), "reference text that can't be found says so", "no reference error");
+  await page.locator("[data-ref]").fill("Chapter 3:16"); await tid(page, "scr-add").click();
+  check((await P()).playlist.some((x) => x.kind === "scripture" && x.name.includes("Chapter 3:16")), "reference text is added from a built-in public-domain translation", "scripture");
+  await page.getByRole("radio", { name: "Songs and reference text" }).click();
+  check((await tid(page, "usage").textContent()).includes("Twinkle Twinkle"), "the usage log lists songs that were shown (for a Licence no. report)", await tid(page, "usage").textContent());
   // outputs
   await page.getByRole("radio", { name: "Outputs" }).click();
   check(await page.locator('[data-testid="outputs"] .card').count() === 5, "every available output is listed with a live preview", "outputs");
@@ -583,25 +583,25 @@ if (want("stage")) {
   await page.getByRole("radio", { name: "Outputs" }).click(); await page.locator('[data-outcontent="o1"]').selectOption("stage");
   await page.locator('[data-outrole="o1"]').selectOption("leader");
   const nxt = await page.locator('[data-out="o1"] [data-testid="stage-next"]').textContent();
-  check(nxt.includes("once was lost") && (await P()).live.slide === 0, "the stage output shows the next slide before the audience gets it", nxt);
+  check(nxt.includes("Up above the world") && (await P()).live.slide === 0, "the stage output shows the next slide before the audience gets it", nxt);
   await page.locator('[data-outcontent="o1"]').selectOption("slides");
   // optional content: nothing bundled
-  await page.getByRole("radio", { name: "Songs and scripture" }).click();
-  check((await tid(page, "resources").textContent()).includes("my-bible.xml") && (await page.getByText("Nothing is bundled").count()) >= 1, "scripture comes from a file you added; nothing is bundled", "resources");
+  await page.getByRole("radio", { name: "Songs and reference text" }).click();
+  check((await tid(page, "resources").textContent()).includes("my-reference.xml") && (await page.getByText("Nothing is bundled").count()) >= 1, "reference text comes from a file you added; nothing is bundled", "resources");
   await page.locator("[data-resadd]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("x") });
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Nothing is bundled"), "a file that isn't a Bible or songbook is refused in plain words", "resource error");
-  await page.getByRole("button", { name: "Remove my-bible.xml" }).click();
-  check(await page.locator("[data-trans]").count() === 0 && (await tid(page, "resources").textContent()).includes("No Bible"), "without a Bible file there is no translation to pick", "bible removal");
-  await page.locator("[data-resadd]").setInputFiles({ name: "kjv-bible.xml", mimeType: "text/xml", buffer: Buffer.from("x") });
-  check(await page.locator("[data-trans]").count() === 1, "adding a Bible file makes it available", "bible add");
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Nothing is bundled"), "a file that isn't a reference or songbook is refused in plain words", "resource error");
+  await page.getByRole("button", { name: "Remove my-reference.xml" }).click();
+  check(await page.locator("[data-trans]").count() === 0 && (await tid(page, "resources").textContent()).includes("No reference"), "without a reference file there is no translation to pick", "reference removal");
+  await page.locator("[data-resadd]").setInputFiles({ name: "kjv-reference.xml", mimeType: "text/xml", buffer: Buffer.from("x") });
+  check(await page.locator("[data-trans]").count() === 1, "adding a reference file makes it available", "reference add");
   // autopilot
   await page.getByRole("radio", { name: "Run" }).click(); await page.locator('[data-pitem="i2"]').click(); await page.locator('[data-pgo="i2:0"]').click();
   await page.getByRole("radio", { name: "Autopilot" }).click();
   check((await tid(page, "ap-switch").textContent()).trim() === "Disarmed" && (await tid(page, "ap-status").textContent()).includes("Off"), "the autopilot starts disarmed", "ap state");
   await tid(page, "ap-switch").click();
-  check((await P()).autopilot.armed && (await tid(page, "ap-where").textContent()).includes("Amazing Grace, slide 1"), "arming shows where it thinks we are", "arm");
+  check((await P()).autopilot.armed && (await tid(page, "ap-where").textContent()).includes("Twinkle Twinkle, slide 1"), "arming shows where it thinks we are", "arm");
   await advance(page, 3500);
-  check((await P()).live.slide === 1 && (await tid(page, "ap-conf").textContent()) === "86%" && (await tid(page, "ap-why").textContent()).includes("how sweet the sound"), "it moves when the singers reach the next section and says why, with its confidence", JSON.stringify((await P()).live));
+  check((await P()).live.slide === 1 && (await tid(page, "ap-conf").textContent()) === "86%" && (await tid(page, "ap-why").textContent()).includes("how I wonder what you are"), "it moves when the singers reach the next section and says why, with its confidence", JSON.stringify((await P()).live));
   check(await tid(page, "ap-undo-banner").count() === 1, "an Undo is offered for a moment, on every tab", "no undo banner");
   await tid(page, "ap-undo-banner").getByRole("button", { name: "Undo" }).click();
   check((await P()).live.slide === 0 && !(await P()).autopilot.undo, "Undo puts the slide back", "undo");
@@ -805,7 +805,7 @@ if (want("recording-edit-list-editor-export")) {
   await tid(page, "toggle-director").count();
   await page.evaluate(() => window.studioTest.engine.press("director_on", true));
   await advance(page, 20000);
-  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir"));
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "side"));
   await page.keyboard.press("c");
   await advance(page, 5000);
   await tid(page, "record").click();
@@ -825,9 +825,9 @@ if (want("recording-edit-list-editor-export")) {
   const at2 = +(await page.locator('[data-cut="1"]').getAttribute("aria-valuenow"));
   check(at2 > at1 + 500, `dragging a cut moves it (${at1} to ${at2})`, `${at1} to ${at2}`);
   await page.locator('[data-seg="1"]').click();
-  await page.getByLabel("Shot", { exact: true }).selectOption("choir");
-  await page.waitForFunction(() => window.studioTest.engine.state().edit.events[1].scene === "choir");
-  check((await state(page)).edit.events[1].scene === "choir" && (await state(page)).edit.events[1].origin === "edited", "a shot can be changed to another camera", "shot unchanged");
+  await page.getByLabel("Shot", { exact: true }).selectOption("side");
+  await page.waitForFunction(() => window.studioTest.engine.state().edit.events[1].scene === "side");
+  check((await state(page)).edit.events[1].scene === "side" && (await state(page)).edit.events[1].origin === "edited", "a shot can be changed to another camera", "shot unchanged");
   await tid(page, "render").click();
   await advance(page, 3500);
   await page.waitForFunction(() => window.studioTest.engine.state().edit.rendered === true);
@@ -900,7 +900,7 @@ if (want("phone-remote-view")) {
   const big = await tid(page, "take").boundingBox();
   check(big.height >= 44 && big.width >= 44, `Take is a big touch target (${Math.round(big.width)}x${Math.round(big.height)})`, "tiny touch target");
   await tid(page, "take").tap?.().catch(() => {}); await tid(page, "take").click();
-  check((await state(page)).program === "pulpit", "Take works from the remote", "remote take failed");
+  check((await state(page)).program === "closeup", "Take works from the remote", "remote take failed");
   await tab(page, "Rundown");
   check(await page.locator("[data-cuemove]").first().isHidden(), "editing controls are hidden on the remote, running controls stay", "editing shown on remote");
   await page.screenshot({ path: join(shots, "remote-phone.png") });
@@ -913,10 +913,10 @@ if (want("the-page-against-the-real-wire-format")) {
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?remote=1&t=tok`);
   await page.waitForSelector(".scene");
   check(await page.locator(".scene").count() === 3 && (await page.locator(".mon.pgm .tag").textContent()) === "Wide", "wire format: scenes and the program come from the engine's state", "state not read");
-  await page.getByRole("button", { name: /Pulpit/ }).click();
+  await page.getByRole("button", { name: /Closeup/ }).click();
   await page.getByTestId("take").click();
-  await page.waitForFunction(() => document.querySelector(".mon.pgm .tag").textContent === "Pulpit");
-  check(mock.presses.some((p) => p.id === "preview:pulpit") && mock.presses.some((p) => p.id === "take"), "wire format: clicking sends preview:<scene> and take", JSON.stringify(mock.presses));
+  await page.waitForFunction(() => document.querySelector(".mon.pgm .tag").textContent === "Closeup");
+  check(mock.presses.some((p) => p.id === "preview:closeup") && mock.presses.some((p) => p.id === "take"), "wire format: clicking sends preview:<scene> and take", JSON.stringify(mock.presses));
   await page.getByTestId("cue-go").click();
   await page.waitForFunction(() => document.querySelector(".cue-card, [data-testid=cue-card]").textContent.includes("Open"));
   check(true, "wire format: Next cue sends go and the cue shows", "");
@@ -928,10 +928,10 @@ if (want("the-page-against-the-real-wire-format")) {
   await tab(page, "Mixer");
   await page.locator('[data-cufeat="noise"]').check();
   check(mock.presses.some((p) => p.id === "cleanup_feature" && p.arg.id === "mic1" && p.arg.feature === "noise" && p.arg.on === true), "wire format: a clean-up check box sends cleanup_feature", JSON.stringify(mock.presses.slice(-2)));
-  check(await page.locator(".strip").count() === 2 && (await page.getByLabel("Pulpit mic level in dB").inputValue()) === "-6", "wire format: the mixer shows the engine's channels and levels", "mixer not read");
+  check(await page.locator(".strip").count() === 2 && (await page.getByLabel("Host mic level in dB").inputValue()) === "-6", "wire format: the mixer shows the engine's channels and levels", "mixer not read");
   await page.getByRole("button", { name: "Mute" }).first().click();
   await page.waitForFunction(() => document.querySelector(".strip.muted-ch"));
-  const f2 = page.getByLabel("Pulpit mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
+  const f2 = page.getByLabel("Host mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
   for (let i = 0; i < 50 && !mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1"); i++) await page.waitForTimeout(100);
   check(mock.presses.some((p) => p.id === "mute:mic1") && mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1" && p.value === -5.5), "wire format: mute and fader send mute:<channel> and set_option gain:<channel>", JSON.stringify(mock.presses.slice(-3)));
   await tab(page, "Switcher");
@@ -943,11 +943,11 @@ if (want("the-page-against-the-real-wire-format")) {
     const full = await open("");
     await full.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?engine=http`);
     await full.waitForSelector(".scene");
-  await tab(full, "Scenes"); await full.getByLabel("Scene", { exact: true }).selectOption("pulpit");
+  await tab(full, "Scenes"); await full.getByLabel("Scene", { exact: true }).selectOption("closeup");
   await full.locator("[data-ckon]").check();
   await full.locator('[data-ck="despill"]').fill("0.9");
   await full.waitForFunction(() => document.querySelector('[data-testid="key-state"]').textContent.includes("Keying"));
-  check(mock.presses.some((p) => p.id === "chroma_on" && p.arg.scene === "pulpit" && p.arg.on === true) && mock.presses.some((p) => p.id === "chroma_set" && p.arg.patch.despill === 0.9) && mock.chroma.despill === 0.9, "wire format: chroma controls read the layer's chroma and send chroma_on and chroma_set", JSON.stringify(mock.presses.slice(-2)));
+  check(mock.presses.some((p) => p.id === "chroma_on" && p.arg.scene === "closeup" && p.arg.on === true) && mock.presses.some((p) => p.id === "chroma_set" && p.arg.patch.despill === 0.9) && mock.chroma.despill === 0.9, "wire format: chroma controls read the layer's chroma and send chroma_on and chroma_set", JSON.stringify(mock.presses.slice(-2)));
   check((await full.getByRole("radio", { name: /Neural/ }).textContent()).includes("unavailable"), "wire format: the engine's keyers map says neural is unavailable", "keyers not read");
     await tab(full, "Captions");
     await full.getByTestId("captions-toggle").click();
@@ -966,11 +966,11 @@ if (want("keyboard-cue-input")) {
   const keys = (await state(page)).keys;
   check(keys.bindings.some((b) => b.chord === "Space" && b.press === "take") && keys.bindings.some((b) => b.chord === "1" && b.press === "preview:wide"), "the usual keys are there: Space takes, 1-9 choose the preview", JSON.stringify(keys.bindings.slice(0, 3)));
   await page.keyboard.press("2");
-  await page.waitForFunction(() => window.studioTest.engine.state().preview === "pulpit");
-  check((await state(page)).preview === "pulpit", "a number key puts that scene in preview", "preview not changed");
+  await page.waitForFunction(() => window.studioTest.engine.state().preview === "closeup");
+  check((await state(page)).preview === "closeup", "a number key puts that scene in preview", "preview not changed");
   await page.keyboard.press("Space");
-  await page.waitForFunction(() => window.studioTest.engine.state().program === "pulpit");
-  check((await state(page)).program === "pulpit", "Space takes", `program ${(await state(page)).program}`);
+  await page.waitForFunction(() => window.studioTest.engine.state().program === "closeup");
+  check((await state(page)).program === "closeup", "Space takes", `program ${(await state(page)).program}`);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 0);
   check((await state(page)).cueIndex === 0, "Enter goes to the next cue", `cue ${(await state(page)).cueIndex}`);
@@ -988,7 +988,7 @@ if (want("keyboard-cue-input")) {
   const before = (await state(page)).program;
   await page.keyboard.press("T");
   await tab(page, "Switcher"); await page.keyboard.press("3"); await page.keyboard.press("T");
-  check((await state(page)).program === "choir" && before !== "choir", "the new key works", `T did not take ${before} ${JSON.stringify((await state(page)).keys.bindings.slice(0,2))}`);
+  check((await state(page)).program === "side" && before !== "side", "the new key works", `T did not take ${before} ${JSON.stringify((await state(page)).keys.bindings.slice(0,2))}`);
   await tab(page, "Setup");
   // two controls on one key are refused in plain words
   await page.locator('[data-rebind="1"]').click();
@@ -1018,14 +1018,14 @@ if (want("slide-autopilot")) {
   await tid(page, "follow-switch").click();
   await tid(page, "follow-refusal").waitFor();
   check((await tid(page, "follow-refusal").innerText()).includes("Load the slides first"), "arming with no slides says why", "refusal text");
-  await page.locator("[data-fslides]").fill("Amazing grace\nhow sweet the sound\n\nThat saved a wretch\nlike me\n\nI once was lost");
+  await page.locator("[data-fslides]").fill("Twinkle twinkle\nhow I wonder what you are\n\nThat wonder what you are\nlike me\n\nUp above the world");
   await tid(page, "follow-load").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.total === 3);
   check((await tid(page, "follow-pos").innerText()) === "Slide 1 of 3", "three slides loaded from pasted text (blank line splits)", await tid(page, "follow-pos").innerText());
   await tid(page, "follow-switch").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "armed");
   check((await tid(page, "follow-status").textContent()).includes("listening"), "armed shows that it is listening", "status");
-  await page.evaluate(() => window.studioTest.engine.press("follow_demo_heard", { slide: 1, confidence: 0.9, words: "that saved a wretch" }));
+  await page.evaluate(() => window.studioTest.engine.press("follow_demo_heard", { slide: 1, confidence: 0.9, words: "that wonder what you are" }));
   await tid(page, "follow-undo").waitFor();
   check((await tid(page, "follow-pos").innerText()) === "Slide 2 of 3" && (await tid(page, "follow-conf").innerText()) === "90%" && (await tid(page, "follow-why").innerText()).includes("heard"), "where, confidence and why it moved are shown", await tid(page, "follow-why").innerText());
   await page.locator("[data-fundo]").click();
@@ -1093,7 +1093,7 @@ if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();
   await page.evaluate(() => window.studioTest.engine.press("record"));
   await advance(page, 2000);
-  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Pastor Ana", role: "Speaker" } }));
+  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Ana Lopez", role: "Speaker" } }));
   await advance(page, 3000);
   await page.evaluate(() => window.studioTest.engine.press("title_hide"));
   await advance(page, 1000);
@@ -1103,7 +1103,7 @@ if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   await tab(page, "Edit");
   const bars = page.locator('[data-testid="title-lane"] [data-title]');
   check(await bars.count() === 2, "the edit timeline has a bar for each time a title was on air", `bars ${await bars.count()}`);
-  check((await bars.first().getAttribute("aria-label")).includes("Pastor Ana") && (await bars.first().getAttribute("aria-label")).includes("0:02 to 0:05"), "a title bar says what it showed and when", await bars.first().getAttribute("aria-label"));
+  check((await bars.first().getAttribute("aria-label")).includes("Ana Lopez") && (await bars.first().getAttribute("aria-label")).includes("0:02 to 0:05"), "a title bar says what it showed and when", await bars.first().getAttribute("aria-label"));
   const w = await bars.first().evaluate((e) => e.getBoundingClientRect().width), lane = await tid(page, "title-lane").evaluate((e) => e.getBoundingClientRect().width);
   check(w > 0 && w < lane * 0.9, "the bar's length matches how long it was up", `${w} of ${lane}`);
   await page.context().close();
@@ -1117,10 +1117,10 @@ if (want("the-editor")) {
   const page = await open("&editreal=1");
   const rec = async () => { await page.evaluate(() => window.studioTest.engine.press("record")); };
   await rec(); await advance(page, 2000);
-  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir"));
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "side"));
   await page.evaluate(() => window.studioTest.engine.press("take"));
   await advance(page, 3000);
-  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Pastor Ana" } }));
+  await page.evaluate(() => window.studioTest.engine.press("title_show", { template: "lower", values: { name: "Ana Lopez" } }));
   await advance(page, 2000);
   await page.evaluate(() => window.studioTest.engine.press("title_hide"));
   await advance(page, 2000);
@@ -1203,11 +1203,11 @@ if (want("the-editor")) {
   await tid(page, "title-delete").click();
   await page.waitForFunction(() => window.studioTest.engine.state().edit.titles.length === 0);
   check(await tid(page, "title-lane").count() === 0, "removing the only title takes the lane away", "lane");
-  await page.locator("[data-taddname]").fill("Choir"); await page.locator("[data-taddat]").fill("1"); await page.locator("[data-taddlen]").fill("2");
+  await page.locator("[data-taddname]").fill("Side shot"); await page.locator("[data-taddat]").fill("1"); await page.locator("[data-taddlen]").fill("2");
   await tid(page, "title-add").click();
   await page.waitForFunction(() => window.studioTest.engine.state().edit.titles.length === 1);
   const added = (await state(page)).edit.titles[0];
-  check(added.at === 1000 && added.until === 3000 && added.values.name === "Choir", "a title can be added with a start and length", JSON.stringify(added));
+  check(added.at === 1000 && added.until === 3000 && added.values.name === "Side shot", "a title can be added with a start and length", JSON.stringify(added));
   // refused edits are said in words and change nothing
   await page.evaluate(() => window.studioTest.engine.press("edit_title_move", { index: 0, start: 5000, end: 4000 })).catch(() => {});
   check((await state(page)).edit.titles[0].at === 1000, "a refused edit changes nothing", "changed");
@@ -1226,7 +1226,7 @@ if (want("focus")) {
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
   // something on the Edit tab to focus
   await page.evaluate(() => window.studioTest.engine.press("record")); await advance(page, 2000);
-  await page.evaluate(() => window.studioTest.engine.press("set_preview", "choir")); await page.evaluate(() => window.studioTest.engine.press("take")); await advance(page, 2000);
+  await page.evaluate(() => window.studioTest.engine.press("set_preview", "side")); await page.evaluate(() => window.studioTest.engine.press("take")); await advance(page, 2000);
   await page.evaluate(() => window.studioTest.engine.press("record"));
   let n = 0;
   for (const name of tabsToTry) {
@@ -1561,25 +1561,42 @@ if (want("stream-out")) {
   check((await state(page)).streamOut.live === false, "stopping ends the stream", "still live");
   // a destination with no key can't go on air, in words
   await tid(page, "dest-new").click();
-  await page.locator('[data-destform] [name="name"]').fill("Church site");
+  await page.locator('[data-destform] [name="name"]').fill("Event site");
   await page.locator('[data-destform] [name="url"]').fill("srt://example.org:9000");
   await page.locator('[data-destform] [name="kind"]').selectOption("srt");
   await tid(page, "dest-save").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 2);
-  await tid(page, "dest-toggle-church-site").click();
-  await tid(page, "dest-msg-church-site").waitFor();
-  check((await tid(page, "dest-msg-church-site").textContent()).includes("no stream key"), "no key: it says so", "msg");
+  await tid(page, "dest-toggle-event-site").click();
+  await tid(page, "dest-msg-event-site").waitFor();
+  check((await tid(page, "dest-msg-event-site").textContent()).includes("no stream key"), "no key: it says so", "msg");
   // backup, NDI, remove
   await page.locator("[data-backup-on]").uncheck();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.backup.on === false);
   await page.locator("[data-ndi-on]").check();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.ndi.on === true);
   check((await page.content()).includes("SnapEye Studio"), "NDI shows the name it is sent as", "ndi name");
-  await tid(page, "dest-remove-church-site").click();
+  await tid(page, "dest-remove-event-site").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
   // the top button is Go live / End stream for all
   check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go live"), "the top bar offers Go live", "top");
   await page.context().close();
+}
+
+// ---- no religious or venue-specific words in what people see (design/STUDIO-UX.md "Words")
+{
+  const { readdir } = await import("node:fs/promises");
+  const banned = /pulpit|choir|sanctuary|sermon|pastor|scripture|hymn|congregation|ccli|worship|bible|psalm|yahweh|church|lectern|chapel|parish/i;
+  // identifiers of the engine's own protocol are not words people read
+  const ids = /pres_scripture_add|kind: "scripture"|x\.kind === "scripture"|scripture: "Reference text"|\["scripture", "Reference quotes"\]|scripture: 0\.5|"scripture"\]|, "scripture"|ccli: |\.ccli|data-sf="ccli"|"ccli"|kind: "bible"|kind === "bible"|\/bible\||`bible`|"bible"/g;
+  const dir = join(root, "studio");
+  const files = (await readdir(join(dir))).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => join(dir, f));
+  files.push(join(here, "studio.test.mjs"));
+  const bad = [];
+  for (const f of files) {
+    const text = (await readFile(f, "utf8")).replace(ids, "");
+    text.split("\n").forEach((l, i) => { const m = l.match(banned); if (m && !/^\s*(const banned|const ids|\/\/ identifiers)/.test(l)) bad.push(`${f.split("/").pop()}:${i + 1} ${m[0]}`); });
+  }
+  check(bad.length === 0, "no religious or venue-specific words in the page, its sample data or its tests", bad.slice(0, 8).join("; "));
 }
 
 // ---- dark mode and reduced motion

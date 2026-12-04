@@ -433,9 +433,9 @@ if ($up) {
         Check ((Req GET '/studio/studio.js' $token).StatusCode -eq 200) 'with its scripts' 'a Studio script was not served'
         Check ((Req POST '/api/studio' $token '{"op":"state"}' $false).StatusCode -eq 403) 'a Studio request without the safety header is refused' 'a Studio request without the header was accepted'
         $s0 = Studio '{"op":"state"}'
-        Check ($null -ne $s0 -and $s0.ok -and $s0.state.preview.program -eq 'wide' -and $s0.state.preview.preview -eq 'pulpit') 'the engine started when Studio opened: Wide on program, Pulpit on preview' "unexpected Studio state: $($s0 | ConvertTo-Json -Compress -Depth 6)"
+        Check ($null -ne $s0 -and $s0.ok -and $s0.state.preview.program -eq 'wide' -and $s0.state.preview.preview -eq 'closeup') 'the engine started when Studio opened: Wide on program, Close-up on preview' "unexpected Studio state: $($s0 | ConvertTo-Json -Compress -Depth 6)"
         $s1 = Studio '{"op":"press","id":"take"}'
-        Check ($s1.ok -and $s1.state.preview.program -eq 'pulpit') 'Take from the phone switches the program' "take gave $($s1 | ConvertTo-Json -Compress -Depth 6)"
+        Check ($s1.ok -and $s1.state.preview.program -eq 'closeup') 'Take from the phone switches the program' "take gave $($s1 | ConvertTo-Json -Compress -Depth 6)"
         $s2 = Studio '{"op":"set_option","id":"transition","value":"cut"}'
         Check ($s2.ok -and (($s2.state.options | Where-Object id -eq 'transition').value -eq 'cut')) 'a transition option can be changed' 'set_option did not change the transition'
         $s3 = Studio '{"op":"press","id":"auto"}'
@@ -444,11 +444,11 @@ if ($up) {
         Check ($s4.ok -eq $false -and $s4.error) 'an unknown control is refused in plain words' 'an unknown Studio control was accepted'
         # the real engine behind the page: video (a software adapter on the runner), chroma, mixer
         Check ($s0.state.preview.video -and $s0.state.preview.video.adapter) "Studio runs the video engine ($($s0.state.preview.video.adapter), software: $($s0.state.preview.video.software))" "no video engine in the Studio state: $($s0.state.preview | ConvertTo-Json -Compress)"
-        $c1 = Studio '{"op":"press","id":"chroma_on","arg":{"scene":"pulpit","index":0}}'
-        $layer = $c1.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'pulpit' } | Select-Object -First 1
+        $c1 = Studio '{"op":"press","id":"chroma_on","arg":{"scene":"closeup","index":0}}'
+        $layer = $c1.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'closeup' } | Select-Object -First 1
         Check ($c1.ok -and $layer.chroma.on) 'the chroma key turns on for a layer' "chroma_on gave $($c1 | ConvertTo-Json -Compress -Depth 8)"
-        $c2 = Studio '{"op":"press","id":"chroma_set","arg":{"scene":"pulpit","index":0,"patch":{"similarity":0.3,"despill":0.9}}}'
-        $layer = $c2.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'pulpit' } | Select-Object -First 1
+        $c2 = Studio '{"op":"press","id":"chroma_set","arg":{"scene":"closeup","index":0,"patch":{"similarity":0.3,"despill":0.9}}}'
+        $layer = $c2.state.items | Where-Object { $_.kind -eq 'layer' -and $_.scene -eq 'closeup' } | Select-Object -First 1
         Check ($c2.ok -and [math]::Abs($layer.chroma.similarity - 0.3) -lt 0.001 -and [math]::Abs($layer.chroma.despill - 0.9) -lt 0.001) 'chroma tolerance and despill change' "chroma_set gave $($c2 | ConvertTo-Json -Compress -Depth 8)"
         $m1 = Studio '{"op":"set_option","id":"gain:mic1","value":-12}'
         Check ($m1.ok -and (($m1.state.options | Where-Object id -eq 'gain:mic1').value -eq -12)) 'a mixer fader moves in the real mixer' "set_option gain gave $($m1 | ConvertTo-Json -Compress -Depth 6)"
@@ -466,7 +466,7 @@ if ($up) {
         # Autopilot (slides that follow singers and speakers): refused until slides are loaded, loads from the user's own text, listens only while armed
         $f0 = Studio '{"op":"press","id":"follow_arm","arg":true}'
         Check ($f0 -and -not $f0.ok -and $f0.error -like '*slides*') 'autopilot refuses to arm with no slides, in words' "arming gave $($f0 | ConvertTo-Json -Compress -Depth 5)"
-        $f1 = Studio '{"op":"press","id":"follow_load","arg":{"mode":"songs","slides":[{"id":"s1","group":"v1","lines":["Amazing grace how sweet the sound"]},{"id":"s2","group":"v1","lines":["That saved a wretch like me"]}]}}'
+        $f1 = Studio '{"op":"press","id":"follow_load","arg":{"mode":"songs","slides":[{"id":"s1","group":"v1","lines":["Twinkle twinkle how I wonder what you are"]},{"id":"s2","group":"v1","lines":["How I wonder what you are"]}]}}'
         $fi = $f1.state.items | Where-Object kind -eq 'follow' | Select-Object -First 1
         Check ($f1.ok -and $fi.loaded -and $fi.total -eq 2) 'autopilot loads the slides it is given' "load gave $($f1 | ConvertTo-Json -Compress -Depth 6)"
         $f2 = Studio '{"op":"press","id":"follow_sensitivity","arg":0.8}'

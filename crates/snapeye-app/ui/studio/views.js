@@ -46,7 +46,7 @@ views.setup = {
       <h3>3. Go</h3>
       <div class="row"><button class="btn primary big" data-act="wizard_done" ${picked.size ? "" : "disabled"} data-testid="wizard-finish">Finish setup</button>
       ${w.done ? `<button class="btn big" data-act="tab" data-arg="switcher">Open the switcher</button>` : ""}</div>
-      <label class="row" data-testid="pres-opt"><input type="checkbox" data-presenable ${s.presentation?.enabled ? "checked" : ""} ${s.presentation?.available ? "" : "disabled"}> <b>Also run slides, songs and screens</b> <span class="muted small">${s.presentation?.available ? "for a church or event; adds a Presentation tab. Leave it off if you only want cameras" : "not in this engine yet"}</span></label>
+      <label class="row" data-testid="pres-opt"><input type="checkbox" data-presenable ${s.presentation?.enabled ? "checked" : ""} ${s.presentation?.available ? "" : "disabled"}> <b>Also run slides, songs and screens</b> <span class="muted small">${s.presentation?.available ? "for an event or a talk; adds a Presentation tab. Leave it off if you only want cameras" : "not in this engine yet"}</span></label>
       <label class="row" data-login hidden><input type="checkbox" data-studiologin> <b>Open Studio when I sign in to this computer</b> <span class="muted small">for a broadcast computer that runs the show</span></label>
       <p class="muted small">Nothing else to configure first: scenes, a standby card and the local backup are made for you. Change anything later in Scenes.</p>
     </div>${keysCard(s)}</div>`;
@@ -130,7 +130,7 @@ views.scenes = {
         ${L ? `<h2 style="margin-top:14px">Selected layer</h2><div class="stack">
           <div class="nums">${["x", "y", "w", "h"].map((k) => `<label class="f">${k.toUpperCase()} %<input type="number" step="1" data-rect="${k}" value="${pct(L.rect[k])}"></label>`).join("")}</div>
           <label class="f">Opacity <input type="range" min="0" max="100" value="${pct(L.opacity)}" data-opacity aria-label="Opacity"></label>
-          <label class="row"><input type="checkbox" data-luma ${L.luma ? "checked" : ""}> <b>Luma key</b> <span class="muted small">black becomes see-through (church slides)</span></label>
+          <label class="row"><input type="checkbox" data-luma ${L.luma ? "checked" : ""}> <b>Luma key</b> <span class="muted small">black becomes see-through (slides with a black background)</span></label>
           ${L.luma ? `<label class="f">Threshold <span data-testid="luma-th">${pct(L.luma.threshold)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.threshold)}" data-lk="threshold" aria-label="Luma key threshold"></label>
           <label class="f">Softness <span>${pct(L.luma.softness)}%</span><input type="range" min="0" max="100" value="${pct(L.luma.softness)}" data-lk="softness" aria-label="Luma key softness"></label>
           <label class="row"><input type="checkbox" data-lk="invert" ${L.luma.invert ? "checked" : ""}> Invert (keep the dark parts)</label>` : ""}
@@ -321,7 +321,7 @@ views.mixer = {
 /* --------------------------------------------------------------- director */
 views.director = {
   render(s) {
-    const d = s.director, sb = s.standby, mics = [["cam1", "Pulpit"], ["cam2", "Room"], ["cam3", "Choir"]];
+    const d = s.director, sb = s.standby, mics = [["cam1", "Close-up"], ["cam2", "Room"], ["cam3", "Side shot"]];
     return `<div class="grid cols2"><div class="card" data-testid="director"><h2>Auto-director <button class="btn small ${d.on ? "primary" : ""}" data-act="director_on" aria-pressed="${d.on}" data-testid="director-toggle">${d.on ? "On" : "Off"}</button></h2><div class="stack">
       <p class="muted small" style="margin:0">Picks the camera of whoever is speaking. It never cuts faster than the pace allows, goes wide when several people talk or nobody does, and steps aside the moment you cut by hand.</p>
       <label class="f">Pace <span class="row between"><span>Calm</span><span data-testid="pace-val">${d.pace}</span><span>Lively</span></span><input type="range" min="0" max="100" value="${d.pace}" data-change="director_pace" aria-label="Pace, calm to lively"></label>

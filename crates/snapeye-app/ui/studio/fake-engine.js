@@ -5,9 +5,9 @@ import { normalise as normaliseChord } from "./keys.js";
 // called, so every test is repeatable.
 
 const SRC = [
-  { id: "cam1", name: "Camera 1 (pulpit)", kind: "camera", color: "#3b6fd6" },
+  { id: "cam1", name: "Camera 1 (close-up)", kind: "camera", color: "#3b6fd6" },
   { id: "cam2", name: "Camera 2 (wide)", kind: "camera", color: "#2b9a8a" },
-  { id: "cam3", name: "Camera 3 (choir)", kind: "camera", color: "#8a4fd6" },
+  { id: "cam3", name: "Camera 3 (side)", kind: "camera", color: "#8a4fd6" },
   { id: "slides", name: "Slides (capture card)", kind: "screen", color: "#d65a8a" },
   { id: "bed", name: "Standby card", kind: "image", color: "#4a5568" },
 ];
@@ -15,7 +15,7 @@ const MICS = ["cam1", "cam2", "cam3"];
 // Who speaks when in the pretend service (ms): [source, from, to]
 const TALK = [["cam1", 0, 6000], ["cam2", 6000, 9000], ["cam1", 9000, 12000], ["cam2", 12000, 14000], ["cam1", 14000, 24000], ["cam3", 24000, 27000], ["cam1", 27000, 29000], ["cam3", 29000, 31000], ["cam1", 31000, 40000]];
 // What the pretend speaker says, and when (ms): [id, from, to, text]
-const SPEECH = [["l1", 0, 5500, "Good morning everyone and welcome"], ["l2", 6000, 8500, "Thanks for joining us today"], ["l3", 9500, 11500, "Please open your Bibles"], ["l4", 14500, 22000, "Let us read together from the book of Psalms"], ["l5", 24500, 26500, "The choir will now lead us"], ["l6", 31500, 38000, "Thank you all for coming this morning"]];
+const SPEECH = [["l1", 0, 5500, "Good morning everyone and welcome"], ["l2", 6000, 8500, "Thanks for joining us today"], ["l3", 9500, 11500, "Please open your notes"], ["l4", 14500, 22000, "Let us read together from the book of readings"], ["l5", 24500, 26500, "The band will now play for us"], ["l6", 31500, 38000, "Thank you all for coming this morning"]];
 export const CHROMA_GREEN = { on: true, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 };
 const CHROMA_BLUE = { ...CHROMA_GREEN, color: [0, 71, 187] };
 const rect = (x, y, w, h) => ({ x, y, w, h });
@@ -30,8 +30,8 @@ const lookOf = (c) => {
 };
 const dist = (a, b) => Math.round((Math.abs(a.luma - b.luma) + Math.abs(a.warm - b.warm) + Math.abs(a.sat - b.sat)) * 100) / 100;
 // What the tracker "hears" and when (ms), for the pretend service: [at, confidence, why, how]
-const AUTO_SCRIPT = [[3000, 0.86, "Heard “how sweet the sound” at the end of the verse", "lyrics"], [7000, 0.52, "Heard something close to “I once was lost” but the band is loud", "lyrics"], [11000, 0.9, "Heard “I once was lost, but now am found”", "lyrics"], [16000, 0.93, "Heard “turn to Psalm 23”", "scripture"], [21000, 0.8, "Spoken words match the key point “Hope is not wishing”", "points"]];
-const VERSES = { "john 3:16": ["For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."], "psalm 23:1": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures."], "psalm 23": ["Yahweh is my shepherd: I shall lack nothing.", "He makes me lie down in green pastures; he leads me beside still waters.", "He restores my soul."] };
+const AUTO_SCRIPT = [[3000, 0.86, "Heard “how I wonder what you are” at the end of the verse", "lyrics"], [7000, 0.52, "Heard something close to “Up above the world” but the band is loud", "lyrics"], [11000, 0.9, "Heard “Up above the world so high”", "lyrics"], [16000, 0.93, "Heard “turn to Reading 23”", "scripture"], [21000, 0.8, "Spoken words match the key point “Hope is not wishing”", "points"]];
+const VERSES = { "chapter 3:16": ["A single line of reference text for the sample."], "reading 23:1": ["The first line of the reading.", "The second line."], "reading 23": ["The first line of the reading.", "The second line of the reading, a little longer.", "The last line."] };
 const R = (x, y, w, h) => ({ x, y, w, h });
 const ST = () => ({ border: null, corner_radius: 0, shadow: false, label: false, highlight_speaking: false, mirror: false, crop: [0, 0, 0, 0], zoom: 1 });
 const tile = (slot, rect, z = 0) => ({ slot, rect, z, style: ST() });
@@ -57,20 +57,20 @@ export function createFakeEngine(opts = {}) {
     sources: SRC.map(({ id, name, kind }) => ({ id, name, kind })),
     scenes: [
       { id: "wide", name: "Wide", layers: [layer("cam2", rect(0, 0, 1, 1))] },
-      { id: "pulpit", name: "Pulpit", layers: [layer("cam1", rect(0, 0, 1, 1))] },
-      { id: "choir", name: "Choir", layers: [layer("cam3", rect(0, 0, 1, 1))] },
+      { id: "closeup", name: "Close-up", layers: [layer("cam1", rect(0, 0, 1, 1))] },
+      { id: "side", name: "Side shot", layers: [layer("cam3", rect(0, 0, 1, 1))] },
       { id: "slides", name: "Slides over camera", layers: [layer("cam2", rect(0, 0, 1, 1)), layer("slides", rect(0, 0, 1, 1), { luma: { threshold: 0.12, softness: 0.05, invert: false } })] },
       { id: "standby", name: "Please stand by", layers: [layer("bed", rect(0, 0, 1, 1))] },
     ],
     keyers: { builtin: { available: true }, neural: { available: false, why: "No background-removal model is installed" }, external: { available: false, command: "" } },
-    program: "wide", preview: "pulpit", beforeStandby: null,
+    program: "wide", preview: "closeup", beforeStandby: null,
     transition: { kind: "fade", ms: 500, active: null },
     cues: [
       { id: "c1", name: "Welcome", scene: "wide", note: "Fade up on the wide shot" },
-      { id: "c2", name: "Reading", scene: "pulpit", title: { template: "lower", values: { name: "Pastor Sam", role: "Reading" } } },
+      { id: "c2", name: "Reading", scene: "closeup", title: { template: "lower", values: { name: "Sam Rivera", role: "Reading" } } },
       { id: "c3", name: "Song one", scene: "slides" },
-      { id: "c4", name: "Choir", scene: "choir" },
-      { id: "c5", name: "Message", scene: "pulpit" },
+      { id: "c4", name: "Side shot", scene: "side" },
+      { id: "c5", name: "Message", scene: "closeup" },
     ],
     cueIndex: -1,
     titleTemplates: [
@@ -80,19 +80,19 @@ export function createFakeEngine(opts = {}) {
     titlesOn: [],
     mixer: {
       channels: [
-        { id: "mic1", name: "Pulpit mic", gain: -6, mute: false, level: -60, chain: [{ id: "eq", name: "smart:EQ", bypass: false }, { id: "comp", name: "smart:comp", bypass: false }] },
+        { id: "mic1", name: "Host mic", gain: -6, mute: false, level: -60, chain: [{ id: "eq", name: "smart:EQ", bypass: false }, { id: "comp", name: "smart:comp", bypass: false }] },
         { id: "mic2", name: "Room mic", gain: -9, mute: false, level: -60, chain: [{ id: "eq", name: "smart:EQ", bypass: true }] },
-        { id: "mic3", name: "Choir mic", gain: -8, mute: false, level: -60, chain: [] },
+        { id: "mic3", name: "Side mic", gain: -8, mute: false, level: -60, chain: [] },
         { id: "slides", name: "Slides sound", gain: -12, mute: false, level: -60, chain: [] },
       ],
       master: { id: "master", name: "Master", gain: 0, mute: false, level: -60, chain: [{ id: "lim", name: "Limiter", bypass: false }] },
     },
     cleanup: Object.fromEntries([["mic1", "voice"], ["mic2", "room"], ["mic3", "voice"], ["slides", "music"], ["master", "master"]].map(([id, kind]) => [id, { channel: id, source: kind === "master" ? "unknown" : kind, bypass: false, frozen: false, learn: "idle", features: Object.fromEntries(FEATURES_FOR(kind).map((f) => [f, { on: false, strength: 0.5, working: 0 }])), ...(kind === "master" ? { loudness: { preset: "broadcast", lufs: -23, truePeak: -1 } } : {}) }])),
     cameras: [
-      mkCam("cam1", "Camera 1 (pulpit)", "ip", { zoom: CTL("Zoom", 1, 20, 4, null, 1, "x"), focus: CTL("Focus", 0, 100, 60, true), exposure: CTL("Exposure", 0, 100, 55, true), wb: CTL("White balance", 2800, 8000, 5200, true, 100, " K"), brightness: CTL("Brightness", 0, 100, 50), saturation: CTL("Saturation", 0, 100, 55), sharpness: CTL("Sharpness", 0, 100, 40) },
-        { ptz: { pan: 0, tilt: 0, moving: null }, presets: [{ id: "p1", name: "Pulpit" }, { id: "p2", name: "Lectern" }], look: { luma: 0.56, warm: -0.12, sat: 0.62 }, ip: { address: "192.168.1.41", model: "PTZOptics 20X-SDI", firmware: "6.3.58", tls: { state: "pinned", fingerprint: "9F:3A:…:C1" }, credentialsSaved: true, dashboardUrl: "dashboard/cam1" } }),
+      mkCam("cam1", "Camera 1 (close-up)", "ip", { zoom: CTL("Zoom", 1, 20, 4, null, 1, "x"), focus: CTL("Focus", 0, 100, 60, true), exposure: CTL("Exposure", 0, 100, 55, true), wb: CTL("White balance", 2800, 8000, 5200, true, 100, " K"), brightness: CTL("Brightness", 0, 100, 50), saturation: CTL("Saturation", 0, 100, 55), sharpness: CTL("Sharpness", 0, 100, 40) },
+        { ptz: { pan: 0, tilt: 0, moving: null }, presets: [{ id: "p1", name: "Close-up" }, { id: "p2", name: "Desk" }], look: { luma: 0.56, warm: -0.12, sat: 0.62 }, ip: { address: "192.168.1.41", model: "PTZOptics 20X-SDI", firmware: "6.3.58", tls: { state: "pinned", fingerprint: "9F:3A:…:C1" }, credentialsSaved: true, dashboardUrl: "dashboard/cam1" } }),
       mkCam("cam2", "Camera 2 (wide)", "uvc", { zoom: CTL("Zoom", 100, 400, 100, null, 10, "%"), focus: CTL("Focus", 0, 100, 40, true), exposure: CTL("Exposure", 0, 100, 50, true), wb: CTL("White balance", 2800, 8000, 6100, true, 100, " K") }, { look: { luma: 0.46, warm: 0.1, sat: 0.5 } }),
-      mkCam("cam3", "Camera 3 (choir)", "uvc", { brightness: CTL("Brightness", 0, 100, 48), contrast: CTL("Contrast", 0, 100, 52), saturation: CTL("Saturation", 0, 100, 44) }, { look: { luma: 0.5, warm: 0.02, sat: 0.4 } }),
+      mkCam("cam3", "Camera 3 (side)", "uvc", { brightness: CTL("Brightness", 0, 100, 48), contrast: CTL("Contrast", 0, 100, 52), saturation: CTL("Saturation", 0, 100, 44) }, { look: { luma: 0.5, warm: 0.02, sat: 0.4 } }),
     ],
     discovered: [{ id: "d1", name: "Lobby camera", address: "192.168.1.52", protocol: "onvif" }, { id: "d2", name: "NDI: Stage left", address: "STAGE-PC (Stage left)", protocol: "ndi" }],
     ipTest: null,
@@ -103,17 +103,17 @@ export function createFakeEngine(opts = {}) {
         available: true, enabled: false,
         playlist: [
           { id: "i1", kind: "announce", name: "Welcome and announcements", slides: sl(["Welcome to our service", "Coffee after the service in the hall", "Youth night: Friday at 7"], "Greet visitors") },
-          { id: "i2", kind: "song", name: "Amazing Grace", songId: "song1", slides: sl(["Amazing grace, how sweet the sound\nThat saved a wretch like me", "I once was lost, but now am found\nWas blind, but now I see", "'Twas grace that taught my heart to fear\nAnd grace my fears relieved"]) },
-          { id: "i3", kind: "scripture", name: "Psalm 23 (WEB)", slides: sl(VERSES["psalm 23"]) },
-          { id: "i4", kind: "deck", name: "Sermon: Hope (hope.pptx)", slides: sl(["Hope", "Hope is not wishing", "Hope has a name"], "Pause here") },
+          { id: "i2", kind: "song", name: "Twinkle Twinkle", songId: "song1", slides: sl(["Twinkle, twinkle, little star\nHow I wonder what you are", "Up above the world so high\nLike a diamond in the sky", "'Twas grace that taught my heart to fear\nAnd grace my fears relieved"]) },
+          { id: "i3", kind: "scripture", name: "Reading 23 (sample)", slides: sl(VERSES["reading 23"]) },
+          { id: "i4", kind: "deck", name: "Talk: Hope (hope.pptx)", slides: sl(["Hope", "Hope is not wishing", "Hope has a name"], "Pause here") },
         ],
         live: { item: null, slide: null, cleared: { text: false, media: false, props: false }, black: false },
-        looks: [{ id: "l1", name: "Sunday morning", font: "serif", bg: "#1d2a4a", color: "#ffffff" }, { id: "l2", name: "Evening", font: "sans", bg: "#2a1d3a", color: "#f1ecff" }], look: "l1",
-        songs: [{ id: "song1", title: "Amazing Grace", author: "John Newton", ccli: "22025", sections: [{ id: "v1", name: "Verse 1", text: "Amazing grace, how sweet the sound\nThat saved a wretch like me" }, { id: "v2", name: "Verse 2", text: "I once was lost, but now am found\nWas blind, but now I see" }, { id: "c", name: "Chorus", text: "My chains are gone, I've been set free" }], arrangement: ["v1", "v2"] }],
-        resources: [{ id: "res1", kind: "bible", name: "my-bible.xml" }],
-        translations: [{ id: "web", name: "my-bible.xml (your file)" }],
+        looks: [{ id: "l1", name: "Weekly show", font: "serif", bg: "#1d2a4a", color: "#ffffff" }, { id: "l2", name: "Evening", font: "sans", bg: "#2a1d3a", color: "#f1ecff" }], look: "l1",
+        songs: [{ id: "song1", title: "Twinkle Twinkle", author: "Traditional", ccli: "22025", sections: [{ id: "v1", name: "Verse 1", text: "Twinkle, twinkle, little star\nHow I wonder what you are" }, { id: "v2", name: "Verse 2", text: "Up above the world so high\nLike a diamond in the sky" }, { id: "c", name: "Chorus", text: "Twinkle, twinkle, little star" }], arrangement: ["v1", "v2"] }],
+        resources: [{ id: "res1", kind: "bible", name: "my-reference.xml" }],
+        translations: [{ id: "web", name: "my-reference.xml (your file)" }],
         outputs: [
-          { id: "o1", name: "Sanctuary screen (display 2)", kind: "display", on: false, content: "slides", identify: false },
+          { id: "o1", name: "Main screen (display 2)", kind: "display", on: false, content: "slides", identify: false },
           { id: "o2", name: "Stage monitor (display 3)", kind: "display", on: false, content: "stage", role: "leader", identify: false },
           { id: "o3", name: "Lobby TV (any browser)", kind: "browser", on: true, content: "slides", address: "http://192.168.1.20:8787/p/ab12" },
           { id: "o4", name: "NDI: SnapEye Slides", kind: "ndi", on: false, content: "key", role: "leader" },
@@ -121,14 +121,14 @@ export function createFakeEngine(opts = {}) {
         ],
         autopilot: { armed: false, status: "disarmed", position: null, undo: null, holdMs: 0, holdTotal: 10000, sensitivity: { lyrics: 0.4, scripture: 0.5, points: 0.4 }, test: null, lastAt: 0, armedAt: 0, nextIdx: 0, notice: "" },
         roles: [
-          { id: "leader", name: "Worship leader", lead: { slides: 1, lines: 2 }, elements: [{ id: "r1", kind: "current", rect: [0.03, 0.05, 0.6, 0.4] }, { id: "r2", kind: "next", rect: [0.03, 0.5, 0.6, 0.3] }, { id: "r3", kind: "clock", rect: [0.68, 0.05, 0.28, 0.25] }] },
+          { id: "leader", name: "Host", lead: { slides: 1, lines: 2 }, elements: [{ id: "r1", kind: "current", rect: [0.03, 0.05, 0.6, 0.4] }, { id: "r2", kind: "next", rect: [0.03, 0.5, 0.6, 0.3] }, { id: "r3", kind: "clock", rect: [0.68, 0.05, 0.28, 0.25] }] },
           { id: "preacher", name: "Preacher", lead: { slides: 1, lines: 0 }, elements: [{ id: "r4", kind: "current", rect: [0.03, 0.05, 0.45, 0.4] }, { id: "r5", kind: "notes", rect: [0.5, 0.05, 0.47, 0.55] }, { id: "r6", kind: "next", rect: [0.03, 0.5, 0.45, 0.3] }, { id: "r7", kind: "timer", rect: [0.5, 0.65, 0.3, 0.3] }] },
           { id: "band", name: "Band", lead: { slides: 2, lines: 2 }, elements: [{ id: "r8", kind: "current", rect: [0.03, 0.05, 0.5, 0.4] }, { id: "r9", kind: "next", rect: [0.55, 0.05, 0.4, 0.4] }] },
           { id: "tech", name: "Tech", lead: { slides: 1, lines: 0 }, elements: [{ id: "r10", kind: "current", rect: [0.03, 0.05, 0.4, 0.4] }, { id: "r11", kind: "next", rect: [0.5, 0.05, 0.4, 0.4] }, { id: "r12", kind: "clock", rect: [0.03, 0.55, 0.25, 0.3] }] },
         ],
         stage: { elements: [{ id: "e1", kind: "current", rect: [0.03, 0.05, 0.6, 0.55] }, { id: "e2", kind: "next", rect: [0.65, 0.05, 0.32, 0.3] }, { id: "e3", kind: "notes", rect: [0.65, 0.4, 0.32, 0.3] }, { id: "e4", kind: "clock", rect: [0.03, 0.65, 0.25, 0.3] }, { id: "e5", kind: "timer", rect: [0.3, 0.65, 0.25, 0.3] }] },
         program: { on: false, mode: "lower" },
-        triggers: [{ id: "t1", label: "Welcome", item: "i1", slide: 0 }, { id: "t2", label: "First song", item: "i2", slide: 0 }, { id: "t3", label: "Sermon title", item: "i4", slide: 0 }],
+        triggers: [{ id: "t1", label: "Welcome", item: "i1", slide: 0 }, { id: "t2", label: "First song", item: "i2", slide: 0 }, { id: "t3", label: "Talk title", item: "i4", slide: 0 }],
         usage: [], countdown: null,
       };
     })(),
@@ -184,7 +184,7 @@ export function createFakeEngine(opts = {}) {
     const who = MICS.filter((m) => d.speaking[m]);
     let want, why;
     if (who.length !== 1) { want = "wide"; why = who.length ? "several talking: wide shot" : "nobody talking: wide shot"; }
-    else { want = { cam1: "pulpit", cam2: "wide", cam3: "choir" }[who[0]]; why = `${who[0]} is speaking`; }
+    else { want = { cam1: "closeup", cam2: "wide", cam3: "side" }[who[0]]; why = `${who[0]} is speaking`; }
     if (want !== s.program && !(s.program === "slides" || s.program === "standby")) {
       airScene(want, "auto", "cut"); d.lastReason = why;
     }
@@ -196,7 +196,7 @@ export function createFakeEngine(opts = {}) {
     for (let t = 0; t < 40000; t += 250) {
       if (t - last < min) continue;
       const who = MICS.filter((m) => speakingAt(t)[m]);
-      const want = who.length === 1 ? { cam1: "pulpit", cam2: "wide", cam3: "choir" }[who[0]] : "wide";
+      const want = who.length === 1 ? { cam1: "closeup", cam2: "wide", cam3: "side" }[who[0]] : "wide";
       if (want !== cur) { cur = want; last = t; out.push({ at: t, scene: want }); }
     }
     return out;
@@ -604,14 +604,14 @@ export function createFakeEngine(opts = {}) {
         case "auto_arm": { const A = s.presentation.autopilot; const on = arg ?? !A.armed; if (on && !s.presentation.live.item) throw new Error("Put a slide on screen first so the autopilot knows where to start"); A.armed = on; A.holdMs = 0; A.lastAt = now; A.armedAt = now; A.nextIdx = 0; A.position = on ? { item: s.presentation.live.item, slide: s.presentation.live.slide, confidence: 1, why: "Starting here", source: "you" } : null; A.undo = null; A.notice = ""; break; }
         case "auto_undo": { const A = s.presentation.autopilot; if (!A.undo) throw new Error("Nothing to undo"); s.presentation.live = { ...s.presentation.live, item: A.undo.from.item, slide: A.undo.from.slide }; A.undo = null; A.holdMs = A.holdTotal; break; }
         case "auto_resume": s.presentation.autopilot.holdMs = 0; break;
-        case "auto_sensitivity": { const A = s.presentation.autopilot; if (!(arg.event in A.sensitivity)) throw new Error("Pick lyrics, scripture or key points"); A.sensitivity[arg.event] = clamp(arg.value, 0, 1); break; }
+        case "auto_sensitivity": { const A = s.presentation.autopilot; if (!(arg.event in A.sensitivity)) throw new Error("Pick lyrics, reference quotes or key points"); A.sensitivity[arg.event] = clamp(arg.value, 0, 1); break; }
         case "auto_test": {
           const A = s.presentation.autopilot, P = s.presentation; const name = String(arg?.recording ?? "").trim(); if (!name) throw new Error("Choose a recording of a past service");
           const flatN = P.playlist.reduce((n, it) => n + it.slides.length, 0); let pos = 0; const results = [];
           for (const [at, conf, why, how] of AUTO_SCRIPT) { const need = 1 - A.sensitivity[how]; const adv = conf >= need; if (adv && pos < flatN - 1) pos++; results.push({ at, confidence: conf, why, event: how, advanced: adv, to: pos }); }
           A.test = { recording: name, results, advances: results.filter((r) => r.advanced).length }; break;
         }
-        case "pres_resource_add": { const n = String(arg?.name ?? ""); if (!/\.(xml|json|txt|osis|zefania|cho|opensong)$/i.test(n)) throw new Error("Add a Bible or songbook file (XML, JSON or text). Nothing is bundled with SnapEye"); const P = s.presentation; P.resources.push({ id: "res" + ++seq, kind: /bible|\.xml|osis|zefania/i.test(n) ? "bible" : "songbook", name: n }); if (P.resources.at(-1).kind === "bible") P.translations.push({ id: "t" + seq, name: `${n} (your file)` }); break; }
+        case "pres_resource_add": { const n = String(arg?.name ?? ""); if (!/\.(xml|json|txt|osis|zefania|cho|opensong)$/i.test(n)) throw new Error("Add a reference or songbook file (XML, JSON or text). Nothing is bundled with SnapEye"); const P = s.presentation; P.resources.push({ id: "res" + ++seq, kind: /bible|\.xml|osis|zefania/i.test(n) ? "bible" : "songbook", name: n }); if (P.resources.at(-1).kind === "bible") P.translations.push({ id: "t" + seq, name: `${n} (your file)` }); break; }
         case "pres_resource_remove": { const P = s.presentation; const r = P.resources.find((x) => x.id === arg); P.resources = P.resources.filter((x) => x.id !== arg); if (r) P.translations = P.translations.filter((t) => !t.name.startsWith(r.name)); break; }
         case "pres_role_lead": { const R = s.presentation.roles.find((x) => x.id === arg.role); if (!R) throw new Error("No such role"); R.lead = { slides: clamp(arg.slides ?? R.lead.slides, 0, 3), lines: clamp(arg.lines ?? R.lead.lines, 0, 6) }; break; }
         case "pres_enable": { if (!s.presentation.available) throw new Error("This engine has no presentations yet"); s.presentation.enabled = arg ?? !s.presentation.enabled; break; }
@@ -642,7 +642,7 @@ export function createFakeEngine(opts = {}) {
           if (i >= 0) P.songs[i] = rec; else P.songs.push(rec); break;
         }
         case "pres_song_add": { const P = s.presentation, sg = P.songs.find((x) => x.id === arg); if (!sg) throw new Error("No such song"); P.playlist.push({ id: "i" + ++seq, kind: "song", name: sg.title, songId: sg.id, slides: sg.arrangement.map((a) => ({ id: "sl" + ++seq, text: sg.sections.find((x) => x.id === a).text, notes: "" })) }); break; }
-        case "pres_scripture_add": { const ref = String(arg.ref || "").trim().toLowerCase(); const v = VERSES[ref]; if (!v) throw new Error(`Couldn't find "${arg.ref}" in that translation. Try a reference like John 3:16 or Psalm 23`); const tr = s.presentation.translations.find((x) => x.id === arg.translation); if (!tr) throw new Error("Pick a translation"); s.presentation.playlist.push({ id: "i" + ++seq, kind: "scripture", name: `${arg.ref} (${tr.id.toUpperCase()})`, slides: v.map((text) => ({ id: "sl" + ++seq, text, notes: "" })) }); break; }
+        case "pres_scripture_add": { const ref = String(arg.ref || "").trim().toLowerCase(); const v = VERSES[ref]; if (!v) throw new Error(`Couldn't find "${arg.ref}" in that translation. Try a reference like Chapter 3:16 or Reading 23`); const tr = s.presentation.translations.find((x) => x.id === arg.translation); if (!tr) throw new Error("Pick a translation"); s.presentation.playlist.push({ id: "i" + ++seq, kind: "scripture", name: `${arg.ref} (${tr.id.toUpperCase()})`, slides: v.map((text) => ({ id: "sl" + ++seq, text, notes: "" })) }); break; }
         case "pres_look_apply": { if (!s.presentation.looks.some((l) => l.id === arg)) throw new Error("No such look"); s.presentation.look = arg; break; }
         case "pres_look_save": { const P = s.presentation, n = String(arg.name || "").trim(); if (!n) throw new Error("Name the look"); P.looks.push({ id: "l" + ++seq, name: n, font: arg.font, bg: arg.bg, color: arg.color }); P.look = P.looks.at(-1).id; break; }
         case "pres_output": { const o = s.presentation.outputs.find((x) => x.id === arg.id); if (!o) throw new Error("No such output"); if ("on" in arg) o.on = !!arg.on; if (arg.content) { if (!["slides", "stage", "key"].includes(arg.content)) throw new Error("Pick slides, stage or key"); o.content = arg.content; } if (arg.role) { if (!s.presentation.roles.some((r) => r.id === arg.role)) throw new Error("No such role"); o.role = arg.role; } break; }

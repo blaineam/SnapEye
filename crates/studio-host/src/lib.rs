@@ -579,7 +579,7 @@ pub fn starter_project() -> Project {
     };
     p.scenes = vec![
         scene("wide", "Wide", "cam2"),
-        scene("pulpit", "Pulpit", "cam1"),
+        scene("closeup", "Close-up", "cam1"),
         scene("standby", "Please stand by", "standby"),
     ];
     // A rundown to start from, so the Rundown page has something to go through.
@@ -594,7 +594,7 @@ pub fn starter_project() -> Project {
     };
     p.rundown.cues = vec![
         cue("welcome", "Welcome", "wide"),
-        cue("message", "Message", "pulpit"),
+        cue("message", "Message", "closeup"),
         cue("close", "Closing", "wide"),
     ];
     p
@@ -1687,9 +1687,9 @@ fn start(config: &HostConfig) -> Running {
     let mut studio = Studio::new(project);
     let _ = studio.set_preview("wide");
     let _ = studio.cut(0, studio_core::edit::Origin::Manual);
-    let _ = studio.set_preview("pulpit");
+    let _ = studio.set_preview("closeup");
     let cameras = vec![studio_auto::Camera {
-        scene: "pulpit".into(),
+        scene: "closeup".into(),
         mic: "mic1".into(),
     }];
     let pilot = Autopilot::new(
@@ -1754,7 +1754,7 @@ fn start(config: &HostConfig) -> Running {
     let mut audio_engine = AudioEngine::new(
         48_000,
         vec![
-            Channel::new("mic1", "Pulpit mic", "master"),
+            Channel::new("mic1", "Host mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
         ],
         vec![Bus::new("master", "Master")],
@@ -2236,7 +2236,7 @@ mod tests {
         assert_eq!(r["ok"], true);
         assert_eq!(r["state"]["preview"]["program"], "wide");
         let r = handle(&s, &json!({"op": "press", "id": "take"}));
-        assert_eq!(r["state"]["preview"]["program"], "pulpit");
+        assert_eq!(r["state"]["preview"]["program"], "closeup");
         let r = handle(&s, &json!({"op": "press", "id": "auto"}));
         assert_eq!(r["state"]["preview"]["auto"]["on"], true);
         assert_eq!(
@@ -2251,7 +2251,7 @@ mod tests {
         let r = handle(
             &s,
             &json!({"op": "press", "id": "follow_load", "arg": {"mode": "songs", "slides": [
-                {"id": "a", "group": "Verse 1", "lines": ["Amazing grace how sweet the sound"]},
+                {"id": "a", "group": "Verse 1", "lines": ["Twinkle twinkle how I wonder what you are"]},
                 {"id": "b", "group": "Chorus", "lines": ["My chains are gone I have been set free"]}
             ]}}),
         );
@@ -3355,8 +3355,8 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(25));
             }
-            // Pulpit on air first, then the clip's scene over it.
-            press("preview:pulpit", Value::Null);
+            // Close-up on air first, then the clip's scene over it.
+            press("preview:closeup", Value::Null);
             press("cut", Value::Null);
             press(&format!("preview:{scene}"), Value::Null);
             press("cut", Value::Null);
@@ -3408,7 +3408,7 @@ mod tests {
                     );
                 }
                 "previous" => {
-                    assert_eq!(program, "pulpit", "previous goes back to the scene before")
+                    assert_eq!(program, "closeup", "previous goes back to the scene before")
                 }
                 _ => assert_eq!(program, "wide", "next_cue goes to the first cue's scene"),
             }
@@ -3596,6 +3596,7 @@ mod tests {
 
     #[test]
     fn the_show_streams_to_a_destination_and_is_marked_live() {
+        let _turn = heavy();
         use studio_io::rtmp_server::RtmpTestServer;
         if studio_io::encode::find_ffmpeg().is_none() {
             assert!(
@@ -3820,6 +3821,7 @@ mod tests {
 
     #[test]
     fn the_brand_mark_is_on_the_stream_only_when_its_stream_switch_is_on() {
+        let _turn = heavy();
         use studio_io::rtmp_server::RtmpTestServer;
         if studio_io::encode::find_ffmpeg().is_none() {
             assert!(
