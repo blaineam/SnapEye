@@ -134,6 +134,9 @@ jobs:
             dnf clean all
             for i in 1 2 3; do dnf -y --refresh install --setopt=install_weak_deps=False /src/dist/snapeye-*.rpm && break; dnf clean all; sleep 5; done
             rpm -q snapeye
+            # Fedora ships no H.264 encoder of its own; the OpenH264 plugin comes from the Fedora
+            # repositories (the package recommends it); install it as a user would to record.
+            case "$(. /etc/os-release; echo $ID)" in fedora) dnf -y install gstreamer1-plugin-openh264 ;; esac
             SMOKE_RECORD=1 sh /src/packaging/linux/smoke.sh
           '
 

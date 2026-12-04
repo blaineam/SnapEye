@@ -25,6 +25,7 @@ Requires:       gstreamer1-plugins-bad-free
 Recommends:     gstreamer1-plugins-good-extras
 Recommends:     gstreamer1-plugin-libav
 Recommends:     gstreamer1-plugins-ugly
+Recommends:     gstreamer1-plugin-openh264
 Recommends:     pipewire-gstreamer
 Recommends:     xdg-desktop-portal
 Recommends:     curl
