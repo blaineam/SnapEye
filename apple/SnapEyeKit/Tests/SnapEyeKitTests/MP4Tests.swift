@@ -262,3 +262,47 @@ final class MP4AudioTests: XCTestCase {
         XCTAssertEqual(try wr.finish(), 1)
     }
 }
+
+/// The engine opens the same clip file from several of its own threads at once (a main and a spare decoder for the picture and
+/// for the sound). The reader must not wait on Swift's cooperative task pool: with the pool busy, those opens stalled for
+/// seconds and a clip never left "preparing". Here the pool is held busy and four threads open and read the file together.
+final class ClipOpenUnderPressureTests: XCTestCase {
+    func testFourThreadsOpenAndReadTheSameClipUnderFullCPULoad() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4p-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = try TestClip.make(seconds: 3, at: url)
+
+        // Saturate every core with spinning threads (real load), as the engine's callers see it.
+        let stop = NSLock(); var spinning = true
+        for _ in 0..<(ProcessInfo.processInfo.activeProcessorCount * 2) {
+            Thread.detachNewThread {
+                var x = 1.0001
+                while true { stop.lock(); let go = spinning; stop.unlock(); if !go { break }; for _ in 0..<200_000 { x = x * 1.0000001 + 0.0000001 }; if x < 0 { print(x) } }
+            }
+        }
+        defer { stop.lock(); spinning = false; stop.unlock() }
+
+        let finished = DispatchGroup()
+        let lock = NSLock(); var results: [String] = []
+        let start = Date()
+        for n in 0..<4 {
+            finished.enter()
+            Thread.detachNewThread {
+                defer { finished.leave() }
+                do {
+                    let r = try MP4Reader(url: url)
+                    let info = r.clipInfo
+                    var buf = [UInt8](repeating: 0, count: r.width * r.height * 4)
+                    let t = buf.withUnsafeMutableBufferPointer { r.next(into: $0.baseAddress!) }
+                    var snd = [Float](repeating: 0, count: 4_800 * 2)
+                    let real = snd.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 0, frames: 4_800, into: $0.baseAddress!) }
+                    lock.lock(); results.append("#\(n) \(info.width)x\(info.height) first=\(t ?? -1) audio=\(real) failure=\(r.failure ?? "none")"); lock.unlock()
+                } catch { lock.lock(); results.append("#\(n) error \(error)"); lock.unlock() }
+            }
+        }
+        XCTAssertEqual(finished.wait(timeout: .now() + 10), .success, "all four opens finished under full CPU load (waited \(Date().timeIntervalSince(start)) s): \(results)")
+        XCTAssertEqual(results.count, 4)
+        for r in results { XCTAssertTrue(r.contains("320x180") && r.contains("first=0") && r.contains("failure=none") && !r.contains("audio=0"), r) }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5, "and quickly")
+    }
+}

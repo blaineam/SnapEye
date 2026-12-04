@@ -133,9 +133,15 @@ public final class MP4Writer: @unchecked Sendable {
 /// editor's re-render. AVAssetReader.
 public final class MP4Reader: @unchecked Sendable {
     private let url: URL
+    private let asset: AVURLAsset
+    private let videoTrack: AVAssetTrack
+    private let id = ClipTrace.nextID()
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
     public let width: Int, height: Int
+    /// Why reading stopped when it was not the end of the file (the AVAssetReader failed). The engine hook turns it into an
+    /// error return instead of an "end", so a clip does not quietly freeze or restart.
+    public private(set) var failure: String?
     /// The AVAssetReader's status and error, for diagnostics.
     public var debugStatus: String { "status \(reader.status.rawValue)" + (reader.error.map { " error: \($0.localizedDescription)" } ?? "") }
     /// A picture found while seeking accurately, handed out by the next `next(into:)` before reading on.
@@ -144,13 +150,16 @@ public final class MP4Reader: @unchecked Sendable {
     private var skipThrough: Int64?
 
     public init(url: URL) throws {
+        let t0 = CFAbsoluteTimeGetCurrent()
         self.url = url
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
-        let geometry = Blocking.run { try await track.load(.naturalSize, .preferredTransform) }
-        let size = (geometry?.0 ?? .zero).applying(geometry?.1 ?? .identity)
+        track.loadSync(["naturalSize", "preferredTransform"])
+        let size = track.naturalSize.applying(track.preferredTransform)
+        self.asset = asset; self.videoTrack = track
         width = Int(abs(size.width)); height = Int(abs(size.height))
         (reader, output) = try Self.makeReader(asset: asset, track: track)
+        ClipTrace.log(id, "open", t0, "\(width)x\(height)")
     }
 
     private static func makeReader(asset: AVURLAsset, track: AVAssetTrack, from micros: Int64 = 0) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
@@ -184,7 +193,13 @@ public final class MP4Reader: @unchecked Sendable {
     }
 
     private func readOne(into rgba: UnsafeMutablePointer<UInt8>) -> Int64? {
-        guard let sample = output.copyNextSampleBuffer(), let pb = CMSampleBufferGetImageBuffer(sample) else { return nil }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        guard let sample = output.copyNextSampleBuffer(), let pb = CMSampleBufferGetImageBuffer(sample) else {
+            if reader.status == .failed { failure = reader.error?.localizedDescription ?? "The video could not be read." }
+            ClipTrace.log(id, "next", t0, "none \(debugStatus)")
+            return nil
+        }
+        defer { ClipTrace.log(id, "next", t0, "picture") }
         CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let src = CVPixelBufferGetBaseAddress(pb)?.assumingMemoryBound(to: UInt8.self) else { return nil }
         let stride = CVPixelBufferGetBytesPerRow(pb)
@@ -221,12 +236,13 @@ public final class MP4Reader: @unchecked Sendable {
     }
 
     public func seek(toMicros micros: Int64) throws {
+        let t0 = CFAbsoluteTimeGetCurrent()
         held = []
         skipThrough = nil
-        let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .video).first else { throw MP4Error(message: "There is no video in that file.") }
+        failure = nil
         reader.cancelReading()
-        (reader, output) = try Self.makeReader(asset: asset, track: track, from: max(0, micros))
+        (reader, output) = try Self.makeReader(asset: asset, track: videoTrack, from: max(0, micros))
+        ClipTrace.log(id, "seek", t0, "to \(micros) us")
     }
 
     /// The file's facts for a clip: length, the upright picture size `next` delivers, frame rate, sound, rotation.
@@ -238,26 +254,30 @@ public final class MP4Reader: @unchecked Sendable {
         public var rotation: Int
     }
     public var clipInfo: ClipInfo {
-        let asset = AVURLAsset(url: url)
-        let fps = asset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 30
-        let (num, den): (Int, Int) = fps > 0 ? (Int((fps * 1000).rounded()), 1000) : (30, 1)
-        let t = asset.tracks(withMediaType: .video).first?.preferredTransform ?? .identity
+        let t0 = CFAbsoluteTimeGetCurrent()
+        videoTrack.loadSync(["nominalFrameRate"])
+        let fps = videoTrack.nominalFrameRate > 0 ? videoTrack.nominalFrameRate : 30
+        let (num, den) = (Int((fps * 1000).rounded()), 1000)
+        let t = videoTrack.preferredTransform
         let deg = Int((atan2(Double(t.b), Double(t.a)) * 180 / .pi).rounded())
-        return ClipInfo(durationUs: durationMicros, width: width, height: height, fpsNum: num, fpsDen: den,
-                        hasAudio: !asset.tracks(withMediaType: .audio).isEmpty, rotation: ((deg % 360) + 360) % 360)
+        let info = ClipInfo(durationUs: durationMicros, width: width, height: height, fpsNum: num, fpsDen: den,
+                        hasAudio: hasAudioTrack, rotation: ((deg % 360) + 360) % 360)
+        ClipTrace.log(id, "info", t0)
+        return info
     }
 
     /// The file's length in microseconds (the longer of its picture and sound tracks).
     public var durationMicros: Int64 {
-        Int64((AVURLAsset(url: url).duration.seconds * 1_000_000).rounded())
+        asset.loadSync(["duration"])
+        return Int64((asset.duration.seconds * 1_000_000).rounded())
     }
 
     public func rewind() throws {
-        held = []; skipThrough = nil
-        let asset = AVURLAsset(url: url)
-        guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        held = []; skipThrough = nil; failure = nil
         reader.cancelReading()
-        (reader, output) = try Self.makeReader(asset: asset, track: track)
+        (reader, output) = try Self.makeReader(asset: asset, track: videoTrack)
+        ClipTrace.log(id, "rewind", t0)
     }
 
     // The sound is read the way the engine pulls it: in short chunks, one after the other. One AVAssetReader stays open and
@@ -268,12 +288,11 @@ public final class MP4Reader: @unchecked Sendable {
     private var audioNext = -1                   // the absolute frame the next chunk should start at to continue
     private var audioCarry: [Float] = []         // interleaved samples already decoded for frame `audioNext`
     private var audioEnded = false
-    private lazy var hasAudioTrack: Bool = !AVURLAsset(url: url).tracks(withMediaType: .audio).isEmpty
+    private lazy var hasAudioTrack: Bool = !asset.tracksSync(.audio).isEmpty
 
     private func restartAudio(at frame: Int) -> Bool {
         audioReader?.cancelReading(); audioReader = nil; audioOutput = nil; audioCarry = []; audioEnded = false
-        let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .audio).first, let r = try? AVAssetReader(asset: asset) else { return false }
+        guard let track = asset.tracksSync(.audio).first, let r = try? AVAssetReader(asset: asset) else { return false }
         let o = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
@@ -281,7 +300,7 @@ public final class MP4Reader: @unchecked Sendable {
         r.timeRange = CMTimeRange(start: CMTime(value: Int64(frame), timescale: 48_000), duration: .positiveInfinity)
         guard r.canAdd(o) else { return false }
         r.add(o)
-        guard r.startReading() else { return false }
+        guard r.startReading() else { ClipTrace.log(id, "audio-start-failed", CFAbsoluteTimeGetCurrent(), r.error?.localizedDescription ?? ""); return false }
         audioReader = r; audioOutput = o; audioNext = frame
         return true
     }
@@ -333,24 +352,47 @@ public final class MP4Reader: @unchecked Sendable {
     }
 }
 
-/// Blocking readers for the engine's synchronous file hooks and for tests (the async `load` API is the supported one;
-/// these wait on it).
+/// Blocking readers for the engine's synchronous file hooks and for tests. They use AVFoundation's callback API with a
+/// semaphore, NOT Swift concurrency: the engine calls the reader from several of its own threads at once (it opens the same
+/// file four times to prime its decoders), and waiting on the cooperative task pool from those threads stalled them for
+/// seconds whenever the pool was busy.
 extension AVAssetTrack {
-    public var durationSecondsSync: Double { Blocking.run { try await self.load(.timeRange).duration.seconds } ?? 0 }
+    public var durationSecondsSync: Double {
+        loadSync(["timeRange"]); return timeRange.duration.seconds
+    }
+    /// Wait for these keys to load (a no-op when they already have).
+    func loadSync(_ keys: [String]) {
+        let done = DispatchSemaphore(value: 0)
+        loadValuesAsynchronously(forKeys: keys) { done.signal() }
+        done.wait()
+    }
 }
 
 extension AVAsset {
-    public func tracksSync(_ type: AVMediaType) -> [AVAssetTrack] { Blocking.run { try await self.loadTracks(withMediaType: type) } ?? [] }
+    public func tracksSync(_ type: AVMediaType) -> [AVAssetTrack] {
+        let done = DispatchSemaphore(value: 0)
+        var result: [AVAssetTrack] = []
+        loadTracks(withMediaType: type) { tracks, _ in result = tracks ?? []; done.signal() }
+        done.wait()
+        return result
+    }
+    func loadSync(_ keys: [String]) {
+        let done = DispatchSemaphore(value: 0)
+        loadValuesAsynchronously(forKeys: keys) { done.signal() }
+        done.wait()
+    }
 }
 
-enum Blocking {
-    /// Runs async work to completion on the calling (non-main) thread.
-    static func run<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> T? {
-        let box = ResultBox<T>()
-        let done = DispatchSemaphore(value: 0)
-        Task.detached(priority: .userInitiated) { box.value = try? await work(); done.signal() }
-        done.wait()
-        return box.value
+/// Timing and status of the reader's calls, for finding stalls: set SNAPEYE_CLIP_TRACE=1 (stderr) or assign `trace`.
+public enum ClipTrace {
+    public nonisolated(unsafe) static var sink: ((String) -> Void)? = ProcessInfo.processInfo.environment["SNAPEYE_CLIP_TRACE"] != nil
+        ? { FileHandle.standardError.write(Data(($0 + "\n").utf8)) } : nil
+    static let origin = CFAbsoluteTimeGetCurrent()
+    static func log(_ id: Int, _ op: String, _ t0: CFAbsoluteTime, _ extra: String = "") {
+        guard let sink else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        sink(String(format: "[CLIPTRACE %.3f reader#%d thread %@ %@ took %.1f ms %@]", now - origin, id, Thread.isMainThread ? "main" : "\(pthread_mach_thread_np(pthread_self()))", op, (now - t0) * 1000, extra))
     }
-    final class ResultBox<T>: @unchecked Sendable { var value: T? }
+    nonisolated(unsafe) static var counter = 0
+    static func nextID() -> Int { counter += 1; return counter }
 }

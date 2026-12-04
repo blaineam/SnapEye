@@ -36,7 +36,7 @@ enum VideoFileBridge {
             guard let handle, let rgba, let pts else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             guard Int(capacity) >= reader.width * reader.height * 4 else { return -1 }
-            guard let t = reader.next(into: rgba) else { return 0 }
+            guard let t = reader.next(into: rgba) else { return reader.failure != nil ? -1 : 0 }   // an AVAssetReader failure is an error, not the end
             pts.pointee = UInt64(max(0, t)); return 1
         }, { _, handle in
             guard let handle else { return -1 }
