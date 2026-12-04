@@ -23,7 +23,6 @@ studio-clean = { path = "../studio-clean", features = ["surface"] }
 studio-vcam = { path = "../studio-vcam" }
 studio-pilot = { path = "../studio-pilot" }
 studio-slides = { path = "../studio-slides" }
-base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
