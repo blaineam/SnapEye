@@ -18,6 +18,7 @@ pub mod colorstage;
 pub mod compositor;
 pub mod delay;
 pub mod engine;
+pub mod format;
 pub mod frame;
 pub mod gpu;
 pub mod gstcamera;

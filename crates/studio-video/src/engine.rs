@@ -218,6 +218,10 @@ pub struct Engine {
     bug: crate::bug::BugPainter,
     overlays: crate::overlay::OverlayPainter,
     thumbs: crate::thumbs::Thumbnails,
+    /// Outputs that are a different shape from the program, with where each window is looking.
+    formats: Vec<(studio_core::bug::OutputKind, crate::format::OutputFormat)>,
+    follows: Vec<crate::format::Follow>,
+    centers: Vec<(f32, f32)>,
     /// The last render took longer than the tick allows: skip optional work this time.
     behind: bool,
 }
@@ -245,6 +249,9 @@ impl Engine {
             bug: crate::bug::BugPainter::new(),
             overlays: crate::overlay::OverlayPainter::new(),
             thumbs: Default::default(),
+            formats: Vec::new(),
+            follows: Vec::new(),
+            centers: Vec::new(),
             behind: false,
             grades: BTreeMap::new(),
             stinger: None,
@@ -400,6 +407,62 @@ impl Engine {
     /// (the sleep is in [`TickJob::render`], where no lock is held).
     pub fn set_render_delay_for_tests(&mut self, d: Option<std::time::Duration>) {
         self.render_delay = d;
+    }
+
+    /// Give an output its own shape (a vertical stream, a square virtual camera) cut out of the
+    /// program, or `None` to send it the program as it is. The recording keeps the program's
+    /// own shape. See [`crate::format`].
+    pub fn set_output_format(
+        &mut self,
+        output: studio_core::bug::OutputKind,
+        format: Option<crate::format::OutputFormat>,
+    ) {
+        self.formats.retain(|(k, _)| *k != output);
+        if let Some(f) = format {
+            if output != studio_core::bug::OutputKind::Recording {
+                self.formats.push((output, f));
+            }
+        }
+        self.follows = vec![Default::default(); self.formats.len()];
+        self.centers = vec![(0.5, 0.5); self.formats.len()];
+    }
+
+    /// The shape an output has, if it has its own.
+    pub fn output_format(
+        &self,
+        output: studio_core::bug::OutputKind,
+    ) -> Option<&crate::format::OutputFormat> {
+        self.formats
+            .iter()
+            .find(|(k, _)| *k == output)
+            .map(|(_, f)| f)
+    }
+
+    /// Where each format's window looks this tick: the middle, the rectangle, or the layer being
+    /// followed in the scene on air, eased.
+    fn aim_windows(&mut self) {
+        use crate::format::CropMode;
+        let project = self.studio.project();
+        let on_air = self.studio.program().and_then(|id| project.scene(id));
+        for (i, (_, f)) in self.formats.iter().enumerate() {
+            let layer_center = |pick: &dyn Fn(&studio_core::scene::Layer) -> bool| {
+                on_air
+                    .and_then(|sc| sc.layers.iter().rev().find(|l| l.visible && pick(l)))
+                    .map(|l| {
+                        let r = l.transform.rect;
+                        (r.x + r.w / 2.0, r.y + r.h / 2.0)
+                    })
+            };
+            let target = match &f.crop {
+                CropMode::Center => (0.5, 0.5),
+                CropMode::Manual(r) => (r.x + r.w / 2.0, r.y + r.h / 2.0),
+                CropMode::FollowSource(id) => {
+                    layer_center(&|l| &l.source == id).unwrap_or((0.5, 0.5))
+                }
+                CropMode::FollowProgram => layer_center(&|_| true).unwrap_or((0.5, 0.5)),
+            };
+            self.centers[i] = self.follows[i].step(target, f.follow_speed);
+        }
     }
 
     /// Ask for live thumbnails of sources and scenes (for the operator's strip), or stop them.
@@ -790,6 +853,7 @@ impl Engine {
                 self.last.insert(id.clone(), f);
             }
         }
+        self.aim_windows();
         let made_thumbs = self
             .thumbs
             .update(now, &self.last, self.studio.project(), self.behind);
@@ -937,10 +1001,27 @@ impl Engine {
     ) -> Option<Frame> {
         let marks = self.studio.bug_layers(now, output);
         let ovs = self.studio.overlay_layers(now, output);
-        if marks.is_empty() && ovs.is_empty() {
+        let shaped = self.formats.iter().position(|(k, _)| *k == output);
+        if marks.is_empty() && ovs.is_empty() && shaped.is_none() {
             return None;
         }
-        let mut f = frame.clone();
+        let mut f = match shaped {
+            Some(i) => {
+                let fmt = &self.formats[i].1;
+                let limit = match &fmt.crop {
+                    crate::format::CropMode::Manual(r) => Some(*r),
+                    _ => None,
+                };
+                let win = crate::format::window_for(
+                    (frame.width, frame.height),
+                    (fmt.width, fmt.height),
+                    self.centers[i],
+                    limit,
+                );
+                crate::format::crop_scale(frame, win, fmt.width, fmt.height)
+            }
+            None => frame.clone(),
+        };
         self.bug.paint(&mut f, &marks);
         self.overlays.paint(&mut f, &ovs);
         Some(f)
