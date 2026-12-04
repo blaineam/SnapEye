@@ -5,6 +5,8 @@ import { esc, fmtTime } from "./ui-lib.js";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KINDS = { announce: "Announcement", song: "Song", scripture: "Reference text", deck: "Deck", media: "Media" };
 const FONTS = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, 'Segoe UI', sans-serif", mono: "ui-monospace, monospace" };
+/** A picked file as base64 (the engine takes the bytes in the press). */
+const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
 const OUT_KIND = { display: "Screen", browser: "Any browser or TV", ndi: "NDI", cast: "Chromecast", airplay: "AirPlay" };
 const CONTENT = [["slides", "Slides"], ["stage", "Stage display"], ["key", "Key (lower third)"]];
 const SUBS = [["run", "Run"], ["autopilot", "Autopilot"], ["songs", "Songs and reference text"], ["outputs", "Outputs"], ["stage", "Stage display"], ["looks", "Looks"]];
@@ -60,7 +62,7 @@ function runView(s, ctx) {
         <textarea class="slide-edit hide-remote" data-pedit="${sel.id}:${i}" aria-label="Edit slide ${i + 1}" rows="2">${esc(sl.text)}</textarea></div>`).join("")}</div>` : `<div class="empty">Add a song, reference text, an announcement or a deck.</div>`}</div>
       <div class="card"><h2>Playlist</h2><div class="stack" data-testid="playlist">${P.playlist.map((it, i) => `<div class="layerrow" role="option" aria-selected="${it.id === sel?.id}" data-pitem="${it.id}"><span class="pill small"><i></i>${(it.kindLabel ?? KINDS[it.kind])}</span><span class="grow">${esc(it.name)}</span><button class="btn small quiet" data-pmove="${i}:-1" aria-label="Move up">↑</button><button class="btn small quiet" data-pmove="${i}:1" aria-label="Move down">↓</button><button class="btn small quiet" data-prem="${it.id}" aria-label="Remove ${esc(it.name)}">✕</button></div>`).join("") || `<div class="empty">Nothing yet.</div>`}
         <div class="row"><input type="text" data-announce placeholder="Type an announcement" aria-label="Announcement text" style="flex:1"><button class="btn small" data-announceadd>Add</button></div>
-        <label class="btn small" style="cursor:pointer">Import a deck<input type="file" accept=".pptx,.pdf,.pro,.pro6,.probundle,.proplaylist" data-import hidden></label><span class="muted small">PowerPoint, PDF, or a ProPresenter file (.pro, .pro6, .probundle, .proplaylist). Keynote and Google Slides: export to PowerPoint or PDF first.</span></div></div></div></div>`;
+        <label class="btn small" style="cursor:pointer">Import a deck<input type="file" accept=".pptx,.pdf,.pro,.pro6,.probundle,.proplaylist,.txt,.lyrics,.xml" data-import hidden></label><span class="muted small">PowerPoint, PDF, a ProPresenter file (.pro, .pro6, .probundle, .proplaylist), or song lyrics (.txt, .lyrics, OpenLyrics .xml). Keynote and Google Slides: export to PowerPoint or PDF first.</span></div></div></div></div>`;
 }
 const sel2 = (name, options, value, attrs = "") => `<select ${attrs} aria-label="${esc(name)}">${options.map(([v, l]) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
 
@@ -84,11 +86,12 @@ function songsView(s, ctx) {
 
 function outputsView(s) {
   const P = s.presentation;
-  return `<div class="grid"><p class="muted" style="margin:0">Choose where each output goes. Only outputs this computer can do are listed. Turn one on to see it live.</p>
+  return `<div class="grid"><div class="row between"><p class="muted" style="margin:0">Choose where each output goes. Only outputs this computer can do are listed. Turn one on to see it live.</p><button class="btn small" data-castscan data-testid="cast-scan">Find Chromecasts</button></div>
     <div class="grid cols2" data-testid="outputs">${P.outputs.map((o) => `<div class="card" data-out="${o.id}"><h2>${esc(o.name)} <span class="pill ${o.on ? "ok" : ""}" data-testid="out-state-${o.id}"><i></i>${o.on ? "On" : "Off"}</span></h2><div class="stack">
       <div class="muted small">${OUT_KIND[o.kind] ?? o.kind}${o.address ? ` · <code>${esc(o.address)}</code>` : ""}</div>
       ${o.content === "stage" ? stageThumb(P, o.role) : thumb(P, liveSlide(P)?.slide, { live: true, key: o.content === "key" })}
       <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.content === "stage" ? sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), o.role, `data-outrole="${o.id}"`) : ""}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
+      ${o.note ? `<div class="muted small" data-testid="out-note-${o.id}">${esc(o.note)}</div>` : ""}${o.problem ? `<div class="banner warn" style="margin:0" role="status" data-testid="out-problem-${o.id}">${esc(o.problem)}</div>` : ""}
       ${o.identify ? `<div class="banner info" style="margin:0" data-testid="ident-banner" role="status">The number ${esc(o.id.replace("o", ""))} is on that screen for a moment.</div>` : ""}</div></div>`).join("")}</div></div>`;
 }
 
@@ -111,12 +114,13 @@ function autopilotView(s, ctx) {
       <div class="ap-where" data-testid="ap-where"><div class="muted small">Where I think we are</div><b>${esc(nameOf(pos ?? { item: P.live.item, slide: P.live.slide }))}</b>
         ${pos ? `<div class="row"><div class="bar" style="flex:1" role="meter" aria-label="Confidence" aria-valuenow="${Math.round(pos.confidence * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round(pos.confidence * 100)}%"></i></div><b data-testid="ap-conf">${Math.round(pos.confidence * 100)}%</b></div><div class="small" data-testid="ap-why">Why: ${esc(pos.why)} <span class="muted">(${esc(pos.source)})</span></div>` : '<div class="muted small">Not following yet</div>'}</div>
       ${A.notice ? `<div class="banner" style="margin:0" data-testid="ap-notice" role="status"><span class="grow">${esc(A.notice)}</span></div>` : ""}
-      ${A.armed && A.holdMs > 0 ? `<div class="banner info" style="margin:0" data-testid="ap-hold"><span class="grow">You took over. The autopilot resumes in <b data-count="aphold"></b>.</span><button class="btn small" data-ares>Resume now</button></div>` : ""}
+      ${A.armed && A.holdMs !== 0 ? `<div class="banner info" style="margin:0" data-testid="ap-hold"><span class="grow">${A.holdMs < 0 ? "Held where you put it until you continue." : `You took over. The autopilot resumes in <b data-count="aphold"></b>.`}</span><button class="btn small" data-ares>${A.holdMs < 0 ? "Continue" : "Resume now"}</button></div>` : ""}
       ${A.undo ? `<div class="banner info" style="margin:0" data-testid="ap-undo"><span class="grow">Moved on. ${esc(A.undo.why)} Undo for <b data-count="aundo"></b>.</span><button class="btn small primary" data-aundo>Undo</button></div>` : ""}
-      <div class="row"><button class="btn" data-pstep="-1">Back one</button><button class="btn" data-pstep="1">Next slide</button></div></div></div>
+      <div class="row"><button class="btn" data-pstep="-1">Back one</button><button class="btn" data-pstep="1">Next slide</button>${A.armed && A.holdMs === 0 ? `<button class="btn" data-ahold data-testid="ap-holdbtn" title="Stay on this slide until you continue">Hold here</button>` : ""}</div>${/speech model/i.test(A.notice ?? "") && s.follow ? `<button class="btn primary" data-ainstall data-testid="ap-install">Install the speech model</button>` : ""}</div></div>
     <div class="grid"><div class="card"><h2>Sensitivity <span class="muted small">how sure it must be to move</span></h2><div class="stack">${SENS.map(([k, l]) => `<label class="f">${l} <span data-testid="sens-${k}-val">${Math.round(A.sensitivity[k] * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${A.sensitivity[k]}" data-asens="${k}" aria-label="${l} sensitivity"></label>`).join("")}<p class="muted small" style="margin:0">Higher moves sooner and may guess; lower waits for clearer evidence. When it is not sure it stays where it is.</p></div></div>
       <div class="card" data-testid="ap-test"><h2>Test with a past service</h2><div class="stack"><p class="muted small" style="margin:0">Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.</p>
         <div class="row"><input type="text" data-arec value="${esc(A.test?.recording ?? "last-sunday.wav")}" aria-label="Recording" style="flex:1"><button class="btn" data-atest data-testid="ap-run-test">Replay it</button></div>
+        <label class="f">Or paste what was said <textarea data-atext rows="3" aria-label="Pasted text to rehearse with" placeholder="Paste the words from a past service"></textarea></label>
         ${A.test ? `<div class="tl" data-testid="ap-results"><div class="muted small">${A.test.advances} moves in ${fmtTime(A.test.results.at(-1).at)} at these settings</div>${A.test.results.map((r) => `<div class="tlrow"><span class="pill small"><i></i>${fmtTime(r.at)}</span><span class="pill small ${r.advanced ? "ok" : ""}"><i></i>${r.advanced ? "would move" : "would stay"}</span><span class="small">${Math.round(r.confidence * 100)}% · ${esc(r.why)}</span></div>`).join("")}</div>` : ""}</div></div></div></div>`;
 }
 
@@ -149,7 +153,7 @@ export const presentationView = {
     on("[data-pedit]", "change", (e) => { const [item, i] = e.dataset.pedit.split(":"); send("pres_slide_edit", { item, slide: +i, text: e.value }); });
     main.querySelector("[data-pcount]")?.addEventListener("click", () => send("pres_countdown", +main.querySelector("[data-cdsec]").value));
     main.querySelector("[data-announceadd]")?.addEventListener("click", () => { const i = main.querySelector("[data-announce]"); ctx.ui.error = null; send("pres_announce_add", i.value).then(() => { if (!ctx.ui.error) i.value = ""; }); });
-    main.querySelector("[data-import]")?.addEventListener("change", (e) => { const f = e.target.files[0]; if (f) send("pres_import", { name: f.name, size: f.size }); });
+    main.querySelector("[data-import]")?.addEventListener("change", (e) => { const f = e.target.files[0]; if (f) fileData(f).then((data) => send("pres_import", { name: f.name, size: f.size, data })); });
     main.querySelector("[data-repclose]")?.addEventListener("click", () => send("pres_import_dismiss"));
     main.querySelector("[data-repsave]")?.addEventListener("click", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([P.importReport.text])); a.download = "import-report.txt"; a.click(); });
     main.querySelector("[data-pprog]")?.addEventListener("click", () => send("pres_program", { on: !P.program.on }));
@@ -185,15 +189,18 @@ export const presentationView = {
     ["font", "bg", "color"].forEach((k) => main.querySelector(`[data-lk${k}]`)?.addEventListener("input", () => { dr(); const p = main.querySelector('[data-testid="look-preview"]'); const d = si.lookdraft; Object.assign(p.style, { background: d.bg, color: d.color, fontFamily: FONTS[d.font] }); }));
     main.querySelector("[data-looksave]")?.addEventListener("click", () => send("pres_look_save", { name: main.querySelector("[data-lkname]").value, ...dr() }).then(() => { si.lookdraft = null; }));
     main.querySelector("[data-aarm]")?.addEventListener("click", () => send("auto_arm", !P.autopilot.armed));
-    main.querySelector("[data-ares]")?.addEventListener("click", () => send("auto_resume"));
+    main.querySelector("[data-ares]")?.addEventListener("click", () => send("auto_continue"));
+    main.querySelector("[data-ahold]")?.addEventListener("click", () => send("auto_hold", {}));
+    main.querySelector("[data-ainstall]")?.addEventListener("click", () => send("follow_install"));
+    main.querySelector("[data-castscan]")?.addEventListener("click", () => send("pres_cast_scan"));
     main.querySelector("[data-aundo]")?.addEventListener("click", () => send("auto_undo"));
     on("[data-asens]", "change", (e) => send("auto_sensitivity", { event: e.dataset.asens, value: +e.value }));
-    main.querySelector("[data-atest]")?.addEventListener("click", () => send("auto_test", { recording: main.querySelector("[data-arec]").value }));
+    main.querySelector("[data-atest]")?.addEventListener("click", () => { const t = main.querySelector("[data-atext]")?.value.trim(); send("auto_test", t ? { recording: "pasted text", text: t } : { recording: main.querySelector("[data-arec]").value }); });
     main.querySelector("[data-role]")?.addEventListener("change", (e) => { si.role = e.target.value; ctx.rerender(); });
     main.querySelector("[data-leadslides]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, slides: +e.target.value }));
     main.querySelector("[data-leadlines]")?.addEventListener("change", (e) => send("pres_role_lead", { role: si.role, lines: +e.target.value }));
     on("[data-resdel]", "click", (e) => send("pres_resource_remove", e.dataset.resdel));
-    main.querySelector("[data-resadd]")?.addEventListener("change", (e) => { const f = e.target.files[0]; if (f) send("pres_resource_add", { name: f.name }); });
+    main.querySelector("[data-resadd]")?.addEventListener("change", (e) => { const f = e.target.files[0]; if (f) fileData(f).then((data) => send("pres_resource_add", { name: f.name, data })); });
     // stage layout
     const cv = main.querySelector("#stagecv");
     if (cv) {

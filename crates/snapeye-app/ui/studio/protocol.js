@@ -116,6 +116,7 @@ export function toRequest(id, arg, snap) {
     case "set_duration": case "opt:transition_ms": return { op: "set_option", id: "duration_ms", value: +arg };
     case "title_show": return press("title:" + arg.template, arg.values);
     case "title_hide": return press("title_off");
+    case "auto_arm": case "auto_undo": case "auto_sensitivity": case "auto_hold": case "auto_continue": case "auto_test": case "pres_resource_add": case "pres_resource_remove": case "pres_cast_scan": case "pres_project_save": case "pres_project_open": return press(id, arg);
     case "pres_clock_offset": return press("pres_clock_offset", arg);
     case "pause": return press("pause", arg);
     case "pause_card_set": return press("pause_card_set", arg);

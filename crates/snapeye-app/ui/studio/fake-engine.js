@@ -608,7 +608,9 @@ export function createFakeEngine(opts = {}) {
         case "match_clear": s.match.corr = {}; s.match.locked = false; break;
         case "auto_arm": { const A = s.presentation.autopilot; const on = arg ?? !A.armed; if (on && !s.presentation.live.item) throw new Error("Put a slide on screen first so the autopilot knows where to start"); A.armed = on; A.holdMs = 0; A.lastAt = now; A.armedAt = now; A.nextIdx = 0; A.position = on ? { item: s.presentation.live.item, slide: s.presentation.live.slide, confidence: 1, why: "Starting here", source: "you" } : null; A.undo = null; A.notice = ""; break; }
         case "auto_undo": { const A = s.presentation.autopilot; if (!A.undo) throw new Error("Nothing to undo"); s.presentation.live = { ...s.presentation.live, item: A.undo.from.item, slide: A.undo.from.slide }; A.undo = null; A.holdMs = A.holdTotal; break; }
-        case "auto_resume": s.presentation.autopilot.holdMs = 0; break;
+        case "auto_resume": case "auto_continue": s.presentation.autopilot.holdMs = 0; break;
+        case "auto_hold": s.presentation.autopilot.holdMs = arg?.ms ?? -1; break;
+        case "pres_cast_scan": { const P = s.presentation; if (!P.outputs.some((o) => o.id === "cast1")) P.outputs.push({ id: "cast1", name: "Living room TV", kind: "cast", on: false, content: "slides", role: "lead", note: "Found on your network", address: "" }); break; }
         case "auto_sensitivity": { const A = s.presentation.autopilot; if (!(arg.event in A.sensitivity)) throw new Error("Pick lyrics, reference quotes or key points"); A.sensitivity[arg.event] = clamp(arg.value, 0, 1); break; }
         case "auto_test": {
           const A = s.presentation.autopilot, P = s.presentation; const name = String(arg?.recording ?? "").trim(); if (!name) throw new Error("Choose a recording of a past service");

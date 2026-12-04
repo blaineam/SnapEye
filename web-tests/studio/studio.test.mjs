@@ -634,6 +634,23 @@ if (want("stage")) {
   check(!(await P()).autopilot.armed, "it can be disarmed", "disarm");
   await tid(page, "ap-switch").click(); await page.getByRole("radio", { name: "Run" }).click(); await tid(page, "next").click();
   check((await P()).autopilot.holdMs > 0 && await tid(page, "ap-hold-banner").count() === 1, "a manual change while armed pauses the autopilot with a visible countdown", "no pause on manual");
+  // hold until continued, and the engine's own words for the hold
+  await page.getByRole("radio", { name: "Autopilot" }).click();
+  await page.evaluate(() => window.studioTest.engine.press("auto_continue"));
+  await page.locator("[data-ahold]").click();
+  check((await P()).autopilot.holdMs === -1 && (await page.locator("[data-ares]").textContent()).includes("Continue"), "Hold here keeps the autopilot where it is until you continue", "hold");
+  await page.locator("[data-ares]").click();
+  check((await P()).autopilot.holdMs === 0, "Continue lets it follow again", "continue");
+  // the page sends the file's bytes with an import
+  await page.getByRole("radio", { name: "Run" }).click();
+  await page.evaluate(() => { const e = window.studioTest.engine, p = e.press; window.__sent = []; e.press = (id, arg) => { window.__sent.push([id, arg]); return p.call(e, id, arg); }; });
+  await page.locator("[data-import]").setInputFiles({ name: "lyrics.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await page.waitForFunction(() => window.__sent.some((x) => x[0] === "pres_import" && x[1].data === "aGVsbG8="));
+  check(true, "an import sends the file's bytes (base64) with its name", "");
+  // Find Chromecasts
+  await page.getByRole("radio", { name: "Outputs" }).click();
+  await tid(page, "cast-scan").click();
+  check(await page.locator('[data-out="cast1"]').count() === 1 && (await tid(page, "out-note-cast1").textContent()).includes("Found"), "Find Chromecasts adds the TV it found, with the note", "no cast output");
   await page.getByRole("radio", { name: "Autopilot" }).click(); await tid(page, "ap-switch").click();
   await page.screenshot({ path: join(shots, "presentation-light.png") });
   await page.context().close();
