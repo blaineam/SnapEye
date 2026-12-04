@@ -1957,7 +1957,9 @@ fn start(config: &HostConfig) -> Running {
             let mut next = Instant::now();
             let mut audio_done: u64 = 0;
             let mut chat_seq: u64 = 0;
-            let mut preflight_tick: u32 = 0;
+            // When the host last told the pre-flight its facts: by the clock, not by ticks, so a slow
+            // machine (long ticks) still reports every couple of seconds.
+            let mut preflight_at: Option<Instant> = None;
             let mut applied: std::collections::HashMap<String, studio_color::Grade> =
                 std::collections::HashMap::new();
             // The microphone is open only while autopilot is armed.
@@ -2143,8 +2145,8 @@ fn start(config: &HostConfig) -> Running {
                         );
                     }
                     // The facts only the host knows, for the pre-flight check (about every 2 s).
-                    preflight_tick += 1;
-                    if preflight_tick.is_multiple_of(60) {
+                    if preflight_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+                        preflight_at = Some(Instant::now());
                         if let Ok(b) = broadcast_tick.try_lock() {
                             let dests: Vec<Value> = b
                                 .specs()
@@ -4459,6 +4461,7 @@ mod tests {
 
     #[test]
     fn opening_a_show_turns_on_its_destinations_and_the_preflight_gets_the_hosts_facts() {
+        let _turn = heavy();
         use studio_io::rtmp_server::RtmpTestServer;
         if studio_io::encode::find_ffmpeg().is_none() {
             eprintln!("skipped: no ffmpeg for the test encoder");
