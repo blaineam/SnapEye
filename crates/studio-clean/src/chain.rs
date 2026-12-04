@@ -176,7 +176,7 @@ impl Settings {
                 s.kind = SourceKind::Voice;
                 s.hum.on = true;
                 s.noise.on = true;
-                s.noise.strength = 0.6;
+                s.noise.strength = 0.9;
                 s.gate.on = true;
                 s.gate.strength = 0.3;
                 s.level.on = true;
