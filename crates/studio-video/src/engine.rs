@@ -81,6 +81,23 @@ pub struct TickOutput {
     /// or `live` when there is no delay) with the mark drawn in. `None` when no mark applies; the
     /// stream then gets `delayed` or `live` as they are (see [`TickOutput::for_stream`]).
     pub stream_bugged: Option<Frame>,
+    /// The operator's preview picture (the scene a take would put on air), drawn in the render
+    /// phase when [`Engine::set_aux_renders`] asked for it.
+    pub preview: Option<Frame>,
+    /// The sanctuary screens' picture, when they show a scene of their own and it was asked for.
+    pub sanctuary: Option<Frame>,
+    /// The scenes asked for with [`AuxRenders::scenes`] (by the key they were asked with).
+    pub scene_frames: std::collections::HashMap<String, Frame>,
+}
+
+/// Extra pictures to draw in each tick's render phase (off the host's lock), instead of with
+/// [`Engine::render_preview`] and [`Engine::render_scene_frame`] after it.
+#[derive(Clone, Debug, Default)]
+pub struct AuxRenders {
+    pub preview: bool,
+    pub sanctuary: bool,
+    /// Scenes (by id or name) to draw on their own: the virtual camera's layout, slides-only sources.
+    pub scenes: Vec<String>,
 }
 
 impl TickOutput {
@@ -107,7 +124,16 @@ pub struct TickJob {
     fx: SceneFx,
     stinger_frame: Option<Frame>,
     uploads: Vec<(String, Frame)>,
+    /// Scenes to draw besides the program: (key, scene id), plus the preview and sanctuary ones.
+    aux: Vec<(AuxKind, String)>,
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AuxKind {
+    Preview,
+    Sanctuary,
+    Scene(String),
 }
 
 /// A rendered tick, to hand to [`Engine::finish_tick`].
@@ -115,6 +141,7 @@ pub struct RenderedTick {
     program: Program,
     live: Frame,
     now: Micros,
+    aux: Vec<(AuxKind, Frame)>,
 }
 
 impl TickJob {
@@ -133,10 +160,16 @@ impl TickJob {
             self.stinger_frame.as_ref(),
             self.now,
         );
+        let mut aux = Vec::new();
+        for (kind, scene) in &self.aux {
+            let f = self.program.render_scene(&self.project, scene, &self.fx).0;
+            aux.push((kind.clone(), f));
+        }
         RenderedTick {
             program: self.program,
             live,
             now: self.now,
+            aux,
         }
     }
 }
@@ -166,6 +199,7 @@ pub struct Engine {
     grades: BTreeMap<String, studio_color::Grade>,
     stinger: Option<crate::stinger::Stinger>,
     sanctuary_scene: Option<String>,
+    aux: AuxRenders,
     bug: crate::bug::BugPainter,
 }
 
@@ -193,6 +227,7 @@ impl Engine {
             grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
+            aux: AuxRenders::default(),
         }
     }
 
@@ -338,6 +373,11 @@ impl Engine {
         self.sanctuary_scene = scene.map(String::from);
     }
 
+    /// Which extra pictures each tick draws in its render phase (see [`AuxRenders`]).
+    pub fn set_aux_renders(&mut self, aux: AuxRenders) {
+        self.aux = aux;
+    }
+
     /// The preview (what the next take will put on air) as a picture.
     pub fn render_preview(&mut self) -> Option<Frame> {
         let id = self.studio.preview()?.clone();
@@ -365,22 +405,29 @@ impl Engine {
     /// Show this tick on the open outputs: program, preview and the sanctuary screens.
     pub fn present(&mut self, outputs: &mut crate::outputs::OutputSet, out: &TickOutput) {
         use crate::outputs::OutputRole;
-        let fx = self.effective_fx();
         outputs.present(OutputRole::Program, &out.live);
         if outputs.count(OutputRole::Preview) > 0 {
-            if let Some(p) = self.render_preview() {
-                outputs.present(OutputRole::Preview, &p);
+            // Drawn in the tick's render phase when asked for (no GPU work here); otherwise now.
+            match &out.preview {
+                Some(p) => outputs.present(OutputRole::Preview, p),
+                None => {
+                    if let Some(p) = self.render_preview() {
+                        outputs.present(OutputRole::Preview, &p);
+                    }
+                }
             }
         }
         if outputs.count(OutputRole::Sanctuary) > 0 {
-            match self.sanctuary_scene.clone() {
-                Some(id) => {
+            match (&out.sanctuary, self.sanctuary_scene.clone()) {
+                (Some(f), _) => outputs.present(OutputRole::Sanctuary, f),
+                (None, Some(id)) => {
+                    let fx = self.effective_fx();
                     if let Some(p) = self.program.as_mut() {
                         let f = p.render_scene(self.studio.project(), &id, &fx).0;
                         outputs.present(OutputRole::Sanctuary, &f);
                     }
                 }
-                None => outputs.present(OutputRole::Sanctuary, &out.live),
+                (None, None) => outputs.present(OutputRole::Sanctuary, &out.live),
             }
         }
     }
@@ -719,7 +766,30 @@ impl Engine {
             .and_then(|t| t.stinger)
             .and_then(|st| self.stinger.as_ref()?.frame_at(st.position_us))
             .cloned();
+        let mut aux = Vec::new();
+        if self.aux.preview {
+            if let Some(id) = self.studio.preview() {
+                aux.push((AuxKind::Preview, id.clone()));
+            }
+        }
+        if self.aux.sanctuary {
+            if let Some(id) = &self.sanctuary_scene {
+                aux.push((AuxKind::Sanctuary, id.clone()));
+            }
+        }
+        for key in &self.aux.scenes {
+            let project = self.studio.project();
+            let found = project
+                .scenes
+                .iter()
+                .find(|s| &s.id == key)
+                .or_else(|| project.scenes.iter().find(|s| &s.name == key));
+            if let Some(sc) = found {
+                aux.push((AuxKind::Scene(key.clone()), sc.id.clone()));
+            }
+        }
         Ok(TickJob {
+            aux,
             now,
             program: self.program.take().expect("checked above"),
             project: self.studio.project().clone(),
@@ -734,7 +804,12 @@ impl Engine {
     /// Last third of a tick, under the host's lock: take the compositor back, apply what was
     /// queued while it was out, and write the recording, the delay and the outputs.
     pub fn finish_tick(&mut self, rendered: RenderedTick) -> Result<TickOutput, EngineError> {
-        let RenderedTick { program, live, now } = rendered;
+        let RenderedTick {
+            program,
+            live,
+            now,
+            aux,
+        } = rendered;
         self.program = Some(program);
         self.apply_queued();
         if let Some(iso) = &mut self.iso {
@@ -766,10 +841,24 @@ impl Engine {
             .studio
             .bug_layers(now, studio_core::bug::OutputKind::Stream);
         let stream_bugged = self.bug.painted(delayed.as_ref().unwrap_or(&live), &marks);
+        let (mut preview, mut sanctuary, mut scene_frames) =
+            (None, None, std::collections::HashMap::new());
+        for (kind, f) in aux {
+            match kind {
+                AuxKind::Preview => preview = Some(f),
+                AuxKind::Sanctuary => sanctuary = Some(f),
+                AuxKind::Scene(key) => {
+                    scene_frames.insert(key, f);
+                }
+            }
+        }
         Ok(TickOutput {
             live,
             delayed,
             stream_bugged,
+            preview,
+            sanctuary,
+            scene_frames,
         })
     }
 

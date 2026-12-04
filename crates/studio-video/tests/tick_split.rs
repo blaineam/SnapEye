@@ -167,3 +167,51 @@ fn a_source_that_blocks_in_poll_does_not_hold_the_tick_when_threaded() {
         began.elapsed()
     );
 }
+
+#[test]
+fn preview_sanctuary_and_scene_pictures_are_drawn_in_the_render_phase() {
+    use studio_video::engine::AuxRenders;
+    use studio_video::outputs::{MemoryOutput, OutputRole, OutputSet};
+    let Some(mut e) = engine() else { return };
+    e.studio.set_preview("b").unwrap();
+    e.set_sanctuary_scene(Some("b"));
+    e.set_aux_renders(AuxRenders {
+        preview: true,
+        sanctuary: true,
+        scenes: vec!["a".into(), "b".into()],
+    });
+    // begin, then (the lock is free here) render, then finish: all the pictures come out of the
+    // render phase.
+    let job = e.begin_tick(100_000).unwrap();
+    let out = e.finish_tick(job.render()).unwrap();
+    assert_eq!(
+        centre(out.preview.as_ref().expect("a preview")),
+        [0, 0, 255]
+    );
+    assert_eq!(
+        centre(out.sanctuary.as_ref().expect("a sanctuary picture")),
+        [0, 0, 255]
+    );
+    assert_eq!(centre(&out.scene_frames["a"]), [255, 0, 0]);
+    assert_eq!(centre(&out.scene_frames["b"]), [0, 0, 255]);
+    // present() shows those, without drawing again: hand it marked pictures and they arrive.
+    let mut out = out;
+    out.preview = Some(Frame::new(
+        W,
+        H,
+        [0u8, 255, 0, 255].repeat((W * H) as usize),
+        0,
+    ));
+    let prev = MemoryOutput::default();
+    let mut set = OutputSet::default();
+    set.add(OutputRole::Preview, Box::new(prev.clone()));
+    e.present(&mut set, &out);
+    assert_eq!(
+        prev.frames.lock().unwrap()[0].pixel(W / 2, H / 2),
+        [0, 255, 0, 255]
+    );
+    // Without a request nothing extra is drawn.
+    e.set_aux_renders(AuxRenders::default());
+    let out = e.tick(140_000).unwrap();
+    assert!(out.preview.is_none() && out.sanctuary.is_none() && out.scene_frames.is_empty());
+}
