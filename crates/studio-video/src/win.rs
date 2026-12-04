@@ -101,12 +101,17 @@ struct Mp4Sink {
     channels: u8,
     audio_skip: usize,
     audio_hold: Vec<f32>,
+    /// One picture period, and whether a picture has been written yet: the file must start at its
+    /// clock zero even when the first picture arrives late (a slow tick), as the GStreamer
+    /// writer's does, or the video would start late and end short of the sound.
+    frame_us: u64,
+    started: bool,
 }
 
 const AAC_DELAY: usize = 1024;
 
 impl Mp4Sink {
-    fn new(writer: w::Mp4Writer, width: u32, audio: Option<(u32, u8)>) -> Self {
+    fn new(writer: w::Mp4Writer, width: u32, audio: Option<(u32, u8)>, frame_us: u64) -> Self {
         let (tx, rx) = std::sync::mpsc::sync_channel::<Cmd>(24);
         let thread = std::thread::Builder::new()
             .name("studio-mp4-writer".into())
@@ -141,6 +146,8 @@ impl Mp4Sink {
             channels: audio.map_or(2, |a| a.1),
             audio_skip: AAC_DELAY * usize::from(audio.map_or(2, |a| a.1)),
             audio_hold: Vec::new(),
+            frame_us,
+            started: false,
         }
     }
 
@@ -174,6 +181,17 @@ impl FrameSink for Mp4Sink {
     }
     fn write(&mut self, f: &Frame) -> Result<(), RecordError> {
         let _ = self.width;
+        if !self.started {
+            self.started = true;
+            // The first picture came more than a picture period after time zero: show it from
+            // zero too.
+            if f.pts >= self.frame_us {
+                self.send(Cmd::Picture {
+                    bgra: f.to_bgra(),
+                    pts_100ns: 0,
+                })?;
+            }
+        }
         self.send(Cmd::Picture {
             bgra: f.to_bgra(),
             pts_100ns: (f.pts * 10) as i64,
@@ -243,6 +261,7 @@ impl SinkFactory for Mp4Sinks {
             writer,
             width,
             audio.map(|a| (a.rate, a.channels)),
+            1_000_000 / u64::from(fps.nominal().max(1)),
         )))
     }
 
@@ -255,7 +274,12 @@ impl SinkFactory for Mp4Sinks {
     ) -> Result<Box<dyn FrameSink>, RecordError> {
         let writer = w::Mp4Writer::create(path, width, height, fps.nominal(), self.hardware)
             .map_err(|e| RecordError::Sink(explain_writer_error(&e.to_string())))?;
-        Ok(Box::new(Mp4Sink::new(writer, width, None)))
+        Ok(Box::new(Mp4Sink::new(
+            writer,
+            width,
+            None,
+            1_000_000 / u64::from(fps.nominal().max(1)),
+        )))
     }
 }
 

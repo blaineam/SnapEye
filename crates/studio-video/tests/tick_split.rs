@@ -53,55 +53,69 @@ fn centre(f: &Frame) -> [u8; 3] {
 
 #[test]
 fn a_press_during_a_slow_render_returns_at_once_and_no_picture_is_lost() {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     let Some(e) = engine() else { return };
     let engine = Arc::new(Mutex::new(e));
+    // Which render is in flight (odd: one is; even: none), so a press can be made DURING one and
+    // checked to have finished while that same render was still going, whatever the machine's speed.
+    let phase = Arc::new(AtomicU64::new(0));
+    let stop = Arc::new(AtomicBool::new(false));
+    let (e2, s2, p2) = (engine.clone(), stop.clone(), phase.clone());
     // The tick thread, as the host runs it: lock, begin, unlock, render (slow), lock, finish.
-    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let (e2, s2) = (engine.clone(), stop.clone());
     let ticker = std::thread::spawn(move || {
         let mut out = Vec::new();
         let mut now = 100_000u64;
-        while !s2.load(std::sync::atomic::Ordering::SeqCst) {
+        while !s2.load(Ordering::SeqCst) {
             let job = e2.lock().unwrap().begin_tick(now).unwrap();
-            // A slow GPU: the render takes 300 ms with no lock held.
+            p2.fetch_add(1, Ordering::SeqCst); // a render starts
+                                               // A slow GPU: the render takes 300 ms with no lock held.
             std::thread::sleep(Duration::from_millis(300));
             let rendered = job.render();
+            p2.fetch_add(1, Ordering::SeqCst); // it is over
             let o = e2.lock().unwrap().finish_tick(rendered).unwrap();
             out.push((now, o.live));
             now += 40_000;
         }
         out
     });
-    std::thread::sleep(Duration::from_millis(500));
-    // Presses while a render is in flight.
-    let mut worst = Duration::ZERO;
-    for i in 0..6 {
-        let t = Instant::now();
+    // Presses made while a render is in flight: each must be answered before THAT render ends.
+    // (If the machine stalls this thread past the end of a render the attempt does not count and
+    // is made again: what is checked is that a press never waits for a render, not how fast the
+    // machine is.)
+    let (mut during, mut attempts) = (0, 0);
+    while during < 6 && attempts < 200 {
+        attempts += 1;
+        let before = phase.load(Ordering::SeqCst);
+        if before.is_multiple_of(2) {
+            std::thread::yield_now();
+            continue; // between renders
+        }
         {
             let mut e = engine.lock().unwrap();
-            let to = if i % 2 == 0 { "b" } else { "a" };
+            let to = if during % 2 == 0 { "b" } else { "a" };
             e.studio
-                .switch(10_000_000 + i, to, None, Origin::Manual)
+                .switch(10_000_000 + during, to, None, Origin::Manual)
                 .unwrap();
             // A press that touches the compositor is queued, not waited for.
             e.set_source_grade("a", None);
             e.set_captions(None);
         }
-        worst = worst.max(t.elapsed());
-        std::thread::sleep(Duration::from_millis(90));
+        if phase.load(Ordering::SeqCst) == before {
+            during += 1; // answered while the same render was still in flight
+        }
+        // Wait for that render to end before the next press.
+        while phase.load(Ordering::SeqCst) == before {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
-    assert!(
-        worst < Duration::from_millis(60),
-        "a press took {worst:?} while a render was in flight"
+    assert_eq!(
+        during, 6,
+        "presses answered during a render ({attempts} attempts)"
     );
-    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    stop.store(true, Ordering::SeqCst);
     let out = ticker.join().unwrap();
-    assert!(
-        out.len() >= 4,
-        "the show kept ticking: {} pictures",
-        out.len()
-    );
     // In order, none missing: one picture per tick, stamped with its own time.
+    assert!(out.len() >= 6, "{} pictures", out.len());
     for (i, (now, f)) in out.iter().enumerate() {
         assert_eq!(f.pts, *now, "picture {i} carries its own time");
         assert_eq!(
@@ -141,31 +155,60 @@ fn tick_is_the_three_parts_in_a_row() {
 
 #[test]
 fn a_source_that_blocks_in_poll_does_not_hold_the_tick_when_threaded() {
-    struct Slow(u32);
-    impl VideoSource for Slow {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // A source whose poll does not return until the test lets it.
+    struct Gated {
+        open: Arc<AtomicBool>,
+        returned: Arc<AtomicBool>,
+    }
+    impl VideoSource for Gated {
         fn poll(&mut self, now: u64) -> Option<Frame> {
-            std::thread::sleep(Duration::from_millis(400));
-            self.0 += 1;
-            Some(Frame::new(2, 2, vec![self.0 as u8; 16], now))
+            let began = Instant::now();
+            while !self.open.load(Ordering::SeqCst) && began.elapsed() < Duration::from_secs(20) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            self.returned.store(true, Ordering::SeqCst);
+            Some(Frame::new(2, 2, vec![9; 16], now))
         }
         fn size(&self) -> Option<(u32, u32)> {
             Some((2, 2))
         }
         fn describe(&self) -> String {
-            "slow".into()
+            "gated".into()
         }
     }
     let Some(mut e) = engine() else { return };
-    e.add_source("a", Box::new(ThreadedSource::new(Box::new(Slow(0)))));
-    let began = Instant::now();
-    for n in 0..5u64 {
-        e.tick(100_000 + 40_000 * n).unwrap();
-    }
-    assert!(
-        began.elapsed() < Duration::from_millis(300),
-        "five ticks took {:?} with a source that blocks 400 ms per poll",
-        began.elapsed()
+    let (open, returned) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
     );
+    e.add_source(
+        "a",
+        Box::new(ThreadedSource::new(Box::new(Gated {
+            open: open.clone(),
+            returned: returned.clone(),
+        }))),
+    );
+    // The engine's ticks go through while the source's poll is still blocked: a tick that waited
+    // for the poll could only end after it returned.
+    for n in 0..3u64 {
+        let job = e.begin_tick(100_000 + 40_000 * n).unwrap();
+        assert!(
+            !returned.load(Ordering::SeqCst),
+            "the tick waited for a poll that had not returned"
+        );
+        e.finish_tick(job.render()).unwrap();
+    }
+    // Let it go: its picture arrives on a later tick.
+    open.store(true, Ordering::SeqCst);
+    let began = Instant::now();
+    while !returned.load(Ordering::SeqCst) {
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "the poll never returned"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 #[test]
