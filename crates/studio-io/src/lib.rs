@@ -13,6 +13,7 @@ pub mod camera_source;
 pub mod cameras;
 pub mod caption;
 pub mod caption_post;
+pub mod chat;
 pub mod discovery;
 pub mod encode;
 pub mod flv;

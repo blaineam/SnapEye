@@ -681,3 +681,19 @@ The table lives in `studio_slides::KIND_LABELS` (`kind_label`, `PlaylistItem::ki
 
 Stage roles carry `role` (`worship_leader`, `preacher`, `band`, `tech`) and `roleLabel` (Lead, Speaker, Band, Tech)
 from `StageRole::label`. The word list every wording lint reads is `design/forbidden-words.txt`.
+## Live chat (comments)
+
+`studio-io::chat` reads chat into one feed. **Twitch** is read anonymously over IRC (no account, no
+password). **YouTube Live** needs the owner's own API key (Settings; kept in the credential store
+under `chat-key/youtube`, never in state; reading chat uses that key's API quota, an owner item to
+check). Facebook and others offer chat only through their official APIs with the user's token and are
+not built.
+
+State item `{kind:"chat", id:"chat", sources:[{id, platform:"twitch"|"youtube", target,
+state:"connecting"|"connected"|"reconnecting"|"error"|"stopped", message}], messages:[{seq, id,
+platform, author, text, at_ms}] (newest 100, oldest first), youtubeKeySet}`. Presses:
+`chat_connect_twitch {channel}` (a name, `#name` or the channel's address),
+`chat_connect_youtube {video, key?}` (an id or a watch, share or live address; a `key` is stored),
+`chat_disconnect {id?}` (no id: all). Twitch reconnects by itself; YouTube follows the polling
+interval the service gives. Refusals and errors are plain words (a missing key, a video that is not
+live, an exhausted quota).

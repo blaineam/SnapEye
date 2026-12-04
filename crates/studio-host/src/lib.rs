@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+mod chat;
 mod clips;
 mod media;
 mod phone;
@@ -1780,6 +1781,7 @@ fn start(config: &HostConfig) -> Running {
         )));
     let broadcast_tick = broadcaster.clone();
     let stream_file = stream_dir.map(|d| d.join("stream.json"));
+    let chat_store = store.clone();
     let lookup_store = store.clone();
     let mut cam_rig = CameraRig::new();
     cam_rig.set_factory(studio_camera::factory::standard(Box::new(
@@ -1851,7 +1853,8 @@ fn start(config: &HostConfig) -> Running {
         ))
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
         .with(CameraManager::new(store))
-        .with(stream::StreamSurface::new(broadcaster.clone(), stream_file));
+        .with(stream::StreamSurface::new(broadcaster.clone(), stream_file))
+        .with(chat::ChatSurface::new(chat_store));
     let scene_ids = surface.scene_ids();
     let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
 
