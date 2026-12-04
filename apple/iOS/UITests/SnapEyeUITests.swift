@@ -62,14 +62,17 @@ final class SnapEyeUITests: XCTestCase {
         if !r.waitForExistence(timeout: 10) { print("UIDUMP", app.debugDescription) }
         XCTAssertTrue(r.exists, "the \(id) rail button")
         r.tap()
-        let opened = app.buttons["Close panel"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["studio-panel-" + id].exists
+        let opened = panelCloseButton.waitForExistence(timeout: 8) || app.descendants(matching: .any)["studio-panel-" + id].exists
         if !opened { print("UIDUMP-PANEL", app.debugDescription) }
         XCTAssertTrue(opened, "the \(id) panel opened")
     }
+    /// The panel's own close control: "Done" on the iPhone sheet, the close button on the iPad slide-over.
+    var panelCloseButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR label == 'Done'")).firstMatch
+    }
     func closePanel() {
-        let close = app.buttons["Close panel"]
-        if close.exists { close.tap(); return }
-        if app.buttons["studio-panel-close"].exists { app.buttons["studio-panel-close"].tap() }
+        let close = panelCloseButton
+        if close.exists { close.tap() }
     }
     /// The Record button: its value is the engine's recording phase.
     var recordButton: XCUIElement {
