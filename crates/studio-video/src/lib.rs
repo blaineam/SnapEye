@@ -36,6 +36,7 @@ pub mod rerender_job;
 pub mod rerender_media;
 pub mod sources;
 pub mod stinger;
+pub mod thumbs;
 pub mod titleraster;
 
 pub use compositor::{pick_key_color, ChromaKey, Compositor, GpuImage, SceneFx};

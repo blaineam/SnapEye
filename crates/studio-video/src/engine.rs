@@ -88,6 +88,9 @@ pub struct TickOutput {
     pub sanctuary: Option<Frame>,
     /// The scenes asked for with [`AuxRenders::scenes`] (by the key they were asked with).
     pub scene_frames: std::collections::HashMap<String, Frame>,
+    /// Thumbnails made this tick for the operator's strip (see [`Engine::set_thumbnails`]); the
+    /// newest of every one is [`Engine::thumbnail`].
+    pub thumbnails: std::collections::HashMap<String, Frame>,
 }
 
 /// Extra pictures to draw in each tick's render phase (off the host's lock), instead of with
@@ -128,6 +131,7 @@ pub struct TickJob {
     aux: Vec<(AuxKind, String)>,
     /// Test hook: how long `render` pretends the GPU takes.
     delay: Option<std::time::Duration>,
+    made_thumbs: Vec<String>,
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
 }
 
@@ -144,12 +148,15 @@ pub struct RenderedTick {
     live: Frame,
     now: Micros,
     aux: Vec<(AuxKind, Frame)>,
+    made_thumbs: Vec<String>,
+    render_time: std::time::Duration,
 }
 
 impl TickJob {
     /// The GPU work: upload the new source pictures and draw the program. Takes as long as the
     /// machine takes; holds no lock.
     pub fn render(mut self) -> RenderedTick {
+        let started = std::time::Instant::now();
         if let Some(d) = self.delay {
             std::thread::sleep(d);
         }
@@ -175,6 +182,8 @@ impl TickJob {
             live,
             now: self.now,
             aux,
+            made_thumbs: std::mem::take(&mut self.made_thumbs),
+            render_time: started.elapsed(),
         }
     }
 }
@@ -208,6 +217,9 @@ pub struct Engine {
     render_delay: Option<std::time::Duration>,
     bug: crate::bug::BugPainter,
     overlays: crate::overlay::OverlayPainter,
+    thumbs: crate::thumbs::Thumbnails,
+    /// The last render took longer than the tick allows: skip optional work this time.
+    behind: bool,
 }
 
 impl Engine {
@@ -232,6 +244,8 @@ impl Engine {
             stream_captions: None,
             bug: crate::bug::BugPainter::new(),
             overlays: crate::overlay::OverlayPainter::new(),
+            thumbs: Default::default(),
+            behind: false,
             grades: BTreeMap::new(),
             stinger: None,
             sanctuary_scene: None,
@@ -386,6 +400,18 @@ impl Engine {
     /// (the sleep is in [`TickJob::render`], where no lock is held).
     pub fn set_render_delay_for_tests(&mut self, d: Option<std::time::Duration>) {
         self.render_delay = d;
+    }
+
+    /// Ask for live thumbnails of sources and scenes (for the operator's strip), or stop them.
+    /// They are made from the newest source pictures at the requested rate, skipped while the
+    /// show is behind, and never touch the GPU.
+    pub fn set_thumbnails(&mut self, req: Option<crate::thumbs::ThumbRequest>) {
+        self.thumbs.set_request(req);
+    }
+
+    /// The newest thumbnail of a source or scene.
+    pub fn thumbnail(&self, id: &str) -> Option<&Frame> {
+        self.thumbs.get(id)
     }
 
     /// Which extra pictures each tick draws in its render phase (see [`AuxRenders`]).
@@ -764,6 +790,9 @@ impl Engine {
                 self.last.insert(id.clone(), f);
             }
         }
+        let made_thumbs = self
+            .thumbs
+            .update(now, &self.last, self.studio.project(), self.behind);
         let plan = Plan::from_studio(&mut self.studio, now);
         let mut tiles = std::collections::HashMap::new();
         for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
@@ -804,6 +833,7 @@ impl Engine {
             }
         }
         Ok(TickJob {
+            made_thumbs,
             delay: self.render_delay,
             aux,
             now,
@@ -825,7 +855,12 @@ impl Engine {
             live,
             now,
             aux,
+            made_thumbs,
+            render_time,
         } = rendered;
+        // Behind when drawing the picture took more than a frame and a half: skip the optional work.
+        let period = 1_000_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
+        self.behind = render_time.as_micros() as u64 > period * 3 / 2;
         self.program = Some(program);
         self.apply_queued();
         if self.iso.is_some() {
@@ -873,6 +908,10 @@ impl Engine {
             preview,
             sanctuary,
             scene_frames,
+            thumbnails: made_thumbs
+                .into_iter()
+                .filter_map(|id| self.thumbs.get(&id).cloned().map(|f| (id, f)))
+                .collect(),
         })
     }
 
