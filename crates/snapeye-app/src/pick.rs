@@ -192,25 +192,10 @@ mod tests {
         assert_eq!(filters("plugin").unwrap().1, ["vst3"]);
         assert!(filters("secrets").unwrap_err().contains("not something"));
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_kind_the_page_asks_for_has_filters_and_others_are_refused_in_words() {
-        for kind in ["image", "media", "deck", "plugin"] {
-            let (label, exts) = filters(kind).expect(kind);
-            assert!(!label.is_empty() && !exts.is_empty(), "{kind}");
-        }
-        let e = filters("secrets").unwrap_err();
-        assert!(e.contains("not something Studio can ask for"), "{e}");
-        assert!(filters("deck").unwrap().1.contains(&"pptx"));
-    }
 
     #[test]
     fn the_test_hook_answers_with_its_paths_or_a_cancel() {
+        use super::hook_answer;
         assert!(hook_answer("").is_empty(), "empty means cancelled");
         assert_eq!(hook_answer("a.png;b.png"), vec!["a.png", "b.png"]);
         assert_eq!(hook_answer(";;c.mp4;"), vec!["c.mp4"]);
