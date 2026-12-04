@@ -45,7 +45,10 @@ fn virtual_camera_and_microphone_use_neutral_words() {
     ] {
         files(&root.join(d), &mut all);
     }
-    for f in std::fs::read_dir(root.join("scripts/ci")).unwrap().flatten() {
+    for f in std::fs::read_dir(root.join("scripts/ci"))
+        .unwrap()
+        .flatten()
+    {
         if f.file_name().to_string_lossy().starts_with("vcam") {
             all.push(f.path());
         }
