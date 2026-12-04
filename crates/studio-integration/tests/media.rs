@@ -763,6 +763,8 @@ fn a_clip_waits_for_its_decoder_before_its_clock_starts() {
         "not at wall speed"
     );
     assert_eq!(item(&s, "clip", "bumper")["state"], "preparing");
+    assert_eq!(item(&s, "clip", "bumper")["preparing"], true);
+    assert_eq!(item(&s, "clip", "bumper")["failed"], false);
     assert!(s.clip_audio(secs(3)).is_empty(), "no sound while preparing");
     // ready at 4 s: the clock starts then
     s.start_recording(secs(3)).unwrap();
