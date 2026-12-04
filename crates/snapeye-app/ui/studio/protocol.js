@@ -44,7 +44,7 @@ export function toSnapshot(sv, ctx = {}) {
         const c = items.find((i) => i.kind === "media" && i.id === "c-" + p.id) ?? {};
         return { id: p.id, name: p.name, path: p.path, durationMs: Math.round((p.duration_us ?? 0) / 1000), hasAudio: !!p.has_audio, hasVideo: (p.width ?? 0) > 0, width: p.width, height: p.height, thumb: p.thumbnail ?? "",
           sceneId: have.has("preview:c-" + p.id) ? "c-" + p.id : null, state: c.state ?? "idle", positionMs: Math.round((c.position_us ?? 0) / 1000), loop: !!c.loop, volume: c.volume ?? 1,
-          playOnTake: c.play_on_take ?? true, onEnd: c.on_end ?? "hold", error: c.error ?? "" };
+          playOnTake: c.play_on_take ?? true, onEnd: c.on_end ?? "hold", error: c.error || c.reason || "", preparing: !!c.preparing, failed: !!c.failed };
       }) };
     })(),
     bug: (() => {

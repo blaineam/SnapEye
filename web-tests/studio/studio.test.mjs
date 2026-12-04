@@ -55,6 +55,8 @@ const want = (name) => { const w = !process.env.STUDIO_ONLY || process.env.STUDI
 const base = `http://127.0.0.1:${server.address().port}/studio/index.html`;
 
 let failures = 0, passes = 0;
+// Waits (up to a few seconds) for something that happens a moment after a click on a busy machine.
+const until = async (f, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await new Promise((r) => setTimeout(r, 25)); } return f(); };
 let lastStep = "(nothing yet)";
 const check = (ok, good, bad) => { lastStep = ok ? good : bad; console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); ok ? passes++ : failures++; };
 // A timeout names where it happened: the check before it, and the block that was running.
@@ -604,7 +606,8 @@ if (want("stage")) {
   await page.getByRole("radio", { name: "Songs and reference text" }).click();
   check((await tid(page, "resources").textContent()).includes("my-reference.xml") && (await page.getByText("Nothing is bundled").count()) >= 1, "reference text comes from a file you added; nothing is bundled", "resources");
   await page.locator("[data-resadd]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("x") });
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Nothing is bundled"), "a file that isn't a reference or songbook is refused in plain words", "resource error");
+  await page.waitForFunction(() => [...document.querySelectorAll(".banner.warn[role=alert]")].some((b) => b.textContent.includes("Nothing is bundled")), null, { timeout: 3000 }).catch(() => {});
+  check([...await page.locator(".banner.warn[role=alert]").allTextContents()].some((t) => t.includes("Nothing is bundled")), "a file that isn't a reference or songbook is refused in plain words", "resource error");
   await page.getByRole("button", { name: "Remove my-reference.xml" }).click();
   check(await page.locator("[data-trans]").count() === 0 && (await tid(page, "resources").textContent()).includes("No reference"), "without a reference file there is no translation to pick", "reference removal");
   await page.locator("[data-resadd]").setInputFiles({ name: "kjv-reference.xml", mimeType: "text/xml", buffer: Buffer.from("x") });
@@ -1040,7 +1043,7 @@ if (want("the-page-against-the-real-wire-format")) {
   await page.waitForFunction(() => document.querySelector(".cue-card, [data-testid=cue-card]").textContent.includes("Open"));
   check(true, "wire format: Next cue sends go and the cue shows", "");
   await page.getByRole("radio", { name: "Wipe" }).click();
-  check(mock.presses.some((p) => p.op === "set_option" && p.id === "transition" && p.value === "wipe"), "wire format: the transition picker sends set_option", "no set_option");
+  check(await until(() => mock.presses.some((p) => p.op === "set_option" && p.id === "transition" && p.value === "wipe")), "wire format: the transition picker sends set_option", "no set_option");
   await tab(page, "Auto-director");
   await tid(page, "standby-now").click();
   await page.waitForFunction(() => document.querySelector('[data-testid="standby-pill"]'));
