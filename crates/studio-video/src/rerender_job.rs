@@ -262,8 +262,14 @@ fn run(
         .filter(|(_, _, s)| !s.is_empty());
     let mut sink = sinks.create_av(
         &req.out,
-        manifest.canvas_width,
-        manifest.canvas_height,
+        manifest
+            .program_format
+            .as_ref()
+            .map_or(manifest.canvas_width, |f| f.width),
+        manifest
+            .program_format
+            .as_ref()
+            .map_or(manifest.canvas_height, |f| f.height),
         manifest.fps,
         sound
             .as_ref()
@@ -281,7 +287,10 @@ fn run(
         &req.project,
         &req.edit,
         &mut readers,
-        &mut reels,
+        crate::rerender::RenderExtras {
+            media: Some(&mut reels),
+            format: manifest.program_format.as_ref(),
+        },
         &mut program,
         None,
         TitleSource::EditList,

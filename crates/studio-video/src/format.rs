@@ -7,6 +7,7 @@
 //! the corner of the vertical picture. (With a stream delay the window follows the live camera,
 //! not the delayed picture.)
 
+use serde::{Deserialize, Serialize};
 use studio_core::scene::Rect;
 
 use crate::frame::Frame;
@@ -55,7 +56,8 @@ impl CanvasPreset {
 }
 
 /// Which part of the program an output shows.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
 pub enum CropMode {
     /// The middle.
     Center,
@@ -63,13 +65,13 @@ pub enum CropMode {
     /// the output around it, as large as fits inside the rectangle.
     Manual(Rect),
     /// Follow where this source's layer is in the scene on air (the middle when it is not there).
-    FollowSource(String),
+    FollowSource { source: String },
     /// Follow the topmost visible layer of the scene on air.
     FollowProgram,
 }
 
 /// An output's own shape and what it shows of the program.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OutputFormat {
     pub width: u32,
     pub height: u32,
@@ -173,4 +175,46 @@ impl Follow {
         self.cur = Some(c);
         c
     }
+}
+
+/// Where an output's window should look (canvas units) for `crop`, given the scene on air: the
+/// middle, the rectangle's middle, or the middle of the layer being followed.
+pub fn target_center(
+    project: &studio_core::project::Project,
+    on_air: Option<&str>,
+    crop: &CropMode,
+) -> (f32, f32) {
+    let scene = on_air.and_then(|id| project.scene(id));
+    let layer_center = |pick: &dyn Fn(&studio_core::scene::Layer) -> bool| {
+        scene
+            .and_then(|sc| sc.layers.iter().rev().find(|l| l.visible && pick(l)))
+            .map(|l| {
+                let r = l.transform.rect;
+                (r.x + r.w / 2.0, r.y + r.h / 2.0)
+            })
+    };
+    match crop {
+        CropMode::Center => (0.5, 0.5),
+        CropMode::Manual(r) => (r.x + r.w / 2.0, r.y + r.h / 2.0),
+        CropMode::FollowSource { source } => {
+            layer_center(&|l| &l.source == source).unwrap_or((0.5, 0.5))
+        }
+        CropMode::FollowProgram => layer_center(&|_| true).unwrap_or((0.5, 0.5)),
+    }
+}
+
+/// The picture an output gets from the program picture `frame` with its window looking at
+/// `center`.
+pub fn shaped(frame: &Frame, fmt: &OutputFormat, center: (f32, f32)) -> Frame {
+    let limit = match &fmt.crop {
+        CropMode::Manual(r) => Some(*r),
+        _ => None,
+    };
+    let win = window_for(
+        (frame.width, frame.height),
+        (fmt.width, fmt.height),
+        center,
+        limit,
+    );
+    crop_scale(frame, win, fmt.width, fmt.height)
 }

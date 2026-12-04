@@ -276,7 +276,7 @@ pub fn render_kept(
         project,
         edit,
         readers,
-        &mut Vec::new(),
+        RenderExtras::default(),
         program,
         stinger,
         titles,
@@ -288,6 +288,16 @@ pub fn render_kept(
     )
 }
 
+/// What a re-render adds to the recorded pictures.
+#[derive(Default)]
+pub struct RenderExtras<'a> {
+    /// The project's media clips, from [`crate::rerender_media::MediaReel::for_project`].
+    pub media: Option<&'a mut [crate::rerender_media::MediaReel]>,
+    /// The shape the recorded program file was cut to (`Manifest::program_format`): the program
+    /// is drawn at the canvas and cut the same way, then the bug and overlays go on.
+    pub format: Option<&'a crate::format::OutputFormat>,
+}
+
 /// As [`render_kept`], with the media clips of the project (`media`, from
 /// [`crate::rerender_media::MediaReel::for_project`]) drawn from their own files.
 #[allow(clippy::too_many_arguments)]
@@ -295,7 +305,7 @@ pub fn render_kept_media(
     project: &Project,
     edit: &EditList,
     readers: &mut HashMap<String, Box<dyn IsoReader>>,
-    media: &mut [crate::rerender_media::MediaReel],
+    extras: RenderExtras<'_>,
     program: &mut Program,
     stinger: Option<&crate::stinger::Stinger>,
     titles: TitleSource<'_>,
@@ -309,6 +319,9 @@ pub fn render_kept_media(
     let mut edit_titles = EditTitles::new(edit);
     let mut bug = crate::bug::BugPainter::new();
     let mut overlays = crate::overlay::OverlayPainter::new();
+    let RenderExtras { media, format } = extras;
+    let media: &mut [crate::rerender_media::MediaReel] = media.unwrap_or(&mut []);
+    let mut follow = crate::format::Follow::default();
     for n in 0..total {
         let t = fps.time_of(n);
         let src_t = kept.map_or(t, |k| source_time(k, t));
@@ -353,6 +366,12 @@ pub fn render_kept_media(
             .and_then(|tf| tf.stinger)
             .and_then(|s| stinger?.frame_at(s.position_us));
         let mut frame = program.render(project, &plan, &SceneFx::default(), st, t);
+        if let Some(fmt) = format {
+            let on_air = plan.incoming.clone().or_else(|| plan.outgoing.clone());
+            let target = crate::format::target_center(project, on_air.as_deref(), &fmt.crop);
+            let center = follow.step(target, fmt.follow_speed);
+            frame = crate::format::shaped(&frame, fmt, center);
+        }
         // The bug goes on last, as it did live (when the recording output carried it).
         let marks = bug_draws_at(edit, t, project.bug.safe_area);
         if !marks.is_empty() {

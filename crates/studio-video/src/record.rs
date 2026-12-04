@@ -185,7 +185,7 @@ pub struct IsoFile {
 }
 
 /// `iso.json`: what is in a recording folder.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
     pub version: u32,
     pub fps: Fps,
@@ -212,6 +212,10 @@ pub struct Manifest {
     /// no H.264 encoder is installed).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// The shape the program file was cut to (its size and what it followed); `canvas_*` stays
+    /// the canvas the show was drawn at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_format: Option<crate::format::OutputFormat>,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
@@ -537,6 +541,8 @@ pub struct IsoRecorder {
     /// Notes about stalls, added to the manifest's problems.
     stalls: Vec<String>,
     program_audio: Option<AudioLane>,
+    /// The program file is cut to this shape from the canvas (the manifest keeps the canvas).
+    program_format: Option<crate::format::OutputFormat>,
     source_audio: BTreeMap<String, AudioLane>,
 }
 
@@ -581,6 +587,7 @@ impl IsoRecorder {
             last_program: None,
             stalls: Vec::new(),
             program_audio: None,
+            program_format: None,
             source_audio: BTreeMap::new(),
         })
     }
@@ -699,7 +706,9 @@ impl IsoRecorder {
                 self.fps,
                 self.audio_format,
             )?;
-            self.canvas = size;
+            if self.program_format.is_none() {
+                self.canvas = size;
+            }
             self.program = Some((name, sink));
         }
         Ok(())
@@ -735,6 +744,11 @@ impl IsoRecorder {
     }
 
     /// Make every file from now on with an audio stream of this format. Call right after `start`.
+    /// The shape the program file is cut to; the manifest says so, so a re-render does the same.
+    pub fn set_program_format(&mut self, f: Option<crate::format::OutputFormat>) {
+        self.program_format = f;
+    }
+
     pub fn set_audio_format(&mut self, f: Option<AudioFormat>) {
         self.audio_format = f;
     }
@@ -803,7 +817,9 @@ impl IsoRecorder {
                 self.fps,
                 self.audio_format,
             )?;
-            self.canvas = (f.width, f.height);
+            if self.program_format.is_none() {
+                self.canvas = (f.width, f.height);
+            }
             self.program = Some((name, sink));
         }
         if let Some((_, sink)) = &mut self.program {
@@ -903,6 +919,7 @@ impl IsoRecorder {
             length_us,
             problems,
             notes: self.factory.note().into_iter().collect(),
+            program_format: self.program_format.clone(),
         };
         let w = |name: &str, text: String| {
             std::fs::write(self.dir.join(name), text)

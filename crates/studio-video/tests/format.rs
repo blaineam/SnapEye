@@ -157,26 +157,17 @@ fn engine() -> Option<Engine> {
 }
 
 #[test]
-fn a_vertical_stream_follows_a_camera_while_the_recording_keeps_its_shape() {
+fn a_vertical_stream_follows_a_camera_beside_the_full_size_program() {
     let Some(mut e) = engine() else { return };
     e.set_output_format(
         OutputKind::Stream,
         Some(OutputFormat {
             width: 90,
             height: 160,
-            crop: CropMode::FollowSource("b".into()),
+            crop: CropMode::FollowSource { source: "b".into() },
             follow_speed: 1.0,
         }),
     );
-    // A recording cannot be given a shape: it keeps the program's.
-    e.set_output_format(
-        OutputKind::Recording,
-        Some(OutputFormat::preset(
-            CanvasPreset::Vertical,
-            CropMode::Center,
-        )),
-    );
-    assert!(e.output_format(OutputKind::Recording).is_none());
     let out = e.tick(0).unwrap();
     assert_eq!((out.live.width, out.live.height), (320, 180));
     let v = out.for_stream();
@@ -188,7 +179,7 @@ fn a_vertical_stream_follows_a_camera_while_the_recording_keeps_its_shape() {
         Some(OutputFormat {
             width: 90,
             height: 160,
-            crop: CropMode::FollowSource("a".into()),
+            crop: CropMode::FollowSource { source: "a".into() },
             follow_speed: 1.0,
         }),
     );
@@ -259,4 +250,90 @@ fn the_bug_sits_in_the_corner_of_the_vertical_picture() {
     // 20% of the vertical picture's width = 18 px, 2% margin: the green mark is at its top left.
     assert_eq!(px(v, 8, 6), [0, 255, 0]);
     assert_eq!(px(v, 70, 150), [10, 10, 10]);
+}
+
+#[test]
+fn a_vertical_recording_is_made_at_that_shape_follows_the_camera_and_re_renders_the_same() {
+    use std::collections::HashMap;
+    use studio_core::edit::EditList;
+    use studio_video::record::{Manifest, MemoryFactory, MemoryStore, SinkFactory, EDIT_LIST_NAME};
+    use studio_video::rerender::{self, IsoReader, MemoryIso, RenderExtras};
+    let Some(mut e) = engine() else { return };
+    let gpu = gpu_for_tests().unwrap();
+    let fmt = OutputFormat {
+        width: 90,
+        height: 160,
+        crop: CropMode::FollowSource { source: "b".into() },
+        follow_speed: 1.0,
+    };
+    e.set_output_format(OutputKind::Recording, Some(fmt.clone()));
+    let dir = tempfile::tempdir().unwrap();
+    let store = MemoryStore::default();
+    e.tick(0).unwrap();
+    e.start_recording(0, dir.path(), Box::new(MemoryFactory(store.clone())))
+        .unwrap();
+    for n in 0..25u64 {
+        e.tick(Fps::F25.time_of(n)).unwrap();
+    }
+    let m = e.stop_recording(1_000_000).unwrap();
+    // The manifest keeps the canvas the show was drawn at and says what the program was cut to.
+    assert_eq!((m.canvas_width, m.canvas_height), (320, 180));
+    assert_eq!(m.program_format.as_ref(), Some(&fmt));
+    let prog = store.frames(&dir.path().join(m.program.as_ref().unwrap()));
+    assert!(prog.len() >= 20);
+    assert_eq!(
+        (prog[5].width, prog[5].height),
+        (90, 160),
+        "the program file is vertical"
+    );
+    assert_eq!(
+        px(&prog[5], 45, 80),
+        [0, 0, 255],
+        "and shows the followed camera"
+    );
+    // The camera files keep their own size.
+    let cam = store.frames(&dir.path().join(&m.sources[0].file));
+    assert_eq!((cam[0].width, cam[0].height), (320, 180));
+    // The manifest survives a round trip through its file.
+    let back = Manifest::read(dir.path()).unwrap();
+    assert_eq!(back.program_format, Some(fmt.clone()));
+    // A re-render draws at the canvas and cuts the same way.
+    let edit =
+        EditList::from_json(&std::fs::read_to_string(dir.path().join(EDIT_LIST_NAME)).unwrap())
+            .unwrap();
+    let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+    for s in &m.sources {
+        readers.insert(
+            s.source.clone(),
+            Box::new(MemoryIso::new(store.frames(&dir.path().join(&s.file)))),
+        );
+    }
+    let mut program = Program::new(gpu, 320, 180);
+    let out = MemoryStore::default();
+    let mut f = MemoryFactory(out.clone());
+    let path = dir.path().join("final.mp4");
+    let mut sink = f.create(&path, 90, 160, m.fps).unwrap();
+    rerender::render_kept_media(
+        &e.studio.project().clone(),
+        &edit,
+        &mut readers,
+        RenderExtras {
+            media: None,
+            format: m.program_format.as_ref(),
+        },
+        &mut program,
+        None,
+        rerender::TitleSource::None,
+        m.fps,
+        m.length_us,
+        None,
+        sink.as_mut(),
+        &mut |_, _| true,
+    )
+    .unwrap();
+    let _ = sink.finish();
+    let frames = out.frames(&path);
+    assert!(frames.len() >= 20);
+    assert_eq!((frames[5].width, frames[5].height), (90, 160));
+    assert_eq!(px(&frames[5], 45, 80), [0, 0, 255]);
 }

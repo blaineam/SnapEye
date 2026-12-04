@@ -52,12 +52,14 @@ struct PrepJob {
     program: (u32, u32),
     sources: Vec<(String, (u32, u32))>,
     audio: Option<crate::record::AudioFormat>,
+    program_format: Option<crate::format::OutputFormat>,
 }
 
 impl PrepJob {
     fn run(self, factory: Box<dyn SinkFactory>) -> Result<IsoRecorder, crate::record::RecordError> {
         let mut iso = IsoRecorder::start(&self.dir, 0, self.fps, self.canvas, factory, true)?;
         iso.set_audio_format(self.audio);
+        iso.set_program_format(self.program_format.clone());
         iso.open_program(self.program)?;
         for (id, size) in &self.sources {
             iso.open_source(id, *size)?;
@@ -421,9 +423,7 @@ impl Engine {
     ) {
         self.formats.retain(|(k, _)| *k != output);
         if let Some(f) = format {
-            if output != studio_core::bug::OutputKind::Recording {
-                self.formats.push((output, f));
-            }
+            self.formats.push((output, f));
         }
         self.follows = vec![Default::default(); self.formats.len()];
         self.centers = vec![(0.5, 0.5); self.formats.len()];
@@ -443,26 +443,10 @@ impl Engine {
     /// Where each format's window looks this tick: the middle, the rectangle, or the layer being
     /// followed in the scene on air, eased.
     fn aim_windows(&mut self) {
-        use crate::format::CropMode;
-        let project = self.studio.project();
-        let on_air = self.studio.program().and_then(|id| project.scene(id));
+        let on_air = self.studio.program().cloned();
         for (i, (_, f)) in self.formats.iter().enumerate() {
-            let layer_center = |pick: &dyn Fn(&studio_core::scene::Layer) -> bool| {
-                on_air
-                    .and_then(|sc| sc.layers.iter().rev().find(|l| l.visible && pick(l)))
-                    .map(|l| {
-                        let r = l.transform.rect;
-                        (r.x + r.w / 2.0, r.y + r.h / 2.0)
-                    })
-            };
-            let target = match &f.crop {
-                CropMode::Center => (0.5, 0.5),
-                CropMode::Manual(r) => (r.x + r.w / 2.0, r.y + r.h / 2.0),
-                CropMode::FollowSource(id) => {
-                    layer_center(&|l| &l.source == id).unwrap_or((0.5, 0.5))
-                }
-                CropMode::FollowProgram => layer_center(&|_| true).unwrap_or((0.5, 0.5)),
-            };
+            let target =
+                crate::format::target_center(self.studio.project(), on_air.as_deref(), &f.crop);
             self.centers[i] = self.follows[i].step(target, f.follow_speed);
         }
     }
@@ -671,7 +655,12 @@ impl Engine {
             dir: dir.to_path_buf(),
             fps: self.fps,
             canvas: (c.width, c.height),
-            program: self.program_size,
+            program: self
+                .output_format(studio_core::bug::OutputKind::Recording)
+                .map_or(self.program_size, |f| (f.width, f.height)),
+            program_format: self
+                .output_format(studio_core::bug::OutputKind::Recording)
+                .cloned(),
             sources: self
                 .last
                 .iter()
@@ -1014,20 +1003,7 @@ impl Engine {
             return None;
         }
         let mut f = match shaped {
-            Some(i) => {
-                let fmt = &self.formats[i].1;
-                let limit = match &fmt.crop {
-                    crate::format::CropMode::Manual(r) => Some(*r),
-                    _ => None,
-                };
-                let win = crate::format::window_for(
-                    (frame.width, frame.height),
-                    (fmt.width, fmt.height),
-                    self.centers[i],
-                    limit,
-                );
-                crate::format::crop_scale(frame, win, fmt.width, fmt.height)
-            }
+            Some(i) => crate::format::shaped(frame, &self.formats[i].1, self.centers[i]),
             None => frame.clone(),
         };
         self.bug.paint(&mut f, &marks);
