@@ -16,6 +16,7 @@ use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
 use studio_pilot::host::PilotHost;
 use studio_pilot::Mode;
+use studio_slides::output::{Feed, OutputHub, PresentationOutput, StageLayout, StageRole};
 use studio_slides::project::{Library, UserBible};
 use studio_slides::show::{Action, Event, Layers, Show};
 use studio_slides::*;
@@ -54,6 +55,206 @@ struct Item {
     name: String,
 }
 
+/// Makes the real output when an operator turns it on (a native screen, an NDI sender, a Cast
+/// device). Shells register these for what only they can reach.
+pub type OutputMaker = Box<dyn FnMut() -> Result<Box<dyn PresentationOutput>, String> + Send>;
+
+/// What the page lists for an output.
+pub struct OutputSpec {
+    pub id: String,
+    pub name: String,
+    /// `display`, `browser`, `ndi`, `cast` or `airplay`.
+    pub kind: String,
+    pub address: Option<String>,
+    /// Shown instead of a switch when the output cannot be used here.
+    pub unavailable: Option<String>,
+}
+
+struct OutputSlot {
+    spec: OutputSpec,
+    on: bool,
+    content: String,
+    role: Option<String>,
+    identify: bool,
+    error: Option<String>,
+    maker: Option<OutputMaker>,
+}
+
+/// The outputs and stage layouts, shared by the surface and the engine's tick.
+pub struct Outputs {
+    hub: OutputHub,
+    slots: Vec<OutputSlot>,
+    stage: StageLayout,
+    roles: Vec<(StageRole, StageLayout)>,
+    browser: Option<studio_slides_out::browser::BrowserServer>,
+    lan: String,
+    /// Minutes east of UTC, sent by the page (it knows the time zone) for the stage clock.
+    utc_offset_min: i64,
+}
+
+impl Outputs {
+    fn new() -> Self {
+        let mut o = Outputs {
+            hub: OutputHub::default(),
+            slots: vec![],
+            stage: StageLayout::default(),
+            roles: [
+                StageRole::WorshipLeader,
+                StageRole::Preacher,
+                StageRole::Band,
+                StageRole::Tech,
+            ]
+            .into_iter()
+            .map(|r| (r, StageLayout::for_role(r)))
+            .collect(),
+            browser: None,
+            lan: lan_address(),
+            utc_offset_min: 0,
+        };
+        for (id, name, content) in [
+            (
+                "browser-slides",
+                "Browser: slides (any TV or tablet)",
+                "slides",
+            ),
+            ("browser-stage", "Browser: stage view", "stage"),
+        ] {
+            o.slots.push(OutputSlot {
+                spec: OutputSpec {
+                    id: id.into(),
+                    name: name.into(),
+                    kind: "browser".into(),
+                    address: None,
+                    unavailable: None,
+                },
+                on: false,
+                content: content.into(),
+                role: None,
+                identify: false,
+                error: None,
+                maker: None,
+            });
+        }
+        o
+    }
+
+    fn feed_for(&self, content: &str, role: &Option<String>) -> Feed {
+        match content {
+            "stage" => Feed::Stage(
+                role.as_deref()
+                    .and_then(role_of)
+                    .and_then(|r| self.roles.iter().find(|(x, _)| *x == r))
+                    .map_or_else(|| self.stage.clone(), |(_, l)| l.clone()),
+            ),
+            "key" => Feed::Key,
+            _ => Feed::Main,
+        }
+    }
+
+    fn make(&mut self, at: usize) -> Result<Box<dyn PresentationOutput>, String> {
+        if let Some(m) = self.slots[at].maker.as_mut() {
+            return m();
+        }
+        if self.slots[at].spec.kind == "browser" {
+            if self.browser.is_none() {
+                let s = studio_slides_out::browser::BrowserServer::start(
+                    0,
+                    &studio_slides_out::browser::new_token(),
+                )
+                .map_err(|e| format!("The browser output could not start: {e}"))?;
+                self.browser = Some(s);
+            }
+            let view = if self.slots[at].content == "stage" {
+                "stage"
+            } else {
+                "slides"
+            };
+            let s = self.browser.as_ref().expect("started");
+            self.slots[at].spec.address = Some(s.url(&self.lan, view));
+            return Ok(Box::new(s.output(view, (1280, 720))));
+        }
+        Err("This output is not available on this computer".into())
+    }
+
+    /// Put the slot's real output into the hub, or take it out.
+    fn apply(&mut self, at: usize) {
+        let id = self.slots[at].spec.id.clone();
+        self.hub.remove(&id);
+        self.slots[at].error = None;
+        if !self.slots[at].on {
+            return;
+        }
+        match self.make(at) {
+            Ok(out) => {
+                let feed = self.feed_for(&self.slots[at].content, &self.slots[at].role);
+                self.hub.add(&id, feed, out);
+            }
+            Err(e) => {
+                self.slots[at].on = false;
+                self.slots[at].error = Some(e);
+            }
+        }
+    }
+
+    fn refeed(&mut self) {
+        for i in 0..self.slots.len() {
+            if self.slots[i].on {
+                let feed = self.feed_for(&self.slots[i].content, &self.slots[i].role);
+                self.hub.set_feed(&self.slots[i].spec.id, feed);
+            }
+        }
+    }
+}
+
+fn role_of(id: &str) -> Option<StageRole> {
+    serde_json::from_value(Value::String(id.into())).ok()
+}
+
+fn role_id(r: StageRole) -> String {
+    serde_json::to_value(r)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// The address other devices on this network reach this computer at (no packet is sent).
+fn lan_address() -> String {
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| {
+            s.connect("192.0.2.1:9")?;
+            s.local_addr()
+        })
+        .map(|a| a.ip().to_string())
+        .unwrap_or_else(|_| "localhost".into())
+}
+
+/// Called from the engine's tick: step the show's timers and redraw every output that changed.
+#[derive(Clone)]
+pub struct PresentationTicker {
+    host: Arc<Mutex<PilotHost>>,
+    outputs: Arc<Mutex<Outputs>>,
+}
+
+impl PresentationTicker {
+    /// `now` is the show clock; the stage clock follows the wall clock in the page's time zone.
+    pub fn tick(&self, now: Micros) {
+        let snap = match self.host.lock() {
+            Ok(mut h) => {
+                h.tick(now);
+                h.pilot().map(|p| p.show.snapshot())
+            }
+            Err(_) => None,
+        };
+        if let (Some(snap), Ok(mut o)) = (snap, self.outputs.lock()) {
+            let utc_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis() as i64);
+            let clock = (utc_ms + o.utc_offset_min * 60_000).rem_euclid(86_400_000);
+            o.hub.publish(&snap, clock);
+        }
+    }
+}
+
 pub struct PresentationSurface {
     host: Arc<Mutex<PilotHost>>,
     lib: Library,
@@ -68,6 +269,7 @@ pub struct PresentationSurface {
     skipped: HashMap<String, String>,
     import_report: Option<Value>,
     now: Micros,
+    outputs: Arc<Mutex<Outputs>>,
 }
 
 impl PresentationSurface {
@@ -99,6 +301,31 @@ impl PresentationSurface {
             skipped: HashMap::new(),
             import_report: None,
             now: 0,
+            outputs: Arc::new(Mutex::new(Outputs::new())),
+        }
+    }
+
+    /// The tick to call from the engine loop (it also ticks the shared show).
+    pub fn ticker(&self) -> PresentationTicker {
+        PresentationTicker {
+            host: self.host.clone(),
+            outputs: self.outputs.clone(),
+        }
+    }
+
+    /// A shell registers an output only it can reach (a native screen, an NDI sender, a Cast device).
+    pub fn register_output(&self, spec: OutputSpec, content: &str, maker: OutputMaker) {
+        if let Ok(mut o) = self.outputs.lock() {
+            o.slots.retain(|s| s.spec.id != spec.id);
+            o.slots.push(OutputSlot {
+                spec,
+                on: false,
+                content: content.into(),
+                role: None,
+                identify: false,
+                error: None,
+                maker: Some(maker),
+            });
         }
     }
 
@@ -436,6 +663,200 @@ impl PresentationSurface {
         Ok(())
     }
 
+    /// `(playlist item id, slide within the item)` of a cue.
+    fn locate(&self, cue: usize) -> Option<(String, usize)> {
+        let (item, first) = self.with_show(|s| {
+            let c = s.cues().get(cue)?;
+            let first = s.cues().iter().position(|x| x.item_index == c.item_index)?;
+            Some((c.item_index, first))
+        })??;
+        Some((self.items.get(item)?.id.clone(), cue - first))
+    }
+
+    fn autopilot_json(&self) -> Value {
+        let Ok(h) = self.host.lock() else {
+            return Value::Null;
+        };
+        let sens = h.sensitivity();
+        let Some(p) = h.pilot() else {
+            return json!({"armed": false, "status": "disarmed", "position": null, "undo": null,
+                "holdMs": 0, "holdTotal": 0, "sensitivity": {"lyrics": sens, "scripture": sens, "points": sens},
+                "test": null, "notice": h.error});
+        };
+        let st = p.status();
+        let status = match st.state {
+            studio_follow::controller::State::Disarmed => "disarmed",
+            studio_follow::controller::State::Paused { .. } => "paused",
+            studio_follow::controller::State::Armed if h.listening() => "listening",
+            studio_follow::controller::State::Armed => "waiting",
+        };
+        drop(h);
+        let position = st
+            .believed
+            .and_then(|c| self.locate(c))
+            .map(|(item, slide)| {
+                json!({"item": item, "slide": slide, "confidence": st.confidence,
+                "why": st.last_advance.as_ref().map(|a| a.why.clone()).unwrap_or_default(),
+                "source": "singers"})
+            });
+        let undo = st.undo_until_us.map(|u| {
+            json!({"until": u / 1000, "why": st.last_advance.as_ref().map(|a| a.why.clone()).unwrap_or_default()})
+        });
+        json!({"armed": status != "disarmed", "status": status, "position": position, "undo": undo,
+            "holdMs": 0, "holdTotal": 0,
+            "sensitivity": {"lyrics": st.sensitivity, "scripture": st.sensitivity, "points": st.sensitivity},
+            "test": null, "notice": st.last_refusal.unwrap_or_default()})
+    }
+
+    fn outputs_json(&self) -> Value {
+        let Ok(o) = self.outputs.lock() else {
+            return json!([]);
+        };
+        let status = o.hub.status();
+        Value::Array(
+            o.slots
+                .iter()
+                .map(|s| {
+                    let shown = status
+                        .iter()
+                        .find(|x| x.id == s.spec.id)
+                        .and_then(|x| x.shown_seq);
+                    let mut v = json!({
+                        "id": s.spec.id, "name": s.spec.name, "kind": s.spec.kind,
+                        "on": s.on, "content": s.content, "identify": s.identify,
+                    });
+                    if let Some(a) = &s.spec.address {
+                        v["address"] = json!(a);
+                    }
+                    if let Some(r) = &s.role {
+                        v["role"] = json!(r);
+                    }
+                    if let Some(e) = s.error.as_ref().or(s.spec.unavailable.as_ref()) {
+                        v["problem"] = json!(e);
+                    }
+                    if s.on {
+                        v["shownSeq"] = json!(shown);
+                    }
+                    v
+                })
+                .collect(),
+        )
+    }
+
+    fn roles_json(&self) -> Value {
+        let Ok(o) = self.outputs.lock() else {
+            return json!([]);
+        };
+        Value::Array(
+            o.roles
+                .iter()
+                .map(|(r, l)| {
+                    json!({
+                        "id": role_id(*r), "role": role_id(*r), "name": r.label(), "roleLabel": r.label(),
+                        "lead": {"slides": 1, "lines": 0},
+                        "elements": stage_elements(l),
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    fn output_press(&mut self, a: &Value) -> Result<(), PressError> {
+        let id = a.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+        let mut o = self
+            .outputs
+            .lock()
+            .map_err(|_| refuse("The engine stopped"))?;
+        let at = o
+            .slots
+            .iter()
+            .position(|s| s.spec.id == id)
+            .ok_or_else(|| refuse("No such output"))?;
+        if let Some(c) = a.get("content").and_then(Value::as_str) {
+            if !["slides", "stage", "key"].contains(&c) {
+                return Err(refuse("Pick slides, stage or key"));
+            }
+            o.slots[at].content = c.to_owned();
+        }
+        if let Some(r) = a.get("role").and_then(Value::as_str) {
+            if role_of(r).is_none() {
+                return Err(refuse("No such role"));
+            }
+            o.slots[at].role = Some(r.to_owned());
+        }
+        if let Some(on) = a.get("on").and_then(Value::as_bool) {
+            if on {
+                if let Some(why) = o.slots[at].spec.unavailable.clone() {
+                    return Err(refuse(why));
+                }
+            }
+            o.slots[at].on = on;
+        }
+        o.apply(at);
+        if let Some(e) = o.slots[at].error.clone() {
+            return Err(refuse(e));
+        }
+        Ok(())
+    }
+
+    fn stage_set(&mut self, a: &Value) -> Result<(), PressError> {
+        let els = a
+            .get("elements")
+            .and_then(Value::as_array)
+            .ok_or_else(|| refuse("A stage element needs a position"))?;
+        let mut layout = StageLayout {
+            current: None,
+            next: None,
+            after: None,
+            notes: None,
+            timer: None,
+            clock: None,
+            message: None,
+            ..StageLayout::default()
+        };
+        for e in els {
+            let r: Vec<f32> = e
+                .get("rect")
+                .and_then(Value::as_array)
+                .map(|v| {
+                    v.iter()
+                        .filter_map(|x| x.as_f64())
+                        .map(|x| x as f32)
+                        .collect()
+                })
+                .unwrap_or_default();
+            if r.len() != 4 {
+                return Err(refuse("A stage element needs a position"));
+            }
+            let c = |v: f32| v.clamp(0.0, 1.0);
+            let rect = Rect::new(c(r[0]), c(r[1]), c(r[2]), c(r[3]));
+            match e.get("kind").and_then(Value::as_str).unwrap_or("") {
+                "current" => layout.current = Some(rect),
+                "next" => layout.next = Some(rect),
+                "after" => layout.after = Some(rect),
+                "notes" => layout.notes = Some(rect),
+                "timer" => layout.timer = Some(rect),
+                "clock" => layout.clock = Some(rect),
+                _ => return Err(refuse("Pick current, next, notes, clock or timer")),
+            }
+        }
+        let mut o = self
+            .outputs
+            .lock()
+            .map_err(|_| refuse("The engine stopped"))?;
+        match a.get("role").and_then(Value::as_str) {
+            Some(r) => {
+                let role = role_of(r).ok_or_else(|| refuse("No such role"))?;
+                if let Some(slot) = o.roles.iter_mut().find(|(x, _)| *x == role) {
+                    slot.1 = layout;
+                }
+            }
+            None => o.stage = layout,
+        }
+        o.refeed();
+        Ok(())
+    }
+
     fn item_json(&self, at: usize, it: &Item, cues: &[(usize, String, String, String)]) -> Value {
         let slides: Vec<Value> = cues
             .iter()
@@ -540,17 +961,35 @@ impl PresentationSurface {
             "resources": self.lib.bibles.iter().map(|b| json!({"id": b.id, "kind": "bible", "name": b.name})).collect::<Vec<_>>(),
             "triggers": triggers,
             "usage": usage,
-            "outputs": [],
-            "roles": [],
-            "stage": {"elements": []},
+            "outputs": self.outputs_json(),
+            "roles": self.roles_json(),
+            "stage": {"elements": stage_elements(&self.outputs.lock().map(|o| o.stage.clone()).unwrap_or_default())},
             "program": {"on": false, "mode": "lower"},
             "importReport": self.import_report,
+            "autopilot": self.autopilot_json(),
         });
         if let Some((_, ms)) = countdown {
             v["countdownLeft"] = json!(ms.max(0));
         }
         v
     }
+}
+
+fn stage_elements(l: &StageLayout) -> Vec<Value> {
+    let r = |k: &str, id: &str, x: &Option<Rect>| {
+        x.map(|x| json!({"id": id, "kind": k, "rect": [x.x, x.y, x.w, x.h]}))
+    };
+    [
+        r("current", "current", &l.current),
+        r("next", "next", &l.next),
+        r("after", "after", &l.after),
+        r("notes", "notes", &l.notes),
+        r("clock", "clock", &l.clock),
+        r("timer", "timer", &l.timer),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Bytes of a file the page named: inline base64 `data`, inline `text`, or a `path` on this computer.
@@ -622,7 +1061,7 @@ impl Surface for PresentationSurface {
     }
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
-        if !id.starts_with("pres_") {
+        if !(id.starts_with("pres_") || id.starts_with("auto_")) {
             return Err(PressError::Unknown(id.into()));
         }
         self.now = self.now.max(now);
@@ -793,6 +1232,93 @@ impl Surface for PresentationSurface {
                 self.rebuild();
                 Ok(())
             }
+            "auto_arm" => {
+                let mut h = self.host.lock().map_err(|_| refuse("The engine stopped"))?;
+                let on = arg
+                    .and_then(|a| a.get("on").and_then(Value::as_bool).or_else(|| a.as_bool()))
+                    .unwrap_or(!h.armed());
+                if on {
+                    if self.items.is_empty() {
+                        return Err(refuse("Add something to the playlist first"));
+                    }
+                    h.arm().map_err(|e| {
+                        h.error = e.clone();
+                        refuse(e)
+                    })
+                } else {
+                    h.disarm();
+                    Ok(())
+                }
+            }
+            "auto_undo" => {
+                let mut h = self.host.lock().map_err(|_| refuse("The engine stopped"))?;
+                if h.undo() {
+                    Ok(())
+                } else {
+                    Err(refuse("Nothing to undo"))
+                }
+            }
+            "auto_sensitivity" => {
+                let a = need("sensitivity")?;
+                let v = a.get("value").and_then(Value::as_f64).ok_or_else(|| refuse("Give a number from 0 to 1"))?;
+                if !["lyrics", "scripture", "points"].contains(&a.get("event").and_then(Value::as_str).unwrap_or("")) {
+                    return Err(refuse("Pick lyrics, reference quotes or talking points"));
+                }
+                self.host.lock().map_err(|_| refuse("The engine stopped"))?.set_sensitivity(v as f32);
+                Ok(())
+            }
+            "auto_test" => Err(refuse("Rehearsing from a recording is not available yet; type or speak the lines with the autopilot armed")),
+            "pres_clock_offset" => {
+                let m = need("minutes")?
+                    .as_i64()
+                    .ok_or_else(|| refuse("Give minutes east of UTC"))?;
+                self.outputs
+                    .lock()
+                    .map_err(|_| refuse("The engine stopped"))?
+                    .utc_offset_min = m.clamp(-14 * 60, 14 * 60);
+                Ok(())
+            }
+            "pres_output" => self.output_press(need("output")?),
+            "pres_identify" => {
+                let id = need("output")?.as_str().unwrap_or("").to_owned();
+                let mut o = self
+                    .outputs
+                    .lock()
+                    .map_err(|_| refuse("The engine stopped"))?;
+                let at = o
+                    .slots
+                    .iter()
+                    .position(|s| s.spec.id == id)
+                    .ok_or_else(|| refuse("No such output"))?;
+                if o.slots[at].spec.kind != "display" {
+                    return Err(refuse("Only screens can show their number"));
+                }
+                o.hub
+                    .identify(&id, true)
+                    .map_err(|e| refuse(e.to_string()))?;
+                o.slots[at].identify = true;
+                Ok(())
+            }
+            "pres_identify_stop" => {
+                let mut o = self
+                    .outputs
+                    .lock()
+                    .map_err(|_| refuse("The engine stopped"))?;
+                let ids: Vec<String> = o
+                    .slots
+                    .iter()
+                    .filter(|s| s.identify)
+                    .map(|s| s.spec.id.clone())
+                    .collect();
+                for id in ids {
+                    let _ = o.hub.identify(&id, false);
+                }
+                for s in &mut o.slots {
+                    s.identify = false;
+                }
+                Ok(())
+            }
+            "pres_stage_set" => self.stage_set(need("stage")?),
             "pres_trigger" => {
                 let tid = need("trigger")?.as_str().unwrap_or("").to_owned();
                 let index = self

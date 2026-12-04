@@ -6041,9 +6041,11 @@ dependencies = [
  "studio-clean",
  "studio-color",
  "studio-core",
+ "studio-follow",
  "studio-io",
  "studio-pilot",
  "studio-slides",
+ "studio-slides-out",
  "studio-vcam",
  "studio-video",
 ]

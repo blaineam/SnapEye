@@ -9,7 +9,6 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 studio-core = { path = "../studio-core" }
 studio-auto = { path = "../studio-auto" }
@@ -23,6 +22,9 @@ studio-clean = { path = "../studio-clean", features = ["surface"] }
 studio-vcam = { path = "../studio-vcam" }
 studio-pilot = { path = "../studio-pilot" }
 studio-slides = { path = "../studio-slides" }
+studio-follow = { path = "../studio-follow" }
+base64 = "0.22"
+studio-slides-out = { path = "../studio-slides-out" }
 
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }

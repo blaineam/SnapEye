@@ -234,3 +234,202 @@ fn playlist_edits_songs_reference_text_and_countdown() {
         s["looks"].as_array().unwrap().last().unwrap()["id"]
     );
 }
+
+fn http_get(addr: &str, path: &str) -> Vec<u8> {
+    use std::io::{Read, Write};
+    let mut s = std::net::TcpStream::connect(addr).unwrap();
+    s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .unwrap();
+    write!(
+        s,
+        "GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut out = vec![];
+    let _ = s.read_to_end(&mut out);
+    out
+}
+
+#[test]
+fn outputs_browser_registered_and_stage_layouts_through_the_real_host() {
+    use studio_host::present::OutputSpec;
+    use studio_slides::output::MemoryOutput;
+    let mut r = rig();
+    let tick = r.pres.ticker();
+    ok(&mut r, "pres_announce_add", json!("On screen"));
+
+    // a shell registers a screen it can reach; the page lists it and turns it on
+    let mem = MemoryOutput::new(320, 180);
+    let kept = mem.clone();
+    r.pres.register_output(
+        OutputSpec {
+            id: "screen1".into(),
+            name: "Screen 1".into(),
+            kind: "display".into(),
+            address: None,
+            unavailable: None,
+        },
+        "slides",
+        Box::new(move || Ok(Box::new(kept.clone()))),
+    );
+    let s = ok(&mut r, "pres_output", json!({"id": "screen1", "on": true}));
+    let o = s["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == "screen1")
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (o["on"].clone(), o["kind"].clone()),
+        (json!(true), json!("display"))
+    );
+    ok(&mut r, "pres_step", json!(1));
+    tick.tick(2_000_000);
+    assert!(mem.count() >= 1, "the screen drew the slide");
+    // stage content with a role redraws with that role's layout
+    let s = ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "screen1", "content": "stage", "role": "preacher"}),
+    );
+    assert_eq!(
+        s["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "screen1")
+            .unwrap()["role"],
+        "preacher"
+    );
+    assert_eq!(
+        press(
+            &mut r,
+            "pres_output",
+            json!({"id": "screen1", "content": "wide"})
+        )["error"],
+        "Pick slides, stage or key"
+    );
+    assert_eq!(
+        press(&mut r, "pres_output", json!({"id": "nope"}))["error"],
+        "No such output"
+    );
+    assert_eq!(
+        press(
+            &mut r,
+            "pres_output",
+            json!({"id": "screen1", "role": "king"})
+        )["error"],
+        "No such role"
+    );
+    ok(&mut r, "pres_identify", json!("screen1"));
+    assert_eq!(
+        press(&mut r, "pres_identify", json!("browser-slides"))["error"],
+        "Only screens can show their number"
+    );
+    ok(&mut r, "pres_identify_stop", Value::Null);
+    ok(&mut r, "pres_output", json!({"id": "screen1", "on": false}));
+
+    // roles carry neutral labels; the stage layout can be edited and bad ones are refused
+    let s = ok(&mut r, "pres_clock_offset", json!(-300));
+    let roles = s["roles"].as_array().unwrap();
+    let labels: Vec<&str> = roles
+        .iter()
+        .map(|x| x["roleLabel"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["Lead", "Speaker", "Band", "Tech"]);
+    let s = ok(
+        &mut r,
+        "pres_stage_set",
+        json!({"role": "band", "elements": [{"id": "a", "kind": "current", "rect": [0.0, 0.0, 1.0, 0.5]}]}),
+    );
+    let band = s["roles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == "band")
+        .unwrap()
+        .clone();
+    assert_eq!(band["elements"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        press(
+            &mut r,
+            "pres_stage_set",
+            json!({"elements": [{"kind": "current", "rect": [0, 0, 1]}]})
+        )["error"],
+        "A stage element needs a position"
+    );
+    ok(
+        &mut r,
+        "pres_stage_set",
+        json!({"elements": [{"id": "x", "kind": "current", "rect": [0.0, 0.0, 1.0, 1.0]}]}),
+    );
+
+    // the built-in browser output serves the picture to any TV or tablet
+    let s = ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "browser-slides", "on": true}),
+    );
+    let addr = s["outputs"][0]["address"].as_str().unwrap().to_owned();
+    assert!(addr.contains("view=slides"), "{addr}");
+    let rest = addr.strip_prefix("http://").unwrap();
+    let (hostport, query) = rest.split_once("/?").unwrap();
+    let port = hostport.rsplit(':').next().unwrap();
+    let token = query.split('&').next().unwrap().trim_start_matches("t=");
+    tick.tick(3_000_000);
+    let reply = http_get(
+        &format!("127.0.0.1:{port}"),
+        &format!("/frame/slides.png?t={token}"),
+    );
+    let text = String::from_utf8_lossy(&reply[..reply.len().min(40)]).to_string();
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(
+        reply.windows(4).any(|w| w == [0x89, b'P', b'N', b'G']),
+        "a PNG picture came back"
+    );
+    let denied = http_get(&format!("127.0.0.1:{port}"), "/frame/slides.png?t=wrong");
+    assert!(
+        String::from_utf8_lossy(&denied[..denied.len().min(20)]).contains("40"),
+        "a wrong token is refused"
+    );
+    ok(
+        &mut r,
+        "pres_output",
+        json!({"id": "browser-slides", "on": false}),
+    );
+}
+
+#[test]
+fn autopilot_state_and_presses_use_the_shared_show() {
+    let mut r = rig();
+    let s = ok(&mut r, "pres_enable", json!(true));
+    assert_eq!(s["autopilot"]["status"], "disarmed");
+    assert_eq!(
+        press(&mut r, "auto_arm", json!({"on": true}))["error"],
+        "Add something to the playlist first"
+    );
+    ok(&mut r, "pres_announce_add", json!("A"));
+    let s = ok(
+        &mut r,
+        "auto_sensitivity",
+        json!({"event": "lyrics", "value": 0.8}),
+    );
+    assert!((s["autopilot"]["sensitivity"]["lyrics"].as_f64().unwrap() - 0.8).abs() < 1e-6);
+    assert_eq!(
+        press(
+            &mut r,
+            "auto_sensitivity",
+            json!({"event": "dance", "value": 0.8})
+        )["ok"],
+        false
+    );
+    assert_eq!(
+        press(&mut r, "auto_undo", Value::Null)["error"],
+        "Nothing to undo"
+    );
+    assert_eq!(
+        press(&mut r, "auto_test", json!({"recording": "x"}))["ok"],
+        false
+    );
+}

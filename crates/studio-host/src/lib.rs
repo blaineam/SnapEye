@@ -1829,6 +1829,8 @@ fn start(config: &HostConfig) -> Running {
         }
     }
     let follow_tick = follow.clone();
+    let pres = present::PresentationSurface::new(follow.clone());
+    let pres_tick = pres.ticker();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -1838,7 +1840,7 @@ fn start(config: &HostConfig) -> Running {
         ))
         .with(clean)
         .with(studio_pilot::surface::PilotSurface(follow.clone()))
-        .with(present::PresentationSurface::new(follow.clone()))
+        .with(pres)
         .with(VcamSurface(vcam.clone()))
         .with(EditorSurface(editor.clone()))
         .with(phone::PhoneSurface::new(
@@ -1884,6 +1886,7 @@ fn start(config: &HostConfig) -> Running {
             let mut mic: Option<Mic> = None;
             while !flag.load(Ordering::SeqCst) {
                 let now = start.elapsed().as_micros() as u64;
+                pres_tick.tick(now);
                 let listening = match follow_tick.lock() {
                     Ok(mut h) => {
                         h.tick(now);
