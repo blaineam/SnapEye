@@ -53,7 +53,7 @@ for (const [name, reach] of Object.entries(STATES)) {
     const made = await reach();
     if (!made) { r.skip(`${name}/${scheme}: this engine cannot reach the state (no recorder, screen stand-in or WebRTC)`); continue; }
     await made.page.emulateMedia({ colorScheme: scheme });
-    await made.page.waitForTimeout(150);
+    await made.page.waitForTimeout(450);
     await axe(made.page, `${name} (${scheme})`);
     if (made.stop) await made.stop();
     await made.page.context().close();
@@ -68,6 +68,9 @@ for (const scheme of ["light", "dark"]) {
   const cam = await newPage(browser, base, { viewport: { width: 390, height: 844 }, colorScheme: scheme, path: "camera/", wait: "#start" }, r);
   await axe(cam, `phone camera page (${scheme})`);
   await cam.context().close();
+  const guest = await newPage(browser, base, { viewport: { width: 390, height: 844 }, colorScheme: scheme, path: "guest/", wait: "#allow" }, r);
+  await axe(guest, `guest page (${scheme})`);
+  await guest.context().close();
 }
 
 // ---- keyboard only

@@ -30,8 +30,9 @@ async function squash(bytes, mode) {
  * A session description as a short piece of text safe for a link or a message.
  * Starts with "1" (compressed) or "0" (plain) so either side can read the other's.
  */
-export async function encodeCode(description) {
-  const raw = new TextEncoder().encode(JSON.stringify({ t: description.type, s: description.sdp }));
+export async function encodeCode(description, extra = {}) {
+  // `extra` rides along in the JSON ("n": a guest's name); readers that don't know a field ignore it.
+  const raw = new TextEncoder().encode(JSON.stringify({ t: description.type, s: description.sdp, ...extra }));
   const small = await squash(raw, "z");
   return (small !== raw ? "1" : "0") + toB64(small);
 }
@@ -104,7 +105,7 @@ export function createHostLink(win = window, { stun = false } = {}) {
 }
 
 /** The phone's side: sends its camera and microphone to the computer that made `offerCode`. */
-export async function answerOffer(offerCode, localStream, win = window) {
+export async function answerOffer(offerCode, localStream, win = window, extra = {}) {
   const offer = await decodeCode(offerCode);
   if (offer.type !== "offer") throw new Error("That is not a connection link from SnapEye.");
   const pc = new win.RTCPeerConnection({ iceServers: offer.sdp.includes("srflx") ? [{ urls: "stun:stun.l.google.com:19302" }] : [] });
@@ -117,7 +118,7 @@ export async function answerOffer(offerCode, localStream, win = window) {
   }
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc);
-  return { pc, code: await encodeCode(pc.localDescription), senders };
+  return { pc, code: await encodeCode(pc.localDescription, extra), senders };
 }
 
 /** H.264 first for the picture, so a computer that decodes only H.264 (Studio) can take it; the

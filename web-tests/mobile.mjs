@@ -69,6 +69,18 @@ for (const [label, width, height] of [["phone", 390, 844], ["small phone", 320, 
   await page.context().close();
 }
 
+// The guest page (opened from an invite link)
+for (const [w, h] of [[390, 844], [320, 568]]) {
+  const page = await newPage(browser, base, { viewport: { width: w, height: h }, ctxOpts: touch, path: "guest/", wait: "#allow" }, r);
+  check(await page.locator("h1").innerText() === "Join the call", `guest page (${w}px): says what it is for`, "guest page: wrong heading");
+  check(await overflow(page) <= 0, `guest page (${w}px): nothing scrolls sideways`, `guest page overflows by ${await overflow(page)}px`);
+  const al = await box(page, "#allow");
+  check(al.height >= 44 && al.x >= 0 && al.x + al.width <= w, `guest page (${w}px): the allow button is big and on screen (${Math.round(al.width)}x${Math.round(al.height)})`, `allow box ${JSON.stringify(al)}`);
+  const nm = await box(page, "#name");
+  check(nm.height >= 44 && nm.x >= 0 && nm.x + nm.width <= w, `guest page (${w}px): the name field is easy to hit`, `name box ${JSON.stringify(nm)}`);
+  await page.context().close();
+}
+
 // The phone camera page (opened from the link on the computer)
 {
   const page = await newPage(browser, base, { viewport: { width: 390, height: 844 }, ctxOpts: touch, path: "camera/", wait: "#start" }, r);
