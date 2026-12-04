@@ -53,6 +53,30 @@ jobs:
       # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
       - run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
 
+  studio-webm:
+    # A machine with no H.264 encoder (a minimal Linux install, a Flatpak without its codec
+    # extension): GStreamer's base and good plugins only. Recording must fall back to WebM (VP9 and
+    # Opus), written, named, described and read back.
+    runs-on: ubuntu-latest
+    env:
+      STUDIO_REQUIRE_GST: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: GStreamer, base and good plugins only
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+      - name: No H.264 encoder is present
+        run: |
+          for e in x264enc openh264enc vah264enc nvh264enc; do
+            if gst-inspect-1.0 "$e" >/dev/null 2>&1; then echo "$e is installed: this job needs none"; exit 1; fi
+          done
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p studio-video --test webm -- --test-threads=1 --nocapture
+
   studio-onnx:
     # The neural matter's real route through ONNX Runtime with a tiny hand-built model, and with the
     # real MODNet file downloaded from its pinned URL: the runtime library comes from the onnxruntime wheel and is loaded at

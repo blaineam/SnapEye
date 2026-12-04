@@ -49,13 +49,14 @@ fn encoders_are_chosen_best_first_from_what_is_installed() {
             "nvh264enc",
             "vtenc_h264",
             "x264enc",
-            "openh264enc"
+            "openh264enc",
+            "vp9enc"
         ]
     );
     let sw = encoder_candidates(&all, false, false);
     assert_eq!(
         sw.iter().map(|e| e.element).collect::<Vec<_>>(),
-        ["x264enc", "openh264enc"],
+        ["x264enc", "openh264enc", "vp9enc"],
         "no hardware asked for: software only"
     );
     let only_x264 = |n: &str| n == "x264enc";

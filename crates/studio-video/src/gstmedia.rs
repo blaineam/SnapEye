@@ -54,12 +54,29 @@ pub fn encoder_candidates(has: &dyn Fn(&str) -> bool, hardware: bool, mac: bool)
     }
     add("x264enc", "H.264 (software, x264)", false);
     add("openh264enc", "H.264 (software, OpenH264)", false);
+    // No H.264 encoder at all (a minimal Linux install, a Flatpak without its codec extension):
+    // VP9 in WebM, which GStreamer's base and good plugins can write.
+    if has("webmmux") {
+        add("vp9enc", "VP9 (WebM)", false);
+    }
     list
+}
+
+impl Encoder {
+    /// Files made with this encoder are WebM (VP9, with Opus sound), not MP4.
+    pub fn is_webm(&self) -> bool {
+        self.element == "vp9enc"
+    }
 }
 
 /// The encoder element with settings for `kbps`: no B-frames, so times only go forward.
 pub fn encoder_fragment(e: &Encoder, kbps: u32, fps: u32) -> String {
     match e.element {
+        "vp9enc" => format!(
+            "vp9enc target-bitrate={} deadline=1 cpu-used=5 end-usage=cbr lag-in-frames=0 keyframe-max-dist={} threads=4",
+            kbps * 1000,
+            fps * 2
+        ),
         "x264enc" => format!(
             "x264enc bitrate={kbps} speed-preset=veryfast tune=zerolatency key-int-max={} bframes=0 ! video/x-h264,profile=main",
             fps * 2
@@ -80,8 +97,13 @@ pub fn auto_kbps(w: u32, h: u32, fps: u32) -> u32 {
 
 /// The `gst-launch-1.0` arguments that write BGRA from stdin to an MP4 file.
 pub fn write_pipeline(path: &Path, w: u32, h: u32, fps: u32, enc: &Encoder) -> Vec<String> {
+    let tail = if enc.is_webm() {
+        "webmmux"
+    } else {
+        "h264parse ! mp4mux"
+    };
     let head = format!(
-        "fdsrc fd=0 ! rawvideoparse format=bgra width={w} height={h} framerate={fps}/1 ! videoconvert ! {} ! h264parse ! mp4mux ! filesink",
+        "fdsrc fd=0 ! rawvideoparse format=bgra width={w} height={h} framerate={fps}/1 ! videoconvert ! {} ! {tail} ! filesink",
         encoder_fragment(enc, auto_kbps(w, h, fps), fps)
     );
     let mut args: Vec<String> = vec!["-e".into(), "-q".into()];
@@ -148,9 +170,14 @@ pub fn decode_to_pngs(path: &Path, dir: &Path) -> Result<(), String> {
 pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
     let mut args = vec!["-q".to_string(), "filesrc".into()];
     args.push(format!("location=\"{}\"", path.display()));
+    let demux = if path.extension().is_some_and(|e| e == "webm") {
+        "matroskademux"
+    } else {
+        "qtdemux"
+    };
     args.extend(
         format!(
-            "! qtdemux name=d d.audio_0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels={channels} ! fdsink fd=1"
+            "! {demux} name=d d.audio_0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels={channels} ! fdsink fd=1"
         )
         .split_whitespace()
         .map(String::from),
@@ -281,6 +308,38 @@ pub fn pick_aac(has: &dyn Fn(&str) -> bool) -> Option<&'static str> {
     AAC_ENCODERS.into_iter().find(|e| has(e))
 }
 
+/// The arguments that mux a finished video-only WebM and raw float PCM into one WebM with Opus,
+/// copying the video as it is. (Opus carries its own start offset in the file, so unlike AAC no
+/// sound is trimmed before encoding.)
+pub fn mux_webm_pipeline(
+    video: &Path,
+    pcm: &Path,
+    rate: u32,
+    channels: u8,
+    out: &Path,
+) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-e".into(), "-q".into()];
+    a.extend(["webmmux", "name=mux", "!", "filesink"].map(String::from));
+    a.push(format!("location=\"{}\"", out.display()));
+    a.extend(["filesrc"].map(String::from));
+    a.push(format!("location=\"{}\"", video.display()));
+    a.extend(
+        "! matroskademux name=d d.video_0 ! queue ! mux."
+            .split_whitespace()
+            .map(String::from),
+    );
+    a.push("filesrc".into());
+    a.push(format!("location=\"{}\"", pcm.display()));
+    a.extend(
+        format!(
+            "! rawaudioparse format=pcm pcm-format=f32le sample-rate={rate} num-channels={channels} ! audioconvert ! audioresample ! opusenc bitrate=128000 ! queue ! mux."
+        )
+        .split_whitespace()
+        .map(String::from),
+    );
+    a
+}
+
 /// The arguments that mux a finished video-only MP4 and raw float PCM into one MP4 with AAC,
 /// copying the video as it is.
 pub fn mux_pipeline(
@@ -319,16 +378,54 @@ impl GstSinks {
         if !available() {
             return None;
         }
-        let aac = pick_aac(&has_element);
-        pick_encoder(hardware).map(|encoder| GstSinks { encoder, aac })
+        let encoder = pick_encoder(hardware)?;
+        // WebM files carry Opus; an MP4 carries AAC when an encoder for it is installed.
+        let aac = if encoder.is_webm() {
+            has_element("opusenc").then_some("opusenc")
+        } else {
+            pick_aac(&has_element)
+        };
+        Some(GstSinks { encoder, aac })
     }
 
     pub fn encoder(&self) -> &Encoder {
         &self.encoder
     }
+
+    /// Force the WebM writer (VP9 and Opus), as on a machine with no H.264 encoder. `None` when
+    /// GStreamer cannot write it.
+    pub fn webm() -> Option<Self> {
+        if !available() || !has_element("webmmux") || !has_element("vp9enc") {
+            return None;
+        }
+        let encoder = Encoder {
+            element: "vp9enc",
+            label: "VP9 (WebM)",
+            hardware: false,
+        };
+        encoder_works(&encoder).then(|| GstSinks {
+            encoder,
+            aac: has_element("opusenc").then_some("opusenc"),
+        })
+    }
 }
 
 impl SinkFactory for GstSinks {
+    fn extension(&self) -> &'static str {
+        if self.encoder.is_webm() {
+            "webm"
+        } else {
+            "mp4"
+        }
+    }
+
+    fn note(&self) -> Option<String> {
+        self.encoder.is_webm().then(|| {
+            "Saved as WebM (VP9) because no H.264 encoder is installed. Install x264 or OpenH264 for MP4 files"
+                .to_string()
+        })
+    }
+
     fn create(
         &mut self,
         path: &Path,
@@ -376,6 +473,7 @@ impl SinkFactory for GstSinks {
             last: None,
             path: path.to_path_buf(),
             aac: self.aac,
+            webm: self.encoder.is_webm(),
             audio: None,
             audio_skip: 0,
             audio_hold: Vec::new(),
@@ -398,6 +496,8 @@ struct GstSink {
     last: Option<Vec<u8>>,
     path: PathBuf,
     aac: Option<&'static str>,
+    /// A WebM file (VP9 and Opus): no AAC delay to trim.
+    webm: bool,
     /// The raw PCM written so far: (file, writer, rate, channels).
     audio: Option<(PathBuf, std::io::BufWriter<std::fs::File>, u32, u8)>,
     /// Bytes of the sound's start still to throw away (the encoder's delay, see `AAC_DELAY`).
@@ -467,7 +567,11 @@ impl FrameSink for GstSink {
             let f = std::fs::File::create(&p)
                 .map_err(|e| RecordError::Io(p.display().to_string(), e.to_string()))?;
             self.audio = Some((p, std::io::BufWriter::new(f), b.rate, b.channels));
-            self.audio_skip = AAC_DELAY * usize::from(b.channels) * 4;
+            self.audio_skip = if self.webm {
+                0
+            } else {
+                AAC_DELAY * usize::from(b.channels) * 4
+            };
         }
         let (p, w, rate, ch) = self.audio.as_mut().expect("just made");
         if (*rate, *ch) != (b.rate, b.channels) {
@@ -475,7 +579,11 @@ impl FrameSink for GstSink {
                 "the audio format changed mid-file".into(),
             ));
         }
-        let hold = AAC_DELAY * usize::from(*ch) * 4;
+        let hold = if self.webm {
+            0
+        } else {
+            AAC_DELAY * usize::from(*ch) * 4
+        };
         let mut bytes: Vec<u8> = Vec::with_capacity(b.samples.len() * 4);
         for s in &b.samples {
             bytes.extend_from_slice(&s.to_le_bytes());
@@ -537,11 +645,18 @@ impl FrameSink for GstSink {
                 let _ = std::fs::remove_file(&raw);
                 return Ok(self.next);
             }
-            let video = self.path.with_extension("video.mp4");
+            let video =
+                self.path
+                    .with_extension(if self.webm { "video.webm" } else { "video.mp4" });
             std::fs::rename(&self.path, &video)
                 .map_err(|e| RecordError::Io(self.path.display().to_string(), e.to_string()))?;
+            let args = if self.webm {
+                mux_webm_pipeline(&video, &raw, rate, ch, &self.path)
+            } else {
+                mux_pipeline(&video, &raw, rate, ch, aac, &self.path)
+            };
             let out = Command::new("gst-launch-1.0")
-                .args(mux_pipeline(&video, &raw, rate, ch, aac, &self.path))
+                .args(args)
                 .stdin(Stdio::null())
                 .output()
                 .map_err(|e| RecordError::Sink(format!("could not start GStreamer: {e}")))?;

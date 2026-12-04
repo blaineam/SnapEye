@@ -75,6 +75,16 @@ pub trait SinkFactory: Send {
         height: u32,
         fps: Fps,
     ) -> Result<Box<dyn FrameSink>, RecordError>;
+
+    /// The file extension this writer's files carry (`mp4`; `webm` when it falls back to VP9).
+    fn extension(&self) -> &'static str {
+        "mp4"
+    }
+
+    /// Something the user should be told about the files (the WebM fallback), for the Record note.
+    fn note(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Keeps every written picture in memory, by file path. Lossless, so tests can compare exactly.
@@ -198,6 +208,10 @@ pub struct Manifest {
     /// Files that could not be finished or were empty and so are not listed above.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,
+    /// Things to tell the user that are not problems (for example that the files are WebM because
+    /// no H.264 encoder is installed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
@@ -526,7 +540,7 @@ pub struct IsoRecorder {
     source_audio: BTreeMap<String, AudioLane>,
 }
 
-fn file_name(source: &str) -> String {
+fn file_name(source: &str, ext: &str) -> String {
     let safe: String = source
         .chars()
         .map(|c| {
@@ -537,7 +551,7 @@ fn file_name(source: &str) -> String {
             }
         })
         .collect();
-    format!("iso-{safe}.mp4")
+    format!("iso-{safe}.{ext}")
 }
 
 impl IsoRecorder {
@@ -677,7 +691,7 @@ impl IsoRecorder {
     /// before the recording's clock starts rather than inside it.
     pub fn open_program(&mut self, size: (u32, u32)) -> Result<(), RecordError> {
         if self.want_program && self.program.is_none() {
-            let name = "program.mp4".to_string();
+            let name = format!("program.{}", self.factory.extension());
             let sink = self.factory.create_av(
                 &self.dir.join(&name),
                 size.0,
@@ -694,7 +708,7 @@ impl IsoRecorder {
     /// Make a source's file now, at its picture's size (see [`IsoRecorder::open_program`]).
     pub fn open_source(&mut self, source: &str, size: (u32, u32)) -> Result<(), RecordError> {
         if !self.tracks.iter().any(|t| t.source == source) {
-            let file = file_name(source);
+            let file = file_name(source, self.factory.extension());
             let sink = self.factory.create_av(
                 &self.dir.join(&file),
                 size.0,
@@ -739,7 +753,7 @@ impl IsoRecorder {
         let idx = match self.tracks.iter().position(|t| t.source == source) {
             Some(i) => i,
             None => {
-                let file = file_name(source);
+                let file = file_name(source, self.factory.extension());
                 let sink = self.factory.create_av(
                     &self.dir.join(&file),
                     f.width,
@@ -781,7 +795,7 @@ impl IsoRecorder {
         }
         self.last_program_rel = Some(rel);
         if self.want_program && self.program.is_none() {
-            let name = "program.mp4".to_string();
+            let name = format!("program.{}", self.factory.extension());
             let sink = self.factory.create_av(
                 &self.dir.join(&name),
                 f.width,
@@ -888,6 +902,7 @@ impl IsoRecorder {
             grades: (!grades.is_empty()).then(|| GRADES_NAME.into()),
             length_us,
             problems,
+            notes: self.factory.note().into_iter().collect(),
         };
         let w = |name: &str, text: String| {
             std::fs::write(self.dir.join(name), text)
