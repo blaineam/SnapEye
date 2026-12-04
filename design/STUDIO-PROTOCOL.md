@@ -838,3 +838,28 @@ picture and sound go live), `guest_unadmit {id}` (back to the green room), `gues
 it again), `guest_remove {id}`. Reaching a guest outside the local network needs a route for the media
 (a VPN or an open port); no relay server is built, and the signalling mailbox is not wired to guests yet
 (the answer is pasted).
+
+## Presentation surface (`studio-host` `present`)
+
+One state item `{"kind":"presentation", ...}` (shape in `STUDIO-UI.md` "Presentation presses", with `kindLabel` on every
+playlist item and `roleLabel` on every role) and the presses the page already sends. It owns the library and playlist,
+builds the `Show` and installs it into the same `PilotHost` the autopilot surface uses, so `slides_next` and `pres_step`
+move one show. Additions to the page's list:
+
+- `pres_import {name, data (base64) | text | path}`: `.pptx`, `.pdf`, `.pro`, `.pro6`, `.probundle`, `.proplaylist`; the
+  report is in `importReport {name, counts, items:[{severity, area, detail, source, count}], text}`.
+- `pres_resource_add {name, data|text|path}` (a `.txt` or `.vpl` reference text file), `pres_resource_remove id`.
+- `pres_project_save {path}`, `pres_project_open {path}`: the library, playlist, looks and edits as one JSON file.
+- `pres_cast_scan`: search the network for Chromecasts; each is listed as an output of kind `cast` (`note` says whether it
+  proved to be a Chromecast). `pres_output {id, on, content, role}` turns an output on; an output that cannot start stays off
+  and says why in `problem`.
+- `pres_program {on, mode: full|lower|luma}`: the program layer, delivered to every `presentation_overlay` source of the
+  project (lower = transparent lyrics over video, full and luma = the whole slide).
+- `pres_clock_offset {minutes}`: minutes east of UTC from the page's time zone, for the stage clock.
+- `auto_arm {on}`, `auto_undo`, `auto_sensitivity {event: lyrics|scripture|points, value}`; `autopilot` in the state carries
+  `status` (`disarmed|waiting|listening|paused`), the believed position, the undo window and the sensitivity.
+  `auto_test` answers that rehearsal from a recording is not available yet.
+
+Outputs of the page's own kinds: `browser` (built in: `browser-slides`, `browser-stage`, with `address`), `ndi`, `cast`, `display`
+and `airplay`. A shell registers screens it can reach with `PresentationSurface::register_output`; AirPlay is listed only where it
+cannot work, with the reason and the alternatives (`STUDIO-AIRPLAY.md`). The engine tick calls `PresentationTicker::tick`.

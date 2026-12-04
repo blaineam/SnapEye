@@ -585,3 +585,97 @@ fn the_program_layer_reaches_the_compositor_source() {
     assert_eq!(f.rgba[3], 255, "luma and full draw the whole slide");
     ok(&mut r, "pres_program", json!({"on": false}));
 }
+
+#[test]
+fn a_chromecast_found_on_the_network_is_listed_and_an_unreachable_one_says_so() {
+    use studio_slides_out::mdns;
+    let responder = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let target = responder.local_addr().unwrap();
+    // a device whose port nothing listens on
+    let dead = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = dead.local_addr().unwrap().port();
+    drop(dead);
+    let reply = mdns::build_response(
+        "Chromecast-abc",
+        "abc-host.local",
+        "127.0.0.1".parse().unwrap(),
+        port,
+        &[("fn", "Lobby TV"), ("md", "Chromecast"), ("id", "abc123")],
+    );
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 512];
+        let (_, from) = responder.recv_from(&mut buf).unwrap();
+        responder.send_to(&reply, from).unwrap();
+    });
+    let mut r = rig();
+    r.pres.set_discovery_target(target);
+    let s = ok(&mut r, "pres_cast_scan", Value::Null);
+    let o = s["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["kind"] == "cast")
+        .expect("the TV is listed")
+        .clone();
+    assert_eq!(o["name"], "Chromecast: Lobby TV");
+    assert_eq!(o["on"], false);
+    let v = press(&mut r, "pres_output", json!({"id": o["id"], "on": true}));
+    assert_eq!(v["ok"], false);
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap()
+            .contains("Lobby TV did not answer"),
+        "{v}"
+    );
+    let o = r.pres.state().items[0]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["kind"] == "cast")
+        .unwrap()
+        .clone();
+    assert_eq!(o["on"], false, "it stays off and says why");
+    assert!(o["problem"].as_str().unwrap().contains("did not answer"));
+}
+
+#[test]
+fn ndi_and_airplay_are_listed_honestly() {
+    let mut r = rig();
+    let s = ok(&mut r, "pres_enable", json!(true));
+    let outs = s["outputs"].as_array().unwrap();
+    let ndi = outs
+        .iter()
+        .find(|o| o["id"] == "ndi")
+        .expect("NDI is listed");
+    assert_eq!(ndi["kind"], "ndi");
+    // without the NDI runtime installed, turning it on says what to install and stays off
+    let v = press(&mut r, "pres_output", json!({"id": "ndi", "on": true}));
+    if v["ok"] == false {
+        assert!(
+            v["error"]
+                .as_str()
+                .unwrap()
+                .contains("NDI is not available"),
+            "{v}"
+        );
+        let o = r.pres.state().items[0]["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "ndi")
+            .unwrap()
+            .clone();
+        assert_eq!(o["on"], false);
+    } else {
+        ok(&mut r, "pres_output", json!({"id": "ndi", "on": false}));
+    }
+    // AirPlay: on Windows and Linux it is listed as unavailable with the reason and the alternatives
+    if let Some(a) = outs.iter().find(|o| o["id"] == "airplay") {
+        assert!(a["problem"].as_str().unwrap().contains("Browser"), "{a}");
+        assert_eq!(
+            press(&mut r, "pres_output", json!({"id": "airplay", "on": true}))["ok"],
+            false
+        );
+    }
+}

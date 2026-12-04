@@ -78,6 +78,8 @@ struct OutputSlot {
     identify: bool,
     error: Option<String>,
     maker: Option<OutputMaker>,
+    cast: Option<studio_slides_out::cast::CastDevice>,
+    note: Option<String>,
 }
 
 /// The newest picture of the program layer, shared between the hub's output and the compositor source.
@@ -140,6 +142,47 @@ impl studio_video::sources::VideoSource for ProgramSource {
     fn describe(&self) -> String {
         "Presentation".into()
     }
+}
+
+/// NDI sends a steady stream: the slide is sent again every 100 ms between changes.
+struct SharedNdi(Arc<Mutex<studio_slides_out::ndi::NdiOutput>>);
+
+impl PresentationOutput for SharedNdi {
+    fn label(&self) -> String {
+        self.0.lock().map_or_else(|_| "NDI".into(), |n| n.label())
+    }
+    fn size(&self) -> (u32, u32) {
+        self.0.lock().map_or((1920, 1080), |n| n.size())
+    }
+    fn present(
+        &mut self,
+        frame: &studio_slides::Frame,
+        seq: u64,
+    ) -> Result<(), studio_slides::output::OutputError> {
+        match self.0.lock() {
+            Ok(mut n) => n.present(frame, seq),
+            Err(_) => Err(studio_slides::output::OutputError::Closed),
+        }
+    }
+}
+
+fn make_ndi() -> Result<Box<dyn PresentationOutput>, String> {
+    let rt = studio_io::ndi::NdiRuntime::load().map_err(|e| {
+        format!("NDI is not available: {e}. Install the NDI runtime from ndi.video (free) and try again.")
+    })?;
+    let out = studio_slides_out::ndi::NdiOutput::new(&rt, "SnapEye Slides", (1920, 1080))
+        .map_err(|e| format!("NDI could not start: {e}"))?;
+    let shared = Arc::new(Mutex::new(out));
+    let weak = Arc::downgrade(&shared);
+    std::thread::spawn(move || {
+        while let Some(n) = weak.upgrade() {
+            if let Ok(mut n) = n.lock() {
+                let _ = n.keepalive();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+    Ok(Box::new(SharedNdi(shared)))
 }
 
 /// The outputs and stage layouts, shared by the surface and the engine's tick.
@@ -206,8 +249,51 @@ impl Outputs {
                 identify: false,
                 error: None,
                 maker: None,
+                cast: None,
+                note: None,
             });
         }
+        if let studio_slides_out::airplay::Availability::Unavailable { reason } =
+            studio_slides_out::airplay::availability()
+        {
+            o.slots.push(OutputSlot {
+                spec: OutputSpec {
+                    id: "airplay".into(),
+                    name: "AirPlay".into(),
+                    kind: "airplay".into(),
+                    address: None,
+                    unavailable: Some(format!(
+                        "{reason} {}",
+                        studio_slides_out::airplay::ALTERNATIVES
+                    )),
+                },
+                on: false,
+                content: "slides".into(),
+                role: None,
+                identify: false,
+                error: None,
+                maker: None,
+                cast: None,
+                note: None,
+            });
+        }
+        o.slots.push(OutputSlot {
+            spec: OutputSpec {
+                id: "ndi".into(),
+                name: "NDI: SnapEye Slides".into(),
+                kind: "ndi".into(),
+                address: None,
+                unavailable: None,
+            },
+            on: false,
+            content: "slides".into(),
+            role: None,
+            identify: false,
+            error: None,
+            maker: Some(Box::new(make_ndi)),
+            cast: None,
+            note: None,
+        });
         o
     }
 
@@ -246,7 +332,59 @@ impl Outputs {
             self.slots[at].spec.address = Some(s.url(&self.lan, view));
             return Ok(Box::new(s.output(view, (1280, 720))));
         }
+        if let Some(dev) = self.slots[at].cast.clone() {
+            return self.make_cast(at, &dev);
+        }
         Err("This output is not available on this computer".into())
+    }
+
+    fn make_cast(
+        &mut self,
+        at: usize,
+        dev: &studio_slides_out::cast::CastDevice,
+    ) -> Result<Box<dyn PresentationOutput>, String> {
+        use studio_slides_out::{cast, cast_auth};
+        if self.browser.is_none() {
+            let s = studio_slides_out::browser::BrowserServer::start(
+                0,
+                &studio_slides_out::browser::new_token(),
+            )
+            .map_err(|e| format!("The picture server could not start: {e}"))?;
+            self.browser = Some(s);
+        }
+        let tls = cast::connect_tls(
+            std::net::SocketAddr::new(dev.addr, dev.port),
+            std::time::Duration::from_secs(5),
+        )
+        .map_err(|e| format!("{} did not answer: {e}", dev.name))?;
+        let (session, outcome) =
+            cast_auth::open_authenticated(tls, &cast_auth::AuthConfig::default())
+                .map_err(|e| format!("{} could not be used: {e}", dev.name))?;
+        self.slots[at].note = Some(match outcome {
+            cast_auth::AuthOutcome::Verified => "Verified Chromecast".into(),
+            cast_auth::AuthOutcome::SignatureOnly => {
+                "Answered like a Chromecast (maker not checked)".into()
+            }
+            cast_auth::AuthOutcome::NotChecked => "Not checked".into(),
+            cast_auth::AuthOutcome::NoAnswer => "Did not prove it is a Chromecast".into(),
+            cast_auth::AuthOutcome::Failed(why) => format!("Could not be checked: {why}"),
+        });
+        let s = self.browser.as_ref().expect("started");
+        let key: String = dev
+            .id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect();
+        let (view, next_view) = (format!("cast-{key}"), format!("cast-{key}-next"));
+        let out = cast::CastOutput::start_preloading(
+            &dev.name,
+            session,
+            s.output(&view, (1280, 720)),
+            s.frame_url(&self.lan, &view),
+            s.output(&next_view, (1280, 720)),
+            s.frame_url(&self.lan, &next_view),
+        );
+        Ok(Box::new(out))
     }
 
     /// Put the slot's real output into the hub, or take it out.
@@ -415,6 +553,7 @@ pub struct PresentationSurface {
     import_report: Option<Value>,
     now: Micros,
     outputs: Arc<Mutex<Outputs>>,
+    discovery: std::net::SocketAddr,
 }
 
 impl PresentationSurface {
@@ -447,7 +586,13 @@ impl PresentationSurface {
             import_report: None,
             now: 0,
             outputs: Arc::new(Mutex::new(Outputs::new())),
+            discovery: std::net::SocketAddr::new(studio_slides_out::mdns::MDNS_ADDR.into(), 5353),
         }
+    }
+
+    /// Where Chromecast searches go (the multicast group; a test points it at a responder).
+    pub fn set_discovery_target(&mut self, target: std::net::SocketAddr) {
+        self.discovery = target;
     }
 
     /// The tick to call from the engine loop (it also ticks the shared show).
@@ -470,6 +615,8 @@ impl PresentationSurface {
                 identify: false,
                 error: None,
                 maker: Some(maker),
+                cast: None,
+                note: None,
             });
         }
     }
@@ -1004,6 +1151,9 @@ impl PresentationSurface {
                     if let Some(a) = &s.spec.address {
                         v["address"] = json!(a);
                     }
+                    if let Some(n) = &s.note {
+                        v["note"] = json!(n);
+                    }
                     if let Some(r) = &s.role {
                         v["role"] = json!(r);
                     }
@@ -1035,6 +1185,43 @@ impl PresentationSurface {
                 })
                 .collect(),
         )
+    }
+
+    /// Look for Chromecasts on the network and list each as an output.
+    fn cast_scan(&mut self) -> Result<(), PressError> {
+        let found = studio_slides_out::mdns::discover(
+            self.discovery,
+            std::time::Duration::from_millis(1500),
+        )
+        .map_err(|e| refuse(format!("Could not search the network: {e}")))?;
+        let mut o = self
+            .outputs
+            .lock()
+            .map_err(|_| refuse("The engine stopped"))?;
+        for d in found {
+            let id = format!("cast-{}", d.id);
+            if o.slots.iter().any(|s| s.spec.id == id) {
+                continue;
+            }
+            o.slots.push(OutputSlot {
+                spec: OutputSpec {
+                    id,
+                    name: format!("Chromecast: {}", d.name),
+                    kind: "cast".into(),
+                    address: None,
+                    unavailable: None,
+                },
+                on: false,
+                content: "slides".into(),
+                role: None,
+                identify: false,
+                error: None,
+                maker: None,
+                cast: Some(d),
+                note: None,
+            });
+        }
+        Ok(())
     }
 
     fn output_press(&mut self, a: &Value) -> Result<(), PressError> {
@@ -1568,6 +1755,7 @@ impl Surface for PresentationSurface {
                 o.apply_program();
                 Ok(())
             }
+            "pres_cast_scan" => self.cast_scan(),
             "pres_clock_offset" => {
                 let m = need("minutes")?
                     .as_i64()
