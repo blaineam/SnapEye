@@ -650,3 +650,16 @@ Presses (arguments in the usual object):
 The picture sent is the program at the canvas size scaled to each destination; the sound is the
 program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the
 product yet (a start is refused with a plain message); tests use the `ffmpeg-tools` encoder.
+
+**Multistream.** Any number of destinations can be on at once. Destinations whose size, frame rate and
+bitrates match share **one encode** (the picture is encoded once and sent to each); destinations that
+differ get an encoder each. A local MP4 backup is written once per encode. Each destination can be
+started or stopped while others are live (a destination joining a running encode starts from the
+next keyframe, within 2 seconds). `stream_dest_save` also takes `preset` (a platform id from the
+state's `presets` list: youtube, twitch, facebook, linkedin, x, instagram, rtmp, srt, whip) which
+fills kind, address (empty where the service gives one per event), size, rate and bitrates; other
+fields override it. A preset is `{id, name, kind, url, where_to_find, width, height, fps, video_kbps,
+audio_kbps, note}`. The numbers are the services' public guidance as understood at the time and are
+not verified against live accounts. Each destination also reports `targetKbps` and `health`
+(`idle|good|poor|bad`, from dropped pictures and the bitrate against the target); network round-trip
+time and latency are not measured yet.

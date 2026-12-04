@@ -194,3 +194,101 @@ fn bad_settings_and_a_missing_encoder_are_explained() {
     assert_eq!(b.status("x").phase, "idle");
     assert!(b.start("nope").unwrap_err().contains("does not exist"));
 }
+
+#[test]
+fn destinations_with_matching_settings_share_one_encode_and_can_join_and_leave_while_live() {
+    if !have_ffmpeg() {
+        return;
+    }
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let dir = std::env::temp_dir().join(format!("studio-io-bc3-{}", std::process::id()));
+    let (s1, s2, s3) = (
+        RtmpTestServer::start().unwrap(),
+        RtmpTestServer::start().unwrap(),
+        RtmpTestServer::start().unwrap(),
+    );
+    let encodes = Arc::new(AtomicU32::new(0));
+    let counter = encodes.clone();
+    let store = Arc::new(MemoryStore::default());
+    let mut b = Broadcaster::new(store, Some(dir.clone()))
+        .with_encoder(Arc::new(move |s| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            start_best(s, false).map(|(e, _)| e)
+        }))
+        .with_backoff(Backoff {
+            base: Duration::from_millis(100),
+            max: Duration::from_millis(300),
+        });
+    for (id, srv, w, h) in [
+        ("a", &s1, 320, 180),
+        ("b", &s2, 320, 180),
+        ("c", &s3, 480, 270),
+    ] {
+        let mut spec = DestSpec::new(id, id, DestKind::Rtmp, &srv.url("live"));
+        spec.width = w;
+        spec.height = h;
+        spec.video_kbps = 600;
+        b.upsert(spec).unwrap();
+        b.set_key(id, "k").unwrap();
+    }
+    b.start("a").unwrap();
+    b.start("b").unwrap();
+    assert_eq!(
+        encodes.load(Ordering::SeqCst),
+        1,
+        "a and b share one encoder"
+    );
+    b.start("c").unwrap();
+    assert_eq!(
+        encodes.load(Ordering::SeqCst),
+        2,
+        "c has other settings: its own encoder"
+    );
+    feed(&mut b, 0, 90);
+    wait("a, b and c live", 15, || {
+        ["a", "b", "c"].iter().all(|i| b.status(i).phase == "live")
+    });
+    // one backup file per encode, not per destination
+    assert_eq!(b.status("a").backup_path, b.status("b").backup_path);
+    assert_ne!(b.status("a").backup_path, b.status("c").backup_path);
+    // switch b off while live: a carries on
+    b.stop("b");
+    assert_eq!(b.status("b").phase, "idle");
+    let before = s1.sessions()[0].video.len();
+    feed(&mut b, 90, 45);
+    assert!(s1.sessions()[0].video.len() > before, "a kept streaming");
+    // and b back on: it joins the running encode (no new encoder) and receives from a keyframe
+    b.start("b").unwrap();
+    assert_eq!(encodes.load(Ordering::SeqCst), 2);
+    let mut f = 135;
+    let t = Instant::now();
+    while s2.sessions().len() < 2 || s2.sessions()[1].video.len() < 20 {
+        feed(&mut b, f, 15);
+        f += 15;
+        assert!(t.elapsed() < Duration::from_secs(30), "b never came back");
+    }
+    assert!(
+        s2.sessions()[1].video[0].1,
+        "b's second session starts on a keyframe"
+    );
+    assert_eq!(s2.sessions()[1].resolution(), Some((320, 180)));
+    b.stop_all();
+    assert!(!b.any_live());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn presets_make_destinations_that_pass_the_checks() {
+    use studio_io::presets::{all, find};
+    let store: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
+    let mut b = Broadcaster::new(store, None);
+    for p in all() {
+        let spec = p.spec(p.id, None, Some("rtmp://example.invalid/live"));
+        b.upsert(spec).unwrap_or_else(|e| panic!("{}: {e}", p.id));
+        assert!(!p.where_to_find.is_empty());
+    }
+    assert_eq!(find("instagram").unwrap().height, 1280, "Instagram is tall");
+    assert!(find("youtube").unwrap().url.starts_with("rtmps://"));
+    assert!(find("nope").is_none());
+    assert!(all().len() >= 9);
+}

@@ -73,6 +73,11 @@ pub struct DestStatus {
     pub uptime_secs: u64,
     pub reconnects: u32,
     pub backup_path: Option<String>,
+    /// The bitrate asked for, to read `kbps` against.
+    pub target_kbps: u32,
+    /// `good`, `poor` or `bad` (or `idle`): a plain reading of the numbers for the pre-flight and
+    /// health panels. Network round-trip time and latency are not measured yet.
+    pub health: &'static str,
 }
 
 type EncoderFactory =
@@ -83,17 +88,27 @@ enum Msg {
     Audio(Vec<f32>),
 }
 
-struct Session {
+/// One destination's connection inside a shared encode.
+struct Target {
+    id: String,
+    streamer: Streamer,
+    started: Instant,
+    sample: (Instant, u64, u32),
+}
+
+/// One encoder feeding every destination whose settings match (encode once, fan out): the
+/// encoder thread, the optional local backup, and the destinations on it.
+struct Group {
     tx: Option<SyncSender<Msg>>,
     worker: Option<JoinHandle<()>>,
-    streamer: Arc<Mutex<Option<Streamer>>>,
-    started: Instant,
+    targets: Arc<Mutex<Vec<Target>>>,
+    configs: Arc<Mutex<(Option<Packet>, Option<Packet>)>>,
     last_video_ms: Option<u32>,
     dropped_here: u64,
     backup_path: Option<String>,
-    sample: (Instant, u64, u32),
-    /// The reason the session could not even start or was cut off by something other than the
-    /// network (an encoder that stopped).
+    srt: bool,
+    fps: u32,
+    /// The reason the encode stopped for something other than the network.
     failure: Arc<Mutex<Option<String>>>,
 }
 
@@ -110,7 +125,9 @@ pub struct Broadcaster {
     backup_on: bool,
     encoder: EncoderFactory,
     specs: BTreeMap<String, DestSpec>,
-    sessions: BTreeMap<String, Session>,
+    /// Destination id to the key of the group (encode) it is on.
+    sessions: BTreeMap<String, String>,
+    groups: BTreeMap<String, Group>,
     ndi: Option<(String, Option<crate::ndi::NdiSender>)>,
     ndi_note: String,
     backoff: Backoff,
@@ -129,6 +146,7 @@ impl Broadcaster {
             encoder: Arc::new(|s| crate::encode::start_best(s, true).map(|(e, _)| e)),
             specs: BTreeMap::new(),
             sessions: BTreeMap::new(),
+            groups: BTreeMap::new(),
             ndi: None,
             ndi_note: String::new(),
             backoff: Backoff::default(),
@@ -271,7 +289,8 @@ impl Broadcaster {
         }
     }
 
-    /// Start streaming to a destination: encoder, backup and supervisor.
+    /// Start streaming to a destination. A destination whose size, frame rate and bitrates match
+    /// one already on the air joins its encode; otherwise it gets an encoder of its own.
     pub fn start(&mut self, id: &str) -> Result<(), String> {
         if self.sessions.contains_key(id) {
             return Ok(());
@@ -282,30 +301,16 @@ impl Broadcaster {
             .cloned()
             .ok_or("That destination does not exist.")?;
         let connector = self.connector(&spec)?;
-        let enc = (self.encoder)(EncoderSettings {
-            width: spec.width,
-            height: spec.height,
-            fps: spec.fps,
-            video_kbps: spec.video_kbps,
-            audio_kbps: spec.audio_kbps,
-            ..EncoderSettings::default()
-        })?;
-        let mut backup_path = None;
-        let recorder: Box<dyn Recorder> = match (&self.backup_dir, self.backup_on) {
-            (Some(dir), true) => {
-                std::fs::create_dir_all(dir)
-                    .map_err(|e| format!("The backup folder could not be made: {e}"))?;
-                let stamp = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs());
-                let path = dir.join(format!("{}-{stamp}.mp4", spec.id));
-                let f = std::fs::File::create(&path)
-                    .map_err(|e| format!("The backup file could not be made: {e}"))?;
-                backup_path = Some(path.display().to_string());
-                Box::new(Mp4Writer::new(std::io::BufWriter::new(f)))
-            }
-            _ => Box::new(NullRecorder),
-        };
+        let srt = spec.kind == DestKind::Srt;
+        let key = format!(
+            "{}x{}@{}/{}/{}{}",
+            spec.width,
+            spec.height,
+            spec.fps,
+            spec.video_kbps,
+            spec.audio_kbps,
+            if srt { "/srt" } else { "" }
+        );
         let info = StreamInfo {
             width: spec.width,
             height: spec.height,
@@ -315,18 +320,78 @@ impl Broadcaster {
             channels: 2,
             audio_kbps: spec.audio_kbps,
         };
-        let streamer = Streamer::start(connector, info, self.backoff, recorder, 512);
-        let streamer = Arc::new(Mutex::new(Some(streamer)));
+        let streamer = Streamer::start(connector, info, self.backoff, Box::new(NullRecorder), 512);
+        let target = Target {
+            id: id.to_owned(),
+            streamer,
+            started: Instant::now(),
+            sample: (Instant::now(), 0, 0),
+        };
+        if let Some(g) = self.groups.get(&key) {
+            // Join the running encode: the configuration first, then the live packets (the
+            // supervisor waits for the next keyframe before it sends pictures).
+            let mut t = target;
+            let (v, a) = g.configs.lock().unwrap().clone();
+            for p in [v, a].into_iter().flatten() {
+                t.streamer.push(p);
+            }
+            g.targets.lock().unwrap().push(t);
+            self.sessions.insert(id.to_owned(), key);
+            return Ok(());
+        }
+        let enc = match (self.encoder)(EncoderSettings {
+            width: spec.width,
+            height: spec.height,
+            fps: spec.fps,
+            video_kbps: spec.video_kbps,
+            audio_kbps: spec.audio_kbps,
+            ..EncoderSettings::default()
+        }) {
+            Ok(e) => e,
+            Err(e) => {
+                target.streamer.stop();
+                return Err(e);
+            }
+        };
+        let mut backup_path = None;
+        let mut backup: Option<Mp4Writer<std::io::BufWriter<std::fs::File>>> = None;
+        if let (Some(dir), true) = (&self.backup_dir, self.backup_on) {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("The backup folder could not be made: {e}"))?;
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let path = dir.join(format!("{}-{stamp}.mp4", spec.id));
+            let f = std::fs::File::create(&path)
+                .map_err(|e| format!("The backup file could not be made: {e}"))?;
+            backup_path = Some(path.display().to_string());
+            backup = Some(Mp4Writer::new(std::io::BufWriter::new(f)));
+        }
         let failure = Arc::new(Mutex::new(None));
+        let targets = Arc::new(Mutex::new(vec![target]));
+        let configs = Arc::new(Mutex::new((None, None)));
         let (tx, rx) = sync_channel::<Msg>(6);
-        let (st, fail, w, h) = (streamer.clone(), failure.clone(), spec.width, spec.height);
+        let (tg, fail, cf, w, h) = (
+            targets.clone(),
+            failure.clone(),
+            configs.clone(),
+            spec.width,
+            spec.height,
+        );
         let worker = std::thread::spawn(move || {
             let mut enc = enc;
-            let feed = |enc: &mut Box<dyn ProgramEncoder>| {
-                for p in enc.poll() {
-                    if let Some(s) = st.lock().unwrap().as_mut() {
-                        s.push(p);
-                    }
+            let mut backup = backup;
+            let fan = |p: Packet, backup: &mut Option<Mp4Writer<_>>| {
+                match &p {
+                    Packet::VideoConfig { .. } => cf.lock().unwrap().0 = Some(p.clone()),
+                    Packet::AudioConfig { .. } => cf.lock().unwrap().1 = Some(p.clone()),
+                    _ => {}
+                }
+                if let Some(b) = backup {
+                    let _ = b.write(&p);
+                }
+                for t in tg.lock().unwrap().iter_mut() {
+                    t.streamer.push(p.clone());
                 }
             };
             while let Ok(m) = rx.recv() {
@@ -345,28 +410,30 @@ impl Broadcaster {
                     *fail.lock().unwrap() = Some(format!("The video encoder stopped: {e}"));
                     break;
                 }
-                feed(&mut enc);
-            }
-            for p in enc.finish() {
-                if let Some(s) = st.lock().unwrap().as_mut() {
-                    s.push(p);
+                for p in enc.poll() {
+                    fan(p, &mut backup);
                 }
             }
+            for p in enc.finish() {
+                fan(p, &mut backup);
+            }
         });
-        self.sessions.insert(
-            id.to_owned(),
-            Session {
+        self.groups.insert(
+            key.clone(),
+            Group {
                 tx: Some(tx),
                 worker: Some(worker),
-                streamer,
-                started: Instant::now(),
+                targets,
+                configs,
                 last_video_ms: None,
                 dropped_here: 0,
                 backup_path,
-                sample: (Instant::now(), 0, 0),
+                srt,
+                fps: spec.fps,
                 failure,
             },
         );
+        self.sessions.insert(id.to_owned(), key);
         Ok(())
     }
 
@@ -377,15 +444,28 @@ impl Broadcaster {
             .collect()
     }
 
-    /// Stop one destination (flushing what is queued). Safe to call when it is not running.
+    /// Stop one destination (flushing what is queued). Safe to call when it is not running. The
+    /// encode ends with its last destination; the others carry on.
     pub fn stop(&mut self, id: &str) {
-        if let Some(mut s) = self.sessions.remove(id) {
-            s.tx = None;
-            if let Some(w) = s.worker.take() {
-                let _ = w.join();
-            }
-            if let Some(st) = s.streamer.lock().unwrap().take() {
-                let _ = st.stop();
+        let Some(key) = self.sessions.remove(id) else {
+            return;
+        };
+        let Some(g) = self.groups.get_mut(&key) else {
+            return;
+        };
+        let gone = {
+            let mut ts = g.targets.lock().unwrap();
+            ts.iter().position(|t| t.id == id).map(|i| ts.remove(i))
+        };
+        if let Some(t) = gone {
+            let _ = t.streamer.stop();
+        }
+        if g.targets.lock().unwrap().is_empty() {
+            if let Some(mut g) = self.groups.remove(&key) {
+                g.tx = None;
+                if let Some(w) = g.worker.take() {
+                    let _ = w.join();
+                }
             }
         }
     }
@@ -405,25 +485,18 @@ impl Broadcaster {
     /// As [`Self::push_frame`] with a separate picture for SRT destinations (the program with the
     /// marks that are on for SRT; RTMP and WHIP get `stream`).
     pub fn push_frames(&mut self, stream: &Arc<Frame>, srt: &Arc<Frame>, now_ms: u32) {
-        for (id, s) in &mut self.sessions {
-            let Some(spec) = self.specs.get(id) else {
-                continue;
-            };
-            let gap = 1000 / spec.fps.max(1);
-            if s.last_video_ms
+        for g in self.groups.values_mut() {
+            let gap = 1000 / g.fps.max(1);
+            if g.last_video_ms
                 .is_some_and(|l| now_ms.saturating_sub(l) + 2 < gap)
             {
                 continue;
             }
-            let Some(tx) = &s.tx else { continue };
-            let frame = if spec.kind == DestKind::Srt {
-                srt
-            } else {
-                stream
-            };
+            let Some(tx) = &g.tx else { continue };
+            let frame = if g.srt { srt } else { stream };
             match tx.try_send(Msg::Video(frame.clone(), now_ms)) {
-                Ok(()) => s.last_video_ms = Some(now_ms),
-                Err(TrySendError::Full(_)) => s.dropped_here += 1,
+                Ok(()) => g.last_video_ms = Some(now_ms),
+                Err(TrySendError::Full(_)) => g.dropped_here += 1,
                 Err(TrySendError::Disconnected(_)) => {}
             }
         }
@@ -438,7 +511,7 @@ impl Broadcaster {
 
     /// A block of the program's sound, 48 kHz.
     pub fn push_audio(&mut self, left: &[f32], right: &[f32]) {
-        if self.sessions.is_empty() && self.ndi.is_none() {
+        if self.groups.is_empty() && self.ndi.is_none() {
             return;
         }
         let mut inter = Vec::with_capacity(left.len() * 2);
@@ -449,9 +522,8 @@ impl Broadcaster {
         if let Some((_, Some(n))) = &mut self.ndi {
             let _ = n.send_audio(48_000, &[left.to_vec(), right.to_vec()], None);
         }
-        for s in self.sessions.values_mut() {
-            if let Some(tx) = &s.tx {
-                // sound is never dropped for a full queue of pictures; a short wait is fine
+        for g in self.groups.values_mut() {
+            if let Some(tx) = &g.tx {
                 let _ = tx.try_send(Msg::Audio(inter.clone()));
             }
         }
@@ -472,14 +544,21 @@ impl Broadcaster {
             uptime_secs: 0,
             reconnects: 0,
             backup_path: None,
+            target_kbps: self.specs.get(id).map_or(0, |d| d.video_kbps),
+            health: "idle",
         };
         let key = self.store.get(&account(id)).ok().flatten();
-        let Some(s) = self.sessions.get_mut(id) else {
+        let Some(gk) = self.sessions.get(id) else {
             return idle;
         };
-        let st = s.streamer.lock().unwrap();
-        let Some(st) = st.as_ref() else { return idle };
-        let ss = st.status();
+        let Some(g) = self.groups.get(gk) else {
+            return idle;
+        };
+        let mut targets = g.targets.lock().unwrap();
+        let Some(t) = targets.iter_mut().find(|t| t.id == id) else {
+            return idle;
+        };
+        let ss = t.streamer.status();
         let (phase, mut message) = match &ss.state {
             StreamState::Connecting => ("connecting", "Connecting...".to_owned()),
             StreamState::Live => ("live", String::new()),
@@ -494,20 +573,15 @@ impl Broadcaster {
             StreamState::Stopped => ("idle", String::new()),
         };
         let mut phase = phase;
-        if let Some(f) = s.failure.lock().unwrap().clone() {
+        if let Some(f) = g.failure.lock().unwrap().clone() {
             phase = "error";
             message = f;
         }
-        if let Some(e) = st.recorder_error() {
-            message = format!("{message} The backup stopped: {e}")
-                .trim()
-                .to_owned();
-        }
         // bitrate over at least a second
-        let el = s.sample.0.elapsed();
+        let el = t.sample.0.elapsed();
         if el >= Duration::from_secs(1) {
-            let bytes = ss.bytes_sent.saturating_sub(s.sample.1);
-            s.sample = (
+            let bytes = ss.bytes_sent.saturating_sub(t.sample.1);
+            t.sample = (
                 Instant::now(),
                 ss.bytes_sent,
                 (bytes as f64 * 8.0 / 1000.0 / el.as_secs_f64()) as u32,
@@ -516,15 +590,31 @@ impl Broadcaster {
         if let Some(k) = &key {
             message = redact(&message, &[k]);
         }
+        let target = self
+            .specs
+            .get(id)
+            .map_or(0, |d| d.video_kbps + d.audio_kbps);
+        let dropped = ss.video_dropped + g.dropped_here;
+        let sent = ss.video_sent.max(1);
+        let health = match phase {
+            "live" if dropped * 20 > sent || (t.sample.2 > 0 && t.sample.2 * 4 < target) => "bad",
+            "live" if dropped * 100 > sent || (t.sample.2 > 0 && t.sample.2 * 2 < target) => "poor",
+            "live" => "good",
+            "reconnecting" | "error" => "bad",
+            "connecting" => "poor",
+            _ => "idle",
+        };
         DestStatus {
             id: id.to_owned(),
+            target_kbps: target,
+            health,
             phase,
             message,
-            kbps: s.sample.2,
-            dropped: ss.video_dropped + s.dropped_here,
-            uptime_secs: s.started.elapsed().as_secs(),
+            kbps: t.sample.2,
+            dropped,
+            uptime_secs: t.started.elapsed().as_secs(),
             reconnects: ss.reconnects,
-            backup_path: s.backup_path.clone(),
+            backup_path: g.backup_path.clone(),
         }
     }
 
@@ -535,7 +625,7 @@ impl Broadcaster {
 
     /// Is anything receiving the program (a destination or NDI)?
     pub fn active(&self) -> bool {
-        !self.sessions.is_empty() || matches!(&self.ndi, Some((_, Some(_))))
+        !self.groups.is_empty() || matches!(&self.ndi, Some((_, Some(_))))
     }
 
     pub fn running(&self, id: &str) -> bool {

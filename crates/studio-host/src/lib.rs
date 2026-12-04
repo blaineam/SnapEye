@@ -3924,6 +3924,52 @@ mod tests {
     }
 
     #[test]
+    fn a_destination_can_be_made_from_a_platform_preset() {
+        studio_io::secrets::use_memory_store_for_tests();
+        let s = StudioState::default();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"preset": "twitch", "key": "live_abc"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let it = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "stream")
+            .unwrap()
+            .clone();
+        let d = &it["destinations"][0];
+        assert_eq!(d["name"], "Twitch");
+        assert_eq!(d["kind"], "rtmp");
+        assert_eq!(d["url"], "rtmps://live.twitch.tv:443/app");
+        assert_eq!(
+            (d["width"].as_u64(), d["height"].as_u64()),
+            (Some(1920), Some(1080))
+        );
+        assert_eq!(d["keySet"], true);
+        assert_eq!(d["health"], "idle");
+        assert!(it["presets"].as_array().unwrap().len() >= 9);
+        assert!(!r.to_string().contains("live_abc"));
+        // a second one of the same service gets its own id
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"preset": "twitch"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let n = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "stream")
+            .unwrap()["destinations"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(n, 2);
+    }
+
+    #[test]
     fn keys_press_controls_and_can_be_rebound() {
         let s = StudioState::default();
         let keys = |r: &Value| {

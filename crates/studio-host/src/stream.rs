@@ -61,6 +61,7 @@ impl StreamSurface {
         let s = |k: &str| a.get(k).and_then(Value::as_str).map(str::to_owned);
         let n = |k: &str| a.get(k).and_then(Value::as_u64).map(|v| v as u32);
         let base = existing.cloned();
+        let preset = s("preset").and_then(|p| studio_io::presets::find(&p));
         let kind = match s("kind").as_deref() {
             Some("rtmp") => DestKind::Rtmp,
             Some("srt") => DestKind::Srt,
@@ -69,13 +70,16 @@ impl StreamSurface {
             None => base
                 .as_ref()
                 .map(|b| b.kind)
-                .ok_or("Choose a kind of destination.")?,
+                .or(preset.map(|p| p.kind))
+                .ok_or("Choose a kind of destination or a service.")?,
         };
         let id = match (&base, s("id")) {
             (Some(b), _) => b.id.clone(),
             (None, Some(i)) if !i.is_empty() => i,
             _ => {
-                let name = s("name").unwrap_or_default();
+                let name = s("name")
+                    .or_else(|| preset.map(|p| p.name.to_owned()))
+                    .unwrap_or_default();
                 let slug: String = name
                     .chars()
                     .map(|c| {
@@ -100,7 +104,11 @@ impl StreamSurface {
                 id
             }
         };
-        let mut spec = base.unwrap_or_else(|| DestSpec::new(&id, "", kind, ""));
+        let mut spec = match (base, s("preset").and_then(|p| studio_io::presets::find(&p))) {
+            (Some(b), _) => b,
+            (None, Some(p)) => p.spec(&id, None, None),
+            (None, None) => DestSpec::new(&id, "", kind, ""),
+        };
         spec.kind = kind;
         if let Some(v) = s("name") {
             spec.name = v;
@@ -148,6 +156,8 @@ impl Surface for StreamSurface {
                     "dropped": st.map_or(0, |s| s.dropped),
                     "uptimeSecs": st.map_or(0, |s| s.uptime_secs),
                     "reconnects": st.map_or(0, |s| s.reconnects),
+                    "targetKbps": st.map_or(0, |s| s.target_kbps),
+                    "health": st.map_or("idle", |s| s.health),
                     "backupPath": st.and_then(|s| s.backup_path.clone()),
                 })
             })
@@ -157,6 +167,7 @@ impl Surface for StreamSurface {
             items: vec![json!({
                 "kind": "stream", "id": "stream", "live": live,
                 "destinations": dests,
+                "presets": studio_io::presets::all(),
                 "backup": {"on": bc.backup_on(), "dir": bc.backup_dir().map(|d| d.display().to_string())},
                 "ndi": {"on": bc.ndi_name().is_some(), "name": bc.ndi_name(), "note": bc.ndi_note()},
                 "notice": self.notice.lock().unwrap().clone(),
