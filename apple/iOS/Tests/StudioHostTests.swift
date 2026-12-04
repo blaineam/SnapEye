@@ -75,7 +75,10 @@ final class StudioHostTests: XCTestCase {
         print("RECDIAG manifest length \(lengthUs / 1e6) s, problems \(manifest["problems"] ?? [])")
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
         let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
-        guard let program = files.max(by: { size($0) < size($1) }) else { cleanup(); throw XCTSkip("no recording file in \(dir.path)") }
+        // Several files can come out (the program and isolated tracks): the program is the largest with sound, else the largest.
+        let sorted = files.sorted { size($0) > size($1) }
+        guard let program = sorted.first(where: { !AVURLAsset(url: $0).tracksSync(.audio).isEmpty }) ?? sorted.first else { cleanup(); throw XCTSkip("no recording file in \(dir.path)") }
+        print("RECDIAG files \(sorted.map { "\($0.lastPathComponent) \(size($0))" }), chose \(program.lastPathComponent)")
         return (program, lengthUs / 1e6, cleanup)
     }
 
@@ -231,6 +234,9 @@ final class StudioHostTests: XCTestCase {
         let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == clip.sceneId || $0.name.contains("Intro") }, "a scene for the clip")
         // Taking the scene starts the clip.
         await model.press("preview:" + scene.itemID); await model.press("cut")
+        // Starting is asynchronous: the clip is "preparing" until its first picture is ready.
+        let started = Date()
+        while model.state.clips.first?.state != "playing" && Date().timeIntervalSince(started) < 60 { try await Task.sleep(for: .milliseconds(200)); await model.refresh() }
         clip = try XCTUnwrap(model.state.clips.first); XCTAssertEqual(clip.state, "playing")
         await model.press("media_pause", arg: ["clip": id])
         XCTAssertEqual(try XCTUnwrap(model.state.clips.first).state, "paused")
@@ -318,7 +324,7 @@ final class StudioHostTests: XCTestCase {
         }
         let files = all.filter { $0.pathExtension == "mp4" }
         let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
-        let program = try XCTUnwrap(files.max { size($0) < size($1) })
+        let program = try XCTUnwrap(files.first { $0.lastPathComponent == "program.mp4" } ?? files.max { size($0) < size($1) })
         let asset = AVURLAsset(url: program)
         let track = try XCTUnwrap(asset.tracksSync(.audio).first, "a sound track")
         let reader = try AVAssetReader(asset: asset)
