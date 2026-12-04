@@ -3,7 +3,7 @@
 # command-line tool that only runs in CI to make test audio: nothing of it is linked into or shipped
 # with SnapEye. Usage: follow-clips.sh <data folder> <output folder>
 #
-# Speech: one clip per sermon sentence. "Sung-like": one clip per lyric line, slowed down and held
+# Speech: one clip per talk sentence. "Sung-like": one clip per lyric line, slowed down and held
 # at a different pitch per line. This is an APPROXIMATION of singing (a robotic voice reading the
 # lyrics slowly), not a sung voice; see design/STUDIO-FOLLOW.md for what it cannot show.
 set -euo pipefail
@@ -15,10 +15,10 @@ while IFS='|' read -r slide text; do
   n=0
   while IFS= read -r sent; do
     [ -z "$sent" ] && continue
-    espeak-ng -v en-us -s 150 -w "$out/sermon-$(printf %02d $i)-s${slide}-$n.wav" "$sent"
+    espeak-ng -v en-us -s 150 -w "$out/talk-$(printf %02d $i)-s${slide}-$n.wav" "$sent"
     n=$((n+1)); i=$((i+1))
   done < <(echo "$text" | sed 's/\([.?!]\) /\1\n/g')
-done < "$data/sermon.txt"
+done < "$data/talk.txt"
 pitches=(40 55 48 62 45 58 50 66)
 j=0
 while IFS='|' read -r sec text; do
