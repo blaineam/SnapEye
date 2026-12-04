@@ -293,7 +293,7 @@ fn a_re_render_draws_the_overlays_that_were_on_air_in_the_phase_they_were_in() {
     use studio_core::scene::{Layer, Scene, Source, SourceKind};
     use studio_core::time::Fps;
     use studio_video::program::Program;
-    use studio_video::record::{FrameSink, MemoryFactory, MemoryStore, SinkFactory};
+    use studio_video::record::{MemoryFactory, MemoryStore, SinkFactory};
     let Some(gpu) = studio_video::gpu_for_tests() else {
         return;
     };
