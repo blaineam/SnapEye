@@ -674,7 +674,10 @@ fn ndi_and_airplay_are_listed_honestly() {
     }
     // AirPlay: on Windows and Linux it is listed as unavailable with the reason and the alternatives
     if let Some(a) = outs.iter().find(|o| o["id"] == "airplay") {
-        assert!(a["problem"].as_str().unwrap().contains("Browser"), "{a}");
+        assert!(
+            a["problem"].as_str().unwrap().contains("browser output"),
+            "{a}"
+        );
         assert_eq!(
             press(&mut r, "pres_output", json!({"id": "airplay", "on": true}))["ok"],
             false
