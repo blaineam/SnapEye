@@ -383,4 +383,48 @@ final class StudioHostTests: XCTestCase {
         await model.press("cue_remove", arg: ["id": "no-such-cue"])
         XCTAssertNotNil(model.message, "an unknown cue is refused in words")
     }
+
+    /// The clip's sound is really in the program: take a clip's scene, record, and the recorded file carries the clip's
+    /// 440 Hz tone (Goertzel), not just a level on a meter.
+    @MainActor
+    func testAPlayingClipsToneIsInTheProgramRecording() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("clip-rec-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try TestClip.make(seconds: 6, at: dir.appendingPathComponent("Tone.mp4"))
+        let rec = dir.appendingPathComponent("rec"); try FileManager.default.createDirectory(at: rec, withIntermediateDirectories: true)
+        let host = StudioHost(recordingsDirectory: rec, keysFile: nil)
+        let model = StudioModel(transport: host)
+        await model.refresh()
+        try XCTSkipIf({ for _ in 0..<20 where host.frame() == nil { Thread.sleep(forTimeInterval: 0.1) }; return host.frame() == nil }(), "no graphics adapter")
+        await model.press("media_import", arg: try await ClipFileProbe.probe(url: url, id: "tone").importArgument)
+        if let m = model.message, m.contains("isn't a video or sound file") { throw XCTSkip(m) }
+        let cid = try XCTUnwrap(model.state.engineClips.first?.id)
+        await model.press("media_scene", arg: ["id": cid])
+        let scene = try XCTUnwrap(model.state.scenes.first { $0.itemID == cid || $0.name == model.state.engineClips.first?.name })
+        await model.press("record")
+        try await Task.sleep(for: .milliseconds(500))
+        await model.press("preview:" + scene.itemID); await model.press("cut")
+        try await Task.sleep(for: .seconds(3))
+        await model.press("record")
+        try await Task.sleep(for: .milliseconds(800))
+        let files = (FileManager.default.enumerator(at: rec, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.lastPathComponent == "program.mp4" }
+        let program = try XCTUnwrap(files.first, "a program recording")
+        let r = try MP4Reader(url: program)
+        var best = 0.0, bestOther = 0.0
+        for at in stride(from: Int64(1_000_000), to: 3_000_000, by: 500_000) {
+            var out = [Float](repeating: 0, count: 48_000 * 2)
+            let real = out.withUnsafeMutableBufferPointer { r.readAudio(atMicros: at, frames: 48_000, into: $0.baseAddress!) }
+            guard real > 8192 + 4000 else { continue }
+            let mono = (0..<8192).map { out[($0 + 4_000) * 2] }
+            let k = { (f: Double) -> Double in
+                let c = 2 * cos(2 * .pi * f / 48_000); var s1 = 0.0, s2 = 0.0
+                for v in mono { let s0 = Double(v) + c * s1 - s2; s2 = s1; s1 = s0 }
+                return (s1 * s1 + s2 * s2 - c * s1 * s2) / Double(mono.count * mono.count)
+            }
+            best = max(best, k(440)); bestOther = max(bestOther, k(1_000))
+        }
+        XCTAssertGreaterThan(best, 1e-6, "the 440 Hz tone of the clip reached the program recording")
+        XCTAssertGreaterThan(best, 20 * bestOther, "and it is a clean tone")
+    }
 }
