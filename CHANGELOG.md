@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Browser camera page is now the phone side of Studio pairing: paste or scan the code (vendored jsQR, Apache-2.0), H.264 preferred, answer as text and QR (vendored qrcode-generator, MIT), Disconnect and reconnect with a new code.
 
 ### Added
+- Words lint in the web tests: `words.test.mjs` checks everything under `docs/` against the shared `design/forbidden-words.txt`; the guest and Studio tests use the same list. The guest page now clears its code and mailbox slot when a call ends.
 - iOS and iPadOS: video clips in Studio (import from Files and Photos, clip scenes, transport, seek and volume), with `MediaProbe` and `TestClip` in SnapEyeKit.- Studio can play a video file's sound on a cue: `Engine::add_clip` and the `clip_*` transport (play, pause, seek, loop, volume, mute, trim, state), mic ducking under a clip, in the program mix and recording.
 - Studio streaming from the host: destinations (RTMP(S), SRT, WHIP) with their own size and bitrate, keys in the credential store only, local MP4 backup, reconnect, per-destination state, and the show marked live while streaming (`studio-io::broadcast`, host stream surface).
 - Studio can play a video file's sound on a cue: `Engine::add_clip` and the `clip_*` transport (play, pause, seek, loop, volume, mute, trim, state), mic ducking under a clip, in the program mix and recording.

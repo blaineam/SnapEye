@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Tests for the browser client in docs/app: Node unit tests, then Playwright end-to-end, PWA, accessibility, mobile and visual suites on Chromium, Firefox and WebKit (BROWSER=...). See README.md.",
   "scripts": {
-    "test": "node --test unit.test.mjs golden.test.mjs remote.test.mjs",
+    "test": "node --test unit.test.mjs golden.test.mjs remote.test.mjs words.test.mjs",
     "e2e": "node e2e.mjs",
     "pwa": "node pwa.mjs",
     "a11y": "node a11y.mjs",

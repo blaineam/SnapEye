@@ -142,6 +142,7 @@ function teardown() {
   $("title").textContent = "Join the call";
   $("sub").textContent = "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.";
   offerCode = ""; $("pair-code").value = "";
+  $("code").value = ""; mailbox.base = ""; mailbox.id = "";   // an invite and its mailbox slot work once
   if (location.hash) history.replaceState(null, "", location.pathname);
 }
 // An invite works once, so coming back means the host sends a new one; the camera, microphone and name stay ready.

@@ -7,6 +7,7 @@
 import http from "node:http";
 import { engineName, fakeScreen, hasFakeDevices, launch, reporter, serve } from "./harness.mjs";
 import { inflateRawSync } from "node:zlib";
+import { findForbidden } from "./words.mjs";
 
 const r = reporter("guest");
 const { check } = r;
@@ -23,7 +24,8 @@ const answerOf = (code) => { const b = Buffer.from(code.slice(1).replace(/-/g, "
   await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error("x"), { name: "NotAllowedError" }); }; });
   await p.goto(`${base}guest/`);
   check(/Your browser will ask to use your camera and microphone/.test(await p.locator("#why").innerText()), "the page says why it wants the camera and microphone", "no explanation shown");
-  check(!(await p.locator("#title").innerText()).match(/church|pulpit|sermon|choir|sanctuary/i), "the words are neutral", "venue-specific word on the page");
+  const seen = findForbidden(await p.locator("body").innerText());
+  check(seen.length === 0, "the words are neutral (nothing from the shared word list)", `forbidden words on the page: ${seen}`);
   await p.getByRole("button", { name: "Allow camera and microphone" }).click();
   await p.waitForFunction(() => /refused/i.test(document.getElementById("note").textContent), null, { timeout: 5000 }).catch(() => {});
   check(/refused/i.test(await p.locator("#note").innerText()) && /site settings/i.test(await p.locator("#note").innerText()), "a refused camera is explained, with where to change it", `note: ${await p.locator("#note").innerText()}`);

@@ -1585,7 +1585,9 @@ if (want("stream-out")) {
 // ---- no religious or venue-specific words in what people see (design/STUDIO-UX.md "Words")
 {
   const { readdir } = await import("node:fs/promises");
-  const banned = /pulpit|choir|sanctuary|sermon|pastor|scripture|hymn|congregation|ccli|worship|bible|psalm|yahweh|church|lectern|chapel|parish/i;
+  // the shared list (design/forbidden-words.txt) plus a few extra venue words
+  const { forbiddenWords } = await import("../words.mjs");
+  const banned = new RegExp([...forbiddenWords(), "psalm", "yahweh", "lectern", "chapel", "parish"].join("|"), "i");
   // identifiers of the engine's own protocol are not words people read
   const ids = /pres_scripture_add|kind: "scripture"|x\.kind === "scripture"|scripture: "Reference text"|\["scripture", "Reference quotes"\]|scripture: 0\.5|"scripture"\]|, "scripture"|ccli: |\.ccli|data-sf="ccli"|"ccli"|kind: "bible"|kind === "bible"|\/bible\||`bible`|"bible"/g;
   const dir = join(root, "studio");
