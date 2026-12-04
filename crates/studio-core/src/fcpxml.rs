@@ -136,6 +136,12 @@ pub fn to_fcpxml(list: &EditList, end: Micros, opts: &FcpxmlOptions) -> String {
                 .map(|e| (e.at, esc(&e.describe()))),
         );
         notes.extend(
+            list.overlay_events
+                .iter()
+                .filter(|e| e.at >= s.start && e.at < s.end)
+                .map(|e| (e.at, esc(&e.describe()))),
+        );
+        notes.extend(
             list.bug_events
                 .iter()
                 .filter(|e| e.at >= s.start && e.at < s.end)

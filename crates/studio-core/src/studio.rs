@@ -70,6 +70,10 @@ pub enum StudioError {
     NotPaused,
     #[error("add a scene to pause on (a 'standby' scene, or choose one in the pause settings)")]
     NoPauseScene,
+    #[error("{0}")]
+    BadOverlay(String),
+    #[error("no overlay called '{0}'")]
+    UnknownOverlay(String),
     #[error("already on standby")]
     AlreadyStandby,
     #[error("not on standby")]
@@ -186,6 +190,11 @@ pub struct Studio {
     active_preset: Option<Id>,
     preflight_inputs: Option<crate::show::PreflightInputs>,
     paused: Option<Paused>,
+    overlays_rt: BTreeMap<Id, crate::overlay::OverlayRt>,
+    guests: Vec<Guest>,
+    comments: Vec<Comment>,
+    comment_seq: u64,
+    comment_on_screen: Option<String>,
 }
 
 /// The rundown as it was before an edit (for undo and redo).
@@ -231,6 +240,11 @@ impl Studio {
             active_preset: None,
             preflight_inputs: None,
             paused: None,
+            overlays_rt: BTreeMap::new(),
+            guests: vec![],
+            comments: vec![],
+            comment_seq: 0,
+            comment_on_screen: None,
         }
     }
 
@@ -894,6 +908,20 @@ impl Studio {
                 op,
             });
         }
+        for o in &self.project.overlays {
+            edit.record_overlay(crate::edit::OverlayEvent {
+                at: 0,
+                overlay: o.id.clone(),
+                op: crate::edit::OverlayOp::Set { def: o.clone() },
+            });
+            if self.overlay_on(&o.id) {
+                edit.record_overlay(crate::edit::OverlayEvent {
+                    at: 0,
+                    overlay: o.id.clone(),
+                    op: crate::edit::OverlayOp::Show,
+                });
+            }
+        }
         for m in &self.project.bug.marks {
             edit.record_bug(crate::edit::BugEvent {
                 at: 0,
@@ -1068,6 +1096,13 @@ impl Studio {
                 });
                 Ok(())
             }
+            CueAction::Overlay { overlay, on } => {
+                if *on {
+                    self.overlay_show(now, overlay)
+                } else {
+                    self.overlay_hide(now, Some(overlay))
+                }
+            }
             CueAction::Bug { mark, on } => self.bug_enable(now, mark.as_deref(), Some(*on)),
             CueAction::Media { clip, command } => self.media_command(now, clip, command),
             CueAction::Music { .. } | CueAction::Note { .. } => Ok(()),
@@ -1107,6 +1142,7 @@ impl Studio {
             self.run(now, Some(f))?;
         }
         self.media_tick(now)?;
+        self.overlay_tick(now);
         if let Some(a) = &self.active {
             if now.saturating_sub(a.start) >= a.transition.duration_us() {
                 self.active = None;
@@ -1324,6 +1360,63 @@ impl Surface for Studio {
                 "active": p.rundown_name.as_deref() == Some(name.as_str()),
             }));
         }
+        for pr in &crate::overlay::PRESETS {
+            items.push(json!({"kind": "overlay_preset", "id": pr.id, "name": pr.name, "overlay_kind": pr.kind}));
+        }
+        for o in &p.overlays {
+            let on = self.overlay_on(&o.id);
+            let draw = self
+                .overlay_layers(self.last_now, crate::bug::OutputKind::Preview)
+                .into_iter()
+                .find(|d| d.overlay.id == o.id);
+            items.push(json!({
+                "kind": "overlay", "id": o.id, "name": o.name, "overlay_kind": o.kind, "preset": o.preset,
+                "fields": o.fields, "image": o.image,
+                "anchor": serde_json::to_value(o.anchor).unwrap_or(Value::Null),
+                "margin_pct": o.margin_pct, "size_pct": o.size_pct, "opacity": o.opacity,
+                "anim_in": {"kind": o.anim_in.kind, "duration_ms": o.anim_in.duration_us / 1000},
+                "anim_out": {"kind": o.anim_out.kind, "duration_ms": o.anim_out.duration_us / 1000},
+                "hold_ms": o.hold_us.map(|h| h / 1000),
+                "outputs": serde_json::to_value(o.outputs).unwrap_or(Value::Null),
+                "countdown": o.countdown, "ticker": o.ticker,
+                "on": on, "alpha": draw.as_ref().map_or(0.0, |d| d.alpha),
+                "lines": draw.as_ref().map(|d| d.lines.clone()),
+            }));
+        }
+        for g in &self.guests {
+            let live = self.guest_live(&g.id);
+            let scene = self.guest_scene(&g.id);
+            let name = p
+                .sources
+                .iter()
+                .find(|s| s.id == g.id)
+                .map_or(g.id.clone(), |s| s.name.clone());
+            let status = if g.muted {
+                "muted"
+            } else if live {
+                "live"
+            } else if g.admitted {
+                "ready"
+            } else {
+                "waiting"
+            };
+            items.push(json!({
+                "kind": "guest", "id": g.id, "name": name, "status": status,
+                "admitted": g.admitted, "muted": g.muted, "live": live,
+                "preview": scene.is_some() && self.preview == scene, "scene": scene,
+            }));
+        }
+        {
+            let mut cs: Vec<&Comment> = self.comments.iter().collect();
+            cs.sort_by_key(|c| !c.pinned);
+            for c in cs {
+                items.push(json!({
+                    "kind": "comment", "id": c.id, "author": c.author, "text": c.text,
+                    "platform": c.platform, "at": c.at, "pinned": c.pinned, "hidden": c.hidden,
+                    "on_screen": self.comment_on_screen.as_deref() == Some(c.id.as_str()),
+                }));
+            }
+        }
         for m in &p.bug.marks {
             let alpha = self.bug_alpha(m, self.last_now);
             items.push(json!({
@@ -1511,6 +1604,23 @@ impl Surface for Studio {
                     .map_err(PressError::Refused)?;
                 return Ok(());
             }
+            "overlay_add" | "overlay_edit" | "overlay_delete" | "overlay_show" | "overlay_hide" => {
+                self.overlay_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "guest_add" | "guest_admit" | "guest_preview" | "guest_take" | "guest_mute"
+            | "guest_rename" | "guest_remove" => {
+                self.guest_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "comment_add" | "comment_pin" | "comment_hide" | "comment_ban" | "comment_show"
+            | "comment_clear" => {
+                self.comment_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
+                return Ok(());
+            }
             "live" => {
                 self.live = match arg.and_then(|a| a.get("on").unwrap_or(a).as_bool()) {
                     Some(on) => on,
@@ -1535,7 +1645,13 @@ impl Surface for Studio {
                 return Ok(());
             }
             _ => {
-                if let Some(c) = id.strip_prefix("media_toggle:") {
+                if let Some(o) = id.strip_prefix("overlay_toggle:") {
+                    if self.overlay_on(o) {
+                        self.overlay_hide(now, Some(o))
+                    } else {
+                        self.overlay_show(now, o)
+                    }
+                } else if let Some(c) = id.strip_prefix("media_toggle:") {
                     let (clip, cmd) = self
                         .media_press("media_toggle", Some(&Value::String(c.into())))
                         .map_err(PressError::Refused)?;
@@ -3496,6 +3612,686 @@ impl Studio {
             show_minutes,
         };
         crate::show::preflight(self.preflight_inputs.as_ref(), &facts)
+    }
+}
+
+// ----- overlays, guests and comments -----
+
+/// A guest of the show: a remote person whose picture arrives as a source. The guest's `id` is
+/// also the id of its source and its scene.
+#[derive(Clone, Debug, PartialEq)]
+struct Guest {
+    id: Id,
+    admitted: bool,
+    muted: bool,
+}
+
+/// A viewer's comment, as a platform delivered it.
+#[derive(Clone, Debug, PartialEq)]
+struct Comment {
+    id: String,
+    author: String,
+    text: String,
+    platform: String,
+    at: i64,
+    pinned: bool,
+    hidden: bool,
+}
+
+const MAX_COMMENTS: usize = 500;
+
+impl Studio {
+    fn note_overlay(&mut self, now: Micros, id: &str, op: crate::edit::OverlayOp) {
+        if let Some(rec) = &mut self.recording {
+            rec.edit.record_overlay(crate::edit::OverlayEvent {
+                at: rec.at(now),
+                overlay: id.into(),
+                op,
+            });
+        }
+    }
+
+    pub fn overlay_on(&self, id: &str) -> bool {
+        self.overlays_rt
+            .get(id)
+            .is_some_and(|r| r.hiding_at.is_none())
+    }
+
+    /// Put an overlay on air (again from its start if it is already on or coming down).
+    pub fn overlay_show(&mut self, now: Micros, id: &str) -> Result<(), StudioError> {
+        if !self.project.overlays.iter().any(|o| o.id == id) {
+            return Err(StudioError::UnknownOverlay(id.into()));
+        }
+        self.overlays_rt.insert(
+            id.into(),
+            crate::overlay::OverlayRt {
+                shown_at: now,
+                hiding_at: None,
+            },
+        );
+        self.note_overlay(now, id, crate::edit::OverlayOp::Show);
+        Ok(())
+    }
+
+    /// Take an overlay (every overlay when `None`) down with its animation.
+    pub fn overlay_hide(&mut self, now: Micros, id: Option<&str>) -> Result<(), StudioError> {
+        let ids: Vec<Id> = match id {
+            Some(i) => {
+                if !self.project.overlays.iter().any(|o| o.id == i) {
+                    return Err(StudioError::UnknownOverlay(i.into()));
+                }
+                vec![i.into()]
+            }
+            None => self.overlays_rt.keys().cloned().collect(),
+        };
+        for i in ids {
+            if let Some(rt) = self.overlays_rt.get_mut(&i) {
+                if rt.hiding_at.is_none() {
+                    rt.hiding_at = Some(now);
+                    self.note_overlay(now, &i, crate::edit::OverlayOp::Hide);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The overlays to draw on `output` at `now`, bottom first, in the order they went up.
+    pub fn overlay_layers(
+        &self,
+        now: Micros,
+        output: crate::bug::OutputKind,
+    ) -> Vec<crate::overlay::OverlayDraw> {
+        let mut order: Vec<(&Id, &crate::overlay::OverlayRt)> = self.overlays_rt.iter().collect();
+        order.sort_by_key(|(_, r)| r.shown_at);
+        order
+            .into_iter()
+            .filter_map(|(id, rt)| {
+                let o = self.project.overlays.iter().find(|o| &o.id == id)?;
+                if !o.outputs.has(output) {
+                    return None;
+                }
+                rt.draw(o, now, self.wall, self.project.bug.safe_area)
+            })
+            .collect()
+    }
+
+    /// Take down what has finished coming down or has run its hold, called from `tick`.
+    fn overlay_tick(&mut self, now: Micros) {
+        let mut hide: Vec<(Id, Micros)> = Vec::new();
+        let mut gone: Vec<Id> = Vec::new();
+        for (id, rt) in &self.overlays_rt {
+            let Some(o) = self.project.overlays.iter().find(|o| &o.id == id) else {
+                gone.push(id.clone());
+                continue;
+            };
+            match rt.hiding_at {
+                Some(h) if now >= h + o.anim_out.duration_us => gone.push(id.clone()),
+                Some(_) => {}
+                None => {
+                    if let Some(at) = rt.auto_hide_at(o, self.wall).filter(|a| *a <= now) {
+                        hide.push((id.clone(), at));
+                    }
+                }
+            }
+        }
+        for (id, at) in hide {
+            if let Some(rt) = self.overlays_rt.get_mut(&id) {
+                rt.hiding_at = Some(at);
+            }
+            self.note_overlay(at, &id, crate::edit::OverlayOp::Hide);
+        }
+        for id in gone {
+            self.overlays_rt.remove(&id);
+        }
+    }
+
+    fn overlay_fields(&self, a: &Value, o: &mut crate::overlay::Overlay) -> Result<(), String> {
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        let num = |k: &str| a.get(k).and_then(Value::as_f64);
+        if let Some(n) = text("name") {
+            o.name = n.trim().to_string();
+        }
+        if let Some(f) = a.get("fields") {
+            let m = f.as_object().ok_or("fields is an object of text")?;
+            for (k, v) in m {
+                o.fields
+                    .insert(k.clone(), v.as_str().ok_or("a field is text")?.to_string());
+            }
+        }
+        match a.get("image") {
+            None => {}
+            Some(Value::Null) => o.image = None,
+            Some(v) => {
+                let i = v.as_str().ok_or("image is a path")?;
+                o.image = Some(
+                    self.project
+                        .media
+                        .iter()
+                        .find(|m| m.id == i)
+                        .map_or(i.to_string(), |m| m.path.clone()),
+                );
+            }
+        }
+        if let Some(an) = text("anchor") {
+            o.anchor = crate::bug::Anchor::parse(an).ok_or_else(|| format!("'{an}' is not top_left, top_right, bottom_left, bottom_right, top_center or bottom_center"))?;
+        }
+        if let Some(v) = num("margin_pct") {
+            o.margin_pct = v as f32;
+        }
+        if let Some(v) = num("size_pct") {
+            o.size_pct = v as f32;
+        }
+        if let Some(v) = num("opacity") {
+            o.opacity = v as f32;
+        }
+        for (key, slot) in [("anim_in", &mut o.anim_in), ("anim_out", &mut o.anim_out)] {
+            if let Some(v) = a.get(key) {
+                let kind = v
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| format!("{key} needs a kind"))?;
+                slot.kind = serde_json::from_value(Value::String(kind.into())).map_err(|_| format!("'{kind}' is not none, fade, slide_left, slide_right, slide_up, slide_down or zoom"))?;
+                if let Some(ms) = v.get("duration_ms").and_then(Value::as_f64) {
+                    slot.duration_us = (ms.max(0.0) * 1000.0) as Micros;
+                }
+            }
+        }
+        match a.get("hold_ms") {
+            None => {}
+            Some(Value::Null) => o.hold_us = None,
+            Some(v) => {
+                o.hold_us =
+                    Some((v.as_f64().ok_or("hold_ms is a number")?.max(0.0) * 1000.0) as Micros)
+            }
+        }
+        if let Some(out) = a.get("outputs").and_then(Value::as_object) {
+            for (k, v) in out {
+                let on = v.as_bool().ok_or("outputs are true or false")?;
+                match k.as_str() {
+                    "stream" => o.outputs.stream = on,
+                    "recording" => o.outputs.recording = on,
+                    "virtual_camera" => o.outputs.virtual_camera = on,
+                    "ndi" => o.outputs.ndi = on,
+                    "srt" => o.outputs.srt = on,
+                    "preview" => o.outputs.preview = on,
+                    other => return Err(format!("no output called '{other}'")),
+                }
+            }
+        }
+        if let Some(c) = a.get("countdown") {
+            if c.is_null() {
+                o.countdown = None;
+            } else {
+                let cur = o.countdown.unwrap_or_default();
+                o.countdown = Some(crate::overlay::Countdown {
+                    duration_us: match c.get("duration_ms") {
+                        None => cur.duration_us,
+                        Some(Value::Null) => None,
+                        Some(v) => Some(
+                            (v.as_f64().ok_or("duration_ms is a number")?.max(0.0) * 1000.0)
+                                as Micros,
+                        ),
+                    },
+                    until: match c.get("until") {
+                        None => cur.until,
+                        Some(Value::Null) => None,
+                        Some(v) => Some(v.as_i64().ok_or("until is seconds since 1970")?),
+                    },
+                    hide_at_zero: c
+                        .get("hide_at_zero")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(cur.hide_at_zero),
+                });
+            }
+        }
+        if let Some(t) = a.get("ticker") {
+            if t.is_null() {
+                o.ticker = None;
+            } else {
+                let cur = o.ticker.clone();
+                let items = match t.get("items") {
+                    Some(v) => v
+                        .as_array()
+                        .ok_or("ticker items is a list of text")?
+                        .iter()
+                        .map(|i| {
+                            i.as_str()
+                                .map(String::from)
+                                .ok_or("ticker items is a list of text")
+                        })
+                        .collect::<Result<Vec<_>, _>>()?,
+                    None => cur.as_ref().map(|c| c.items.clone()).unwrap_or_default(),
+                };
+                let speed_pct = t
+                    .get("speed_pct")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .or(cur.map(|c| c.speed_pct))
+                    .unwrap_or(12.0);
+                o.ticker = Some(crate::overlay::Ticker { items, speed_pct });
+            }
+        }
+        Ok(())
+    }
+
+    fn overlay_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        let main = text("id")
+            .or(text("overlay"))
+            .or(a.as_str())
+            .filter(|i| !i.is_empty());
+        match id {
+            "overlay_add" => {
+                // overlay_add {preset, name?, id?, fields?, image?, anchor?, ...}
+                let preset = text("preset").ok_or("'overlay_add' needs a preset")?;
+                let probe = crate::overlay::Overlay::from_preset(preset, "x", "x");
+                if probe.is_none() {
+                    let names: Vec<&str> = crate::overlay::PRESETS.iter().map(|p| p.id).collect();
+                    return Err(format!(
+                        "no preset called '{preset}' (try {})",
+                        names.join(", ")
+                    ));
+                }
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or(
+                        crate::overlay::PRESETS
+                            .iter()
+                            .find(|p| p.id == preset)
+                            .map_or("Overlay", |p| p.name),
+                    )
+                    .to_string();
+                let oid = match main {
+                    Some(i) => {
+                        if self.project.overlays.iter().any(|o| o.id == i) {
+                            return Err(format!("an overlay called '{i}' already exists"));
+                        }
+                        i.to_string()
+                    }
+                    None => {
+                        let base = slug(&name);
+                        let base = if base.is_empty() {
+                            "overlay".to_string()
+                        } else {
+                            base
+                        };
+                        let mut cand = base.clone();
+                        let mut n = 2;
+                        while self.project.overlays.iter().any(|o| o.id == cand) {
+                            cand = format!("{base}-{n}");
+                            n += 1;
+                        }
+                        cand
+                    }
+                };
+                let mut o =
+                    crate::overlay::Overlay::from_preset(preset, &oid, &name).expect("checked");
+                self.overlay_fields(a, &mut o)?;
+                if let Some(p) = o.problems().into_iter().next() {
+                    return Err(p);
+                }
+                self.project.overlays.push(o.clone());
+                self.note_overlay(now, &oid, crate::edit::OverlayOp::Set { def: o });
+                Ok(())
+            }
+            "overlay_edit" => {
+                let oid = main.ok_or("name the overlay by 'id'")?;
+                let i = self
+                    .project
+                    .overlays
+                    .iter()
+                    .position(|o| o.id == oid)
+                    .ok_or_else(|| StudioError::UnknownOverlay(oid.into()).to_string())?;
+                let mut o = self.project.overlays[i].clone();
+                self.overlay_fields(a, &mut o)?;
+                if let Some(p) = o.problems().into_iter().next() {
+                    return Err(p);
+                }
+                self.project.overlays[i] = o.clone();
+                self.note_overlay(now, oid, crate::edit::OverlayOp::Set { def: o });
+                Ok(())
+            }
+            "overlay_delete" => {
+                let oid = main.ok_or("name the overlay by 'id'")?;
+                if !self.project.overlays.iter().any(|o| o.id == oid) {
+                    return Err(StudioError::UnknownOverlay(oid.into()).to_string());
+                }
+                self.project.overlays.retain(|o| o.id != oid);
+                if self.overlays_rt.remove(oid).is_some() {
+                    self.note_overlay(now, oid, crate::edit::OverlayOp::Hide);
+                }
+                self.note_overlay(now, oid, crate::edit::OverlayOp::Clear);
+                let mut rundown = self.runner.rundown().clone();
+                for cue in &mut rundown.cues {
+                    cue.actions.retain(
+                        |x| !matches!(x, CueAction::Overlay { overlay, .. } if overlay == oid),
+                    );
+                }
+                self.project.rundown = rundown.clone();
+                self.runner.set_rundown(rundown);
+                Ok(())
+            }
+            "overlay_show" => {
+                // overlay_show {id, fields?}: new field values are kept (and recorded) first
+                let oid = main.ok_or("name the overlay by 'id'")?;
+                if a.get("fields").is_some() {
+                    let mut edit = serde_json::Map::new();
+                    edit.insert("id".into(), Value::String(oid.into()));
+                    edit.insert("fields".into(), a["fields"].clone());
+                    self.overlay_press(now, "overlay_edit", Some(&Value::Object(edit)))?;
+                }
+                self.overlay_show(now, oid).map_err(|e| e.to_string())
+            }
+            "overlay_hide" => self.overlay_hide(now, main).map_err(|e| e.to_string()),
+            _ => Err(format!("unknown overlay press '{id}'")),
+        }
+    }
+
+    // ----- guests -----
+
+    fn guest_live(&self, id: &str) -> bool {
+        self.program
+            .as_deref()
+            .is_some_and(|p| self.scene_shows(p, id))
+    }
+
+    fn scene_shows(&self, scene: &str, source: &str) -> bool {
+        self.project
+            .scene(scene)
+            .is_some_and(|sc| sc.layers.iter().any(|l| l.visible && l.source == source))
+            || self
+                .project
+                .scene_layouts
+                .get(scene)
+                .is_some_and(|u| u.slots.values().any(|v| v == source))
+    }
+
+    fn guest_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        let flag = |k: &str| a.get(k).and_then(Value::as_bool);
+        let gid = text("id").or(a.as_str()).filter(|i| !i.is_empty());
+        let pos = |s: &Self| -> Result<usize, String> {
+            let g = gid.ok_or("name the guest by 'id'")?;
+            s.guests
+                .iter()
+                .position(|x| x.id == g)
+                .ok_or_else(|| format!("there is no guest '{g}'"))
+        };
+        match id {
+            "guest_add" => {
+                // guest_add {name, id?, peer?}: the guest waits in the green room until admitted
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .ok_or("a guest needs a name")?
+                    .to_string();
+                let gid = match gid {
+                    Some(i) => i.to_string(),
+                    None => {
+                        let base = format!("guest-{}", slug(&name));
+                        let mut cand = base.clone();
+                        let mut n = 2;
+                        while self.project.sources.iter().any(|s| s.id == cand) {
+                            cand = format!("{base}-{n}");
+                            n += 1;
+                        }
+                        cand
+                    }
+                };
+                if self.guests.iter().any(|g| g.id == gid) {
+                    return Err(format!("a guest called '{gid}' already exists"));
+                }
+                let peer = text("peer").map_or(gid.clone(), String::from);
+                self.add_source_scene(
+                    Source {
+                        id: gid.clone(),
+                        name: name.clone(),
+                        kind: crate::scene::SourceKind::Phone { peer },
+                    },
+                    &name,
+                )
+                .map_err(|e| e.to_string())?;
+                self.guests.push(Guest {
+                    id: gid,
+                    admitted: false,
+                    muted: false,
+                });
+                Ok(())
+            }
+            "guest_admit" => {
+                let i = pos(self)?;
+                let on = flag("on").unwrap_or(true);
+                let gid = self.guests[i].id.clone();
+                if !on && self.guest_live(&gid) {
+                    return Err(format!(
+                        "'{}' is on air; switch away first",
+                        self.guests[i].id
+                    ));
+                }
+                self.guests[i].admitted = on;
+                self.push_host_cue(
+                    now,
+                    "guests",
+                    json!({"type": if on { "admit" } else { "hold" }, "id": gid}),
+                );
+                Ok(())
+            }
+            "guest_preview" => {
+                let i = pos(self)?;
+                let gid = self.guests[i].id.clone();
+                let scene = self.guest_scene(&gid).ok_or("the guest has no scene")?;
+                self.set_preview(&scene).map_err(|e| e.to_string())?;
+                self.note_change(SceneChange {
+                    at: now,
+                    scene,
+                    target: SceneTarget::Preview,
+                    origin: Origin::Manual,
+                });
+                Ok(())
+            }
+            "guest_take" => {
+                let i = pos(self)?;
+                let gid = self.guests[i].id.clone();
+                if !self.guests[i].admitted {
+                    return Err(format!(
+                        "'{}' is still in the green room; admit them first",
+                        gid
+                    ));
+                }
+                let scene = self.guest_scene(&gid).ok_or("the guest has no scene")?;
+                self.switch(now, &scene, None, Origin::Manual)
+                    .map_err(|e| e.to_string())
+            }
+            "guest_mute" => {
+                let i = pos(self)?;
+                let on = flag("on").unwrap_or(!self.guests[i].muted);
+                self.guests[i].muted = on;
+                let gid = self.guests[i].id.clone();
+                self.push_host_cue(now, "guests", json!({"type": "mute", "id": gid, "on": on}));
+                Ok(())
+            }
+            "guest_rename" => {
+                let i = pos(self)?;
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .ok_or("a guest needs a name")?
+                    .to_string();
+                let gid = self.guests[i].id.clone();
+                for s in &mut self.project.sources {
+                    if s.id == gid {
+                        s.name = name.clone();
+                    }
+                }
+                for sc in &mut self.project.scenes {
+                    if sc.layers.len() == 1 && sc.layers[0].source == gid {
+                        sc.name = name.clone();
+                    }
+                }
+                Ok(())
+            }
+            _ => {
+                // guest_remove
+                let i = pos(self)?;
+                let gid = self.guests[i].id.clone();
+                if self.guest_live(&gid) {
+                    return Err(format!("'{gid}' is on air; switch away first"));
+                }
+                self.remove_source(&gid).map_err(|e| match e {
+                    StudioError::SourceInUse(_) => {
+                        format!("'{gid}' is in preview or used by another scene; switch away first")
+                    }
+                    other => other.to_string(),
+                })?;
+                self.guests.remove(i);
+                self.push_host_cue(now, "guests", json!({"type": "remove", "id": gid}));
+                Ok(())
+            }
+        }
+    }
+
+    fn guest_scene(&self, gid: &str) -> Option<Id> {
+        self.project
+            .scenes
+            .iter()
+            .find(|sc| sc.layers.len() == 1 && sc.layers[0].source == gid)
+            .map(|sc| sc.id.clone())
+    }
+
+    // ----- comments -----
+
+    fn comment_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        let flag = |k: &str| a.get(k).and_then(Value::as_bool);
+        let cid = text("id").or(a.as_str()).filter(|i| !i.is_empty());
+        let pos = |s: &Self| -> Result<usize, String> {
+            let c = cid.ok_or("name the comment by 'id'")?;
+            s.comments
+                .iter()
+                .position(|x| x.id == c)
+                .ok_or_else(|| format!("there is no comment '{c}'"))
+        };
+        match id {
+            "comment_add" => {
+                // comment_add {text, author?, platform?, at?, id?}: the host pushes what the chat says
+                let body = text("text")
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .ok_or("a comment needs text")?;
+                if body.chars().count() > 1000 {
+                    return Err("a comment is at most 1000 characters".into());
+                }
+                let new_id = match cid {
+                    Some(i) => {
+                        if self.comments.iter().any(|c| c.id == i) {
+                            return Err(format!("a comment called '{i}' already exists"));
+                        }
+                        i.to_string()
+                    }
+                    None => {
+                        self.comment_seq += 1;
+                        format!("comment-{}", self.comment_seq)
+                    }
+                };
+                self.comments.push(Comment {
+                    id: new_id,
+                    author: text("author")
+                        .map(str::trim)
+                        .filter(|t| !t.is_empty())
+                        .unwrap_or("Viewer")
+                        .to_string(),
+                    text: body.to_string(),
+                    platform: text("platform").unwrap_or_default().to_string(),
+                    at: a.get("at").and_then(Value::as_i64).unwrap_or(0),
+                    pinned: false,
+                    hidden: false,
+                });
+                if self.comments.len() > MAX_COMMENTS {
+                    if let Some(i) = self.comments.iter().position(|c| !c.pinned) {
+                        self.comments.remove(i);
+                    }
+                }
+                Ok(())
+            }
+            "comment_pin" => {
+                let i = pos(self)?;
+                self.comments[i].pinned = flag("on").unwrap_or(!self.comments[i].pinned);
+                Ok(())
+            }
+            "comment_hide" | "comment_ban" => {
+                let i = pos(self)?;
+                let on = flag("on").unwrap_or(true);
+                self.comments[i].hidden = on;
+                let c = self.comments[i].clone();
+                if on && id == "comment_ban" {
+                    self.push_host_cue(now, "comments", json!({"type": "ban", "id": c.id, "author": c.author, "platform": c.platform}));
+                } else if on {
+                    self.push_host_cue(
+                        now,
+                        "comments",
+                        json!({"type": "hide", "id": c.id, "platform": c.platform}),
+                    );
+                }
+                if on && self.comment_on_screen.as_deref() == Some(c.id.as_str()) {
+                    self.comment_clear(now);
+                }
+                Ok(())
+            }
+            "comment_show" => {
+                let i = pos(self)?;
+                if self.comments[i].hidden {
+                    return Err("that comment is hidden; show it in the list first".into());
+                }
+                let c = self.comments[i].clone();
+                if !self.project.overlays.iter().any(|o| o.id == "comment") {
+                    let o = crate::overlay::Overlay::from_preset(
+                        "comment",
+                        "comment",
+                        "Viewer comment",
+                    )
+                    .expect("built-in preset");
+                    self.note_overlay(
+                        now,
+                        "comment",
+                        crate::edit::OverlayOp::Set { def: o.clone() },
+                    );
+                    self.project.overlays.push(o);
+                }
+                let o = self
+                    .project
+                    .overlays
+                    .iter_mut()
+                    .find(|o| o.id == "comment")
+                    .expect("made above");
+                o.fields.insert("author".into(), c.author.clone());
+                o.fields.insert("text".into(), c.text.clone());
+                o.fields.insert("platform".into(), c.platform.clone());
+                let def = o.clone();
+                self.note_overlay(now, "comment", crate::edit::OverlayOp::Set { def });
+                self.overlay_show(now, "comment")
+                    .map_err(|e| e.to_string())?;
+                self.comment_on_screen = Some(c.id);
+                Ok(())
+            }
+            _ => {
+                // comment_clear
+                self.comment_clear(now);
+                Ok(())
+            }
+        }
+    }
+
+    fn comment_clear(&mut self, now: Micros) {
+        if self.comment_on_screen.take().is_some() {
+            let _ = self.overlay_hide(now, Some("comment"));
+        }
     }
 }
 

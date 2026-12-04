@@ -50,6 +50,9 @@ pub struct Project {
     /// Where the program holds when paused.
     #[serde(default, skip_serializing_if = "crate::show::PauseConfig::is_default")]
     pub pause: crate::show::PauseConfig,
+    /// The overlay library (additive).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlays: Vec<crate::overlay::Overlay>,
     /// The bug: corner marks over the program (additive).
     #[serde(default, skip_serializing_if = "crate::bug::BugConfig::is_empty")]
     pub bug: crate::bug::BugConfig,
@@ -101,6 +104,7 @@ impl Project {
             rundowns: BTreeMap::new(),
             media: vec![],
             bug: Default::default(),
+            overlays: vec![],
             shows: vec![],
             presets: BTreeMap::new(),
             pause: Default::default(),
@@ -211,6 +215,18 @@ impl Project {
             }
         }
         dup(
+            self.overlays.iter().map(|o| &o.id).collect(),
+            "overlays",
+            &mut out,
+        );
+        for o in &self.overlays {
+            out.extend(
+                o.problems()
+                    .into_iter()
+                    .map(|p| format!("overlay '{}': {p}", o.id)),
+            );
+        }
+        dup(
             self.media.iter().map(|m| &m.id).collect(),
             "media files",
             &mut out,
@@ -248,6 +264,14 @@ impl Project {
                             c.id
                         ));
                     }
+                }
+                crate::rundown::CueAction::Overlay { overlay, .. }
+                    if !self.overlays.iter().any(|o| &o.id == overlay) =>
+                {
+                    out.push(format!(
+                        "cue '{}' controls unknown overlay '{overlay}'",
+                        c.id
+                    ))
                 }
                 crate::rundown::CueAction::Host { target, .. } if target.is_empty() => {
                     out.push(format!("cue '{}' has a host command with no target", c.id))

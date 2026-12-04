@@ -148,6 +148,25 @@ bug_enable
 bug_clear
 cue_bug
 live
+overlay_add
+overlay_edit
+overlay_delete
+overlay_show
+overlay_hide
+overlay_toggle:<id>
+guest_add
+guest_admit
+guest_preview
+guest_take
+guest_mute
+guest_rename
+guest_remove
+comment_add
+comment_pin
+comment_hide
+comment_ban
+comment_show
+comment_clear
 show_add
 show_edit
 show_delete
@@ -207,6 +226,53 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## Overlay library, guests and comments
+
+- **Overlays.** A library of lower thirds, banners, tickers, countdowns, social handles, images
+  and viewer comments, drawn over the program on the outputs each names (like the bug) and saved
+  with the project. `overlay_add {preset, id?, name?, fields?, image?, anchor?, margin_pct?,
+  size_pct?, opacity?, anim_in?: {kind, duration_ms}, anim_out?, hold_ms?, outputs?, countdown?:
+  {duration_ms?, until?, hide_at_zero?}, ticker?: {items, speed_pct}}` starts from a built-in
+  preset (state items `{"kind":"overlay_preset", id, name, overlay_kind}`: `lower-third-classic`,
+  `lower-third-minimal`, `banner-top`, `ticker-bottom`, `countdown-corner`, `countdown-centre`,
+  `social-handle`, `image-corner`, `comment`); `overlay_edit {id, ...}` changes only what is given;
+  `overlay_delete {id}` (also takes it down and drops cue actions that named it); `overlay_show
+  {id, fields?}` puts it on air from its start (new `fields` are kept first); `overlay_hide {id?}`
+  (all on air when left out); `overlay_toggle:<id>` for a key. Animations are `none`, `fade`,
+  `slide_left`, `slide_right`, `slide_up`, `slide_down` or `zoom` (at most 5 s). `hold_ms` takes it
+  down by itself that long after it is fully in. Fields by kind: lower third `title`, `subtitle`;
+  banner `text`; countdown `label` (the time counts down from `duration_ms` after it is shown, or to
+  `until`, seconds since 1970, with the wall clock; it holds at 00:00 or comes down with
+  `hide_at_zero`); social `handle`, `platform`; comment `author`, `text`, `platform`; images use
+  `image` (png, svg, webp or gif). The cue action is `{"type":"overlay","overlay":id,"on":bool}`.
+  The compositor draws `Studio::overlay_layers(now, output)`: each `OverlayDraw` has `phase`
+  (`In`, `Hold`, `Out`), `alpha`, the slide offset `dx`, `dy` and `scale`, `lines` (lower third
+  `[title, subtitle]`, banner `[text]`, countdown `[label, "MM:SS"]`, social `[handle, platform]`,
+  comment `[text, author]`), the ticker's text and how far it has scrolled (in widths), and
+  `rect(canvas, content_px)` to place it (width as a percentage of the canvas, kept inside the
+  safe area). State items `{"kind":"overlay", id, name, overlay_kind, preset, fields, image, anchor,
+  margin_pct, size_pct, opacity, anim_in, anim_out, hold_ms, outputs, countdown, ticker, on,
+  alpha, lines}`. The edit list keeps `overlay_events` (set, show, hide, clear; ripple delete
+  carries the state), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
+- **Guests.** A guest is a remote person whose picture arrives as a source (the transport is the
+  io worker's); its id is also the id of its source and its full-canvas scene, and the source name
+  is the guest's name, which is what a layout tile's name label shows. `guest_add {name, id?,
+  peer?}` (waits in the green room), `guest_admit {id, on?}` (`on: false` sends them back; refused
+  while on air), `guest_preview {id}` (the green-room view, allowed before admitting), `guest_take
+  {id}` (to the program; refused until admitted), `guest_mute {id, on?}`, `guest_rename {id,
+  name}`, `guest_remove {id}` (refused while on air or in preview). The transport is told through
+  host cues for target `guests`: `{"type":"admit"|"hold"|"mute"|"remove", id, on?}`. State items
+  `{"kind":"guest", id, name, status: waiting|ready|live|muted, admitted, muted, live, preview,
+  scene}`; `muted` wins over `live` in `status`, and `live` means the guest's source is on the
+  program.
+- **Comments.** The host pushes what the chat says: `comment_add {text, author?, platform?, at?,
+  id?}` (text up to 1000 characters; the feed keeps the newest 500, pinned ones last to go).
+  `comment_pin {id, on?}`, `comment_hide {id, on?}` (out of the list, off the screen, and a host
+  cue for target `comments`: `{"type":"hide", id, platform}`), `comment_ban {id}` (hides it and
+  sends `{"type":"ban", id, author, platform}`), `comment_show {id}` (puts it on screen as the
+  `comment` overlay, replacing the one up, taken down after its hold), `comment_clear`. State items
+  `{"kind":"comment", id, author, text, platform, at, pinned, hidden, on_screen}`, pinned first.
 
 ## Shows, presets, pausing and going live
 

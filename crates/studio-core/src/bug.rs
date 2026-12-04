@@ -204,33 +204,14 @@ impl Mark {
     /// of `canvas` pixels and a picture of `image` pixels (its shape is kept). Kept inside the
     /// canvas whatever the settings.
     pub fn place(&self, canvas: (u32, u32), image: (u32, u32), safe: SafeArea) -> Rect {
-        let (cw, ch) = (canvas.0.max(1) as f32, canvas.1.max(1) as f32);
-        let aspect = image.0.max(1) as f32 / image.1.max(1) as f32;
-        let w_px = (self.size_pct / 100.0 * cw).clamp(1.0, cw);
-        let h_px = (w_px / aspect).clamp(1.0, ch);
-        let w_px = (h_px * aspect).min(cw);
-        let m = self.margin_pct / 100.0 * cw;
-        let (ix, iy) = (safe.inset() * cw, safe.inset() * ch);
-        let left = ix + m;
-        let right = cw - ix - m - w_px;
-        let top = iy + m;
-        let bottom = ch - iy - m - h_px;
-        let (x, y) = match self.anchor {
-            Anchor::TopLeft => (left, top),
-            Anchor::TopRight => (right, top),
-            Anchor::BottomLeft => (left, bottom),
-            Anchor::BottomRight => (right, bottom),
-            Anchor::TopCenter => ((cw - w_px) / 2.0, top),
-            Anchor::BottomCenter => ((cw - w_px) / 2.0, bottom),
-        };
-        let x = x.clamp(0.0, (cw - w_px).max(0.0));
-        let y = y.clamp(0.0, (ch - h_px).max(0.0));
-        Rect {
-            x: x / cw,
-            y: y / ch,
-            w: w_px / cw,
-            h: h_px / ch,
-        }
+        place_box(
+            self.anchor,
+            self.margin_pct,
+            self.size_pct,
+            canvas,
+            image,
+            safe,
+        )
     }
 
     /// Opacity now: moving from `from` (what it was when it last changed) towards its target.
@@ -247,6 +228,46 @@ impl Mark {
             (now.saturating_sub(since) as f32 / dur as f32).clamp(0.0, 1.0)
         };
         from + (target - from) * t
+    }
+}
+
+/// Where a box goes: `size_pct` of the canvas width wide (its shape from `content` pixels), in
+/// `anchor`'s corner or centre, `margin_pct` of the width in from the edges and `safe` further,
+/// in canvas units, and always inside the canvas.
+pub fn place_box(
+    anchor: Anchor,
+    margin_pct: f32,
+    size_pct: f32,
+    canvas: (u32, u32),
+    image: (u32, u32),
+    safe: SafeArea,
+) -> Rect {
+    let (cw, ch) = (canvas.0.max(1) as f32, canvas.1.max(1) as f32);
+    let aspect = image.0.max(1) as f32 / image.1.max(1) as f32;
+    let w_px = (size_pct / 100.0 * cw).clamp(1.0, cw);
+    let h_px = (w_px / aspect).clamp(1.0, ch);
+    let w_px = (h_px * aspect).min(cw);
+    let m = margin_pct / 100.0 * cw;
+    let (ix, iy) = (safe.inset() * cw, safe.inset() * ch);
+    let left = ix + m;
+    let right = cw - ix - m - w_px;
+    let top = iy + m;
+    let bottom = ch - iy - m - h_px;
+    let (x, y) = match anchor {
+        Anchor::TopLeft => (left, top),
+        Anchor::TopRight => (right, top),
+        Anchor::BottomLeft => (left, bottom),
+        Anchor::BottomRight => (right, bottom),
+        Anchor::TopCenter => ((cw - w_px) / 2.0, top),
+        Anchor::BottomCenter => ((cw - w_px) / 2.0, bottom),
+    };
+    let x = x.clamp(0.0, (cw - w_px).max(0.0));
+    let y = y.clamp(0.0, (ch - h_px).max(0.0));
+    Rect {
+        x: x / cw,
+        y: y / ch,
+        w: w_px / cw,
+        h: h_px / ch,
     }
 }
 

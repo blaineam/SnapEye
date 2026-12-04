@@ -50,6 +50,11 @@ pub enum CueAction {
         clip: Id,
         command: crate::media::MediaCommand,
     },
+    /// Put an overlay from the library up or down.
+    Overlay {
+        overlay: Id,
+        on: bool,
+    },
     /// Put a bug mark up or down (every mark when `mark` is absent), with its fade.
     Bug {
         #[serde(default)]

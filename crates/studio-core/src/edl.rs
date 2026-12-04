@@ -181,6 +181,13 @@ pub fn to_cmx3600(list: &EditList, end: Micros, opts: &EdlOptions) -> String {
             };
             out.push_str(&format!("* {what} AT {}\n", tc(te.at, true)));
         }
+        for oe in list
+            .overlay_events
+            .iter()
+            .filter(|e| e.at >= s.start && e.at < s.end)
+        {
+            out.push_str(&format!("* {} AT {}\n", oe.describe(), tc(oe.at, true)));
+        }
         for be in list
             .bug_events
             .iter()

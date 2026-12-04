@@ -100,6 +100,41 @@ impl BugEvent {
     }
 }
 
+/// What happened to an overlay (see `crate::overlay`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[allow(clippy::large_enum_variant)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum OverlayOp {
+    /// Added, or its settings and fields changed.
+    Set {
+        def: crate::overlay::Overlay,
+    },
+    Show,
+    Hide,
+    Clear,
+}
+
+/// An overlay was set, shown, hidden or cleared, on the program clock.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OverlayEvent {
+    pub at: Micros,
+    pub overlay: Id,
+    #[serde(flatten)]
+    pub op: OverlayOp,
+}
+
+impl OverlayEvent {
+    pub fn describe(&self) -> String {
+        let what = match &self.op {
+            OverlayOp::Set { .. } => "SET",
+            OverlayOp::Show => "UP",
+            OverlayOp::Hide => "DOWN",
+            OverlayOp::Clear => "CLEARED",
+        };
+        format!("OVERLAY {} {what}", self.overlay)
+    }
+}
+
 /// What happened to a media clip (a video file with its sound) on the program.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -175,6 +210,9 @@ pub struct EditList {
     /// Media clips started, paused, seeked, changed and ended (older files have none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media_events: Vec<MediaEvent>,
+    /// Overlays set, shown, hidden and cleared (older files have none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlay_events: Vec<OverlayEvent>,
     /// The bug marks set, shown, hidden and cleared (older files have none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bug_events: Vec<BugEvent>,
@@ -217,6 +255,7 @@ impl EditList {
             title_events: Vec::new(),
             media_events: Vec::new(),
             bug_events: Vec::new(),
+            overlay_events: Vec::new(),
             removed: Vec::new(),
         }
     }
@@ -431,6 +470,53 @@ impl EditList {
             bugs.sort_by_key(|e| e.at);
             self.bug_events = bugs;
         }
+        // overlays: how they stood where the range ends carries on from `from`
+        if !self.overlay_events.is_empty() {
+            let state = self.overlay_at(to);
+            let mut ids: Vec<Id> = Vec::new();
+            for e in &self.overlay_events {
+                if !ids.contains(&e.overlay) {
+                    ids.push(e.overlay.clone());
+                }
+            }
+            let mut ov: Vec<OverlayEvent> = Vec::new();
+            for e in std::mem::take(&mut self.overlay_events) {
+                if e.at <= from {
+                    ov.push(e);
+                } else if e.at > to {
+                    ov.push(OverlayEvent { at: e.at - d, ..e });
+                }
+            }
+            if to < end {
+                for id in &ids {
+                    match state.iter().find(|(o, _)| &o.id == id) {
+                        Some((def, on)) => {
+                            ov.push(OverlayEvent {
+                                at: from,
+                                overlay: id.clone(),
+                                op: OverlayOp::Set { def: def.clone() },
+                            });
+                            ov.push(OverlayEvent {
+                                at: from,
+                                overlay: id.clone(),
+                                op: if *on {
+                                    OverlayOp::Show
+                                } else {
+                                    OverlayOp::Hide
+                                },
+                            });
+                        }
+                        None => ov.push(OverlayEvent {
+                            at: from,
+                            overlay: id.clone(),
+                            op: OverlayOp::Clear,
+                        }),
+                    }
+                }
+            }
+            ov.sort_by_key(|e| e.at);
+            self.overlay_events = ov;
+        }
         // the recording clock
         self.removed.push(SourceRange {
             from_us: sf,
@@ -445,6 +531,35 @@ impl EditList {
             }
         }
         self.removed = merged;
+    }
+
+    pub fn record_overlay(&mut self, ev: OverlayEvent) {
+        self.overlay_events.push(ev);
+    }
+
+    /// The overlays as they were at `t`, each with its settings and whether it was on air.
+    pub fn overlay_at(&self, t: Micros) -> Vec<(crate::overlay::Overlay, bool)> {
+        let mut state: Vec<(crate::overlay::Overlay, bool)> = Vec::new();
+        for e in self.overlay_events.iter().filter(|e| e.at <= t) {
+            match &e.op {
+                OverlayOp::Set { def } => match state.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                    Some(slot) => slot.0 = def.clone(),
+                    None => state.push((def.clone(), false)),
+                },
+                OverlayOp::Show => {
+                    if let Some(slot) = state.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                        slot.1 = true;
+                    }
+                }
+                OverlayOp::Hide => {
+                    if let Some(slot) = state.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                        slot.1 = false;
+                    }
+                }
+                OverlayOp::Clear => state.retain(|(o, _)| o.id != e.overlay),
+            }
+        }
+        state
     }
 
     pub fn record_bug(&mut self, ev: BugEvent) {
