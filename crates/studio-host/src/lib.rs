@@ -105,6 +105,10 @@ struct Outputs {
     want_preview: AtomicBool,
     /// The newest thumbnails for the shells' strip.
     thumbs: extras::ThumbStore,
+    /// How long the last tick's parts took, in microseconds: begin (the lock and the plan), render
+    /// (no lock), finish_tick itself, and the whole locked part after the render. For the log line
+    /// of a slow press.
+    phase_us: [std::sync::atomic::AtomicU64; 4],
 }
 
 impl Default for HostConfig {
@@ -1993,6 +1997,7 @@ fn start(config: &HostConfig) -> Running {
                 }
                 // The show is live while any destination is on the air (marks that wait for it).
                 let streaming_live = broadcast_tick.try_lock().ok().map(|mut b| b.any_live());
+                let phase1 = Instant::now();
                 // Phase 1, under the lock: the show's clock, the clips and the plan for this picture.
                 // The engine hands out the slow part (drawing and reading the picture back) as a job.
                 let job = match rig.lock() {
@@ -2035,12 +2040,22 @@ fn start(config: &HostConfig) -> Running {
                 };
                 // Phase 2, with no lock held: draw the picture. A press that arrives meanwhile
                 // is answered at once and shows in the next picture.
+                outputs_tick.phase_us[0].store(phase1.elapsed().as_micros() as u64, Ordering::Relaxed);
+                let phase2 = Instant::now();
                 let rendered = job.map(|j| j.render());
+                outputs_tick.phase_us[1].store(phase2.elapsed().as_micros() as u64, Ordering::Relaxed);
+                let phase3 = Instant::now();
                 // Phase 3, under the lock again: take the picture, send it where it goes, and let
                 // the autopilot and the recording catch up.
                 if let Ok(mut g) = rig.lock() {
                     if let (Some(v), Some(r)) = (&mut g.video, rendered) {
-                        match v.finish_tick(r) {
+                        let finishing = Instant::now();
+                        let finished = v.finish_tick(r);
+                        outputs_tick.phase_us[2].store(
+                            finishing.elapsed().as_micros() as u64,
+                            Ordering::Relaxed,
+                        );
+                        match finished {
                             Ok(out) => {
                                 extras::after_tick(v, &out, &outputs_tick.thumbs);
                                 // What the operator sees has the brand marks that are on for the
@@ -2234,6 +2249,7 @@ fn start(config: &HostConfig) -> Running {
                         })
                         .collect();
                 }
+                outputs_tick.phase_us[3].store(phase3.elapsed().as_micros() as u64, Ordering::Relaxed);
                 if let Some((w, h, px)) = live {
                     if let Ok(mut v) = vcam_tick.lock() {
                         match &vcam_px {
@@ -2383,9 +2399,13 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
     // itself: say which (the numbers show in the log of a slow machine).
     let (took, op) = (began.elapsed(), request["op"].as_str().unwrap_or("?"));
     if waited + took > Duration::from_millis(100) {
+        let ph = guard.as_ref().map_or([0; 4], |r| {
+            std::array::from_fn(|i| r.outputs.phase_us[i].load(Ordering::Relaxed) / 1000)
+        });
         (state.config.log)(&format!(
-            "studio: slow '{op}' (id {}): waited {waited:?} for the lock, ran {took:?}",
-            request["id"].as_str().unwrap_or("-")
+            "studio: slow '{op}' (id {}): waited {waited:?} for the lock, ran {took:?}; last tick: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms",
+            request["id"].as_str().unwrap_or("-"),
+            ph[0], ph[1], ph[2], ph[3]
         ));
     }
     answer
