@@ -183,6 +183,8 @@ preset_apply
 preset_delete
 pause
 pause_set
+pause_card_set
+builtin_scene_add
 preflight_inputs
 cue_add
 cue_remove
@@ -356,6 +358,15 @@ All local to the project file; no accounts and no network.
   holding scene in it. Pressing again, or `on: false`, returns to the scene that was on. `pause_set
   {scene?: id|null, recording?}` is the project's default (saved). Key Ctrl+H. State item
   `{"kind":"pause", paused, scene, recording, recording_paused}` and the control `pause`.
+- **Pause card.** When nothing is set to pause on and there is no `standby` scene, `pause` makes a
+  `pause-card` scene over the engine's own `pause_card` picture (a `generated` source: `SourceKind::Generated
+  {name}`), so pausing always shows something. `builtin_scene_add {source: "pause_card"|"visualizer"}` makes
+  that scene (`pause-card`) or the audio-only one (`audio-only`, over the `visualizer` picture) on request, once.
+  `pause_card_set {message?, logo?: path|null, countdown_s?: seconds from now|null}` sets what the card says
+  (message up to 200 characters, logo png, svg, webp or jpg, countdown 0 to 86400 s; 0 or null clears it): the
+  message and logo are saved in the project (`pause.card`), the countdown is of the running show. State item
+  `{"kind":"pause_card", message, logo, countdown_to_us}`; the compositor reads `Studio::pause_card()`, which
+  replaces the host's own `pause_card_set`.
 - **Before going live.** The host gives the facts only it knows with `preflight_inputs {mode:
   "stream"|"record"|"both", destinations:[{id, name, enabled, key_present}], disk_free_bytes,
   record_kbps, expected_minutes?, audio_peak_db, sources_live:{source id: bool}, upload_kbps,

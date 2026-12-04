@@ -55,6 +55,11 @@ pub enum SourceKind {
     Color {
         rgba: [u8; 4],
     },
+    /// A picture the engine draws itself, by name: `pause_card` (the holding card) or
+    /// `visualizer` (bars from the sound, for a show with no cameras).
+    Generated {
+        name: String,
+    },
     /// The transparent lyrics and caption layer of a presentation (drawn by the slides engine).
     PresentationOverlay,
 }

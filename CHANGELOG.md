@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio: the pause card in the model (`pause_card_set`: message, logo, countdown; `Studio::pause_card()`), `pause` makes a pause-card scene when nothing is set, `builtin_scene_add` for the pause-card and audio-only scenes (`SourceKind::Generated`). Pending wave.
 - Studio: per-output formats (`output_format_set`, `output_format_clear`; vertical, square, portrait or a size, cut by centre, a rectangle or following a source or the top layer; saved in the project and presets) and thumbnail requests for the source strip (`thumbnails_watch`, versions in the state). Pending wave.
 - Studio media: clip decoder health. `Studio::set_clip_health` / press `clip_health`: a clip waits in `preparing` until its decoder is ready (no wall-speed play with a frozen picture), a failed clip goes to `error` with the reason and falls back per its `on_end`. Pending wave.
 - Studio: the overlay library (lower thirds, banners, tickers, countdowns, social handles, images, comments; presets, animations, holds, per-output, cue action, recorded in the edit list), guests (waiting, ready, live, muted; green-room preview; host cues for the transport) and a comments feed (pin, hide, ban, show on screen). Pending wave.

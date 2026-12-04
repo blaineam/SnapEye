@@ -406,9 +406,22 @@ fn pause_holds_the_program_and_the_recording_pauses_or_goes_on_as_asked() {
     b.switch(0, "wide", None, Origin::Manual).unwrap();
     let r = press(&mut b, 0, "pause", json!({}));
     assert!(
-        !ok(&r) && r["error"].as_str().unwrap().contains("scene to pause on"),
-        "{r}"
+        ok(&r),
+        "a project with no pause scene gets the pause card: {r}"
     );
+    assert_eq!(b.program().map(String::as_str), Some("pause-card"));
+    assert!(b.project().sources.iter().any(|x| x.id == "pause_card"
+        && x.kind
+            == studio_core::scene::SourceKind::Generated {
+                name: "pause_card".into()
+            }));
+    assert!(
+        b.project().problems().is_empty(),
+        "{:?}",
+        b.project().problems()
+    );
+    assert!(ok(&press(&mut b, secs(1), "pause", json!({}))));
+    assert_eq!(b.program().map(String::as_str), Some("wide"));
     assert!(ok(&press(
         &mut s,
         0,
@@ -791,4 +804,102 @@ fn the_preflight_list_says_pass_warn_or_fail_in_plain_words() {
     inp.as_object_mut().unwrap().remove("expected_minutes");
     assert!(ok(&press(&mut s, 0, "preflight_inputs", inp)));
     assert_eq!(status(&s, "disk"), "fail", "10 hours at 8 Mbps is 36 GB");
+}
+
+#[test]
+fn the_pause_card_has_words_a_logo_and_a_countdown_and_audio_only_has_its_scene() {
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        secs(10),
+        "pause_card_set",
+        json!({"message":"Back in five","logo":"/b/logo.png","countdown_s":300})
+    )));
+    let (m, l, c) = s.pause_card();
+    assert_eq!(
+        (m, l, c),
+        ("Back in five", Some("/b/logo.png"), Some(secs(310)))
+    );
+    let it = &items(&s, "pause_card")[0];
+    assert_eq!(
+        (it["message"].clone(), it["countdown_to_us"].clone()),
+        (json!("Back in five"), json!(secs(310)))
+    );
+    // only what is given changes; null or zero clears
+    assert!(ok(&press(
+        &mut s,
+        secs(20),
+        "pause_card_set",
+        json!({"message":"Almost there"})
+    )));
+    assert_eq!(s.pause_card().2, Some(secs(310)));
+    assert!(ok(&press(
+        &mut s,
+        secs(20),
+        "pause_card_set",
+        json!({"countdown_s":0,"logo":null})
+    )));
+    assert_eq!((s.pause_card().1, s.pause_card().2), (None, None));
+    // the words and logo are saved with the project; the countdown is not
+    assert!(ok(&press(
+        &mut s,
+        secs(30),
+        "pause_card_set",
+        json!({"logo":"/b/l.svg","countdown_s":60})
+    )));
+    let back = Project::from_json(&s.project().to_json()).unwrap();
+    assert_eq!(back.pause.card.message, "Almost there");
+    assert_eq!(Studio::new(back).pause_card().2, None);
+    let before = s.project().pause.clone();
+    for arg in [
+        json!({"message":"x".repeat(201)}),
+        json!({"message":5}),
+        json!({"logo":"/b/l.bmp"}),
+        json!({"logo":7}),
+        json!({"countdown_s":-1}),
+        json!({"countdown_s":100000}),
+        json!({"countdown_s":"soon"}),
+    ] {
+        assert!(
+            !ok(&press(&mut s, secs(31), "pause_card_set", arg.clone())),
+            "{arg}"
+        );
+        assert_eq!(s.project().pause, before, "{arg}");
+    }
+    // the scenes over the engine's own pictures, made once
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "builtin_scene_add",
+        json!({"source":"pause_card"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "builtin_scene_add",
+        json!({"source":"pause_card"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "builtin_scene_add",
+        json!({"source":"visualizer"})
+    )));
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "builtin_scene_add",
+        json!({"source":"camera"})
+    )));
+    for id in ["pause-card", "audio-only"] {
+        assert_eq!(
+            s.project().scenes.iter().filter(|x| x.id == id).count(),
+            1,
+            "{id}"
+        );
+    }
+    assert!(s.project().sources.iter().any(|x| x.id == "visualizer"));
+    assert!(s.project().problems().is_empty());
+    // and the audio-only scene can be taken like any other
+    assert!(ok(&press(&mut s, 0, "preview:audio-only", json!(null))));
 }

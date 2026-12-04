@@ -201,6 +201,8 @@ pub struct Studio {
     thumb_watch: BTreeMap<String, (ThumbWatch, Micros)>,
     /// How many times each thumbnail has been remade (so a shell fetches only what changed).
     thumb_versions: BTreeMap<Id, u64>,
+    /// The pause card counts down to this show time, if it was asked to.
+    pause_countdown_to: Option<Micros>,
 }
 
 /// What one shell wants thumbnails of.
@@ -265,6 +267,7 @@ impl Studio {
             comment_on_screen: None,
             thumb_watch: BTreeMap::new(),
             thumb_versions: BTreeMap::new(),
+            pause_countdown_to: None,
         }
     }
 
@@ -1367,6 +1370,10 @@ impl Surface for Studio {
                 }));
             }
             items.push(json!({
+                "kind": "pause_card", "message": p.pause.card.message, "logo": p.pause.card.logo,
+                "countdown_to_us": self.pause_countdown_to,
+            }));
+            items.push(json!({
                 "kind": "pause", "paused": self.paused.is_some(),
                 "scene": p.pause.scene,
                 "recording": serde_json::to_value(p.pause.recording).unwrap_or(Value::Null),
@@ -1694,6 +1701,10 @@ impl Surface for Studio {
             | "thumbnails_unwatch" => {
                 self.format_press(now, id, arg)
                     .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "pause_card_set" | "builtin_scene_add" => {
+                self.card_press(now, id, arg).map_err(PressError::Refused)?;
                 return Ok(());
             }
             "live" => {
@@ -3699,7 +3710,7 @@ impl Studio {
                 .clone()
                 .filter(|s| self.project.scene(s).is_some())
                 .or_else(|| self.standby_scene())
-                .ok_or(StudioError::NoPauseScene)?,
+                .unwrap_or_else(|| self.ensure_builtin_scene("pause_card")),
         };
         self.has_scene(&hold)?;
         let mode = recording.unwrap_or(self.project.pause.recording);
@@ -3783,6 +3794,106 @@ impl Studio {
             show_minutes,
         };
         crate::show::preflight(self.preflight_inputs.as_ref(), &facts)
+    }
+}
+
+// ----- the pause card and engine-made pictures -----
+
+impl Studio {
+    /// The pause card's words, logo and countdown target (show time), for the compositor.
+    pub fn pause_card(&self) -> (&str, Option<&str>, Option<Micros>) {
+        let c = &self.project.pause.card;
+        (&c.message, c.logo.as_deref(), self.pause_countdown_to)
+    }
+
+    /// A scene over a picture the engine draws itself (`pause_card` or `visualizer`), made once:
+    /// returns its id (`pause-card` or `audio-only`). The source is `SourceKind::Generated`.
+    pub fn ensure_builtin_scene(&mut self, source: &str) -> Id {
+        let (scene_id, name) = match source {
+            "visualizer" => ("audio-only", "Audio only"),
+            _ => ("pause-card", "Pause card"),
+        };
+        if !self.project.sources.iter().any(|s| s.id == source) {
+            self.project.sources.push(Source {
+                id: source.into(),
+                name: name.into(),
+                kind: crate::scene::SourceKind::Generated {
+                    name: source.into(),
+                },
+            });
+        }
+        if self.project.scene(scene_id).is_none() {
+            self.project.scenes.push(Scene {
+                id: scene_id.into(),
+                name: name.into(),
+                layers: vec![Layer::full(source)],
+            });
+        }
+        scene_id.into()
+    }
+
+    fn card_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        match id {
+            "builtin_scene_add" => {
+                let src = a
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .or(a.as_str())
+                    .ok_or("'builtin_scene_add' needs 'source'")?;
+                if !["pause_card", "visualizer"].contains(&src) {
+                    return Err(format!("'{src}' is not pause_card or visualizer"));
+                }
+                self.ensure_builtin_scene(src);
+                Ok(())
+            }
+            _ => {
+                // pause_card_set {message?, logo?: path|null, countdown_s?: seconds from now|null}
+                let mut card = self.project.pause.card.clone();
+                if let Some(m) = a.get("message") {
+                    let m = m.as_str().ok_or("message is text")?;
+                    if m.chars().count() > 200 {
+                        return Err("the message is at most 200 characters".into());
+                    }
+                    card.message = m.to_string();
+                }
+                match a.get("logo") {
+                    None => {}
+                    Some(Value::Null) => card.logo = None,
+                    Some(v) => {
+                        let l = v.as_str().ok_or("logo is a path")?;
+                        if l.is_empty() {
+                            card.logo = None;
+                        } else {
+                            let ext = l
+                                .rsplit('.')
+                                .next()
+                                .unwrap_or_default()
+                                .to_ascii_lowercase();
+                            if !["png", "svg", "webp", "jpg", "jpeg"].contains(&ext.as_str()) {
+                                return Err(format!("'{l}' is not a png, svg, webp or jpg"));
+                            }
+                            card.logo = Some(l.to_string());
+                        }
+                    }
+                }
+                let countdown = match a.get("countdown_s") {
+                    None => self.pause_countdown_to,
+                    Some(Value::Null) => None,
+                    Some(v) => {
+                        let s = v.as_f64().ok_or("countdown_s is a number of seconds")?;
+                        if !(0.0..=86_400.0).contains(&s) {
+                            return Err("a countdown is 0 to 86400 seconds".into());
+                        }
+                        (s > 0.0).then(|| now + (s * 1e6) as Micros)
+                    }
+                };
+                self.project.pause.card = card;
+                self.pause_countdown_to = countdown;
+                Ok(())
+            }
+        }
     }
 }
 

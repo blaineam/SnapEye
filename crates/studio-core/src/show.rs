@@ -75,9 +75,21 @@ pub enum PauseRecording {
     Continue,
 }
 
+/// The words and logo on the pause card (the countdown is of the running show, so not saved).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PauseCardConfig {
+    #[serde(default)]
+    pub message: String,
+    /// A picture (png, svg, webp or jpg).
+    #[serde(default)]
+    pub logo: Option<String>,
+}
+
 /// Project settings for pausing.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PauseConfig {
+    #[serde(default)]
+    pub card: PauseCardConfig,
     /// The scene to hold on (a scene that shows a clip works too).
     #[serde(default)]
     pub scene: Option<Id>,
