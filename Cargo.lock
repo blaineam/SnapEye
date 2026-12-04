@@ -6042,6 +6042,7 @@ dependencies = [
  "studio-color",
  "studio-core",
  "studio-follow",
+ "studio-import-propresenter",
  "studio-io",
  "studio-pilot",
  "studio-slides",

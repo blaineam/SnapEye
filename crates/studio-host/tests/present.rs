@@ -433,3 +433,115 @@ fn autopilot_state_and_presses_use_the_shared_show() {
         false
     );
 }
+
+#[test]
+fn propresenter_documents_import_with_a_report() {
+    use studio_import_propresenter::fixtures as fx;
+    let mut r = rig();
+    let pro = fx::encode(&fx::song(
+        "Daily Tune",
+        &[
+            ("Verse 1", &[&["line one", "line two"]]),
+            ("Chorus", &[&["la la"]]),
+        ],
+        &[("Main", &["Verse 1", "Chorus", "Verse 1"])],
+    ));
+    let s = ok(
+        &mut r,
+        "pres_import",
+        json!({"name": "Daily Tune.pro", "data": b64(&pro)}),
+    );
+    let item = &s["playlist"][0];
+    assert_eq!(item["kind"], "deck");
+    assert!(item["name"].as_str().unwrap().contains("Daily Tune"));
+    assert_eq!(
+        item["slides"].as_array().unwrap().len(),
+        3,
+        "the arrangement order is kept"
+    );
+    assert!(item["slides"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("line one"));
+    assert!(!s["importReport"]["items"].as_array().unwrap().is_empty());
+    assert_eq!(
+        s["songs"].as_array().unwrap().len(),
+        1,
+        "lyrics also reach the song library"
+    );
+
+    let six = fx::pro6_song("Old Tune", "words here");
+    let s = ok(
+        &mut r,
+        "pres_import",
+        json!({"name": "Old Tune.pro6", "text": six}),
+    );
+    assert_eq!(s["playlist"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        press(&mut r, "pres_import", json!({"name": "x.key", "text": "x"}))["ok"],
+        false
+    );
+    assert_eq!(
+        press(
+            &mut r,
+            "pres_import",
+            json!({"name": "bad.pro", "text": "not a file"})
+        )["ok"],
+        false
+    );
+}
+
+#[test]
+fn a_project_saves_and_opens_with_everything_in_it() {
+    let dir = std::env::temp_dir().join(format!("snapeye-pres-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("show.json");
+    let mut a = rig();
+    ok(
+        &mut a,
+        "pres_import",
+        json!({"name": "basic.pptx", "data": b64(DECK)}),
+    );
+    ok(&mut a, "pres_announce_add", json!("Doors open at 6"));
+    ok(
+        &mut a,
+        "pres_song_save",
+        json!({"title": "Daily Tune", "sections": [{"id": "v1", "name": "Verse 1", "text": "one\ntwo"}], "arrangement": ["v1"]}),
+    );
+    let id = ok(
+        &mut a,
+        "pres_look_save",
+        json!({"name": "Mine", "bg": "#202020", "color": "#ffffff"}),
+    )["playlist"][0]["id"]
+        .clone();
+    ok(
+        &mut a,
+        "pres_slide_edit",
+        json!({"item": id, "slide": 0, "text": "Edited words"}),
+    );
+    ok(
+        &mut a,
+        "pres_project_save",
+        json!({"path": file.to_str().unwrap()}),
+    );
+
+    let mut b = rig();
+    let s = ok(
+        &mut b,
+        "pres_project_open",
+        json!({"path": file.to_str().unwrap()}),
+    );
+    assert_eq!(s["playlist"].as_array().unwrap().len(), 2);
+    assert_eq!(s["playlist"][0]["slides"][0]["text"], "Edited words");
+    assert_eq!(s["songs"][0]["title"], "Daily Tune");
+    assert_eq!(s["looks"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        press(
+            &mut b,
+            "pres_project_open",
+            json!({"path": "/nonexistent/x.json"})
+        )["ok"],
+        false
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}

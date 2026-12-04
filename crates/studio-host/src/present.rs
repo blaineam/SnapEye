@@ -456,6 +456,12 @@ impl PresentationSurface {
             .rsplit_once('.')
             .map_or(name.as_str(), |(a, _)| a)
             .to_owned();
+        if [".pro", ".pro6", ".probundle", ".proplaylist"]
+            .iter()
+            .any(|e| low.ends_with(e))
+        {
+            return self.import_library(&name, &bytes);
+        }
         let deck = if low.ends_with(".pptx") {
             import::pptx::import(Cursor::new(&bytes), &title).map_err(|e| refuse(e.to_string()))?
         } else if low.ends_with(".pdf") {
@@ -508,6 +514,131 @@ impl PresentationSurface {
         let label = format!("{} ({name})", deck.title);
         self.lib.decks.push(deck);
         self.add_item(PlaylistItem::Deck { deck: deck_id }, label);
+        Ok(())
+    }
+
+    /// ProPresenter documents (.pro, .pro6, .probundle, .proplaylist): every presentation becomes a
+    /// deck in the playlist (formatting kept), lyrics also go to the song library.
+    fn import_library(&mut self, name: &str, bytes: &[u8]) -> Result<(), PressError> {
+        use studio_import_propresenter as pp;
+        let out = pp::import_bytes(name, bytes, &pp::ImportOptions::default())
+            .map_err(|e| refuse(e.to_string()))?;
+        if out.presentations.is_empty() {
+            return Err(refuse("That file has no presentations in it"));
+        }
+        let mut rep = out.report.clone();
+        let mut added = vec![];
+        for p in &out.presentations {
+            let mut deck = pp::map::arranged_deck(p, None, &mut rep);
+            deck.id = self.next_id("deck");
+            if let Some(mut song) = pp::map::song(p) {
+                if self.lib.songs.iter().any(|s| s.id == song.id) {
+                    song.id = self.next_id("song");
+                }
+                self.lib.songs.push(song);
+            }
+            added.push((deck.id.clone(), format!("{} ({name})", deck.title)));
+            self.lib.decks.push(deck);
+        }
+        let items: Vec<Value> = rep
+            .items
+            .iter()
+            .map(|i| {
+                json!({
+                    "severity": match i.severity {
+                        pp::report::Severity::Preserved => "Preserved",
+                        pp::report::Severity::Approximated => "Approximated",
+                        pp::report::Severity::Dropped => "Dropped",
+                        pp::report::Severity::Unknown => "Unknown",
+                        pp::report::Severity::Failed => "Failed",
+                    },
+                    "area": i.area, "detail": i.detail, "source": i.source, "count": i.count,
+                })
+            })
+            .collect();
+        let count = |s: &str| items.iter().filter(|i| i["severity"] == s).count();
+        let counts = json!({"Preserved": count("Preserved"), "Approximated": count("Approximated"), "Dropped": count("Dropped"), "Unknown": count("Unknown"), "Failed": count("Failed")});
+        let text = items
+            .iter()
+            .map(|i| {
+                format!(
+                    "{}: {}: {} ({})",
+                    i["severity"].as_str().unwrap_or(""),
+                    i["area"].as_str().unwrap_or(""),
+                    i["detail"].as_str().unwrap_or(""),
+                    i["source"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.import_report =
+            Some(json!({"name": name, "counts": counts, "items": items, "text": text}));
+        for (deck, label) in added {
+            self.add_item(PlaylistItem::Deck { deck }, label);
+        }
+        Ok(())
+    }
+
+    /// The whole presentation project (library, playlist, looks, edits) as JSON for the app to keep.
+    pub fn project_json(&self) -> String {
+        json!({
+            "version": 1,
+            "library": serde_json::from_str::<Value>(&studio_slides::project::to_json(&self.lib)).unwrap_or(Value::Null),
+            "playlist": self.items.iter().map(|i| json!({"id": i.id, "name": i.name, "item": i.item})).collect::<Vec<_>>(),
+            "looks": self.looks.iter().map(|l| json!({"id": l.id, "name": l.name, "font": l.font, "bg": l.bg, "color": l.color})).collect::<Vec<_>>(),
+            "look": self.look,
+            "edits": self.edits,
+            "seq": self.seq,
+        })
+        .to_string()
+    }
+
+    /// Open a project saved by [`Self::project_json`]; the shared show is rebuilt from it.
+    pub fn open_project_json(&mut self, text: &str) -> Result<(), String> {
+        let v: Value =
+            serde_json::from_str(text).map_err(|e| format!("Not a project file: {e}"))?;
+        let lib = studio_slides::project::from_json(&v["library"].to_string())
+            .map_err(|e| e.to_string())?;
+        let items = v["playlist"]
+            .as_array()
+            .ok_or("The project has no playlist")?
+            .iter()
+            .map(|i| {
+                Ok(Item {
+                    id: i["id"]
+                        .as_str()
+                        .ok_or("A playlist item has no id")?
+                        .to_owned(),
+                    name: i["name"].as_str().unwrap_or("").to_owned(),
+                    item: serde_json::from_value(i["item"].clone()).map_err(|e| e.to_string())?,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let looks: Vec<UiLook> = v["looks"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|l| {
+                        Some(UiLook {
+                            id: l["id"].as_str()?.to_owned(),
+                            name: l["name"].as_str()?.to_owned(),
+                            font: l["font"].as_str().unwrap_or("sans").to_owned(),
+                            bg: l["bg"].as_str().unwrap_or("#000000").to_owned(),
+                            color: l["color"].as_str().unwrap_or("#ffffff").to_owned(),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.lib = lib;
+        self.items = items;
+        if !looks.is_empty() {
+            self.looks = looks;
+        }
+        self.look = v["look"].as_str().unwrap_or("look1").to_owned();
+        self.edits = serde_json::from_value(v["edits"].clone()).unwrap_or_default();
+        self.seq = v["seq"].as_u64().unwrap_or(0) as u32;
+        self.rebuild();
         Ok(())
     }
 
@@ -1268,6 +1399,15 @@ impl Surface for PresentationSurface {
                 Ok(())
             }
             "auto_test" => Err(refuse("Rehearsing from a recording is not available yet; type or speak the lines with the autopilot armed")),
+            "pres_project_save" => {
+                let path = need("path")?.get("path").and_then(Value::as_str).ok_or_else(|| refuse("Give a path"))?;
+                std::fs::write(path, self.project_json()).map_err(|e| refuse(format!("Cannot save {path}: {e}")))
+            }
+            "pres_project_open" => {
+                let path = need("path")?.get("path").and_then(Value::as_str).ok_or_else(|| refuse("Give a path"))?.to_owned();
+                let text = std::fs::read_to_string(&path).map_err(|e| refuse(format!("Cannot read {path}: {e}")))?;
+                self.open_project_json(&text).map_err(refuse)
+            }
             "pres_clock_offset" => {
                 let m = need("minutes")?
                     .as_i64()
