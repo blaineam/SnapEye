@@ -207,6 +207,38 @@ final class MP4AudioTests: XCTestCase {
         }
     }
 
+    /// The way the engine pulls a clip's sound: 50 ms chunks, one after the other, from zero to the end; then a jump back
+    /// (a loop) and a jump forward (a seek). Every chunk is real sound with the tone in it, with no dropouts.
+    func testTheSoundIsPulledInFiftyMillisecondChunksWithoutDropouts() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4c-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = try TestClip.make(seconds: 4, at: url)
+        let r = try MP4Reader(url: url)
+        let chunk = 2_400, rate = 48_000
+        func power(_ x: [Float], _ f: Double) -> Double { goertzel(x, freq: f, rate: Double(rate)) }
+        func pull(from micros: Int64, chunks: Int) -> (real: Int, quiet: Int) {
+            var real = 0, quiet = 0
+            for i in 0..<chunks {
+                var out = [Float](repeating: 0, count: chunk * 2)
+                let n = out.withUnsafeMutableBufferPointer { r.readAudio(atMicros: micros + Int64(i) * 50_000, frames: chunk, into: $0.baseAddress!) }
+                real += n
+                let mono = (0..<chunk).map { out[$0 * 2] }
+                if n == chunk && power(mono, 440) < 1e-6 { quiet += 1 }
+            }
+            return (real, quiet)
+        }
+        let whole = pull(from: 0, chunks: 78)                       // 3.9 s
+        XCTAssertGreaterThan(whole.real, 78 * chunk - 9_600, "sound in every chunk")
+        XCTAssertEqual(whole.quiet, 0, "no chunk without the tone")
+        let again = pull(from: 0, chunks: 20)                       // a loop: back to the start
+        XCTAssertEqual(again.real, 20 * chunk); XCTAssertEqual(again.quiet, 0)
+        let jumped = pull(from: 2_000_000, chunks: 20)              // a seek
+        XCTAssertEqual(jumped.real, 20 * chunk); XCTAssertEqual(jumped.quiet, 0)
+        var past = [Float](repeating: 1, count: chunk * 2)
+        XCTAssertEqual(past.withUnsafeMutableBufferPointer { r.readAudio(atMicros: 9_000_000, frames: chunk, into: $0.baseAddress!) }, 0, "past the end")
+        XCTAssertEqual(past[0], 0)
+    }
+
     func testReaderSaysThereIsNoSoundInAVideoOnlyFile() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("mp4v-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }

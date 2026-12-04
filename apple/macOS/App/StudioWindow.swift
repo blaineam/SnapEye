@@ -150,26 +150,30 @@ final class StudioController: ObservableObject {
 struct StudioWindowContent: View {
     @ObservedObject var controller: StudioController
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Toggle("Virtual camera", isOn: Binding(get: { controller.vcamOn }, set: controller.setVirtualCamera))
-                    .accessibilityIdentifier("studio-vcam-toggle")
-                Toggle("Virtual microphone", isOn: Binding(get: { controller.micOn }, set: controller.setVirtualMic))
-                    .accessibilityIdentifier("studio-mic-toggle")
-                Picker("Into", selection: $controller.micDevice) {
-                    ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
-                }.frame(maxWidth: 260).disabled(controller.micOn).accessibilityIdentifier("studio-mic-device")
-                if let m = controller.outputMessage { Text(m).font(.caption).foregroundStyle(.secondary) }
-                if let n = BuildFlavour.current.limitationsNote { Text(n).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("studio-flavour-note") }
-                Spacer()
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            Divider()
-            StudioView(model: controller.model, pictures: controller.pictures,
-                       mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
-                       chooseLogo: { await controller.chooseLogo() })
+        StudioView(model: controller.model, pictures: controller.pictures,
+                   mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
+                   chooseLogo: { await controller.chooseLogo() },
+                   outputsExtra: AnyView(MacOutputsCard(controller: controller)))
+            .onAppear { controller.start() }
+    }
+}
+
+/// What only the Mac has: the virtual camera and microphone, and a note on what this build cannot do.
+struct MacOutputsCard: View {
+    @ObservedObject var controller: StudioController
+    var body: some View {
+        SECard {
+            Text("On this Mac").font(.headline)
+            Toggle("Virtual camera", isOn: Binding(get: { controller.vcamOn }, set: controller.setVirtualCamera))
+                .accessibilityIdentifier("studio-vcam-toggle")
+            Toggle("Virtual microphone", isOn: Binding(get: { controller.micOn }, set: controller.setVirtualMic))
+                .accessibilityIdentifier("studio-mic-toggle")
+            Picker("Into", selection: $controller.micDevice) {
+                ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
+            }.disabled(controller.micOn).accessibilityIdentifier("studio-mic-device")
+            if let m = controller.outputMessage { Text(m).font(.caption).foregroundStyle(SE.muted) }
+            if let n = BuildFlavour.current.limitationsNote { Text(n).font(.caption).foregroundStyle(SE.muted).accessibilityIdentifier("studio-flavour-note") }
         }
-        .onAppear { controller.start() }
     }
 }
 

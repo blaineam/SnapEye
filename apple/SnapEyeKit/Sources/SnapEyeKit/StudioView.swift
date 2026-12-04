@@ -26,44 +26,37 @@ public struct StudioView: View {
     var onToggleCamera: ((StudioCamera) -> Void)?
     var mediaImport: AnyView?
     var chooseLogo: (() async -> URL?)?
+    var outputsExtra: AnyView?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
-    private var wide: Bool { sizeClass == .regular }
+    var wide: Bool { sizeClass == .regular }
     #else
-    private var wide: Bool { true }
+    var wide: Bool { true }
     #endif
     @State private var pasted = ""
     @State private var songs = true
     @State private var newCue = ""
+    @State var panel: StudioPanel?
+    @State var previewMode = false
+    @State var confirmEnd = false
+    @State var outputMode: StudioOutputMode = .stream
+    @State var recordingSince: Date?
+    @State var liveSince: Date?
+    var layout: StudioLayout?
     @State private var editingCues = false
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State private var stopping = false
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil) {
+        self.outputsExtra = outputsExtra
+        self.layout = layout
+        _panel = State(initialValue: initialPanel)
         self.chooseLogo = chooseLogo
         self.model = model; self.pictures = pictures; self.cameras = cameras; self.onToggleCamera = onToggleCamera; self.mediaImport = mediaImport
     }
 
-    private var s: StudioState { model.state }
-    public var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                header
-                if let m = model.message { Text(m).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-message") }
-                pictureRow
-                if wide {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { scenes; cameraCard; mediaCard; titles; brandMarkCard; cues }.frame(maxWidth: .infinity)
-                        VStack(spacing: 16) { mixer; autopilot }.frame(maxWidth: .infinity)
-                    }
-                } else { scenes; cameraCard; mediaCard; titles; brandMarkCard; cues; mixer; autopilot }
-            }
-            .padding(16)
-            .frame(maxWidth: 1100).frame(maxWidth: .infinity)
-        }
-        .background(SE.bg)
-        .accessibilityIdentifier("studio-root")
-    }
+    var s: StudioState { model.state }
+    public var body: some View { shell }
 
     // MARK: header and pictures
     private var header: some View {
@@ -107,7 +100,7 @@ public struct StudioView: View {
     }
 
     // MARK: scenes
-    private var scenes: some View {
+    var scenes: some View {
         SECard {
             Text("Scenes").font(.headline)
             if s.scenes.isEmpty { Text("No scenes yet.").foregroundStyle(SE.muted) }
@@ -129,7 +122,7 @@ public struct StudioView: View {
                     Spacer()
                     Picker("Transition", selection: Binding(get: { t.text }, set: { v in Task { await model.set("transition", v) } })) {
                         ForEach(t.choices ?? [], id: \.first) { c in Text(c.last ?? "").tag(c.first ?? "") }
-                    }.accessibilityIdentifier("studio-transition")
+                    }.labelsHidden().accessibilityIdentifier("studio-transition")
                 }
             }
             if let d = s.option("duration_ms") { slider(d, id: "studio-duration", format: { "\(Int($0)) ms" }) }
@@ -147,7 +140,7 @@ public struct StudioView: View {
     }
 
     // MARK: cameras
-    @ViewBuilder private var cameraCard: some View {
+    @ViewBuilder var cameraCard: some View {
         if !cameras.isEmpty {
             SECard {
                 Text("Cameras on this device").font(.headline)
@@ -160,12 +153,12 @@ public struct StudioView: View {
         }
     }
 
-    @ViewBuilder private var brandMarkCard: some View {
+    @ViewBuilder var brandMarkCard: some View {
         if let chooseLogo { BrandMarkCard(model: model, chooseLogo: chooseLogo) }
     }
 
     // MARK: video clips
-    @ViewBuilder private var mediaCard: some View {
+    @ViewBuilder var mediaCard: some View {
         if mediaImport != nil || !s.mediaPool.isEmpty {
             SECard {
                 HStack { Text("Video clips").font(.headline); Spacer() }
@@ -288,7 +281,7 @@ public struct StudioView: View {
     }
     static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
 
-    private var titles: some View {
+    var titles: some View {
         SECard {
             Text("Titles").font(.headline)
             HStack {
@@ -301,7 +294,7 @@ public struct StudioView: View {
         }
     }
 
-    private var cues: some View {
+    var cues: some View {
         SECard {
             HStack {
                 Text("Cues").font(.headline); Spacer()
@@ -341,7 +334,7 @@ public struct StudioView: View {
     }
 
     // MARK: mixer
-    private var mixer: some View {
+    var mixer: some View {
         SECard {
             Text("Mixer").font(.headline)
             if s.channels.isEmpty { Text("No microphones in this show.").foregroundStyle(SE.muted) }
@@ -412,7 +405,7 @@ public struct StudioView: View {
     }
 
     // MARK: autopilot
-    private var autopilot: some View {
+    var autopilot: some View {
         SECard {
             Text("Autopilot").font(.headline)
             if let f = s.follow {

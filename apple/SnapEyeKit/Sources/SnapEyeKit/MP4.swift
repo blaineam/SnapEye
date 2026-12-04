@@ -260,41 +260,75 @@ public final class MP4Reader: @unchecked Sendable {
         (reader, output) = try Self.makeReader(asset: asset, track: track)
     }
 
-    /// The file's sound as interleaved stereo Float at 48 kHz: `frames` sample frames starting `atMicros` into the file
-    /// into `out` (zero-filled first, so a short or missing track leaves silence). Returns the number of sample frames
-    /// that are real sound: 0 when the file has no sound track. AVAssetReader hides the AAC encoder delay, so the times
-    /// are the file's own.
-    public func readAudio(atMicros: Int64, frames: Int, into out: UnsafeMutablePointer<Float>) -> Int {
-        memset(out, 0, frames * 2 * MemoryLayout<Float>.size)
+    // The sound is read the way the engine pulls it: in short chunks, one after the other. One AVAssetReader stays open and
+    // each chunk continues where the last ended; only a jump (a seek, a loop) opens a new one. (A new reader per 50 ms
+    // chunk is slow and, under load, was the cause of clip sound dropping out.)
+    private var audioReader: AVAssetReader?
+    private var audioOutput: AVAssetReaderTrackOutput?
+    private var audioNext = -1                   // the absolute frame the next chunk should start at to continue
+    private var audioCarry: [Float] = []         // interleaved samples already decoded for frame `audioNext`
+    private var audioEnded = false
+    private lazy var hasAudioTrack: Bool = !AVURLAsset(url: url).tracks(withMediaType: .audio).isEmpty
+
+    private func restartAudio(at frame: Int) -> Bool {
+        audioReader?.cancelReading(); audioReader = nil; audioOutput = nil; audioCarry = []; audioEnded = false
         let asset = AVURLAsset(url: url)
-        guard frames > 0, let track = asset.tracksSync(.audio).first, let r = try? AVAssetReader(asset: asset) else { return 0 }
+        guard let track = asset.tracks(withMediaType: .audio).first, let r = try? AVAssetReader(asset: asset) else { return false }
         let o = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
         ])
-        r.timeRange = CMTimeRange(start: CMTime(value: atMicros, timescale: 1_000_000), duration: CMTime(value: Int64(frames), timescale: 48_000))
-        guard r.canAdd(o) else { return 0 }
+        r.timeRange = CMTimeRange(start: CMTime(value: Int64(frame), timescale: 48_000), duration: .positiveInfinity)
+        guard r.canAdd(o) else { return false }
         r.add(o)
-        guard r.startReading() else { return 0 }
-        let startFrame = Int((Double(atMicros) * 48_000 / 1_000_000).rounded())
-        var real = 0
-        while let sb = o.copyNextSampleBuffer() {
+        guard r.startReading() else { return false }
+        audioReader = r; audioOutput = o; audioNext = frame
+        return true
+    }
+
+    /// The file's sound as interleaved stereo Float at 48 kHz: `frames` sample frames starting `atMicros` into the file
+    /// into `out` (zero-filled first, so a short or missing track leaves silence). Returns the number of sample frames
+    /// that are real sound: 0 when the file has no sound track or the chunk is past its end. AVAssetReader hides the AAC
+    /// encoder delay, so the times are the file's own.
+    public func readAudio(atMicros: Int64, frames: Int, into out: UnsafeMutablePointer<Float>) -> Int {
+        memset(out, 0, frames * 2 * MemoryLayout<Float>.size)
+        guard frames > 0, hasAudioTrack else { return 0 }
+        let start = Int((Double(atMicros) * 48_000 / 1_000_000).rounded())
+        if audioReader == nil || start != audioNext {
+            guard restartAudio(at: start) else { return 0 }
+        } else if audioEnded && audioCarry.isEmpty { audioNext = start + frames; return 0 }
+        var filled = 0, real = 0
+        // Whatever was left over from the last sample buffer comes first.
+        if !audioCarry.isEmpty {
+            let n = min(frames, audioCarry.count / 2)
+            audioCarry.withUnsafeBufferPointer { memcpy(out, $0.baseAddress!, n * 2 * 4) }
+            audioCarry.removeFirst(n * 2); filled = n; real = n
+        }
+        while filled < frames, let o = audioOutput, let sb = o.copyNextSampleBuffer() {
             guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-            let pts = CMSampleBufferGetPresentationTimeStamp(sb)
-            var at = Int((pts.seconds * 48_000).rounded()) - startFrame          // where this block lands in `out`
             var count = CMSampleBufferGetNumSamples(sb)
+            let bufStart = Int((CMSampleBufferGetPresentationTimeStamp(sb).seconds * 48_000).rounded())
+            let cursor = start + filled
             var skip = 0
-            if at < 0 { skip = -at; at = 0 }
+            if bufStart < cursor { skip = cursor - bufStart }
+            else if bufStart > cursor {                       // a gap in the file: silence up to where the sound resumes
+                let gap = min(bufStart - cursor, frames - filled); filled += gap; real += gap
+                if filled >= frames { audioCarry = []; /* the buffer is dropped: gaps are rare and short */ break }
+            }
             count -= skip
-            guard count > 0, at < frames else { continue }
-            count = min(count, frames - at)
+            guard count > 0 else { continue }
             var length = 0; var ptr: UnsafeMutablePointer<CChar>?
             guard CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &ptr) == kCMBlockBufferNoErr, let base = ptr else { continue }
+            count = min(count, length / 8 - skip)
+            guard count > 0 else { continue }
             let src = UnsafeRawPointer(base).assumingMemoryBound(to: Float.self) + skip * 2
-            if (skip + count) * 2 * MemoryLayout<Float>.size > length { count = max(0, length / (2 * MemoryLayout<Float>.size) - skip) }
-            memcpy(out + at * 2, src, count * 2 * MemoryLayout<Float>.size)
-            real = max(real, at + count)
+            let take = min(count, frames - filled)
+            memcpy(out + filled * 2, src, take * 2 * 4)
+            filled += take; real += take
+            if take < count { audioCarry = Array(UnsafeBufferPointer(start: src + take * 2, count: (count - take) * 2)) }
         }
+        if filled < frames { audioEnded = true }
+        audioNext = start + frames
         return real
     }
 }
