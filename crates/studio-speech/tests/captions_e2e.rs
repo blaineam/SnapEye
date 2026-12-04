@@ -26,7 +26,7 @@ const SAID: [(&str, &str); 3] = [
     ),
     (
         "none__chatter-2",
-        "Please turn to page forty two, and we will stand by for the offering while the choir comes forward.",
+        "Please turn to page forty two, and we will stand by for the announcements while the band comes forward.",
     ),
     ("none__other-command", "Studio, turn up the lights."),
 ];

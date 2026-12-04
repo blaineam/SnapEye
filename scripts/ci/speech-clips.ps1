@@ -14,7 +14,7 @@ $clips = [ordered]@{
     'none__near-standup'        = 'Studio, please stand up.'
     'none__other-command'       = 'Studio, turn up the lights.'
     'none__chatter-1'           = 'Good morning everyone, thank you for coming. We will cut the cake after the service and be back in five minutes.'
-    'none__chatter-2'           = 'Please turn to page forty two, and we will stand by for the offering while the choir comes forward.'
+    'none__chatter-2'           = 'Please turn to page forty two, and we will stand by for the announcements while the band comes forward.'
 }
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
 Write-Host "voice: $($synth.Voice.Name)"
