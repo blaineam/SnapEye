@@ -300,7 +300,7 @@ fn read_video(
     emit(&buf, &tx, &mut sent_config);
 }
 
-#[cfg(feature = "ffmpeg-tools")]
+#[cfg(any(windows, feature = "ffmpeg-tools"))]
 /// Cuts an ADTS byte stream into raw AAC frames and reads the AudioSpecificConfig from the
 /// first header. Shared by every encoder that produces ADTS.
 pub struct AdtsParser {
@@ -310,7 +310,7 @@ pub struct AdtsParser {
     config_sent: bool,
 }
 
-#[cfg(feature = "ffmpeg-tools")]
+#[cfg(any(windows, feature = "ffmpeg-tools"))]
 impl AdtsParser {
     pub fn new(sample_rate: u32) -> Self {
         Self {
@@ -375,7 +375,7 @@ fn read_audio(mut out: impl Read, tx: Sender<Packet>, rate: u32) {
     }
 }
 
-#[cfg(feature = "ffmpeg-tools")]
+#[cfg(any(windows, feature = "ffmpeg-tools"))]
 /// BGRA to NV12 (BT.709, limited range), the input format of the hardware and Media Foundation
 /// H.264 encoders. `w` and `h` must be even.
 pub fn bgra_to_nv12(bgra: &[u8], w: usize, h: usize) -> Vec<u8> {
@@ -417,7 +417,7 @@ pub fn bgra_to_nv12(bgra: &[u8], w: usize, h: usize) -> Vec<u8> {
     out
 }
 
-#[cfg(feature = "ffmpeg-tools")]
+#[cfg(any(windows, feature = "ffmpeg-tools"))]
 /// Interleaved f32 to little-endian 16-bit PCM, as the AAC encoders of the operating systems take.
 pub fn f32_to_s16le(samples: &[f32]) -> Vec<u8> {
     samples

@@ -4188,13 +4188,17 @@ mod tests {
                     .unwrap()["destinations"][0]
                     .clone();
                 if d["state"] == "live"
-                    && server.sessions().last().is_some_and(|x| x.video.len() > 90)
+                    // enough of the show to look 1.5 s in, however slowly this machine renders
+                    && server
+                        .sessions()
+                        .last()
+                        .is_some_and(|x| x.video.len() > 20 && x.video.last().is_some_and(|v| v.0 >= 2500))
                 {
                     break;
                 }
                 assert!(
-                    t.elapsed() < Duration::from_secs(30),
-                    "{label}: never live {d}"
+                    t.elapsed() < Duration::from_secs(120),
+                    "{label}: never reached 2.5 s of stream {d}"
                 );
             }
             let r = handle(

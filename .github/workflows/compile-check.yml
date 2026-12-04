@@ -38,3 +38,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The app as shipped: no test features (the test-only ffmpeg encoder is switched on for tests by a
+      # dev-dependency, which hid a missing import from the line above).
+      - run: cargo check -p snapeye-app --locked
