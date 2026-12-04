@@ -218,6 +218,7 @@ pub struct Engine {
     bug: crate::bug::BugPainter,
     overlays: crate::overlay::OverlayPainter,
     thumbs: crate::thumbs::Thumbnails,
+    guides: crate::guides::Guides,
     /// Outputs that are a different shape from the program, with where each window is looking.
     formats: Vec<(studio_core::bug::OutputKind, crate::format::OutputFormat)>,
     follows: Vec<crate::format::Follow>,
@@ -249,6 +250,7 @@ impl Engine {
             bug: crate::bug::BugPainter::new(),
             overlays: crate::overlay::OverlayPainter::new(),
             thumbs: Default::default(),
+            guides: Default::default(),
             formats: Vec::new(),
             follows: Vec::new(),
             centers: Vec::new(),
@@ -463,6 +465,11 @@ impl Engine {
             };
             self.centers[i] = self.follows[i].step(target, f.follow_speed);
         }
+    }
+
+    /// Guides on the operator's preview only (safe areas, thirds, centre, shape markers).
+    pub fn set_guides(&mut self, guides: crate::guides::Guides) {
+        self.guides = guides;
     }
 
     /// Ask for live thumbnails of sources and scenes (for the operator's strip), or stop them.
@@ -1002,7 +1009,8 @@ impl Engine {
         let marks = self.studio.bug_layers(now, output);
         let ovs = self.studio.overlay_layers(now, output);
         let shaped = self.formats.iter().position(|(k, _)| *k == output);
-        if marks.is_empty() && ovs.is_empty() && shaped.is_none() {
+        let guides = output == studio_core::bug::OutputKind::Preview && self.guides.any();
+        if marks.is_empty() && ovs.is_empty() && shaped.is_none() && !guides {
             return None;
         }
         let mut f = match shaped {
@@ -1024,6 +1032,9 @@ impl Engine {
         };
         self.bug.paint(&mut f, &marks);
         self.overlays.paint(&mut f, &ovs);
+        if guides {
+            crate::guides::paint(&mut f, &self.guides);
+        }
         Some(f)
     }
 }
