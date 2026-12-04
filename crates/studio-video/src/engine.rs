@@ -126,6 +126,8 @@ pub struct TickJob {
     uploads: Vec<(String, Frame)>,
     /// Scenes to draw besides the program: (key, scene id), plus the preview and sanctuary ones.
     aux: Vec<(AuxKind, String)>,
+    /// Test hook: how long `render` pretends the GPU takes.
+    delay: Option<std::time::Duration>,
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
 }
 
@@ -148,6 +150,9 @@ impl TickJob {
     /// The GPU work: upload the new source pictures and draw the program. Takes as long as the
     /// machine takes; holds no lock.
     pub fn render(mut self) -> RenderedTick {
+        if let Some(d) = self.delay {
+            std::thread::sleep(d);
+        }
         for (id, f) in &self.uploads {
             self.program.set_source_frame(id, f);
         }
@@ -200,6 +205,7 @@ pub struct Engine {
     stinger: Option<crate::stinger::Stinger>,
     sanctuary_scene: Option<String>,
     aux: AuxRenders,
+    render_delay: Option<std::time::Duration>,
     bug: crate::bug::BugPainter,
 }
 
@@ -228,6 +234,7 @@ impl Engine {
             stinger: None,
             sanctuary_scene: None,
             aux: AuxRenders::default(),
+            render_delay: None,
         }
     }
 
@@ -371,6 +378,12 @@ impl Engine {
     /// the stream shows cameras). `None` mirrors the program.
     pub fn set_sanctuary_scene(&mut self, scene: Option<&str>) {
         self.sanctuary_scene = scene.map(String::from);
+    }
+
+    /// For tests: make every tick's render phase take at least this long, as a slow GPU would
+    /// (the sleep is in [`TickJob::render`], where no lock is held).
+    pub fn set_render_delay_for_tests(&mut self, d: Option<std::time::Duration>) {
+        self.render_delay = d;
     }
 
     /// Which extra pictures each tick draws in its render phase (see [`AuxRenders`]).
@@ -789,6 +802,7 @@ impl Engine {
             }
         }
         Ok(TickJob {
+            delay: self.render_delay,
             aux,
             now,
             program: self.program.take().expect("checked above"),

@@ -120,11 +120,16 @@ pub fn read_pipeline(path: &Path) -> Vec<String> {
         "filesrc".into(),
         format!("location=\"{}\"", path.display()),
     ];
-    args.extend(
-        "! decodebin ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1"
-            .split_whitespace()
-            .map(String::from),
-    );
+    // Our own MP4s are H.264: read them with the decoder that never holds pictures back.
+    let tail = if path.extension().is_some_and(|e| e == "mp4") && h264_decoder() != "decodebin" {
+        format!(
+            "! qtdemux name=d d.video_0 ! queue ! h264parse ! {} ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1 sync=false",
+            h264_decoder()
+        )
+    } else {
+        "! decodebin ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1 sync=false".to_string()
+    };
+    args.extend(tail.split_whitespace().map(String::from));
     args
 }
 
@@ -177,7 +182,7 @@ pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
     };
     args.extend(
         format!(
-            "! {demux} name=d d.audio_0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels={channels} ! fdsink fd=1"
+            "! {demux} name=d d.audio_0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels={channels} ! fdsink fd=1 sync=false"
         )
         .split_whitespace()
         .map(String::from),
@@ -199,6 +204,40 @@ pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
             .map(|b| f32::from_le_bytes(*b))
             .collect(),
     )
+}
+
+/// The decoder part of a pipeline that reads H.264 we wrote ourselves. Where libav is installed
+/// it is `avdec_h264` on one thread: with its default frame threads (or VideoToolbox) the decoder
+/// sits on the last pictures at the end of the stream and, on a busy machine, now and then
+/// does not give them up before the pipeline ends. One thread has nothing to flush, so every
+/// picture arrives, every time. Without libav it is `decodebin`.
+pub fn h264_decoder() -> &'static str {
+    static D: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
+    D.get_or_init(|| {
+        if has_element("avdec_h264") {
+            "avdec_h264 max-threads=1"
+        } else {
+            "decodebin"
+        }
+    })
+}
+
+/// How many pictures an MP4 or WebM file written by us holds, from its sample table (`stsz`), or
+/// `None` when it cannot be read that way (a WebM, an unusual file).
+pub fn mp4_sample_count(path: &Path) -> Option<u64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    // The movie box is written at the end of the file.
+    let tail = len.min(8 << 20);
+    f.seek(SeekFrom::Start(len - tail)).ok()?;
+    let mut buf = Vec::with_capacity(tail as usize);
+    f.take(tail).read_to_end(&mut buf).ok()?;
+    // The video track's table comes first in files we write (the sound is muxed in as a second
+    // track); `stsz`: type, version and flags, sample size, sample count.
+    let at = buf.windows(4).position(|w| w == b"stsz")?;
+    let count = buf.get(at + 12..at + 16)?;
+    Some(u64::from(u32::from_be_bytes(count.try_into().ok()?)))
 }
 
 /// Is a GStreamer element installed?
@@ -672,6 +711,20 @@ impl FrameSink for GstSink {
             }
             let _ = std::fs::remove_file(&video);
         }
+        // GStreamer very occasionally loses the last picture or two at the end of a file when the
+        // machine is starved. Say so rather than hand back a file that is shorter than reported.
+        if !self.webm {
+            if let Some(held) = mp4_sample_count(&self.path) {
+                if held < self.next {
+                    return Err(RecordError::Sink(format!(
+                        "the encoder lost the last {} of {} pictures at the end of {}",
+                        self.next - held,
+                        self.next,
+                        self.path.display()
+                    )));
+                }
+            }
+        }
         Ok(self.next)
     }
 }
@@ -858,8 +911,17 @@ impl SegmentCodec for H264SegmentCodec {
                 }
             }
         }
+        // Two spare copies of the last picture go in after the real ones: when the pipeline loses
+        // pictures at the end of the stream (it now and then does on a starved machine) it is
+        // these that go, and the segment still decodes to all its real pictures.
+        let size = w as usize * h as usize * 4;
+        if raw.len() >= size {
+            let last = raw[raw.len() - size..].to_vec();
+            raw.extend_from_slice(&last);
+            raw.extend_from_slice(&last);
+        }
         let line = format!(
-            "fdsrc fd=0 ! rawvideoparse format=bgra width={w} height={h} framerate={}/1 ! videoconvert ! {} ! h264parse ! video/x-h264,stream-format=byte-stream ! fdsink fd=1",
+            "fdsrc fd=0 ! rawvideoparse format=bgra width={w} height={h} framerate={}/1 ! videoconvert ! {} ! h264parse ! video/x-h264,stream-format=byte-stream ! fdsink fd=1 sync=false",
             self.fps,
             encoder_fragment(&self.encoder, auto_kbps(w, h, self.fps), self.fps)
         );
@@ -895,16 +957,23 @@ impl SegmentCodec for H264SegmentCodec {
             pts.push(u64::from_le_bytes(b.try_into().map_err(|_| bad())?));
             at += 8;
         }
-        let args: Vec<String> = "-q fdsrc fd=0 ! h264parse ! decodebin ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1"
-            .split_whitespace()
-            .map(String::from)
-            .collect();
+        let args: Vec<String> = format!(
+            "-q fdsrc fd=0 ! h264parse ! {} ! videoconvert ! video/x-raw,format=RGBA ! fdsink fd=1 sync=false",
+            h264_decoder()
+        )
+        .split_whitespace()
+        .map(String::from)
+        .collect();
         let size = w as usize * h as usize * 4;
         // The decoder now and then drops the very last picture at end of stream: decode again,
         // and if it still comes up one short, hold the last picture for the missing time.
         let mut raw = run_filter(&args, data[at..].to_vec())?;
-        if raw.len() != size * n {
+        if raw.len() < size * n {
             raw = run_filter(&args, data[at..].to_vec())?;
+        }
+        // (The stream carries spare copies of the last picture; only the real ones are kept.)
+        if raw.len() > size * n {
+            raw.truncate(size * n);
         }
         if raw.len() + size == size * n && raw.len() >= size {
             let last = raw[raw.len() - size..].to_vec();
