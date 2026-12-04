@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use studio_audio_rt::engine::{ClipFollow, Engine as AudioEngine};
@@ -22,17 +23,31 @@ use studio_video::frame::Frame;
 use studio_video::sources::VideoSource;
 
 /// A clip's picture source the host keeps a handle to (to prime it).
-struct SharedVideo(Arc<Mutex<ClipSource>>);
+struct SharedVideo {
+    src: Arc<Mutex<ClipSource>>,
+    /// The clip ended with "go to black": show black instead of its last picture (once).
+    black: Arc<AtomicBool>,
+    sent_black: bool,
+    size: (u32, u32),
+}
 
 impl VideoSource for SharedVideo {
     fn poll(&mut self, now: Micros) -> Option<Frame> {
-        self.0.try_lock().ok()?.poll(now)
+        if self.black.load(Ordering::Relaxed) {
+            if self.sent_black {
+                return None;
+            }
+            self.sent_black = true;
+            return Some(Frame::solid(self.size.0, self.size.1, [0, 0, 0, 255], now));
+        }
+        self.sent_black = false;
+        self.src.try_lock().ok()?.poll(now)
     }
     fn size(&self) -> Option<(u32, u32)> {
-        self.0.lock().ok()?.size()
+        self.src.lock().ok()?.size()
     }
     fn describe(&self) -> String {
-        self.0
+        self.src
             .lock()
             .map(|s| s.describe())
             .unwrap_or_else(|_| "clip".into())
@@ -59,6 +74,7 @@ struct Open {
     video: Option<Arc<Mutex<ClipSource>>>,
     audio: Option<Arc<Mutex<ClipAudio>>>,
     pos: Option<Arc<ClipPosition>>,
+    black: Arc<AtomicBool>,
     /// Primed at the start (idle) already.
     primed: bool,
 }
@@ -148,12 +164,21 @@ impl ClipHost {
                         video: None,
                         audio: None,
                         pos: None,
+                        black: Arc::new(AtomicBool::new(false)),
                         primed: false,
                     };
                     if let Some(v) = clip.video {
                         let (src, pos) = ClipSource::new(v, name);
                         let shared = Arc::new(Mutex::new(src));
-                        video.add_source(id, Box::new(SharedVideo(shared.clone())));
+                        video.add_source(
+                            id,
+                            Box::new(SharedVideo {
+                                src: shared.clone(),
+                                black: open.black.clone(),
+                                sent_black: false,
+                                size: canvas,
+                            }),
+                        );
                         open.video = Some(shared);
                         open.pos = Some(pos);
                     }
@@ -196,6 +221,8 @@ impl ClipHost {
             let (state, position) = view
                 .as_ref()
                 .map_or((ClipState::Idle, 0), |v| (v.state, v.position_us));
+            o.black
+                .store(view.as_ref().is_some_and(|v| v.black), Ordering::Relaxed);
             if let Some(p) = &o.pos {
                 p.set(position, state != ClipState::Idle || position > 0);
             }

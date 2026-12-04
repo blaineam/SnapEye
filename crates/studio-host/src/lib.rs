@@ -3247,6 +3247,135 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The four things a clip can do when it ends, each with a short generated clip: hold the last
+    /// picture, go to black, go back to the scene before, go to the next cue.
+    #[test]
+    fn a_clip_does_what_it_was_told_when_it_ends() {
+        let _turn = heavy();
+        let tools = |n: &str| {
+            std::process::Command::new(n)
+                .arg("-version")
+                .output()
+                .is_ok()
+        };
+        if !tools("ffmpeg") {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_FFMPEG").is_none(),
+                "ffmpeg is required here to make the test clip but missing"
+            );
+            eprintln!("skipped: needs ffmpeg to make a test clip");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("snapeye-host-ends-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Short.mp4");
+        let made = std::process::Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=1:size=320x180:rate=25",
+            ])
+            .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=1"])
+            .args(["-c:v", "mpeg4", "-c:a", "aac", "-shortest", "-y"])
+            .arg(&file)
+            .status()
+            .unwrap();
+        assert!(made.success(), "ffmpeg could not make the test clip");
+        let brightness = |s: &StudioState| -> f64 {
+            let f = s.program_frame().expect("a program picture");
+            let px = f.rgba.as_chunks::<4>().0;
+            px.iter()
+                .map(|p| (p[0] as f64 + p[1] as f64 + p[2] as f64) / 3.0)
+                .sum::<f64>()
+                / px.len() as f64
+        };
+        for ending in ["hold", "black", "previous", "next_cue"] {
+            let s = StudioState::default();
+            let st = handle(&s, &json!({"op": "state"}));
+            if st["state"]["preview"]["video"].is_null() {
+                eprintln!("skipped: no graphics adapter on this machine");
+                return;
+            }
+            let press =
+                |id: &str, arg: Value| handle(&s, &json!({"op": "press", "id": id, "arg": arg}));
+            let item = |r: &Value| {
+                r["state"]["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|i| i["kind"] == "clip")
+                    .cloned()
+                    .unwrap()
+            };
+            let r = press("media_import", json!({"path": file}));
+            assert_eq!(r["ok"], true, "{r}");
+            let id = item(&r)["id"].as_str().unwrap().to_string();
+            let r = press("media_scene", json!(id));
+            let scene = item(&r)["sceneId"].as_str().unwrap().to_string();
+            let r = press("media_set", json!({"id": id, "onEnd": ending}));
+            assert_eq!(r["ok"], true, "{ending}: {r}");
+            for _ in 0..200 {
+                if item(&handle(&s, &json!({"op": "state"})))["preparing"] != true {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            // Pulpit on air first, then the clip's scene over it.
+            press("preview:pulpit", Value::Null);
+            press("cut", Value::Null);
+            press(&format!("preview:{scene}"), Value::Null);
+            press("cut", Value::Null);
+            let r = press("media_play", json!(id));
+            assert_eq!(r["ok"], true, "{ending}: {r}");
+            let mut ended = false;
+            for _ in 0..160 {
+                std::thread::sleep(Duration::from_millis(50));
+                let r = handle(&s, &json!({"op": "state"}));
+                if item(&r)["state"] == "ended" || r["state"]["preview"]["program"] != json!(scene)
+                {
+                    ended = true;
+                    break;
+                }
+            }
+            assert!(ended, "{ending}: the clip never ended");
+            std::thread::sleep(Duration::from_millis(400));
+            let r = handle(&s, &json!({"op": "state"}));
+            let program = r["state"]["preview"]["program"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            match ending {
+                "hold" => {
+                    assert_eq!(program, scene, "hold stays on the clip's scene");
+                    let (a, b) = (brightness(&s), {
+                        std::thread::sleep(Duration::from_millis(300));
+                        brightness(&s)
+                    });
+                    assert!(
+                        a > 20.0 && (a - b).abs() < 1.0,
+                        "hold keeps the last picture ({a}, {b})"
+                    );
+                }
+                "black" => {
+                    assert_eq!(program, scene, "black stays on the clip's scene");
+                    assert!(
+                        brightness(&s) < 8.0,
+                        "black blanks the picture ({})",
+                        brightness(&s)
+                    );
+                }
+                "previous" => {
+                    assert_eq!(program, "pulpit", "previous goes back to the scene before")
+                }
+                _ => assert_eq!(program, "wide", "next_cue goes to the first cue's scene"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_brand_mark_can_be_set_shown_and_removed_through_the_protocol() {
         let s = StudioState::default();
