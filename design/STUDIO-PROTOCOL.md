@@ -256,7 +256,7 @@ cleanup_loudness
   safe area). State items `{"kind":"overlay", id, name, overlay_kind, preset, fields, image, anchor,
   margin_pct, size_pct, opacity, anim_in, anim_out, hold_ms, outputs, countdown, ticker, on,
   alpha, lines}`. The edit list keeps `overlay_events` (set, show, hide, clear; ripple delete
-  carries the state), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
+  carries the state; `EditList::overlay_draws_at(t, safe_area)` gives a re-render the overlays on the recording output at program time `t`, in the animation phase they were in, bottom first), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
 - **Guests.** A guest is a remote person whose picture arrives as a source (the transport is the
   io worker's); its id is also the id of its source and its full-canvas scene, and the source name
   is the guest's name, which is what a layout tile's name label shows. `guest_add {name, id?,

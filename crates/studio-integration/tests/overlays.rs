@@ -780,3 +780,118 @@ fn comments_come_in_are_pinned_hidden_and_put_on_screen() {
     }
     assert_eq!(items(&s, "comment").len(), 500);
 }
+
+#[test]
+fn a_re_render_gets_the_overlays_in_the_phase_they_were_in() {
+    use studio_core::bug::SafeArea;
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"lower-third-classic","id":"lt","fields":{"title":"Ann"}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"countdown-corner","id":"cd","countdown":{"duration_ms":60000}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"banner-top","id":"bn","hold_ms":2000,"outputs":{"recording":false}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"social-handle","id":"so","hold_ms":2000,"anim_in":{"kind":"fade","duration_ms":500},"anim_out":{"kind":"fade","duration_ms":500}})
+    )));
+    s.start_recording(secs(100)).unwrap();
+    assert!(ok(&press(
+        &mut s,
+        secs(102),
+        "overlay_show",
+        json!({"id":"lt"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(103),
+        "overlay_show",
+        json!({"id":"cd"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(103),
+        "overlay_show",
+        json!({"id":"bn"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(104),
+        "overlay_show",
+        json!({"id":"so"})
+    )));
+    s.tick(secs(110)).unwrap(); // the handle's hold ends by itself
+    assert!(ok(&press(
+        &mut s,
+        secs(120),
+        "overlay_hide",
+        json!({"id":"lt"})
+    )));
+    s.tick(secs(125)).unwrap();
+    let (list, _) = s.stop_recording(secs(130)).unwrap();
+    let at = |t| list.overlay_draws_at(t, SafeArea::Off);
+    // before anything
+    assert!(at(secs(1)).is_empty());
+    // 0.2 s into the lower third: sliding in
+    let d = at(secs(2) + 200_000);
+    assert_eq!(d.len(), 1);
+    assert_eq!((d[0].overlay.id.as_str(), d[0].phase), ("lt", Phase::In));
+    assert!(d[0].alpha > 0.3 && d[0].alpha < 0.7 && d[0].dx < 0.0);
+    // the banner is not on the recording; the countdown counts from its show; order is by show time
+    let d = at(secs(4) + 250_000);
+    let ids: Vec<&str> = d.iter().map(|x| x.overlay.id.as_str()).collect();
+    assert_eq!(ids, ["lt", "cd", "so"]);
+    assert_eq!(d[1].lines[1], "00:59", "3.25 s into a 60 s countdown");
+    assert_eq!(d[2].phase, Phase::In);
+    // the handle held 2 s after its fade in, then faded out and is gone
+    assert_eq!(
+        at(secs(5) + 700_000)
+            .iter()
+            .find(|x| x.overlay.id == "so")
+            .unwrap()
+            .phase,
+        Phase::Hold
+    );
+    assert_eq!(
+        at(secs(6) + 750_000)
+            .iter()
+            .find(|x| x.overlay.id == "so")
+            .unwrap()
+            .phase,
+        Phase::Out
+    );
+    assert!(at(secs(8)).iter().all(|x| x.overlay.id != "so"));
+    // the lower third came down at 20 s and is gone after its out animation
+    assert_eq!(
+        at(secs(20) + 100_000)
+            .iter()
+            .find(|x| x.overlay.id == "lt")
+            .unwrap()
+            .phase,
+        Phase::Out
+    );
+    assert!(at(secs(21)).iter().all(|x| x.overlay.id != "lt"));
+    // a re-shown overlay restarts its countdown
+    assert_eq!(
+        at(secs(25))
+            .iter()
+            .find(|x| x.overlay.id == "cd")
+            .unwrap()
+            .lines[1],
+        "00:38"
+    );
+}

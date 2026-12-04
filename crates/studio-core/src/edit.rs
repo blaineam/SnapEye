@@ -562,6 +562,62 @@ impl EditList {
         state
     }
 
+    /// The overlays to draw in a re-render at program time `t`, bottom first (in the order they
+    /// went up): only those on the recording output, each in the animation phase it was in at `t`
+    /// (a countdown counts from its last show; holds and zero-hides take it down by themselves, as
+    /// they did live). Gone once its out animation has ended.
+    pub fn overlay_draws_at(
+        &self,
+        t: Micros,
+        safe: crate::bug::SafeArea,
+    ) -> Vec<crate::overlay::OverlayDraw> {
+        use crate::overlay::{Overlay, OverlayRt};
+        let mut live: Vec<(Overlay, Option<OverlayRt>)> = Vec::new();
+        for e in self.overlay_events.iter().filter(|e| e.at <= t) {
+            match &e.op {
+                OverlayOp::Set { def } => match live.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                    Some(slot) => slot.0 = def.clone(),
+                    None => live.push((def.clone(), None)),
+                },
+                OverlayOp::Show => {
+                    if let Some(slot) = live.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                        slot.1 = Some(OverlayRt {
+                            shown_at: e.at,
+                            hiding_at: None,
+                        });
+                    }
+                }
+                OverlayOp::Hide => {
+                    if let Some(slot) = live.iter_mut().find(|(o, _)| o.id == e.overlay) {
+                        if let Some(rt) = slot.1.as_mut() {
+                            if rt.hiding_at.is_none() {
+                                rt.hiding_at = Some(e.at);
+                            }
+                        }
+                    }
+                }
+                OverlayOp::Clear => live.retain(|(o, _)| o.id != e.overlay),
+            }
+        }
+        let mut out: Vec<(Micros, crate::overlay::OverlayDraw)> = Vec::new();
+        for (o, rt) in live {
+            let Some(mut rt) = rt else { continue };
+            if !o.outputs.recording {
+                continue;
+            }
+            if rt.hiding_at.is_none() {
+                if let Some(at) = rt.auto_hide_at(&o, None).filter(|a| *a <= t) {
+                    rt.hiding_at = Some(at);
+                }
+            }
+            if let Some(d) = rt.draw(&o, t, None, safe) {
+                out.push((rt.shown_at, d));
+            }
+        }
+        out.sort_by_key(|(at, _)| *at);
+        out.into_iter().map(|(_, d)| d).collect()
+    }
+
     pub fn record_bug(&mut self, ev: BugEvent) {
         self.bug_events.push(ev);
     }
