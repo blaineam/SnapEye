@@ -15,7 +15,7 @@ fn forbidden() -> Vec<String> {
 }
 
 /// Literals that are file-format keys or accepted input prefixes, not words shown to anyone.
-const ALLOWED: &[&str] = &["ccli:", "ccliNo"];
+const ALLOWED: &[&str] = &["ccli:", "ccliNo", "scripture"];
 
 fn literals(line: &str) -> Vec<String> {
     let mut out = Vec::new();
