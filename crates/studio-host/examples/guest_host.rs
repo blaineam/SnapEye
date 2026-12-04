@@ -85,8 +85,14 @@ fn main() {
             }
         }
         if scene && !varies {
-            handle(&s, &json!({"op": "press", "id": "preview:guest1"}));
-            handle(&s, &json!({"op": "press", "id": "cut"}));
+            handle(
+                &s,
+                &json!({"op": "press", "id": "guest_preview", "arg": {"id": "guest1"}}),
+            );
+            handle(
+                &s,
+                &json!({"op": "press", "id": "guest_take", "arg": {"id": "guest1"}}),
+            );
             std::thread::sleep(Duration::from_millis(400));
             if let Some(f) = s.program_frame() {
                 let (mut lo, mut hi) = (255u8, 0u8);

@@ -38,6 +38,24 @@ pub(crate) struct HostSink {
 }
 
 impl HostSink {
+    /// Run something with the engine's rig (for the guests, who are made by the engine's own presses).
+    pub(crate) fn with_rig<R>(&self, f: impl FnOnce(&mut Rig) -> R) -> Option<R> {
+        self.rig.lock().ok().map(|mut g| f(&mut g))
+    }
+
+    pub(crate) fn elapsed_us(&self) -> u64 {
+        self.start.elapsed().as_micros() as u64
+    }
+
+    /// A mixer input with the source's id, so the page shows a fader and a meter.
+    pub(crate) fn ensure_channel(&self, id: &str, name: &str) {
+        if let Ok(mut m) = self.mixer.lock() {
+            if m.mixer_ref().channel_levels(id).is_none() {
+                let _ = m.add_channel(Channel::new(id, name, "master"));
+            }
+        }
+    }
+
     pub(crate) fn new(
         rig: Arc<Mutex<Rig>>,
         start: Instant,

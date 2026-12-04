@@ -820,24 +820,34 @@ platform, author, text, at_ms}] (newest 100, oldest first), youtubeKeySet}`. Pre
 interval the service gives. Refusals and errors are plain words (a missing key, a video that is not
 live, an exhausted quota).
 
-## Guests (`studio-host` guests surface)
+## Guests (transport, `studio-host` guests surface)
 
-A guest joins from a browser (`/guest/` in the web app) by an invite: the same WebRTC path as a phone
-camera. Each guest waits in a green room (nothing on air, no sound) until they are brought in.
+The engine owns the guest model (`guest_add`, `guest_admit`, `guest_preview`, `guest_take`,
+`guest_mute`, `guest_remove`; see "Overlay library, guests and comments"). The host's guests surface is
+the transport: each invite is a WebRTC link (the phone-camera path) from the browser guest page
+(`/guest/` in the web app).
 
-State item `{kind:"guests", id:"guests", guests:[{id, name, state:"invited"|"connecting"|"green_room"|"on"|
-"lost"|"failed"|"removed", offerCode, error, admitted, muted, pictureAgeMs, thumb (a small PNG data
-URL, green room and on), source (the source and scene id once on)}]}`. The guest's name is the one they
-typed on the page (it travels in the answer code); until then it is the invite's name or "Guest".
+State item `{kind:"guests", id:"guests", guests:[{id, name, state:"invited"|"connecting"|"green_room"|
+"on"|"lost"|"failed"|"removed", offerCode, error, admitted, muted, pictureAgeMs, thumb (a small PNG
+data URL), source}]}`: the link and its green-room preview; the engine's `guest` items carry the
+status. Transport presses: `guest_invite {name?}` (gives `offerCode`; the guest opens
+`<web app>/guest/#o=<offerCode>`), `guest_answer {id, code}` (the answer code the guest's page shows;
+the name the guest typed travels in it), `guest_reconnect {id}` (a fresh `offerCode` for the same
+guest after the link dropped). When a guest is really there the host presses the engine's `guest_add`
+(a source and scene named for them, a mixer input) and pushes their picture; their sound is heard only
+while admitted and not muted. Host cues for target `guests` (`admit`, `hold`, `mute`, `remove`) drive
+the transport; `remove` hangs up. Reaching a guest outside the local network needs a route for the
+media (a VPN or an open port); no relay server is built, and the signalling mailbox is not wired to
+guests yet (the answer is pasted).
 
-Presses: `guest_invite {name?}` (makes the invite; give the guest `offerCode` as a link
-`<web app>/guest/#o=<offerCode>` or as the code), `guest_answer {id, code}` (the answer code the guest's
-page shows; paste or relay it), `guest_admit {id}` (a scene named after the guest, a mixer input, the
-picture and sound go live), `guest_unadmit {id}` (back to the green room), `guest_mute {id, on}`,
-`guest_reconnect {id}` (a fresh `offerCode` for the same guest after the link dropped; the guest opens
-it again), `guest_remove {id}`. Reaching a guest outside the local network needs a route for the media
-(a VPN or an open port); no relay server is built, and the signalling mailbox is not wired to guests yet
-(the answer is pasted).
+**Host work the engine asks for.** The tick drains `Studio::take_host_cues` into a bus read by
+target: `guests` as above; `destinations` `{type:"enable", only:[ids]}` turns on exactly those
+destinations and stops the others; `comments` hide and ban stay on the screen (reading chat is anonymous or
+read-only, so nothing is sent back to the platforms). Chat from the readers becomes `comment_add`
+presses (id `<platform>:<message id>`). About every 2 seconds the host presses `preflight_inputs` with
+the mode `stream`, each destination's enabled and key facts, and the stream's bitrate; disk space,
+upload speed and which sources are live are not measured yet, so those checks stay unknown. Streaming
+sets `Studio::set_live`.
 
 ## Presentation surface (`studio-host` `present`)
 

@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 mod chat;
 mod clips;
+mod cues;
 mod guests;
 mod media;
 mod phone;
@@ -1831,6 +1832,17 @@ fn start(config: &HostConfig) -> Running {
     let follow_tick = follow.clone();
     let pres = present::PresentationSurface::new(follow.clone());
     let pres_tick = pres.ticker();
+    let guest_surface = guests::GuestSurface::new(
+        rig.clone(),
+        phone_start,
+        config.phone_bind.clone(),
+        phone_audio.clone(),
+        audio.clone(),
+    );
+    let guest_handle = guest_surface.handle();
+    let chat_surface = chat::ChatSurface::new(chat_store);
+    let chat_hub = chat_surface.hub();
+    let cue_bus = cues::CueBus::default();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
         .with(Projected::new(
@@ -1850,13 +1862,7 @@ fn start(config: &HostConfig) -> Running {
             phone_audio.clone(),
             audio.clone(),
         ))
-        .with(guests::GuestSurface::new(
-            rig.clone(),
-            phone_start,
-            config.phone_bind.clone(),
-            phone_audio.clone(),
-            audio.clone(),
-        ))
+        .with(guest_surface)
         // Camera controls and colour matching (cameras are added as their back ends are set up).
         .with(Projected::new(
             cameras.clone(),
@@ -1866,7 +1872,7 @@ fn start(config: &HostConfig) -> Running {
         // Network cameras: discover, test, add (the login goes to the OS credential store), trust.
         .with(CameraManager::new(store))
         .with(stream::StreamSurface::new(broadcaster.clone(), stream_file))
-        .with(chat::ChatSurface::new(chat_store));
+        .with(chat_surface);
     let scene_ids = surface.scene_ids();
     let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
 
@@ -1880,6 +1886,8 @@ fn start(config: &HostConfig) -> Running {
         .spawn(move || {
             let mut next = Instant::now();
             let mut audio_done: u64 = 0;
+            let mut chat_seq: u64 = 0;
+            let mut preflight_tick: u32 = 0;
             let mut applied: std::collections::HashMap<String, studio_color::Grade> =
                 std::collections::HashMap::new();
             // The microphone is open only while autopilot is armed.
@@ -2010,7 +2018,68 @@ fn start(config: &HostConfig) -> Running {
                         studio.set_live(l);
                     }
                     let _ = pilot.tick(studio, now);
+                    // What the engine asks the outside parts to do, sorted by who acts.
+                    cue_bus.fill(studio.take_host_cues());
+                    // Chat read from the platforms goes into the comments feed.
+                    for m in chat_hub.after(chat_seq) {
+                        chat_seq = chat_seq.max(m.seq);
+                        let _ = studio.press(
+                            now,
+                            "comment_add",
+                            Some(&serde_json::json!({
+                                "text": m.text, "author": m.author, "platform": m.platform,
+                                "at": m.at_ms / 1000, "id": format!("{}:{}", m.platform, if m.id.is_empty() { m.seq.to_string() } else { m.id.clone() }),
+                            })),
+                        );
+                    }
+                    // The facts only the host knows, for the pre-flight check (about every 2 s).
+                    preflight_tick += 1;
+                    if preflight_tick.is_multiple_of(60) {
+                        if let Ok(b) = broadcast_tick.try_lock() {
+                            let dests: Vec<Value> = b
+                                .specs()
+                                .iter()
+                                .map(|d| {
+                                    serde_json::json!({"id": d.id, "name": d.name, "enabled": b.running(&d.id), "key_present": b.has_key(&d.id)})
+                                })
+                                .collect();
+                            let kbps: u32 = b
+                                .specs()
+                                .iter()
+                                .filter(|d| b.running(&d.id))
+                                .map(|d| d.video_kbps + d.audio_kbps)
+                                .sum();
+                            let _ = studio.press(
+                                now,
+                                "preflight_inputs",
+                                Some(&serde_json::json!({"mode": "stream", "destinations": dests, "stream_kbps": kbps})),
+                            );
+                        }
+                    }
                 }
+                guest_handle.apply_cues(&cue_bus.take("guests"));
+                // A show or preset was opened: turn on exactly the destinations it names.
+                for c in cue_bus.take("destinations") {
+                    if c.payload["type"] == "enable" {
+                        let only: Vec<String> = c.payload["only"]
+                            .as_array()
+                            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                            .unwrap_or_default();
+                        if let Ok(mut b) = broadcast_tick.lock() {
+                            for id in b.specs().iter().map(|d| d.id.clone()).collect::<Vec<_>>() {
+                                if !only.contains(&id) {
+                                    b.stop(&id);
+                                }
+                            }
+                            for id in &only {
+                                let _ = b.start(id);
+                            }
+                        }
+                    }
+                }
+                // Hiding or banning a comment is on the screen only: reading chat is anonymous
+                // (Twitch) or read-only (YouTube), so nothing is sent back to the platforms.
+                let _ = cue_bus.take("comments");
                 let mut levels: Vec<(String, f32)> = vec![];
                 if let Ok(mut a) = audio.lock() {
                     // The mixer runs on the show clock: one block per 1600 frames of wall time, so a
@@ -4001,7 +4070,7 @@ mod tests {
             eprintln!("skipped: no graphics adapter on this machine");
             return;
         }
-        let guests = |r: &Value| -> Vec<Value> {
+        let transport = |r: &Value| -> Vec<Value> {
             r["state"]["items"]
                 .as_array()
                 .unwrap()
@@ -4012,39 +4081,29 @@ mod tests {
                 .unwrap()
                 .clone()
         };
-        let scenes = |r: &Value| -> Vec<String> {
+        let engine = |r: &Value| -> Option<Value> {
             r["state"]["items"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|i| i["kind"] == "scene")
-                .map(|i| i["id"].as_str().unwrap().to_owned())
-                .collect()
+                .find(|i| i["kind"] == "guest" && i["id"] == "guest1")
+                .cloned()
         };
-        assert!(guests(&st).is_empty());
-        // refusals in words
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "guest_admit", "arg": {"id": "nobody"}}),
-        );
-        assert_eq!(r["ok"], false, "{r}");
-        // an invite
+        assert!(transport(&st).is_empty());
+        // an invite makes a link to wait on, and nothing in the show yet
         let r = handle(
             &s,
             &json!({"op": "press", "id": "guest_invite", "arg": {"name": "Ann"}}),
         );
         assert_eq!(r["ok"], true, "{r}");
-        let g = guests(&r)[0].clone();
+        let g = transport(&r)[0].clone();
         assert_eq!(
             (g["state"].as_str(), g["name"].as_str()),
             (Some("invited"), Some("Ann"))
         );
+        assert!(engine(&r).is_none(), "not in the show yet");
         let offer = g["offerCode"].as_str().unwrap().to_owned();
-        assert!(
-            !scenes(&r).contains(&"guest1".to_owned()),
-            "not in the show yet"
-        );
-        // the guest answers (a stand-in browser) with a name in the code
+        // the guest answers (a stand-in browser)
         let (mut phone, answer) = PhoneSender::answer("127.0.0.1:0", &offer).unwrap();
         let r = handle(
             &s,
@@ -4057,52 +4116,216 @@ mod tests {
         );
         assert_eq!(r["ok"], true, "{r}");
         assert!(phone.wait_connected(Duration::from_secs(15)));
+        // once they are really there the engine's guest model has them, waiting in the green room
         let t = Instant::now();
-        let mut state = String::new();
+        let mut found = None;
         while t.elapsed() < Duration::from_secs(20) {
             let _ = phone.send_audio(&[0xf8, 0xff, 0xfe, 1], Duration::from_millis(20));
             std::thread::sleep(Duration::from_millis(100));
-            state = guests(&handle(&s, &json!({"op": "state"})))[0]["state"]
-                .as_str()
-                .unwrap()
-                .to_owned();
-            if state == "green_room" {
+            let r = handle(&s, &json!({"op": "state"}));
+            if let Some(g) = engine(&r) {
+                found = Some((g, r));
                 break;
             }
         }
-        assert_eq!(state, "green_room", "waiting, not on air");
-        let r = handle(&s, &json!({"op": "state"}));
-        assert!(!scenes(&r).contains(&"guest1".to_owned()));
-        // brought in: a scene and a mixer input
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "guest_admit", "arg": {"id": "guest1"}}),
+        let (g, r) = found.expect("the guest reached the engine");
+        assert_eq!(
+            (
+                g["status"].as_str(),
+                g["name"].as_str(),
+                g["admitted"].as_bool()
+            ),
+            (Some("waiting"), Some("Ann"), Some(false))
         );
-        assert_eq!(r["ok"], true, "{r}");
-        assert!(scenes(&r).contains(&"guest1".to_owned()));
+        assert!(r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["kind"] == "scene" && i["id"] == "guest1"));
         assert!(r["state"]["items"]
             .as_array()
             .unwrap()
             .iter()
             .any(|i| i["kind"] == "channel" && i["id"] == "guest1"));
-        assert_eq!(guests(&r)[0]["state"], "on");
-        // muted, then removed
+        // the engine's presses bring them in, mute and remove them
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "guest_admit", "arg": {"id": "guest1"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(engine(&r).unwrap()["status"], "ready");
         let r = handle(
             &s,
             &json!({"op": "press", "id": "guest_mute", "arg": {"id": "guest1", "on": true}}),
         );
-        assert_eq!(guests(&r)[0]["muted"], true);
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(engine(&r).unwrap()["muted"], true);
         let r = handle(
             &s,
             &json!({"op": "press", "id": "guest_remove", "arg": {"id": "guest1"}}),
         );
         assert_eq!(r["ok"], true, "{r}");
-        assert!(guests(&r).is_empty());
-        assert!(
-            !scenes(&r).contains(&"guest1".to_owned()),
-            "taken out of the show"
-        );
+        assert!(engine(&r).is_none());
+        // the engine's cue hangs the transport up
+        let t = Instant::now();
+        while !transport(&handle(&s, &json!({"op": "state"}))).is_empty() {
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "the link was never hung up"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
         phone.close();
+    }
+
+    #[test]
+    fn opening_a_show_turns_on_its_destinations_and_the_preflight_gets_the_hosts_facts() {
+        use studio_io::rtmp_server::RtmpTestServer;
+        if studio_io::encode::find_ffmpeg().is_none() {
+            eprintln!("skipped: no ffmpeg for the test encoder");
+            return;
+        }
+        studio_io::secrets::use_memory_store_for_tests();
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let server = RtmpTestServer::start().unwrap();
+        for id in ["a", "b"] {
+            let r = handle(
+                &s,
+                &json!({"op": "press", "id": "stream_dest_save", "arg": {"id": id, "name": id, "kind": "rtmp",
+                    "url": server.url("live"), "key": format!("key-{id}"), "width": 320, "height": 180, "video_kbps": 500}}),
+            );
+            assert_eq!(r["ok"], true, "{r}");
+        }
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "show_add", "arg": {"title": "Sunday", "destinations": ["b"]}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let show_id = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "show")
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        handle(
+            &s,
+            &json!({"op": "press", "id": "stream_start", "arg": {"id": "a"}}),
+        );
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "show_open", "arg": {"id": show_id}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        // exactly the show's destinations: b goes on, a goes off
+        let state_of = |r: &Value, id: &str| -> String {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "stream")
+                .unwrap()["destinations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["id"] == id)
+                .unwrap()["state"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let t = Instant::now();
+        let mut pre = Value::Null;
+        loop {
+            std::thread::sleep(Duration::from_millis(250));
+            let r = handle(&s, &json!({"op": "state"}));
+            if let Some(p) = r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "preflight")
+            {
+                pre = p.clone();
+            }
+            if state_of(&r, "b") == "live" && state_of(&r, "a") == "idle" && pre["known"] == true {
+                break;
+            }
+            assert!(
+                t.elapsed() < Duration::from_secs(40),
+                "a={} b={} preflight={pre}",
+                state_of(&r, "a"),
+                state_of(&r, "b")
+            );
+        }
+        let checks = pre["checks"].as_array().unwrap();
+        let find = |id: &str| {
+            checks
+                .iter()
+                .find(|c| c["id"] == id)
+                .cloned()
+                .unwrap_or(Value::Null)
+        };
+        assert_ne!(find("destinations")["status"], "fail", "{pre}");
+        assert_ne!(find("keys")["status"], "fail", "{pre}");
+        handle(&s, &json!({"op": "press", "id": "stream_stop"}));
+    }
+
+    #[test]
+    fn chat_from_a_channel_reaches_the_comments_feed() {
+        use std::io::{BufRead, BufReader, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut sock in l.incoming().flatten() {
+                let mut r = BufReader::new(sock.try_clone().unwrap());
+                let mut line = String::new();
+                while r.read_line(&mut line).unwrap_or(0) > 0 {
+                    if line.starts_with("JOIN") {
+                        break;
+                    }
+                    line.clear();
+                }
+                let _ = sock.write_all(b":x 001 u :hi\r\n:u!u@u.tmi.twitch.tv JOIN #chan\r\n@display-name=Zed;id=z1;tmi-sent-ts=1700000000000 :zed!zed@zed.tmi.twitch.tv PRIVMSG #chan :hello from chat\r\n");
+                std::thread::sleep(Duration::from_secs(30));
+            }
+        });
+        let s = StudioState::default();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "chat_connect_twitch", "arg": {"channel": "#chan", "server": format!("127.0.0.1:{port}")}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let t = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(200));
+            let r = handle(&s, &json!({"op": "state"}));
+            let c = r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "comment")
+                .cloned();
+            if let Some(c) = c {
+                assert_eq!(
+                    (
+                        c["author"].as_str(),
+                        c["text"].as_str(),
+                        c["platform"].as_str()
+                    ),
+                    (Some("Zed"), Some("hello from chat"), Some("twitch"))
+                );
+                break;
+            }
+            assert!(t.elapsed() < Duration::from_secs(20), "no comment arrived");
+        }
+        handle(&s, &json!({"op": "press", "id": "chat_disconnect"}));
     }
 
     #[test]

@@ -31,6 +31,10 @@ pub struct ChatSurface {
 }
 
 impl ChatSurface {
+    pub fn hub(&self) -> ChatHub {
+        self.hub.clone()
+    }
+
     pub fn new(store: Arc<dyn SecretStore>) -> Self {
         Self {
             hub: ChatHub::default(),
@@ -90,8 +94,19 @@ impl Surface for ChatSurface {
                 if src.iter().any(|s| s.id == sid) {
                     return Ok(());
                 }
-                let conn = connect_twitch(self.hub.clone(), &channel, self.twitch.clone())
-                    .map_err(refuse)?;
+                // `server` (host:port, plain text) points at another chat server of the same kind: a
+                // relay of your own, or a stand-in for tests.
+                let endpoint = match text("server").split_once(':') {
+                    Some((host, port)) => TwitchEndpoint {
+                        host: host.to_owned(),
+                        port: port
+                            .parse()
+                            .map_err(|_| refuse("That server address is not host:port.".into()))?,
+                        tls: false,
+                    },
+                    None => self.twitch.clone(),
+                };
+                let conn = connect_twitch(self.hub.clone(), &channel, endpoint).map_err(refuse)?;
                 src.push(Source {
                     id: sid,
                     platform: "twitch",

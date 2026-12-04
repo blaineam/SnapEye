@@ -1,9 +1,9 @@
-//! Guests: people who join the show from a browser by an invite. Each invite makes a connection
-//! (the same WebRTC path as a phone camera) that waits in a green room: the host sees a small
-//! preview and the name the guest typed, hears nothing and shows nothing on air until they are
-//! brought in (`guest_admit`), which gives the guest a source, a scene and a mixer input. A guest
-//! can be muted, removed, and invited again (a fresh invite for the same place) after the link
-//! drops.
+//! Guests: people who join the show from a browser by an invite. This is the transport half: each
+//! invite is a WebRTC link (the same path as a phone camera). When the guest connects, the engine's
+//! own guest model takes over (`guest_add`: a source and scene named for them, waiting in the green
+//! room; `guest_admit`, `guest_preview`, `guest_take`, `guest_mute`, `guest_remove` are the engine's
+//! presses). The engine tells this transport what to do through host cues for target `guests`:
+//! admit or hold (their sound is heard only while admitted), mute, remove (hang up).
 //!
 //! The invite is a code (`offerCode`); the guest page (`/guest/` in the web app) takes it in the
 //! link's `#o=` and shows the guest an answer code to send back, which the host pastes
@@ -17,6 +17,7 @@ use std::time::Instant;
 
 use serde_json::{json, Value};
 use studio_audio_rt::engine::Engine as AudioEngine;
+use studio_core::studio::HostCue;
 use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
 use studio_io::phone_source::{Options, PhoneSource, SourceSink, SourceState};
@@ -28,6 +29,7 @@ use crate::Rig;
 /// guest is on.
 struct GuestSink {
     show: HostSink,
+    registered: AtomicBool,
     admitted: AtomicBool,
     muted: AtomicBool,
     name: Mutex<String>,
@@ -39,16 +41,47 @@ struct GuestSink {
     state: Mutex<Option<SourceState>>,
 }
 
-impl SourceSink for GuestSink {
-    fn source_add(&self, id: &str, name: &str) -> Result<(), String> {
-        // In the green room nothing is added to the show; admitting does it.
-        if self.admitted.load(Ordering::SeqCst) {
-            self.show.source_add(id, name)?;
+impl GuestSink {
+    /// The first time the guest is really there: the engine makes their source and scene (waiting
+    /// in the green room), the picture engine gets a push source and the mixer an input.
+    fn register(&self, id: &str) {
+        if self.registered.swap(true, Ordering::SeqCst) {
+            return;
         }
+        let name = self.name.lock().unwrap().clone();
+        let now = self.show.elapsed_us();
+        let ok = self
+            .show
+            .with_rig(|rig| {
+                let Some(v) = rig.video.as_mut() else {
+                    return Err("There is no video engine for pictures".to_owned());
+                };
+                v.studio
+                    .press(
+                        now,
+                        "guest_add",
+                        Some(&json!({"name": name, "id": id, "peer": id})),
+                    )
+                    .map_err(|e| format!("{e:?}"))?;
+                let _ = v.add_push_source(id, &name);
+                Ok(())
+            })
+            .unwrap_or(Err("The engine stopped".into()));
+        if ok.is_ok() {
+            self.show.ensure_channel(id, &name);
+        } else {
+            self.registered.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+impl SourceSink for GuestSink {
+    fn source_add(&self, _id: &str, _name: &str) -> Result<(), String> {
+        // The guest is not in the show until they are really there (see `register`).
         Ok(())
     }
     fn source_remove(&self, id: &str) {
-        if self.admitted.load(Ordering::SeqCst) {
+        if self.registered.load(Ordering::SeqCst) {
             self.show.source_remove(id);
         }
     }
@@ -67,17 +100,25 @@ impl SourceSink for GuestSink {
                 *self.thumb.lock().unwrap() = Some((t.width, t.height, t.rgba));
             }
         }
-        if self.admitted.load(Ordering::SeqCst) {
+        self.register(id);
+        if self.registered.load(Ordering::SeqCst) {
             self.show.frame(id, w, h, bgra);
         }
     }
     fn audio(&self, id: &str, stereo: &[f32]) {
-        if self.admitted.load(Ordering::SeqCst) && !self.muted.load(Ordering::SeqCst) {
+        self.register(id);
+        if self.registered.load(Ordering::SeqCst)
+            && self.admitted.load(Ordering::SeqCst)
+            && !self.muted.load(Ordering::SeqCst)
+        {
             self.show.audio(id, stereo);
         }
     }
     fn state(&self, id: &str, s: &SourceState) {
         *self.state.lock().unwrap() = Some(s.clone());
+        if matches!(s, SourceState::Live) {
+            self.register(id);
+        }
         self.show.state(id, s);
     }
 }
@@ -97,8 +138,46 @@ pub struct GuestSurface {
     bind: String,
     audio: PhoneAudio,
     mixer: Arc<Mutex<AudioEngine>>,
-    guests: BTreeMap<String, Guest>,
+    guests: Arc<Mutex<BTreeMap<String, Guest>>>,
     next: u32,
+}
+
+/// What the tick holds: it hands the engine's host cues for target `guests` to the transport.
+#[derive(Clone)]
+pub struct GuestHandle(Arc<Mutex<BTreeMap<String, Guest>>>);
+
+impl GuestHandle {
+    pub fn apply_cues(&self, cues: &[HostCue]) {
+        let mut g = self.0.lock().unwrap();
+        for c in cues {
+            let id = c.payload["id"].as_str().unwrap_or("").to_owned();
+            match c.payload["type"].as_str() {
+                Some("admit") => {
+                    if let Some(x) = g.get(&id) {
+                        x.sink.admitted.store(true, Ordering::SeqCst);
+                    }
+                }
+                Some("hold") => {
+                    if let Some(x) = g.get(&id) {
+                        x.sink.admitted.store(false, Ordering::SeqCst);
+                    }
+                }
+                Some("mute") => {
+                    if let Some(x) = g.get(&id) {
+                        x.sink
+                            .muted
+                            .store(c.payload["on"].as_bool().unwrap_or(true), Ordering::SeqCst);
+                    }
+                }
+                Some("remove") => {
+                    if let Some(x) = g.remove(&id) {
+                        x.source.stop();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 impl GuestSurface {
@@ -115,9 +194,13 @@ impl GuestSurface {
             bind,
             audio,
             mixer,
-            guests: BTreeMap::new(),
+            guests: Arc::new(Mutex::new(BTreeMap::new())),
             next: 1,
         }
+    }
+
+    pub fn handle(&self) -> GuestHandle {
+        GuestHandle(self.guests.clone())
     }
 
     fn make_sink(&self, name: &str) -> Arc<GuestSink> {
@@ -128,6 +211,7 @@ impl GuestSurface {
                 self.audio.clone(),
                 self.mixer.clone(),
             ),
+            registered: AtomicBool::new(false),
             admitted: AtomicBool::new(false),
             muted: AtomicBool::new(false),
             name: Mutex::new(name.to_owned()),
@@ -154,6 +238,8 @@ impl Surface for GuestSurface {
         let now = self.start.elapsed().as_micros() as u64;
         let guests: Vec<Value> = self
             .guests
+            .lock()
+            .unwrap()
             .values()
             .map(|g| {
                 let st = g.source.state();
@@ -207,7 +293,7 @@ impl Surface for GuestSurface {
         };
         let guest = |me: &mut Self| -> Result<String, PressError> {
             let gid = a.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
-            if me.guests.contains_key(&gid) {
+            if me.guests.lock().unwrap().contains_key(&gid) {
                 Ok(gid)
             } else {
                 Err(PressError::Refused("That guest is not here.".into()))
@@ -234,7 +320,7 @@ impl Surface for GuestSurface {
                     },
                 )
                 .map_err(refuse)?;
-                self.guests.insert(
+                self.guests.lock().unwrap().insert(
                     gid.clone(),
                     Guest {
                         id: gid,
@@ -249,7 +335,8 @@ impl Surface for GuestSurface {
             }
             "guest_answer" => {
                 let gid = guest(self)?;
-                let g = self.guests.get_mut(&gid).unwrap();
+                let mut map = self.guests.lock().unwrap();
+                let g = map.get_mut(&gid).unwrap();
                 let code = text("code");
                 let (_, name) = studio_io::phone_code::decode_with_name(&code)
                     .map_err(|e| refuse(e.to_string()))?;
@@ -261,48 +348,12 @@ impl Surface for GuestSurface {
                 }
                 Ok(())
             }
-            "guest_admit" => {
-                let gid = guest(self)?;
-                let g = self.guests.get(&gid).unwrap();
-                if g.sink.admitted.load(Ordering::SeqCst) {
-                    return Ok(());
-                }
-                let name = g.sink.name.lock().unwrap().clone();
-                g.sink.admitted.store(true, Ordering::SeqCst);
-                g.sink.show.source_add(&gid, &name).map_err(|e| {
-                    g.sink.admitted.store(false, Ordering::SeqCst);
-                    refuse(e)
-                })
-            }
-            "guest_unadmit" => {
-                let gid = guest(self)?;
-                let g = self.guests.get(&gid).unwrap();
-                if g.sink.admitted.swap(false, Ordering::SeqCst) {
-                    g.sink.show.source_remove(&gid);
-                }
-                Ok(())
-            }
-            "guest_mute" => {
-                let gid = guest(self)?;
-                let on = a.get("on").and_then(Value::as_bool).unwrap_or(true);
-                self.guests[&gid].sink.muted.store(on, Ordering::SeqCst);
-                Ok(())
-            }
             "guest_reconnect" => {
                 let gid = guest(self)?;
-                let g = self.guests.get_mut(&gid).unwrap();
+                let mut map = self.guests.lock().unwrap();
+                let g = map.get_mut(&gid).unwrap();
                 g.offer = g.source.reconnect().map_err(refuse)?;
                 g.answered = false;
-                Ok(())
-            }
-            "guest_remove" => {
-                let gid = guest(self)?;
-                if let Some(g) = self.guests.remove(&gid) {
-                    if g.sink.admitted.swap(false, Ordering::SeqCst) {
-                        g.sink.show.source_remove(&gid);
-                    }
-                    g.source.stop();
-                }
                 Ok(())
             }
             other => Err(PressError::Unknown(other.into())),
