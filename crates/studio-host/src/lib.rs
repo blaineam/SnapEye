@@ -3500,8 +3500,25 @@ mod tests {
                 break;
             }
         }
-        assert!(moved, "the program's picture changes while the clip plays");
-        assert!(loud, "the clip's sound reaches its mixer input");
+        let diag = || {
+            let r = handle(&s, &json!({"op": "state"}));
+            format!(
+                "clip item: {}; program: {}; the picture arrived: {}",
+                find(&r, "clip")[0],
+                r["state"]["preview"]["program"],
+                first.is_some()
+            )
+        };
+        assert!(
+            moved,
+            "the program's picture changes while the clip plays ({})",
+            diag()
+        );
+        assert!(
+            loud,
+            "the clip's sound reaches its mixer input ({})",
+            diag()
+        );
         handle(&s, &json!({"op": "press", "id": "media_stop", "arg": id}));
         // It has a scene by now, so it cannot be removed while that is on air.
         let r = handle(&s, &json!({"op": "state"}));

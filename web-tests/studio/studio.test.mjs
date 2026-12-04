@@ -51,11 +51,14 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 // STUDIO_ONLY=stage,layouts runs just those blocks (the drag checks, repeated in CI to catch flakiness).
-const want = (name) => !process.env.STUDIO_ONLY || process.env.STUDIO_ONLY.split(",").includes(name);
+const want = (name) => { const w = !process.env.STUDIO_ONLY || process.env.STUDIO_ONLY.split(",").includes(name); if (w) process.env.STUDIO_BLOCK = name; return w; };
 const base = `http://127.0.0.1:${server.address().port}/studio/index.html`;
 
 let failures = 0, passes = 0;
-const check = (ok, good, bad) => { console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); ok ? passes++ : failures++; };
+let lastStep = "(nothing yet)";
+const check = (ok, good, bad) => { lastStep = ok ? good : bad; console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); ok ? passes++ : failures++; };
+// A timeout names where it happened: the check before it, and the block that was running.
+process.on("uncaughtException", (e) => { console.log(`CRASH after the check: "${lastStep}"; running block: ${process.env.STUDIO_BLOCK || "?"}`); console.log(e?.stack || e); process.exit(1); });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
 
 async function open(query = "", opts = {}) {
