@@ -4,7 +4,7 @@
 //! Presses (`arg` is an object with the camera `id`): `cam_set {control, value | auto}`,
 //! `cam_ptz {dir}` (held; auto-stops after [`CameraRig::ptz_timeout_us`] so a lost release cannot
 //! leave a camera running), `cam_ptz_stop`, `cam_preset {action: save|recall|delete, name | preset}`,
-//! `match_reference {id}`, `match_run`, `match_lock {on}`, `match_clear`.
+//! `match_reference {id}`, `match_auto` (one click), `match_run`, `match_lock {on}`, `match_clear`.
 //!
 //! The host feeds the latest small picture of each camera with [`CameraRig::feed`] and calls
 //! [`CameraRig::poll`] a few times a second; polling refreshes readings, stops held moves and steps
@@ -402,8 +402,10 @@ impl Surface for CameraRig {
             },
             live: false,
             controls: vec![
-                UiControl::new("match_run", "Match to reference")
+                UiControl::new("match_auto", "Match cameras")
                     .primary()
+                    .disabled(self.cams.len() < 2),
+                UiControl::new("match_run", "Match to reference")
                     .disabled(self.reference.is_none()),
                 UiControl::new("match_lock", "Lock").active(self.locked),
                 UiControl::new("match_clear", "Clear"),
@@ -588,6 +590,24 @@ impl Surface for CameraRig {
                     c.matcher = None;
                     c.delta = None;
                 }
+                Ok(())
+            }
+            "match_auto" => {
+                // One click: keep the chosen reference, else the camera on air, else the first one.
+                if self.cams.len() < 2 {
+                    return Err(PressError::Refused("add a second camera to match".into()));
+                }
+                if self.reference.is_none() {
+                    let pick = self
+                        .cams
+                        .iter()
+                        .find(|c| c.on_air)
+                        .unwrap_or(&self.cams[0])
+                        .id
+                        .clone();
+                    self.reference = Some(pick);
+                }
+                self.running = true;
                 Ok(())
             }
             "match_run" => {

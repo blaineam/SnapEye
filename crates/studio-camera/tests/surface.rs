@@ -565,3 +565,20 @@ fn ndi_commands_map_to_the_ndi_calls() {
         Err(CamError::Rejected(_))
     ));
 }
+
+#[test]
+fn match_auto_picks_the_on_air_camera_and_runs_in_one_press() {
+    let mut rig = CameraRig::new();
+    rig.add("a", "A", "uvc", Box::new(FakeUvc::empty("a")));
+    assert_eq!(
+        press(&mut rig, 0, "match_auto", json!({}))["ok"],
+        false,
+        "one camera has nothing to match"
+    );
+    rig.add("b", "B", "uvc", Box::new(FakeUvc::empty("b")));
+    rig.set_on_air("b", true);
+    let r = press(&mut rig, 0, "match_auto", json!({}));
+    assert_eq!(r["ok"], true);
+    assert_eq!(cam(&r, "b")["matchState"], "reference");
+    assert_eq!(r["state"]["status"], "Matching 0 to b");
+}
