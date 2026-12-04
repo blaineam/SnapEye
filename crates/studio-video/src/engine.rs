@@ -305,6 +305,11 @@ impl Engine {
         self.sources.insert(id.into(), source);
     }
 
+    /// Whether a source with this id is in the engine (added, or a push source).
+    pub fn has_source(&self, id: &str) -> bool {
+        self.sources.contains_key(id)
+    }
+
     /// Add a source that is fed from outside; the handle can be cloned and used from any thread.
     /// The engine also keeps one, so [`Engine::set_source_frame`] reaches it by id.
     pub fn add_push_source(&mut self, id: &str, name: &str) -> crate::sources::PushHandle {

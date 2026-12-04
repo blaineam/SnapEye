@@ -94,6 +94,9 @@ void snapeye_studio_set_clip_reader_callbacks(void *user,
     int (*info)(void *user, void *handle, SnapEyeClipInfo *out));
 // Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
 int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
+// The newest thumbnail (RGBA, top row first) of a source or scene asked for with thumbnails_watch; 1 = pixels written,
+// 0 = none yet, -1 = bad arguments or the buffer is too small. The state item "thumbnails" says which versions changed.
+int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

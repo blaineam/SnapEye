@@ -513,6 +513,42 @@ pub unsafe extern "C" fn snapeye_studio_feed_audio(
     i32::from(host.0.feed_audio(name, samples))
 }
 
+/// The newest thumbnail (RGBA, top row first) of a source or scene the shells asked for with `thumbnails_watch`
+/// (see the state item `thumbnails` for which changed). Same shape as `snapeye_studio_frame`: returns 1 with the
+/// size and pixels, 0 when there is none yet, -1 for bad arguments or a buffer that is too small.
+///
+/// # Safety
+/// `h` is a live host; `id` is NUL-terminated; `width`/`height` are writable; `out` has `out_len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_thumbnail(
+    h: *mut StudioHost,
+    id: *const c_char,
+    width: *mut u32,
+    height: *mut u32,
+    out: *mut u8,
+    out_len: usize,
+) -> i32 {
+    if h.is_null() || id.is_null() || width.is_null() || height.is_null() || out.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, id) = unsafe { (&*h, CStr::from_ptr(id)) };
+    let Ok(id) = id.to_str() else { return -1 };
+    match host.0.thumbnail_frame(id) {
+        Some(f) if f.rgba.len() <= out_len => {
+            // SAFETY: out holds out_len >= f.rgba.len() bytes; width/height are writable.
+            unsafe {
+                std::ptr::copy_nonoverlapping(f.rgba.as_ptr(), out, f.rgba.len());
+                *width = f.width;
+                *height = f.height;
+            }
+            1
+        }
+        Some(_) => -1,
+        None => 0,
+    }
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety

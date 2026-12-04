@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 mod chat;
 mod clips;
 mod cues;
+mod extras;
 mod guests;
 mod media;
 mod phone;
@@ -102,6 +103,8 @@ struct Outputs {
     preview: Mutex<Option<Frame>>,
     /// Render the preview picture on each tick (set when a host asks for it).
     want_preview: AtomicBool,
+    /// The newest thumbnails for the shells' strip.
+    thumbs: extras::ThumbStore,
 }
 
 impl Default for HostConfig {
@@ -1109,6 +1112,8 @@ pub struct Rig {
     editor: SharedEditor,
     /// The clips opened for the show's media sources.
     clip_host: clips::ClipHost,
+    /// The pause card, the visualizer, the formats and the thumbnails (see `extras`).
+    extras: extras::Extras,
     /// Brand mark pictures already read, by path.
     pictures: Mutex<std::collections::HashMap<String, String>>,
     /// The real-time audio engine, for recording the program mix and the inputs.
@@ -1496,6 +1501,9 @@ impl Surface for RigSurface {
             }
         }
         g.note.clear();
+        if let Some(r) = extras::press(&mut g, now, id, arg) {
+            return r;
+        }
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
         }
@@ -1606,6 +1614,19 @@ impl StudioState {
         drop(g);
         let f = o.program.lock().ok()?.clone();
         f
+    }
+
+    /// The newest thumbnail of a source or scene the shells asked for (`thumbnails_watch`), for
+    /// their picture channel; `None` before the first one or when nothing is watching it.
+    pub fn thumbnail_frame(&self, id: &str) -> Option<Frame> {
+        let g = self.running.lock().unwrap();
+        let o = g.as_ref()?.outputs.clone();
+        drop(g);
+        o.thumbs.get(id).map(|f| Frame {
+            width: f.width,
+            height: f.height,
+            rgba: f.rgba,
+        })
     }
 
     /// The newest preview picture. The first call turns preview rendering on (it costs a render
@@ -1730,6 +1751,7 @@ fn start(config: &HostConfig) -> Running {
         .collect();
     // Look at the machine's encoders now, on a thread, so the first Record press is quick.
     studio_video::prewarm_recording();
+    let mut extras = extras::Extras::default();
     let (video, bare, adapter) =
         match Gpu::shared(Prefer::Fastest).or_else(|_| Gpu::shared(Prefer::Software)) {
             Ok(gpu) => {
@@ -1746,6 +1768,7 @@ fn start(config: &HostConfig) -> Running {
                         engine.add_source(&s.id, Box::new(ColorSource::new(cw, ch, *rgba)));
                     }
                 }
+                extras = extras::Extras::attach(&mut engine);
                 (Some(engine), None, adapter)
             }
             Err(e) => {
@@ -1768,6 +1791,7 @@ fn start(config: &HostConfig) -> Running {
         editor: editor.clone(),
         pictures: Mutex::new(Default::default()),
         clip_host: clips::ClipHost::default(),
+        extras,
         audio: None,
         clock: phone_start,
         recordings: config.recordings.clone(),
@@ -1826,6 +1850,7 @@ fn start(config: &HostConfig) -> Running {
     let on_tick = config.on_tick.clone();
     let on_audio = config.on_audio.clone();
     let broadcast_audio = broadcaster.clone();
+    let vis_feed = rig.lock().ok().and_then(|g| g.extras.feed());
     if let Ok(mut h) = follow.lock() {
         match (
             std::env::var_os("SNAPEYE_VOSK_LIB"),
@@ -1956,8 +1981,10 @@ fn start(config: &HostConfig) -> Running {
                             pres_tick.sync_sources(v);
                         }
                         g.clip_host = ch;
-                        match &mut g.video {
+                        let mut ex = std::mem::take(&mut g.extras);
+                        let job = match &mut g.video {
                             Some(v) => {
+                                extras::before_tick(v, &mut ex, &outputs_tick.thumbs, now);
                                 // The pictures the outputs need besides the program are drawn in
                                 // the same render phase, with no lock held.
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
@@ -1977,7 +2004,9 @@ fn start(config: &HostConfig) -> Running {
                                 }
                             }
                             None => None,
-                        }
+                        };
+                        g.extras = ex;
+                        job
                     }
                     Err(_) => None,
                 };
@@ -1990,6 +2019,7 @@ fn start(config: &HostConfig) -> Running {
                     if let (Some(v), Some(r)) = (&mut g.video, rendered) {
                         match v.finish_tick(r) {
                             Ok(out) => {
+                                extras::after_tick(v, &out, &outputs_tick.thumbs);
                                 // What the operator sees has the brand marks that are on for the
                                 // preview drawn in.
                                 let marked = v.frame_for(
@@ -2144,6 +2174,9 @@ fn start(config: &HostConfig) -> Running {
                         let out = a.process(&inputs, 1600);
                         if let Ok(mut b) = broadcast_audio.try_lock() {
                             b.push_audio(&out.program.l, &out.program.r);
+                        }
+                        if let Some(f) = &vis_feed {
+                            extras::feed(f, &out.program.l, &out.program.r);
                         }
                         if let Ok(mut v) = vcam_tick.lock() {
                             v.send_audio(&out.program.l, &out.program.r);
@@ -2323,7 +2356,7 @@ mod tests {
     /// Tests that record, encode or run ffmpeg take turns, so timing checks measure the engine and
     /// not the other tests running beside them.
     static HEAVY: Mutex<()> = Mutex::new(());
-    fn heavy() -> std::sync::MutexGuard<'static, ()> {
+    pub(crate) fn heavy() -> std::sync::MutexGuard<'static, ()> {
         HEAVY.lock().unwrap_or_else(|e| e.into_inner())
     }
 
