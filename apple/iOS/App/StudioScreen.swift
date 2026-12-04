@@ -189,10 +189,10 @@ final class StudioController: ObservableObject {
 
     func start() {
         model.startPolling()
+        // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
+        // autopilot and the recogniser actually starts listening.
         Task { @MainActor in
-            if await speech.requestAccess(), speech.availability == .ready {
-                externalSpeech = await model.useExternalSpeech(true)
-            }
+            if speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
         }
         pump?.cancel()
         let host = host
@@ -203,7 +203,11 @@ final class StudioController: ObservableObject {
                 self.pictures = StudioPictures(program: frames.0.flatMap(Self.image), preview: frames.1.flatMap(Self.image))
                 // With external speech the engine reports `listening` too (armed): open the microphone for the system recogniser.
                 let wantsMic = frames.2 || (self.externalSpeech && self.model.state.follow?.raw["state"]?.string == "armed")
-                if wantsMic && !self.mic.running { try? self.mic.start(); if self.externalSpeech { self.speech.start() } }
+                if wantsMic && !self.mic.running {
+                    if self.externalSpeech {
+                        if await self.speech.requestAccess() { try? self.mic.start(); self.speech.start() }
+                    } else { try? self.mic.start() }
+                }
                 else if !wantsMic && self.mic.running { self.mic.stop(); self.speech.stop() }
                 try? await Task.sleep(for: .milliseconds(100))
             }
@@ -228,7 +232,7 @@ struct StudioScreen: View {
         NavigationStack {
             StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
                        mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() })
-                .navigationTitle("Studio")
+                .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { Task { await controller.importVideo(url) } }

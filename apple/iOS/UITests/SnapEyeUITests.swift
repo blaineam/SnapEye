@@ -48,6 +48,34 @@ final class SnapEyeUITests: XCTestCase {
         anywhere.tap()
     }
 
+    /// Studio's panels open from the rail (a sheet on iPhone, a slide-over on iPad). Found by id, or by label while a container's
+    /// identifier overrides its children's (the shell's outer id), so the tests keep working either way.
+    private static let railLabels = ["scenes": "Scenes and layouts", "titles": "Titles and overlays", "audio": "Audio mixer", "media": "Media",
+                                     "rundown": "Rundown", "destinations": "Outputs"]
+    func rail(_ id: String) -> XCUIElement {
+        let byID = app.buttons["studio-rail-" + id]
+        if byID.exists { return byID }
+        return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.railLabels[id] ?? id)).firstMatch
+    }
+    func openPanel(_ id: String) {
+        let r = rail(id)
+        if !r.waitForExistence(timeout: 10) { print("UIDUMP", app.debugDescription) }
+        XCTAssertTrue(r.exists, "the \(id) rail button")
+        r.tap()
+        let opened = app.buttons["Close panel"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["studio-panel-" + id].exists
+        if !opened { print("UIDUMP-PANEL", app.debugDescription) }
+        XCTAssertTrue(opened, "the \(id) panel opened")
+    }
+    func closePanel() {
+        let close = app.buttons["Close panel"]
+        if close.exists { close.tap(); return }
+        if app.buttons["studio-panel-close"].exists { app.buttons["studio-panel-close"].tap() }
+    }
+    /// The Record button: its value is the engine's recording phase.
+    var recordButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'studio-record' OR value IN {'idle', 'preparing', 'recording'}")).firstMatch
+    }
+
     /// A real code made by the browser client (shared fixture with the web and Android tests).
     func offerCode() throws -> String {
         var url = URL(fileURLWithPath: #filePath)
@@ -157,45 +185,44 @@ final class SnapEyeUITests: XCTestCase {
 
     func testStudioShowsScenesAndTheControlsWork() {
         openTab("Studio")
-        let status = app.staticTexts["studio-status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
-        XCTAssertTrue(status.label.contains("Wide"), "program is Wide: \(status.label)")
-        // The second scene (the first is on air): pick it, cut to it, and the status names it.
-        let scenes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'"))
-        XCTAssertTrue(scenes.element(boundBy: 1).waitForExistence(timeout: 5))
-        let second = scenes.element(boundBy: 1)
-        let secondName = second.label.replacingOccurrences(of: " · preview", with: "")
+        // The strip lists the scenes; the first is on air. Tapping another takes it (Preview Mode is off).
+        let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND NOT identifier == 'studio-strip-add'"))
+        XCTAssertTrue(tiles.element(boundBy: 1).waitForExistence(timeout: 10), "at least two scenes in the strip")
+        let first = tiles.element(boundBy: 0), second = tiles.element(boundBy: 1)
+        XCTAssertEqual(first.value as? String, "on air")
+        let secondID = second.identifier
         second.tap()
-        let cut = app.buttons["studio-cut"]
-        cut.tap()
-        let now = NSPredicate(format: "label CONTAINS %@", secondName)
-        XCTAssertTrue(app.staticTexts.matching(identifier: "studio-status").matching(now).firstMatch.waitForExistence(timeout: 5), "cut put the second scene on air")
-        let record = app.buttons["studio-record"]
-        record.tap()
-        // Starting takes a moment ("Starting…"); wait for the phase, not for an instant change.
-        func waitForLabel(_ label: String, _ seconds: TimeInterval = 20) -> Bool {
-            let e = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: app.buttons["studio-record"])
+        let onAir = expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: app.buttons[secondID])
+        XCTAssertEqual(XCTWaiter().wait(for: [onAir], timeout: 10), .completed, "the second scene is on air: \(String(describing: app.buttons[secondID].value))")
+        // Record: the phase goes preparing, recording, and back to idle after Stop (which finishes the files).
+        func waitForPhase(_ phase: String, _ seconds: TimeInterval) -> Bool {
+            let e = expectation(for: NSPredicate(format: "value == %@", phase), evaluatedWith: recordButton)
             return XCTWaiter().wait(for: [e], timeout: seconds) == .completed
         }
-        XCTAssertTrue(waitForLabel("Stop recording"), "recording started: \(app.buttons["studio-record"].label)")
+        recordButton.tap()
+        XCTAssertTrue(waitForPhase("recording", 60), "recording started: \(String(describing: recordButton.value))")
         let stopTapped = Date()
-        app.buttons["studio-record"].tap()
-        // Stop finishes the files (a slow runner can take a while): the button says "Stopping…" until the engine is idle.
-        let stopped = waitForLabel("Record", 90)
-        print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, label \(app.buttons["studio-record"].label)")
-        XCTAssertTrue(stopped, "stopping returns to Record: \(app.buttons["studio-record"].label)")
-        XCTAssertTrue(app.buttons["studio-mute-mic1"].exists)
+        recordButton.tap()
+        let stopped = waitForPhase("idle", 90)
+        print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, phase \(String(describing: recordButton.value))")
+        XCTAssertTrue(stopped, "stopping returns to idle: \(String(describing: recordButton.value))")
+        // The mixer is in the Audio panel.
+        openPanel("audio")
+        XCTAssertTrue(app.buttons["studio-mute-mic1"].waitForExistence(timeout: 5))
         app.buttons["studio-mute-mic1"].tap()
         XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")
+        closePanel()
     }
 
     func testStudioOffersACameraAsAScene() {
         openTab("Studio")
+        openPanel("scenes")
         let cam = app.switches["studio-camera-cam-test"]
         XCTAssertTrue(cam.waitForExistence(timeout: 10), "the test pattern camera is offered")
         cam.tap()
+        closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'camera'")).firstMatch
-        XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene")
+        XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene in the strip")
     }
 
     /// Every tab is reachable in one tap, without paging the tab bar, at any width.
@@ -216,6 +243,7 @@ final class SnapEyeUITests: XCTestCase {
         app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_TEST_CLIP"]
         app.launch()
         openTab("Studio")
+        openPanel("media")
         XCTAssertTrue(app.buttons["studio-media-files"].waitForExistence(timeout: 10), "the import buttons")
         XCTAssertTrue(app.buttons["studio-media-photos"].exists || app.otherElements["studio-media-photos"].exists)
         let toggle = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-clip-toggle-'")).firstMatch
@@ -223,10 +251,11 @@ final class SnapEyeUITests: XCTestCase {
         let id = String(toggle.identifier.dropFirst("studio-clip-toggle-".count))
         XCTAssertTrue(app.staticTexts["studio-clip-state-" + id].exists)
         XCTAssertEqual(app.staticTexts["studio-clip-state-" + id].label, "Ready")
-        // Take its scene: it starts playing.
+        // Take its scene from the strip: it starts playing. (The panel is closed for that and reopened for the controls.)
+        closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'Test clip'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 5)); scene.tap()
-        app.buttons["studio-cut"].tap()
+        openPanel("media")
         func state() -> String { app.staticTexts["studio-clip-state-" + id].label }
         func waitFor(_ s: String) -> Bool {
             let e = expectation(for: NSPredicate(format: "label == %@", s), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
@@ -249,12 +278,15 @@ final class SnapEyeUITests: XCTestCase {
     /// The shared rundown editor and the brand-mark card are on the Studio tab (the pickers themselves are manual).
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
         openTab("Studio")
+        openPanel("rundown")
         let edit = app.buttons["studio-cues-edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "the cue card has an Edit mode")
         XCTAssertEqual(edit.label, "Edit")
         edit.tap()
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Done'"), evaluatedWith: app.buttons["studio-cues-edit"])], timeout: 5), .completed)
         app.buttons["studio-cues-edit"].tap()
+        closePanel()
+        openPanel("titles")
         let logo = app.buttons["Choose logo…"]
         XCTAssertTrue(logo.waitForExistence(timeout: 5) || app.buttons["Change logo…"].exists, "the brand mark card offers a logo")
     }

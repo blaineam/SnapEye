@@ -48,6 +48,7 @@ final class AppEnvironment: ObservableObject {
     init() {
         // UI tests cannot drive the system document picker, so they name a file to open through the same code path.
         let a = ProcessInfo.processInfo.arguments
+        if let i = a.firstIndex(of: "-SNAPEYE_TAB"), i + 1 < a.count, let t = AppTab(rawValue: a[i + 1]) { tab = t }   // screenshots and tests start on a tab
         if let i = a.firstIndex(of: "-SNAPEYE_OPEN_DECK"), i + 1 < a.count { openDeck(url: URL(fileURLWithPath: a[i + 1])) }
     }
 

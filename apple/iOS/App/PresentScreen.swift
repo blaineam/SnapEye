@@ -118,9 +118,12 @@ final class ExternalSceneDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let ws = scene as? UIWindowScene, let model = AppDelegate.presentation else { return }
         let w = UIWindow(windowScene: ws)
-        w.rootViewController = UIHostingController(rootView: AudienceView(model: model))
+        let root = UIHostingController(rootView: AudienceView(model: model))
+        w.rootViewController = root
         w.isHidden = false
         window = w
+        // The engine's own slide output for this screen draws over the native audience view once the operator turns it on.
+        Task { @MainActor in _ = ExternalScreens.connect(ws, host: root.view) }
         let name = ws.screen.description
         Task { @MainActor in model.externalScreenConnected(name) }
         scene.session.userInfo = ["screen": name]
@@ -128,7 +131,7 @@ final class ExternalSceneDelegate: NSObject, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         let name = (scene.session.userInfo?["screen"] as? String) ?? ""
         let model = AppDelegate.presentation
-        Task { @MainActor in model?.externalScreenDisconnected(name) }
+        Task { @MainActor in model?.externalScreenDisconnected(name); ExternalScreens.disconnect(scene) }
         window = nil
     }
 }
