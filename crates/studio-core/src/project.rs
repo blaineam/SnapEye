@@ -35,6 +35,12 @@ pub struct Project {
     pub titles: Vec<TitleTemplate>,
     #[serde(default)]
     pub rundown: Rundown,
+    /// Name of the rundown in use, when it was saved or loaded under one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rundown_name: Option<String>,
+    /// Rundowns saved under a name (additive).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rundowns: BTreeMap<String, Rundown>,
     /// The bug: corner marks over the program (additive).
     #[serde(default, skip_serializing_if = "crate::bug::BugConfig::is_empty")]
     pub bug: crate::bug::BugConfig,
@@ -82,6 +88,8 @@ impl Project {
             scenes: vec![],
             titles: builtin_templates(),
             rundown: Rundown::default(),
+            rundown_name: None,
+            rundowns: BTreeMap::new(),
             media: vec![],
             bug: Default::default(),
             layouts: vec![],
@@ -141,51 +149,7 @@ impl Project {
             );
         }
         for c in &self.rundown.cues {
-            for a in &c.actions {
-                match a {
-                    crate::rundown::CueAction::Scene { scene, .. }
-                        if self.scene(scene).is_none() =>
-                    {
-                        out.push(format!(
-                            "cue '{}' switches to unknown scene '{scene}'",
-                            c.id
-                        ))
-                    }
-                    crate::rundown::CueAction::Layout { scene, layout, .. } => {
-                        if self.layout(layout).is_none() {
-                            out.push(format!(
-                                "cue '{}' switches to unknown layout '{layout}'",
-                                c.id
-                            ));
-                        }
-                        if let Some(s) = scene.as_ref().filter(|s| self.scene(s).is_none()) {
-                            out.push(format!(
-                                "cue '{}' changes the layout of unknown scene '{s}'",
-                                c.id
-                            ));
-                        }
-                    }
-                    crate::rundown::CueAction::Bug { mark: Some(m), .. }
-                        if !self.bug.marks.iter().any(|x| &x.id == m) =>
-                    {
-                        out.push(format!("cue '{}' controls unknown bug mark '{m}'", c.id))
-                    }
-                    crate::rundown::CueAction::Media { clip, .. }
-                        if !self.sources.iter().any(|s| {
-                            &s.id == clip
-                                && matches!(s.kind, crate::scene::SourceKind::Media { .. })
-                        }) =>
-                    {
-                        out.push(format!("cue '{}' controls unknown clip '{clip}'", c.id))
-                    }
-                    crate::rundown::CueAction::Title { template, .. }
-                        if !self.titles.iter().any(|t| &t.id == template) =>
-                    {
-                        out.push(format!("cue '{}' shows unknown title '{template}'", c.id))
-                    }
-                    _ => {}
-                }
-            }
+            out.extend(self.cue_problems(c));
         }
         dup(
             self.layouts.iter().map(|l| &l.id).collect(),
@@ -242,6 +206,58 @@ impl Project {
         for t in &self.titles {
             if let Err(e) = t.validate() {
                 out.push(format!("title '{}': {e}", t.id));
+            }
+        }
+        out
+    }
+
+    /// Everything wrong with one cue's actions (they must name scenes, layouts, titles, clips and
+    /// marks that exist).
+    pub fn cue_problems(&self, c: &crate::rundown::Cue) -> Vec<String> {
+        let mut out = Vec::new();
+        for a in &c.actions {
+            match a {
+                crate::rundown::CueAction::Scene { scene, .. } if self.scene(scene).is_none() => {
+                    out.push(format!(
+                        "cue '{}' switches to unknown scene '{scene}'",
+                        c.id
+                    ))
+                }
+                crate::rundown::CueAction::Layout { scene, layout, .. } => {
+                    if self.layout(layout).is_none() {
+                        out.push(format!(
+                            "cue '{}' switches to unknown layout '{layout}'",
+                            c.id
+                        ));
+                    }
+                    if let Some(s) = scene.as_ref().filter(|s| self.scene(s).is_none()) {
+                        out.push(format!(
+                            "cue '{}' changes the layout of unknown scene '{s}'",
+                            c.id
+                        ));
+                    }
+                }
+                crate::rundown::CueAction::Host { target, .. } if target.is_empty() => {
+                    out.push(format!("cue '{}' has a host command with no target", c.id))
+                }
+                crate::rundown::CueAction::Bug { mark: Some(m), .. }
+                    if !self.bug.marks.iter().any(|x| &x.id == m) =>
+                {
+                    out.push(format!("cue '{}' controls unknown bug mark '{m}'", c.id))
+                }
+                crate::rundown::CueAction::Media { clip, .. }
+                    if !self.sources.iter().any(|s| {
+                        &s.id == clip && matches!(s.kind, crate::scene::SourceKind::Media { .. })
+                    }) =>
+                {
+                    out.push(format!("cue '{}' controls unknown clip '{clip}'", c.id))
+                }
+                crate::rundown::CueAction::Title { template, .. }
+                    if !self.titles.iter().any(|t| &t.id == template) =>
+                {
+                    out.push(format!("cue '{}' shows unknown title '{template}'", c.id))
+                }
+                _ => {}
             }
         }
         out

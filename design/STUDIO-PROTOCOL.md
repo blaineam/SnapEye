@@ -148,6 +148,17 @@ bug_enable
 bug_clear
 cue_bug
 live
+cue_add
+cue_remove
+cue_move
+cue_rename
+cue_set_actions
+rundown_new
+rundown_save
+rundown_load
+rundown_delete
+rundown_undo
+rundown_redo
 media_scene
 media_set
 cue_media
@@ -184,6 +195,35 @@ cleanup_learn
 cleanup_freeze
 cleanup_loudness
 ```
+
+## Authoring the rundown
+
+The rundown is the project's list of cues; each cue has an `id`, a `name`, a list of `actions` and
+an optional `timer_us` (the show goes on to the next cue that long after it fires: wait and
+follow). It is saved with the project. Cues are made and changed with these presses, each of which
+checks what it is given and, when it refuses, changes nothing (and adds nothing to undo):
+
+- `cue_add {name, actions?, timer_us?, id?, after?}`: `after` is a cue index or id (the end when
+  left out); `id` is made up (`cue-1`, ...) when left out and may not repeat.
+- `cue_remove {index|id}`, `cue_move {index|id, to}`, `cue_rename {index|id, name}`,
+  `cue_set_actions {index|id, actions, timer_us?}` (`timer_us` absent keeps the timer, `null`
+  takes it away). The place in the show stays on the cue that fired last, whatever moves.
+- `rundown_new {name?}` (an empty rundown), `rundown_save {name}`, `rundown_load {name}` (refused if
+  a cue names a scene, title, layout, clip or mark that is gone), `rundown_delete {name}`: named
+  rundowns are kept in the project (`rundowns`, with `rundown_name` the one in use); loading starts
+  the show from its top. `rundown_undo` and `rundown_redo` step through up to 50 rundown edits
+  (a refused press adds none; a new edit drops what could be redone).
+- State: each cue item has `index`, `timer_us`, `actions` (the JSON below), `media` and `bug` (the
+  cue's clip and bug action, when it has one); a saved rundown is `{"kind":"rundown", name, cues,
+  active}`.
+
+An action is an object with a `type`: `scene {scene, transition?}`, `title {template, values?}`,
+`hide_title`, `layout {scene?, layout, motion?}`, `media {clip, command}`, `bug {mark?, on}`,
+`standby`, `resume`, `record {on}`, `slides {action}` (the slides engine's own command), `host
+{target, action}` (a command for something outside the engine: `camera` (a preset), `audio` (a
+mixer snapshot or fader), `stream` or `ndi` (start and stop), whatever the host listens for; it
+takes them with `Studio::take_host_cues`), and `note {text}`. A scene, title, layout, clip or mark
+named in an action must exist.
 
 ## The bug
 

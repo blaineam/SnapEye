@@ -56,6 +56,15 @@ pub enum CueAction {
         mark: Option<Id>,
         on: bool,
     },
+    /// A command for something outside the engine, named by `target` (`camera`, `audio`,
+    /// `stream`, `ndi`, ...) with its own payload (for example `{"type":"preset","camera":"cam1",
+    /// "preset":2}` for a camera preset, a mixer snapshot, a stream or NDI trigger). The host takes
+    /// it with `Studio::take_host_cues`, like the slides engine's commands.
+    Host {
+        target: String,
+        #[serde(default)]
+        action: serde_json::Value,
+    },
     /// A note for the operator; does nothing on air.
     Note {
         text: String,
@@ -115,6 +124,11 @@ impl Runner {
     pub fn set_rundown(&mut self, rundown: Rundown) {
         self.cursor = self.cursor.filter(|c| *c < rundown.cues.len());
         self.rundown = rundown;
+    }
+
+    /// Put the place in the show on cue `cursor` (the one that fired last), or before the first.
+    pub fn set_cursor(&mut self, cursor: Option<usize>) {
+        self.cursor = cursor.filter(|c| *c < self.rundown.cues.len());
     }
 
     pub fn rundown(&self) -> &Rundown {

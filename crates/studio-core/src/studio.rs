@@ -144,6 +144,16 @@ pub struct Studio {
     bug_rt: BTreeMap<Id, (f32, Micros)>,
     /// The host says the show is live (streaming); marks set `only_while_live` wait for it.
     live: bool,
+    rundown_undo: Vec<RundownSnap>,
+    rundown_redo: Vec<RundownSnap>,
+}
+
+/// The rundown as it was before an edit (for undo and redo).
+#[derive(Clone)]
+struct RundownSnap {
+    rundown: crate::rundown::Rundown,
+    name: Option<String>,
+    cursor: Option<usize>,
 }
 
 impl Studio {
@@ -174,6 +184,8 @@ impl Studio {
             retire: vec![],
             bug_rt: BTreeMap::new(),
             live: false,
+            rundown_undo: vec![],
+            rundown_redo: vec![],
         }
     }
 
@@ -996,6 +1008,18 @@ impl Studio {
             CueAction::Resume => self.resume(now, origin),
             CueAction::Record { on: true } => self.start_recording(now),
             CueAction::Record { on: false } => self.stop_recording(now).map(|_| ()),
+            CueAction::Host { target, action } => {
+                if self.host_cues.len() >= 1024 {
+                    self.host_cues.remove(0);
+                }
+                self.host_cues.push(HostCue {
+                    at: now,
+                    target: target.clone(),
+                    payload: action.clone(),
+                    origin,
+                });
+                Ok(())
+            }
             CueAction::Bug { mark, on } => self.bug_enable(now, mark.as_deref(), Some(*on)),
             CueAction::Media { clip, command } => self.media_command(now, clip, command),
             CueAction::Music { .. } | CueAction::Note { .. } => Ok(()),
@@ -1130,6 +1154,14 @@ impl Surface for Studio {
             )
             .active(self.on_standby),
         );
+        controls.push(
+            Control::new("rundown_undo", "Undo rundown edit")
+                .disabled(self.rundown_undo.is_empty()),
+        );
+        controls.push(
+            Control::new("rundown_redo", "Redo rundown edit")
+                .disabled(self.rundown_redo.is_empty()),
+        );
         let any_bug = p.bug.marks.iter().any(|m| m.enabled);
         controls.push(
             Control::new("bug_enable", if any_bug { "Hide bug" } else { "Show bug" })
@@ -1187,6 +1219,12 @@ impl Surface for Studio {
         }
         for (scene, u) in &p.scene_layouts {
             items.push(json!({"kind": "scene_layout", "scene": scene, "layout": u.layout, "slots": u.slots}));
+        }
+        for (name, r) in &p.rundowns {
+            items.push(json!({
+                "kind": "rundown", "name": name, "cues": r.cues.len(),
+                "active": p.rundown_name.as_deref() == Some(name.as_str()),
+            }));
         }
         for m in &p.bug.marks {
             let alpha = self.bug_alpha(m, self.last_now);
@@ -1263,7 +1301,7 @@ impl Surface for Studio {
                 }
                 _ => None,
             });
-            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i), "media": media, "bug": c.actions.iter().find_map(|a| match a {
+            items.push(json!({"kind": "cue", "id": c.id, "name": c.name, "index": i, "timer_us": c.timer_us, "actions": c.actions, "current": self.runner.current() == Some(i), "next": self.runner.next() == Some(i), "media": media, "bug": c.actions.iter().find_map(|a| match a {
                 CueAction::Bug { mark, on } => Some(json!({"mark": mark, "on": on})),
                 _ => None,
             })}));
@@ -1361,6 +1399,12 @@ impl Surface for Studio {
             | "media_set_volume" | "media_toggle" => {
                 let (clip, cmd) = self.media_press(id, arg).map_err(PressError::Refused)?;
                 self.media_command(now, &clip, &cmd)
+            }
+            "cue_add" | "cue_remove" | "cue_move" | "cue_rename" | "cue_set_actions"
+            | "rundown_new" | "rundown_save" | "rundown_load" | "rundown_delete"
+            | "rundown_undo" | "rundown_redo" => {
+                self.rundown_press(id, arg).map_err(PressError::Refused)?;
+                return Ok(());
             }
             "live" => {
                 self.live = match arg.and_then(|a| a.get("on").unwrap_or(a).as_bool()) {
@@ -1464,6 +1508,295 @@ impl Surface for Studio {
                 Ok(())
             }
             _ => Err(PressError::Unknown(id.into())),
+        }
+    }
+}
+
+// ----- rundown authoring -----
+
+impl Studio {
+    fn rundown_snap(&self) -> RundownSnap {
+        RundownSnap {
+            rundown: self.project.rundown.clone(),
+            name: self.project.rundown_name.clone(),
+            cursor: self.runner.current(),
+        }
+    }
+
+    fn restore_rundown(&mut self, snap: RundownSnap) {
+        self.project.rundown = snap.rundown.clone();
+        self.project.rundown_name = snap.name;
+        self.runner.set_rundown(snap.rundown);
+        self.runner.set_cursor(snap.cursor);
+    }
+
+    /// Change the cues; the place in the show stays on the cue that fired last (by id).
+    fn edit_rundown(
+        &mut self,
+        f: impl FnOnce(&mut crate::rundown::Rundown) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let before = self.rundown_snap();
+        let mut next = before.rundown.clone();
+        f(&mut next)?;
+        let here = before
+            .cursor
+            .and_then(|c| before.rundown.cues.get(c))
+            .map(|c| c.id.clone());
+        let cursor = match here {
+            Some(id) => next.cues.iter().position(|c| c.id == id).or_else(|| {
+                before
+                    .cursor
+                    .and_then(|c| c.checked_sub(1))
+                    .filter(|c| *c < next.cues.len())
+            }),
+            None => None,
+        };
+        self.rundown_undo.push(before);
+        if self.rundown_undo.len() > 50 {
+            self.rundown_undo.remove(0);
+        }
+        self.rundown_redo.clear();
+        self.project.rundown = next.clone();
+        self.runner.set_rundown(next);
+        self.runner.set_cursor(cursor);
+        Ok(())
+    }
+
+    /// A cue by `index` or by `id`/`cue`.
+    fn cue_at(&self, a: &Value) -> Result<usize, String> {
+        let cues = &self.project.rundown.cues;
+        if let Some(i) = a.get("index").and_then(Value::as_u64) {
+            return if (i as usize) < cues.len() {
+                Ok(i as usize)
+            } else {
+                Err(format!("there is no cue {i}"))
+            };
+        }
+        let id = a
+            .get("id")
+            .or_else(|| a.get("cue"))
+            .and_then(Value::as_str)
+            .ok_or("name the cue by 'index' or 'id'")?;
+        cues.iter()
+            .position(|c| c.id == id)
+            .ok_or_else(|| format!("there is no cue '{id}'"))
+    }
+
+    fn parse_actions(&self, v: Option<&Value>) -> Result<Vec<CueAction>, String> {
+        let Some(v) = v else { return Ok(vec![]) };
+        let list = v.as_array().ok_or("'actions' is a list")?;
+        let mut out = Vec::new();
+        for (i, a) in list.iter().enumerate() {
+            let act: CueAction =
+                serde_json::from_value(a.clone()).map_err(|e| format!("action {}: {e}", i + 1))?;
+            out.push(act);
+        }
+        Ok(out)
+    }
+
+    fn check_cue(&self, cue: &crate::rundown::Cue) -> Result<(), String> {
+        if cue.name.trim().is_empty() {
+            return Err("a cue needs a name".into());
+        }
+        if let Some(p) = self.project.cue_problems(cue).into_iter().next() {
+            return Err(p);
+        }
+        Ok(())
+    }
+
+    fn rundown_press(&mut self, id: &str, arg: Option<&Value>) -> Result<(), String> {
+        let empty = Value::Null;
+        let a = arg.unwrap_or(&empty);
+        let text = |k: &str| a.get(k).and_then(Value::as_str);
+        match id {
+            "rundown_undo" => {
+                let prev = self.rundown_undo.pop().ok_or("nothing to undo")?;
+                let now = self.rundown_snap();
+                self.rundown_redo.push(now);
+                self.restore_rundown(prev);
+                Ok(())
+            }
+            "rundown_redo" => {
+                let next = self.rundown_redo.pop().ok_or("nothing to redo")?;
+                let now = self.rundown_snap();
+                self.rundown_undo.push(now);
+                self.restore_rundown(next);
+                Ok(())
+            }
+            "cue_add" => {
+                // cue_add {name, actions?, timer_us?, id?, after?: index | cue id (end when absent)}
+                let name = text("name").unwrap_or_default().trim().to_string();
+                let actions = self.parse_actions(a.get("actions"))?;
+                let timer_us = match a.get("timer_us") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => Some(v.as_u64().ok_or("timer_us is a number of microseconds")?),
+                };
+                let cues = &self.project.rundown.cues;
+                let cue_id = match text("id") {
+                    Some("") => return Err("a cue id cannot be empty".into()),
+                    Some(i) => {
+                        if cues.iter().any(|c| c.id == i) {
+                            return Err(format!("a cue called '{i}' already exists"));
+                        }
+                        i.to_string()
+                    }
+                    None => (1..)
+                        .map(|n| format!("cue-{n}"))
+                        .find(|c| !cues.iter().any(|x| &x.id == c))
+                        .expect("an unused id exists"),
+                };
+                let at = match a.get("after") {
+                    None | Some(Value::Null) => cues.len(),
+                    Some(Value::Number(n)) => {
+                        let i = n.as_u64().unwrap_or(u64::MAX) as usize;
+                        if i >= cues.len() {
+                            return Err(format!("there is no cue {i} to add after"));
+                        }
+                        i + 1
+                    }
+                    Some(Value::String(s)) => {
+                        cues.iter()
+                            .position(|c| &c.id == s)
+                            .ok_or_else(|| format!("there is no cue '{s}' to add after"))?
+                            + 1
+                    }
+                    Some(_) => return Err("'after' is a cue index or id".into()),
+                };
+                let cue = crate::rundown::Cue {
+                    id: cue_id,
+                    name,
+                    actions,
+                    timer_us,
+                };
+                self.check_cue(&cue)?;
+                self.edit_rundown(|r| {
+                    r.cues.insert(at, cue);
+                    Ok(())
+                })
+            }
+            "cue_remove" => {
+                let i = self.cue_at(a)?;
+                self.edit_rundown(|r| {
+                    r.cues.remove(i);
+                    Ok(())
+                })
+            }
+            "cue_move" => {
+                let from = self.cue_at(a)?;
+                let to = a
+                    .get("to")
+                    .and_then(Value::as_u64)
+                    .ok_or("'cue_move' needs 'to' (the new index)")?
+                    as usize;
+                if to >= self.project.rundown.cues.len() {
+                    return Err(format!(
+                        "there is no place {to} (the rundown has {} cues)",
+                        self.project.rundown.cues.len()
+                    ));
+                }
+                self.edit_rundown(|r| {
+                    let c = r.cues.remove(from);
+                    r.cues.insert(to, c);
+                    Ok(())
+                })
+            }
+            "cue_rename" => {
+                let i = self.cue_at(a)?;
+                let name = text("name").unwrap_or_default().trim().to_string();
+                if name.is_empty() {
+                    return Err("a cue needs a name".into());
+                }
+                self.edit_rundown(|r| {
+                    r.cues[i].name = name;
+                    Ok(())
+                })
+            }
+            "cue_set_actions" => {
+                // cue_set_actions {index|id, actions, timer_us?: number | null}
+                let i = self.cue_at(a)?;
+                let actions = self.parse_actions(Some(
+                    a.get("actions")
+                        .ok_or("'cue_set_actions' needs 'actions'")?,
+                ))?;
+                let mut cue = self.project.rundown.cues[i].clone();
+                cue.actions = actions;
+                match a.get("timer_us") {
+                    None => {}
+                    Some(Value::Null) => cue.timer_us = None,
+                    Some(v) => {
+                        cue.timer_us =
+                            Some(v.as_u64().ok_or("timer_us is a number of microseconds")?)
+                    }
+                }
+                self.check_cue(&cue)?;
+                self.edit_rundown(|r| {
+                    r.cues[i] = cue;
+                    Ok(())
+                })
+            }
+            "rundown_new" => {
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map(String::from);
+                let before = self.rundown_snap();
+                self.edit_rundown(|r| {
+                    r.cues.clear();
+                    Ok(())
+                })?;
+                self.project.rundown_name = name;
+                self.runner.reset();
+                let _ = before;
+                Ok(())
+            }
+            "rundown_save" => {
+                let name = text("name")
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .ok_or("a rundown needs a name")?
+                    .to_string();
+                self.project
+                    .rundowns
+                    .insert(name.clone(), self.project.rundown.clone());
+                self.project.rundown_name = Some(name);
+                Ok(())
+            }
+            "rundown_load" => {
+                let name = text("name").ok_or("'rundown_load' needs a name")?;
+                let r = self
+                    .project
+                    .rundowns
+                    .get(name)
+                    .cloned()
+                    .ok_or_else(|| format!("no saved rundown called '{name}'"))?;
+                let probe = {
+                    let mut p = self.project.clone();
+                    p.rundown = r.clone();
+                    p.problems()
+                };
+                if let Some(p) = probe.into_iter().find(|p| p.starts_with("cue ")) {
+                    return Err(format!("'{name}' no longer fits this project: {p}"));
+                }
+                self.edit_rundown(|cur| {
+                    *cur = r;
+                    Ok(())
+                })?;
+                self.project.rundown_name = Some(name.to_string());
+                self.runner.reset();
+                Ok(())
+            }
+            _ => {
+                // rundown_delete {name}
+                let name = text("name").ok_or("'rundown_delete' needs a name")?;
+                self.project
+                    .rundowns
+                    .remove(name)
+                    .ok_or_else(|| format!("no saved rundown called '{name}'"))?;
+                if self.project.rundown_name.as_deref() == Some(name) {
+                    self.project.rundown_name = None;
+                }
+                Ok(())
+            }
         }
     }
 }
