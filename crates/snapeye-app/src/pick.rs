@@ -34,6 +34,15 @@ fn filters(kind: &str) -> Result<(&'static str, &'static [&'static str]), String
     })
 }
 
+/// What the test hook (`SNAPEYE_PICK_FILE`) answers: its paths, or none for a cancel.
+fn hook_answer(fixed: &str) -> Vec<String> {
+    fixed
+        .split(';')
+        .filter(|p| !p.is_empty())
+        .map(String::from)
+        .collect()
+}
+
 /// Ask for a file (or several). An empty list means the person cancelled.
 #[tauri::command]
 pub async fn studio_pick_file(
@@ -44,11 +53,7 @@ pub async fn studio_pick_file(
 ) -> Result<Vec<String>, String> {
     let (label, exts) = filters(&kind)?;
     if let Ok(fixed) = std::env::var("SNAPEYE_PICK_FILE") {
-        return Ok(fixed
-            .split(';')
-            .filter(|p| !p.is_empty())
-            .map(String::from)
-            .collect());
+        return Ok(hook_answer(&fixed));
     }
     let _ = &app;
     #[cfg(windows)]
@@ -186,5 +191,28 @@ mod tests {
         assert!(filters("deck").unwrap().1.contains(&"pdf"));
         assert_eq!(filters("plugin").unwrap().1, ["vst3"]);
         assert!(filters("secrets").unwrap_err().contains("not something"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_the_page_asks_for_has_filters_and_others_are_refused_in_words() {
+        for kind in ["image", "media", "deck", "plugin"] {
+            let (label, exts) = filters(kind).expect(kind);
+            assert!(!label.is_empty() && !exts.is_empty(), "{kind}");
+        }
+        let e = filters("secrets").unwrap_err();
+        assert!(e.contains("not something Studio can ask for"), "{e}");
+        assert!(filters("deck").unwrap().1.contains(&"pptx"));
+    }
+
+    #[test]
+    fn the_test_hook_answers_with_its_paths_or_a_cancel() {
+        assert!(hook_answer("").is_empty(), "empty means cancelled");
+        assert_eq!(hook_answer("a.png;b.png"), vec!["a.png", "b.png"]);
+        assert_eq!(hook_answer(";;c.mp4;"), vec!["c.mp4"]);
     }
 }
