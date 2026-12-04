@@ -20,7 +20,7 @@ studio-vst3 = { path = "../studio-vst3" }
 studio-audio = { path = "../studio-audio" }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
-x11rb = "0.13"
+x11rb = "0.14"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 studio-vst3 = { path = "../studio-vst3" }
