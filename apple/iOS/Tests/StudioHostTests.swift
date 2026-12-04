@@ -245,7 +245,19 @@ final class StudioHostTests: XCTestCase {
     }
 
     /// A playing clip reaches the program: the picture changes colour each second and the recording has the clip's tone.
+    /// Run on its own (`-only-testing`), as its own step in CI, so it does not depend on the rest of the suite's load. On a
+    /// failure it prints what the reader was asked, the clip's state every 250 ms, and the recording manifest's problems.
     func testAPlayingClipReachesTheProgramPictureAndTheRecordedSound() async throws {
+        ReaderTrace.reset()
+        var timeline: [String] = []
+        var manifestNote = ""
+        defer {
+            if (testRun?.totalFailureCount ?? 0) > 0 {
+                print("CLIPDIAG --- reader calls"); ReaderTrace.dump().forEach { print("CLIPDIAG", $0) }
+                print("CLIPDIAG --- clip state every 250 ms"); timeline.forEach { print("CLIPDIAG", $0) }
+                print("CLIPDIAG --- manifest", manifestNote)
+            }
+        }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("play-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -263,7 +275,6 @@ final class StudioHostTests: XCTestCase {
         while !model.state.recording && Date().timeIntervalSince(t0) < 90 { try await Task.sleep(for: .milliseconds(100)); await model.refresh() }
         XCTAssertTrue(model.state.recording)
         await model.press("preview:" + scene.itemID); await model.press("cut")   // taking the scene plays the clip
-        // Sample the program picture for about five seconds: the colour of the middle pixel.
         func name(_ p: (UInt8, UInt8, UInt8)) -> String? {
             let (r, g, b) = p
             if r > 160 && g < 110 && b < 110 { return "red" }
@@ -273,30 +284,39 @@ final class StudioHostTests: XCTestCase {
             return nil
         }
         var seen: [String] = []
-        let sampleStart = Date()
-        // A loaded machine or a slow runner plays the clip slower than the wall clock: keep looking until four colours have come.
+        let sampleStart = Date(); var lastTimeline = Date.distantPast
         while Date().timeIntervalSince(sampleStart) < 14 && seen.count < 4 {
             if let f = h.frame(), f.rgba.count >= f.width * f.height * 4 {
                 let i = ((f.height / 2) * f.width + f.width / 2) * 4
                 if let c = name((f.rgba[i], f.rgba[i + 1], f.rgba[i + 2])), seen.last != c { seen.append(c) }
             }
-            try await Task.sleep(for: .milliseconds(100))
+            if Date().timeIntervalSince(lastTimeline) >= 0.25 {
+                lastTimeline = Date(); await model.refresh()
+                if let c = model.state.items("clip").first {
+                    // Everything the engine reports about the clip: position, state, level, underruns, whatever it carries.
+                    let raw = c.raw.object?.filter { !["thumb", "path", "name", "id", "kind"].contains($0.key) }
+                        .map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ") ?? ""
+                    timeline.append(String(format: "%6.2fs ", Date().timeIntervalSince(sampleStart)) + "colours \(seen) " + raw)
+                }
+            }
+            try await Task.sleep(for: .milliseconds(50))
         }
         print("RECDIAG colours seen \(seen), clip state \(model.state.clips.first?.state ?? "?")")
         await model.press("media_stop", arg: ["clip": id])
         await model.press("record")
         let t1 = Date()
         while model.state.recordingPhase != "idle" && Date().timeIntervalSince(t1) < 90 { try await Task.sleep(for: .milliseconds(100)); await model.refresh() }
-        // Two colours in order already prove the picture follows the clip; a machine under heavy load can play it slower than the wall clock.
-        XCTAssertGreaterThanOrEqual(seen.count, 2, "the program showed the clip's colours changing: \(seen)")
-        // Each colour is the clip's next one (or a restart at red): the picture follows the clip's own content. A heavily
-        // loaded machine can make the reader fall back to the start (seen once as red, green, red, green): reported to the Apple reader's owner.
-        let cycle = ["red", "green", "blue", "white"]
-        XCTAssertEqual(seen.first, "red")
-        for (a, b) in zip(seen, seen.dropFirst()) { XCTAssertTrue(b == "red" || cycle[(cycle.firstIndex(of: a)! + 1) % 4] == b, "colour order: \(seen)") }
+        // The original, strict check: three colours, in the clip's order.
+        XCTAssertGreaterThanOrEqual(seen.count, 3, "the program showed the clip's colours changing: \(seen)")
+        XCTAssertEqual(Array(seen.prefix(3)), ["red", "green", "blue"], "in the clip's order: \(seen)")
         // The recorded program file carries the clip's 440 Hz tone.
         try await Task.sleep(for: .seconds(1))
-        let files = (FileManager.default.enumerator(at: recDir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
+        let all = FileManager.default.enumerator(at: recDir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+        if let m = all.first(where: { $0.lastPathComponent == "iso.json" }), let obj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: m))) as? [String: Any] {
+            manifestNote = "length_us=\(obj["length_us"] ?? "?") problems=\(obj["problems"] ?? []) notes=\(obj["notes"] ?? [])"
+            print("RECDIAG manifest", manifestNote)
+        }
+        let files = all.filter { $0.pathExtension == "mp4" }
         let size = { (u: URL) in (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
         let program = try XCTUnwrap(files.max { size($0) < size($1) })
         let asset = AVURLAsset(url: program)

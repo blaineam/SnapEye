@@ -71,7 +71,7 @@ jobs:
           c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
           print(c[-1]['udid'])")
           echo "udid=$id" >> "$GITHUB_OUTPUT"
-      - name: Unit tests on the simulator (the app hosts them)
+      - name: Unit tests on the simulator (the app hosts them; the clip playback test runs on its own, next)
         working-directory: apple/iOS
         env:
           UDID: ${{ steps.sim.outputs.udid }}
@@ -80,7 +80,19 @@ jobs:
           xcodebuild test -project SnapEye.xcodeproj -scheme SnapEye \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
+            -skip-testing:SnapEyeTests/StudioHostTests/testAPlayingClipReachesTheProgramPictureAndTheRecordedSound \
             CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60
+      - name: Clip playback test on its own (picture changes colour, the recording has the tone; prints reader and clip diagnostics on failure)
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodebuild test -project SnapEye.xcodeproj -scheme SnapEye \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/clip.xcresult" \
+            -only-testing:SnapEyeTests/StudioHostTests/testAPlayingClipReachesTheProgramPictureAndTheRecordedSound \
+            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO 2>&1 | grep -E "CLIPDIAG|RECDIAG|error:|Test Case|TEST (SUCCEEDED|FAILED)" | tail -400
       - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
         working-directory: apple/iOS
         env:

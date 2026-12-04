@@ -4,6 +4,20 @@ import SnapEyeKit
 
 /// Hands the engine our MP4 writer and reader (AVAssetWriter / AVAssetReader through SnapEyeKit's `MP4Writer` and
 /// `MP4Reader`), so recordings and re-renders work where the engine has no video encoder of its own (iOS).
+/// What the engine asked of the file reader and when, for diagnosing a clip that restarts or stalls (the tests print it on failure).
+enum ReaderTrace {
+    private static let lock = NSLock()
+    private static var lines: [String] = []
+    private static let origin = Date()
+    static func note(_ text: String) {
+        lock.lock(); defer { lock.unlock() }
+        lines.append(String(format: "%7.3f %@", Date().timeIntervalSince(origin), text))
+        if lines.count > 2000 { lines.removeFirst(500) }
+    }
+    static func reset() { lock.lock(); lines = []; lock.unlock() }
+    static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
+}
+
 enum VideoFileBridge {
     private static var registered = false
 
@@ -32,6 +46,7 @@ enum VideoFileBridge {
             guard let path, let w, let h,
                   let reader = try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) else { return nil }
             w.pointee = UInt32(reader.width); h.pointee = UInt32(reader.height)
+            ReaderTrace.note("reader open \(URL(fileURLWithPath: String(cString: path)).lastPathComponent)")
             return Unmanaged.passRetained(reader).toOpaque()
         }, { _, handle, rgba, capacity, pts in
             guard let handle, let rgba, let pts else { return -1 }
@@ -41,9 +56,10 @@ enum VideoFileBridge {
             pts.pointee = UInt64(max(0, t)); return 1
         }, { _, handle in
             guard let handle else { return -1 }
+            ReaderTrace.note("reader rewind")
             return (try? Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().rewind()) != nil ? 0 : -1
         }, { _, handle in
-            if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release() }
+            if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release(); ReaderTrace.note("reader close") }
         }, { _, handle, at, frames, out in
             guard let handle, let out else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
@@ -53,7 +69,9 @@ enum VideoFileBridge {
         snapeye_studio_set_clip_reader_callbacks(nil, { _, handle, at in
             guard let handle else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
-            return (try? reader.seek(toMicros: Int64(at), accurate: true)) != nil ? 0 : -1
+            let ok = (try? reader.seek(toMicros: Int64(at), accurate: true)) != nil
+            ReaderTrace.note("reader seek to \(Double(at) / 1e6) s \(ok ? "ok" : "FAILED")")
+            return ok ? 0 : -1
         }, { _, handle, out in
             guard let handle, let out else { return -1 }
             let info = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().clipInfo
