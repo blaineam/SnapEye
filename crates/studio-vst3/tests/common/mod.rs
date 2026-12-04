@@ -16,6 +16,9 @@ pub fn gain() -> String {
 pub fn tone() -> String {
     class_id("Studio Test Tone")
 }
+pub fn hang() -> String {
+    class_id("Studio Test Hanger")
+}
 pub fn crash() -> String {
     class_id("Studio Test Crasher")
 }

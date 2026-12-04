@@ -20,6 +20,7 @@ fn the_module_lists_its_audio_classes() {
         [
             "Studio Test Crasher",
             "Studio Test Gain",
+            "Studio Test Hanger",
             "Studio Test Tone"
         ]
     );

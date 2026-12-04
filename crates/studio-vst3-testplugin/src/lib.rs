@@ -4,6 +4,7 @@
 //! * **Test Gain** multiplies by a gain and delays by a latency, both set by its saved state.
 //! * **Test Tone** ignores its input and writes a sine (state: frequency in the gain slot).
 //! * **Test Crasher** passes audio through and aborts the process after N blocks (state: N).
+//! * **Test Hanger** never returns from its first block of audio (a hung plug-in).
 //!
 //! State is 8 bytes: an `f32` (gain, frequency) then a `u32` (latency, blocks before the crash).
 //! Built from the VST 3 API (MIT since 3.8) through the `vst3` bindings crate.
@@ -50,6 +51,7 @@ enum Kind {
     Gain,
     Tone,
     Crasher,
+    Hanger,
 }
 
 struct Inner {
@@ -84,6 +86,7 @@ impl TestProcessor {
     const GAIN: TUID = uid(0x5A7E0001, 0x7E57F00D, 0x5EEDCAFE, 0x00000001);
     const TONE: TUID = uid(0x5A7E0001, 0x7E57F00D, 0x5EEDCAFE, 0x00000002);
     const CRASH: TUID = uid(0x5A7E0001, 0x7E57F00D, 0x5EEDCAFE, 0x00000003);
+    const HANG: TUID = uid(0x5A7E0001, 0x7E57F00D, 0x5EEDCAFE, 0x00000004);
 
     fn new(kind: Kind) -> Self {
         TestProcessor {
@@ -730,6 +733,12 @@ impl IAudioProcessorTrait for TestProcessor {
             }
         }
         match st.kind {
+            Kind::Hanger => {
+                // a plug-in that never returns from process: any deadline is shorter than this
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(3600));
+                }
+            }
             Kind::Crasher => {
                 if st.blocks > st.b {
                     std::process::abort();
@@ -785,10 +794,11 @@ impl Class for Factory {
     type Interfaces = (IPluginFactory,);
 }
 
-const CLASSES: [(TUID, &str, Kind); 3] = [
+const CLASSES: [(TUID, &str, Kind); 4] = [
     (TestProcessor::GAIN, "Studio Test Gain", Kind::Gain),
     (TestProcessor::TONE, "Studio Test Tone", Kind::Tone),
     (TestProcessor::CRASH, "Studio Test Crasher", Kind::Crasher),
+    (TestProcessor::HANG, "Studio Test Hanger", Kind::Hanger),
 ];
 
 impl IPluginFactoryTrait for Factory {

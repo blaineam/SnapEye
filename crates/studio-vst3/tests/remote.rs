@@ -46,6 +46,7 @@ fn scanning_finds_the_plugins_in_a_separate_process() {
         [
             "Studio Test Crasher",
             "Studio Test Gain",
+            "Studio Test Hanger",
             "Studio Test Tone"
         ]
     );
@@ -168,20 +169,24 @@ fn a_crash_inside_the_engine_leaves_the_mix_running() {
 
 #[test]
 fn a_hung_plugin_is_given_up_on() {
-    let mut h = host("hang");
-    h.scan();
+    // A plug-in that really never returns, so the outcome does not depend on how fast the machine
+    // is: whatever the deadline, the answer cannot arrive.
     let mut p = RemotePlugin::spawn(
         &worker(),
         &plugin_binary(),
-        &gain(),
+        &hang(),
         48_000,
-        Duration::from_secs(10),
+        Duration::from_secs(20),
     )
     .unwrap();
-    p.set_deadline(Duration::ZERO); // no plugin answers in no time
+    p.set_deadline(Duration::from_millis(300));
     let mut b = vec![1.0f32; 32];
     assert!(p.process(&mut b).is_err());
-    assert!(p.failure().unwrap().contains("responding"));
+    assert!(
+        p.failure().unwrap().contains("responding"),
+        "{:?}",
+        p.failure()
+    );
     assert_eq!(p.latency_samples(), 0);
     assert!(p.process(&mut b).is_err(), "stays failed");
 }
