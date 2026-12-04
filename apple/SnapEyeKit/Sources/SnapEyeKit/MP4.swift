@@ -136,6 +136,8 @@ public final class MP4Reader: @unchecked Sendable {
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
     public let width: Int, height: Int
+    /// The AVAssetReader's status and error, for diagnostics.
+    public var debugStatus: String { "status \(reader.status.rawValue)" + (reader.error.map { " error: \($0.localizedDescription)" } ?? "") }
     /// A picture found while seeking accurately, handed out by the next `next(into:)` before reading on.
     private var held: [(pts: Int64, rgba: [UInt8])] = []
     /// After an accurate seek the reader restarts just past the held pictures; anything at or before this is dropped.

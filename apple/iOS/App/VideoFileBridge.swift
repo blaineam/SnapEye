@@ -14,7 +14,19 @@ enum ReaderTrace {
         lines.append(String(format: "%7.3f %@", Date().timeIntervalSince(origin), text))
         if lines.count > 2000 { lines.removeFirst(500) }
     }
-    static func reset() { lock.lock(); lines = []; lock.unlock() }
+    private static var nextCalls = 0, windowStart = Date(), windowCount = 0, windowMax = 0.0
+    /// A `next` call: logged for the first few, when slow or at the end, and as one summary line per second.
+    static func noteNext(readerID: Int, ms: Double, result: String, status: String) {
+        lock.lock()
+        nextCalls += 1; windowCount += 1; windowMax = max(windowMax, ms)
+        let interesting = nextCalls <= 30 || ms > 40 || result != "picture"
+        let summary: String? = Date().timeIntervalSince(windowStart) >= 1 ? "next summary: \(windowCount) calls in the last second, slowest \(String(format: "%.0f", windowMax)) ms" : nil
+        if summary != nil { windowStart = Date(); windowCount = 0; windowMax = 0 }
+        lock.unlock()
+        if interesting { note("reader#\(readerID) next -> \(result) in \(String(format: "%.1f", ms)) ms, \(status)") }
+        if let summary { note(summary) }
+    }
+    static func reset() { lock.lock(); lines = []; nextCalls = 0; windowStart = Date(); windowCount = 0; windowMax = 0; lock.unlock() }
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
 
@@ -52,7 +64,11 @@ enum VideoFileBridge {
             guard let handle, let rgba, let pts else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             guard Int(capacity) >= reader.width * reader.height * 4 else { return -1 }
-            guard let t = reader.next(into: rgba) else { return 0 }
+            let started = Date()
+            let t = reader.next(into: rgba)
+            let ms = Date().timeIntervalSince(started) * 1000
+            ReaderTrace.noteNext(readerID: Int(bitPattern: handle) & 0xffff, ms: ms, result: t == nil ? "end/none" : "picture", status: reader.debugStatus)
+            guard let t else { return 0 }
             pts.pointee = UInt64(max(0, t)); return 1
         }, { _, handle in
             guard let handle else { return -1 }
