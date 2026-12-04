@@ -249,7 +249,7 @@ fn words_at(s: &mut PilotSurface, text: &str, t0_ms: f64, fin: bool) -> Value {
 }
 
 #[test]
-fn a_spoken_scripture_reference_arriving_as_host_words_shows_the_verse_slide() {
+fn a_spoken_reference_citation_arriving_as_host_words_shows_the_quote_slide() {
     let (h, mut s) = external_host();
     let r = press(
         &mut s,

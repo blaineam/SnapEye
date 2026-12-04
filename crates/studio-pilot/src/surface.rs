@@ -183,6 +183,7 @@ fn item(h: &PilotHost) -> Value {
         "canInstall": h.can_install(),
         "install": h.installer.status(),
         "mode": match h.mode() { crate::Mode::Songs => "songs", crate::Mode::Speech => "speech" },
+        "modeLabel": match h.mode() { crate::Mode::Songs => "Lyrics", crate::Mode::Speech => "Reference quotes and talking points" },
         "state": state,
         "listening": h.listening(),
         "shown": snap.index,

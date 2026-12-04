@@ -608,7 +608,7 @@ the reasoning are in `design/STUDIO-FOLLOW.md`.
 
 | Press id | Argument | Effect |
 |---|---|---|
-| `follow_load` | `{mode:"songs"\|"speech", slides:[{id, group, lines[], notes}], bible?, lead_ms?, script?}` | load the slides to follow |
+| `follow_load` | `{mode:"songs"\|"speech", slides:[{id, group, lines[], notes}], reference?, lead_ms?, script?}` | load the slides to follow |
 | `follow_arm` | `true`, `false`, none (toggle) | start/stop following; refused with a reason without slides or a speech engine |
 | `follow_undo` | none | take back the last automatic move |
 | `follow_sensitivity` | 0..1 (also `set_option`) | sooner or surer |

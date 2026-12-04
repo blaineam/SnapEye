@@ -1,4 +1,4 @@
-# Studio autopilot: follow the singers and the speaker (`studio-follow`)
+# Studio autopilot: follow the lyrics and the presenter (`studio-follow`)
 
 Status: built and tested on synthetic and synthesised input; **not yet proven on a live service**.
 Read "What was not tested" before relying on it. Spec: `design/STUDIO.md` ("Autopilot", "Presentation
@@ -11,16 +11,16 @@ checks all of them). A recogniser (Vosk now; whisper or a browser build later, b
 engine interface) hands over recognised words with times and confidences; the crate turns them into
 "where we are" and, when armed, slide changes. Nothing is sent anywhere and **nothing is bundled**:
 all lyrics, verses and key points come from the user's own slides (`studio-slides` implements
-`FollowTarget` / builds `SpeechSlide`s) or a Bible file the user adds.
+`FollowTarget` / builds `SpeechSlide`s) or a reference text file the user adds.
 
 | Module | Job |
 |---|---|
 | `text` | normalisation, phonetic skeleton, fuzzy word similarity (homophones, plurals, near misses) |
 | `song` | **song follower**: a hidden Markov model over the words of the lyrics (all sections laid end to end) |
-| `scripture` | spoken and written scripture references, partial references, verse ranges |
+| `scripture` (module) | spoken and written reference citations, partial citations, ranges |
 | `speech` | **speech follower**: spoken references, quoted verses, key points (lexical + phrase + optional embedding) with an order prior |
 | `embed`, `onnx`, `wordpiece` | sentence embeddings: deterministic fake for CI, real model through ONNX Runtime (`--features onnx`) |
-| `teleprompter` | smooth scrolling that follows a script or notes by the speaker's place |
+| `teleprompter` | smooth scrolling that follows a script or notes by the presenter's place |
 | `controller` | **autopilot**: armed switch, safety gates, undo, manual override, `Status` for the UI |
 | `lead` | stage-view lead and audience/program scheduling with the program delay |
 | `replay` | replay test mode: transcript or audio through the tracker, returns where it would have advanced |
@@ -45,9 +45,9 @@ songs is one target (groups), so it can re-acquire against the whole set.
   seven", digits, "one oh five", single-chapter books, partial ("verse twenty eight" continues the
   book and chapter). A reference waits for its numbers (0.9 s of silence or the next word) before it
   counts. If a prepared slide shows it, that slide is shown; **otherwise the reference is only
-  reported**, no text is invented. With a user-added Bible file, the verse text is attached.
+  reported**, no text is invented. With a user-added reference text file, the quoted passage text is attached.
 * **Quoted verses** are matched from their words (inverted index, then local alignment) against the
-  user's scripture slides and Bible file.
+  user's reference slides and reference text file.
 * **Key points**: idf-weighted overlap of recent speech (half-life about 8 words) with each slide's
   text and notes, plus phrase alignment, plus (optional) sentence embeddings, times an order prior
   (next slide best, +2, back one, then far jumps costlier). An advance needs evidence above a
@@ -80,7 +80,7 @@ sung time plus the delay when they are layered on the already-delayed feed, neve
 Transcript streams generated from known structures with injected errors (`sim.rs`). "Noisy" =
 12% of words dropped, 12% substituted, 8% harmony-like duplicates, 5% inserted wrong words, 5%
 "oh"s, and runs of low-confidence words. A slide change counts as *wrong* if it is not to the section
-the singers are actually in.
+the performers are actually in.
 
 | Scenario | Slide changes | Wrong | Missed | Slowest advance after the first word of the section |
 |---|---|---|---|---|
@@ -91,15 +91,15 @@ the singers are actually in.
 | Set of two songs, in order / second song first (20 runs each) | 180 / 180 | 0 / 1 | 0 / 0 | 2.0 s / 4.8 s |
 | Heavy errors (35% dropped, 30% wrong, low confidence), 30 runs | n/a | 0 of 168 advances | | |
 | Lost start (singing begins at the bridge) | | reacquired after 1.0 s | | |
-| 25 s speaker tangent mid-song | | 0 wrong, 0 missed | | |
+| 25 s presenter tangent mid-song | | 0 wrong, 0 missed | | |
 | Random words at low confidence (100 x 120 words) | | at most 30 advances in total (asserted) | | |
 
-Sermon-style (key points, 25 runs each, 6 slides, speaker keeps 55% of slide words, 10% dropped, 8% wrong):
+Talk-style (key points, 25 runs each, 6 slides, presenter keeps 55% of slide words, 10% dropped, 8% wrong):
 in order 0 wrong / 0 missed, mean delay 6.0 s (max 10.3 s); skipping a slide 0 / 0, 6.0 s; going back
 0 / 0, 6.4 s; with a 25-word tangent before each slide 0 / 0, 2.6 s; with the fake embedder 0 / 0, 8.0 s.
 These delays are long on purpose: the follower waits for enough spoken content to be sure.
 
-Scripture references: a table of about 90 spoken and written forms (the parser knows all 66 books and
+Reference citations: a table of about 90 spoken and written forms (the parser knows all 66 books and
 common abbreviations; the table exercises about 50 of them, plus numbered books, ranges, single-chapter
 books, Psalms in several spoken forms) and 12 sentences that must not parse (mark my words, "I have a job for you").
 
@@ -110,7 +110,7 @@ clips are synthetic speech, not people, so treat these as a floor on plumbing, n
 
 | Clip | Word error | Slide changes | Right | Wrong | Missed | Mean delay |
 |---|---|---|---|---|---|---|
-| Spoken sermon (key points, reference) | 48% | 6 | 4 | 0 | 2 | 4.6 s |
+| Spoken talk (key points, reference) | 48% | 6 | 4 | 0 | 2 | 4.6 s |
 | Sung-like, in order | 27% | 6 | 5 | 0 | 1 | 2.7 s |
 | Sung-like + band noise + pitched harmony (12 dB) | over 100% (insertions) | 6 | 0 | 0 | 6 | none |
 | Sung-like, chorus repeated, verse 2 skipped | 28% | 4 | 1 | 0 | 3 | 2.4 s |
@@ -135,8 +135,8 @@ Everything below needs a real service. None of it is covered by CI.
 4. **Accents, other languages, names.** Only the small US English Vosk model with an English
    synthetic voice was run. Other languages need their own models and have not been tried.
 5. **Real arrangements.** Songs that repeat lines many times, lines the leader improvises, "spontaneous"
-   worship, medleys with key changes, call-and-response with the congregation singing louder than the leader.
-6. **Real sermons.** A preacher who ignores the slides, speaks very fast, or uses unrelated words for a point.
+   live music, medleys with key changes, call-and-response with the audience singing louder than the lead.
+6. **Real talks.** A presenter who ignores the slides, speaks very fast, or uses unrelated words for a point.
 7. **Latency in the real chain.** Recogniser latency is measured on file-fed audio, not a live device pipeline
    with the program delay.
 8. **Operator use.** Whether the sensitivity default, 4 s manual pause and 6 s undo window feel right.
@@ -166,8 +166,8 @@ disarmed (tracking only) the first time.
 `AdvanceTo` (the stage runs ahead by the configured lead, the audience follows). Any operator action
 that moves the show (next, previous, goto, rundown) is a manual override: autopilot pauses, then
 resumes from where the operator put the show. Undo shows the previous slide again at once. Song
-lyrics, scripture references and key points come from the deck's own slides and notes (via
-`studio_slides::detect`), verse text from a Bible file the user added. The window drives it with
+lyrics, reference citations and key points come from the deck's own slides and notes (via
+`studio_slides::detect`), quoted text from a reference text file the user added. The window drives it with
 JSON (`arm`, `disarm`, `sensitivity`, `undo`) and reads the status back. Tested with simulated
 singing and speech through a real `Show` (`crates/studio-pilot/tests/pilot.rs`). Still to do in
 the Studio window itself (owned by `se-studio-ui`): the arm switch, position and confidence display,
@@ -183,7 +183,7 @@ and the phone remote drive it:
 
 | Press id | Argument | What it does |
 |---|---|---|
-| `follow_load` | `{mode: "songs"|"speech", slides: [{id, group, lines[], notes}], bible?, lead_ms?, script?}` | load the slides to follow |
+| `follow_load` | `{mode: "songs"|"speech", slides: [{id, group, lines[], notes}], reference? , lead_ms?, script?}` | load the slides to follow |
 | `follow_arm` | `true`, `false` or none (toggle) | start/stop listening and following; refused with a reason when no slides or no speech model |
 | `follow_undo` | none | take back the last automatic move |
 | `follow_sensitivity` | 0..1 (also `set_option`) | move sooner or wait for more certainty |

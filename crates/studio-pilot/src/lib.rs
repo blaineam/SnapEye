@@ -3,8 +3,8 @@
 //! (`AdvanceTo`, so the stage view runs ahead by the configured lead), and treats every trigger
 //! the operator makes (key, clicker, remote, rundown) as a manual override.
 //!
-//! What it follows comes only from the user's own deck: song lines from the slides' text, scripture
-//! references and key points from slide text and notes, verse text from a Bible file the user added.
+//! What it follows comes only from the user's own deck: song lines from the slides' text, reference
+//! citations and key points from slide text and notes, quoted passages from a reference text file the user added.
 
 pub mod host;
 pub mod installer;
@@ -25,7 +25,7 @@ use studio_slides::{Deck, Slide};
 pub enum Mode {
     /// Singers: lyrics on the song slides (other slides are skipped over).
     Songs,
-    /// A speaker: scripture references, quoted verses and key points on every slide.
+    /// A talk: reference citations, quoted passages and key points on every slide.
     Speech,
 }
 
@@ -58,7 +58,7 @@ fn song_kind(k: detect::SectionKind) -> SectionKind {
     }
 }
 
-/// The user's Bible text (`JOH 3:16 For God so loved...` or `John 3:16 For God...`, one verse a line).
+/// The user's reference text (`JOH 3:16 For God so loved...` or `John 3:16 For God...`, one verse a line).
 pub fn bible_from_text(text: &str) -> Bible {
     let fixed: Vec<String> = text
         .lines()
@@ -79,7 +79,7 @@ pub fn bible_from_text(text: &str) -> Bible {
 }
 
 impl ShowPilot {
-    /// `bible` is the user's own Bible text, if they added one.
+    /// `bible` is the user's own reference text, if they added one.
     pub fn new(show: Show, mode: Mode, bible: Option<&str>, cfg: AutopilotConfig) -> ShowPilot {
         let deck = Deck {
             id: "show".into(),
@@ -144,7 +144,7 @@ impl ShowPilot {
         }
     }
 
-    /// Scroll a script (the sermon notes) along with the speaker.
+    /// Scroll a script (the notes) along with the presenter.
     pub fn set_script(&mut self, script: &str) {
         self.prompter = Some(Teleprompter::new(script));
     }

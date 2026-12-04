@@ -240,7 +240,7 @@ fn a_recorded_sermon_advances_the_slides_by_key_points_and_a_reference() {
     arm_at_start(
         &h,
         json!({"mode": "speech", "slides": slides, "lead_ms": 0,
-               "bible": std::fs::read_to_string(env.data.join("bible.txt")).unwrap()}),
+               "reference": std::fs::read_to_string(env.data.join("bible.txt")).unwrap()}),
     );
     let seen = run(&h, &stream(&all, 0.75));
     eprintln!("slides on air over time: {seen:?}");

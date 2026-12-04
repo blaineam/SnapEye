@@ -21,7 +21,7 @@ use crate::{text_slide_notes, Mode, ShowPilot};
 pub trait Listener: Send {
     /// Mono 16 kHz audio whose first sample is at show time `at`.
     fn accept(&mut self, at: Micros, pcm: &[i16]) -> Vec<TimedWord>;
-    /// The speaker stopped: whatever is left.
+    /// The presenter stopped: whatever is left.
     fn finish(&mut self) -> Vec<TimedWord>;
 }
 
@@ -83,13 +83,13 @@ pub fn vosk_factory(lib: &Path, model: &Path) -> Result<Factory, String> {
 pub struct LoadSpec {
     pub mode: String,
     pub slides: Vec<SlideSpec>,
-    /// The user's own Bible text, one verse a line (speech only).
-    #[serde(default)]
-    pub bible: Option<String>,
+    /// The user's own reference text file, one passage a line (talks only).
+    #[serde(default, alias = "bible")]
+    pub reference: Option<String>,
     /// The stage shows a slide this many ms before the audience.
     #[serde(default)]
     pub lead_ms: u32,
-    /// Sermon notes for the teleprompter.
+    /// Notes for the teleprompter.
     #[serde(default)]
     pub script: Option<String>,
 }
@@ -270,7 +270,7 @@ impl PilotHost {
         let mut p = ShowPilot::new(
             Show::from_slides(slides),
             mode,
-            spec.bible.as_deref(),
+            spec.reference.as_deref(),
             AutopilotConfig {
                 sensitivity: self.sensitivity,
                 ..AutopilotConfig::default()

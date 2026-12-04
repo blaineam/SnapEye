@@ -5,7 +5,7 @@ use studio_slides::show::{Action, Show};
 
 fn songs() -> Show {
     Show::from_slides(vec![
-        text_slide("welcome", "", &["Welcome to church this morning"]),
+        text_slide("welcome", "", &["Welcome to the show this evening"]),
         text_slide(
             "v1",
             "Verse 1",
@@ -211,7 +211,7 @@ fn an_operator_trigger_pauses_autopilot_wins_then_autopilot_resumes() {
     );
     run_from(&mut p, &words, 10.0, 13.0);
     assert_eq!(p.show.index(), Some(3), "still where the operator put it");
-    // After the pause autopilot follows from there: the verse ends and the singers go on.
+    // After the pause autopilot follows from there: the quote ends and the lyrics go on.
     p.tick(6_000);
     assert!(matches!(p.status().state, State::Armed));
     let (words, t) = sing(
@@ -280,7 +280,7 @@ fn undo_takes_back_the_last_automatic_move() {
 }
 
 #[test]
-fn a_spoken_reference_shows_the_scripture_slide_from_the_users_deck() {
+fn a_spoken_reference_shows_the_reference_slide_from_the_users_deck() {
     let show = Show::from_slides(vec![
         text_slide("intro", "", &["Hospitality", "Opening our homes"]),
         text_slide("john", "", &["John 3:16", "For God so loved the world"]),
@@ -299,7 +299,7 @@ fn a_spoken_reference_shows_the_scripture_slide_from_the_users_deck() {
 }
 
 #[test]
-fn the_users_bible_file_is_read_in_either_book_form() {
+fn the_users_reference_file_is_read_in_either_book_form() {
     let b = bible_from_text(
         "JOH 3:16 For God so loved the world\nPsalm 23:1 The Lord is my shepherd\n",
     );
