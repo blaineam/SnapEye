@@ -43,6 +43,9 @@ base64 = "0.22"
 gtk = "0.19"
 
 [target.'cfg(windows)'.dependencies]
+# Slides on the other monitors: one borderless window per display, registered with the host.
+studio-slides = { path = "../studio-slides" }
+studio-slides-out = { path = "../studio-slides-out" }
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 # Microphone capture for the autopilot (WASAPI); Linux uses a recorder program and needs no sound library.
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }

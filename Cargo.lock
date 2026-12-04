@@ -5606,6 +5606,8 @@ dependencies = [
  "studio-core",
  "studio-host",
  "studio-pilot",
+ "studio-slides",
+ "studio-slides-out",
  "studio-vcam",
  "studio-video",
  "tauri",

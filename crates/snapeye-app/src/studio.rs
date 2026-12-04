@@ -39,6 +39,61 @@ pub fn new_state() -> StudioState {
     StudioState::new(host_config())
 }
 
+/// Slides on the other monitors (Windows): every monitor is offered to the Outputs panel as a
+/// screen; turning one on opens a borderless window that covers it, turning it off closes it. The
+/// list follows monitors being plugged in and out.
+#[cfg(windows)]
+pub fn refresh_displays() {
+    use std::sync::Mutex;
+    static LISTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let monitors = snapeye_platform::default_backend().monitors();
+    let mut now = Vec::new();
+    for m in monitors {
+        // The OS's own name for the display keeps the id steady when others come and go.
+        let id = format!("display:{}", m.name);
+        let name = format!(
+            "Monitor {} ({}x{}){}",
+            m.index + 1,
+            m.rect.width,
+            m.rect.height,
+            if m.primary { ", main" } else { "" }
+        );
+        let monitor = m.clone();
+        studio_host::present::register_screen(
+            &id,
+            &name,
+            "display",
+            "slides",
+            Box::new(move || {
+                studio_slides_out::display::DisplayOutput::open(&monitor)
+                    .map(|d| Box::new(d) as Box<dyn studio_slides::output::PresentationOutput>)
+                    .map_err(|e| e.to_string())
+            }),
+        );
+        now.push(id);
+    }
+    if let Ok(mut listed) = LISTED.lock() {
+        for gone in listed.iter().filter(|old| !now.contains(old)) {
+            studio_host::present::unregister_screen(gone);
+        }
+        *listed = now;
+    }
+}
+
+/// Keep the list of monitors current while Studio is open.
+#[cfg(windows)]
+fn watch_displays() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        refresh_displays();
+        std::thread::sleep(std::time::Duration::from_secs(4));
+    });
+}
+
 /// Dispatch from the Studio window.
 #[tauri::command]
 pub fn studio_dispatch(state: tauri::State<'_, StudioState>, request: Value) -> Value {
@@ -71,6 +126,8 @@ pub fn studio_login_set(on: bool) -> Result<(), String> {
 
 /// Open the Studio window (or bring it forward). The engine starts with its first request.
 pub fn open_studio(app: &AppHandle) {
+    #[cfg(windows)]
+    watch_displays();
     if let Some(w) = app.get_webview_window("studio") {
         let _ = w.unminimize();
         let _ = w.set_focus();
