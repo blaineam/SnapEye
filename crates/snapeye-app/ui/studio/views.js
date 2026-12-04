@@ -29,6 +29,7 @@ export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
 views.media = mediaView;
+views.brand = { render: (s, ctx) => brandCard(s, ctx) || `<div class="card"><div class="empty">This engine has no brand mark.</div></div>`, mount: (m, s, c) => mountBrand(m, s, c) };
 views.layouts = layoutsView;
 
 /* ------------------------------------------------------------------ setup */
@@ -65,21 +66,18 @@ views.setup = {
 views.switcher = {
   render(s) {
     const cue = s.cues[s.cueIndex], next = s.cues[s.cueIndex + 1];
-    return `<div class="grid">
-      <div class="grid cols2">
-        <div class="mon-wrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
-        <div class="mon-wrap"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${originLine(s)}</div>
+    return `<div class="livestage">
+      <div class="pictures">
+        <div class="mon-wrap pgmwrap"><div class="picbox"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}
+          <div class="sourcestrip scenes" role="group" aria-label="Sources" data-testid="studio-strip">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}" data-testid="studio-strip-${sc.id}">${monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>${originLine(s)}</div>
+        <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
       </div>
-      <div class="takebar"><button class="btn primary big" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn big" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
+      <div class="takebar"><button class="btn primary" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
         <div class="seg" role="radiogroup" aria-label="Transition">${TRANSITIONS.map(([k, l]) => `<button role="radio" aria-checked="${s.transition.kind === k}" data-act="set_transition" data-arg="${k}">${l}</button>`).join("")}</div>
-        <label class="row small muted">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:90px" aria-label="Transition length in milliseconds"> ms</label></div>
-      <div class="card"><h2>Scenes <span class="muted small">click to preview, then Take</span></h2><div class="scenes" role="group" aria-label="Scenes">${s.scenes.map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}">${monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span>${esc(sc.name)} <kbd>${i + 1}</kbd></span></button>`).join("")}</div></div>
-      <div class="grid cols2">
-        <div class="card" data-testid="cue-card"><h2>Cues <span class="muted small">${s.cueIndex + 1} of ${s.cues.length}</span></h2>
-          <div class="stack"><div><span class="muted small">Now</span><div><b>${esc(cue?.name ?? "Not started")}</b></div></div><div><span class="muted small">Next</span><div>${esc(next?.name ?? "End of the rundown")}</div></div>
-          <div class="row"><button class="btn primary" data-act="cue_go" data-testid="cue-go">Next cue <kbd>Space</kbd></button><button class="btn" data-act="cue_back">Back <kbd>B</kbd></button></div></div></div>
-        <div class="card"><h2>Automatic things</h2>${autoStrip(s)}</div>
-      </div></div>`;
+        <label class="row small muted">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:80px" aria-label="Transition length in milliseconds"> ms</label></div>
+      <div class="cuebar" data-testid="cue-card"><span class="muted small">Cue ${s.cueIndex + 1} of ${s.cues.length}</span> <b>${esc(cue?.name ?? "Not started")}</b> <span class="muted small">next: ${esc(next?.name ?? "end of the rundown")}</span>
+        <button class="btn small primary" data-act="cue_go" data-testid="cue-go">Next cue <kbd>Space</kbd></button><button class="btn small" data-act="cue_back">Back <kbd>B</kbd></button></div>
+      <details class="auto"><summary>Automatic things</summary>${autoStrip(s)}</details></div>`;
   },
   mount(main, s, ctx) { wire(main, ctx); },
 };
@@ -586,7 +584,7 @@ function vcamCard(s) {
 views.stream = {
   render(s, ctx) {
     const r = s.recording, st = s.stream, b = s.backup;
-    return `<div class="grid cols2">${vcamCard(s)}${brandCard(s, ctx)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
+    return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
       <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
@@ -598,7 +596,6 @@ views.stream = {
       <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div>`}</div>`;
   },
   mount(main, s, ctx) {
-    mountBrand(main, s, ctx);
     mountStream(main, s, ctx);
     const vc = (sel2, ev, fn) => main.querySelector(sel2)?.addEventListener(ev, fn);
     vc("[data-vcamon]", "change", (e) => ctx.send("vcam_on", e.target.checked));

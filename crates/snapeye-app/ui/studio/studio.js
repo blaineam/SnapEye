@@ -12,15 +12,35 @@ const remote = params.has("remote");
 const engine = pickEngine(params);
 document.body.classList.toggle("remote", remote);
 
-const TABS = [
-  ["setup", "Setup", false], ["switcher", "Switcher", true], ["scenes", "Scenes", false], ["titles", "Titles", false],
-  ["rundown", "Rundown", true], ["mixer", "Mixer", true], ["layouts", "Layouts", true], ["cameras", "Cameras", true], ["director", "Auto-director", true], ["captions", "Captions", true], ["presentation", "Presentation", true], ["follow", "Autopilot", true], ["media", "Media", true], ["edit", "Edit", false], ["stream", "Record & stream", true],
+// The rail: each group is a panel that slides over the right of the picture; a group with several
+// views shows them as small tabs at the top of the panel. [key, label, may the phone remote use it]
+const GROUPS = [
+  { id: "scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
+  { id: "titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["brand", "Brand mark", false]] },
+  { id: "audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
+  { id: "effects", label: "Effects", subs: [["cameras", "Cameras", true], ["captions", "Captions", true]] },
+  { id: "media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
+  { id: "rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
+  { id: "destinations", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
+  { id: "settings", label: "Settings", subs: [["setup", "Setup", false]] },
 ];
-const BASE = TABS.filter(([, , r]) => !remote || r);
-let tabs = BASE;
-let tab = params.get("tab") || (remote ? "switcher" : "switcher");
-if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
-const ui = { dragging: false, selection: {}, notice: null };
+const ICONS = {
+  scenes: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
+  titles: '<path d="M4 6h16M12 6v13M8 19h8"/>',
+  audio: '<path d="M5 20V10M10 20V4M15 20v-7M20 20V8"/>',
+  effects: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  media: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
+  rundown: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  destinations: '<path d="M4 12a8 8 0 0 1 16 0M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.2"/><path d="M12 13v7"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+};
+let panel = null; // the open group's id, or null: the picture alone
+let tab = null; // the open view inside the panel
+const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media));
+const groupsOf = (s) => GROUPS.map((g) => ({ ...g, subs: subsOf(g, s) })).filter((g) => g.subs.length);
+const groupOfTab = (k) => GROUPS.find((g) => g.subs.some(([x]) => x === k));
+{ const t0 = params.get("tab"), g0 = t0 && groupOfTab(t0); if (g0) { panel = g0.id; tab = t0; } }
+const ui = { dragging: false, selection: {}, notice: null, previewMode: false };
 let last = null, lastSig = "", lastBanner = "";
 const $ = (s) => document.querySelector(s);
 
@@ -33,7 +53,7 @@ const volatile = (s) => {
   if (c.streamOut) for (const d of c.streamOut.destinations) { delete d.kbps; delete d.dropped; delete d.uptimeSecs; }
   delete c.backup.bytes; delete c.notices; delete c.stream.startedAt;
   if (c.transition.active) c.transition.active = { to: c.transition.active.to };
-  return JSON.stringify([tab, c, ui.selection, ui.sig]);
+  return JSON.stringify([panel, tab, ui.previewMode, c, ui.selection, ui.sig]);
 };
 
 
@@ -64,7 +84,7 @@ function restoreFocus(main, key) {
 
 // Choosing a scene or a transition leaves focus on that control, and the operator's next key is
 // Enter to take it: those controls pick something, they don't act, so the shortcut still works there.
-const picks = (el) => !!el.closest(".scenes button, [role=radio]") && tab === "switcher";
+const picks = (el) => !!el.closest("#stage .scenes button, #stage [role=radio]");
 
 function send(id, arg) {
   return Promise.resolve(engine.press(id, arg)).catch((e) => { ui.error = e.message || String(e); showError(); });
@@ -76,22 +96,39 @@ function showError() {
 }
 const ctx = { remote, local: {}, send, fail: (e) => { ui.error = (e && e.message) || String(e); showError(); }, ui, engine, rerender: () => render(true), tabTo };
 
-function tabTo(k) { tab = k; render(true); const t = $(`#tabs [data-tab="${k}"]`); if (t) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+function tabTo(k) {
+  if (k === "switcher") return closePanel();
+  const g = groupOfTab(k); if (!g) return;
+  panel = g.id; tab = k; render(true);
+}
+function openGroup(id) { const s = engine.state(), g = s && groupsOf(s).find((x) => x.id === id); if (!g) return; panel = id; if (!g.subs.some(([k]) => k === tab)) tab = g.subs[0][0]; render(true); }
+function closePanel() { panel = null; render(true); }
 
 function renderChrome(s) {
-  $("#tabs").innerHTML = tabs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join("");
+  const groups = groupsOf(s);
+  $("#rail").innerHTML = groups.map((g) => `<button class="railbtn" data-panel="${g.id}" id="studio-rail-${g.id}" data-testid="studio-rail-${g.id}" aria-pressed="${g.id === panel}" aria-label="${g.label}" title="${g.label}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[g.id] ?? ""}</svg><span class="railtip">${g.label}</span></button>`).join("");
+  const open = groups.find((g) => g.id === panel);
+  $("#panel").hidden = !open;
+  document.body.classList.toggle("panel-open", !!open);
+  if (open) {
+    $("#panel-title").textContent = open.label;
+    $("#subtabs").innerHTML = open.subs.length > 1 ? open.subs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join("") : "";
+    $("#panel").setAttribute("aria-label", open.label);
+  }
   const rec = s.recording.on, live = s.stream.live;
   $("#status").innerHTML = [
-    live ? `<span class="pill onair" data-testid="onair"><i></i>On air</span>` : "",
-    rec ? `<span class="pill onair" data-testid="recording"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
+    live ? `<span class="pill onair" data-testid="onair" id="studio-pill-live"><i></i>Live</span>` : "",
+    rec ? `<span class="pill onair" data-testid="recording" id="studio-pill-rec"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
     s.standby.active ? `<span class="pill info" data-testid="standby-pill"><i></i>Standby</span>` : "",
     s.director.on ? `<span class="pill info" data-testid="auto-pill"><i></i>Auto</span>` : "",
     s.captions.enabled ? `<span class="pill info" data-testid="cc-pill"><i></i>CC${s.captions.hidden ? " hidden" : ""}</span>` : "",
     s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
   ].join("");
-  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : s.recording.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` +
-    `<button class="btn ${live ? "danger" : "primary"}" data-act="stream">${live ? "End stream" : "Go live"}</button>`;
-  $("#foot").innerHTML = `Keys: <kbd>Enter</kbd> take · <kbd>C</kbd> cut · <kbd>1</kbd>–<kbd>9</kbd> preview · <kbd>Space</kbd> next cue · <kbd>B</kbd> back · <kbd>Shift+S</kbd> standby · <kbd>?</kbd> all shortcuts`;
+  $("#previewmode").setAttribute("aria-pressed", String(ui.previewMode));
+  const phase = s.recording.phase;
+  $("#recctl").innerHTML = `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` +
+    `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>`;
+  $("#foot").innerHTML = `Keys: <kbd>Enter</kbd> take · <kbd>C</kbd> cut · <kbd>1</kbd>–<kbd>9</kbd> preview · <kbd>Space</kbd> next cue · <kbd>B</kbd> back · <kbd>Esc</kbd> close the panel · <kbd>?</kbd> all shortcuts`;
 }
 
 function renderBanners(s) {
@@ -109,29 +146,43 @@ function renderBanners(s) {
 }
 let lastNoticeId;
 
+// Draw a view into a container, unless a field in it is being typed in; keeps focus where it was.
+function paint(container, view, s, force) {
+  const a = document.activeElement;
+  const typing = !force && container.contains(a) && ((a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type)) || a.tagName === "TEXTAREA") && a.value !== a.defaultValue;
+  if (typing || ui.dragging) return false;
+  const scroll = container.scrollLeft, top = container.scrollTop, f = focusKey(container);
+  container.innerHTML = view.render(s, ctx); view.mount?.(container, s, ctx);
+  container.scrollLeft = scroll; container.scrollTop = top; restoreFocus(container, f);
+  return true;
+}
+
 function render(force) {
   const s = engine.state(); if (!s) return;
-  // Presentation is optional: its tab exists only once it has been turned on in Setup.
-  tabs = BASE.filter(([k]) => (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media));
-  if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
+  const groups = groupsOf(s);
+  if (panel && !groups.some((g) => g.id === panel)) panel = null;
+  const open = groups.find((g) => g.id === panel);
+  if (open && !open.subs.some(([k]) => k === tab)) tab = open.subs[0][0];
   last = s;
   const sig = volatile(s);
   if (force || sig !== lastSig) {
     lastSig = sig;
     renderChrome(s);
-    const v = views[tab];
-    const main = $("#main");
-    const scroll = main.scrollLeft;
-    const a = document.activeElement, typing = !force && main.contains(a) && ((a.tagName === "INPUT" && ["text", "password", "number"].includes(a.type)) || a.tagName === "TEXTAREA") && a.value !== a.defaultValue;
-    if (typing) { lastSig = ""; }   // a field is being typed in: leave it alone, draw again when it loses focus
-    else if (!ui.dragging) { const f = focusKey(main); main.innerHTML = v.render(s, ctx); v.mount?.(main, s, ctx); main.scrollLeft = scroll; restoreFocus(main, f); }
-    document.title = `${tabs.find(([k]) => k === tab)[1]} · SnapEye Studio`;
+    document.body.classList.toggle("preview-mode", ui.previewMode);
+    // the picture: always there; the panel: only when a group is open
+    const a = paint($("#stage"), views.switcher, s, force);
+    const b = open ? paint($("#main"), views[tab], s, force) : true;
+    if (!a || !b) lastSig = "";   // a field is being typed in: leave it alone, draw again when it loses focus
+    document.title = `${open ? open.label + " · " : ""}SnapEye Studio`;
   }
   lastBanner = lastBanner; renderBanners(s);
   patchLive(document, s);
 }
 
 document.addEventListener("click", (e) => {
+  const r = e.target.closest("[data-panel]"); if (r) { if (r.dataset.panel === panel) closePanel(); else openGroup(r.dataset.panel); return; }
+  if (e.target.closest("#panel-close")) { closePanel(); return; }
+  if (e.target.closest("#previewmode")) { ui.previewMode = !ui.previewMode; render(true); return; }
   const t = e.target.closest("[data-tab]"); if (t) { tabTo(t.dataset.tab); return; }
   const a = e.target.closest("[data-act]"); if (!a || a.disabled) return;
   const arg = a.dataset.arg;
@@ -141,11 +192,11 @@ document.addEventListener("click", (e) => {
   send(act, arg === undefined ? undefined : arg === "true" ? true : arg === "false" ? false : (/^-?\d+(\.\d+)?$/.test(arg) ? +arg : arg));
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest?.("[role=tablist]") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-    const i = tabs.findIndex(([k]) => k === tab) + (e.key === "ArrowRight" ? 1 : -1);
-    tabTo(tabs[(i + tabs.length) % tabs.length][0]); $("#tabs [aria-selected=true]").focus(); return;
+  if (e.target.closest?.("#subtabs") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    const g = last && groupsOf(last).find((x) => x.id === panel); if (g) { const i = g.subs.findIndex(([k]) => k === tab) + (e.key === "ArrowRight" ? 1 : -1); tabTo(g.subs[(i + g.subs.length) % g.subs.length][0]); $("#subtabs [aria-selected=true]")?.focus(); return; }
   }
-  if (e.altKey && /^[1-9]$/.test(e.key) && tabs[+e.key - 1]) { e.preventDefault(); tabTo(tabs[+e.key - 1][0]); return; }
+  if (e.altKey && /^[1-9]$/.test(e.key) && last) { const g = groupsOf(last)[+e.key - 1]; if (g) { e.preventDefault(); openGroup(g.id); return; } }
+  if (e.key === "Escape" && panel && !e.target.closest("dialog") && !ui.capturing) { e.preventDefault(); closePanel(); $(`#rail [data-panel]`)?.blur(); return; }
   if (last?.keys && !ui.capturing && !e.target.closest("input, select, textarea, dialog")) {
     const chord = chordOf(e), b = chord && bound(last.keys, chord);
     if (b && !(e.target.closest("button, a, [role=button]") && !picks(e.target) && (chord === "Enter" || chord === "Space"))) { e.preventDefault(); send("key", chord); return; }
@@ -167,15 +218,15 @@ document.addEventListener("keydown", (e) => {
 const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Switch section</td></tr></table><p class="muted small">Change these in Setup.</p>` : `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
-document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#main").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
+document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
 engine.start?.();
 // Tests drive time and read state through this (manual clock only).
-window.studioTest = { engine, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
+window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
 if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }
 // If the engine never answers, say so in the window instead of leaving it blank.
 setTimeout(() => {
   if (engine.state()) return;
   const why = engine.lastError?.() || "it gave no answer";
-  $("#main").innerHTML = `<div class="card" role="alert" data-testid="engine-error" style="max-width:640px;margin:48px auto"><h2>Studio's engine isn't answering</h2><p>${esc(why)}</p><p class="muted small">Close this window and open Studio again. If it keeps happening, the app's log (SnapEye's log file) says why.</p><button class="btn primary" data-reload>Try again</button></div>`;
-  $("#main").querySelector("[data-reload]").addEventListener("click", () => location.reload());
+  $("#stage").innerHTML = `<div class="card" role="alert" data-testid="engine-error" style="max-width:640px;margin:48px auto"><h2>Studio's engine isn't answering</h2><p>${esc(why)}</p><p class="muted small">Close this window and open Studio again. If it keeps happening, the app's log (SnapEye's log file) says why.</p><button class="btn primary" data-reload>Try again</button></div>`;
+  $("#stage").querySelector("[data-reload]").addEventListener("click", () => location.reload());
 }, 8000);
