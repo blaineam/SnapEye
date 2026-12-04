@@ -267,14 +267,17 @@ final class StudioHostTests: XCTestCase {
         XCTAssertEqual(model.state.engineClips.first?.state, "paused", "and pauses it again")
         await model.press("media_seek", arg: ["clip": cid, "position_us": 2_000_000])
         XCTAssertEqual(Double(model.state.engineClips.first?.positionUs ?? 0) / 1e6, 2.0, accuracy: 0.3)
-        // A cue can run a clip: set cue 0 to play it, and the cue's state item says so (then clear it).
-        if !model.state.cues.isEmpty {
-            await model.press("cue_media", arg: ["index": 0, "op": "play", "clip": cid])
-            XCTAssertNil(model.message, model.message ?? "")
-            XCTAssertEqual(model.state.cues.first?.raw["media"]?["op"]?.string, "play"); XCTAssertEqual(model.state.cues.first?.raw["media"]?["clip"]?.string, cid)
-            await model.press("cue_media", arg: ["index": 0, "op": NSNull()])
-            XCTAssertNil(model.state.cues.first?.raw["media"]?["op"]?.string, "the clip action was taken away")
-        } else { print("note: the starter show has no cues, cue actions not exercised here") }
+        // A cue can run a clip: author a cue for the scene, set it to play the clip, and the cue's state item says so.
+        await model.addCue(name: "Bumper cue", scene: scene.itemID)
+        XCTAssertNil(model.message, model.message ?? "")
+        let cueIndex = try XCTUnwrap(model.state.cues.firstIndex { $0.name == "Bumper cue" }, "the cue was added")
+        await model.press("cue_media", arg: ["index": cueIndex, "op": "play", "clip": cid])
+        XCTAssertNil(model.message, model.message ?? "")
+        XCTAssertEqual(model.state.cues[cueIndex].raw["media"]?["op"]?.string, "play"); XCTAssertEqual(model.state.cues[cueIndex].raw["media"]?["clip"]?.string, cid)
+        await model.press("cue_media", arg: ["index": cueIndex, "op": NSNull()])
+        XCTAssertNil(model.state.cues[cueIndex].raw["media"]?["op"]?.string, "the clip action was taken away")
+        await model.removeCue(model.state.cues[cueIndex].itemID)
+        XCTAssertFalse(model.state.cues.contains { $0.name == "Bumper cue" }, "and the cue removed")
         await model.press("media_set", arg: ["id": cid, "loop": true])
         XCTAssertEqual(model.state.engineClips.first?.loop, true)
         await model.press("media_stop", arg: ["clip": cid])
@@ -349,5 +352,35 @@ final class StudioHostTests: XCTestCase {
         XCTAssertNotNil(model.message); XCTAssertEqual(model.state.bugMarks.first?.sizePct ?? 0, 20, accuracy: 0.01)
         await model.removeBug()
         XCTAssertTrue(model.state.bugMarks.isEmpty)
+    }
+
+    /// The rundown authored through the real engine: add, rename, move, run, remove.
+    @MainActor
+    func testTheRundownCanBeAuthoredAndRun() async throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let model = StudioModel(transport: host)
+        await model.refresh()
+        let scenes = model.state.scenes
+        try XCTSkipIf(scenes.count < 2, "needs two scenes")
+        let before = model.state.cues.count
+        await model.addCue(name: "Open", scene: scenes[0].itemID)
+        await model.addCue(name: "Second", scene: scenes[1].itemID)
+        XCTAssertNil(model.message, model.message ?? "")
+        XCTAssertEqual(model.state.cues.map(\.name).suffix(2), ["Open", "Second"]); XCTAssertEqual(model.state.cues.count, before + 2)
+        let second = try XCTUnwrap(model.state.cues.first { $0.name == "Second" })
+        await model.renameCue(second.itemID, to: "Next up")
+        XCTAssertTrue(model.state.cues.contains { $0.name == "Next up" })
+        let last = model.state.cues.count - 1
+        await model.moveCue(try XCTUnwrap(model.state.cues.first { $0.name == "Next up" }).itemID, to: last - 1)
+        XCTAssertEqual(model.state.cues.map(\.name).suffix(2), ["Next up", "Open"], "moved up one place")
+        let open = try XCTUnwrap(model.state.cues.first { $0.name == "Open" })
+        await model.press("cue:" + open.itemID)
+        XCTAssertEqual(model.state.cues.first { $0.name == "Open" }?.current, true, "running the cue makes it current")
+        XCTAssertEqual(model.state.programScene, scenes[0].itemID, "and it took its scene")
+        await model.removeCue(open.itemID)
+        await model.removeCue(try XCTUnwrap(model.state.cues.first { $0.name == "Next up" }).itemID)
+        XCTAssertEqual(model.state.cues.count, before)
+        await model.press("cue_remove", arg: ["id": "no-such-cue"])
+        XCTAssertNotNil(model.message, "an unknown cue is refused in words")
     }
 }

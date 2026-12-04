@@ -62,6 +62,19 @@ public final class StudioModel: ObservableObject {
         await press(command, arg: arg)
     }
 
+    // MARK: rundown authoring (design/STUDIO-PROTOCOL.md "Authoring the rundown")
+    /// Add a cue after `after` (a cue id or index; the end when nil) that takes `scene`, and optionally runs more actions.
+    public func addCue(name: String, scene: String?, after: Any? = nil, extra: [[String: Any]] = []) async {
+        var actions = extra
+        if let scene { actions.insert(["type": "scene", "scene": scene], at: 0) }
+        var arg: [String: Any] = ["name": name, "actions": actions]
+        if let after { arg["after"] = after }
+        await press("cue_add", arg: arg)
+    }
+    public func removeCue(_ id: String) async { await press("cue_remove", arg: ["id": id]) }
+    public func moveCue(_ id: String, to index: Int) async { await press("cue_move", arg: ["id": id, "to": index]) }
+    public func renameCue(_ id: String, to name: String) async { await press("cue_rename", arg: ["id": id, "name": name]) }
+
     /// Keep the state fresh (meters, program and preview, the autopilot's position).
     public func startPolling(every interval: Duration = .milliseconds(400)) {
         poll?.cancel()

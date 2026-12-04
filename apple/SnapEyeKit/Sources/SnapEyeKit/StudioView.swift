@@ -34,6 +34,8 @@ public struct StudioView: View {
     #endif
     @State private var pasted = ""
     @State private var songs = true
+    @State private var newCue = ""
+    @State private var editingCues = false
 
     public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil) {
         self.chooseLogo = chooseLogo
@@ -294,14 +296,34 @@ public struct StudioView: View {
 
     private var cues: some View {
         SECard {
-            Text("Cues").font(.headline)
+            HStack {
+                Text("Cues").font(.headline); Spacer()
+                Button(editingCues ? "Done" : "Edit") { editingCues.toggle() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-cues-edit")
+            }
             if s.cues.isEmpty { Text("No cues in this show.").foregroundStyle(SE.muted) }
             ForEach(Array(s.cues.enumerated()), id: \.element.id) { index, c in
                 HStack {
                     Image(systemName: c.current ? "play.fill" : c.raw["next"]?.bool == true ? "forward.fill" : "circle").foregroundStyle(c.current ? SE.accent : SE.muted)
                     Button(c.name) { Task { await model.press("cue:" + c.itemID) } }.accessibilityIdentifier("studio-cue-" + c.itemID)
                     Spacer()
+                    if editingCues {
+                        Button { Task { await model.moveCue(c.itemID, to: index - 1) } } label: { Image(systemName: "arrow.up") }
+                            .disabled(index == 0).accessibilityLabel("Move up").accessibilityIdentifier("studio-cue-up-" + c.itemID)
+                        Button { Task { await model.moveCue(c.itemID, to: index + 1) } } label: { Image(systemName: "arrow.down") }
+                            .disabled(index == s.cues.count - 1).accessibilityLabel("Move down").accessibilityIdentifier("studio-cue-down-" + c.itemID)
+                        Button(role: .destructive) { Task { await model.removeCue(c.itemID) } } label: { Image(systemName: "trash") }
+                            .accessibilityLabel("Remove cue").accessibilityIdentifier("studio-cue-remove-" + c.itemID)
+                    }
                     if !s.engineClips.isEmpty { cueClipMenu(index: index, cue: c) }
+                }
+            }
+            if editingCues {
+                HStack {
+                    TextField("New cue name", text: $newCue).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-cue-name")
+                    Button("Add cue for the preview") {
+                        let name = newCue.trimmingCharacters(in: .whitespaces)
+                        Task { await model.addCue(name: name.isEmpty ? (s.previewScene ?? "Cue") : name, scene: s.previewScene); newCue = "" }
+                    }.buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(s.previewScene == nil).accessibilityIdentifier("studio-cue-add")
                 }
             }
             HStack {
