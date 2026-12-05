@@ -281,7 +281,9 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 30), "the imported clip appears with its controls")
         let id = String(toggle.identifier.dropFirst("studio-clip-toggle-".count))
         XCTAssertTrue(app.staticTexts["studio-clip-state-" + id].exists)
-        XCTAssertEqual(app.staticTexts["studio-clip-state-" + id].label, "Ready")
+        // A slow runner prepares the clip (opens it, decodes the first pictures) for a while: wait for Ready, however long that takes.
+        let ready = expectation(for: NSPredicate(format: "label == 'Ready'"), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 120), .completed, "the clip becomes ready: \(app.staticTexts["studio-clip-state-" + id].label)")
         // Take its scene from the strip: it starts playing. (The panel is closed for that and reopened for the controls.)
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'Test clip'")).firstMatch

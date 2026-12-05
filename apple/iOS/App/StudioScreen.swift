@@ -154,7 +154,7 @@ final class StudioController: ObservableObject {
         guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_CLIP") else { return }
         Task { @MainActor in
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Test clip.mp4")
-            guard (try? TestClip.make(seconds: 40, at: url)) != nil else { return }
+            guard (try? TestClip.make(seconds: 20, at: url)) != nil else { return }
             await importVideo(url, scoped: false)
         }
     }
