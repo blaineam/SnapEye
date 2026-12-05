@@ -1,0 +1,7 @@
+Welcome to SnapEye Studio 1.0.
+
+On your Mac: screenshots of the whole screen, one window or a region you drag out, and screen recordings with the sound your Mac plays and your microphone, mixed or on separate tracks. Put your camera in a corner of the recording, and keep a separate full-quality camera file if you like.
+
+On your iPhone and iPad: use the device as a wireless camera and microphone for your Mac, share your screen through the system broadcast sheet, and control a recording from your phone.
+
+SnapEye Studio is free and open source, with no accounts, no ads, no analytics and no in-app purchases.

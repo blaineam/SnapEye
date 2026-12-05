@@ -239,3 +239,7 @@ The same two steps run for real in every dry run, on the files the wave built.
 `asc.py testflight` adds the processed build to every *internal* TestFlight group of the pinned app (or to groups named with
 `--group`, repeatable). The `testflight` job (environment `release`) uploads both archives with `altool`, then calls it;
 without the three ASC secrets it only prints what it would do.
+
+## Release notes per store
+
+GitHub gets the changelog section; the stores get their own short texts in `design/store-notes/` (Apple What's New, Play 500 characters, Microsoft Store), checked by `test_store_notes.py` for length, forbidden words and, for Apple, no other platform's name. The runbook for release day is `RELEASE-RUNBOOK.md`.

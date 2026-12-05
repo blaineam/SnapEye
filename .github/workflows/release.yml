@@ -240,7 +240,7 @@ jobs:
           code=$(scripts/version.sh code)
           aab=$(ls parts/store-android/*.aab)
           bundle=$(ls parts/store-windows/*.msixbundle)
-          python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$code" --notes parts/release-candidate/notes.md
+          python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$code" --notes design/store-notes/play-whats-new.txt
           python3 -I scripts/release/play.py promote --version-code "$code"
           python3 -I scripts/release/asc.py testflight --platform ios --build "$code.1"
           python3 -I scripts/release/asc.py review --platform ios --version "$(scripts/version.sh core)" --build "$code.1"
@@ -410,7 +410,7 @@ jobs:
           apply=(); [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] && apply=(--apply)
           [ ${#apply[@]} -gt 0 ] || echo "::notice title=Dry run::no Play service account, nothing is uploaded"
           python3 -I scripts/release/play.py "${apply[@]}" beta --aab parts/store-android/*.aab --version-code "$(scripts/version.sh code)" \
-            --status "${STATUS:-draft}" --notes parts/release-candidate/notes.md
+            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt
 
   # ---- approval 2: environment `release-promote` (anything that reaches the public stores) -------------------
   ms-store:
