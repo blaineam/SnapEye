@@ -5,7 +5,15 @@ set -euo pipefail
 cargo build --locked -p studio-vcam --bins
 bin=$PWD/target/debug
 out=$(mktemp -d)
-source scripts/ci/linux-sound.sh
+# Only the PipeWire graph is needed here (no PulseAudio interface), so start just that.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-$out/run}
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+pipewire > "$out/pipewire.log" 2>&1 &
+sleep 1
+wireplumber > "$out/wireplumber.log" 2>&1 &
+for _ in $(seq 1 50); do pw-cli info 0 > /dev/null 2>&1 && break; sleep 0.2; done
+pw-cli info 0 | head -3
+sleep 2
 GST_DEBUG=pipewire*:5 "$bin/vcam-feed" --pipewire --seconds 40 --width 640 --height 360 --fps 30 > "$out/feed.txt" 2>&1 &
 feed=$!
 for _ in $(seq 1 40); do pw-cli ls Node 2>/dev/null | grep -q "snapeye-camera" && break; sleep 0.3; done
