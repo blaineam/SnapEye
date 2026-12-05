@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import CoreVideo
+import AudioToolbox
 
 public struct MP4Error: Error, LocalizedError, Equatable {
     public var message: String
@@ -296,6 +297,30 @@ public final class MP4Reader: @unchecked Sendable {
     private var audioEnded = false
     private lazy var hasAudioTrack: Bool = !asset.tracksSync(.audio).isEmpty
 
+    private var extFile: ExtAudioFileRef?
+    private var extNext = -1, extEnded = false, extFailed = false
+
+    private func restartExt(at frame: Int) -> Bool {
+        if let f = extFile { ExtAudioFileDispose(f); extFile = nil }
+        extEnded = false
+        var f: ExtAudioFileRef?
+        guard ExtAudioFileOpenURL(url as CFURL, &f) == noErr, let file = f else { return false }
+        var fileFormat = AudioStreamBasicDescription(); var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        guard ExtAudioFileGetProperty(file, kExtAudioFileProperty_FileDataFormat, &size, &fileFormat) == noErr, fileFormat.mSampleRate > 0 else { ExtAudioFileDispose(file); return false }
+        var client = AudioStreamBasicDescription(mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 8, mFramesPerPacket: 1, mBytesPerFrame: 8,
+            mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
+        guard ExtAudioFileSetProperty(file, kExtAudioFileProperty_ClientDataFormat, UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &client) == noErr else { ExtAudioFileDispose(file); return false }
+        if frame > 0 {   // seek positions are in the file's own sample rate
+            let fileFrame = Int64((Double(frame) * fileFormat.mSampleRate / 48_000).rounded())
+            guard ExtAudioFileSeek(file, fileFrame) == noErr else { ExtAudioFileDispose(file); return false }
+        }
+        extFile = file; extNext = frame
+        return true
+    }
+
+    deinit { if let f = extFile { ExtAudioFileDispose(f) } }
+
     private func restartAudio(at frame: Int) -> Bool {
         audioReader?.cancelReading(); audioReader = nil; audioOutput = nil; audioCarry = []; audioEnded = false
         guard let track = asset.tracksSync(.audio).first, let r = try? AVAssetReader(asset: asset) else { return false }
@@ -319,6 +344,23 @@ public final class MP4Reader: @unchecked Sendable {
         memset(out, 0, frames * 2 * MemoryLayout<Float>.size)
         guard frames > 0, hasAudioTrack else { return 0 }
         let start = Int((Double(atMicros) * 48_000 / 1_000_000).rounded())
+        // The file is decoded with ExtAudioFile (AudioConverter, no audio device): AVAssetReader's decoded sound goes through an
+        // offline AudioQueue mixer whose lock a machine without audio hardware (a CI virtual machine) can hold for ever, which hung
+        // the first sound of every clip there. AVAssetReader stays as the fallback for files ExtAudioFile cannot open.
+        if !extFailed {
+            if extFile == nil || start != extNext {
+                if !restartExt(at: start) { extFailed = true; return readAudio(atMicros: atMicros, frames: frames, into: out) }
+            } else if extEnded { extNext = start + frames; return 0 }
+            var filled = 0
+            while filled < frames {
+                var n = UInt32(frames - filled)
+                var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: n * 8, mData: UnsafeMutableRawPointer(out + filled * 2)))
+                guard ExtAudioFileRead(extFile!, &n, &list) == noErr, n > 0 else { extEnded = true; break }
+                filled += Int(n)
+            }
+            extNext = start + frames
+            return filled
+        }
         if audioReader == nil || start != audioNext {
             guard restartAudio(at: start) else { return 0 }
         } else if audioEnded && audioCarry.isEmpty { audioNext = start + frames; return 0 }

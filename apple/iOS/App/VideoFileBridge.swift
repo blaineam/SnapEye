@@ -45,6 +45,12 @@ enum ReaderTrace {
         lock.lock(); let fresh = once.insert(text).inserted; lock.unlock()
         if fresh { note(text) }
     }
+    private static var audioCalls = 0
+    /// Sound reads: the first few, and any slow one.
+    static func noteAudio(_ phase: String, at: Int64, frames: Int, ms: Double, got: Int) {
+        lock.lock(); if phase == "begin" { audioCalls += 1 }; let n = audioCalls; lock.unlock()
+        if n <= 12 || ms > 100 { note("audio read \(phase) at \(Double(at) / 1e6) s, \(frames) frames" + (phase == "end" ? ", got \(got) in \(String(format: "%.1f", ms)) ms" : "")) }
+    }
     static func reset() { lock.lock(); once = []; lines = []; nextCalls = 0; windowStart = Date(); windowCount = 0; windowMax = 0; lock.unlock() }
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
@@ -188,7 +194,11 @@ enum VideoFileBridge {
         }, { _, handle, at, frames, out in
             guard let handle, let out else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
-            return Int32(ReaderQueue.run(reader) { reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out) })
+            let started = Date()
+            ReaderTrace.noteAudio("begin", at: Int64(at), frames: Int(frames), ms: 0, got: 0)
+            let got = ReaderQueue.run(reader) { reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out) }
+            ReaderTrace.noteAudio("end", at: Int64(at), frames: Int(frames), ms: Date().timeIntervalSince(started) * 1000, got: got)
+            return Int32(got)
         })
         // Playing a video file on a cue: where to start reading and the file's facts (see studio_host.h).
         snapeye_studio_set_clip_reader_callbacks(nil, { _, handle, at in
