@@ -64,6 +64,16 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
     }
 
+    /// Settings carries the shared MillerKit rows: feedback, rate/other apps, version and privacy.
+    func testSettingsHasFeedbackOtherAppsAndVersion() throws {
+        XCTAssertTrue(app.buttons["capture-screen"].waitForExistence(timeout: 15))
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 15), "version row in Settings")
+        XCTAssertTrue(app.descendants(matching: .any)["settings-privacy"].exists, "privacy link")
+        XCTAssertTrue(app.buttons["Report an Issue"].exists, "feedback row from MillerKit")
+        XCTAssertTrue(app.buttons["My Other Apps"].exists, "other-apps row from MillerKit")
+    }
+
     func testTwoCapturesNeverOverwrite() throws {
         let b = app.buttons["capture-screen"]
         XCTAssertTrue(b.waitForExistence(timeout: 15))

@@ -95,5 +95,20 @@ final class ScreenshotTests: XCTestCase {
         }
         XCTAssertEqual(made, 2 * 3 * (1 + StudioPanel.allCases.count))
     }
+
+    /// The About/support rows as they appear in Settings (Mac window and the iOS sheet use the same view).
+    func testSettingsAboutSectionsRender() throws {
+        let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }
+        if let out { try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
+        for dark in [false, true] {
+            let view = Form {
+                Section("General") { Toggle("Open at login", isOn: .constant(true)) }
+                SnapEyeAboutSections()
+            }.formStyle(.grouped)
+            let img = try snapshot(view, size: CGSize(width: 460, height: 900), dark: dark)
+            XCTAssertGreaterThan(distinctColours(img), 8, "settings about sections not blank")
+            if let out { try png(img).write(to: out.appendingPathComponent("settings-about-\(dark ? "dark" : "light").png")) }
+        }
+    }
 }
 #endif

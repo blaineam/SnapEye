@@ -1,5 +1,6 @@
 import SwiftUI
 import SnapEyeMacCore
+import SnapEyeKit
 
 struct MenuContent: View {
     @EnvironmentObject var m: AppModel
@@ -105,8 +106,9 @@ struct SettingsView: View {
                 Toggle("Phone remote (your local network)", isOn: $m.settings.remote.enabled)
                 if let u = m.pairingURL { Text(u).font(.caption.monospaced()).textSelection(.enabled) }
             }
+            SnapEyeAboutSections()
         }
-        .formStyle(.grouped).frame(width: 460, height: 520)
+        .formStyle(.grouped).frame(width: 460, height: 620)
     }
 }
 
