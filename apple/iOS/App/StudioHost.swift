@@ -20,6 +20,7 @@ final class StudioHost: @unchecked Sendable {
     }
 
     func dispatch(json: String) -> String? {
+        FFIFlight.begin("dispatch " + String(json.prefix(60))); defer { FFIFlight.end() }
         let label = String(json.prefix(90))
         let asked = Date()
         let onMain = Thread.isMainThread
@@ -40,6 +41,7 @@ final class StudioHost: @unchecked Sendable {
     /// The newest program (or preview) picture as RGBA, nil until the engine has made one. The preview is only
     /// produced once it has been asked for, so the first call for it returns nil.
     func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
+        FFIFlight.begin("frame"); defer { FFIFlight.end() }
         lock.lock(); defer { lock.unlock() }
         var w: UInt32 = 0, h: UInt32 = 0
         var buf = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
@@ -60,6 +62,7 @@ final class StudioHost: @unchecked Sendable {
     /// A picture for a pushed source (a camera): RGBA, top row first. 1 accepted, 0 unknown source, -1 bad arguments.
     @discardableResult
     func pushFrame(source: String, width: Int, height: Int, rgba: Data) -> Int {
+        FFIFlight.begin("pushFrame"); defer { FFIFlight.end() }
         lock.lock(); defer { lock.unlock() }
         return rgba.withUnsafeBytes { raw -> Int in
             guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
@@ -70,6 +73,7 @@ final class StudioHost: @unchecked Sendable {
     /// Sound for a mixer input (mono, 48 kHz floats), for the recording and the autopilot. 1 accepted, 0 engine not running.
     @discardableResult
     func feedAudio(input: String, mono48k: [Float]) -> Int {
+        FFIFlight.begin("feedAudio"); defer { FFIFlight.end() }
         lock.lock(); defer { lock.unlock() }
         return mono48k.withUnsafeBufferPointer { Int(snapeye_studio_feed_audio(handle, input, $0.baseAddress, UInt($0.count))) }
     }

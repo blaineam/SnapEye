@@ -43,6 +43,26 @@ enum ReaderTrace {
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
 
+/// Which engine (FFI) calls are in flight right now, by thread, for the watchdog; and a note when one is made on the main thread.
+enum FFIFlight {
+    private static let lock = NSLock()
+    private static var flying: [UInt64: (String, Date)] = [:]
+    private static var mainNoted = Set<String>()
+    private static var tid: UInt64 { var t: UInt64 = 0; pthread_threadid_np(nil, &t); return t }
+    static func begin(_ name: String) {
+        guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") else { return }
+        lock.lock(); flying[tid] = (name, Date())
+        let first = Thread.isMainThread && mainNoted.insert(name).inserted
+        lock.unlock()
+        if first { ReaderTrace.note("FFI \(name) called ON THE MAIN THREAD") }
+    }
+    static func end() { guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") else { return }; lock.lock(); flying[tid] = nil; lock.unlock() }
+    static func snapshot() -> String {
+        lock.lock(); defer { lock.unlock() }
+        return flying.isEmpty ? "no engine call in flight" : flying.map { "tid \($0.key): \($0.value.0) for \(Int(Date().timeIntervalSince($0.value.1) * 1000)) ms" }.joined(separator: ", ")
+    }
+}
+
 /// Every thread of this process with its name, state and CPU share, so a silent main thread can be told apart: waiting (blocked on
 /// a lock or a call) or runnable and starved by other threads.
 func threadCensus() -> String {
@@ -84,7 +104,7 @@ enum MainThreadWatchdog {
                 Thread.sleep(forTimeInterval: 0.25)
                 gate.lock(); let silent = Date().timeIntervalSince(lastPong); gate.unlock()
                 if silent > 1 {
-                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(threadCensus())") }
+                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(threadCensus()); \(FFIFlight.snapshot())") }
                     else if Int(silent * 4) % 20 == 0 { ReaderTrace.note("WATCHDOG still silent \(Int(silent)) s: \(threadCensus())") }
                     reported = true
                 } else if reported {

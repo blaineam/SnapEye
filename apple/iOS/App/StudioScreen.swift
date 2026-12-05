@@ -154,7 +154,7 @@ final class StudioController: ObservableObject {
         guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_CLIP") else { return }
         Task { @MainActor in
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Test clip.mp4")
-            guard (try? TestClip.make(seconds: 6, at: url)) != nil else { return }
+            guard (try? TestClip.make(seconds: 40, at: url)) != nil else { return }
             await importVideo(url, scoped: false)
         }
     }
@@ -211,10 +211,11 @@ final class StudioController: ObservableObject {
                     } else { try? self.mic.start() }
                 }
                 else if !wantsMic && self.mic.running { self.mic.stop(); self.speech.stop() }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: .milliseconds(Self.uiTest ? 300 : 100))   // under UI tests the accessibility queries share the main thread: fewer pictures to draw
             }
         }
     }
+    nonisolated static let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
     func stop() { model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
 
@@ -260,7 +261,7 @@ struct StudioScreen: View {
 /// UI tests read when something hangs, since an app's own log is not part of a CI test log.
 struct BridgeTraceProbe: View {
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 2)) { _ in
+        TimelineView(.periodic(from: .now, by: 5)) { _ in
             Text(ReaderTrace.dump().suffix(200).joined(separator: "\n")).font(.system(size: 1)).opacity(0.01)
                 .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
                 .accessibilityIdentifier("bridge-trace")
