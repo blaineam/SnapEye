@@ -128,7 +128,7 @@ jobs:
           working-directory: android
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens build/screens || true
+            mkdir -p build/screens && adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens/. build/screens || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -195,7 +195,7 @@ jobs:
           working-directory: android
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.blainemiller.snapeye.StoreShotsTest -Pandroid.testInstrumentationRunnerArguments.storeShots=true
-            adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens build/screens || true
+            mkdir -p build/screens && adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens/. build/screens || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
