@@ -218,7 +218,10 @@ public final class MP4Reader: @unchecked Sendable {
     /// discarding up to there), the way a clip jumped to a cue point must show; otherwise the first picture at or after.
     public func seek(toMicros micros: Int64, accurate: Bool) throws {
         guard accurate, micros > 0 else { try seek(toMicros: micros); return }
-        try seek(toMicros: max(0, micros - 2_000_000))
+        // Start a short way before the cue: the reader decodes from the keyframe before it by itself, and every picture read
+        // here is a bridge call (on a loaded CI simulator ~100 ms each, so a 2 s lead-in took 4 s). A lead-in of a few frames is
+        // enough to have a picture at or before the cue.
+        try seek(toMicros: max(0, micros - 300_000))
         var lastBefore: (Int64, [UInt8])?
         var firstAfter: (Int64, [UInt8])?
         var buf = [UInt8](repeating: 0, count: width * height * 4)

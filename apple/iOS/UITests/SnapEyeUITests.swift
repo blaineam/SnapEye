@@ -221,6 +221,22 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene in the strip")
     }
 
+    /// Settings (MillerKit's support, feedback, version and privacy sections) opens from the gear on every tab.
+    func testSettingsShowsSupportFeedbackVersionAndPrivacy() {
+        let gear = app.buttons["open-settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 10), "the settings gear on the Camera tab")
+        gear.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 10), "the version row")
+        XCTAssertTrue(app.descendants(matching: .any)["settings-privacy"].exists, "the privacy row")
+        XCTAssertTrue(app.buttons["Report an Issue"].exists || app.staticTexts["Report an Issue"].exists, "Report an Issue")
+        XCTAssertTrue(app.buttons["My Other Apps"].exists || app.staticTexts["My Other Apps"].exists, "My Other Apps")
+        app.buttons["settings-done"].tap()
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        // The gear is also beside the Studio / Slides switch.
+        openTab("Studio")
+        XCTAssertTrue(app.buttons["open-settings"].waitForExistence(timeout: 10), "the settings gear on the Studio tab")
+    }
+
     /// Every tab is reachable in one tap, without paging the tab bar, at any width.
     func testEveryTabIsReachableWithoutPaging() {
         XCTAssertFalse(app.buttons["Next Page"].exists, "the tab bar does not page")

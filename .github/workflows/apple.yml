@@ -81,7 +81,7 @@ jobs:
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
             -skip-testing:SnapEyeTests/StudioHostTests/testAPlayingClipReachesTheProgramPictureAndTheRecordedSound \
-            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60
+            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO 2>&1 | grep -E "CLIPDIAG|RECDIAG|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)|^\s+(StudioHostTests|SnapEyeTests)" | tail -300
       - name: Clip playback test on its own (picture changes colour, the recording has the tone; prints reader and clip diagnostics on failure)
         working-directory: apple/iOS
         env:

@@ -31,7 +31,32 @@ struct Screen<Content: View>: View {
             }
             .background(SE.bg)
             .navigationTitle(title)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }
         }
+    }
+}
+
+/// The settings gear: opens Settings (support, feedback, version, privacy) as a sheet, which is a form-sheet panel on iPad.
+struct SettingsButton: View {
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: { Image(systemName: "gearshape").frame(minWidth: 44, minHeight: 44) }
+            .accessibilityLabel("Settings").accessibilityIdentifier("open-settings")
+            .sheet(isPresented: $open) { SettingsView() }
+    }
+}
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form { SnapEyeAboutSections() }
+                .accessibilityIdentifier("settings-form")
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") } }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -58,13 +83,16 @@ struct StudioHub: View {
     @EnvironmentObject var env: AppEnvironment
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 4) {
             Picker("Studio", selection: $env.studioPane) {
                 Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
                 Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 16).padding(.vertical, 8)
             .accessibilityIdentifier("studio-pane")
+            SettingsButton()
+            }
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
             switch env.studioPane {
             case .live: StudioScreen(controller: env.studio)
             case .slides: PresentScreen(model: env.presentation)

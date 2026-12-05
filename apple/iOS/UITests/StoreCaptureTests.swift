@@ -72,4 +72,10 @@ final class StoreCaptureTests: XCTestCase {
         scene.tap()
         try shot("studio")
     }
+
+    func testSettings() throws {
+        app.buttons["open-settings"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 10))
+        try shot("settings")
+    }
 }
