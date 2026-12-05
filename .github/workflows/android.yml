@@ -128,7 +128,7 @@ jobs:
           working-directory: android
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens android/build/screens || true
+            adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens build/screens || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -139,6 +139,73 @@ jobs:
             android/build/screens/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Real pictures of the app for the store listing (demo data only), on a phone and two tablet sizes.
+  # Runs only from the scratch branch ci/try-se-androidshots-*, never on a normal run.
+  store-shots:
+    if: startsWith(github.ref_name, 'ci/try-se-androidshots')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, profile: pixel_6 }
+          - { name: tablet7, profile: Nexus 7 2013 }
+          - { name: tablet10, profile: Nexus 10 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fetch dependencies and build the test APKs
+        working-directory: android
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            ./gradlew --no-daemon :app:assembleDebugAndroidTest && exit 0
+            echo "attempt $attempt failed, waiting before retrying"
+            sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Photograph the screens (${{ matrix.name }})
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: ${{ matrix.profile }}
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          working-directory: android
+          script: |
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.blainemiller.snapeye.StoreShotsTest -Pandroid.testInstrumentationRunnerArguments.storeShots=true
+            adb pull /sdcard/Android/data/com.blainemiller.snapeye/files/screens build/screens || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: SnapEye-android-store-${{ matrix.name }}
+          path: |
+            android/build/screens/
+            android/app/build/reports/androidTests/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # A signed APK and AAB as workflow artifacts, by hand only (never for pull requests, so their code
   # cannot reach the key). It publishes nothing. See design/RELEASING-ANDROID.md.

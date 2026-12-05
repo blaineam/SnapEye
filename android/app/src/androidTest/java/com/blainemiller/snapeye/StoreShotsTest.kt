@@ -1,0 +1,98 @@
+package com.blainemiller.snapeye
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import com.blainemiller.snapeye.remote.PairingLink
+import com.blainemiller.snapeye.remote.PrefsPairingStore
+import java.io.File
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Real pictures of the real app, with demo data only, for the store listing. Run on emulators of a phone and two
+ * tablet sizes (the store-shots job); they save into the app's files, which the workflow pulls off as an artifact.
+ * They also assert the screens are there, so a broken screen cannot be photographed by accident.
+ */
+class StoreShotsTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val context = inst.targetContext
+
+    @org.junit.Before fun onlyForTheStoreJob() = org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("storeShots") == "true")
+
+    private fun save(name: String) {
+        Thread.sleep(700)
+        val shot = inst.uiAutomation.takeScreenshot()
+        val dir = File(context.getExternalFilesDir(null)!!, "screens").apply { mkdirs() }
+        File(dir, "$name-${shot.width}x${shot.height}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun grant(vararg p: String) = p.forEach { runCatching { inst.uiAutomation.grantRuntimePermission(context.packageName, it) } }
+
+    @Test fun pairingScreen() {
+        PrefsPairingStore(context).clear()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag("tab-remote").performClick()
+            compose.onNodeWithTag("paste-field").performTextInput("http://192.168.1.20:7878/?t=demo-pairing-token")
+            compose.waitForIdle()
+            save("pairing")
+        }
+    }
+
+    @Test fun remoteControl() {
+        val server = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse().addHeader("Content-Type", "application/json").setBody(
+                    """{"title":"SnapEye on Studio PC","status":"Ready","live":false,"controls":[
+                        {"id":"screen","label":"Take a screenshot","primary":true},
+                        {"id":"region","label":"Capture an area"},
+                        {"id":"record","label":"Start recording","active":false},
+                        {"id":"markup","label":"Mark up the last capture"}]}""")
+            }
+            start()
+        }
+        try {
+            PrefsPairingStore(context).save(PairingLink("http://127.0.0.1:${server.port}", "demo"))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                compose.onNodeWithTag("tab-remote").performClick()
+                compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("control-screen") > 0 }
+                save("remote")
+            }
+        } finally {
+            PrefsPairingStore(context).clear()
+            server.shutdown()
+        }
+    }
+
+    @Test fun phoneCamera() {
+        grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag("start-camera").performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("stop-camera") > 0 }
+            compose.onNodeWithTag("offer-field").performTextInput("snapeye-link-from-your-computer")
+            compose.waitForIdle()
+            save("camera")
+            compose.onNodeWithTag("stop-camera").performClick()
+        }
+    }
+
+    @Test fun screenCapture() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag("tab-capture").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("allow-capture") > 0 }
+            save("capture")
+        }
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String) =
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+}
