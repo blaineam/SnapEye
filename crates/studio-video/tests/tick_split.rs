@@ -53,45 +53,41 @@ fn centre(f: &Frame) -> [u8; 3] {
 
 #[test]
 fn a_press_during_a_slow_render_returns_at_once_and_no_picture_is_lost() {
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::channel;
     let Some(e) = engine() else { return };
     let engine = Arc::new(Mutex::new(e));
-    // Which render is in flight (odd: one is; even: none), so a press can be made DURING one and
-    // checked to have finished while that same render was still going, whatever the machine's speed.
-    let phase = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
-    let (e2, s2, p2) = (engine.clone(), stop.clone(), phase.clone());
-    // The tick thread, as the host runs it: lock, begin, unlock, render (slow), lock, finish.
+    // The render is held open by the test: the ticker says "in flight", then waits to be let go.
+    let (flight_tx, flight_rx) = channel::<()>();
+    let (go_tx, go_rx) = channel::<()>();
+    let (e2, s2) = (engine.clone(), stop.clone());
+    // The tick thread, as the host runs it: lock, begin, unlock, render (held), lock, finish.
     let ticker = std::thread::spawn(move || {
         let mut out = Vec::new();
         let mut now = 100_000u64;
         while !s2.load(Ordering::SeqCst) {
             let job = e2.lock().unwrap().begin_tick(now).unwrap();
-            p2.fetch_add(1, Ordering::SeqCst); // a render starts
-                                               // A slow GPU: the render takes 300 ms with no lock held.
-            std::thread::sleep(Duration::from_millis(300));
+            let _ = flight_tx.send(());
+            if go_rx.recv().is_err() {
+                break;
+            }
             let rendered = job.render();
-            p2.fetch_add(1, Ordering::SeqCst); // it is over
             let o = e2.lock().unwrap().finish_tick(rendered).unwrap();
             out.push((now, o.live));
             now += 40_000;
         }
         out
     });
-    // Presses made while a render is in flight: each must be answered before THAT render ends.
-    // (If the machine stalls this thread past the end of a render the attempt does not count and
-    // is made again: what is checked is that a press never waits for a render, not how fast the
-    // machine is.)
-    let (mut during, mut attempts) = (0, 0);
-    while during < 6 && attempts < 200 {
-        attempts += 1;
-        let before = phase.load(Ordering::SeqCst);
-        if before.is_multiple_of(2) {
-            std::thread::yield_now();
-            continue; // between renders
-        }
-        {
-            let mut e = engine.lock().unwrap();
+    for during in 0..6u64 {
+        // A render is provably in flight from here until the test lets it go.
+        flight_rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("a render started");
+        let e3 = engine.clone();
+        let (done_tx, done_rx) = channel::<()>();
+        std::thread::spawn(move || {
+            let mut e = e3.lock().unwrap();
             let to = if during % 2 == 0 { "b" } else { "a" };
             e.studio
                 .switch(10_000_000 + during, to, None, Origin::Manual)
@@ -99,20 +95,18 @@ fn a_press_during_a_slow_render_returns_at_once_and_no_picture_is_lost() {
             // A press that touches the compositor is queued, not waited for.
             e.set_source_grade("a", None);
             e.set_captions(None);
-        }
-        if phase.load(Ordering::SeqCst) == before {
-            during += 1; // answered while the same render was still in flight
-        }
-        // Wait for that render to end before the next press.
-        while phase.load(Ordering::SeqCst) == before {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            let _ = done_tx.send(());
+        });
+        // The render is still held, so a press that waits for it would never be answered.
+        done_rx
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the press was answered while the render was in flight");
+        go_tx.send(()).unwrap();
     }
-    assert_eq!(
-        during, 6,
-        "presses answered during a render ({attempts} attempts)"
-    );
     stop.store(true, Ordering::SeqCst);
+    // Let the ticker finish its last tick and see the stop.
+    let _ = flight_rx.recv_timeout(Duration::from_secs(60));
+    drop(go_tx);
     let out = ticker.join().unwrap();
     // In order, none missing: one picture per tick, stamped with its own time.
     assert!(out.len() >= 6, "{} pictures", out.len());
