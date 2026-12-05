@@ -15,7 +15,7 @@ final class UITestRemote: URLProtocol {
         guard request.value(forHTTPHeaderField: "Cookie") == "snapeye_remote=uitest" else { return reply(401, "no") }
         switch request.url!.path {
         case "/api/state":
-            reply(200, #"{"title":"Fake SnapEye","status":"\#(Self.live ? "recording" : "idle")","live":\#(Self.live),"controls":[{"id":"record","label":"Record","active":\#(Self.live),"primary":true},{"id":"shot","label":"Screenshot"}]}"#)
+            reply(200, #"{"title":"SnapEye on my Mac","status":"\#(Self.live ? "recording" : "idle")","live":\#(Self.live),"controls":[{"id":"record","label":"Record","active":\#(Self.live),"primary":true},{"id":"shot","label":"Screenshot"}]}"#)
         case "/api/press":
             if request.value(forHTTPHeaderField: "X-SnapEye") == "1" { Self.live.toggle(); reply(200, #"{"ok":true}"#) } else { reply(403, "x") }
         default: reply(404, "x")

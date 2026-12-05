@@ -44,6 +44,9 @@ final class AppEnvironment: ObservableObject {
     @Published var deckName = "Sample slides"
     @Published var deckError: String?
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
+    /// `-SNAPEYE_DEMO` (with `-SNAPEYE_UITEST`): the phone camera shows a drawn demo picture, for store captures on a simulator
+    /// that has no camera. It carries no user data.
+    let demo = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DEMO")
 
     init() {
         // UI tests cannot drive the system document picker, so they name a file to open through the same code path.

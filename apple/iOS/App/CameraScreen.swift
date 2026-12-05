@@ -24,7 +24,7 @@ struct CameraScreen: View {
 
     var body: some View {
         Screen("Phone camera") {
-            if let session { SessionView(session: session, link: link, dim: $dim, copied: $copied, stop: stop) }
+            if let session { SessionView(session: session, link: link, demo: env.demo, dim: $dim, copied: $copied, stop: stop) }
             else { startCard }
         }
         .overlay { if dim { dimOverlay } }
@@ -69,6 +69,7 @@ struct CameraScreen: View {
 private struct SessionView: View {
     @ObservedObject var session: CameraSession
     let link: CameraLink?
+    let demo: Bool
     @Binding var dim: Bool
     @Binding var copied: Bool
     let stop: () -> Void
@@ -83,6 +84,12 @@ private struct SessionView: View {
                 RTCPreview(link: rtc).aspectRatio(3 / 4, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
+            }
+            if demo, !(link is WebRTCCameraLink) {
+                DemoPicture().aspectRatio(3 / 4, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
+                    .accessibilityIdentifier("demo-picture")
             }
             if let e = session.error {
                 Text(e).foregroundStyle(SE.rec).font(.footnote).accessibilityIdentifier("camera-error")
@@ -138,4 +145,21 @@ private var savedBrightness: CGFloat?
     guard let screen else { return }
     if dim { savedBrightness = screen.brightness; screen.brightness = 0.01 }
     else if let b = savedBrightness { screen.brightness = b; savedBrightness = nil }
+}
+
+
+/// A drawn stand-in for the camera picture (store captures only; see `AppEnvironment.demo`): a dusk sky over hills.
+private struct DemoPicture: View {
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.36), Color(red: 0.42, green: 0.30, blue: 0.62), Color(red: 0.93, green: 0.55, blue: 0.55)],
+                               startPoint: .top, endPoint: .bottom)
+                Circle().fill(Color.white.opacity(0.9)).frame(width: g.size.width * 0.16).offset(x: g.size.width * 0.18, y: -g.size.height * 0.46)
+                Ellipse().fill(Color(red: 0.12, green: 0.22, blue: 0.34)).frame(width: g.size.width * 1.5, height: g.size.height * 0.5).offset(x: -g.size.width * 0.25, y: g.size.height * 0.22)
+                Ellipse().fill(Color(red: 0.07, green: 0.13, blue: 0.22)).frame(width: g.size.width * 1.6, height: g.size.height * 0.42).offset(x: g.size.width * 0.3, y: g.size.height * 0.26)
+            }
+            .frame(width: g.size.width, height: g.size.height).clipped()
+        }
+    }
 }
