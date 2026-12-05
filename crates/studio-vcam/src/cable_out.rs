@@ -174,10 +174,10 @@ impl CableOut {
         let config: StreamConfig = cfg.into();
         let queue: Arc<Mutex<VecDeque<f32>>> = Arc::default();
         let q = queue.clone();
-        let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
+        let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
         let stream = match format {
             SampleFormat::F32 => dev.build_output_stream(
-                &config,
+                config,
                 move |d: &mut [f32], _: &cpal::OutputCallbackInfo| {
                     let mut q = q.lock().unwrap_or_else(|p| p.into_inner());
                     for s in d.iter_mut() {
@@ -188,7 +188,7 @@ impl CableOut {
                 None,
             ),
             SampleFormat::I16 => dev.build_output_stream(
-                &config,
+                config,
                 move |d: &mut [i16], _: &cpal::OutputCallbackInfo| {
                     let mut q = q.lock().unwrap_or_else(|p| p.into_inner());
                     for s in d.iter_mut() {

@@ -124,10 +124,10 @@ pub fn start(
     let config: StreamConfig = out_cfg.into();
     let (mut core, control, stats) = DuplexCore::with_ports(engine, ports);
     let mut mix = move |out: &mut [f32]| core.fill(out, out_channels);
-    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
+    let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
     let output = match format {
         SampleFormat::F32 => out_dev.build_output_stream(
-            &config,
+            config,
             move |d: &mut [f32], _: &cpal::OutputCallbackInfo| mix(d),
             err,
             None,
@@ -135,7 +135,7 @@ pub fn start(
         SampleFormat::I16 => {
             let mut scratch: Vec<f32> = vec![];
             out_dev.build_output_stream(
-                &config,
+                config,
                 move |d: &mut [i16], _: &cpal::OutputCallbackInfo| {
                     scratch.resize(d.len(), 0.0);
                     mix(&mut scratch);
@@ -173,10 +173,10 @@ fn build_input(
     config: StreamConfig,
     producer: Producer,
 ) -> Result<Stream, DeviceError> {
-    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
+    let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
     match format {
         SampleFormat::F32 => dev.build_input_stream(
-            &config,
+            config,
             move |d: &[f32], _: &cpal::InputCallbackInfo| {
                 producer.push(d);
             },
@@ -186,7 +186,7 @@ fn build_input(
         SampleFormat::I16 => {
             let mut scratch: Vec<f32> = vec![];
             dev.build_input_stream(
-                &config,
+                config,
                 move |d: &[i16], _: &cpal::InputCallbackInfo| {
                     scratch.clear();
                     scratch.extend(d.iter().map(|s| *s as f32 / 32768.0));
@@ -227,7 +227,7 @@ pub fn capture_mic(
         cfg.sample_format(),
     );
     let config: StreamConfig = cfg.into();
-    let err = |e: cpal::StreamError| eprintln!("audio stream error: {e}");
+    let err = |e: cpal::Error| eprintln!("audio stream error: {e}");
     let mono = move |d: &[f32], f: &mut dyn FnMut(&[f32], u32)| {
         let m: Vec<f32> = d
             .chunks_exact(ch.max(1))
@@ -237,13 +237,13 @@ pub fn capture_mic(
     };
     let stream = match format {
         SampleFormat::F32 => dev.build_input_stream(
-            &config,
+            config,
             move |d: &[f32], _: &cpal::InputCallbackInfo| mono(d, &mut on_block),
             err,
             None,
         ),
         SampleFormat::I16 => dev.build_input_stream(
-            &config,
+            config,
             move |d: &[i16], _: &cpal::InputCallbackInfo| {
                 let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
                 mono(&f, &mut on_block)
