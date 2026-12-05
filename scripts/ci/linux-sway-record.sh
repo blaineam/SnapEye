@@ -42,7 +42,7 @@ if [ "$(. /etc/os-release; echo "$VERSION_ID")" = 24.04 ]; then
     curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/emersion/xdg-desktop-portal-wlr/releases/download/v$v/xdg-desktop-portal-wlr-$v.tar.gz" -o "$src/x.tgz" && break
   done
   tar -xzf "$src/x.tgz" -C "$src" --strip-components=1
-  meson setup "$src/build" "$src" > "$src/meson.log" 2>&1 || { tail -n 30 "$src/meson.log"; exit 1; }
+  meson setup "$src/build" "$src" -Dwerror=false -Dc_args=-include\ unistd.h > "$src/meson.log" 2>&1 || { tail -n 30 "$src/meson.log"; exit 1; }
   ninja -C "$src/build" > "$src/ninja.log" 2>&1 || { tail -n 30 "$src/ninja.log"; exit 1; }
   wlr_bin=$src/build/xdg-desktop-portal-wlr
   echo "using $("$wlr_bin" --version 2>&1 | head -n 1) built from source"

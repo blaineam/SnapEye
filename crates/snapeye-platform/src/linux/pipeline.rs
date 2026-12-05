@@ -267,7 +267,10 @@ pub fn capture_description(src: &AudioSource) -> String {
 
 fn pulse(src: &AudioSource) -> String {
     if src.piped {
-        return format!("fdsrc fd=0 do-timestamp=true ! {PIPED_CAPS} ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2");
+        // The sound is counted, not stamped on arrival: the first buffer of a source that reads a
+        // pipe can be stamped with the wrong time (a CI machine's file started 130-190 s in, with
+        // one audio frame), and the counted timeline starts at zero like the video's.
+        return format!("fdsrc fd=0 ! rawaudioparse use-sink-caps=false format=pcm pcm-format=f32le sample-rate=48000 num-channels=2 ! {PIPED_CAPS} ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2");
     }
     let dev = src
         .device
@@ -516,7 +519,7 @@ mod tests {
             label: "AAC",
         });
         let s = build(&p);
-        assert_eq!(s.matches("fdsrc fd=0 do-timestamp=true").count(), 1);
+        assert_eq!(s.matches("fdsrc fd=0 ! rawaudioparse").count(), 1);
         assert_eq!(
             s.matches("pulsesrc").count(),
             1,
