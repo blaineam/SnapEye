@@ -79,7 +79,9 @@ check(await guest.locator("#join-row").isHidden(), "Join is not offered before t
 await guest.getByRole("button", { name: "Allow camera and microphone" }).click();
 await guest.waitForFunction(() => document.getElementById("self").videoWidth > 0, null, { timeout: 15000 });
 check(true, "allowing the camera shows a self-view", "");
-check(await guest.locator("#pickers").isVisible(), "device pickers appear when there is a choice", "no pickers with two cameras and microphones");
+// The pickers fill in after the self-view starts (the page lists devices once it has permission), so wait for them.
+await guest.locator("#pickers").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+check(await guest.locator("#pickers").isVisible(), "device pickers appear when there is a choice", `no pickers with two cameras and microphones (options: ${await guest.evaluate(() => [...document.querySelectorAll("#cam-pick option, #mic-pick option")].map((o) => o.value + "=" + o.textContent).join(", "))})`);
 check(await guest.locator("#join").isDisabled(), "Join waits for a name", "Join enabled without a name");
 await guest.locator("#cam-pick").selectOption("cam-2");
 await guest.waitForFunction(() => window.__asked.some((a) => a.includes("cam-2")), null, { timeout: 5000 }).catch(() => {});
