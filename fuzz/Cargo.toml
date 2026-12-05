@@ -1,0 +1,53 @@
+[package]
+name = "snapeye-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: the fuzz crate needs a nightly toolchain and libFuzzer, the real workspace does not.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+studio-io = { path = "../crates/studio-io" }
+studio-import-propresenter = { path = "../crates/studio-import-propresenter" }
+snapeye-remote = { path = "../crates/snapeye-remote" }
+
+[[bin]]
+name = "phone_code"
+path = "fuzz_targets/phone_code.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "amf"
+path = "fuzz_targets/amf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtp"
+path = "fuzz_targets/rtp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sdp"
+path = "fuzz_targets/sdp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "propresenter"
+path = "fuzz_targets/propresenter.rs"
+test = false
+doc = false
+bench = false

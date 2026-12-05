@@ -17,7 +17,8 @@ run() { # run NAME CMD...
   if "$@"; then NAMES+=("$name"); RESULTS+=("ok"); else NAMES+=("$name"); RESULTS+=("FAIL"); fi
 }
 s_site()      { python3 scripts/check-site.py && python3 scripts/check-app-ui.py; }
-s_workflows() { actionlint -ignore 'SC[0-9]+' .github/workflows/*.yml && zizmor --offline --min-severity medium .github/workflows/ >/dev/null; }
+# actionlint 1.7 does not know the "$/path" self-repository syntax yet (GitHub, July 2026), hence the second -ignore.
+s_workflows() { actionlint -ignore 'SC[0-9]+' -ignore 'invalid format because ref is missing' -ignore 'is not following the format "owner/repo/path/to/workflow.yml@ref"' .github/workflows/*.yml && zizmor --offline --min-severity medium .github/workflows/ >/dev/null; }
 s_release()   { scripts/version.sh check && python3 -I -m unittest discover -s scripts/release/tests; }
 s_fmt()       { cargo fmt --all -- --check; }
 s_clippy()    { nice cargo clippy --workspace --all-targets --locked -- -D warnings; }

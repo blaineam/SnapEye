@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   jobs:
-    uses: ./.github/workflows/wave-jobs.yml
+    uses: $/.github/workflows/wave-jobs.yml
   release-dry-run:
     permissions:
       contents: write   # declared by the called workflow's draft-release job, which a dry run skips
-    uses: ./.github/workflows/release.yml
+    uses: $/.github/workflows/release.yml
     with:
       dry_run: true

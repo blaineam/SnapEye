@@ -84,7 +84,7 @@ jobs:
     if: needs.prepare.outputs.version != ''
     permissions:
       contents: write   # the called workflow declares it for the draft-release job, which a dry run skips
-    uses: ./.github/workflows/release.yml
+    uses: $/.github/workflows/release.yml
     with:
       ref: release/next
       dry_run: true

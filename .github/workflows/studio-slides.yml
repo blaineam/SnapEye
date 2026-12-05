@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-impress
-          python3 -m pip install --user python-pptx pillow
+          python3 -m pip install --user --require-hashes -r .github/requirements/studio-slides.txt
       - name: Generate the fixture decks fresh with python-pptx
         run: python3 scripts/slides/make_fixtures.py "$RUNNER_TEMP/decks"
       - run: cargo fmt -p studio-slides --check
