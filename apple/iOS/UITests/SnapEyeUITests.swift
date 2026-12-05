@@ -6,6 +6,7 @@ final class SnapEyeUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
+        app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"   // program file only: simulators encode in software, six encoders starve a 3-cpu runner
         app.launchArguments = ["-SNAPEYE_UITEST"]
         app.launch()
     }
@@ -158,6 +159,7 @@ final class SnapEyeUITests: XCTestCase {
     private func launch(opening file: String) {
         app.terminate()
         app = XCUIApplication()
+        app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"   // program file only: simulators encode in software, six encoders starve a 3-cpu runner
         app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_OPEN_DECK", decksDir().appendingPathComponent(file).path]
         app.launch()
         openTab("Present")
@@ -265,6 +267,7 @@ final class SnapEyeUITests: XCTestCase {
     func testAClipPlaysWithTransportControls() {
         app.terminate()
         app = XCUIApplication()
+        app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"   // program file only: simulators encode in software, six encoders starve a 3-cpu runner
         app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_TEST_CLIP"]
         app.launch()
         openTab("Studio")
