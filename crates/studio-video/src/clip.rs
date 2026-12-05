@@ -100,8 +100,10 @@ fn guarded<T: Default>(what: &str, f: impl FnOnce() -> T) -> T {
     }
 }
 
-/// How long a clip may take to show its first picture (or sound) before it is called failed.
-pub const PREP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// How long a clip may take to show its first picture (or sound) before it is called failed. A
+/// starved machine's reader can take 6 s to answer a first call and 8 s a seek (a CI simulator
+/// did), so a decoder is only given up on after a wait no healthy one needs.
+pub const PREP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// Whether a clip can play yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
