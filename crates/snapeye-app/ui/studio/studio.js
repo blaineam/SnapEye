@@ -22,7 +22,7 @@ const GROUPS = [
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
   { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
   { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
-  { id: "settings", short: "Settings", label: "Settings", subs: [["setup", "Setup", false]] },
+  { id: "settings", short: "Settings", label: "Settings", subs: [["setup", "Setup", false], ["support", "Support", false]] },
 ];
 const ICONS = {
   scenes: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',

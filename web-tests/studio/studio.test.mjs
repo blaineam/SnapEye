@@ -77,7 +77,7 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -1001,6 +1001,45 @@ if (want("panels-three-widths")) {
     }
     await page.context().close();
   }
+}
+
+// ---- Settings › Support: the same rows as MillerKit's support sections, nine languages, links to the system browser
+if (want("support-rows")) {
+  const outDir = process.env.STUDIO_SHOTS || shots;
+  const openSupport = async (q, o = {}) => { const page = await open(q, o); await tab(page, "Support"); return page; };
+  const page = await openSupport("&lang=en", { viewport: { width: 1100, height: 900 } });
+  const hrefs = await page.locator("[data-testid^=support-] a, a[data-testid^=support-]").evaluateAll((l) => Object.fromEntries(l.map((e) => [e.dataset.testid, e.getAttribute("href")])));
+  const want_ = { "support-bug": "https://github.com/blaineam/SnapEye/issues/new", "support-feature": "https://github.com/blaineam/SnapEye/issues/new", "support-question": "https://wemiller.com/tools/snapeye/faq/", "support-star": "https://github.com/blaineam/SnapEye", "support-apps": "https://wemiller.com/apps/", "support-fund": "https://wemiller.com/support/" };
+  check(JSON.stringify(hrefs) === JSON.stringify(want_), "the support rows link to the support page, the FAQ, GitHub issues, the repository and the other apps", JSON.stringify(hrefs));
+  check(await page.locator("a[data-testid^=support-]").evaluateAll((l) => l.every((e) => e.target === "_blank" && /noopener/.test(e.rel))), "every link opens outside the app, without handing it the window", "link without noopener");
+  const text = await tid(page, "support").innerText();
+  check(["Feedback & Support", "Report an Issue", "Suggest a Feature", "Ask a Question", "Enjoying SnapEye?", "Support Future Development", "My Other Apps"].every((w) => text.includes(w)), "the rows carry MillerKit's wording", text);
+  await page.screenshot({ path: join(outDir, "support-light-wide.png") });
+  // sharing copies the link where the browser can't share
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+  await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+  await tid(page, "support-share").click();
+  await page.waitForFunction(() => !document.querySelector("[data-copied]").hidden, null, { timeout: 5000 }).catch(() => {});
+  check(!(await page.locator("[data-copied]").isHidden()), "Share says the link was copied", "no copy confirmation");
+  await page.context().close();
+  // a build whose store forbids outside funding links has no funding row
+  const store = await openSupport("&lang=en&store=1");
+  check((await store.locator("a[data-testid=support-fund]").count()) === 0 && (await store.locator("a[data-testid=support-star]").count()) === 1, "the funding row is left out of a store build and nothing else", "funding row present in the store build");
+  await store.context().close();
+  // each language: its own words, nothing missing, nothing overflowing
+  const seen = new Set();
+  for (const [lang, probe] of [["de", "Problem melden"], ["es", "Informar de un problema"], ["fr", "Signaler un problème"], ["it", "Segnala un problema"], ["ja", "問題を報告"], ["ko", "문제 신고하기"], ["pt-BR", "Relatar um problema"], ["zh-Hans", "报告问题"]]) {
+    const p = await openSupport(`&lang=${lang}`, { viewport: { width: 390, height: 844 } });
+    const t = await tid(p, "support").innerText(); seen.add(t);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(t.includes(probe) && !/%@/.test(t) && t.includes("SnapEye") && over <= 0, `${lang}: translated, the app name filled in, fits a phone`, `${lang}: ${t.slice(0, 80)} overflow ${over}`);
+    if (lang === "de") await p.screenshot({ path: join(outDir, "support-light-phone-de.png") });
+    await p.context().close();
+  }
+  check(seen.size === 8, "the eight translations differ from each other", `${seen.size} distinct`);
+  const dark = await openSupport("&lang=en", { viewport: { width: 1100, height: 900 }, colorScheme: "dark" });
+  await dark.screenshot({ path: join(outDir, "support-dark-wide.png") });
+  await dark.context().close();
 }
 
 // ---- phone remote view

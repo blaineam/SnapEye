@@ -25,6 +25,7 @@ import { mediaView, clipOfScene } from "./media.js";
 import { brandCard, mountBrand } from "./bug.js";
 import { streamCard, mountStream, liveStats } from "./stream.js";
 import { layoutsView } from "./layouts.js";
+import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./support.js";
 export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
@@ -60,6 +61,16 @@ views.setup = {
     box?.addEventListener("change", () => Promise.resolve(lg.set(box.checked)).catch((e) => { box.checked = !box.checked; ctx.ui.error = e?.message || String(e); ctx.send("dismiss_notice", 0); }));
     main.querySelectorAll("[data-pick]").forEach((el) => el.addEventListener("change", () => ctx.send("wizard_pick", [...main.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick))));
   },
+};
+
+/* ---------------------------------------------------------------- support */
+views.support = {
+  render(s, ctx) {
+    ctx.ui.funding ??= null;
+    if (ctx.ui.funding === null) { ctx.ui.funding = true; fundingAllowed().then((f) => { if (f !== ctx.ui.funding) { ctx.ui.funding = f; ctx.rerender(); } }); }
+    return `<div class="grid" style="max-width:640px;margin:auto">${supportCard({ lang: pickLanguage(new URLSearchParams(location.search).get("lang") || navigator.language), funding: ctx.ui.funding })}</div>`;
+  },
+  mount(main, s, ctx) { mountSupport(main, ctx); },
 };
 
 /* --------------------------------------------------------------- switcher */

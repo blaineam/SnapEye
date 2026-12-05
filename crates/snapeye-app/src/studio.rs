@@ -145,6 +145,76 @@ pub fn studio_login_set(on: bool) -> Result<(), String> {
     }
 }
 
+/// The few places the Support page may send a person: the developer's own pages and this project's repository.
+const OPEN_ALLOWED: [&str; 3] = [
+    "https://wemiller.com/",
+    "https://github.com/blaineam/SnapEye",
+    "https://github.com/sponsors/blaineam",
+];
+
+/// Whether a link may be opened from the page: https, one of the places above, and nothing a shell could misread.
+pub(crate) fn url_allowed(url: &str) -> bool {
+    OPEN_ALLOWED.iter().any(|p| {
+        url.starts_with(p)
+            && (url.len() == p.len()
+                || p.ends_with('/')
+                || matches!(url.as_bytes()[p.len()], b'/' | b'?' | b'#'))
+    }) && url.bytes().all(|b| {
+        b.is_ascii_graphic() && !matches!(b, b'"' | b'^' | b'<' | b'>' | b'|' | b'`' | b'\\' | b'%')
+    })
+}
+
+/// Open a link in the system browser. Only the places in `OPEN_ALLOWED`.
+#[tauri::command]
+pub fn studio_open_url(url: String) -> Result<(), String> {
+    if !url_allowed(&url) {
+        return Err("That link is not one this app opens".into());
+    }
+    #[cfg(windows)]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("rundll32.exe");
+        c.args(["url.dll,FileProtocolHandler", &url])
+            .creation_flags(0x0800_0000);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&url);
+        c
+    };
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the browser: {e}"))
+}
+
+/// What this build may show on the Support page. `funding`: false in the Microsoft Store package,
+/// whose policy does not allow a link to outside funding.
+#[derive(serde::Serialize)]
+pub struct SupportInfo {
+    pub funding: bool,
+}
+
+#[tauri::command]
+pub fn studio_support_info() -> SupportInfo {
+    SupportInfo {
+        funding: !store_package(),
+    }
+}
+
+/// Running from an installed Microsoft Store (MSIX) package: its files live under `WindowsApps`.
+fn store_package() -> bool {
+    cfg!(windows)
+        && std::env::current_exe()
+            .map(|p| {
+                p.to_string_lossy()
+                    .to_ascii_lowercase()
+                    .contains("\\windowsapps\\")
+            })
+            .unwrap_or(false)
+}
+
 /// Open the Studio window (or bring it forward). The engine starts with its first request.
 pub fn open_studio(app: &AppHandle) {
     #[cfg(windows)]
@@ -181,4 +251,36 @@ pub fn open_studio(app: &AppHandle) {
 #[tauri::command]
 pub fn studio_log(line: String) {
     crate::app::log_line(&line.chars().take(400).collect::<String>());
+}
+
+#[cfg(test)]
+mod open_tests {
+    use super::url_allowed;
+
+    #[test]
+    fn only_the_developers_pages_open() {
+        for ok in [
+            "https://wemiller.com/support/",
+            "https://wemiller.com/tools/snapeye/faq/",
+            "https://wemiller.com/apps/",
+            "https://github.com/blaineam/SnapEye",
+            "https://github.com/blaineam/SnapEye/issues/new",
+        ] {
+            assert!(url_allowed(ok), "{ok}");
+        }
+        for bad in [
+            "http://wemiller.com/",
+            "https://wemiller.com.evil.example/",
+            "https://evil.example/https://wemiller.com/",
+            "https://github.com/blaineam/SnapEyeX",
+            "file:///etc/passwd",
+            "https://wemiller.com/a b",
+            "https://wemiller.com/\"&calc",
+            "https://wemiller.com/%0a",
+            "javascript:alert(1)",
+            "",
+        ] {
+            assert!(!url_allowed(bad), "{bad}");
+        }
+    }
 }
