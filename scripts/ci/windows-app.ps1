@@ -216,10 +216,20 @@ if ($mk -ne [IntPtr]::Zero) {
     & $synth key r; Start-Sleep -Milliseconds 300
     & $synth drag ($cx - 100) ($cy - 90) ($cx + 60) ($cy - 10); Start-Sleep -Milliseconds 500
     & $synth key ctrl+z; Start-Sleep -Milliseconds 500
-    & $synth key ctrl+s
+    # The keystroke can land before the window has the keyboard (the first save passed the same way, so this is
+    # timing, not the file name): wait up to 15 s, then give the window focus again and press once more.
     $out2 = $null
-    for ($i = 0; $i -lt 60 -and -not $out2; $i++) { Start-Sleep -Milliseconds 250; $out2 = Get-ChildItem $OutDir -Filter 'markup-source markup 2.png' -ErrorAction SilentlyContinue | Select-Object -First 1 }
-    Check ($null -ne $out2) 'a second save gets its own name (markup 2)' 'the second copy was not saved as "markup 2"'
+    for ($try = 0; $try -lt 2 -and -not $out2; $try++) {
+        if ($try -eq 1) {
+            Snap $mk 'app-markup-second-save'
+            Write-Host '    no second copy after 15 s: giving the window focus and pressing Ctrl+S again'
+            $c2 = [WinList]::Center([int64]$mk) -split ' '; & $synth click $c2[0] $c2[1]; Start-Sleep -Milliseconds 500; & $synth key ctrl+s
+        }
+        else { & $synth key ctrl+s }
+        for ($i = 0; $i -lt 60 -and -not $out2; $i++) { Start-Sleep -Milliseconds 250; $out2 = Get-ChildItem $OutDir -Filter 'markup-source markup 2.png' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    }
+    $listing = (Get-ChildItem $OutDir -Filter 'markup-source*' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) ($($_.Length) bytes)" }) -join ', '
+    Check ($null -ne $out2) 'a second save gets its own name (markup 2)' "the second copy was not saved as `"markup 2`"; the folder has: $listing; the markup window is $(if ((Find 'SnapEye Markup') -ne [IntPtr]::Zero) { 'still open' } else { 'closed' })"
     if ($out2) { $a = ([Px]::Analyze($out2.FullName) -split ' ') | ForEach-Object { [int]$_ }; Check ($a[2] -eq 0) 'Ctrl+Z took the box back out before saving' "the undone box is still in the copy ($($a[2]) px)" }
     $t5 = Find 'SnapEye'; if ($t5 -ne [IntPtr]::Zero) { Close-Window $t5 }
 }
