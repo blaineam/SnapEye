@@ -246,7 +246,14 @@ final class StudioHostTests: XCTestCase {
         ReaderTrace.reset()
         let started = Date()
         while model.state.clips.first?.state != "playing" && Date().timeIntervalSince(started) < 60 { try await Task.sleep(for: .milliseconds(200)); await model.refresh() }
-        clip = try XCTUnwrap(model.state.clips.first); XCTAssertEqual(clip.state, "playing")
+        clip = try XCTUnwrap(model.state.clips.first)
+        if clip.state != "playing" {
+            // What the reader was asked, who holds which thread, and what the engine said.
+            print("CLIPDIAG the clip never played: state \(clip.state) message \(model.message ?? "-")")
+            ReaderTrace.dump().suffix(80).forEach { print("CLIPDIAG", $0) }
+            print("CLIPDIAG threads", threadCensus())
+        }
+        XCTAssertEqual(clip.state, "playing")
         // Each control takes effect asynchronously on a slow runner (a seek reopens the file's reader): wait for the result, and
         // when it never comes print what the engine and the reader did.
         func settle(_ what: String, _ ok: (MediaClip) -> Bool) async throws {
