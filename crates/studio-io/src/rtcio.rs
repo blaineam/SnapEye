@@ -398,7 +398,7 @@ impl PhoneSender {
     async fn create(udp: &str) -> Result<Self, RtmpError> {
         let (pc, grx, erx) = build(true, true, udp, None).await?;
         let (vc, ac) = codecs();
-        let (vs, as_) = (rand_ssrc(1), rand_ssrc(2));
+        let (vs, as_) = random_ssrc_pair();
         let video = track(RtpCodecKind::Video, &vc, vs)?;
         let audio = track(RtpCodecKind::Audio, &ac, as_)?;
         pc.add_track(video.clone() as Arc<dyn TrackLocal>)
@@ -550,10 +550,26 @@ impl PhoneSender {
     }
 }
 
-fn rand_ssrc(salt: u32) -> u32 {
-    let mut b = [0u8; 4];
-    let _ = getrandom::fill(&mut b);
-    u32::from_be_bytes(b) ^ salt.wrapping_mul(0x9e37_79b9)
+/// Two different random RTP stream identifiers (SSRCs) for one connection, from the operating
+/// system's random source; neither is zero. They name the picture and sound streams and are not
+/// secret: nothing is derived from a fixed value.
+fn random_ssrc_pair() -> (u32, u32) {
+    let one = || loop {
+        let mut b = [0u8; 4];
+        if getrandom::fill(&mut b).is_ok() {
+            let v = u32::from_be_bytes(b);
+            if v != 0 {
+                return v;
+            }
+        }
+    };
+    let first = one();
+    loop {
+        let second = one();
+        if second != first {
+            return (first, second);
+        }
+    }
 }
 
 /// WHIP output: `POST` an SDP offer, apply the SDP answer, send media, `DELETE` the resource.
