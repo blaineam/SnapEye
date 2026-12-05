@@ -364,32 +364,35 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         }
         let t_us = step * 40_000;
         let p_us = t_us % dur_us;
-        // Half a picture into the step, as a real position seldom sits on a boundary: a decoder
-        // whose first picture is stamped a little after 0 (Media Foundation) has nothing due at
-        // exactly 0, and a position that never moves would wait for it for ever.
-        pos.set(p_us + 20_000, true);
-        let want = (p_us / 40_000) as i64;
-        let near = |shown: u64| {
-            let d = (want - shown as i64).rem_euclid(50);
+        // Half a picture into the step, as a real position seldom sits on a boundary. A decoder
+        // whose first picture is stamped a little after 0 (Media Foundation) has nothing due
+        // until the position reaches it, so while the clip catches up the position creeps on, a
+        // millisecond a millisecond, by at most 60 ms (a real clock would not stand still).
+        let near = |shown: u64, at_us: u64| {
+            let d = ((at_us / 40_000) as i64 - shown as i64).rem_euclid(50);
             d.min(50 - d)
         };
         let waiting = Instant::now();
+        let mut at_us;
         loop {
+            at_us = p_us + 20_000 + (waiting.elapsed().as_millis() as u64).min(60) * 1000;
+            pos.set(at_us, true);
             if let Some(f) = src.poll(0) {
                 shown = counter(&f);
             }
             // From the second loop on the picture must be the one at the position, within one.
-            if t_us <= dur_us + 100_000 || near(shown) <= 1 {
+            if t_us <= dur_us + 100_000 || near(shown, at_us) <= 1 {
                 break;
             }
             assert!(
                 waiting.elapsed() < Duration::from_secs(30),
-                "no picture near {want} at {p_us} us (clip time) after the wrap; still showing {shown}"
+                "no picture near {} at {p_us} us (clip time) after the wrap; still showing {shown}",
+                at_us / 40_000
             );
             std::thread::sleep(Duration::from_millis(2));
         }
         if t_us > dur_us + 100_000 {
-            worst_lag = worst_lag.max(near(shown));
+            worst_lag = worst_lag.max(near(shown, at_us));
         }
         // The sound: the 10 ms blocks of this step, as a mixer would read them.
         while next_audio * 10_000 < t_us + 40_000 {
