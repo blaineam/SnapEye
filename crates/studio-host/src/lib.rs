@@ -3515,7 +3515,17 @@ mod tests {
         }
         let r = handle(&s, &json!({"op": "press", "id": "media_play", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
-        assert_eq!(find(&r, "clip")[0]["state"], "playing");
+        // Playing starts once the pictures are coming (until then the clip says "preparing" and
+        // its clock is held); how long that takes depends on the machine.
+        let mut state = find(&r, "clip")[0]["state"].clone();
+        for _ in 0..2400 {
+            if state == "playing" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+            state = find(&handle(&s, &json!({"op": "state"})), "clip")[0]["state"].clone();
+        }
+        assert_eq!(state, "playing");
         let r = handle(&s, &json!({"op": "press", "id": "media_pause", "arg": id}));
         assert_eq!(find(&r, "clip")[0]["state"], "paused");
         let r = handle(
