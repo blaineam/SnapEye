@@ -1,13 +1,14 @@
 import XCTest
 import AVFoundation
 import SnapEyeKit
+import StudioHostC
 @testable import SnapEye
 
 /// The typed Studio client against the real engine, through its C interface, on the simulator.
 @MainActor
 final class StudioHostTests: XCTestCase {
     /// Program file only: simulators encode in software and six encoders starve a 3-cpu CI runner (5 pictures in 2 s). The engine reads this at each recording start.
-    override func setUp() { super.setUp(); setenv("SNAPEYE_STUDIO_LIGHT", "1", 1) }
+    override func setUp() { super.setUp(); setenv("SNAPEYE_STUDIO_LIGHT", "1", 1); snapeye_studio_set_light_recording(1) }
 
     func host() -> StudioHost { StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil) }
 
