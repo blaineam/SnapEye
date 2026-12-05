@@ -72,7 +72,7 @@ grep -q "video *yes" "$out/doctor.txt" || {
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1; }
 
 # The desktop is still, so the portal stream sends nothing: Stop must still return within seconds.
-export SNAPEYE_RECORDER_LOG="$out/recorder.log" GST_DEBUG="pipewiresrc:5,videorate:4,GST_BUFFER:0"
+export SNAPEYE_RECORDER_LOG="$out/recorder.log" GST_DEBUG="pipewiresrc:6,videorate:5"
 t0=$(date +%s.%N)
 if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4" | tee "$out/wl.txt"; then
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
@@ -84,7 +84,7 @@ if grep -e "stopped by force" -e "no end of stream" "$out/wl.txt"; then
 fi
 if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 7 else 1)" "$took"; then echo "FAIL: Stop took too long"; exit 1; fi
 python3 -I scripts/ci/check_media.py "$out/wl.mp4" --frames 80-160 --audio 0 --size 1280x720 || {
-  echo "== the recorder log"; grep -v "^$" "$out/recorder.log" | cut -c1-300 | { head -n 50; echo ...; tail -n 70; }; exit 1; }
+  echo "== the recorder log"; grep -v "^$" "$out/recorder.log" | cut -c1-260 | sed 's/gstpipewiresrc.c://' > "$out/rl.txt"; wc -l "$out/rl.txt"; grep -v "on_add_buffer" "$out/rl.txt" | sed -n '40,90p'; echo ...; tail -n 60 "$out/rl.txt"; exit 1; }
 unset GST_DEBUG
 ffmpeg -nostats -loglevel error -ss 2 -i "$out/wl.mp4" -frames:v 1 -vf "signalstats,metadata=print:file=$out/stats.txt" -f null -
 y=$(sed -n 's/.*YAVG=\(.*\)/\1/p' "$out/stats.txt" | head -1)
