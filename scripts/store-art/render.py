@@ -3,7 +3,7 @@
 
   scripts/store-art/render.py [--out DIR] [--locales en-US,ja] [--targets apple-iphone,...]
 
-Inputs: design/screens/studio-<device>-<scene>-dark.png (device = iphone, ipad, mac). A target without its capture is
+Inputs: design/screens/store-capture/mac-*.png (real Mac views) and design/screens/studio-<device>-<scene>-dark.png (device = iphone, ipad, mac). A target without its capture is
 skipped and said so: Android, Windows and Linux art need real captures of those apps (design/store-art/README.md).
 Output: DIR/<target>/<locale>/NN-<scene>.png at the store's exact size, plus a Play feature graphic. Never yellow,
 gold or amber. The window controls on the Mac frame are neutral grey on purpose.
@@ -122,9 +122,19 @@ def shadow(img, blur):
     return sh.filter(ImageFilter.GaussianBlur(blur)), pad
 
 
+# real full-window captures from the apps (store-capture/), used first where a target has them
+REAL = {"apple-mac": {"quick-capture": "mac-1-quick-capture.png", "recording-camera": "mac-2-recording-camera.png", "studio": "mac-3-studio.png"}}
+EXTRA_SCENES = {"apple-mac": ["quick-capture", "recording-camera", "studio"]}
+
+
+def source(target, dev, scene):
+    real = REAL.get(target, {}).get(scene)
+    return (SCREENS / "store-capture" / real) if real else SCREENS / f"studio-{dev}-{scene}-dark.png"
+
+
 def render(target, locale, scene, index):
     dev, w, h, kind, cap = TARGETS[target]
-    src = SCREENS / f"studio-{dev}-{scene}-dark.png"
+    src = source(target, dev, scene)
     if not src.exists():
         return None
     canvas = gradient(w, h).convert("RGBA")
@@ -165,6 +175,7 @@ def feature_graphic(locale):
 
 
 def gallery(folder, targets, locales):
+    targets = [t for t in TARGETS if (folder / t).is_dir()]  # everything already rendered, not just this run
     html = ["<!doctype html><meta charset=utf-8><title>SnapEye store art</title><style>body{font:15px system-ui;background:#0b0f1a;color:#e8eef4;margin:24px}h2{margin-top:40px}h3{margin:18px 0 6px;color:#9fb4c4}.row{display:flex;gap:12px;flex-wrap:wrap}img{border-radius:6px;max-height:420px}p{max-width:70ch;color:#9fb4c4}</style>",
             "<h1>SnapEye store art preview</h1><p>Provisional: the screens are the current Studio renders in <code>design/screens</code> (English interface), framed with localized captions. Real captures of the quick-capture flow, the phone camera and the Android, Windows and Linux apps are still needed. Previews are 25% size; full-size PNGs at the exact store sizes are made by <code>scripts/store-art/render.py</code>.</p>"]
     for t in targets:
@@ -188,7 +199,7 @@ def main():
     made = 0
     for target in a.targets.split(","):
         for locale in a.locales.split(","):
-            for i, scene in enumerate(SCENES, 1):
+            for i, scene in enumerate(EXTRA_SCENES.get(target, []) + SCENES, 1):
                 img = render(target, locale, scene, i)
                 if img is None:
                     print(f"skip {target} {scene}: no capture", file=sys.stderr)

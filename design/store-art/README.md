@@ -10,7 +10,7 @@ themselves are localized.
 
 ## What is provisional
 
-The first gallery uses `design/screens/studio-*-dark.png`, the current Studio renders. Those show Studio panels only. Before the
+The Mac art leads with the real Mac captures in `design/screens/store-capture` (from the macOS app's `--store-art` mode: real views drawn offscreen over a drawn desktop, not OS screen captures). The other images use `design/screens/studio-*-dark.png`, the current Studio renders. Those show Studio panels only. Before the
 store upload these real captures (demo data only, never the owner's accounts or files, and a throwaway bundle id on the Mac
 as in the owner's capture rules) are needed:
 
