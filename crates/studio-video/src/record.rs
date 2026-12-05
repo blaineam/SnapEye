@@ -521,6 +521,9 @@ impl AudioLane {
 
 /// A recording in progress.
 pub struct IsoRecorder {
+    /// Taken from [`light_recording`] when the recording starts: only the program file is written,
+    /// whatever sources show up later (a late-opened source must not add a file).
+    light: bool,
     dir: PathBuf,
     started_at: Micros,
     fps: Fps,
@@ -572,6 +575,7 @@ impl IsoRecorder {
         std::fs::create_dir_all(dir)
             .map_err(|e| RecordError::Io(dir.display().to_string(), e.to_string()))?;
         Ok(IsoRecorder {
+            light: light_recording(),
             dir: dir.to_path_buf(),
             started_at,
             fps,
@@ -716,6 +720,9 @@ impl IsoRecorder {
 
     /// Make a source's file now, at its picture's size (see [`IsoRecorder::open_program`]).
     pub fn open_source(&mut self, source: &str, size: (u32, u32)) -> Result<(), RecordError> {
+        if self.light {
+            return Ok(());
+        }
         if !self.tracks.iter().any(|t| t.source == source) {
             let file = file_name(source, self.factory.extension());
             let sink = self.factory.create_av(
@@ -764,6 +771,9 @@ impl IsoRecorder {
     /// A new picture from a source. The file for a source is created at its first picture, at
     /// that picture's own size (never rescaled: the ISO is the original).
     pub fn source_frame(&mut self, source: &str, f: &Frame) -> Result<(), RecordError> {
+        if self.light {
+            return Ok(());
+        }
         let idx = match self.tracks.iter().position(|t| t.source == source) {
             Some(i) => i,
             None => {
