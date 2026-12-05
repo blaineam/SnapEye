@@ -399,7 +399,10 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
             // never waits); that is contention, not missing sound. Ask again, for as long as the
             // machine needs: a gap is sound that never arrives.
             let waiting = Instant::now();
-            while n < 480 && waiting.elapsed() < Duration::from_secs(30) {
+            // (The last blocks run past the real end of the sound, which is shorter than the
+            // clip's nominal length: nothing more will ever come there, so do not wait for it.)
+            let in_tail = start + 480 >= dur_frames - 6_000;
+            while n < 480 && !in_tail && waiting.elapsed() < Duration::from_secs(30) {
                 std::thread::sleep(Duration::from_millis(1));
                 n = audio.read(start, &mut buf);
             }
