@@ -89,6 +89,10 @@ typedef struct {
     unsigned has_audio;       // 1 when there is a sound track
     unsigned rotation;        // 0/90/180/270, informational
 } SnapEyeClipInfo;
+/* Record the program file only (no file per camera/source): far fewer encoders at once, for a phone or a busy
+ * test machine. Non-zero turns it on. SNAPEYE_STUDIO_LIGHT=1 in the environment does the same. Applies from the next
+ * recording. */
+void snapeye_studio_set_light_recording(int on);
 void snapeye_studio_set_clip_reader_callbacks(void *user,
     int (*seek)(void *user, void *handle, unsigned long long at_us),
     int (*info)(void *user, void *handle, SnapEyeClipInfo *out));

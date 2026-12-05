@@ -561,6 +561,15 @@ pub unsafe extern "C" fn snapeye_studio_free(h: *mut StudioHost) {
     }
 }
 
+/// Record the program file only, with no file per camera or source (`on` non-zero): far fewer
+/// encoders at once, for a phone or a busy test machine. Setting the environment variable
+/// `SNAPEYE_STUDIO_LIGHT=1` before the first recording does the same. Takes effect from the next
+/// recording.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_light_recording(on: std::os::raw::c_int) {
+    studio_video::record::set_light_recording(on != 0);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

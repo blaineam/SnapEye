@@ -671,11 +671,15 @@ impl Engine {
             program_format: self
                 .output_format(studio_core::bug::OutputKind::Recording)
                 .cloned(),
-            sources: self
-                .last
-                .iter()
-                .map(|(id, f)| (id.clone(), (f.width, f.height)))
-                .collect(),
+            // A light recording is the program file only.
+            sources: if crate::record::light_recording() {
+                Vec::new()
+            } else {
+                self.last
+                    .iter()
+                    .map(|(id, f)| (id.clone(), (f.width, f.height)))
+                    .collect()
+            },
             audio,
         }
     }
@@ -699,6 +703,7 @@ impl Engine {
         let handle = std::thread::Builder::new()
             .name("studio-record-prepare".into())
             .spawn(move || {
+                crate::qos::background();
                 let r = job.run(factory);
                 d2.store(true, std::sync::atomic::Ordering::SeqCst);
                 r

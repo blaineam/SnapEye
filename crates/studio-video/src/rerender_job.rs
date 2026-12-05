@@ -145,6 +145,7 @@ impl RerenderJob {
         let thread = std::thread::Builder::new()
             .name("studio-rerender".into())
             .spawn(move || {
+                crate::qos::background();
                 let result = run(
                     &req,
                     gpu,

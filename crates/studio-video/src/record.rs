@@ -990,3 +990,18 @@ impl IsoRecorder {
         Ok(manifest)
     }
 }
+
+static LIGHT_RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Record the program file only (no file per source) while on: far fewer encoders at once, for a
+/// small or busy machine (a phone, a CI simulator). Also on when the environment variable
+/// `SNAPEYE_STUDIO_LIGHT` is set to anything but `0`.
+pub fn set_light_recording(on: bool) {
+    LIGHT_RECORDING.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Whether recordings are the light kind (see [`set_light_recording`]).
+pub fn light_recording() -> bool {
+    LIGHT_RECORDING.load(std::sync::atomic::Ordering::SeqCst)
+        || std::env::var("SNAPEYE_STUDIO_LIGHT").is_ok_and(|v| v != "0" && !v.is_empty())
+}

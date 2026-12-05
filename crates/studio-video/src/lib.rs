@@ -32,6 +32,7 @@ pub mod outputs;
 pub mod overlay;
 pub mod pause;
 pub mod program;
+pub mod qos;
 pub mod record;
 pub mod rerender;
 pub mod rerender_audio;

@@ -452,6 +452,7 @@ impl ThreadedSource {
         let thread = std::thread::Builder::new()
             .name("studio-source-poll".into())
             .spawn(move || {
+                crate::qos::background();
                 while !st2.load(Ordering::SeqCst) {
                     let f = inner.poll(n2.load(Ordering::SeqCst));
                     let size = inner.size();
