@@ -452,7 +452,8 @@ impl ThreadedSource {
         let thread = std::thread::Builder::new()
             .name("studio-source-poll".into())
             .spawn(move || {
-                crate::qos::background();
+                // Not background priority: this thread is the live picture (and a clip's health,
+                // which holds the show's clock for it): starved, a clip stays "preparing".
                 while !st2.load(Ordering::SeqCst) {
                     let f = inner.poll(n2.load(Ordering::SeqCst));
                     let size = inner.size();
