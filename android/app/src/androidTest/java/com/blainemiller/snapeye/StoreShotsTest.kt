@@ -26,7 +26,12 @@ class StoreShotsTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val context = inst.targetContext
 
-    @org.junit.Before fun onlyForTheStoreJob() = org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("storeShots") == "true")
+    @org.junit.Before fun onlyForTheStoreJob() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("storeShots") == "true")
+        // A slow emulator makes the launcher "not respond"; that dialog must not end up in a store picture.
+        shell("settings put global hide_error_dialogs 1")
+        shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+    }
 
     private fun shell(cmd: String) {
         val fd = inst.uiAutomation.executeShellCommand(cmd)
@@ -35,7 +40,8 @@ class StoreShotsTest {
 
     /** The shell writes the picture, so it outlives the app (the test run uninstalls the app and its own files). */
     private fun save(name: String) {
-        Thread.sleep(700)
+        shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+        Thread.sleep(1200)
         val dm = context.resources.displayMetrics
         shell("mkdir -p /sdcard/Download/snapeye-store")
         shell("screencap -p /sdcard/Download/snapeye-store/$name-${dm.widthPixels}x${dm.heightPixels}.png")
