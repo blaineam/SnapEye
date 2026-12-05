@@ -357,10 +357,17 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
     let mut buf = vec![0f32; 480 * 2];
     let mut next_audio = 0u64;
     let steps = 3 * (dur_us / 40_000);
+    let began = Instant::now();
     for step in 0..steps {
+        if step % 25 == 0 {
+            eprintln!("loop step {step} of {steps} after {:?}", began.elapsed());
+        }
         let t_us = step * 40_000;
         let p_us = t_us % dur_us;
-        pos.set(p_us, true);
+        // Half a picture into the step, as a real position seldom sits on a boundary: a decoder
+        // whose first picture is stamped a little after 0 (Media Foundation) has nothing due at
+        // exactly 0, and a position that never moves would wait for it for ever.
+        pos.set(p_us + 20_000, true);
         let want = (p_us / 40_000) as i64;
         let near = |shown: u64| {
             let d = (want - shown as i64).rem_euclid(50);
