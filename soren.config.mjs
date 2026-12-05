@@ -18,6 +18,7 @@ export default {
       serve: { static: 'docs' },
     },
     'swift-kit': { type: 'cmd', cmd: 'swift', args: ['test'], cwd: 'apple/SnapEyeKit', lease: 'build', description: 'SnapEyeKit package tests', tags: ['regression'] },
+    'ios-ci': { type: 'cmd', cmd: 'scripts/fast/ios-ci.sh', args: ['both'], lease: 'build', description: 'iOS unit and UI suites in a 3-CPU Tart guest, like the GitHub macOS runner', tags: ['ci-like'] },
     android: { type: 'gradle', cwd: 'android', unit: 'testDebugUnitTest', lease: 'build', description: 'Android unit tests', tags: ['regression'] },
   },
   release: { requireGreen: ['fmt', 'clippy', 'engine', 'core', 'web-unit', 'web-e2e', 'web-pwa', 'web-a11y', 'web-mobile', 'hank-web', 'swift-kit'] },
