@@ -196,6 +196,17 @@ final class StudioController: ObservableObject {
         Task { @MainActor in
             if speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
         }
+        if Self.uiTest {   // the clip's state once a second in the app diary (what the engine says while a clip sits in Preparing)
+            Task { @MainActor [weak self] in
+                while let self, !Task.isCancelled {
+                    for c in self.model.state.items("clip") {
+                        let raw = c.raw.object?.filter { !["thumb", "path", "name", "id", "kind"].contains($0.key) }.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ") ?? ""
+                        ReaderTrace.note("clip state: " + raw)
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+        }
         pump?.cancel()
         let host = host
         pump = Task { [weak self] in
