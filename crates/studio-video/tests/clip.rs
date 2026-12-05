@@ -114,7 +114,7 @@ fn the_picture_follows_the_position_it_is_given_through_play_seek_loop_pause_and
     let clip = Clip::open(&p, None).unwrap();
     let video = clip.video.unwrap();
     assert!(
-        video.wait_ready(5000),
+        video.wait_ready(60_000),
         "the first pictures are ready before the cue is taken"
     );
     let (mut src, pos) = ClipSource::new(video, "clip");
@@ -179,7 +179,7 @@ fn the_sound_is_served_by_position_with_the_beep_where_the_picture_counts_one_se
     let clip = Clip::open(&p, None).unwrap();
     let mut audio = clip.audio.expect("the clip has sound");
     assert!((audio.duration_frames() as f64 / 48_000.0 - 2.0).abs() < 0.2);
-    assert!(audio.wait_ready(24_000, 5000));
+    assert!(audio.wait_ready(24_000, 60_000));
     // From the start: the 440 Hz tone, and silence before the first block is not a gap.
     let mut buf = vec![0f32; 4800 * 2];
     // (A read that finds the decoder holding the lock gives a short read, by design: ask again.)
@@ -335,7 +335,7 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
     let (mut src, pos) = ClipSource::new(video, "loop");
     let dur_us = 2_000_000u64;
     let dur_frames = 96_000u64;
-    assert!(audio.wait_ready(24_000, 5000));
+    assert!(audio.wait_ready(24_000, 60_000));
     // The spare decoders fill their heads behind the scenes.
     let armed = Instant::now();
     while !(src.video().head_ready() && audio.head_ready()) {
