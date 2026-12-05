@@ -870,7 +870,10 @@ impl IsoRecorder {
         }
         let mut sources = Vec::new();
         // One file that cannot be finished (an encoder that failed, a camera that never sent a
-        // picture) must not lose the others, the edit list or the manifest.
+        // picture) must not lose the others, the edit list or the manifest. The files are finished
+        // side by side: a writer that is slow to close (the platform's can take seconds) then
+        // costs the stop its own time, not the sum of every file's.
+        let mut to_finish: Vec<(IsoFile, Box<dyn FrameSink>)> = Vec::new();
         for t in self.tracks {
             let written = self.frames_written.get(&t.source).copied().unwrap_or(0);
             let path = self.dir.join(&t.file);
@@ -880,26 +883,61 @@ impl IsoRecorder {
                 problems.push(format!("{}: no pictures arrived", t.source));
                 continue;
             }
-            match t.sink.finish() {
-                Ok(_) => sources.push(IsoFile {
+            to_finish.push((
+                IsoFile {
                     source: t.source,
                     file: t.file,
                     width: t.width,
                     height: t.height,
-                }),
-                Err(e) => problems.push(format!("{}: {e}", t.source)),
+                },
+                t.sink,
+            ));
+        }
+        let program_sink = self.program;
+        let want_program = self.want_program;
+        let (results, program_result) = std::thread::scope(|sc| {
+            let handles: Vec<_> = to_finish
+                .into_iter()
+                .map(|(f, sink)| (f, sc.spawn(move || sink.finish())))
+                .collect();
+            let program = program_sink.map(|(name, sink)| (name, sc.spawn(move || sink.finish())));
+            let results: Vec<_> = handles
+                .into_iter()
+                .map(|(f, h)| {
+                    (
+                        f,
+                        h.join().unwrap_or_else(|_| {
+                            Err(RecordError::Manifest("the file's writer panicked".into()))
+                        }),
+                    )
+                })
+                .collect();
+            let program_result = program.map(|(name, h)| {
+                (
+                    name,
+                    h.join().unwrap_or_else(|_| {
+                        Err(RecordError::Manifest(
+                            "the program's writer panicked".into(),
+                        ))
+                    }),
+                )
+            });
+            (results, program_result)
+        });
+        for (f, r) in results {
+            match r {
+                Ok(_) => sources.push(f),
+                Err(e) => problems.push(format!("{}: {e}", f.source)),
             }
         }
-        let program = match self.program {
-            Some((name, sink)) => match sink.finish() {
-                Ok(_) => Some(name),
-                Err(e) => {
-                    problems.push(format!("program: {e}"));
-                    None
-                }
-            },
+        let program = match program_result {
+            Some((name, Ok(_))) => Some(name),
+            Some((_, Err(e))) => {
+                problems.push(format!("program: {e}"));
+                None
+            }
             None => {
-                if self.want_program {
+                if want_program {
                     problems.push("program: no pictures were rendered".into());
                 }
                 None
