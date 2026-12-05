@@ -771,14 +771,18 @@ impl GstIso {
         if let Some(mut c) = self.child.take() {
             let _ = c.kill();
             let _ = c.wait();
+            crate::gst_guard::untrack(c.id());
         }
-        let child = Command::new("gst-launch-1.0")
-            .args(read_pipeline(&self.path))
+        let mut cmd = Command::new("gst-launch-1.0");
+        cmd.args(read_pipeline(&self.path))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::null());
+        crate::gst_guard::prepare(&mut cmd);
+        let child = cmd
             .spawn()
             .map_err(|e| SourceError::Open(format!("could not start GStreamer: {e}")))?;
+        crate::gst_guard::track(child.id());
         self.child = Some(child);
         self.next = 0;
         Ok(())
@@ -800,6 +804,7 @@ impl Drop for GstIso {
         if let Some(mut c) = self.child.take() {
             let _ = c.kill();
             let _ = c.wait();
+            crate::gst_guard::untrack(c.id());
         }
     }
 }

@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio media: the `gst-launch-1.0` clip and source decoders no longer outlive SnapEye. Each live decoder is recorded and killed by an exit hook when the process exits, and on Linux it also dies with its parent. (A decoder left behind after a hard kill on macOS still ends only when its pipe closes.)
+
 - Release day runbook (`design/RELEASE-RUNBOOK.md`) and per-store release notes (`design/store-notes/`, tested); Play's beta notes now come from the Play text, not the first 500 characters of the changelog.
 
 - Studio: the pause card in the model (`pause_card_set`: message, logo, countdown; `Studio::pause_card()`), `pause` makes a pause-card scene when nothing is set, `builtin_scene_add` for the pause-card and audio-only scenes (`SourceKind::Generated`). Pending wave.
