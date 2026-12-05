@@ -3504,6 +3504,15 @@ mod tests {
             again["error"].as_str().unwrap().contains("already"),
             "{again}"
         );
+        // The show holds a clip's clock while its first pictures are being made ready ("preparing"),
+        // however long that takes on this machine: wait for it, then play.
+        for _ in 0..2400 {
+            let r = handle(&s, &json!({"op": "state"}));
+            if find(&r, "clip")[0]["preparing"] != true {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
         let r = handle(&s, &json!({"op": "press", "id": "media_play", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(find(&r, "clip")[0]["state"], "playing");

@@ -287,7 +287,6 @@ impl ClipVideo {
         let thread = std::thread::Builder::new()
             .name("studio-clip-video".into())
             .spawn(move || {
-                crate::qos::background();
                 let (lock, cv) = &*s2;
                 loop {
                     // Wait for something to do: a swap, a seek, or room for another picture.
@@ -346,7 +345,6 @@ impl ClipVideo {
             std::thread::Builder::new()
                 .name("studio-clip-video-head".into())
                 .spawn(move || {
-                    crate::qos::background();
                     let (lock, cv) = &*s3;
                     let mut factory = Some(factory);
                     let mut spare: Option<Box<dyn VideoDecoder>> = None;
@@ -721,7 +719,6 @@ impl ClipAudio {
         let thread = std::thread::Builder::new()
             .name("studio-clip-audio".into())
             .spawn(move || {
-                crate::qos::background();
                 let (lock, cv) = &*s2;
                 loop {
                     let (epoch, jump) = {
@@ -777,7 +774,6 @@ impl ClipAudio {
             std::thread::Builder::new()
                 .name("studio-clip-audio-head".into())
                 .spawn(move || {
-                    crate::qos::background();
                     let (lock, cv) = &*s3;
                     let mut factory = Some(factory);
                     let mut spare: Option<Box<dyn AudioDecoder>> = None;

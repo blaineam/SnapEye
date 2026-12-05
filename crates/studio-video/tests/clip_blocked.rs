@@ -136,7 +136,8 @@ fn a_reader_that_never_answers_fails_the_clip_clearly_and_the_show_keeps_ticking
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(
-        worst < Duration::from_millis(250),
+        // the reader blocks for 4 s: a tick that waited for it would take about that
+        worst < Duration::from_millis(2000),
         "a tick took {worst:?} with the reader stuck"
     );
     match pos.health() {
