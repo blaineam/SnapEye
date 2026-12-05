@@ -627,6 +627,33 @@ pub fn starter_project() -> Project {
     p
 }
 
+/// `SNAPEYE_STUDIO_CANVAS=640x360` and `SNAPEYE_STUDIO_FPS=15` make the starter project smaller
+/// and slower: for a test machine with no real graphics card (a simulator renders in software, and
+/// a full-size 30 fps canvas takes most of a core). Anything else in the variables is ignored.
+pub fn apply_env_overrides(p: &mut Project) {
+    if let Some((w, h)) = std::env::var("SNAPEYE_STUDIO_CANVAS")
+        .ok()
+        .and_then(|v| parse_canvas(&v))
+    {
+        p.canvas.width = w;
+        p.canvas.height = h;
+    }
+    if let Some(n) = std::env::var("SNAPEYE_STUDIO_FPS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|n| (1..=60).contains(n))
+    {
+        p.fps = studio_core::time::Fps { num: n, den: 1 };
+    }
+}
+
+fn parse_canvas(v: &str) -> Option<(u32, u32)> {
+    let (w, h) = v.trim().split_once(['x', 'X'])?;
+    let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?);
+    // Even and sane: the encoders need even sides.
+    ((16..=7680).contains(&w) && (16..=4320).contains(&h)).then_some((w & !1, h & !1))
+}
+
 /// Live captions as the page controls them. Cues arrive from a recogniser once a speech model and
 /// a microphone are attached (not yet); until then they are typed in to rehearse the look.
 #[derive(Clone)]
@@ -1269,8 +1296,9 @@ impl Rig {
 
     /// The engine cannot open files, so `media_import {path}` is turned into the engine's own
     /// import after the host has read the file: how long it is, how big, whether it has sound, a
-    /// small picture of it. Everything else about clips is the engine's own presses.
-    fn press_media(&mut self, now: Micros, arg: Option<&Value>) -> Result<(), PressError> {
+    /// small picture of it. This reads the file and takes no lock (a probe and a thumbnail can
+    /// take seconds on a slow machine, and the tick must not wait for them).
+    fn probe_media(arg: Option<&Value>) -> Result<Value, PressError> {
         let refuse = |m: String| PressError::Refused(m);
         let path = arg
             .and_then(|a| a.get("path").unwrap_or(a).as_str())
@@ -1295,13 +1323,17 @@ impl Rig {
         } else {
             String::new()
         };
-        let import = serde_json::json!({
+        Ok(serde_json::json!({
             "path": path, "name": name, "duration_us": probed.duration_us,
             "size_bytes": probed.size_bytes, "has_audio": probed.has_audio,
             "width": probed.width, "height": probed.height, "thumbnail": thumb,
-        });
+        }))
+    }
+
+    /// Hand the probed file to the studio (under the lock, which only inserts).
+    fn press_media(&mut self, now: Micros, import: &Value) -> Result<(), PressError> {
         let (pilot, studio) = self.parts();
-        pilot.press(studio, now, "media_import", Some(&import))
+        pilot.press(studio, now, "media_import", Some(import))
     }
 
     /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
@@ -1514,6 +1546,13 @@ impl Surface for RigSurface {
     }
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        // Reading a media file (probe, thumbnail) happens before the engine lock is taken: the
+        // tick waits for that lock, and a file can take seconds on a slow machine.
+        let probed = if id == "media_import" {
+            Some(Rig::probe_media(arg)?)
+        } else {
+            None
+        };
         let mut g = self
             .0
             .lock()
@@ -1530,8 +1569,8 @@ impl Surface for RigSurface {
         if id.starts_with("caption") {
             return g.press_captions(now, id, arg);
         }
-        if id == "media_import" {
-            return g.press_media(now, arg);
+        if let Some(import) = &probed {
+            return g.press_media(now, import);
         }
         if id == "record" && g.video.is_some() {
             return g.press_record(now);
@@ -1749,7 +1788,8 @@ const SIZE: (u32, u32) = (640, 360);
 
 fn start(config: &HostConfig) -> Running {
     let log = config.log.clone();
-    let project = starter_project();
+    let mut project = starter_project();
+    apply_env_overrides(&mut project);
     let sources = project.sources.clone();
     let mut studio = Studio::new(project);
     let _ = studio.set_preview("wide");
@@ -2997,6 +3037,15 @@ mod tests {
         assert!(surface
             .press(0, "edit_export", Some(&json!("zip")))
             .is_err());
+    }
+
+    #[test]
+    fn the_canvas_override_is_parsed_and_made_even() {
+        assert_eq!(parse_canvas("640x360"), Some((640, 360)));
+        assert_eq!(parse_canvas(" 641X361 "), Some((640, 360)));
+        assert_eq!(parse_canvas("640"), None);
+        assert_eq!(parse_canvas("0x0"), None);
+        assert_eq!(parse_canvas("99999x10"), None);
     }
 
     #[test]

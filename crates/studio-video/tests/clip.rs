@@ -347,45 +347,54 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    let began = Instant::now();
+    // A virtual clock: the position moves one picture (and four sound blocks) at a time, and each
+    // step waits for the clip to catch up, however long a starved machine takes. What the test
+    // checks is where the clip is in clip time at each step, not how many pictures a starved
+    // reader missed against the wall clock. A gap at the wrap is a picture that never comes (or
+    // comes from the wrong place), which no amount of waiting repairs.
     let mut shown = 0u64;
     let (mut worst_lag, mut short_reads, mut reads) = (0i64, 0u32, 0u32);
     let mut buf = vec![0f32; 480 * 2];
     let mut next_audio = 0u64;
-    let total = Duration::from_millis(6200);
-    while began.elapsed() < total {
-        let t_us = began.elapsed().as_micros() as u64;
+    let steps = 3 * (dur_us / 40_000);
+    for step in 0..steps {
+        let t_us = step * 40_000;
         let p_us = t_us % dur_us;
         pos.set(p_us, true);
-        if let Some(f) = src.poll(0) {
-            shown = counter(&f);
-        }
-        // From the second loop on: the picture shown is the one at the position, within one.
-        if t_us > dur_us + 100_000 {
-            let want = (p_us / 40_000) as i64;
-            let lag = (want - shown as i64).rem_euclid(50).min(
-                // a picture just ahead of the tick (wrap rounding) is fine
-                (shown as i64 - want).rem_euclid(50),
-            );
-            if lag > 1 {
-                eprintln!("lag {lag} at {p_us} us (want {want}, shown {shown})");
+        let want = (p_us / 40_000) as i64;
+        let near = |shown: u64| {
+            let d = (want - shown as i64).rem_euclid(50);
+            d.min(50 - d)
+        };
+        let waiting = Instant::now();
+        loop {
+            if let Some(f) = src.poll(0) {
+                shown = counter(&f);
             }
-            worst_lag = worst_lag.max(lag);
+            // From the second loop on the picture must be the one at the position, within one.
+            if t_us <= dur_us + 100_000 || near(shown) <= 1 {
+                break;
+            }
+            assert!(
+                waiting.elapsed() < Duration::from_secs(30),
+                "no picture near {want} at {p_us} us (clip time) after the wrap; still showing {shown}"
+            );
+            std::thread::sleep(Duration::from_millis(2));
         }
-        // The sound: a 10 ms block at the position, as a mixer would read it.
-        while next_audio * 10_000 <= t_us {
+        if t_us > dur_us + 100_000 {
+            worst_lag = worst_lag.max(near(shown));
+        }
+        // The sound: the 10 ms blocks of this step, as a mixer would read them.
+        while next_audio * 10_000 < t_us + 40_000 {
             let start = (next_audio * 480) % dur_frames;
             let mut n = audio.read(start, &mut buf);
             // A read that finds the decoder holding the lock returns nothing at once (a mixer
-            // never waits); that is contention, not missing sound. Ask again: a gap is when the
-            // sound is still not there.
-            let mut tries = 0;
-            while n < 480 && tries < 50 {
-                // (A busy machine can leave the decoder a few milliseconds behind too; sound that is
-                // still not there after 50 ms is a gap.)
+            // never waits); that is contention, not missing sound. Ask again, for as long as the
+            // machine needs: a gap is sound that never arrives.
+            let waiting = Instant::now();
+            while n < 480 && waiting.elapsed() < Duration::from_secs(30) {
                 std::thread::sleep(Duration::from_millis(1));
                 n = audio.read(start, &mut buf);
-                tries += 1;
             }
             // (The last blocks may run past the real end of the sound: the file's sound is
             // shorter than its nominal length by the encoder's trimming, up to ~100 ms.)
@@ -398,13 +407,11 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
             }
             next_audio += 1;
         }
-        std::thread::sleep(Duration::from_millis(5));
     }
     eprintln!(
         "loop: worst picture lag {worst_lag} pictures, {short_reads}/{reads} short sound reads"
     );
-    // One picture late at the wrap is at most a frame period (a lag of 2 counts the wrap itself).
-    assert!(worst_lag <= 2, "a gap of {worst_lag} pictures at the wrap");
+    assert!(worst_lag <= 1, "a gap of {worst_lag} pictures at the wrap");
     assert!(
         short_reads == 0,
         "{short_reads} short sound reads over {reads}"

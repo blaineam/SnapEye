@@ -83,7 +83,7 @@ pub fn encoder_fragment(e: &Encoder, kbps: u32, fps: u32) -> String {
         ),
         "openh264enc" => format!("openh264enc bitrate={}", kbps * 1000),
         "vtenc_h264" | "vtenc_h264_hw" => format!(
-            "{} bitrate={kbps} allow-frame-reordering=false realtime=true",
+            "{} bitrate={kbps} allow-frame-reordering=false realtime=false",
             e.element
         ),
         other => format!("{other} bitrate={kbps}"),
