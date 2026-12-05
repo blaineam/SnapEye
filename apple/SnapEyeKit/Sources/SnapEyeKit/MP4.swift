@@ -136,6 +136,9 @@ public final class MP4Reader: @unchecked Sendable {
     private let asset: AVURLAsset
     private let videoTrack: AVAssetTrack
     private let id = ClipTrace.nextID()
+    /// This reader's own serial queue (its calls are made one at a time, at the highest priority). One queue for all readers let a
+    /// slow call on one file (the sound's seek, the spare picture decoder) hold up the first picture of another for tens of seconds.
+    public let queue = DispatchQueue(label: "snapeye.file-reader", qos: .userInteractive)
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
     public let width: Int, height: Int

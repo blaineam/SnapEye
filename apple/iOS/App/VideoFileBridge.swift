@@ -39,7 +39,13 @@ enum ReaderTrace {
         if interesting { note("reader#\(readerID) next -> \(result) in \(String(format: "%.1f", ms)) ms, \(status)") }
         if let summary { note(summary) }
     }
-    static func reset() { lock.lock(); lines = []; nextCalls = 0; windowStart = Date(); windowCount = 0; windowMax = 0; lock.unlock() }
+    private static var once = Set<String>()
+    /// A line that is only worth having the first time (a call that starts: if it never returns, the diary shows it began).
+    static func noteOnce(_ text: String) {
+        lock.lock(); let fresh = once.insert(text).inserted; lock.unlock()
+        if fresh { note(text) }
+    }
+    static func reset() { lock.lock(); once = []; lines = []; nextCalls = 0; windowStart = Date(); windowCount = 0; windowMax = 0; lock.unlock() }
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
 
@@ -120,8 +126,11 @@ enum MainThreadWatchdog {
 /// plays a clip) a reader at the engine thread's priority waited seconds for its first picture and for every seek, the engine saw
 /// the clip fall behind and restarted it, which made it slower still. `sync` donates the caller's wait to the reader's thread.
 enum ReaderQueue {
-    private static let queue = DispatchQueue(label: "snapeye.file-reader", qos: .userInteractive)
-    static func run<T>(_ body: () -> T) -> T { queue.sync(execute: body) }
+    /// Opening a file: on a queue of its own (the reader's queue does not exist yet).
+    private static let opening = DispatchQueue(label: "snapeye.file-open", qos: .userInteractive)
+    static func run<T>(_ body: () -> T) -> T { opening.sync(execute: body) }
+    /// Every other call runs on the reader's own queue, see `MP4Reader.queue`.
+    static func run<T>(_ r: MP4Reader, _ body: () -> T) -> T { r.queue.sync(execute: body) }
 }
 
 enum VideoFileBridge {
@@ -163,7 +172,8 @@ enum VideoFileBridge {
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             guard Int(capacity) >= reader.width * reader.height * 4 else { return -1 }
             let started = Date()
-            let t = ReaderQueue.run { reader.next(into: rgba) }
+            ReaderTrace.noteOnce("reader#\(Int(bitPattern: handle) & 0xffff) next begin")
+            let t = ReaderQueue.run(reader) { reader.next(into: rgba) }
             let ms = Date().timeIntervalSince(started) * 1000
             ReaderTrace.noteNext(readerID: Int(bitPattern: handle) & 0xffff, ms: ms, result: t == nil ? "end/none" : "picture", status: reader.debugStatus)
             guard let t else { return 0 }
@@ -172,20 +182,20 @@ enum VideoFileBridge {
             guard let handle else { return -1 }
             ReaderTrace.note("reader rewind")
             let r = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
-            return ReaderQueue.run({ try? r.rewind() }) != nil ? 0 : -1
+            return ReaderQueue.run(r, { try? r.rewind() }) != nil ? 0 : -1
         }, { _, handle in
             if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release(); ReaderTrace.note("reader close") }
         }, { _, handle, at, frames, out in
             guard let handle, let out else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
-            return Int32(ReaderQueue.run { reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out) })
+            return Int32(ReaderQueue.run(reader) { reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out) })
         })
         // Playing a video file on a cue: where to start reading and the file's facts (see studio_host.h).
         snapeye_studio_set_clip_reader_callbacks(nil, { _, handle, at in
             guard let handle else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             let started = Date()
-            let ok = ReaderQueue.run { try? reader.seek(toMicros: Int64(at), accurate: true) } != nil
+            let ok = ReaderQueue.run(reader) { try? reader.seek(toMicros: Int64(at), accurate: true) } != nil
             ReaderTrace.note("reader seek to \(Double(at) / 1e6) s \(ok ? "ok" : "FAILED") in \(String(format: "%.0f", Date().timeIntervalSince(started) * 1000)) ms")
             return ok ? 0 : -1
         }, { _, handle, out in
