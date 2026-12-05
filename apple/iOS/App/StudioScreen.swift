@@ -250,6 +250,19 @@ struct StudioScreen: View {
         }
         .onAppear { controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
         .onDisappear { controller.stop() }
+        .overlay(alignment: .topLeading) { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { BridgeTraceProbe() } }
+    }
+}
+
+/// UI-test mode only: what the file bridge did lately (writer open / finish timings, reader calls), as an invisible element the
+/// UI tests read when something hangs, since an app's own log is not part of a CI test log.
+struct BridgeTraceProbe: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 2)) { _ in
+            Text(ReaderTrace.dump().suffix(40).joined(separator: "\n")).font(.system(size: 1)).opacity(0.01)
+                .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
+                .accessibilityIdentifier("bridge-trace")
+        }
     }
 }
 

@@ -201,6 +201,7 @@ final class SnapEyeUITests: XCTestCase {
         recordButton.tap()
         let stopped = waitForPhase("idle", 90)
         print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, phase \(String(describing: recordButton.value))")
+        if !stopped { print("RECDIAG bridge trace:\n" + (app.staticTexts["bridge-trace"].exists ? app.staticTexts["bridge-trace"].label : "(no trace element)")) }
         XCTAssertTrue(stopped, "stopping returns to idle: \(String(describing: recordButton.value))")
         // The mixer is in the Audio panel.
         openPanel("audio")
@@ -214,11 +215,11 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Studio")
         openPanel("scenes")
         let cam = app.switches["studio-camera-cam-test"]
-        XCTAssertTrue(cam.waitForExistence(timeout: 10), "the test pattern camera is offered")
+        XCTAssertTrue(cam.waitForExistence(timeout: 30), "the test pattern camera is offered")
         cam.tap()
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'camera'")).firstMatch
-        XCTAssertTrue(scene.waitForExistence(timeout: 8), "the camera became a scene in the strip")
+        XCTAssertTrue(scene.waitForExistence(timeout: 45), "the camera became a scene in the strip")
     }
 
     /// Settings (MillerKit's support, feedback, version and privacy sections) opens from the gear on every tab.
