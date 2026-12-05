@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">反馈与支持</string>
+    <string name="support_issue">报告问题</string>
+    <string name="support_feature">建议新功能</string>
+    <string name="support_question">提问</string>
+    <string name="support_footer">我不知道的问题，就没法修复。如果有什么出错了、让人困惑或者缺失了，请给我发邮件——每一封都由我一个人阅读，为你修好的问题，也就为所有人修好了。</string>
+    <string name="love_header" formatted="true">喜欢 %1$s 吗？</string>
+    <string name="love_rate" formatted="true">为 %1$s 评分</string>
+    <string name="love_rate_sub">人们靠评分找到它</string>
+    <string name="funding_title">支持未来开发</string>
+    <string name="funding_sub">免费、无广告——帮助资助接下来的开发</string>
+    <string name="apps_title">我的其他 App</string>
+    <string name="apps_sub">一个人开发，同样用心</string>
+    <string name="love_footer" formatted="true">%1$s 由一个人独立开发，没有广告，没有跟踪，背后也没有风险投资。评分只需十秒，却真的决定了还有没有别人能看到它。</string>
+    <string name="love_share" formatted="true">分享 %1$s</string>
+</resources>

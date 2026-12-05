@@ -25,5 +25,6 @@ fun AboutScreen() {
             Text("What each permission is for", style = MaterialTheme.typography.titleMedium)
             Text("Camera: the phone camera, and reading the code on your computer.\nMicrophone: the phone camera's sound, and screen video with sound.\nNotifications: showing that the camera or the screen is in use.\nScreen capture: asked by Android each time you start.")
         }
+        SupportSections()
     }
 }

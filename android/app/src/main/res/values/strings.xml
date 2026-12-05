@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SnapEye</string>
+    <string name="app_name" translatable="false">SnapEye</string>
+    <string name="support_header">Feedback &amp; Support</string>
+    <string name="support_issue">Report an Issue</string>
+    <string name="support_feature">Suggest a Feature</string>
+    <string name="support_question">Ask a Question</string>
+    <string name="support_footer">I can\'t fix what I don\'t know about. If something is broken, confusing, or missing, email me — one person reads every message, and a fix for you is a fix for everyone.</string>
+    <string name="love_header" formatted="true">Enjoying %1$s?</string>
+    <string name="love_rate" formatted="true">Rate %1$s</string>
+    <string name="love_rate_sub">Ratings are how people find it</string>
+    <string name="funding_title">Support Future Development</string>
+    <string name="funding_sub">Free, no ads — help fund what comes next</string>
+    <string name="apps_title">My Other Apps</string>
+    <string name="apps_sub">Built by one person, same care</string>
+    <string name="love_footer" formatted="true">%1$s is made by one person, with no ads, no tracking, and no venture money behind it. A rating takes ten seconds and genuinely decides whether anyone else ever sees it.</string>
+    <string name="love_share" formatted="true">Share %1$s</string>
 </resources>

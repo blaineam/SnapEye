@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">フィードバックとサポート</string>
+    <string name="support_issue">問題を報告</string>
+    <string name="support_feature">機能を提案</string>
+    <string name="support_question">質問する</string>
+    <string name="support_footer">知らない問題は直せません。動かない、分かりにくい、足りない——そんなときはメールしてください。すべてのメッセージに開発者本人が目を通します。あなたのための修正は、みんなのための修正になります。</string>
+    <string name="love_header" formatted="true">%1$s はいかがですか？</string>
+    <string name="love_rate" formatted="true">%1$s を評価</string>
+    <string name="love_rate_sub">評価が見つけてもらう手段です</string>
+    <string name="funding_title">今後の開発を支援する</string>
+    <string name="funding_sub">無料・広告なし。次の開発を支えてください</string>
+    <string name="apps_title">ほかのApp</string>
+    <string name="apps_sub">どれも個人が同じこだわりで開発</string>
+    <string name="love_footer" formatted="true">%1$s は個人が開発しており、広告もトラッキングもベンチャー資金もありません。評価は10秒で終わりますが、ほかの誰かの目に触れるかどうかを本当に左右します。</string>
+    <string name="love_share" formatted="true">%1$s を共有</string>
+</resources>

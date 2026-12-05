@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">Feedback e suporte</string>
+    <string name="support_issue">Relatar um problema</string>
+    <string name="support_feature">Sugerir um recurso</string>
+    <string name="support_question">Fazer uma pergunta</string>
+    <string name="support_footer">Não posso consertar o que não sei que existe. Se algo estiver quebrado, confuso ou faltando, me mande um e-mail — uma só pessoa lê todas as mensagens, e um conserto para você é um conserto para todo mundo.</string>
+    <string name="love_header" formatted="true">Gostando de %1$s?</string>
+    <string name="love_rate" formatted="true">Avaliar %1$s</string>
+    <string name="love_rate_sub">As avaliações são o que faz as pessoas encontrarem o app</string>
+    <string name="funding_title">Apoiar o desenvolvimento futuro</string>
+    <string name="funding_sub">Grátis, sem anúncios — ajude a financiar o que vem a seguir</string>
+    <string name="apps_title">Meus outros apps</string>
+    <string name="apps_sub">Feito por uma só pessoa, com o mesmo cuidado</string>
+    <string name="love_footer" formatted="true">%1$s é feito por uma só pessoa, sem anúncios, sem rastreamento e sem capital de risco por trás. Uma avaliação leva dez segundos e realmente decide se mais alguém vai conhecê-lo.</string>
+    <string name="love_share" formatted="true">Compartilhar o %1$s</string>
+</resources>

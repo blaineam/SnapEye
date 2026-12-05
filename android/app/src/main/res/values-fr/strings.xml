@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">Commentaires et assistance</string>
+    <string name="support_issue">Signaler un problème</string>
+    <string name="support_feature">Proposer une fonctionnalité</string>
+    <string name="support_question">Poser une question</string>
+    <string name="support_footer">Je ne peux pas corriger ce que j\'ignore. Si quelque chose ne fonctionne pas, prête à confusion ou manque, écrivez-moi : une seule personne lit chaque message, et une correction pour vous en est une pour tout le monde.</string>
+    <string name="love_header" formatted="true">Vous aimez %1$s ?</string>
+    <string name="love_rate" formatted="true">Noter %1$s</string>
+    <string name="love_rate_sub">C\'est grâce aux notes qu\'on découvre l\'app</string>
+    <string name="funding_title">Soutenir le développement</string>
+    <string name="funding_sub">Gratuit, sans publicité — aidez à financer la suite</string>
+    <string name="apps_title">Mes autres apps</string>
+    <string name="apps_sub">Développé par une seule personne, avec le même soin</string>
+    <string name="love_footer" formatted="true">%1$s est développé par une seule personne, sans publicité, sans suivi et sans capital-risque. Une note prend dix secondes et détermine vraiment si quelqu\'un d\'autre le découvrira un jour.</string>
+    <string name="love_share" formatted="true">Partager %1$s</string>
+</resources>

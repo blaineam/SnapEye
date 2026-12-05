@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">Feedback e assistenza</string>
+    <string name="support_issue">Segnala un problema</string>
+    <string name="support_feature">Proponi una funzionalità</string>
+    <string name="support_question">Fai una domanda</string>
+    <string name="support_footer">Non posso risolvere ciò di cui non so nulla. Se qualcosa non funziona, non è chiaro o manca, scrivimi: ogni messaggio lo legge una persona sola, e una correzione per te è una correzione per tutti.</string>
+    <string name="love_header" formatted="true">Ti piace %1$s?</string>
+    <string name="love_rate" formatted="true">Valuta %1$s</string>
+    <string name="love_rate_sub">Le valutazioni sono il modo in cui le persone la scoprono</string>
+    <string name="funding_title">Sostieni lo sviluppo futuro</string>
+    <string name="funding_sub">Gratis, senza pubblicità: aiuta a finanziare ciò che verrà</string>
+    <string name="apps_title">Le mie altre app</string>
+    <string name="apps_sub">Sviluppate da una sola persona, con la stessa cura</string>
+    <string name="love_footer" formatted="true">%1$s è realizzato da una sola persona, senza pubblicità, senza tracciamento e senza capitali di rischio alle spalle. Lasciare una valutazione richiede dieci secondi e decide davvero se qualcun altro lo scoprirà.</string>
+    <string name="love_share" formatted="true">Condividi %1$s</string>
+</resources>

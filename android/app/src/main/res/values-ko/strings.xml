@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_header">피드백 및 지원</string>
+    <string name="support_issue">문제 신고하기</string>
+    <string name="support_feature">기능 제안하기</string>
+    <string name="support_question">질문하기</string>
+    <string name="support_footer">모르는 문제는 고칠 수 없습니다. 무언가 잘못되었거나, 헷갈리거나, 빠져 있다면 이메일을 보내주세요. 모든 메일을 한 사람이 직접 읽으며, 한 분을 위한 수정은 모두를 위한 수정이 됩니다.</string>
+    <string name="love_header" formatted="true">%1$s이(가) 마음에 드시나요?</string>
+    <string name="love_rate" formatted="true">%1$s 평가하기</string>
+    <string name="love_rate_sub">평가가 있어야 사람들이 앱을 발견합니다</string>
+    <string name="funding_title">향후 개발 지원하기</string>
+    <string name="funding_sub">무료, 광고 없음 — 다음 개발을 후원해 주세요</string>
+    <string name="apps_title">제가 만든 다른 앱</string>
+    <string name="apps_sub">한 사람이, 같은 정성으로 만듭니다</string>
+    <string name="love_footer" formatted="true">%1$s은(는) 광고도, 추적도, 투자금도 없이 한 사람이 만드는 앱입니다. 평가는 10초면 끝나지만, 다른 사람이 이 앱을 발견할 수 있을지를 실제로 좌우합니다.</string>
+    <string name="love_share" formatted="true">%1$s 공유하기</string>
+</resources>
