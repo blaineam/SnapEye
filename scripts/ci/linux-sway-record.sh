@@ -72,6 +72,7 @@ grep -q "video *yes" "$out/doctor.txt" || {
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1; }
 
 # The desktop is still, so the portal stream sends nothing: Stop must still return within seconds.
+export SNAPEYE_RECORDER_LOG="$out/recorder.log" GST_DEBUG="pipewiresrc:5,videorate:4,GST_BUFFER:0"
 t0=$(date +%s.%N)
 if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4" | tee "$out/wl.txt"; then
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
