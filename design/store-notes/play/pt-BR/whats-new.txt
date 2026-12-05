@@ -1,0 +1,1 @@
+SnapEye 1.0: use seu celular Android como câmera e microfone sem fio para o SnapEye no computador, controle uma gravação pelo celular e capture a tela dele com som. Grátis e de código aberto, sem contas, sem anúncios e sem análises.

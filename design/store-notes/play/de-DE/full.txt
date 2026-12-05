@@ -1,0 +1,7 @@
+SnapEye Studio für Android ist die Begleit-App zu SnapEye auf deinem Computer. Sie ist kostenlos und Open Source, ohne Konten, Werbung und Analyse.
+
+• Handy als Kamera: Koppeln per Code oder QR-Code und Kamera sowie Mikrofon deines Handys über dein eigenes Netzwerk an SnapEye senden.
+• Fernbedienung: Eine Aufnahme vom Handy starten und stoppen und einen Screenshot machen.
+• Bildschirmaufnahme: Den Bildschirm deines Handys mit Ton aufnehmen oder Screenshots machen, die in deiner Galerie landen.
+
+Kamera, Mikrofon und Bildschirm werden nur verwendet, wenn du sie startest. Nichts wird hochgeladen, und der Code ist öffentlich, damit du es prüfen kannst.

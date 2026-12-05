@@ -1,0 +1,5 @@
+Captures d'un écran, d'une fenêtre ou d'une zone
+Enregistrement d'écran avec son système et microphone
+Incrustation de la webcam et fichier caméra distinct
+Capture de jeux sans crochets et tampon de relecture
+Gratuit et open source, sans compte ni publicité

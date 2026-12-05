@@ -1,0 +1,7 @@
+SnapEye Studio para Android es el complemento de SnapEye en tu ordenador. Es gratis y de código abierto, sin cuentas, sin anuncios y sin analíticas.
+
+• Móvil como cámara: vincúlalo con un código o un código QR y envía la cámara y el micrófono de tu móvil a SnapEye por tu propia red.
+• Mando a distancia: inicia y detén una grabación y haz una captura desde el móvil.
+• Captura de pantalla: graba la pantalla del móvil con sonido o haz capturas que van a tu galería.
+
+Tu cámara, tu micrófono y tu pantalla solo se usan cuando los inicias. No se sube nada, y el código es público para que puedas comprobarlo.

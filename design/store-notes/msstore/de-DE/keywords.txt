@@ -1,0 +1,7 @@
+Screenshot
+Bildschirmaufnahme
+Webcam
+Spielaufnahme
+Replay-Puffer
+Streaming
+Open Source

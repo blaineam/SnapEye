@@ -1,0 +1,16 @@
+SnapEye è uno strumento veloce per screenshot e registrazione dello schermo su Windows che non dà fastidio. È gratis e open source, senza account, pubblicità né analisi.
+
+Cattura
+• Screenshot dell'intero schermo, di una finestra o di un'area che trascini, con la dimensione in tempo reale.
+• Registrazioni dello schermo con l'audio che senti e il tuo microfono, su tracce separate.
+• La tua webcam in un angolo della registrazione, con un file separato della fotocamera a piena qualità, se vuoi.
+• Scorciatoie globali modificabili e un'app nella barra di sistema con barra degli strumenti.
+
+Giochi
+• Usa la cattura del sistema, senza hook né iniezione.
+• Un buffer di replay conserva gli ultimi istanti per salvarli dopo un grande momento.
+• Cattura per occhio per SteamVR.
+
+La modalità Studio aggiunge scene, fotocamere, titoli e uscita live per streaming e registrazione.
+
+Privato per natura: nulla lascia il tuo computer, a meno che tu non lo invii. Il telecomando opzionale dal telefono è spento finché non lo attivi e risponde solo sulla tua rete locale.

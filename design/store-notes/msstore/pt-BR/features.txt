@@ -1,0 +1,5 @@
+Capturas de uma tela, janela ou região
+Gravação de tela com som do sistema e microfone
+Webcam sobreposta e arquivo de câmera separado
+Captura de jogos sem ganchos e buffer de replay
+Grátis e de código aberto, sem contas nem anúncios

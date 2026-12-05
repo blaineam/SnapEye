@@ -1,0 +1,7 @@
+screenshot
+registratore schermo
+webcam
+cattura giochi
+buffer di replay
+streaming
+open source

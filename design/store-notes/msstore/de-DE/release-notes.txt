@@ -1,0 +1,7 @@
+SnapEye 1.0, die erste Version.
+
+Screenshots vom ganzen Bildschirm, von einem Fenster oder von einem aufgezogenen Bereich mit Live-Größenanzeige. Bildschirmaufnahmen mit dem Ton, den du hörst, und deinem Mikrofon auf getrennten Spuren. Deine Webcam in einer Ecke der Aufnahme, optional mit separater Kameradatei in voller Qualität. Änderbare globale Tastenkürzel, eine Tray-App, die nicht stört, Spielaufnahme über die Aufnahme des Systems ohne Hooks, ein Replay-Puffer und Aufnahme pro Auge für SteamVR.
+
+Der Studio-Modus ergänzt Szenen, Kameras, Titel und Live-Ausgabe für Streaming- und Aufnahme-Setups.
+
+Kostenlos und Open Source, ohne Konten, Werbung und Analyse.

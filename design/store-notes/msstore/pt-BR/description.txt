@@ -1,0 +1,16 @@
+O SnapEye é uma ferramenta rápida de capturas e gravação de tela para Windows que não atrapalha. É grátis e de código aberto, sem contas, sem anúncios e sem análises.
+
+Captura
+• Capturas da tela inteira, de uma janela ou de uma região que você arrasta, com o tamanho em tempo real.
+• Gravações de tela com o som que você ouve e o seu microfone, em faixas separadas.
+• Sua webcam em um canto da gravação, com um arquivo de câmera separado em qualidade total, se quiser.
+• Atalhos globais que você pode mudar e um app de bandeja com barra de ferramentas.
+
+Jogos
+• Usa a captura do próprio sistema, sem ganchos nem injeção.
+• Um buffer de replay guarda os últimos momentos para você salvar depois de uma grande jogada.
+• Captura por olho para o SteamVR.
+
+O modo Studio acrescenta cenas, câmeras, títulos e saída ao vivo para transmissões e gravações.
+
+Privado por princípio: nada sai do seu computador a menos que você envie. O controle remoto opcional pelo celular fica desligado até você ativá-lo e responde apenas na sua rede local.

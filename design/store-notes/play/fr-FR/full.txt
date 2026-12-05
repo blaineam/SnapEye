@@ -1,0 +1,7 @@
+SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. Il est gratuit et open source, sans compte, sans publicité et sans analyse.
+
+• Téléphone en caméra : associez-le avec un code ou un code QR et envoyez la caméra et le microphone de votre téléphone à SnapEye via votre propre réseau.
+• Télécommande : démarrez et arrêtez un enregistrement et faites une capture d'écran depuis votre téléphone.
+• Capture d'écran : enregistrez l'écran de votre téléphone avec le son, ou faites des captures qui arrivent dans votre galerie.
+
+Votre caméra, votre microphone et votre écran ne sont utilisés que lorsque vous les lancez. Rien n'est envoyé, et le code est public pour que vous puissiez vérifier.

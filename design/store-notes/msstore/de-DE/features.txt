@@ -1,0 +1,5 @@
+Screenshots von Bildschirm, Fenster oder Bereich
+Bildschirmaufnahme mit Systemton und Mikrofon
+Webcam-Overlay und separate Kameradatei
+Spielaufnahme ohne Hooks und ein Replay-Puffer
+Kostenlos und Open Source, ohne Konto und Werbung

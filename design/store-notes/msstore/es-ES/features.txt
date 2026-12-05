@@ -1,0 +1,5 @@
+Capturas de una pantalla, una ventana o una región
+Grabación de pantalla con sonido del sistema y micrófono
+Webcam superpuesta y archivo de cámara aparte
+Captura de juegos sin enganches y búfer de repetición
+Gratis y de código abierto, sin cuentas ni anuncios

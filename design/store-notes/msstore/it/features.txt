@@ -1,0 +1,5 @@
+Screenshot di uno schermo, una finestra o un'area
+Registrazione dello schermo con audio di sistema e microfono
+Webcam in overlay e file separato della fotocamera
+Cattura dei giochi senza hook e buffer di replay
+Gratis e open source, senza account né pubblicità

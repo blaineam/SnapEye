@@ -1,0 +1,5 @@
+Screenshots of a screen, window or region
+Screen recording with system sound and microphone
+Webcam overlay and a separate camera file
+Game capture with no hooks, and a replay buffer
+Free and open source, no accounts or ads
