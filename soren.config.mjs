@@ -13,7 +13,7 @@ export default {
     'web-a11y': { type: 'cmd', cmd: 'npm', args: ['run', 'a11y'], cwd: 'web-tests', lease: 'web', description: 'axe-core, keyboard flow, focus, reduced motion', tags: ['regression'] },
     'web-mobile': { type: 'cmd', cmd: 'npm', args: ['run', 'mobile'], cwd: 'web-tests', lease: 'web', description: 'phone layouts at 320, 390 and 768 px', tags: ['regression'] },
     'hank-web': {
-      type: 'hank', flow: 'qa/web.flow.json', out: 'soren-artifacts/hank-web', lease: 'web',
+      tags: ['regression'], type: 'hank', flow: 'qa/web.flow.json', out: 'soren-artifacts/hank-web', lease: 'web',
       description: 'the installable web client opened in Chrome through Hank, screenshot kept',
       serve: { static: 'docs' },
     },
