@@ -1,7 +1,11 @@
 name: CodeQL
 on:
+  push:
+    branches: [main]
+    paths: ["crates/**", "Cargo.*", ".github/workflows/codeql.yml"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
   schedule:
     - cron: "23 5 * * 1"
 
