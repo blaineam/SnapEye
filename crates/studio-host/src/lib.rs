@@ -2049,7 +2049,9 @@ fn start(config: &HostConfig) -> Running {
                 let phase3 = Instant::now();
                 // Phase 3, under the lock again: take the picture, send it where it goes, and let
                 // the autopilot and the recording catch up.
-                if let Ok(mut g) = rig.lock() {
+                let waited_for_lock = rig.lock();
+                let lock_wait_ms = phase3.elapsed().as_millis() as u64;
+                if let Ok(mut g) = waited_for_lock {
                     if let (Some(v), Some(r)) = (&mut g.video, rendered) {
                         let finishing = Instant::now();
                         let finished = v.finish_tick(r);
@@ -2265,7 +2267,7 @@ fn start(config: &HostConfig) -> Running {
                             outputs_tick.phase_us[i].load(Ordering::Relaxed) / 1000
                         });
                         tick_log(&format!(
-                            "RECDIAG slow tick {ms} ms: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms",
+                            "RECDIAG slow tick {ms} ms: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms (of which waiting for the lock {lock_wait_ms} ms)",
                             ph[0], ph[1], ph[2], ph[3]
                         ));
                     }
@@ -2423,7 +2425,7 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
             std::array::from_fn(|i| r.outputs.phase_us[i].load(Ordering::Relaxed) / 1000)
         });
         (state.config.log)(&format!(
-            "studio: slow '{op}' (id {}): waited {waited:?} for the lock, ran {took:?}; last tick: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms",
+            "RECDIAG studio: slow '{op}' (id {}): waited {waited:?} for the lock, ran {took:?}; last tick: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms",
             request["id"].as_str().unwrap_or("-"),
             ph[0], ph[1], ph[2], ph[3]
         ));

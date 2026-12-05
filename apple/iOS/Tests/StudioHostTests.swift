@@ -305,13 +305,15 @@ final class StudioHostTests: XCTestCase {
             return nil
         }
         var seen: [String] = []
+        var lastRaw: (UInt8, UInt8, UInt8) = (0, 0, 0); var framesSeen = 0
         let sampleStart = Date(); var lastTimeline = Date.distantPast
         // Wait for the event (the third colour reaching the program), not a fixed window: on a slow runner the
         // pictures arrive long after the sound clock has run the clip out. The ceiling only ends a hung run.
         while Date().timeIntervalSince(sampleStart) < 75 && seen.count < 3 {
             if let f = h.frame(), f.rgba.count >= f.width * f.height * 4 {
                 let i = ((f.height / 2) * f.width + f.width / 2) * 4
-                if let c = name((f.rgba[i], f.rgba[i + 1], f.rgba[i + 2])), seen.last != c { seen.append(c) }
+                let px = (f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]); if px != lastRaw { framesSeen += 1 }; lastRaw = px
+                if let c = name(lastRaw), seen.last != c { seen.append(c) }
             }
             if Date().timeIntervalSince(lastTimeline) >= 0.25 {
                 lastTimeline = Date(); await model.refresh()
@@ -324,6 +326,7 @@ final class StudioHostTests: XCTestCase {
             }
             try await Task.sleep(for: .milliseconds(50))
         }
+        print("RECDIAG last centre pixel \(lastRaw), \(framesSeen) changes of the centre pixel sampled")
         print("RECDIAG colours seen \(seen), clip state \(model.state.clips.first?.state ?? "?")")
         await model.press("media_stop", arg: ["clip": id])
         await model.press("record")
