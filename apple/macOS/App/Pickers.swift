@@ -11,7 +11,7 @@ enum RegionPicker {
         func finish(_ d: UInt32, _ r: PixelRect?) { windows.forEach { $0.orderOut(nil) }; windows = []; done(d, r) }
         windows = NSScreen.screens.map { screen in
             let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-            w.level = .screenSaver; w.isOpaque = false; w.backgroundColor = NSColor.black.withAlphaComponent(0.15)
+            w.level = .screenSaver; w.isOpaque = false; w.backgroundColor = NSColor.black.withAlphaComponent(0.01)
             let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
             let v = DragView(frame: NSRect(origin: .zero, size: screen.frame.size))
             v.scale = screen.backingScaleFactor
@@ -23,7 +23,7 @@ enum RegionPicker {
         NSCursor.crosshair.push()
     }
 
-    private final class DragView: NSView {
+    final class DragView: NSView {
         var start: NSPoint?, current: NSPoint?, scale: CGFloat = 2
         var onDone: ((PixelRect?) -> Void)?
         override var acceptsFirstResponder: Bool { true }
@@ -39,10 +39,29 @@ enum RegionPicker {
             onDone?(r.width < 4 || r.height < 4 ? nil : r)
         }
         override func draw(_ dirtyRect: NSRect) {
-            guard let s = start, let c = current else { return }
+            // The window itself is almost clear (so it still takes the mouse); the dimming is drawn here, with the chosen area left bright.
+            guard let s = start, let c = current else { NSColor.black.withAlphaComponent(0.18).setFill(); bounds.fill(); return }
             let r = NSRect(x: min(s.x, c.x), y: min(s.y, c.y), width: abs(s.x - c.x), height: abs(s.y - c.y))
-            NSColor.white.withAlphaComponent(0.12).setFill(); r.fill()
-            NSColor.white.setStroke(); NSBezierPath(rect: r).stroke()
+            let veil = NSBezierPath(rect: bounds); veil.append(NSBezierPath(rect: r)); veil.windingRule = .evenOdd
+            NSColor.black.withAlphaComponent(0.38).setFill(); veil.fill()
+            let edge = NSBezierPath(rect: r.insetBy(dx: -0.5, dy: -0.5))
+            NSColor.black.withAlphaComponent(0.45).setStroke(); edge.lineWidth = 3; edge.stroke()
+            NSColor.white.setStroke(); edge.lineWidth = 1.5; edge.stroke()
+            drawReadout(for: r)
+        }
+        /// The selection size in pixels, in a small pill under the lower-right corner (above it when there is no room).
+        func drawReadout(for r: NSRect) {
+            let text = "\(Int((r.width * scale).rounded())) × \(Int((r.height * scale).rounded()))" as NSString
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.white]
+            let t = text.size(withAttributes: attrs)
+            let pill = NSSize(width: t.width + 20, height: t.height + 8)
+            var o = NSPoint(x: r.maxX - pill.width, y: r.minY - pill.height - 8)
+            if o.y < 4 { o.y = r.maxY + 8 }
+            o.x = max(4, min(o.x, bounds.width - pill.width - 4))
+            let box = NSRect(origin: o, size: pill)
+            NSColor.black.withAlphaComponent(0.72).setFill()
+            NSBezierPath(roundedRect: box, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+            text.draw(at: NSPoint(x: box.minX + 10, y: box.minY + 4), withAttributes: attrs)
         }
     }
 }
