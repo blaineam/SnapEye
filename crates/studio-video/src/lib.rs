@@ -22,6 +22,7 @@ pub mod format;
 pub mod frame;
 pub mod gpu;
 pub mod gstcamera;
+pub mod gst_guard;
 pub mod gstmedia;
 pub mod guides;
 pub mod h264live;

@@ -158,14 +158,19 @@ impl Killer {
 
 impl Pipe {
     fn spawn(args: &[String], killer: &Killer) -> Option<Pipe> {
-        let mut child = Command::new("gst-launch-1.0")
-            .args(args)
+        let mut cmd = Command::new("gst-launch-1.0");
+        cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let out = child.stdout.take()?;
+            .stderr(Stdio::null());
+        crate::gst_guard::prepare(&mut cmd);
+        let mut child = cmd.spawn().ok()?;
+        let Some(out) = child.stdout.take() else {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        };
+        crate::gst_guard::track(child.id());
         let child = std::sync::Arc::new(std::sync::Mutex::new(child));
         killer.set(&child);
         Some(Pipe { child, out })
@@ -177,6 +182,7 @@ impl Drop for Pipe {
         let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
         let _ = c.kill();
         let _ = c.wait();
+        crate::gst_guard::untrack(c.id());
     }
 }
 
