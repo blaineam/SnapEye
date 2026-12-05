@@ -280,12 +280,6 @@ mod win {
                     let e = t.elapsed().as_secs_f32();
                     (1.5..2.0).contains(&e)
                 });
-                if flashing && !tone_started {
-                    tone_started = true;
-                    std::thread::spawn(|| {
-                        let _ = snapeye_testkit::tone::play(440.0, 1.0);
-                    });
-                }
                 if flashing {
                     context.ClearRenderTargetView(&rtv, &[1.0, 1.0, 1.0, 1.0]);
                 } else if animate {
@@ -306,6 +300,14 @@ mod win {
                     }
                 }
                 let _ = swap.Present(u32::from(!uncapped), Default::default());
+                // The beep starts only once the white frame has been handed to the screen, so a slow
+                // machine delays the picture and the sound together instead of the sound running ahead.
+                if flashing && !tone_started {
+                    tone_started = true;
+                    std::thread::spawn(|| {
+                        let _ = snapeye_testkit::tone::play(440.0, 1.0);
+                    });
+                }
                 let frame_took = last_frame.elapsed();
                 last_frame = Instant::now();
                 if start.elapsed().as_secs_f64() > warmup {
