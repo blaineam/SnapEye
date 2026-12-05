@@ -1,15 +1,14 @@
 package com.blainemiller.snapeye
 
-import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.blainemiller.snapeye.remote.PairingLink
 import com.blainemiller.snapeye.remote.PrefsPairingStore
-import java.io.File
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -29,11 +28,17 @@ class StoreShotsTest {
 
     @org.junit.Before fun onlyForTheStoreJob() = org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("storeShots") == "true")
 
+    private fun shell(cmd: String) {
+        val fd = inst.uiAutomation.executeShellCommand(cmd)
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+    }
+
+    /** The shell writes the picture, so it outlives the app (the test run uninstalls the app and its own files). */
     private fun save(name: String) {
         Thread.sleep(700)
-        val shot = inst.uiAutomation.takeScreenshot()
-        val dir = File(context.getExternalFilesDir(null)!!, "screens").apply { mkdirs() }
-        File(dir, "$name-${shot.width}x${shot.height}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val dm = context.resources.displayMetrics
+        shell("mkdir -p /sdcard/Download/snapeye-store")
+        shell("screencap -p /sdcard/Download/snapeye-store/$name-${dm.widthPixels}x${dm.heightPixels}.png")
     }
 
     private fun grant(vararg p: String) = p.forEach { runCatching { inst.uiAutomation.grantRuntimePermission(context.packageName, it) } }
@@ -82,6 +87,15 @@ class StoreShotsTest {
             compose.waitForIdle()
             save("camera")
             compose.onNodeWithTag("stop-camera").performClick()
+        }
+    }
+
+    @Test fun aboutAndSupport() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag("tab-about").performClick()
+            compose.onNodeWithTag("love-apps").performScrollTo()
+            compose.waitForIdle()
+            save("about-support")
         }
     }
 

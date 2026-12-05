@@ -18,11 +18,5 @@ class SupportScreenTest {
         for (tag in listOf("support-issue", "support-feature", "support-question", "love-rate", "love-share", "support-funding", "love-apps")) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
         }
-        // A picture of the screen for design/screens/android: the workflow pulls it off the device as an artifact.
-        compose.onNodeWithTag("love-apps").performScrollTo()
-        compose.waitForIdle()
-        val shot = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        val dir = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)!!, "screens").apply { mkdirs() }
-        java.io.File(dir, "about-support.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
