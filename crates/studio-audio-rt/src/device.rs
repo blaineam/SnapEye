@@ -55,7 +55,10 @@ pub struct ExtraInput {
 pub fn list_input_devices() -> Vec<String> {
     cpal::default_host()
         .input_devices()
-        .map(|d| d.filter_map(|d| d.name().ok()).collect())
+        .map(|d| {
+            d.filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -65,7 +68,7 @@ pub fn default_rate() -> Result<u32, DeviceError> {
     let out = host
         .default_output_device()
         .ok_or(DeviceError::NoDevice("output"))?;
-    Ok(out.default_output_config().map_err(audio)?.sample_rate().0)
+    Ok(out.default_output_config().map_err(audio)?.sample_rate())
 }
 
 /// Start the default input and output devices running `engine`. `make_engine` is given the sample
@@ -79,7 +82,7 @@ pub fn start(
         .default_output_device()
         .ok_or(DeviceError::NoDevice("output"))?;
     let out_cfg = out_dev.default_output_config().map_err(audio)?;
-    let rate = out_cfg.sample_rate().0;
+    let rate = out_cfg.sample_rate();
     let engine = make_engine(rate);
 
     // Inputs: the default device for `input_channels`, and any named extra devices.
@@ -106,7 +109,7 @@ pub fn start(
         let dev = host
             .input_devices()
             .map_err(audio)?
-            .find(|d| d.name().is_ok_and(|n| n == extra.device))
+            .find(|d| d.description().is_ok_and(|n| n.name() == extra.device))
             .ok_or_else(|| {
                 audio(format!(
                     "the input device \"{}\" is not there",
@@ -219,7 +222,7 @@ pub fn capture_mic(
         .ok_or(DeviceError::NoDevice("input"))?;
     let cfg = dev.default_input_config().map_err(audio)?;
     let (rate, ch, format) = (
-        cfg.sample_rate().0,
+        cfg.sample_rate(),
         cfg.channels() as usize,
         cfg.sample_format(),
     );

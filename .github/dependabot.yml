@@ -12,6 +12,10 @@ updates:
         patterns: ["*"]
     cooldown:
       default-days: 14
+    ignore:
+      # zbus 6 dropped the blocking API the Linux portal code is written against.
+      - dependency-name: zbus
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
