@@ -24,7 +24,7 @@ and behaviour of the operating system's own capture permissions.
 
 ## Supported versions
 
-SnapEye is pre-release. Fixes go to `main` and the latest release only.
+Only the latest release gets security fixes. Fixes land on `main` first.
 
 ## Design commitments
 
