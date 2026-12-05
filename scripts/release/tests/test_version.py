@@ -112,3 +112,19 @@ class Files(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NonUtf8Default(unittest.TestCase):
+    """Windows runners default to cp1252: the scripts must read repository files as UTF-8 regardless."""
+
+    def test_check_passes_when_the_default_encoding_is_not_utf8(self):
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[3]
+        env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+        r = subprocess.run([sys.executable, "-X", "utf8=0", "-X", "warn_default_encoding", str(root / "scripts/release/version.py"), "check"],
+                           env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        self.assertNotIn("EncodingWarning", r.stderr)

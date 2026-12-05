@@ -82,26 +82,26 @@ def main(argv):
     s = sub.add_parser("site"); s.add_argument("--tag", required=True); s.add_argument("--repo", default=REPO); s.add_argument("--root", default=str(ROOT))
     a = ap.parse_args(argv)
     if a.cmd == "notes":
-        out = notes(Path(a.changelog).read_text(), a.version)
+        out = notes(Path(a.changelog).read_text(encoding="utf-8"), a.version)
         sys.stdout.write(out or f"SnapEye {a.version}\n")
     elif a.cmd == "checksums":
         text = checksums(a.dir)
-        (Path(a.dir) / "SHA256SUMS").write_text(text)
+        (Path(a.dir) / "SHA256SUMS").write_text(text, encoding="utf-8", newline="\n")
         sys.stdout.write(text)
     elif a.cmd in ("cask", "pkgbuild"):
         path = Path(a.file)
-        path.write_text((cask if a.cmd == "cask" else pkgbuild)(path.read_text(), a.sha256))
+        path.write_text((cask if a.cmd == "cask" else pkgbuild)(path.read_text(encoding="utf-8"), a.sha256), encoding="utf-8", newline="\n")
     elif a.cmd == "flathub":
         path = Path(a.file)
-        path.write_text(flathub(path.read_text(), a.tag, a.commit))
+        path.write_text(flathub(path.read_text(encoding="utf-8"), a.tag, a.commit), encoding="utf-8", newline="\n")
     elif a.cmd == "site":
         m = re.match(r"^v(\d+\.\d+\.\d+)$", a.tag)
         if not m:
             raise SystemExit("site links are only set for a final vX.Y.Z tag (betas never reach the site)")
         j = Path(a.root) / "docs/assets/downloads.json"
-        data = json.loads(j.read_text())
+        data = json.loads(j.read_text(encoding="utf-8"))
         data.update(site_assets(a.tag, m.group(1), a.repo))
-        j.write_text(json.dumps(data, indent=2) + "\n")
+        j.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0
 
 

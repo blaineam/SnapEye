@@ -84,7 +84,7 @@ PLIST_MUST_USE_SETTINGS = [
 
 
 def read_version(root):
-    v = (root / "VERSION").read_text().strip()
+    v = (root / "VERSION").read_text(encoding="utf-8").strip()
     parse(v)
     return v
 
@@ -94,7 +94,7 @@ def current(root, entry):
     p = root / path
     if not p.exists():
         return None
-    m = re.search(rx, p.read_text())
+    m = re.search(rx, p.read_text(encoding="utf-8"))
     return m.group(1) if m else None
 
 
@@ -113,7 +113,7 @@ def problems(root):
         p = root / path
         if not p.exists():
             continue
-        text = p.read_text()
+        text = p.read_text(encoding="utf-8")
         for key, setting in (("CFBundleShortVersionString", "MARKETING_VERSION"), ("CFBundleVersion", "CURRENT_PROJECT_VERSION")):
             m = re.search(rf"<key>{key}</key>\s*<string>([^<]*)</string>", text)
             if m and m.group(1) != f"$({setting})":
@@ -121,7 +121,7 @@ def problems(root):
     lock = root / "Cargo.lock"
     if lock.exists():
         stale = set()
-        for name, ver in re.findall(r'(?m)^name = "((?:snapeye|studio)-[^"]+)"\nversion = "([^"]+)"', lock.read_text()):
+        for name, ver in re.findall(r'(?m)^name = "((?:snapeye|studio)-[^"]+)"\nversion = "([^"]+)"', lock.read_text(encoding="utf-8")):
             if ver != v:
                 stale.add(f"{name} {ver}")
         if stale:
@@ -131,21 +131,21 @@ def problems(root):
 
 def set_version(root, v):
     parse(v)
-    (root / "VERSION").write_text(v + "\n")
+    (root / "VERSION").write_text(v + "\n", encoding="utf-8", newline="\n")
     for path, rx, render, _ in CONSUMERS:
         p = root / path
         if not p.exists():
             continue
-        text = p.read_text()
+        text = p.read_text(encoding="utf-8")
         new, n = re.subn(rx, lambda m: m.group(0).replace(m.group(1), render(v)), text, count=1)
         if n == 0:
             raise SystemExit(f"{path}: pattern not found, cannot set the version")
-        p.write_text(new)
+        p.write_text(new, encoding="utf-8", newline="\n")
     lock = root / "Cargo.lock"
     if lock.exists():
-        t = lock.read_text()
+        t = lock.read_text(encoding="utf-8")
         t = re.sub(r'(?m)^(name = "(?:snapeye|studio)-[^"]+"\nversion = ")[^"]+(")', lambda m: m.group(1) + v + m.group(2), t)
-        lock.write_text(t)
+        lock.write_text(t, encoding="utf-8", newline="\n")
 
 
 def bump(v, level):

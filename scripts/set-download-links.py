@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-data = json.loads((root / "docs/assets/downloads.json").read_text())
+data = json.loads((root / "docs/assets/downloads.json").read_text(encoding="utf-8"))
 page = root / "docs/download/index.html"
-html = page.read_text()
+html = page.read_text(encoding="utf-8")
 default_url = "https://github.com/blaineam/SnapEye/releases"
 for key, val in data.items():
     if key.startswith("_"):
@@ -33,5 +33,5 @@ for key, val in data.items():
         new = re.sub(r'(<a data-dl-link href=")[^"]*(")', lambda m: m.group(1) + default_url + m.group(2), new)
         new = re.sub(r'<span class="tag [a-z]+" data-dl-tag>[^<]*</span>', '<span class="tag planned" data-dl-tag>Soon</span>', new)
     html = html.replace(old, new)
-page.write_text(html)
+page.write_text(html, encoding="utf-8", newline="\n")
 print("updated", page)

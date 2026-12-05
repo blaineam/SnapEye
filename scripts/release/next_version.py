@@ -105,7 +105,7 @@ def render_notes(entries):
 
 def roll_changelog(root, new_version, entries, today):
     p = root / "CHANGELOG.md"
-    text = p.read_text()
+    text = p.read_text(encoding="utf-8")
     if re.search(rf"(?m)^## \[{re.escape(new_version)}\]", text):
         return
     head = f"## [{new_version}] - {today}\n"
@@ -120,7 +120,7 @@ def roll_changelog(root, new_version, entries, today):
         text = f"{before}## [Unreleased]\n\n{head}\n{notes.rstrip()}\n\n{extra}{rest}".rstrip() + "\n"
     else:
         text = text.rstrip() + f"\n\n{head}\n{generated}"
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main(argv):

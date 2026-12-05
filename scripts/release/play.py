@@ -59,7 +59,7 @@ def beta(client, a):
             die(f"Play stored version code {up['versionCode']}, expected {code}")
     release = {"name": a.name or f"{code}", "status": a.status, "versionCodes": [str(code)]}
     if a.notes:
-        release["releaseNotes"] = [{"language": "en-US", "text": Path(a.notes).read_text()[:500]}]
+        release["releaseNotes"] = [{"language": "en-US", "text": Path(a.notes).read_text(encoding="utf-8")[:500]}]
     client.call("PUT", f"{API}/{a.package}/edits/{eid}/tracks/{a.track_id}", h, {"track": a.track_id, "releases": [release]})
     client.call("POST", f"{API}/{a.package}/edits/{eid}:commit", h, None)
 
