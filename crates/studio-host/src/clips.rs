@@ -231,11 +231,28 @@ impl ClipHost {
                 .store(view.as_ref().is_some_and(|v| v.black), Ordering::Relaxed);
             if let Some(p) = &o.pos {
                 p.set(position, state != ClipState::Idle || position > 0);
+                // Ask the decoders themselves: a clip that is not on air is never polled for its
+                // picture, so the health the poll leaves behind would read "preparing" for ever
+                // (and the show holds the clip's clock while it does).
+                let own = {
+                    let v = o
+                        .video
+                        .as_ref()
+                        .and_then(|v| v.lock().ok().map(|s| s.video().health()));
+                    let a = o
+                        .audio
+                        .as_ref()
+                        .and_then(|a| a.lock().ok().map(|a| a.health()));
+                    match (v, a) {
+                        (Some(v), Some(a)) => Some(v.worse(a)),
+                        (v, a) => v.or(a),
+                    }
+                };
                 // Tell the show whether the pictures are coming, so it holds the clip's clock
                 // while it prepares and reports why it failed.
                 use studio_core::media::ClipHealth as Core;
                 use studio_video::clip::ClipHealth as Vid;
-                let h = match p.health() {
+                let h = match own.unwrap_or_else(|| p.health()) {
                     Vid::Preparing => Core::Preparing,
                     Vid::Ready => Core::Ready,
                     Vid::Failed(why) => Core::Failed(why),
