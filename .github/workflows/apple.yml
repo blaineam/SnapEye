@@ -102,7 +102,7 @@ jobs:
           xcodebuild test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
-            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO | tail -60
+            CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO 2>&1 | grep -E "RECDIAG|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)|^\s+SnapEyeUITests" | tail -200
       - name: Shut the simulator down
         if: always()
         run: xcrun simctl shutdown all
