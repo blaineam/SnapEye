@@ -67,7 +67,7 @@ swaymsg -t get_outputs | grep -E "name|current_mode" | head -n 4 || { cat "$out/
 WAYLAND_DEBUG=1 "$wlr_bin" -l TRACE > "$out/portal-wlr.log" 2>&1 &
 wlr_pid=$!
 for _ in $(seq 1 50); do
-  busctl --user list 2> /dev/null | grep "org.freedesktop.impl.portal.desktop.wlr" > /dev/null && break
+  busctl --user list 2> /dev/null | grep "org.freedesktop.impl.portal.desktop.wlr" | grep -v activatable > /dev/null && break
   kill -0 "$wlr_pid" 2> /dev/null || { echo "xdg-desktop-portal-wlr exited"; cat "$out/portal-wlr.log"; exit 1; }
   sleep 0.2
 done
