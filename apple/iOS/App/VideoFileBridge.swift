@@ -11,9 +11,22 @@ enum ReaderTrace {
     private static let origin = Date()
     static func note(_ text: String) {
         lock.lock(); defer { lock.unlock() }
-        lines.append(String(format: "%7.3f %@", Date().timeIntervalSince(origin), text))
+        let line = String(format: "%7.3f %@", Date().timeIntervalSince(origin), text)
+        lines.append(line)
+        mirror(line)
         if lines.count > 2000 { lines.removeFirst(500) }
     }
+    /// UI-test mode: every line also goes to a file on the host (simulator processes share /tmp), so the diary survives a main thread
+    /// that is too stuck to show it, and the CI job can print it after the tests whatever they did.
+    private static let mirrorHandle: FileHandle? = {
+        guard ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") else { return nil }
+        let path = "/tmp/snapeye-diag.log"
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        guard let h = FileHandle(forWritingAtPath: path) else { return nil }
+        h.seekToEndOfFile(); h.write("---- app launch\n".data(using: .utf8)!)
+        return h
+    }()
+    private static func mirror(_ line: String) { if let h = mirrorHandle, let d = (line + "\n").data(using: .utf8) { h.write(d) } }
     private static var nextCalls = 0, windowStart = Date(), windowCount = 0, windowMax = 0.0
     /// A `next` call: logged for the first few, when slow or at the end, and as one summary line per second.
     static func noteNext(readerID: Int, ms: Double, result: String, status: String) {
@@ -28,6 +41,28 @@ enum ReaderTrace {
     }
     static func reset() { lock.lock(); lines = []; nextCalls = 0; windowStart = Date(); windowCount = 0; windowMax = 0; lock.unlock() }
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
+}
+
+/// Every thread of this process with its name, state and CPU share, so a silent main thread can be told apart: waiting (blocked on
+/// a lock or a call) or runnable and starved by other threads.
+func threadCensus() -> String {
+    var list: thread_act_array_t?
+    var n: mach_msg_type_number_t = 0
+    guard task_threads(mach_task_self_, &list, &n) == KERN_SUCCESS, let list else { return "(no threads)" }
+    defer { vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)), vm_size_t(Int(n) * MemoryLayout<thread_t>.size)) }
+    var out: [String] = []
+    for i in 0..<Int(n) {
+        var info = thread_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { thread_info(list[i], thread_flavor_t(THREAD_BASIC_INFO), $0, &count) } }
+        guard ok == KERN_SUCCESS else { continue }
+        var name = [CChar](repeating: 0, count: 64)
+        if let pt = pthread_from_mach_thread_np(list[i]) { pthread_getname_np(pt, &name, 64) }
+        let state = ["", "run", "stop", "wait", "uninterruptible", "halted"][min(Int(info.run_state), 5)]
+        let cpu = Int(info.cpu_usage) / 10
+        if i == 0 || cpu >= 5 { out.append("#\(i)\(i == 0 ? "(main)" : "") \(String(cString: name)) \(state) \(cpu)%") }
+    }
+    return "\(n) threads: " + out.joined(separator: "; ")
 }
 
 /// UI-test mode: pings the main thread every 250 ms from a background thread and notes every gap over a second, so a blocked
@@ -49,7 +84,8 @@ enum MainThreadWatchdog {
                 Thread.sleep(forTimeInterval: 0.25)
                 gate.lock(); let silent = Date().timeIntervalSince(lastPong); gate.unlock()
                 if silent > 1 {
-                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), load \(ProcessInfo.processInfo.thermalState.rawValue)/\(ProcessInfo.processInfo.activeProcessorCount) cpus") }
+                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(threadCensus())") }
+                    else if Int(silent * 4) % 20 == 0 { ReaderTrace.note("WATCHDOG still silent \(Int(silent)) s: \(threadCensus())") }
                     reported = true
                 } else if reported {
                     ReaderTrace.note("WATCHDOG main thread answering again"); reported = false
