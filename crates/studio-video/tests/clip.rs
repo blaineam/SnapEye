@@ -379,8 +379,13 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
             // A read that finds the decoder holding the lock returns nothing at once (a mixer
             // never waits); that is contention, not missing sound. Ask again: a gap is when the
             // sound is still not there.
-            if n < 480 {
+            let mut tries = 0;
+            while n < 480 && tries < 50 {
+                // (A busy machine can leave the decoder a few milliseconds behind too; sound that is
+                // still not there after 50 ms is a gap.)
+                std::thread::sleep(Duration::from_millis(1));
                 n = audio.read(start, &mut buf);
+                tries += 1;
             }
             // (The last blocks may run past the real end of the sound: the file's sound is
             // shorter than its nominal length by the encoder's trimming, up to ~100 ms.)

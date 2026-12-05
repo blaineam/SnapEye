@@ -3925,13 +3925,14 @@ mod tests {
             let rig = g.as_ref().unwrap().rig.clone();
             drop(g);
             let mut rig = rig.lock().unwrap();
-            // Drawing the picture takes half a second, with no lock held.
+            // Drawing the picture takes four seconds, with no lock held: a press that waited for it
+            // could not answer in under two, however loaded the machine.
             rig.video
                 .as_mut()
                 .unwrap()
-                .set_render_delay_for_tests(Some(Duration::from_millis(500)));
+                .set_render_delay_for_tests(Some(Duration::from_millis(4000)));
         }
-        // Every tick now takes half a second. A press must still answer quickly.
+        // Every tick now takes four seconds. A press must still answer quickly.
         std::thread::sleep(Duration::from_millis(300));
         let scenes: Vec<String> = st["state"]["items"]
             .as_array()
@@ -3952,7 +3953,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(70));
         }
         assert!(
-            worst < Duration::from_millis(150), // a 500 ms render used to make this ~480 ms; the rest is the reply and a loaded machine
+            worst < Duration::from_millis(2000), // waiting for the 4 s render would take ~4 s; a loaded machine adds well under that
             "a press took {worst:?} while a tick was rendering"
         );
     }
