@@ -8,8 +8,8 @@ configs: { Debug: debug, Release: release }
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "10099"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1000099"
     DEVELOPMENT_TEAM: ""
 targets:
   SnapEyeCamera:

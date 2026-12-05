@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
 - Release day runbook (`design/RELEASE-RUNBOOK.md`) and per-store release notes (`design/store-notes/`, tested); Play's beta notes now come from the Play text, not the first 500 characters of the changelog.
 
 - Studio: the pause card in the model (`pause_card_set`: message, logo, countdown; `Studio::pause_card()`), `pause` makes a pause-card scene when nothing is set, `builtin_scene_add` for the pause-card and audio-only scenes (`SourceKind::Generated`). Pending wave.
@@ -190,3 +192,867 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   Scorecard, zizmor, secret scanning with push protection, private
   vulnerability reporting, `SECURITY.md`.
 - CI on Windows, Linux x64 and arm64, macOS, plus an MSRV (1.92, the Tauri app needs it) check.
+
+### Commits in this release
+### Changed
+- Clip tests: wait up to 60 s for the first pictures and sound (a starved machine needs more than 5 s)
+- Host test: play waits for the clip to say playing (its clock is held while it prepares, however long a slow machine takes)
+- web-tests: wait for the guest page's device pickers (they fill in after the self-view starts)
+- Test game: the beep starts after the white frame is presented, so load delays picture and sound together
+- Tests: a stuck reader is judged against its own 4 s block, a clip is waited on until ready before play; clip decoders stay at normal priority (only recording setup, source polling and re-render go to utility)
+- iOS unit tests: judge recordings by time and from the recorded file (colours, tone), not by live sampling or picture counts
+- iOS unit tests: record in the engine's light mode too
+- Settings UI test: rows with a subtitle are matched by label prefix
+- vcam PipeWire job: start only the PipeWire graph, not the PulseAudio interface (pipewire-pulse refused connections on the new runner image)
+- iOS UI tests: record in the engine's light mode (program file only)
+- Studio: light recording (program file only; snapeye_studio_set_light_recording / SNAPEYE_STUDIO_LIGHT=1) and utility QoS for decode, poll, prepare and re-render threads on Apple, so the interface thread is not starved
+- iOS: mirror the app diary to a host file, thread census when the main thread goes quiet, print it after the UI tests
+- Tests: a press is judged against a 4 s render (not 150 ms of wall clock); the looped-clip sound check waits up to 50 ms before calling a short read a gap
+- Recording test reads program.mp4 (the engine now also writes per-source iso files, and the largest one has no sound)
+- iOS: app-side diagnostics for the CI stalls (dispatch timings, main-thread watchdog, diary dumped by the UI tests)
+- Recording: the files are finished side by side, so a slow writer costs the stop its own time, not the sum (the stop holds the engine's lock, and every other request waits behind it)
+- Studio shell: the Record button's 'Stopping…' ends when the engine stops recording or after 30 s (the strip's button had the same hang as the Studio view's)
+- iOS diagnostics: lock wait in slow-tick lines, slow presses tagged RECDIAG, the clip test prints the last centre pixel
+- Clips: a decoder is given up on after 20 s, not 5 (a starved runner's reader needs 6 s for a first picture)
+- Studio: slow ticks log where the time went (RECDIAG); the Record button's 'Stopping…' ends when the engine stops recording or after 30 s
+- iOS clip test waits for the third colour instead of a 14 s window (pictures trail the sound clock on a slow runner)
+- UI test prints the file bridge trace after every Stop, not only after a hang
+- File reader runs at user-interactive priority (a starved reader took seconds per seek and per first picture on a loaded runner, so the engine kept restarting the clip)
+- iOS UI tests: longer waits for the camera scene, and a hung Stop prints the file bridge's trace (writer open/finish timings) through an invisible UI-test-only element; UI step prints element ids on failure
+- codeql/scorecard: runnable by hand; codeql also on pushes to main that touch code [ci skip]
+- Merge dependabot #7: cpal 0.18.2 (StreamError is now cpal::Error, stream configs are passed by value) [ci skip]
+- Workflows: restore local reusable-workflow and action references (a bulk edit had turned ./.github into $/.github, which GitHub cannot resolve); no pipefail grep race in release-pr and build-android
+- Store art: Google Play phone and tablet images from the Android emulator captures
+- Android store captures (phone, 7 and 10 inch tablet) from CI emulators, demo data only
+- iOS Settings: MillerKit sections (support, feedback, version, privacy) behind a gear on every tab + UI test + screenshots; accurate seek lead-in 0.3 s (a 2 s lead-in took 4 s on a loaded runner); CI unit step prints diagnostics; demo remote title
+- Linux CI: the Wayland recording job runs on Ubuntu 26.04 ARM (24.04's portal-wlr cannot share a wlroots screen), no source build
+- Linux CI: wait until our portal-wlr owns its bus name (an activatable entry made the script go on early, and the portal started the packaged backend)
+- Linux CI: show the portal backend's own start-up lines when the recording never starts
+- Linux CI: build portal-wlr without -Werror; piped microphone sound is counted (rawaudioparse) instead of stamped on arrival, so its first buffer cannot start the file minutes in
+- Android store shots: hide the emulator's not-responding dialogs
+- Android store shots: save with screencap so they survive the uninstall; add the About screen
+- Serve support.js from the remote server (the page imports it)
+- Studio Settings › Support: feedback, rate and share, other apps and funding rows, in MillerKit's words and nine languages
+- fuzz.yml: cargo-fuzz 0.13.2 [ci skip]
+- fuzz.yml: install cargo-fuzz without --locked (its lockfile no longer builds on nightly) [ci skip]
+- Android CI: create the folder before pulling screenshots off the emulator
+- Store art: real iPhone and iPad simulator captures with nine-language captions
+- Store captures: -SNAPEYE_DEMO drawn camera picture, StoreCaptureTests (skipped unless SNAPEYE_STORE_SHOTS), apple/scripts/store-captures.sh, and the 6.9in iPhone and 13in iPad captures (demo data)
+- QA: the Hank browser smoke is a regression suite
+- Code scanning: self-repository uses ($/), hash-pinned python deps for studio-slides, libFuzzer targets + fuzz workflow; zbus 5 kept, dependabot told to skip zbus majors [ci skip]
+- Android: store-shots job and test (demo-data pictures on phone and tablet emulators), screenshots pulled from the right folder
+- Android: MillerKit support sections on the About tab (feedback, rate, share, funding off for Play installs, other apps) in nine languages
+- Store art: real Mac captures lead the Mac set, gallery lists every target
+- Cargo bump follow-up: keep zbus 5 (6 dropped the blocking API), cpal 0.17 on the Windows paths [ci skip]
+- Store pictures: SnapEye --store-art draws the three Mac App Store images (2880x1800, demo data only); area picker gets a size readout and a dimmed surround
+- Linux: stay on zbus 5 (the dependabot bump to 6 removed the blocking API and renamed the value types, so the Linux build failed)
+- Linux CI: the Wayland job on Ubuntu 24.04 builds the current xdg-desktop-portal-wlr (0.7.1 rejects sway's screen-copy format)
+- Store art: localized device-framed renderer, nine-language captions, review gallery (provisional Studio renders)
+- Settings: MillerKit feedback, rate, other apps, support, version and privacy rows (shared SnapEyeAboutSections, Mac Settings, UI test, screenshot)
+- Merge dependabot bumps: cargo (18 updates; roxmltree/cpal/rcgen/jiff API adapts), setup-node 7.1.0, web-tests deps [ci skip]
+- Linux CI: print the portal backend's start sequence and package versions when the Wayland recording never starts
+- Linux CI: the recording script builds optimised (the mic clean-up must keep up with real time); trace screen-copy formats on the Wayland job
+- Linux CI: probe sway with grim and trace the portal backend on the Wayland job
+- Store listings in nine languages: Play and Microsoft Store texts, Flathub metainfo translations, tests
+- rtcio: random SSRCs without a fixed salt (code scanning alerts 19 and 20)
+- QA: Soren suites (Rust, browser client, Swift package, Android, Hank browser smoke)
+- README: rewrite for 1.0.0 (platforms, Studio, build, testing, privacy) [ci skip]
+- Android bubble tests: render the bubble view with PixelCopy; overlay window tested for placement
+- Linux: the recorder times everything by the system clock (a source's own clock could start the file 90-200 s in and fill the gap with copies); the Wayland script retries the portal when wlroots has no screen-copy format yet and says so when it never starts
+- Clip 'preparing' clears once the decoder has delivered; looped-clip test separates lock contention from a gap; recording tone test finds the tone wherever start-up put it
+- Linux: the recorder helper repeats the last screen frame every tick while a portal source is quiet (variable-rate sources give one frame on a still desktop); test with a source that sends one frame and then nothing: about 120 frames in 4 s
+- apple CI: the UI step prints every failing test's assertion (it showed only the last 60 lines, hiding two of three failures)
+- Linux mic check: skip settling, ask 14 dB, print per-second hiss; GStreamer feeder test with speech-like bursts
+- Linux CI: print the middle and end of the Wayland recorder log (the first try printed nothing after the head), buffer-level debug
+- Windows tray script: wait for the second launch to hand over before counting processes (and list them if one stays); the page call returns one string and the checks on it cast to bool
+- tick_split: gate the render so a press is made while it is provably in flight (no retry loop)
+- Linux CI: the Wayland record script really exports SNAPEYE_RECORDER_LOG and GST_DEBUG (the first diagnostics commit lost the export, so the log came back empty)
+- App: web views get the debugging port from the app itself when SNAPEYE_WEBVIEW_DEBUG_PORT is set (WebView2's environment variable is overridden by wry's own arguments); the tray script's file window check fails hard again
+- studio-host: the pre-flight's host facts are sent by the clock (every second), not every 60 ticks, so slow machines report in time; the destinations/pre-flight test takes its turn with the other heavy tests
+- pick.rs: the test hook's answer has a test (merged into the existing tests module)
+- Windows tray script: a closed web view debugging port is reported with the full browser command line and skips the page-side file window check loudly; unit tests for the file window's kinds and test hook
+- studio-vst3: the hung-plug-in test uses a plug-in that really hangs, so it no longer races a zero deadline
+- Clip import/seek test: wait for pause, seek and stop to take effect (async on a slow runner) and print the engine and reader state when one never does
+- wave 24: tick_split tests no longer depend on timing (presses are checked against the render phase they were made in; the blocked-poll test checks the poll had not returned); Windows MP4 writer starts its video at clock zero when the first picture arrives late
+- Linux CI: keep the recorder's log (pipewiresrc/videorate debug) and print it when the Wayland frame count is wrong
+- Clip health in the shared shell: MediaClip.preparing/failed/reason, Preparing… and Couldn't play this clip on the clip row, strip tile and program picture
+- Windows tray script: start the app with no leftover web view browser process (so its debugging port opens), wait for the port and say what is listening if it does not
+- Media state fixture regenerated for the clip health fields (preparing, failed, reason); the page reads them; slides page tests wait for async imports
+- Clip reader: accurate seek reuses one AVAssetReader instead of two; seek timing in the trace; xcframework script follows cargo's target dir
+- Quick-mode mic clean-up: noise strength 0.9 for a real margin on the Linux hiss check
+- Clip transport test waits for the clip to leave preparing (slow runners prime for longer)
+- host: the slow-press log line says how long the last tick's parts took (begin, render with no lock, finish_tick, locked part after the render)
+- rpm: recommend the OpenH264 plugin; the Fedora smoke test installs it before recording
+- Linux: portal recording back to keepalive frames (no compositor clock source); the recorder helper asks the pipeline to finish from a side thread so a blocked source cannot stop it nudging the source
+- wave 23: thumbnails are never starved by a slow renderer (held off while behind for at most a second); host tests that wait on a software renderer wait for as long as it takes
+- studio-host test: AirPlay alternatives text names the browser output (lowercase)
+- iOS UI tests: ids only (no label workarounds) now the shell keeps child ids
+- iOS tests: wait for a clip to leave preparing; pick the program file (other isolated files can be larger now)
+- iOS UI tests: panel close is the sheet's Done button
+- iOS: external displays register with the engine as slide outputs (se_screen_*), speech permission asked only when the autopilot listens, Studio without a large title, UI tests adapted to the new shell
+- Studio: studio-root on a background so child ids survive; Stopping… state back on Record
+- Studio slides page: rehearsal needs words or a WAV recording (sent as text or data); the button waits for one
+- Studio slides page: imports send file bytes (decks, lyrics), hold/continue and install-speech-model on the autopilot, rehearsal from pasted text, Find Chromecasts with notes and problems; protocol ids for the new presses
+- Windows tray app: every monitor is offered as a slides screen (borderless window per display), list kept current while Studio is open
+- Studio page: slides kind and role labels from the engine, stage clock time zone sent once
+- studio-host: autopilot rehearsal, hold and continue, lyrics-file import, shell screens (Rust and C), position kept across list edits, end-to-end test
+- Studio shell design pass: full-bleed picture with floating materials, labelled rail, solid panels, layout chooser, teal Go Live, Cut/Take group, iPhone icon row, demo pictures; before/ screens kept
+- Studio shell: Pause (button beside Go live, Ctrl+H, Paused pill), More scenes and the pause card editor in the Scenes panel
+- Studio tests: a timeout names the check and block it happened in; the clip play test prints the clip item and program when the picture does not change
+- wave 22: dropping a clip kills a decoder's waiting process (AbortFn) so its threads end; loop test allows the sound's natural end margin; setup timing test judges the slowest tick against the machine's own mean; STUDIO_CLIP_TRACE=1 prints clip health and pictures delivered
+- UI tests print the element tree and found ids on any failed assertion
+- Windows: the encoder helpers the MF encoder needs are not gated behind ffmpeg-tools; brand-mark host test waits for 2.5 s of stream (slow software renderer); compile check also builds the app without test features
+- Studio ids match the web shell: studio-go-live, studio-strip-<scene id>; UI tests follow
+- Studio: built-in Paused and audio-only scenes exist in the starter show and stay out of the strip, main-source list and digit keys until used
+- host extras: the audio-only picture's style follows the studio's visualizer setting; test
+- host: state item for the preview guides
+- Virtual camera gets frame_for(VirtualCamera): its own format, brand mark and overlays; host test through the real engine
+- Live source-strip pictures: host 'thumbnail' picture request (PNG data URI, never starts the engine), page renews thumbnails_watch and fetches only changed versions; tested end to end in the host and in the page
+- Studio: built-in scenes (Paused, Audio only) hidden until used, add_builtin_scenes, visualizer style
+- host extras: unused argument
+- host extras: the pause card's settings come from the studio (pause_card_set is core's press now); doc
+- Studio: pause card settings in the model, pause makes a pause-card scene when none is set, builtin_scene_add for pause-card and audio-only scenes
+- rename the sanctuary output role to monitor (OutputRole::Monitor, set_monitor_scene, TickOutput.monitor, AuxRenders.monitor) across studio-video, studio-host and the docs; words lint no longer exempts it
+- host extras: project output formats and the shells' thumbnail request go to the engine each tick, thumbnails kept for a picture channel (StudioState::thumbnail_frame, snapeye_studio_thumbnail), guides_set and pause_card_set presses, pause card and visualizer sources registered, program mix fed to the visualizer; host tests through the real engine
+- Studio web shell: picture fills the window; Take/Cut/transition float only in Preview Mode; Next-cue chip; output mode and main source in the top bar; labelled rail with live dots; clean source tiles and photo-like demo pictures; Auto-director moved into its panel; shortcut legend behind ?
+- recording takes an output format: the program file is cut to a vertical/square/portrait shape (ISO camera files keep their size), manifest keeps the canvas and records program_format, the re-render draws at the canvas and cuts the same way (RenderExtras); test
+- Studio: per-output formats (output_format_set/clear) and thumbnail requests (thumbnails_watch, versions in the state)
+- studio extras: pause card source (message, logo, countdown), preview-only guides (safe areas, thirds, cross, shape markers), audio visualizer source (bars/wave from the mix, cover picture); tests
+- output formats: 9:16 / 1:1 / 4:5 presets, per-output crop (centre, manual rectangle, follow a camera or the top layer with easing) applied before the bug and overlays; recording keeps the program's shape; tests
+- live thumbnails for the operator's strip: Engine::set_thumbnails / thumbnail / TickOutput.thumbnails (strided shrink of the newest source pictures, scenes placed from their layers, rate and behind-skipping), tests
+- studio-host: report each clip's readiness (preparing/ready/failed with reason) to the show every tick
+- overlay test: drop an unused import
+- studio-host: aux pictures (preview, scene frames) drawn in the render phase with no lock; slow-tick test uses the engine's render delay; WebM-aware recording (manifest notes in the Record note, edited cut keeps the writer's type) with a forced-WebM record and re-render test; clip tests skip loudly without a decoder
+- re-render draws the overlays that were on air (EditList::overlay_draws_at) after the bug; test
+- EditList::overlay_draws_at for the re-render
+- Studio media: preparing, failed and reason fields on the clip item
+- Windows: a missing H.264 encoder is refused with the Media Feature Pack words (path marked unverified), gate row for the manual check
+- Studio media: clip decoder health (preparing, ready, failed) with on_end fallback; document match_auto
+- overlay library drawn per output: lower third, banner, ticker, countdown, social, comment, image (PNG/SVG/WebP/GIF) laid out with the title renderer, phases and slides, per-output switches via Engine (bug first, overlays on top) for recording, stream and frame_for; tests
+- Studio web shell: picture-first stage, source strip with tally, right rail with slide-over panels, record/go-live bar, teal accent, narrow layout; panel screenshots at three widths (light/dark)
+- cargo fmt (studio-vcam words test)
+- clips: health (Preparing/Ready/Failed with a plain reason after a prep timeout) on video, audio and Clip, mirrored in ClipPosition; second decoders opened lazily once the first produces, Apple opens serialised, a stuck app reader no longer hangs drop; decoder_available(); engine-level test with a blocked reader
+- wording: no religious or venue-specific words in studio-video / snapeye-platform tests, fixtures and comments; words lint over the shared list
+- wave 21 triage: gst-discoverer declared everywhere (CI, deb, rpm, Nix) with a plain error naming the package; clip tests relative to the runner and load-aware (INCONCLUSIVE above STUDIO_MAX_LOAD); callbacks tests not on Windows; slow-start test judges the length it really ran; tone test stands down on a reported tail loss; package smoke records without audio; dnf retries
+- Host wiring for the engine's guests, comments, destinations and pre-flight: cue bus, guest transport under the engine's guest model, chat into comment_add, enable cue, preflight facts
+- gst: read our own MP4s and delay segments with single-thread libav (no pictures held back at the end), writer checks its file's sample count and reports pictures GStreamer lost at EOS, delay segments carry spare tail pictures; engine render-delay test hook
+- web-tests: words lint over docs/ from the shared list; guest page clears its code and mailbox slot after a call
+- Clip reader: GCD-callback track loading, cached asset/track, failure surfaced as -1, trace env, 4-open pressure test under full CPU load
+- studio-host: Chromecast scan and connect, NDI and AirPlay listings, protocol section for the presentation surface
+- Cameras surface: one-click match_auto press
+- Neutral wording in studio-camera and studio-color, plus a words lint
+- studio-vcam: neutral wording and a forbidden-words lint over the vcam crates, scripts and docs
+- studio-host: presentation program layer as a compositor source (lower/full/luma), tested
+- gate: guest presses wording
+- Studio: overlay library, guests, comments; words lint uses the shared word list
+- Studio: neutral words (no religious or venue-specific words in the page, its sample data, tests or docs of ours) with a lint test; scenes are Wide shot, Close-up and Side shot
+- studio-io: neutral wording in tests, fixtures and sample data; words lint over the shared list
+- studio-host: presentation imports ProPresenter documents with a report; project save and open; tests
+- Studio UX (Apple): picture-first shell in SnapEyeKit (top bar, rail with slide-over panels, source strip with tally, Go Live), destinations panel, demo engine, words lint, screenshot gallery; sequential audio reader; flake fixes
+- studio-host: presentation outputs (browser built in, shell-registered screens/NDI/Cast), stage roles and layouts, autopilot state and presses, engine tick; tests
+- iOS: clip diagnostics trace every reader next call (time, result, AVAssetReader status)
+- studio-host: remove the duplicate base64 dependency that broke the manifest
+- studio-host: presentation surface on the real engine (import, playlist, songs, reference text, goto/step/clear/edit, looks, countdown, triggers) sharing the autopilot's show; host tests
+- Neutral wording in the speech clips and tests; words lint over the audio crates
+- Cargo.lock
+- Guests: invite by link into a green room, admit, mute, remove, reconnect; Chromium guest end to end
+- iOS: clip playback test back to strict colours, with reader-call, clip-state and manifest diagnostics on failure; runs as its own xcodebuild step
+- Studio: shows and scheduling, presets, pause, pre-flight checks; neutral words in the engine crates
+- Apple tests: neutral words (no venue terms in visible strings), and a lint that scans every Apple Swift source for them
+- Live chat into the comments feed: Twitch anonymously over IRC, YouTube with the owner's API key; host surface and tests against stand-in servers
+- iOS: live decode and streaming encode registered with the engine (simulator tests with the real fixtures); logo picker for the shared brand mark card; rundown editor and brand card UI test
+- slides: word lint allows the internal kind id literal
+- slides: kind and role labels (kindLabel) with protocol table, shared design/forbidden-words.txt
+- slides: neutral wording (Reference text, license number, neutral fixtures), forbidden-word lint test
+- Multistream: destinations with matching settings share one encode, join and leave while live, platform presets, health reading
+- web: guest page for invite-by-link (name, permissions, self-view with pickers, green room, mute, leave, rejoin), tests, gate and changelog
+- Autopilot: clip script uses talk fixtures
+- Autopilot: rename scripture module to reference, talk fixtures and neutral test names
+- Studio stream card on the host's streaming surface: destinations with a hidden key, start and stop each, states and figures, local backup, NDI
+- Autopilot: neutral wording (Lyrics / Reference quotes / Talking points, reference text file), reference field with bible alias
+- design: STUDIO-UX.md, the program-first Studio experience, neutral words, feature list
+- iOS: playing-clip test waits for the clip's colours (slower under load); VideoToolbox hardware key guarded for iOS 17
+- iOS: Stopping… state and a longer stop wait; clean clip type names again; a playing clip reaches the program picture and the recorded sound (simulator test)
+- studio-host: the tick thread uses the engine's begin, render, finish split (a press never waits for a picture to be drawn); the slow-tick test is on; black resends; tests take turns
+- Apple Studio: live H.264 decode and streaming encode (VideoToolbox/AudioToolbox) with tests and bridge, cue editor, rundown and clip-tone tests through the real engine
+- WIP Apple Studio: live H.264 decoder and streaming encoder (VideoToolbox) + bridge, cue editor
+- iOS clips: register the clip-reader callbacks; addClip follows the final protocol (import makes the clip, then media_scene); clip tests pass on the real engine
+- iOS: keep the shared media views as the macOS worker consolidated them (undo my local rewrite)
+- iOS clips: use the shared media views and importMedia; tests skip until the Apple reader callbacks can probe a clip
+- Studio: rundown authoring presses (cue_add/remove/move/rename/set_actions, named rundowns, undo and redo) and the host cue action
+- engine: preview, sanctuary and requested scene pictures are drawn in the tick's render phase (set_aux_renders), present() shows them without GPU work
+- clips: a panic in a decoder ends that clip instead of killing its readers; locks tolerate poison; regression test; 1080p decode floor is half real time (number still printed)
+- Flatpak CI: report the sandbox's encoders and record 2 s inside it
+- Studio clips: the 'black' end blanks the picture; host test for hold, black, previous and next cue with a generated clip
+- WebM (VP9 + Opus) fallback when no H.264 encoder is installed: encoder choice, writer, audio mux, file extension and Record note via SinkFactory::extension/note and Manifest.notes; CI job with base+good plugins only
+- App-registered live encoder for streaming (C ABI like the other callbacks): VideoToolbox hook, preferred by start_best; tested with a stand-in app encoder
+- Studio stream: RTMP/WHIP get the stream-marked picture, SRT its own; test that the brand mark shows on the stream only with its stream switch on
+- engine: tick split into begin_tick (under the lock), TickJob::render (GPU, no lock) and finish_tick; compositor changes made meanwhile are queued; ThreadedSource for blocking sources; tick() unchanged for callers
+- Studio (Apple): brand mark card, Mac key chords for the engine's key map, cue clip-action menu, clip playback test is real; real-engine bug fixture
+- Studio streaming from the host: destinations, keys in the credential store, MP4 backup, reconnect, states, live flag (studio-io::broadcast + host stream surface)
+- clip audio: a read ahead of what is decoded no longer drains past the queue (panic poisoned the clip locks); regression test
+- studio-host: starter rundown with three cues so the Rundown page has something to go through; cue_bug test uses it
+- studio-host: the operator's picture has the brand marks that are on for the preview; host test per output
+- dependency audit: Apple live H.264 decoder callbacks (+C ABI), no GStreamer prewarm with the app writer, Linux packages declare GStreamer as hard deps and CI installs without recommends and records 2 s, run-time dependency table in design/RELEASING.md
+- re-render: media clips come back from their own files following the edit list's clip events (play/pause/seek/loop/end, black on end); RerenderJob::start_with_media
+- studio-host: a test that shows a press waits for a slow tick (ignored with the reason until the video engine can render outside the lock)
+- macOS Studio clips: Apple clip reader callbacks (frame-accurate seek, file info), real-engine transport test passes, playing-clip test records the host gap as a strict expected failure
+- bug (corner mark): per-output drawing after the program (stream, recording, others via Engine::frame_for), linear-light premultiplied blend, cached final-size scale, SVG at final size; re-render draws recording marks with fades; tests
+- Studio clips play for real: the host opens a decoder for each media source, makes the picture and sound follow the show's clip clock, keeps idle clips primed, and says Preparing… until they are ready
+- macOS Studio: Mac window uses the shared clips card; real-engine transport test skips with the engine's refusal until Apple probing lands
+- Studio media (Apple): one set of views: the shared StudioView clips read the engine's real item kind (clip, position_us, hasAudio), real-engine fixture + tests, duplicate MediaClips removed
+- prepare_timing: judge ticks by the mean tick; host: log slow presses with lock wait vs run time
+- pick: two compile fixes found by the Windows and Linux check
+- Studio: the system's file window (Common Item Dialog on Windows, GTK chooser on Linux) behind studio_pick_file; Choose… buttons for the brand mark and the media pool; tray script checks the command
+- clips: seamless loop wrap/jump-back (spare decoders keep the head decoded, swapped in on a jump), Apple clip reader callbacks (seek by time, info) + C ABI, tests
+- iOS clips: rename my probe/clip types so they sit beside the macOS worker's shared media views
+- iOS: video clips in Studio (Files and Photos import, probe, clip scenes, transport, seek, volume) with kit, real-engine and UI tests
+- Studio brand mark: an operator 'We are live' control (the engine's live press) for marks that wait for the stream; host test covers live and cue_bug
+- Linux: recorder's pulse source stops providing a clock (one clock for picture and sound); CI prints the pipeline and audio devices on a recording failure
+- Studio brand mark: the host sends the logo as a data URI (PNG, WebP, SVG up to 300 KB) and the page draws it on the card and the program tile
+- Cargo.lock for studio-io's studio-video dependency
+- No ffmpeg in the product: phone pictures decode through studio-video's system decoder, the ffmpeg encoder is a test-only feature; CI interop runs with ffmpeg removed
+- Studio bug: cue_bug press, live press, bug on cue items
+- Studio brand mark card (picture, corner, size, opacity, fades, outputs, only while live, safe area, show now), program-tile preview, cue action; host test through the real engine
+- Studio: the bug (corner brand mark): marks, per-output switches, presses, cue action, key, edit-list events; clip_follow test imports without the auto clip
+- Cargo.lock for studio-host's jpeg encoder
+- Studio media: read files with the video engine's own media reader (no ffprobe or ffmpeg at run time); JPEG thumbnail
+- Studio media: core adopted the page's names, so the host only probes the file before the engine imports it
+- Studio media: media_set and the other clip presses take 'clip' as well as 'id'
+- Studio media wired to core's clips: the host probes files (ffprobe) and takes a thumbnail (ffmpeg), turns the page's import, scene and remove into the engine's pool and clip presses; heavy host tests take turns
+- Studio media clips (Apple side, part 1): media pool and transport views in SnapEyeKit, file probe and import, Mac Studio clips section, tests with a generated clip
+- Studio media: adopt the Studio window's names (clip items, media_scene, media_set, cue_media, media_toggle:<id>, onEnd scene)
+- studio-video: play a video file with its sound on a cue (clip decoders: GStreamer, Media Foundation; position-following source, timeline, probe, thumbnail, tests)
+- clip_follow test: drop an unused import
+- Clip sound follows the show's clip clock (follow_clips, per-clip volume), tested with the real Studio
+- studio_audio::clip re-exports studio_core::audio_track::ClipAudioSource (one shared trait)
+- studio-core: keep the media impl before the test module
+- Studio: media clips (pool, clip sources, play on take, media presses and cue action, clip events, recording and exports)
+- Studio audio: a video file's sound on a cue (clip player, transport, volume, trim, ducking, recording), tested in studio-integration
+- studio-vcam: cargo fmt
+- studio-host: win_outputs only where it is used (clippy dead code off Windows)
+- Studio: Media tab (pool, transport, clip scenes with progress, cue actions, keys) against a proposed protocol and the fake engine
+- studio-core: ClipAudioSource (pull-by-position audio of a clip played on a cue)
+- SnapEyeKit: TestClip.make, a generated video with sound for tests of clip playback and import
+- SnapEyeKit: MP4Reader.seek(toMicros:) and durationMicros with a generated-clip test (for clip playback on cues)
+- Noise start-up: only steady bands start at the settled level, so speech at the start is not taken for noise
+- Windows audio output listing via MMDevice with checked HRESULTs on an MTA thread; host no longer enumerates at engine start
+- studio-video: the setup-phase test judges ticks against the machine's own tick time (Windows runner ticks slowly); stage timings in the real-file delete test and --nocapture in the studio-video job
+- snapeye-gst-record leaves with _exit once the file is complete; fix the pipeline test's expected width
+- studio-video: HTML titles: calc(), flex-wrap, box-shadow and text-shadow (blurred); design/STUDIO-TITLES.md lists what titles can do
+- studio-video: HTML titles: JPEG, WebP and SVG pictures (SVG redrawn at the size shown), WOFF and WOFF2 fonts
+- studio-video: animated HTML titles are drawn at their age every frame in the live program and the re-render; still ones are drawn once
+- gate: studio-video rows: titles subset, drift correction, Windows writer thread
+- studio-video: HTML titles: @font-face (files and data URLs), font-family, @keyframes (opacity, lengths, colours, transform; easing, delay, iterations, alternate), picture and font lookup beside the recording; documented subset
+- studio-video: HTML titles: flexbox (row, column, gap, grow, shrink, justify, align) and grid (tracks, fr, repeat, gap, span)
+- studio-video: HTML titles: transforms
+- studio-video: HTML titles: linear and radial gradients, PNG images (data URLs and files), background images
+- studio-video: audio drift correction: the recorder steers each file's sound onto the recording clock with single dropped or repeated frames; two-hour 100 ppm simulation stays within 5 ms
+- studio-video: the Windows MP4 writer runs on a thread behind a bounded queue and trims the AAC delay like the GStreamer one (unverified on Windows)
+- gate: wave 18 results for studio-video (Linux suite and real MODNet passed; Windows and macOS stopped at timing tests now fixed)
+- iOS/kit: duration helper without deprecated timeRange; blocking loaders at user-initiated priority
+- Studio page: errors are recorded and shown in the window (and sent to the app log); the tray script reads the page's state through the web view's debugger when the window looks blank
+- macOS: re-render test takes its expected length from the engine's own recording duration and prints the numbers
+- gate: studio-video rows updated with what is built and what is not; crash trace names the faulting module and lists loaded modules
+- Linux: portal recording drops frames only (no invented frames on a clock jump), the helper no longer blocks on closing a stuck source, and a forced stop names the recorder and prints its log
+- Studio: log the engine start and turn a failed start into a message; the window says why when the engine never answers; the tray script dumps the app log when the window looks blank
+- studio-video: timing tests: fix leftovers (clippy)
+- Probe: the wanted tone is judged on the best half-second after onset, not one window; isolation (no other tone) stays strict
+- iOS tests: recording length is compared with the engine's own manifest, long waits for a slow runner, diagnostics printed; blocking track loaders replace deprecated AVAsset.tracks
+- studio-video: timing tests judge against the runner's own tick speed and prove a 1 s writer startup does not stall; Windows access-violation trace (CI) to name the crashing frame
+- web: camera answer QR avoids version 23, which jsQR cannot read back (reproduced offline across every length)
+- iOS: Record follows the engine's recording phase (Starting… then Stop recording); archive job builds the engine xcframework
+- Noise clean-up: start the noise estimate at its working point; Linux mic check uses speech-like bursts and asks 10 dB
+- Linux: snapeye-gst-record, a small recorder that finishes a recording on stop even when the PipeWire source is quiet (dlopen of system GStreamer, no build deps); the app uses it when installed; packaged everywhere
+- studio-video: gpu.rs tests module last (clippy)
+- Linux: Stop on a portal recording waits 3 s at most (robust moov refreshed every 250 ms), says so when it kills the recorder; CI times Stop on a still desktop
+- studio-video: Windows CI picks the software adapter for 'fastest' (hosted runners' virtual adapter crashes the process), studio-gpu-smoke tries each adapter in a child process; the slow-setup test no longer depends on absolute timings
+- Linux: portal recordings keep a refreshed moov so a cut-short file still plays; mic clean-up check skips the learning time
+- web: camera page answer QR gets a four-module quiet zone and at least 3 px per module (jsQR read nothing without it on dense codes)
+- studio-host-ffi: pushed-camera test skips without a graphics adapter; Apple store archive job builds the Studio xcframework
+- Apple archives: build the Studio host xcframework (rustup targets) before xcodebuild archive, in apple-archive.sh and release-macos.yml
+- Studio: Record starts asynchronously (the files open on a thread, the tick thread starts the clock), 'Starting…' on the page, a second press cancels; host tests wait for the recording and assert the press returns at once
+- studio-host: prewarm the recording encoders when the engine starts
+- studio-video: Record latency: encoder and element probes are cached and run in parallel (default_sinks cost 1.2-1.8 s every call), prewarm_recording, async begin_prepare/commit_recording with a RecordingPhase for 'Starting...'
+- studio-host sound test: recorded length within 100 ms + a frame of the stopwatch (60 of 60 runs, alone and under load)
+- studio-host sound test: strict checks by default with frame-aware tolerances (audio vs video, video vs manifest); 60 of 60 runs pass, alone and under load
+- studio-video: real-file ripple-delete re-render test on every OS (length, shot colours at known times, beep alignment, no click at the join)
+- studio-host sound test: the recorded length must match what the user saw within 80 ms (strict by default)
+- studio-video: recordings are held to their real length (last picture to the stop slot, sound cut at the stop instant or topped up with silence), GStreamer writes on a thread so beginning a recording and the first ticks never wait for the pipeline to start
+- SnapEyeKit: OnDeviceSpeech lifted into the kit (iOS and macOS import one implementation; both app copies deleted)
+- studio-video: clippy fix in the ripple-delete test
+- studio-video: the re-render honours ripple deletes: pictures read through the kept stretches, sound and captions remapped with the same ranges
+- studio-host sound test: strict A/V (40 ms) and manifest-length checks by default; ffmpeg installed in CI; the 50 ms 'as the user saw it' check is opt-in until begin_recording's initial pictures move before the origin
+- macOS Studio: Apple on-device speech feeds the autopilot (follow_external_speech + follow_words), scripted-words test
+- iOS: reader hook passes read_audio (re-renders carry sound)
+- macOS Studio: tone session trimmed with edit:delete_range and re-rendered through the engine with sound, tested
+- studio-video: the GStreamer writer takes the AAC encoder's delay out of the sound (start 21 ms late, end 43 ms long before), so audio and video agree with each other and the recording's length
+- Studio editor: drag on the ruler to choose a stretch to cut out; marks show where time was cut; host reports removed ranges
+- macOS Studio: sound in recordings (AAC through the shared MP4Writer), MP4Reader.readAudio and the bridge's read_audio, tone test through the engine
+- Studio editor: cut out a stretch (ripple delete) with undo; host test and Chromium checks
+- Studio editor: ripple delete (edit:delete_range) and kept_ranges
+- Audio recording: drop stale catch-up blocks so the sound cannot run ahead of the picture; files end at the stop instant; tests reproducing the skew
+- studio-host-ffi: optional read_audio in the reader callbacks; Mac bridge passes none yet
+- studio-host-ffi: ReaderCallbacks gained read_audio; pass None until the Swift reader provides it
+- studio-host: the audio engine never replays a stall as real time; the sound test checks tone and length and prints the A/V skew (strict 40 ms under STUDIO_STRICT_AV)
+- iOS: a tone fed to the microphone input is in the recording (simulator test through the real engine)
+- studio-video: stall note in manifest.problems; read_audio on ReaderCallbacks so Apple re-renders carry sound
+- studio-video: the re-render carries the recorded program sound, cut like the picture with 10 ms dips at joins and the trimmed end; AAC priming taken off after decoding
+- studio-host-ffi: snapeye_studio_feed_audio (mixer input audio) + Swift wrapper
+- snapeye-app: HostConfig gained phone_bind; the app took no value, so Windows and Linux builds failed (wave 16)
+- studio-host: two-phase recording start (prepare, then one origin for pictures and sound); the audio engine counts on the show clock; fixes the build after studio-audio-rt's origin argument
+- studio-video: one recording origin: prepare_recording (slow setup, files open) then begin_recording(origin); program file made at the engine's size up front; slow-start tests
+- iOS: recording sound track is a real assertion now that the host feeds audio
+- Audio recording starts from the video recorder's origin Instant; several input devices and camera-microphone matching; tests for late start, stall and jitter
+- iOS: register the sound-track hook (write_audio) with the engine; sound test skips until the host feeds audio
+- studio-video: audio in Windows MP4s (AAC stream through Media Foundation), start_recording_with_audio, audio a writer cannot take is reported, Windows tone/pitch/sync test
+- studio-host: record the program mix and inputs' sound (audio sinks), feed_audio for host-captured inputs; recording test that reads the tone back where the writer writes sound
+- studio-video: audio in GStreamer MP4s (AAC muxed at finish), decode_audio, tone/pitch/sync test; delay codec tolerates a dropped last picture
+- studio-host-ffi: write_audio in the sink callbacks (fixes main after the audio sink change); Mac bridge passes no audio yet
+- SnapEyeKit: MP4Writer gets an AAC sound track (appendAudio), with tone and sync round-trip tests
+- studio_audio::track re-exports studio_core::audio_track's AudioBlock and AudioSink (one shared type with studio-video)
+- studio-integration: audio recording test uses a type alias (clippy)
+- Studio audio: timestamped gap-free audio blocks for recordings (program and per-input), tested in studio-integration
+- studio-video: clippy fix in callbacks test
+- studio-video: audio into recordings (plumbing): RecordingAudio sinks, per-file lanes with lead-in silence, FrameSink::write_audio, memory and callback sinks
+- macOS Studio: program recording through AVAssetWriter (shared MP4 wrappers), tested through the engine
+- studio-core: audio_track (AudioBlock, AudioSink) shared by the audio and video engines
+- iOS: recording through the engine with MP4Writer/MP4Reader (AVFoundation) in SnapEyeKit; two-second record test on the simulator
+- iOS: four tabs so nothing pages or hides behind More (Present is a switch inside Studio); reachable-without-paging UI test
+- Cargo.lock: studio-video dependency of studio-host-ffi
+- studio-host-ffi: register the app's MP4 writer and reader (snapeye_studio_set_sink_callbacks / set_reader_callbacks)
+- iOS UI tests: find tabs that the iPad top bar pages off-screen (Next Page), with the sidebar as a fallback
+- iOS: pushed camera picture reaches the program in the simulator; refusals stay visible across polls; recording gap recorded honestly
+- studio-host: engines share one GPU device (Gpu::shared) so parallel engines don't create and drop devices at once
+- studio-video: Gpu::shared, one device per process for engines and tests (parallel software devices have crashed)
+- studio-video: app-registered MP4 writer and reader callbacks (VideoToolbox through Swift on iOS and macOS), used by default_sinks/open_iso ahead of GStreamer
+- Android bubble pixel test: use the window's real bounds and points well inside the circle
+- studio-vst3: plain conversion instead of a transmute (same type on aarch64 Linux)
+- studio-host: split the hooks test from the preview test, log each step, stop the engine explicitly (to localise the Windows crash)
+- web: camera page is the phone side of Studio pairing (paste or scan the code, H.264 preferred, answer as text and QR, disconnect and reconnect), vendored jsQR and qrcode-generator, interop test
+- studio-host: phone_host example clippy
+- Studio phone card shows the pairing QR code (dark on white in both themes)
+- Studio phone end to end: a real browser camera page paired with the real Studio host (picture in the program, Phone mic meter), in the web-interop job
+- studio-io: pure-Rust QR codes for the pairing card (state item qrSvg), scanned back in a test
+- studio-host: the phone's microphone feeds a Phone mic mixer channel, lost state recovers, re-pairing keeps the source; pure-Rust Opus decoding (no ffmpeg)
+- Studio phone camera: its sound gets a mixer input (added when paired, removed on close)
+- Mixer and engine: add_channel and remove_channel while running
+- studio-host: clippy (as_chunks)
+- Studio phone camera on studio-io's PhoneSource: ffmpeg decoding, lost and reconnect, sound buffered for a mixer input
+- studio-io: phone and browser sources decoded and bridged to the show (PhoneSource, SourceSink), tested over real WebRTC
+- iOS: local cameras as Studio sources (AVCaptureSession, pushed pictures), simulator tests; picture test skips until the video engine starts on the simulator
+- Studio: phone or iPad as a camera over WebRTC (pairing card, decoded pictures as a Phone camera scene, no-signal notice); host test with a loopback phone sender
+- studio-video: request only device limits the adapter offers (iOS simulator Metal allows 15 inter-stage variables)
+- studio-video: Media Foundation live H.264 decoder on Windows behind the same H264Decoder API, access-unit splitter, checked-in streams tested on every OS
+- studio-video: clippy fix in h264live test
+- studio-video: live H.264 decoder (Annex-B in, newest picture out, size from the SPS) through GStreamer
+- macOS Studio: BGRA pushed-camera frames with row stride, Swift add/remove/push wrapper and test
+- studio-video: push-source stale age, BGRA frames, 30 fps threaded test with removal mid-run; protocol section
+- studio-host: forward source_add/source_remove to the studio's own presses and keep the picture engine in step
+- Studio: refuse removing a source that fills another scene's layout slot
+- Studio: source_add / source_remove presses for sources pushed while live
+- macOS: native Studio window, build flavours, arm64-only archive, pushed camera frames, bounded audio calls
+- WIP macOS: native Studio window over the shared SwiftUI views, build flavours, arm64 only
+- iOS: words through the real engine drive the autopilot with no model (simulator test); recogniser clock aligned to the engine's
+- Autopilot: host-words tests (reference, undo and override) and protocol doc
+- studio-host: run the recording tests on Windows again (an access violation there may be a real product crash; the next wave names the test)
+- macOS editors: no window server is a clean error and an explicit skip; STUDIO_REQUIRE_GUI in the macOS audio job
+- studio-host: the two recording tests are skipped on Windows (the test process died on the CI runner); the tray-app script covers Windows recording
+- iOS: separate unit and UI test runs (fixes the launch flake); on-device speech feeds the autopilot words, not PCM
+- studio-host: pushed sources (source_add, source_remove, set_source_frame) for phone and iPad cameras
+- studio-video: PushSource/PushHandle and Engine::add_push_source/set_source_frame for pictures fed from outside
+- Studio: add and remove a pushed source with its scene at runtime
+- Studio: focus and caret survive a redraw on every tab; Enter still takes from a scene or transition control; tests wait on state
+- Autopilot: external speech (host sends recognised words), no model or installer needed
+- iOS: native SwiftUI Studio tab; typed Studio protocol client and shared views in SnapEyeKit
+- Studio: host test records, edits and re-renders through the protocol; stage keyboard test retries when a redraw steals focus (root cause of the flake); CI repeats the drag checks 5x
+- Studio editor: Re-render from the edit list (progress, cancel); tests wait on state instead of racing it (title, shot, render)
+- Studio editor: swap a shot's scene (edit:set_shot); exports use the session's own methods
+- make_fixtures: the table fixture's expectations now include the cell text (tables are drawn)
+- studio-slides: clippy fixes in the chart tests
+- studio-slides: SmartArt pyramid, funnel, target, Venn, timeline and picture lists; gate row
+- studio-slides: radar, bubble, stock, surface and combo charts
+- studio-slides: word builds with fly, wipe and zoom move the words on their own layer
+- studio-io: MP4 test writes the encoder settings first; header waits up to five seconds for the sound settings
+- Android bubble pixel test: keep the app on screen so newer Android shows the overlay
+- Linux: Wayland recording lays the desktop over a live black clock source in a compositor (no pipewiresrc keepalive, which stopped EOS finishing); check_media prints ffprobe's error
+- App drive: wait for the shortcut recording to finish writing before checking it
+- macOS Studio: virtual camera ring writer and virtual microphone (cable) outputs in the host, with tests
+- studio-video: recorded captions follow the edit (remap_cues, property-tested) and are burned into the re-render; real-file edit + re-render test on every OS
+- studio-video: re-render as a background job (start/status/cancel) honouring edited cuts, scene swaps and title spans with the HTML/CSS title renderer
+- Studio tests: wait for the stage drag to land before checking it
+- Editing test: use a scene that differs from the shot it lands in
+- Editor: edit:swap_scene (alias of set_shot) in protocol, doc and drift check
+- studio-slides: SmartArt from its data model (list, process, cycle, hierarchy, matrix); gate rows and changelog
+- studio-host: the program renders at the project canvas size; the page and previews get a scaled copy; host-level recording test
+- iOS: open a real .pptx or PDF with the document picker; size measured
+- Studio editor over EditSession: cuts, trims, titles, undo/redo, export; host unit test, Chromium and tray checks (batch 4)
+- studio-slides: area, scatter and 3-D charts (2-D projection with depth faces), a convex-quad shape
+- iOS: slides through the shared Rust engine (StudioHost.xcframework, StudioDeck SlideSource) with simulator tests
+- studio-slides: emphasis effects (grow/shrink, pulse, spin, colour change) and motion paths are played, read from their behaviours in the PowerPoint timing
+- Cargo.lock: studio-vst3 depends on studio-plugin-window on macOS
+- Studio audio: out-of-process VST3 editors on macOS get a window of the worker's own, with a test through the real worker
+- Test plug-in: ignore stand-in window handles on macOS; record the out-of-process editor limit
+- propresenter import: new Run outline/shadow fields (None)
+- Studio audio: editor windows on Linux (X11) and macOS (NSView, AU generic view), plug-in resize frame, editor contract in the protocol doc
+- studio-video: program at canvas size (Engine::at_canvas_size), Frame::scaled for previews, per-output sizes
+- Cargo.lock for studio-host-ffi on studio-host
+- macOS: studio-host-ffi is a thin layer on studio-host; Info.plist keeps version variables; real pptx/PDF deck tests
+- studio-slides: outline and shadow per run, paragraph- and word-level builds, table styles from the deck's definitions (and the built-in Medium Style 2 family)
+- Editor: edit:set_shot and EDL/FCPXML export from the session
+- studio-video: the program file is made at the size the engine renders, not the project canvas (the host renders 640x360 under a 1080p canvas, so every program write failed)
+- studio-host: on_audio hook (program sound, left and right, AUDIO_RATE)
+- App drive: record 10 s so the trim check has footage even when capture starts late
+- studio-host: picture readers (program, opt-in preview), mic feed for the autopilot, per-tick hook
+- macOS: present slide decks through se_deck_* on the presentation windows
+- Extract the Studio engine host into crates/studio-host (no window toolkit); snapeye-app keeps the window and settings; protocol tests run on Mac
+- Studio audio: plug-in editor window (Windows) with a test that opens the test plug-in's editor, checks size and repaint
+- Slides host surface: SlidesHost (load, render PNG, stage JSON, report) and the se_deck_* C interface in studio-host-ffi, with a synthetic-deck entry; fix a duplicated doc comment that failed clippy
+- Drop stale proptest regression seed
+- Editor: clippy fix, lockfile for new test deps
+- Studio: edit session for finished recordings (cuts, titles, undo) as protocol presses
+- Studio audio: Audio Unit hosting (studio-au) tested on Apple's built-in effects; ASIO decision recorded
+- macOS Studio: program pictures and autopilot microphone through the engine host, presentation windows fed by the engine
+- CHANGELOG: presentation import fidelity, motion backgrounds, Cast auth and preload
+- RELEASE-GATE and Cargo.lock: presentation rows after embedded fonts, spacing, animations, tables/charts, motion, Cast auth and queue
+- studio-slides: motion backgrounds (GIF/APNG, video through any frame reader), Cast device-authentication check, Cast queue preload and jump for low-latency slide changes, with simulator tests
+- Studio: titles lane in the editor timeline from the real edit list; speech engine install in the Autopilot tab (batch 3)
+- Studio audio: VST3 parameters, automation record/replay, editor attach; engine hooks; gate rows
+- macOS: Studio engine host (studio-host-ffi), native Studio window sharing the web UI, xcframework for macOS and iOS
+- Autopilot: first-use speech engine installer (pinned SHA-256, protocol status), Linux microphone via recorder program, PipeWire and real-download CI tests
+- Studio: Autopilot tab (arm, position and confidence, undo, sensitivity, load, teleprompter) and tray-app checks (batch 2)
+- iOS: Present tab with AirPlay route picker, external display scene, PresentationModel in SnapEyeKit
+- Studio cameras on Linux and macOS: GStreamer CameraProvider (V4L2, AVFoundation, test source)
+- Studio audio: lock-free device run (ring, owned engine, control commands), program sink and virtual cable output
+- CI: create and unlock a login keyring for the Secret Service test; interop on Chromium only, Firefox limit stated in the gate
+- vcam: move the Linux test module to the end of the file (clippy items_after_test_module)
+- CI: webcam stand-in check skips cleanly when there is no clip
+- CI: tone programs outlive the whole per-app test (90 s); the stand-in camera clip is the first recording's own camera file
+- Quick-mode mic clean-up on macOS: snapeye-micclean-ffi, MicCleanup.swift in the recorder, Swift tests; app toggle; workflows build the library; gate row
+- studio-slides: native tables, bar/column/line/pie charts and SmartArt-from-saved-drawing in the PowerPoint import, pie wedge and rising-line shapes, with pixel tests and reports
+- RELEASE-GATE: remove duplicated rows from a merge
+- Studio: keyboard cue input through the engine's key map, with a Keyboard card to rebind (batch 1)
+- Gate: ProPresenter row records local CI result and the manual real-file check
+- macOS: phone camera receiver keeps its video track (real WebRTC test), presentation output + AirPlay picker, app unit-test target, Mach service id
+- Autopilot engine host: PilotHost + protocol surface in the Studio engine, microphone opens only while armed (Windows), recorded-audio live-loop CI test through real Vosk
+- gate: studio-video rows record GStreamer MP4, HTML titles, alpha stingers, delay codec, MODNet
+- studio-video: neural matting with MODNet's pinned ONNX (Apache-2.0 verified), checksum-checked model store, real-model test in the studio-onnx job
+- Cargo.lock: studio-clean-metrics dev-dependency of snapeye-platform
+- Quick-mode mic clean-up on Linux: capture process, clean-up thread and fdsrc into the recorder; CLI --clean-mic; CI noise-floor check
+- Studio audio: streaming FLAC recording, engine input taps, live standby and voice activity from a microphone; gate rows updated
+- studio-slides: PowerPoint animations (appear, fade, fly, wipe, zoom; entrance and exit, by click) mapped into the slide model, played by the show and drawn mid-animation, with a report line for the rest
+- studio-video: clippy fix in gst tests
+- studio-video: H.264 segment codec for the delay buffer (hardware first, software if allowed, lossless fallback), Engine::enable_delay
+- vcam: layout and slides-only camera sources via the compositor; Windows virtual microphone through a virtual audio cable (CableOut) with a CI job; gate rows
+- iOS: App Store basics lint test, portal capability list, loopback host mirrors the Mac receiver
+- Android: record sound from other apps (playback capture) mixed with the mic, with tests; bubble pixel test
+- studio-io: cargo fmt on the browser receiver example
+- Clean-up: app uses the shared CleanRig surface and a stereo master; closed acoustic-loop test; quick-mode option shown only where supported
+- studio-video: stingers from videos with alpha (WebM VP9 alpha, ProRes 4444) through GStreamer
+- Camera and colour: V4L2 back end, serial VISCA on a real port, P3/Rec.2020/PQ/HLG, scope and compare pictures
+- studio-slides: line spacing, paragraph spacing, text outline and shadow, picture crops from PowerPoint, with render tests
+- studio-integration: clear clippy in keys test (unused import, shared helper dead-code)
+- studio-video: HTML/CSS title renderer (bounded subset, unsupported constructs reported), 14 tests
+- studio-pilot: join the autopilot to the slides show (AdvanceTo with stage lead, manual override, undo, JSON controls, teleprompter) with end-to-end tests; gate rows say the truth
+- web: browser-to-Studio-receiver interop test, size-tolerant screenshot check, CI job, gate and changelog
+- gate: remove duplicated notes after rebase
+- studio-io: MP4 backup, Stream Deck labels, ONVIF HTTP Digest, Secret Service store; gate rows updated
+- vcam: Windows IMFActivate object (E_NOINTERFACE cause), Linux camera and microphone hosted by Studio, preview source, honest gate rows
+- Webcam: read a video file through the real Media Foundation camera path (--webcam file:CLIP) with a CI check; hardware encoder probe and simulated-GPU-failure fallback checked on the runner; gate rows say what stays manual
+- Android CI: Maven Central mirror first, writable Gradle cache, 6 retries with longer backoff
+- Studio: recording uses studio_video::default_sinks (Media Foundation on Windows, GStreamer elsewhere)
+- Studio: titles in the edit list and exports; keyboard cue map
+- studio-video: MP4 recording and re-render on macOS and Linux through GStreamer (platform encoder), default_sinks/open_iso
+- studio-slides: load fonts embedded in PowerPoint decks (plain, EOT and XOR-obfuscated EOT), persist them in the project, report used/unreadable faces
+- Studio: the note after Record lists the recorder's problems; the CI script prints it
+- studio-video: a file that cannot be finished no longer loses the manifest, edit list and other files
+- Gate: markup and trim proven by wave 8e33d07
+- RELEASE-GATE: presentation rows proven by wave 20e1084 for the built parts
+- windows-app.ps1: Studio refusals (HTTP 422) are replies, not nulls; wait for the web view to paint; recording failure shows the real error and file sizes
+- Linux: find and export SWAYSOCK before swaymsg in the Wayland record script
+- App: start the replay buffer off the event-loop thread, and list audio apps and cameras off it, so COM is never set up multithreaded there (tao's OleInitialize panicked)
+- Linux: avoid grep -q races in the sway record script
+- Linux: wlr portal backend sees the Wayland socket (activation environment), waits for sway's output and the backend's bus name; Flatpak drops the invalid own-name
+- Linux: Wayland frames back to keepalive-time=1000 (GNOME Shell's setting) with videorate filling gaps; Flatpak on GNOME 49 / freedesktop 25.08 (Rust 1.98)
+- App: log every panic (message, thread, backtrace) to app.log; app CI captures stderr and dumps it when the app dies
+- Speech: near-seed is marginal on the espeak voice (reported, not counted); Windows voice still held to it
+- Remote survives a panicking controller (500, logged, test); replay buffer rests while a recording runs; app CI dumps app state if it stops answering
+- Linux: Wayland recording repeats frames through a live compositor element instead of keepalive; Flatpak merges lib64 into lib instead of passing -D to autotools
+- cast_sim: wait for the sender's loaded count (the TV can fetch the picture before the LOAD reply is counted)
+- Voice: ignore leading and trailing [unk] noise marks before the attention-word rule
+- Protocol doc test tolerates CRLF; pin md/toml/yml to LF
+- Linux: repeat the last Wayland frame on a still desktop (keepalive-time), webcam job waits for the device and re-applies permissions
+- Windows installer job: use the Inno Setup the hosted image already has (choco refused to downgrade)
+- Android CI: retry the build job's Gradle run with backoff and dependency refresh
+- Markup and trim open/finish commands run async so window work stays off the main thread
+- Speech: look-alike decoy phrases in the standby grammar so near misses are heard as themselves; log what the service test hears
+- Keep the vendored OpenVR header LF and make the ABI tests tolerate CRLF
+- Flatpak: install the CMake tray libraries into /app/lib so pkg-config and the runtime find them
+- iOS loopback test: wait for slow CI simulators, report ICE state on failure
+- gate: honest state for the virtual camera and microphone rows
+- Wave dry-runs the release pipeline; wave-jobs.yml holds the shared jobs (no cycle with the release gate); gate row updated
+- RELEASE-GATE: honest state for import fidelity and stage view rows
+- Gate: remove stale duplicate placeholder rows
+- Linux: wait for the portal, grim and plugins-bad for the Wayland and webcam jobs, retry pactl until WirePlumber is up, /dev/video chmod
+- vcam: keep the PipeWire feeder alive through the probes
+- vcam: PipeWire camera job probes what the runner can publish and degrades to a warning
+- Gate: explain the clean-up SNR measurement and bar
+- Studio: phone layout fits wide-font runners (grid children shrink); clean-up presses refuse controls a feed doesn't show (wave 4 fixes)
+- web-tests: Firefox/WebKit-on-Linux robustness (permissions only on Chromium, skip phone-link steps without a recorder, no false failure when only the stand-in is unusable)
+- clean_wer: judge SNR on noise removal only (leveller and tone balance move gain and colour on purpose)
+- vcam: wave 4 fixes (plist via xcodegen properties, v4l2 device permission, PipeWire property quoting, labelled Windows start errors)
+- Keep golden files LF on Windows: .gitattributes plus CRLF-tolerant golden compares
+- studio-video: Windows MP4 reader starts the clock at the first picture (encoder delays one frame)
+- Nix: drop gst-vaapi (the va plugin is in gst-plugins-bad since GStreamer 1.28)
+- Design: automated release pipeline (semver tags, all platforms, approval gates)
+- Microsoft Store: product name SnapEye Studio reserved (9NP76PPPCS87); manifest display name matches; release notes
+- macOS: bundle id com.blainemiller.snapeye, Glint-style build-dmg.sh with branded background, cask template
+- Download page lists every platform with Soon/Available switches driven by docs/assets/downloads.json
+- wave.sh: keep state per wave so several waves can be tracked
+- Studio UI: header rows wrap and shrink on a phone; overflow check names the widest element (wave 2 fix)
+- local-ci: only medium and higher zizmor findings fail the workflow lint stage
+- Linux: webcam job uses the shared v4l2loopback installer
+- fmt
+- web: fix Firefox crop drag (native image drag cancelled pointer), stop waiting forever for a screen frame; tests probe whether the screen stand-in produces frames
+- Linux: fix wave-2 failures (GTK deps in ci.yml, Nix on Rust 1.99, Arch !lto, Rocky smoke without Xvfb, Flatpak elfutils, v4l2 install)
+- Linux: mock portal hands out a fresh screenshot per call; sway record script survives pipefail ls
+- studio-follow: multi-window embedding match; audio e2e gates on safety; record wave audio numbers
+- Fix one-app sound heap corruption (PROPVARIANT freed a stack blob) and load Vosk with its neighbouring DLLs
+- studio-video: wave 2 fixes (finish the MP4 before reading it, first picture before its stamp, lavapipe single thread)
+- Docs: record speech accuracy bar change and that real-speech accuracy is manual
+- vcam: fix wave 2 failures (DLL build step, CMIOExtension plist key, v4l2loopback install, PipeWire diagnostics)
+- studio-slides-out: rustfmt
+- Speech: load libvosk.dll with its own folder on the search path; caption accuracy bar 0.5 for espeak voice
+- studio-slides-out: Micros is a u64 alias (fixes the Windows-only compile error in the monitor window path)
+- Android CI: pre-resolve dependencies with retries before the emulator (Maven 429)
+- App drive: reference every GDI+ assembly for the pixel helper
+- CI waves run as one combined workflow so a wave is one result and at most one email
+- web-tests: ignore Chromium's in-incognito installability error (Playwright contexts are incognito)
+- ProPresenter import: align zip features with studio-slides (9.9, deflate-flate2)
+- zip 9 in studio-import-propresenter and studio-slides (RustSec advisories); refuse hostile archive entries
+- studio-slides: zip 9.9 (RustSec), size caps, package-escape refusal, zip-slip/bomb/symlink tests for untrusted decks
+- macOS: settings model gains captions block and clean_microphone to match the Rust golden
+- Local CI script; refresh the golden file for the new settings fields (captions, clean_microphone)
+- Fix two clippy lints on main (type complexity in AudioTap, chunks_exact in captions)
+- gate: clean autopilot row wording
+- studio-follow: workflow dispatch only (waves), gate rows pending wave
+- ProPresenter import: fill Deck.report from the import report
+- studio-follow: design note, gate rows, changelog
+- studio-follow: ONNX Runtime sentence embedder (feature onnx), WordPiece tokenizer, real-model test and CI job, embedder-aware scoring
+- Slides: stage runs ahead of the audience (lead, AdvanceTo, role layouts), import fidelity report, gate rows pending wave
+- Slides: no bundled scripture (owner decision), detect song sections/repeats/scripture in imported slides, follow views, wave-only workflow
+- studio-vcam: VirtualCamera is Send and only one can be on per process
+- Studio: virtual camera hosted in the app (Controller, Windows camera fed from the program); Send wrapper for the camera handle, which also fixes quick_vcam's build
+- studio-vcam: Controller (state, presses, UI item) for the Studio virtual camera card
+- vcam: workflow is wave-only (workflow_dispatch), added to wave.sh, gate rows pending wave
+- studio-vcam-mf: drive the media source directly like the Frame Server (always testable on Windows); CI step
+- vcam: overlay API takes a struct (clippy), tests updated
+- studio-vcam: Windows registration and ring folder tests
+- vcam: quick-mode tray entry (screen plus webcam as a camera, Windows), overlay compositor with tests
+- Gate rows and changelog for presentation mode
+- Studio UI: virtual camera and microphone card; tests
+- Slides as a compositor source: SlidesSource, lyrics-over-camera and luma-keyed deck tests through the compositor
+- Studio: camera pictures, on-air, grades and scene recall wired each tick; auto layout rules and inputs set in the Rig; gate notes
+- Studio UI: ProPresenter import report, layout_clear per scene; tests
+- Studio video: remove autolayout (the rules are studio_auto::AutoLayout's now); gate row updated
+- Studio video: VcamOutput, the virtual camera as an OutputSurface (feature vcam), tested through the ring
+- Slides: clippy
+- Slides: NDI output, SlidesSink engine for MIDI/Stream Deck/remote, monitor windows (Windows) with two-monitor CI job
+- Slides: browser output Playwright test, demo server example
+- Studio auto layout: guests join and leave at once, gallery paging, speaker enlarge with dwell, slot assignment through Studio::set_layout_slots; protocol doc
+- Studio layouts: snap, auto_assign, per-tile luma key, zoom centre, unused slots
+- vcam: design record (research, decisions, manual checklists), gate rows, changelog
+- CleanRig: accept webloud as well as web_loud
+- Studio UI: label the master's level box Glue
+- vcam: macOS camera extension (CoreMediaIO), C reader library, cable detection, macOS CI job and owner checklist
+- Camera items carry the camera's own dashboard (url, title, embeddable) for the UI fallback panel
+- Studio: add cameras of every kind from the page (VISCA, ONVIF, brand, USB, digital zoom); camera factory enabled in the app with the OS credential store
+- Studio layouts: editor presses (save, delete, assign, clear, cue layout), tiles and custom flag on layout items, scene_layout items, wire shape for tiles
+- Studio video: re-render draws every on-air scene from scene_tiles_at (closes the layout transition gap), with a test
+- studio-follow workflow: fix YAML
+- Studio video: retire the parallel layout model; layouts are studio-core's, drawn from scene_tiles with tile highlights from TileLayer.speaking; auto layout now chooses studio-core layout ids and applies them to a Studio; goldens and tests moved onto it
+- Studio layouts: tiles of any scene at a time from the edit list (outgoing scene of a transition in a re-render)
+- Studio UI: Layouts tab (picker, hotkeys, motion, slot assignment, snapping editor with per-tile style, auto layout, cue layout action, program tiles, phone picker); tests
+- studio-follow: audio end-to-end test (Vosk + espeak-ng), partial-word feeder, workflow
+- vcam: Windows Media Foundation camera source DLL, readback example, feeder Windows mode, CI script and job
+- Studio integration: protocol ids as a machine-checked list (camera and clean-up surfaces covered), a layout switched over the wire is drawn by the real compositor; gate rows pending wave
+- ProPresenter import CI: dispatch-only, in the wave list; gate row pending wave
+- Web: Browser gate rows (pending wave), crop robustness and pointer diagnostics, README notes
+- Presentation mode: show control, outputs hub, stage/key feeds, browser output over WebSocket, Chromecast CASTV2 sender with simulated receiver, mDNS discovery, AirPlay research
+- CI: studio-slides workflow (python-pptx fixtures, LibreOffice flatten, wasm32, Windows and macOS goldens)
+- Live captions while recording on Windows: audio tap, snapeye-captions glue, CLI flags, tray app strip and settings, CI test
+- ProPresenter import: map into studio-slides decks and songs, render tests through the slide engine
+- studio-follow: song tracker, scripture parser, speech follower, autopilot controller, lead, replay, teleprompter, simulator and timeline/property tests
+- studio-vcam: read-only ring, RingReader, Windows registration and MF virtual camera helper
+- Studio video: scenes with studio-core layouts drawn from scene_tiles and re-rendered from tiles_at with styled tiles, speaking highlights, source thumbnails and on-air set for the camera rig; gate rows pending wave
+- Camera factory: host-supplied transports (HTTPS, pinned certificates) via standard_with
+- Studio: speaking events (tiles, edit list, autopilot), slides cue action and host cues, presentation overlay source
+- Gate: clean-up rows pending wave, remove duplicated rows
+- Gate: fix the IP cameras row (stray column) and mark it pending wave
+- studio-clean: CleanRig control surface (cleanup state items and presses), protocol doc paragraph, tests
+- Gate: Studio I/O rows say pending wave (tested locally only)
+- ProPresenter import: format, drop slides feature until the slides crate is used
+- Studio: ProPresenter library import (.pro, .pro6, bundles, playlists, folders) with import report
+- Studio camera control glue: HTTPS HTTP client for vendor profiles with pinning, credential lookup from the secret store, cam_add arguments for added cameras, chunked replies
+- Gate: audio, speech and caption rows say pending wave; note built-ins, ducking, masking, standby
+- Gate rows for the Windows game capture work (pending wave)
+- Android gate rows: pending wave (per-push CI is off)
+- Linux gate rows: pending wave, with honest notes; shellcheck clean
+- Studio: self-tuning clean-up hosted on the microphones and master in the app, with its surface (check boxes, strength, bypass, learn, freeze, loudness); tests
+- Gate: markup and trim built, tests pending wave
+- iOS gate rows: pending wave (green on d259513 before waves)
+- vcam: Linux CI scripts and workflow (V4L2 readback, PipeWire node, virtual microphone round trip)
+- studio-vcam: pump, Linux v4l2loopback/PipeWire sinks and pactl virtual mic, vcam-feed and vcam-verify tools
+- Gate: camera and colour rows say pending wave (tested locally only)
+- Studio video: layout engine (presets over named slots, assignment, snapping, tile styles drawn by the compositor, animated changes logged for the re-render, keyed presenter tile) and auto layout rules; golden and equality tests
+- Android: icon with the teal glass lens pupil (new brand master)
+- studio-clean: StereoCleanPlugin for stereo bus slots (linked dynamics and limiter), tested in the engine
+- CI: build and test workflows run in waves instead of on every push; wave.sh and CI-WAVES.md (owner decision)
+- Studio auto layout: derive Default
+- Studio layouts: layout model with presets, motion as a pure function, project fields, rundown cue, presses and state, edit list v2 layout events, auto-layout rules, EDL comments and FCPXML markers (golden files), protocol doc
+- Gate: NDI PTZ and ONVIF TLS transports now exist in studio-io; say so
+- studio-audio-rt: stereo plugin slots on buses (linked master processing), ducking and masking wired into the engine
+- Studio IP camera settings: vendor HTTP profiles (Axis, Reolink, Dahua, Hikvision, PTZOptics) as data with Basic/Digest/token sign-in, brand detection, per-vendor camera simulators, dashboard panel descriptor, cam_add/cam_remove presses; gate row and docs
+- Studio control: route MIDI notes, Stream Deck keys and remote commands to the presentation engine; slides requests on /api/studio
+- studio-vcam: frame ring (seqlock, overrun/underrun/format change), config, health, no-signal card, mirror/flip, YUV conversion, session, capability text
+- Android: new brand icon (adaptive, themed, notification, Play 512) with a size test
+- Studio UI: Autopilot panel, per-role stage views with lead and position marker, optional Bible and songbook files (nothing bundled); tests
+- macOS: regenerate app icon from the teal-lens master; recording shown by a red dot badge on the menu bar mark
+- iOS: regenerate icon set from the teal-lens master (square corners on every overlay, new dark gradient stops)
+- Studio self-tuning audio clean-up: studio-clean DSP crate, metrics crate, tests, engine hosting, quick-mode microphone option, design doc and gate rows
+- App icon: teal glass-lens pupil instead of a red one (owner preference); all sizes regenerated
+- iOS: new brand icon set (any, dark, tinted) from the master SVGs, generator script, catalogue slot test
+- macOS: brand app icon set and menu bar template images (recording state draws a red pupil), generator script and asset catalogue test
+- Design and gate: virtual camera and virtual microphone (owner idea)
+- New app icon: a viewfinder around an eye with a red record pupil; mono variant; all shipped sizes regenerated
+- studio-slides: slide/song/scripture model, deterministic layout and text engine, PPTX/PDF/OpenLyrics importers, built-in public-domain scripture
+- Studio: Studio::take_scene_changes hook (program and preview changes with origin), camera presses in the protocol doc, camera rig in the protocol drift tests
+- Studio I/O: NDI PTZ and camera control through the NDI receiver (NdiPtzApi), SOAP transport with HTTPS and pinning for ONVIF control
+- Design and gate: picture-in-picture and Zoom-style multi-view layouts (owner idea)
+- Studio: camera control rig joins the app's surface and tick; page merges camera items from both surfaces
+- Studio video: colour grades are stored with a recording (grades.json) so the re-render can reuse them
+- Design and gate: formatting-preserving slide import and ProPresenter library import (owner idea)
+- Studio camera control and colour matching: studio-camera (VISCA, ONVIF, NDI PTZ, UVC, smooth moves, presets, digital zoom, hardware-first match, Cameras surface), per-source colour stage in studio-video, simulators and known-error colour tests, docs and gate rows
+- Design: presentation content is parsed from the user's own slides; nothing is bundled (owner decision)
+- Design and gate: autopilot that follows singers and speakers; audience and stage views with a lead (owner idea)
+- Remote: test that every script the Studio page imports is served
+- Studio UI: optional Presentation tab (slides, songs and scripture, outputs, stage display, looks, livestream layer, phone clicker); busy state for camera discovery; tests
+- cameras test: loopback latency may be 0 ms
+- CameraManager: discovery and tests run in the background (the page keeps answering), health handle for other threads
+- Design and gate: presentation mode (slides, songs, scripture, multi-screen, Chromecast, AirPlay) (owner idea)
+- Studio UI tests: wait for the fader press instead of racing the re-render
+- Per-app audio: keep the activation objects alive (heap corruption), traces; game mode drops to 30 fps without a GPU encoder
+- Studio: network camera manager joins the app's surface; page reads its camera items
+- studio-video: install onnxruntime from a hash-locked requirements file
+- Changelog: Studio IP cameras
+- Studio IP cameras: add-by-address with ONVIF read-back and first-picture timing, camera manager surface (discover, test, add, trust, remove) with logins only in the credential store, tested; gate row
+- Studio IP cameras: ONVIF device information and stream address (WS-Security digest), HTTP client, trust-on-first-use certificate pinning, tested against a pretend camera
+- studio-io: clippy fixes in discovery
+- Studio IP cameras: WS-Discovery, SSDP and mDNS discovery merged into one list, tested against simulated responders
+- Studio IP cameras: supervised camera source (reconnect, continuous timeline, health), H.264/H.265/MJPEG verified by decoding what arrives
+- Studio UI: Cameras tab (PTZ, presets, per-camera controls, network cameras with test and trust, embedded camera page, colour matching with lock, scopes and drift) with tests
+- Studio IP cameras: RTSP client (Digest/Basic, TCP interleaved and UDP, H.264/H.265/MJPEG depacketisers, health stats), test RTSP camera, certificate pinning, tested
+- macOS gate: DMG dry run, MAS static checks, webcam paths and captions proven in CI run 47020351107
+- studio-color: colour maths, CIEDE2000, white balance, curve/CDL fit, 3D LUT and .cube, scopes, chart locator and solver, MatchSession; synthetic multi-camera tests
+- Studio integration: a directed recording's edit list matches the files it wrote (EDL and FCPXML), doc and surfaces agree both ways
+- Studio: Record writes real media through the video engine, the director hears the mixer channels, heard phrases reach the autopilot (standby_heard); tests and CI
+- studio-io: CameraDescriptor, the shared type for network cameras
+- Studio I/O: NDI input thread with reconnect, macOS Keychain store, gate wording
+- Studio UI: self-tuning clean-up check-box panel (feature toggles, strength, working meters, Learn, Freeze, Bypass, master loudness) with tests; keep focus handling from eating clicks
+- Studio encode on Windows: Media Foundation H.264 and AAC encoders producing stream packets, selected first; end-to-end test parametrised by platform
+- Design and gate: IP cameras with a web dashboard (owner idea)
+- Studio: captions controls reach the real engine (burn-in layer, hide, delay, correct, rehearsal lines); page keeps typed text across polls; tests and gate
+- studio-io: clippy fixes in the encoder code
+- Studio encode: ProgramEncoder seam, ffmpeg software encoder (x264+AAC) with encoder selection, NV12/PCM helpers, capture-to-RTMP end-to-end test decoded back
+- macOS: live captions (on-device recogniser, cue rules and SRT/VTT golden-tested against Rust), caption panel, gate rows
+- Gate: say how the exports are checked
+- Studio core: structural property tests for the EDL and FCPXML exports (continuity, well-formedness) over random edit lists
+- studio-video: fix clippy repeat_vec_with_capacity in the neural input
+- Web: microphone clean-up option (the browser's own noise, echo and level control), tested
+- Linux: X11 on-screen picker (drag a region, point at a window), driven by real pointer events in CI
+- Studio integration: a microphone through the real audio engine cuts the real compositor's picture
+- Studio video: titles on air are recorded and replayed in the re-render, Latin-1/Greek/Hiragana glyphs for the built-in title renderer
+- macOS: DMG build and verify scripts, manual release workflow (dry run without secrets), MAS static checks, live webcam overlay and camera-file test
+- studio-audio-rt: built-in processor host and composite host, so clean-up DSP shares chains with VST3 slots
+- Linux CI: Wayland recording on headless Sway with the wlroots portal; V4L2 camera via v4l2loopback (best effort)
+- CI: studio-video and studio-onnx move to their own workflow so shared-CI cancellation cannot hide their results
+- Design and gate: camera control (optical zoom, PTZ, exposure, white balance) and colour matching across cameras (owner idea)
+- Design and gate: self-tuning audio clean-up as check boxes (owner idea)
+- Web: fix title bar overflow on narrow screens, trace page state in test logs
+- TESTING: what studio-video can only show on a real GPU or device
+- Studio video: neural matter behind the Keyer contract (ONNX Runtime loaded at run time, feature onnx), pre/post-processing tests, model list with licence notes, studio-onnx CI job with a hand-built model
+- Workflows: pin the Arch image, fix action version comments, scope auto-merge write permissions to its job
+- Studio: Rig hosts the real video engine (GPU or software), autopilot and audio-rt mixer on a tick thread, started on open and stopped on close; chroma and mixer reach it; fix a PowerShell syntax error in windows-app.ps1
+- Replay: --separate-tracks; game mode test measures the game's own work, not frames per second; per-app audio trace; docs
+- gate: macOS intro wording
+- macOS gate rows: tested (CI run 47011642770 green: core with live ScreenCaptureKit, app, sandbox entitlements, UI tests)
+- Studio video: Engine::chroma_items and chroma_surface_press for the Surface wire format
+- CI: CodeQL, Scorecard and the supply-chain scan run on pull requests and their schedules, not on every push to main (owner decision)
+- Studio UI: chroma state and presses over the wire format; ?engine=http for the full page; tests
+- Studio video: chroma key presses (on, set, preset, pick, keyer, external) and per-layer state for the Studio page, per-scene effects, external keyer wired through the engine; tests
+- CI: one run per workflow and branch with at most one waiting
+- macOS: Debug builds unsandboxed so UI tests can read the app's output
+- Studio UI: chroma key and background removal controls per layer (eyedropper, tolerance, softness, despill, erode, feather, light wrap, garbage and holdout mattes, views, keyer choice) with tests
+- Studio devices: midir and hidapi back ends (features), hardware-free smoke tests, CI job on all three OSes
+- Studio WebRTC: phone/browser receiver (offer code, mailbox answer, H.264 and Opus out) and WHIP publisher on webrtc-rs, tested over loopback; gate rows updated
+- Studio: Start menu shortcut and open-at-sign-in toggle; gate rows
+- Studio: mixer joins the engine (mute, gain, levels) in the app and the adapter; wire-format tests
+- Android: bubble test builds its lifecycle off the main thread
+- Studio UI: captions panel (controls, live hearing line, program burn-in preview, corrections) with tests; boolean click args
+- macOS: controls window opens at launch in UI-test mode (AppKit window), shared model
+- Studio SRT output: MPEG-TS muxer (cross-checked with ffprobe on real x264/AAC), SRT publisher on the shared streaming supervisor, tests against a real SRT listener
+- Studio video: light wrap, numeric matte-error tests on known-alpha synthetic frames, neural matter contract with a deterministic fake, licence notes; gate row
+- Studio integration: control door reaches the audio engine's own mixer behind a lock
+- Android: hands-free connecting through the computer's mailbox; gate notes
+- Android: camera bubble over screen video (overlay permission, camera foreground type), emulator test
+- studio-audio-rt: Engine::mixer_ref for the control surface's read side
+- studio-video: Windows test for the screen as a capture source
+- Studio integration: Autopilot split from the studio it drives, Projected/PilotSurface for engines behind a lock, mixer set_option checks the id before the value, studio-integration crate (protocol doc vs real parts, director into the real compositor, audio engine mixer)
+- Studio video: chroma keyer (despill, erode, feather, garbage and holdout mattes, colour picker), external keyer hook over a pipe, tests and golden
+- macOS: compositor geometry and pixel tests; gate row
+- macOS: audio mixer (one mixed track), phone camera receiver (WebRTC), folder bookmark for the sandbox, release-gate rows and changelog
+- iOS: RecordingWriter (shared by the broadcast extension, tested with synthetic media), real WebRTC loopback test, unit-test target; gate rows
+- Design: CorridorKey is supported through the external-keyer hook only (owner decision)
+- Studio: live caption tool on the real microphone (cpal), sidecar files on stop, CI smoke on the virtual microphone
+- Studio video: stinger animations from PNG sequences (live and re-render), preview and independent sanctuary outputs through the engine, tests
+- Studio: standby wired to the engine (duck mics, music bed, exact restore), StandbyListener for live audio, and a stricter near-miss rule (every word must resemble its phrase word: 'cut the seed' no longer matches 'cut the feed')
+- Design and gate: chroma key and background removal; CorridorKey licence position
+- studio-io captions: cues longer than two 608 lines become consecutive captions instead of losing words
+- Studio captions in the stream: CEA-608 in H.264 SEI for stream and backup, resync after reconnect, sequenced caption POST outbox, tested against the local ingest
+- Studio speech workflow also runs on caption changes
+- Studio: live captions (open-speech Vosk recogniser with word times, caption session, sidecar writer, accuracy and timing e2e test, gate rows)
+- Studio video: caption cues carry an id (provisional replaced by id), explicit line breaks honoured
+- Studio video: caption layer (timed cues burned into the program and the delayed stream, wrap, safe areas, fade), captions.json with recordings, re-render with captions; golden and end-to-end tests
+- Studio: studio-captions (cues, readable-caption rules, line breaking, provisional cues, WebVTT/SRT with golden files, delay buffer)
+- studio-io: RTMPS over rustls with the system roots, TLS test ingest, address fallback
+- Studio: phone page and /api/studio on the remote server, Windows CI for Studio mode, gate rows, changelog, UI design note
+- Studio: window and lazily started engine in the tray app (Open Studio, --studio), protocol adapter for the page, wire-format tests
+- CI: studio-ui job (Chromium against the fake engine, screens uploaded)
+- Studio UI: switcher, scenes, titles, rundown, mixer, auto-director, standby, edit-list editor, stream and record, setup wizard, phone remote view; deterministic fake engine; Playwright tests
+- Studio I/O: honest gate rows, licensing position for NDI, changelog
+- Fix workspace resolution: cpal 0.16 (shares alsa-sys with midir; 0.18 conflicted on the alsa native library link)
+- Studio video: release-gate rows, changelog and testing notes
+- Linux CI: mock portal exposes lowercase version; clearer Sway checks
+- Studio video: Windows glue (Media Foundation cameras, MP4 writer and reader, output windows) in snapeye-platform; capture-backed screen sources; output set; Windows tests
+- Studio: WASAPI/CoreAudio/ALSA device backend (cpal, optional feature), capture tool, device CI job; plugin instances are Send; tests find class ids by name (byte order differs on Windows)
+- Studio: gate rows and changelog for audio engine, VST3 host, speech, multitrack
+- Studio control: composite surface, /api/studio protocol endpoint on the remote, MIDI mapping and router, Stream Deck protocol and glue, all tested with fakes
+- Design and gate: live captioning (owner idea)
+- macOS CI: fix workflow YAML (colon in a step name)
+- macOS docs: RELEASING-MACOS.md, TESTING.md macOS section with the TCC research
+- Android: Robolectric on API 35 only (one jar); gate rows and changelog
+- Studio video: live engine, ISO recording with edit list and manifest, re-render through the compositor (equals live frame for frame), tests
+- Studio: spoken standby/resume end-to-end test (Vosk, TTS clips, state machine) and its CI workflow with pinned downloads
+- Studio: studio-speech (Vosk recogniser loaded at run time behind the studio-auto Recogniser interface, audio helpers)
+- Studio phone sources: signalling mailbox on the remote server, token links on any page, phone.js connection code in Rust (checked against a browser-made code)
+- macOS: live ScreenCaptureKit tests for CI, recording ends at stop time; drop get-task-allow check
+- Apple CI: push runs no longer cancel each other
+- App test: reference the loaded System.Drawing assembly
+- CI: run the Studio engine tests as their own step on every OS
+- macOS: offline video writer mode with bounded waits and a dropped-frame counter (fixes flaky frame count on slow runners)
+- iOS UI tests: find tabs by label so iPad's floating bar and sidebar work
+- VR: drop an unused field
+- studio-io: stream keys in the OS credential store (Windows Credential Manager), redaction, key-free stream targets
+- Browser client: Firefox/WebKit/Chromium e2e, PWA, a11y, mobile and visual suites; a11y fixes in the page
+- VR recording: the eye is drawn at the texture's origin, so crop from there
+- Studio video: program delay buffer (compressed segments, byte budget, shrink events, 30 s cap) with tests
+- studio-io: RTMP publisher, local test ingest, streaming supervisor with backup recording and reconnect
+- Studio: out-of-process VST3 hosting (worker, shared-memory audio, crash and hang isolation), chain state save/restore, tests against a real test plugin
+- Studio: VST3 host (module loading, instance, state, scan) and a Rust-built test plugin (gain, tone, crasher)
+- studio-video: clippy fix in tests
+- Studio video: sources (test pattern, colour, image, scripted, show clock), simple title rasteriser, program renderer with live and edit-list plans; re-render equals live test
+- Windows: replay buffer, game mode, one program's sound, encoder selection; tests for each and for the capture countdown
+- SnapEyeKit: compare resolved paths in inbox test
+- Linux packaging (deb, rpm, AppImage, Flatpak, AUR, Nix), CI install tests, release notes and gate rows
+- macOS CI: TCC / ScreenCaptureKit probe job
+- macOS CI: use the pinned upload-artifact SHA already in use
+- macOS: SwiftUI menu bar app, ScreenCaptureKit capture, recorder, hotkeys, remote, project.yml, entitlements, UI tests, CI app job
+- Studio video: wgpu compositor (layers, transforms, crop, opacity, luma and chroma key, cut/fade/dip/slide/wipe/stinger), model-checked tests, CI job on software adapters
+- iOS: RELEASING-IOS.md, release gate rows, changelog
+- Android CI: show what Robolectric was given when tests fail
+- studio-io: test clippy fix
+- studio-io: clippy clean
+- Studio I/O: NDI input and output by run-time loading, with a fake NDI runtime test shim
+- iOS app: SwiftUI phone camera (WebRTC), remote, capture (ReplayKit in-app + broadcast extension), UI tests, CI
+- Android: release notes doc, signing setup, manual signed-build job (publishes nothing)
+- studio-audio-rt: clippy as_chunks
+- Android: instrumented tests (WebRTC loopback with the browser code format, MediaCodec recorder, gallery, app launch) and the emulator job
+- Studio: studio-audio-rt engine (input and master plugin chains, program delay, multitrack recorder with overdub alignment); fix chain bypass latency
+- Linux: tray app (tray or window fallback, installer, reveal), recording and app CI jobs, ~/Desktop fallback
+- macOS: Swift core package (naming, settings, hotkeys, capture pipeline, video writer, remote server), golden tests shared with Rust, CI job
+- Web: test the remote engine against the real snapeye-remote server (fake_controller example), run in CI
+- Studio: wire protocol doc, release gate rows (engine logic only, rest stays unbuilt), changelog
+- Web tests: shared phone-code golden vectors (offer/answer, compressed/plain, bad inputs) at tests/fixtures/phone-codes.json
+- Android: camera, capture and about screens, QR scanning, store basics, icon; lint clean
+- Studio: studio-audio crate (mixer graph, meters, soft clip, delay and latency compensation, plugin chain description and host trait with fakes)
+- Trim: re-encoded clips start at their first kept picture; app tests drive the markup and trim windows; changelog
+- SnapEyeKit: phone-code codec (deflate-raw), remote client, camera session, design tokens, tests; Apple CI with browser interop
+- Linux: VR target unsupported in the recorder
+- Linux recording (GStreamer pipeline, encoders, audio, webcam, portal ScreenCast), mp4 reader; ignore the automatic whole-screen monitor
+- TESTING.md: how Linux is tested in CI
+- Linux CI: mock desktop portal test and a headless Sway session
+- Docs: VR row in the release gate, changelog, testing notes
+- Tray and toolbar: VR eye capture and recording, shown only while SteamVR is running
+- Markup and trim windows in the tray app: Rust commands, markup.html, trim.html, preview buttons; fmt
+- Studio: studio-auto crate (voice activity, auto-director with look-ahead, keyword spotting, standby/resume state machine, fake recogniser, replay harness, property tests)
+- Linux backend: the VR eye target is reported as unsupported there
+- VR per-eye capture on Windows: SteamVR loader, mirror-texture feed, --vr for shot and record, fake openvr_api.dll and CI job
+- VR per-eye capture: eye and hidden-area crop maths, test pattern, OpenVR ABI table checked against the vendored header
+- Android: also resolve the API 35 Robolectric jar offline
+- Android: Robolectric runs offline from a Gradle-resolved Android jar (CI download failed)
+- Core logic for the replay buffer, encoder selection, game mode and one app's sound; capture countdown as a tested function
+- Studio: studio-core crate (scenes, transitions, titles, rundown, edit list with EDL and FCPXML export, project file, state/press surface)
+- Linux backend: X11 and Wayland stills, displays, windows, hotkeys, clipboard; CI on a real X server
+- Trim: snapeye trim command, probe --length, CI job that records, cuts (copy and re-encode) and decodes the clips
+- Trim: Media Foundation inspect and trim (keyframe copy, or decode from the keyframe and re-encode)
+- Trim: planner chooses keyframe copy or re-encode, frame snapping, output names
+- Markup: fix arrow head test
+- Markup: annotation document, undo/redo and a deterministic rasteriser (arrow, rectangle, ellipse, text, highlight, pixelate, blur, crop)
+- Android: remote screen with Compose tests against a fake SnapEye host; CI workflow
+- Android: phone remote client, pairing and model with tests
+- Android: Gradle project and the phone-camera code codec, proven against shared golden vectors
+- Revert "Release 1.0.0"
+- Design: Tauri stays on desktop; Swift on Apple devices, Kotlin and Compose on Android
+- Browser client as an installable app shell (full window, panels, tab bar on phones, offline); native first, web second recorded in the design
+- Browser client redesign: a workspace with a stage, a library and grouped settings
+- Phone as a camera: WebRTC link and code, no server; used as the webcam and microphone in recordings
+- Browser client (docs/app): screenshots with crop, recording with mic, webcam overlay and separate camera file, features shown only where the browser supports them
+- Docs: site, README and security notes match what works; web-first plan and Studio-as-a-mode
+- Document releasing; changelog
+- Windows release workflow: x64 and ARM64 portable zips, unsigned MSIX and bundle for the Store, checksums, tag-driven GitHub release
+- Raise MSRV to 1.92 (Tauri needs it); wait for the remote's port to close in the test
+- Uninstall: pass the cleanup command line to cmd as written; retry Esc in the toolbar test
+- Uninstall: run the folder cleanup from the temp folder without a console flag clash; name leftovers in the test
+- App test: drive the remote with HttpClient so the 303 pairing reply can be read
+- App test: click the toolbar's padding before Esc; read the 303 reply from the error; design: Studio is a mode of SnapEye
+- App test: find windows by enumeration; print how long the settings window took
+- Phone remote: a web page on the local network that drives the tray app
+- App: embed the UI with custom-protocol so plain cargo builds work; log window errors; Studio cross-platform design
+- Tray app (Tauri), per-user installer, webcam performance fixes, snapeye-cli rename
+- Webcam overlay: camera capture, test-pattern camera, GPU-side overlay, separate full-resolution file
+- Two audio tracks: list system first (the MP4 writer reverses stream order)
+- probe: read audio from the reader whose output type was set; clippy clean
+- probe: read audio buffers as bytes (not guaranteed aligned for f32)
+- probe: skip empty audio buffers
+- Tests wait for the recorder and overlay to be ready instead of guessing; fresh decoder per audio track
+- Relicense to AGPL-3.0-or-later; probe wrap-around; microphone access message and CI consent; audio offset
+- Audio optional by default; correct the virtual audio driver pin; video tests say --audio none
+- Audio recording on Windows: system sound and microphone, kept on the recording clock
+- Video recording on Windows: capture to H.264 MP4, record command and hotkey, probe tool
+- Exclusive fullscreen: probe the game's window and refuse only when it is unreadable
+- Exclusive-fullscreen detection with a clear error; native test window; script fixes
+- HDR capture, on-screen picker, test game and synthetic input; CI scenarios
+- CI: run Windows displays on the working branch
+- CI: mixed DPI, 4K high-scale and HDR probe scenarios; per-display config scripts
+- Windows gaps verified in CI; docs and site status updated
+- selftest: probe the edge of a real display, not the desktop's bounding corner
+- CI: correct CDS_NORESET flag so the second display actually moves
+- CI: explicit exit codes; wait for the driver installer
+- CI: multi-display scenarios via a pinned virtual display driver; 175% scale
+- CI: set the display resolution before the scale (small modes only offer 100-125%)
+- Add selftest, display scale reporting, and Windows display CI
+- Fix CI: raise MSRV to 1.88, test the placeholder directly, strict Windows capture
+- Windows stills backend: capture, output, hotkeys, CLI
+- Site: keep meta descriptions within 160 characters, and check it
+- Add marketing site, repo security tooling, and community files
+- Scaffold SnapEye: core model, platform seam, CLI, docs, CI

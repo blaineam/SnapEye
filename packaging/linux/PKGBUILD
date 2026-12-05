@@ -1,6 +1,6 @@
 # Maintainer: SnapEye contributors <https://github.com/blaineam/SnapEye/issues>
 pkgname=snapeye
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc='Screenshots and screen recording from the tray (Wayland and X11)'
 arch=('x86_64' 'aarch64')

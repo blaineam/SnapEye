@@ -5701,7 +5701,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "snapeye-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "gtk",
@@ -5733,7 +5733,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-captions"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "snapeye-core",
  "studio-captions",
@@ -5742,7 +5742,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "snapeye-captions",
@@ -5753,7 +5753,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5764,7 +5764,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-fake-openvr"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "snapeye-core",
  "snapeye-platform",
@@ -5774,21 +5774,21 @@ dependencies = [
 
 [[package]]
 name = "snapeye-gst-record"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "snapeye-micclean-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "snapeye-core",
 ]
 
 [[package]]
 name = "snapeye-output"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "dirs",
@@ -5801,7 +5801,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-platform"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "png",
@@ -5818,7 +5818,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-remote"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "getrandom 0.4.3",
  "qrcode",
@@ -5828,7 +5828,7 @@ dependencies = [
 
 [[package]]
 name = "snapeye-testkit"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "image",
  "snapeye-core",
@@ -6025,7 +6025,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "studio-au"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -6035,7 +6035,7 @@ dependencies = [
 
 [[package]]
 name = "studio-audio"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -6046,7 +6046,7 @@ dependencies = [
 
 [[package]]
 name = "studio-audio-rt"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "claxon",
  "cpal",
@@ -6059,7 +6059,7 @@ dependencies = [
 
 [[package]]
 name = "studio-auto"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proptest",
  "serde",
@@ -6070,7 +6070,7 @@ dependencies = [
 
 [[package]]
 name = "studio-camera"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "libc",
@@ -6087,7 +6087,7 @@ dependencies = [
 
 [[package]]
 name = "studio-captions"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6095,7 +6095,7 @@ dependencies = [
 
 [[package]]
 name = "studio-clean"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ebur128",
  "serde",
@@ -6108,14 +6108,14 @@ dependencies = [
 
 [[package]]
 name = "studio-clean-metrics"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "studio-clean",
 ]
 
 [[package]]
 name = "studio-color"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6124,7 +6124,7 @@ dependencies = [
 
 [[package]]
 name = "studio-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proptest",
  "roxmltree",
@@ -6135,7 +6135,7 @@ dependencies = [
 
 [[package]]
 name = "studio-follow"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ort",
  "serde",
@@ -6146,7 +6146,7 @@ dependencies = [
 
 [[package]]
 name = "studio-host"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -6171,7 +6171,7 @@ dependencies = [
 
 [[package]]
 name = "studio-host-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde_json",
  "studio-core",
@@ -6184,7 +6184,7 @@ dependencies = [
 
 [[package]]
 name = "studio-import-propresenter"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -6200,7 +6200,7 @@ dependencies = [
 
 [[package]]
 name = "studio-integration"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proptest",
  "roxmltree",
@@ -6217,7 +6217,7 @@ dependencies = [
 
 [[package]]
 name = "studio-io"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6260,7 +6260,7 @@ dependencies = [
 
 [[package]]
 name = "studio-pilot"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "serde",
@@ -6277,7 +6277,7 @@ dependencies = [
 
 [[package]]
 name = "studio-plugin-window"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -6290,7 +6290,7 @@ dependencies = [
 
 [[package]]
 name = "studio-slides"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "fontdue",
@@ -6305,7 +6305,7 @@ dependencies = [
 
 [[package]]
 name = "studio-slides-out"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
@@ -6327,7 +6327,7 @@ dependencies = [
 
 [[package]]
 name = "studio-speech"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libloading 0.9.1",
  "serde_json",
@@ -6343,7 +6343,7 @@ dependencies = [
 
 [[package]]
 name = "studio-vcam"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cpal",
  "font8x8",
@@ -6359,14 +6359,14 @@ dependencies = [
 
 [[package]]
 name = "studio-vcam-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "studio-vcam",
 ]
 
 [[package]]
 name = "studio-vcam-mf"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "studio-vcam",
  "windows 0.101.0",
@@ -6375,7 +6375,7 @@ dependencies = [
 
 [[package]]
 name = "studio-video"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "font8x8",
@@ -6404,7 +6404,7 @@ dependencies = [
 
 [[package]]
 name = "studio-vst3"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libloading 0.9.1",
  "memmap2",
@@ -6418,7 +6418,7 @@ dependencies = [
 
 [[package]]
 name = "studio-vst3-testplugin"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "objc2",
  "objc2-app-kit",
