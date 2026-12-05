@@ -2,8 +2,10 @@
 # Records a real X session with real GStreamer, PipeWire audio and a test camera, then checks the
 # files with ffprobe/ffmpeg. Run inside xvfb-run and dbus-run-session.
 set -euo pipefail
-cargo build --locked -p snapeye-cli -p snapeye-gst-record
-cli=$PWD/target/debug/snapeye-cli
+# Optimised: the microphone clean-up runs in real time only when it is, and a recording ends when the
+# clean-up has caught up (an unoptimised build on a slow runner took 130 s to do 12 s of sound).
+cargo build --release --locked -p snapeye-cli -p snapeye-gst-record
+cli=$PWD/target/release/snapeye-cli
 # shellcheck source=scripts/ci/linux-sound.sh
 source scripts/ci/linux-sound.sh
 export SNAPEYE_DEBUG_PIPELINE=1
