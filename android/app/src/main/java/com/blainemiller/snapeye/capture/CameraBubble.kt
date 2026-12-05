@@ -37,13 +37,7 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
     fun show() {
         if (view != null || !canShow(context)) return
         val size = sizePx(context)
-        val root = object : FrameLayout(context) { override fun performClick() = super.performClick() }
-        root.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setOval(0, 0, v.width, v.height)
-        }
-        root.clipToOutline = true
-        root.setBackgroundColor(BACKGROUND)
-        root.contentDescription = "Your camera, shown on the video"
+        val root = createView(context)
         val lp = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT,
@@ -58,6 +52,7 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
             }
             true
         }
+        @Suppress("ClickableViewAccessibility") // createView's FrameLayout overrides performClick
         root.setOnTouchListener(drag)
         wm.addView(root, lp)
         view = root
@@ -81,6 +76,17 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
     }
 
     companion object {
+        /** The bubble's window content: a round, dark-backed frame. Also used by tests to render it for real. */
+        fun createView(context: Context): FrameLayout {
+            val root = object : FrameLayout(context) { override fun performClick() = super.performClick() }
+            root.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) = o.setOval(0, 0, v.width, v.height)
+            }
+            root.clipToOutline = true
+            root.setBackgroundColor(BACKGROUND)
+            root.contentDescription = "Your camera, shown on the video"
+            return root
+        }
         fun canShow(context: Context) = Settings.canDrawOverlays(context)
         /** The window colour behind the camera picture; also what shows while the camera starts. */
         const val BACKGROUND = 0xFF1B2030.toInt()
