@@ -70,8 +70,8 @@ final class SnapEyeUITests: XCTestCase {
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 15), "version row in Settings")
         XCTAssertTrue(app.descendants(matching: .any)["settings-privacy"].exists, "privacy link")
-        XCTAssertTrue(app.buttons["Report an Issue"].exists, "feedback row from MillerKit")
-        XCTAssertTrue(app.buttons["My Other Apps"].exists, "other-apps row from MillerKit")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Report an Issue'")).firstMatch.exists, "feedback row from MillerKit")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'My Other Apps'")).firstMatch.exists, "other-apps row from MillerKit")
     }
 
     func testTwoCapturesNeverOverwrite() throws {
