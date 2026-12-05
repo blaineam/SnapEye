@@ -30,6 +30,36 @@ enum ReaderTrace {
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
 
+/// UI-test mode: pings the main thread every 250 ms from a background thread and notes every gap over a second, so a blocked
+/// or starved main thread (which delays presses and state updates) shows up in the trace as itself and not as an engine stall.
+enum MainThreadWatchdog {
+    nonisolated(unsafe) private static var lastPong = Date()
+    nonisolated(unsafe) private static var started = false
+    private static let gate = NSLock()
+    static func start() {
+        gate.lock(); defer { gate.unlock() }
+        guard !started else { return }
+        started = true
+        let t = Thread {
+            var reported = false
+            while true {
+                Thread.sleep(forTimeInterval: 0.25)
+                let ping = Date()
+                DispatchQueue.main.async { gate.lock(); lastPong = Date(); gate.unlock() }
+                Thread.sleep(forTimeInterval: 0.25)
+                gate.lock(); let silent = Date().timeIntervalSince(lastPong); gate.unlock()
+                if silent > 1 {
+                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), load \(ProcessInfo.processInfo.thermalState.rawValue)/\(ProcessInfo.processInfo.activeProcessorCount) cpus") }
+                    reported = true
+                } else if reported {
+                    ReaderTrace.note("WATCHDOG main thread answering again"); reported = false
+                }
+            }
+        }
+        t.name = "snapeye.watchdog"; t.qualityOfService = .userInteractive; t.start()
+    }
+}
+
 /// The file reader's work runs at the highest priority. On a loaded machine (a CI runner encoding seven files in software while it
 /// plays a clip) a reader at the engine thread's priority waited seconds for its first picture and for every seek, the engine saw
 /// the clip fall behind and restarted it, which made it slower still. `sync` donates the caller's wait to the reader's thread.

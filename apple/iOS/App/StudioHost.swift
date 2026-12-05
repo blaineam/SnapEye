@@ -20,7 +20,18 @@ final class StudioHost: @unchecked Sendable {
     }
 
     func dispatch(json: String) -> String? {
+        let label = String(json.prefix(90))
+        let asked = Date()
+        let onMain = Thread.isMainThread
         lock.lock(); defer { lock.unlock() }
+        let waited = Date().timeIntervalSince(asked) * 1000
+        let started = Date()
+        defer {
+            let took = Date().timeIntervalSince(started) * 1000
+            if took > 200 || waited > 200 || label.contains("record") || label.contains("source_") {
+                ReaderTrace.note("dispatch \(label) main=\(onMain) waited \(Int(waited)) ms for the lock, engine took \(Int(took)) ms")
+            }
+        }
         guard let p = snapeye_studio_dispatch(handle, json) else { return nil }
         defer { snapeye_studio_string_free(p) }
         return String(cString: p)

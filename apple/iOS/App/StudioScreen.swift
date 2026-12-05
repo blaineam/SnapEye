@@ -171,6 +171,7 @@ final class StudioController: ObservableObject {
 
     func toggleCamera(_ cam: StudioCamera) {
         guard let choice = cameraChoices[cam.id] else { return }
+        ReaderTrace.note("toggleCamera \(cam.id) tapped, running=\(running[cam.id] != nil)")
         Task { @MainActor in
             if let src = running[cam.id] {
                 await model.press("source_remove", arg: ["id": cam.id])
@@ -178,6 +179,7 @@ final class StudioController: ObservableObject {
             } else {
                 if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { return }
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
+                ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
                 guard model.message == nil else { return }
                 let src = makeSource(choice), host = host, id = cam.id
                 do { try src.start { w, h, rgba in host.pushFrame(source: id, width: w, height: h, rgba: rgba) }; running[cam.id] = src }
@@ -248,7 +250,7 @@ struct StudioScreen: View {
                 photo = nil
             }
         }
-        .onAppear { controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { MainThreadWatchdog.start() }; controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
         .onDisappear { controller.stop() }
         .overlay(alignment: .topLeading) { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { BridgeTraceProbe() } }
     }
@@ -259,7 +261,7 @@ struct StudioScreen: View {
 struct BridgeTraceProbe: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 2)) { _ in
-            Text(ReaderTrace.dump().suffix(40).joined(separator: "\n")).font(.system(size: 1)).opacity(0.01)
+            Text(ReaderTrace.dump().suffix(200).joined(separator: "\n")).font(.system(size: 1)).opacity(0.01)
                 .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
                 .accessibilityIdentifier("bridge-trace")
         }

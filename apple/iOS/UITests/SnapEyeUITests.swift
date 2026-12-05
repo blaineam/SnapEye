@@ -68,6 +68,14 @@ final class SnapEyeUITests: XCTestCase {
         if close.exists { close.tap() }
     }
     /// The Record button: its value is the engine's recording phase (idle, preparing, recording, stopping).
+    /// The app's own diary (dispatch timings, file writers, main-thread watchdog), line by line so the CI log filter keeps it.
+    func dumpDiag(_ why: String) {
+        let e = app.staticTexts["bridge-trace"]
+        let text = e.exists ? e.label : "(no trace element)"
+        print("RECDIAG ---- \(why) ----")
+        for l in text.split(separator: "\n") { print("RECDIAG " + l) }
+    }
+
     var recordButton: XCUIElement {
         app.buttons["studio-record"]
     }
@@ -196,12 +204,14 @@ final class SnapEyeUITests: XCTestCase {
             return XCTWaiter().wait(for: [e], timeout: seconds) == .completed
         }
         recordButton.tap()
-        XCTAssertTrue(waitForPhase("recording", 60), "recording started: \(String(describing: recordButton.value))")
+        let recording = waitForPhase("recording", 60)
+        if !recording { dumpDiag("recording never started") }
+        XCTAssertTrue(recording, "recording started: \(String(describing: recordButton.value))")
         let stopTapped = Date()
         recordButton.tap()
         let stopped = waitForPhase("idle", 90)
         print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, phase \(String(describing: recordButton.value))")
-        if true { print("RECDIAG bridge trace:\n" + (app.staticTexts["bridge-trace"].exists ? app.staticTexts["bridge-trace"].label : "(no trace element)")) }
+        dumpDiag("after Stop, phase \(String(describing: recordButton.value))")
         XCTAssertTrue(stopped, "stopping returns to idle: \(String(describing: recordButton.value))")
         // The mixer is in the Audio panel.
         openPanel("audio")
@@ -219,7 +229,9 @@ final class SnapEyeUITests: XCTestCase {
         cam.tap()
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'camera'")).firstMatch
-        XCTAssertTrue(scene.waitForExistence(timeout: 45), "the camera became a scene in the strip")
+        let appeared = scene.waitForExistence(timeout: 45)
+        if !appeared { dumpDiag("camera scene missing; strip: \(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).allElementsBoundByIndex.map { $0.identifier + "=" + $0.label }.joined(separator: " | "))") }
+        XCTAssertTrue(appeared, "the camera became a scene in the strip")
     }
 
     /// Settings (MillerKit's support, feedback, version and privacy sections) opens from the gear on every tab.
