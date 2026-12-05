@@ -141,5 +141,16 @@
   "ko": "폰에서 녹화 시작과 중지",
   "pt-BR": "Inicie e pare a gravação pelo celular",
   "it": "Avvia e ferma la registrazione dal telefono"
+ },
+ "screen-capture": {
+  "en-US": "Record your phone's screen with sound",
+  "zh-Hans": "录制手机屏幕和声音",
+  "ja": "スマートフォンの画面を音声付きで録画",
+  "de-DE": "Handy-Bildschirm mit Ton aufnehmen",
+  "fr-FR": "Enregistrez l'écran du téléphone avec le son",
+  "es-ES": "Graba la pantalla del móvil con sonido",
+  "ko": "폰 화면을 소리와 함께 녹화",
+  "pt-BR": "Grave a tela do celular com som",
+  "it": "Registra lo schermo del telefono con l'audio"
  }
 }

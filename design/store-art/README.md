@@ -10,7 +10,7 @@ themselves are localized.
 
 ## What is real and what is provisional
 
-Real: the Mac captures (`design/screens/store-capture`, the macOS app's `--store-art` mode: real views drawn offscreen over a drawn desktop, not OS screen captures) and the iPhone and iPad simulator captures (`design/screens/store-raw`, `apple/scripts/store-captures.sh`; the phone camera picture is a drawn scene and the Studio picture a test pattern, because the simulator has no camera). Android is coming from CI emulators. The remaining Studio panel images are the older renders in `design/screens`.
+Real: the Mac captures (`design/screens/store-capture`, the macOS app's `--store-art` mode: real views drawn offscreen over a drawn desktop, not OS screen captures) and the iPhone and iPad simulator captures (`design/screens/store-raw`, `apple/scripts/store-captures.sh`; the phone camera picture is a drawn scene and the Studio picture a test pattern, because the simulator has no camera). The Google Play phone and tablet images use the Android emulator captures in `design/screens/android/store` (the screen-capture shot is the screen before Android's own consent dialog; the camera shot is the emulator's built-in virtual scene, which looks blocky; the tablets are the phone layout stretched wide because the app has no tablet layout). The remaining Studio panel images are the older renders in `design/screens`.
 
 ## Still needed
 

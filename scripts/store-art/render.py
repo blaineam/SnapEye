@@ -31,7 +31,12 @@ TARGETS = {
     "apple-iphone": ("iphone", 1320, 2868, "phone", 0.074),
     "apple-ipad": ("ipad", 2064, 2752, "tablet", 0.056),
     "apple-mac": ("mac", 2880, 1800, "window", 0.034),
+    # Google Play: phone 9:16 (Play allows at most 2:1, the 1080x2400 captures are scaled into it), 7 and 10 inch tablets
+    "play-phone": ("1080x2400", 1080, 1920, "phone", 0.074),
+    "play-tablet7": ("1200x1920", 1200, 1920, "tablet", 0.066),
+    "play-tablet10": ("2560x1600", 2560, 1600, "tablet", 0.034),
 }
+PLAY_SCENES = {"pairing": "phone-camera-pairing", "camera": "phone-camera-running", "remote": "remote-control", "capture": "screen-capture"}
 BG_TOP, BG_BOTTOM = (16, 22, 43), (14, 66, 78)  # indigo to teal, from the icon
 
 
@@ -133,6 +138,8 @@ EXTRA_SCENES = {"apple-iphone": list(IOS_REAL), "apple-ipad": list(IOS_REAL), "a
 
 
 def source(target, dev, scene):
+    if target.startswith("play-"):
+        return SCREENS / "android/store" / f"{scene}-{dev}.png"
     real = REAL.get(target, {}).get(scene)
     return (SCREENS / "store-capture" / real).resolve() if real else SCREENS / f"studio-{dev}-{scene}-dark.png"
 
@@ -144,7 +151,7 @@ def render(target, locale, scene, index):
         return None
     canvas = gradient(w, h).convert("RGBA")
     d = ImageDraw.Draw(canvas)
-    text = CAPTIONS[scene][locale]
+    text = CAPTIONS[PLAY_SCENES.get(scene, scene) if target.startswith("play-") else scene][locale]
     fnt = font(locale, int(cap * w * (0.82 if locale in FONTS else 1)))
     margin = int(0.07 * w)
     lines = wrap(text, fnt, w - 2 * margin, d)
@@ -154,8 +161,8 @@ def render(target, locale, scene, index):
         d.text(((w - d.textlength(ln, font=fnt)) / 2, y), ln, font=fnt, fill=(255, 255, 255, 255))
         y += line_h
     top = y + int(0.03 * h)
-    box_w = int(w * (0.80 if kind == "window" else 0.72 if kind == "tablet" else 0.80))
-    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src))
+    box_w = int(w * (0.80 if kind == "window" else (0.70 if w > h else 0.72) if kind == "tablet" else 0.80))
+    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src) or "android/store" in str(src))
     avail = h - top
     if fr.height > avail:  # let the device run off the bottom edge, as store art usually does
         pass
@@ -204,7 +211,8 @@ def main():
     made = 0
     for target in a.targets.split(","):
         for locale in a.locales.split(","):
-            for i, scene in enumerate(EXTRA_SCENES.get(target, []) + SCENES, 1):
+            plan = list(PLAY_SCENES) if target.startswith("play-") else EXTRA_SCENES.get(target, []) + SCENES
+            for i, scene in enumerate(plan, 1):
                 img = render(target, locale, scene, i)
                 if img is None:
                     print(f"skip {target} {scene}: no capture", file=sys.stderr)
