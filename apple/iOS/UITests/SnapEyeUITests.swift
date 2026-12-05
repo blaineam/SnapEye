@@ -201,7 +201,7 @@ final class SnapEyeUITests: XCTestCase {
         recordButton.tap()
         let stopped = waitForPhase("idle", 90)
         print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, phase \(String(describing: recordButton.value))")
-        if !stopped { print("RECDIAG bridge trace:\n" + (app.staticTexts["bridge-trace"].exists ? app.staticTexts["bridge-trace"].label : "(no trace element)")) }
+        if true { print("RECDIAG bridge trace:\n" + (app.staticTexts["bridge-trace"].exists ? app.staticTexts["bridge-trace"].label : "(no trace element)")) }
         XCTAssertTrue(stopped, "stopping returns to idle: \(String(describing: recordButton.value))")
         // The mixer is in the Audio panel.
         openPanel("audio")
