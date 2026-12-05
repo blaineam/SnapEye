@@ -266,8 +266,11 @@ $count = (Running).Count
 Start-Process $app | Out-Null
 $again = Wait-Window 'SnapEye Settings' 30
 Check ($again -ne [IntPtr]::Zero) 'starting SnapEye again opens its settings' 'a second launch did nothing visible'
-Start-Sleep -Seconds 2
-Check ((Running).Count -le $count) "and no second copy keeps running ($((Running).Count) process(es), was $count)" 'a second copy is running'
+# The second launch hands over to the first and exits; on a busy runner that takes a few seconds.
+for ($i = 0; $i -lt 20 -and (Running).Count -gt $count; $i++) { Start-Sleep -Milliseconds 500 }
+$left = (Running).Count
+$what = if ($left -gt $count) { (Get-CimInstance Win32_Process -Filter "Name='SnapEye.exe'" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.ProcessId) started $($_.CreationDate.ToString('HH:mm:ss')): $($_.CommandLine)" }) -join ' | ' } else { '' }
+Check ($left -le $count) "and no second copy keeps running ($left process(es), was $count)" "a second copy is running ($left process(es), was $count): $what"
 if ($again -ne [IntPtr]::Zero) { Close-Window $again }
 
 # ---- the phone remote: off by default, then on, driven over HTTP like a phone would
@@ -321,7 +324,9 @@ function Invoke-StudioPage([string]$expr) {
     $buf = New-Object byte[] 65536
     $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $ws.Dispose()
-    ([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count) | ConvertFrom-Json).result.result.value
+    $value = ([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count) | ConvertFrom-Json).result.result.value
+    # One string, whatever came back (an array here would make a [bool] check fail to convert).
+    return [string](@($value) -join ' ')
 }
 
 # Ask the Studio page itself (through the web view's debugging port) why it looks blank.
@@ -512,9 +517,9 @@ if ($up) {
         # The file window: the command exists and answers (the test hook stands in for a person choosing)
         try {
             $pick = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_pick_file', { kind: 'image', multiple: false }).then(function (p) { return JSON.stringify(p) }, function (e) { return 'error: ' + e })"
-            Check ($pick -eq '[]') 'the file window command is there and a cancel gives no file' "pick gave: $pick"
+            Check ([bool]($pick -eq '[]')) 'the file window command is there and a cancel gives no file' "pick gave: $pick"
             $bad = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_pick_file', { kind: 'secrets', multiple: false }).then(function (p) { return 'ok' }, function (e) { return String(e) })"
-            Check ($bad -like "*not something Studio can ask for*") 'asking the file window for something it does not offer is refused in words' "bad kind gave: $bad"
+            Check ([bool]($bad -like "*not something Studio can ask for*")) 'asking the file window for something it does not offer is refused in words' "bad kind gave: $bad"
         } catch {
             Check $false 'the file window command can be called from the Studio page' "could not call it: $($_.Exception.Message)"
         }
