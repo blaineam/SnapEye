@@ -43,9 +43,10 @@ caps="audio/x-raw,rate=48000,channels=2"
 gst-launch-1.0 -q audiomixer name=m ! $caps ! audioconvert ! pulsesink device=snapeye_mic audiotestsrc wave=white-noise volume=0.03 is-live=true ! audioconvert ! $caps ! m. filesrc location="$out/voice.wav" ! wavparse ! audioconvert ! audioresample ! $caps ! identity sync=true ! m. > /dev/null 2>&1 &
 noisy=$!
 sleep 2
-"$cli" record --seconds 10 --fps 30 --audio mic -o "$out/mic-plain.mp4"
-"$cli" record --seconds 10 --fps 30 --audio mic --clean-mic -o "$out/mic-clean.mp4"
-check "$out/mic-clean.mp4" --audio 1 --loud 0 --sync 0.2 --hiss-below-file "$out/mic-plain.mp4" --hiss-by 10
+"$cli" record --seconds 12 --fps 30 --audio mic -o "$out/mic-plain.mp4"
+"$cli" record --seconds 12 --fps 30 --audio mic --clean-mic -o "$out/mic-clean.mp4"
+# the first 3 s are the clean-up settling in (it needs about half a second); the rest must be 14 dB down
+check "$out/mic-clean.mp4" --audio 1 --loud 0 --sync 0.2 --hiss-below-file "$out/mic-plain.mp4" --hiss-skip 3 --hiss-by 14 --seconds 12
 kill "$noisy" 2>/dev/null || true
 
 echo "== both, separate tracks: system loud, microphone silent"

@@ -31,6 +31,15 @@ def mean_volume(path, index):
     return float(m.group(1))
 
 
+def hiss_window(path, start, length):
+    """The same measure over one stretch, to show how the level moves through a recording."""
+    err = subprocess.run(
+        ["ffmpeg", "-nostats", "-ss", str(start), "-t", str(length), "-i", path, "-af",
+         "highpass=f=4000,volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = re.search(r"mean_volume: (-?[\d.]+|-inf) dB", err)
+    return "-inf" if not m else m.group(1)
+
+
 def hiss(path, index, skip=0.0):
     """Mean volume of everything above 4 kHz: the hiss under a low tone. The first `skip` seconds
     are left out: the clean-up learns the room's noise before it can take it away."""
@@ -91,6 +100,9 @@ def main():
     if a.hiss_below_file:
         ours, theirs = hiss(a.file, 0, a.hiss_skip), hiss(a.hiss_below_file, 0, a.hiss_skip)
         print(f"hiss above 4 kHz: {ours} dB cleaned, {theirs} dB plain")
+        # second by second (cleaned / plain), so a failure shows when the level was lost
+        trace = [f"{hiss_window(a.file, t, 1)}/{hiss_window(a.hiss_below_file, t, 1)}" for t in range(int(a.seconds or 10))]
+        print("hiss per second (cleaned/plain):", " ".join(trace))
         if ours > theirs - a.hiss_by:
             bad.append(f"hiss only {theirs - ours:.1f} dB lower, wanted {a.hiss_by}")
     if a.sync is not None and video and audio:
