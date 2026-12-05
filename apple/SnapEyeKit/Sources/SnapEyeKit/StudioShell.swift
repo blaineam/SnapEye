@@ -400,7 +400,11 @@ extension StudioView {
     var recordButton: some View {
         let label = stopping ? "Stopping…" : s.recording ? "Stop" : s.preparingRecording ? "Starting…" : "Record"
         return Button {
-            if s.recording { stopping = true }
+            if s.recording {
+                stopping = true
+                // "Stopping…" never outlasts the engine: after 30 s the button shows what the engine says.
+                Task { try? await Task.sleep(for: .seconds(30)); stopping = false }
+            }
             Task { await model.press("record") }
         } label: {
             Label(label, systemImage: s.recording || stopping ? "stop.circle.fill" : "record.circle")
@@ -412,6 +416,7 @@ extension StudioView {
         .buttonStyle(.plain).disabled(stopping)
         .accessibilityValue(stopping ? "stopping" : s.recordingPhase).accessibilityIdentifier("studio-record")
         .onChange(of: s.recordingPhase) { _, p in if p == "idle" { stopping = false } }
+        .onChange(of: s.recording) { _, r in if !r { stopping = false } }
         .onChange(of: model.message) { _, m in if m != nil { stopping = false } }
     }
 
