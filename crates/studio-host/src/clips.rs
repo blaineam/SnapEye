@@ -102,12 +102,12 @@ impl ClipHost {
         let v = o
             .video
             .as_ref()
-            .and_then(|v| v.lock().ok().map(|s| s.video().head_ready()))
+            .and_then(|v| v.lock().ok().map(|s| s.video().ready_to_play()))
             .unwrap_or(true);
         let a = o
             .audio
             .as_ref()
-            .and_then(|a| a.lock().ok().map(|a| a.head_ready()))
+            .and_then(|a| a.lock().ok().map(|a| a.ready_to_play()))
             .unwrap_or(true);
         v && a
     }

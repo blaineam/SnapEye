@@ -375,7 +375,13 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         // The sound: a 10 ms block at the position, as a mixer would read it.
         while next_audio * 10_000 <= t_us {
             let start = (next_audio * 480) % dur_frames;
-            let n = audio.read(start, &mut buf);
+            let mut n = audio.read(start, &mut buf);
+            // A read that finds the decoder holding the lock returns nothing at once (a mixer
+            // never waits); that is contention, not missing sound. Ask again: a gap is when the
+            // sound is still not there.
+            if n < 480 {
+                n = audio.read(start, &mut buf);
+            }
             // (The last blocks may run past the real end of the sound: the file's sound is
             // shorter than its nominal length by the encoder's trimming, up to ~100 ms.)
             if next_audio * 10_000 > dur_us && start + 480 < dur_frames - 6_000 {

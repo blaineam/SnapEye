@@ -2856,9 +2856,19 @@ mod tests {
             samples.len() > 48_000 * 3 / 2,
             "at least 1.5 s of sound to look at"
         );
-        let mid = &samples[(0.5 * 48_000.0) as usize..(1.5 * 48_000.0) as usize];
-        let tone = goertzel(mid, 1000.0, 48_000.0);
-        let other = goertzel(mid, 2500.0, 48_000.0);
+        // Where the tone sits in the file depends on how long start-up took on this machine, so
+        // take the strongest second (in half-second steps) rather than a fixed one.
+        let (mut tone, mut other) = (0.0f32, 0.0f32);
+        let mut at = 0usize;
+        while at + 48_000 <= samples.len() {
+            let w = &samples[at..at + 48_000];
+            let t = goertzel(w, 1000.0, 48_000.0);
+            if t > tone {
+                tone = t;
+                other = goertzel(w, 2500.0, 48_000.0);
+            }
+            at += 24_000;
+        }
         assert!(
             tone > other * 50.0 && tone > 0.01,
             "a 1 kHz tone: {tone} against {other}"

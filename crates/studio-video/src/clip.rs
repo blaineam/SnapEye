@@ -530,6 +530,14 @@ impl ClipVideo {
         cv.notify_all();
     }
 
+    /// Whether the clip can be shown now: the head is waiting, or the decoder has already
+    /// delivered (a short clip that has played to its end may never fill a head, and must not
+    /// read as "preparing" for good).
+    pub fn ready_to_play(&self) -> bool {
+        let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+        st.head.len() >= VIDEO_HEAD || st.head_eof || st.had
+    }
+
     /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
     pub fn head_ready(&self) -> bool {
         let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -885,6 +893,14 @@ impl ClipAudio {
         st.head_eof = false;
         st.head_epoch += 1;
         cv.notify_all();
+    }
+
+    /// Whether the clip can be shown now: the head is waiting, or the decoder has already
+    /// delivered (a short clip that has played to its end may never fill a head, and must not
+    /// read as "preparing" for good).
+    pub fn ready_to_play(&self) -> bool {
+        let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+        st.head.len() / 2 >= AUDIO_HEAD || st.head_eof || st.had
     }
 
     /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
