@@ -108,5 +108,38 @@
   "ko": "스튜디오: 카메라, 장면, 라이브 출력",
   "pt-BR": "Studio: câmeras, cenas e saída ao vivo",
   "it": "Studio: fotocamere, scene e uscita live"
+ },
+ "phone-camera-running": {
+  "en-US": "Your phone becomes a wireless camera",
+  "zh-Hans": "让手机变成无线摄像头",
+  "ja": "スマートフォンがワイヤレスカメラに",
+  "de-DE": "Dein Handy wird zur drahtlosen Kamera",
+  "fr-FR": "Votre téléphone devient une caméra sans fil",
+  "es-ES": "Tu móvil se convierte en una cámara inalámbrica",
+  "ko": "폰이 무선 카메라가 됩니다",
+  "pt-BR": "Seu celular vira uma câmera sem fio",
+  "it": "Il tuo telefono diventa una fotocamera wireless"
+ },
+ "phone-camera-pairing": {
+  "en-US": "Pair with a code or a QR scan",
+  "zh-Hans": "用配对码或扫描二维码配对",
+  "ja": "コードまたは QR スキャンでペアリング",
+  "de-DE": "Koppeln per Code oder QR-Scan",
+  "fr-FR": "Associez par code ou en scannant un QR",
+  "es-ES": "Vincula con un código o escaneando un QR",
+  "ko": "코드 또는 QR 스캔으로 페어링",
+  "pt-BR": "Pareie com um código ou QR code",
+  "it": "Abbina con un codice o una scansione QR"
+ },
+ "remote-control": {
+  "en-US": "Start and stop recording from your phone",
+  "zh-Hans": "用手机开始和停止录制",
+  "ja": "スマートフォンから録画を開始・停止",
+  "de-DE": "Aufnahme vom Handy starten und stoppen",
+  "fr-FR": "Démarrez et arrêtez l'enregistrement depuis votre téléphone",
+  "es-ES": "Inicia y detén la grabación desde el móvil",
+  "ko": "폰에서 녹화 시작과 중지",
+  "pt-BR": "Inicie e pare a gravação pelo celular",
+  "it": "Avvia e ferma la registrazione dal telefono"
  }
 }

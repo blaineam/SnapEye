@@ -8,7 +8,11 @@ out of git).
 The captions are in `scripts/store-art/captions.json`. The app interface inside the images stays English until the apps
 themselves are localized.
 
-## What is provisional
+## What is real and what is provisional
+
+Real: the Mac captures (`design/screens/store-capture`, the macOS app's `--store-art` mode: real views drawn offscreen over a drawn desktop, not OS screen captures) and the iPhone and iPad simulator captures (`design/screens/store-raw`, `apple/scripts/store-captures.sh`; the phone camera picture is a drawn scene and the Studio picture a test pattern, because the simulator has no camera). Android is coming from CI emulators. The remaining Studio panel images are the older renders in `design/screens`.
+
+## Still needed
 
 The Mac art leads with the real Mac captures in `design/screens/store-capture` (from the macOS app's `--store-art` mode: real views drawn offscreen over a drawn desktop, not OS screen captures). The other images use `design/screens/studio-*-dark.png`, the current Studio renders. Those show Studio panels only. Before the
 store upload these real captures (demo data only, never the owner's accounts or files, and a throwaway bundle id on the Mac

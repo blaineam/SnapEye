@@ -81,14 +81,14 @@ def rounded_mask(size, radius):
     return m
 
 
-def frame(shot, kind, box_w):
+def frame(shot, kind, box_w, real=False):
     """Return an RGBA image of the framed capture, box_w wide."""
     bezel = {"phone": 0.034, "tablet": 0.026, "window": 0.0}[kind] * box_w
     bezel = int(bezel)
     inner_w = box_w - 2 * bezel
     scale = inner_w / shot.width
     shot = shot.resize((inner_w, round(shot.height * scale)), Image.LANCZOS).convert("RGBA")
-    title_h = int(0.034 * box_w) if kind == "window" else int(0.07 * box_w) if kind == "phone" else 0
+    title_h = int(0.034 * box_w) if kind == "window" else int(0.07 * box_w) if kind == "phone" and not real else 0
     out_w, out_h = box_w, shot.height + 2 * bezel + title_h
     out = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
@@ -104,9 +104,10 @@ def frame(shot, kind, box_w):
     mask = rounded_mask(shot.size, 0 if kind == "window" else r_in)
     if kind == "window":
         mask = Image.new("L", shot.size, 255)
-    ImageDraw.Draw(out).rectangle([bezel, bezel, out_w - bezel, bezel + title_h], fill=shot.getpixel((shot.width // 2, 2)))
+    if title_h and kind == "phone":
+        ImageDraw.Draw(out).rectangle([bezel, bezel, out_w - bezel, bezel + title_h], fill=shot.getpixel((shot.width // 2, 2)))
     out.paste(shot, (bezel, bezel + title_h), mask)
-    if kind == "phone":  # dynamic island
+    if kind == "phone" and not real:  # dynamic island
         iw, ih = int(0.27 * box_w), int(0.034 * box_w)
         d.rounded_rectangle([(out_w - iw) // 2, bezel + int(0.02 * box_w), (out_w + iw) // 2, bezel + int(0.02 * box_w) + ih], radius=ih // 2, fill=(0, 0, 0, 255))
     return out
@@ -123,13 +124,17 @@ def shadow(img, blur):
 
 
 # real full-window captures from the apps (store-capture/), used first where a target has them
-REAL = {"apple-mac": {"quick-capture": "mac-1-quick-capture.png", "recording-camera": "mac-2-recording-camera.png", "studio": "mac-3-studio.png"}}
-EXTRA_SCENES = {"apple-mac": ["quick-capture", "recording-camera", "studio"]}
+IOS_REAL = {"phone-camera-running": "{d}-phone-camera-running.png", "phone-camera-pairing": "{d}-phone-camera-pairing.png",
+            "remote-control": "{d}-remote-control.png", "studio": "{d}-studio.png"}
+REAL = {"apple-iphone": {k: "../store-raw/" + v.format(d="iphone") for k, v in IOS_REAL.items()},
+        "apple-ipad": {k: "../store-raw/" + v.format(d="ipad") for k, v in IOS_REAL.items()},
+        "apple-mac": {"quick-capture": "mac-1-quick-capture.png", "recording-camera": "mac-2-recording-camera.png", "studio": "mac-3-studio.png"}}
+EXTRA_SCENES = {"apple-iphone": list(IOS_REAL), "apple-ipad": list(IOS_REAL), "apple-mac": ["quick-capture", "recording-camera", "studio"]}
 
 
 def source(target, dev, scene):
     real = REAL.get(target, {}).get(scene)
-    return (SCREENS / "store-capture" / real) if real else SCREENS / f"studio-{dev}-{scene}-dark.png"
+    return (SCREENS / "store-capture" / real).resolve() if real else SCREENS / f"studio-{dev}-{scene}-dark.png"
 
 
 def render(target, locale, scene, index):
@@ -150,7 +155,7 @@ def render(target, locale, scene, index):
         y += line_h
     top = y + int(0.03 * h)
     box_w = int(w * (0.80 if kind == "window" else 0.72 if kind == "tablet" else 0.80))
-    fr = frame(Image.open(src), kind, box_w)
+    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src))
     avail = h - top
     if fr.height > avail:  # let the device run off the bottom edge, as store art usually does
         pass
