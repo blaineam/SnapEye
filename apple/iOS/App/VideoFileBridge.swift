@@ -30,6 +30,14 @@ enum ReaderTrace {
     static func dump() -> [String] { lock.lock(); defer { lock.unlock() }; return lines }
 }
 
+/// The file reader's work runs at the highest priority. On a loaded machine (a CI runner encoding seven files in software while it
+/// plays a clip) a reader at the engine thread's priority waited seconds for its first picture and for every seek, the engine saw
+/// the clip fall behind and restarted it, which made it slower still. `sync` donates the caller's wait to the reader's thread.
+enum ReaderQueue {
+    private static let queue = DispatchQueue(label: "snapeye.file-reader", qos: .userInteractive)
+    static func run<T>(_ body: () -> T) -> T { queue.sync(execute: body) }
+}
+
 enum VideoFileBridge {
     private static var registered = false
 
@@ -60,7 +68,7 @@ enum VideoFileBridge {
         })
         snapeye_studio_set_reader_callbacks(nil, { _, path, w, h in
             guard let path, let w, let h,
-                  let reader = try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) else { return nil }
+                  let reader = ReaderQueue.run({ try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) }) else { return nil }
             w.pointee = UInt32(reader.width); h.pointee = UInt32(reader.height)
             ReaderTrace.note("reader open \(URL(fileURLWithPath: String(cString: path)).lastPathComponent)")
             return Unmanaged.passRetained(reader).toOpaque()
@@ -69,7 +77,7 @@ enum VideoFileBridge {
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             guard Int(capacity) >= reader.width * reader.height * 4 else { return -1 }
             let started = Date()
-            let t = reader.next(into: rgba)
+            let t = ReaderQueue.run { reader.next(into: rgba) }
             let ms = Date().timeIntervalSince(started) * 1000
             ReaderTrace.noteNext(readerID: Int(bitPattern: handle) & 0xffff, ms: ms, result: t == nil ? "end/none" : "picture", status: reader.debugStatus)
             guard let t else { return 0 }
@@ -77,20 +85,21 @@ enum VideoFileBridge {
         }, { _, handle in
             guard let handle else { return -1 }
             ReaderTrace.note("reader rewind")
-            return (try? Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue().rewind()) != nil ? 0 : -1
+            let r = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
+            return ReaderQueue.run({ try? r.rewind() }) != nil ? 0 : -1
         }, { _, handle in
             if let handle { Unmanaged<MP4Reader>.fromOpaque(handle).release(); ReaderTrace.note("reader close") }
         }, { _, handle, at, frames, out in
             guard let handle, let out else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
-            return Int32(reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out))
+            return Int32(ReaderQueue.run { reader.readAudio(atMicros: Int64(at), frames: Int(frames), into: out) })
         })
         // Playing a video file on a cue: where to start reading and the file's facts (see studio_host.h).
         snapeye_studio_set_clip_reader_callbacks(nil, { _, handle, at in
             guard let handle else { return -1 }
             let reader = Unmanaged<MP4Reader>.fromOpaque(handle).takeUnretainedValue()
             let started = Date()
-            let ok = (try? reader.seek(toMicros: Int64(at), accurate: true)) != nil
+            let ok = ReaderQueue.run { try? reader.seek(toMicros: Int64(at), accurate: true) } != nil
             ReaderTrace.note("reader seek to \(Double(at) / 1e6) s \(ok ? "ok" : "FAILED") in \(String(format: "%.0f", Date().timeIntervalSince(started) * 1000)) ms")
             return ok ? 0 : -1
         }, { _, handle, out in
