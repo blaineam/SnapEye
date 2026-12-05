@@ -27,7 +27,10 @@ pub fn output_device_names() -> Vec<String> {
     {
         let host = cpal::default_host();
         host.output_devices()
-            .map(|it| it.filter_map(|d| d.name().ok()).collect())
+            .map(|it| {
+                it.filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -160,11 +163,11 @@ impl CableOut {
         let dev = host
             .output_devices()
             .map_err(|e| e.to_string())?
-            .find(|d| d.name().is_ok_and(|n| n == name))
+            .find(|d| d.description().is_ok_and(|n| n.name() == name))
             .ok_or_else(|| format!("the audio device \"{name}\" is not there"))?;
         let cfg = dev.default_output_config().map_err(|e| e.to_string())?;
         let (rate, channels, format) = (
-            cfg.sample_rate().0,
+            cfg.sample_rate(),
             cfg.channels() as usize,
             cfg.sample_format(),
         );

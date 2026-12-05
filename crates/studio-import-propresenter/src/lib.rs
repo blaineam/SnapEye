@@ -500,6 +500,7 @@ fn import_pro6_playlist(name: &str, bytes: &[u8], acc: &mut Acc) {
         roxmltree::ParsingOptions {
             allow_dtd: false,
             nodes_limit: 5_000_000,
+            entity_resolver: None,
         },
     ) {
         Ok(d) => d,

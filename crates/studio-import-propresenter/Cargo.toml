@@ -12,9 +12,9 @@ studio-slides = { path = "../studio-slides" }
 serde.workspace = true
 thiserror.workspace = true
 # Protobuf runtime (MIT OR Apache-2.0), hand-written message definitions in src/pb.rs, no protoc.
-prost = { version = "0.13", default-features = false, features = ["derive", "std"] }
-roxmltree = "0.20"
-base64 = "0.22"
+prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
+roxmltree = "0.21"
+base64 = "0.23"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 

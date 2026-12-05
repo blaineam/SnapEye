@@ -25,7 +25,7 @@ studio-slides = { path = "../studio-slides" }
 studio-follow = { path = "../studio-follow" }
 studio-speech = { path = "../studio-speech" }
 studio-import-propresenter = { path = "../studio-import-propresenter" }
-base64 = "0.22"
+base64 = "0.23"
 studio-slides-out = { path = "../studio-slides-out" }
 
 [target.'cfg(windows)'.dependencies]

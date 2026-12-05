@@ -52,7 +52,7 @@ pub fn encode(frame: &Frame, format: ImageFormat) -> Result<Vec<u8>> {
 }
 
 pub fn stamp_now() -> Stamp {
-    let n = jiff::Zoned::now();
+    let n = jiff::ZonedDateTime::now();
     Stamp {
         year: i32::from(n.year()),
         month: n.month() as u32,

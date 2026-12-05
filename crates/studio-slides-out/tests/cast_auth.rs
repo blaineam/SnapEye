@@ -23,9 +23,10 @@ fn pki() -> Pki {
     let mut ca_params = CertificateParams::new(vec![]).unwrap();
     ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     let ca = ca_params.self_signed(&ca_key).unwrap();
+    let issuer = rcgen::Issuer::new(ca_params, ca_key);
     let dev_key = KeyPair::from_pem(DEVICE_KEY_PEM).unwrap();
     let dev_params = CertificateParams::new(vec!["device".into()]).unwrap();
-    let dev = dev_params.signed_by(&dev_key, &ca, &ca_key).unwrap();
+    let dev = dev_params.signed_by(&dev_key, &issuer).unwrap();
     Pki {
         root_der: ca.der().to_vec(),
         device_der: dev.der().to_vec(),
@@ -71,7 +72,7 @@ fn spawn(pki: &Pki, cheat: Cheat) -> (SocketAddr, std::thread::JoinHandle<Vec<St
     let tls_cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let other = rcgen::generate_simple_self_signed(vec!["elsewhere".into()]).unwrap();
     let (tls_der, other_der) = (tls_cert.cert.der().to_vec(), other.cert.der().to_vec());
-    let key = rustls::pki_types::PrivateKeyDer::Pkcs8(tls_cert.key_pair.serialize_der().into());
+    let key = rustls::pki_types::PrivateKeyDer::Pkcs8(tls_cert.signing_key.serialize_der().into());
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let cfg = Arc::new(
         rustls::ServerConfig::builder_with_provider(provider)

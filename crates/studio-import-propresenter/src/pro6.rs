@@ -109,6 +109,7 @@ pub fn parse(
         ParsingOptions {
             allow_dtd: false,
             nodes_limit: 5_000_000,
+            entity_resolver: None,
         },
     )
     .map_err(|e| ImportError::Corrupt(format!("{src}: not valid ProPresenter 6 XML ({e})")))?;

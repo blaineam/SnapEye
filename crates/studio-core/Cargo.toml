@@ -14,7 +14,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
-roxmltree = "0.20"
+roxmltree = "0.21"
 
 [lints]
 workspace = true
