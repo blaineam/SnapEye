@@ -101,7 +101,7 @@ final class StudioHostTests: XCTestCase {
         XCTAssertEqual(stopped["ok"] as? Bool, true, "\(stopped)")
         Thread.sleep(forTimeInterval: 0.5)
         let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "mp4" }
-        let program = try XCTUnwrap(files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
+        let program = try XCTUnwrap(files.first { $0.lastPathComponent == "program.mp4" } ?? files.max { ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }, "a recording file in \(dir.path)")
         let listing = files.map { f in "\(f.lastPathComponent): audio tracks \(AVURLAsset(url: f).tracks(withMediaType: .audio).count)" }.joined(separator: "; ")
         let manifest = (try? String(contentsOf: program.deletingLastPathComponent().appendingPathComponent("manifest.json"), encoding: .utf8)) ?? "(no manifest)"
         let r = try MP4Reader(url: program)
