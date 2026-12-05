@@ -1,0 +1,79 @@
+{
+"scenes": {
+"en-US": "Switch scenes and layouts live",
+"zh-Hans": "实时切换场景和布局",
+"ja": "シーンとレイアウトをライブで切り替え",
+"de-DE": "Szenen und Layouts live wechseln",
+"fr-FR": "Changez de scène et de mise en page en direct",
+"es-ES": "Cambia de escena y de diseño en directo",
+"ko": "장면과 레이아웃을 실시간으로 전환",
+"pt-BR": "Troque de cena e de layout ao vivo",
+"it": "Cambia scena e layout in diretta"
+},
+"titles": {
+"en-US": "Titles that look the part",
+"zh-Hans": "专业质感的标题字幕",
+"ja": "見栄えのよいタイトル",
+"de-DE": "Titel, die etwas hermachen",
+"fr-FR": "Des titres qui ont de l'allure",
+"es-ES": "Títulos que lucen de maravilla",
+"ko": "보기 좋은 타이틀",
+"pt-BR": "Títulos com visual profissional",
+"it": "Titoli che fanno la loro figura"
+},
+"audio": {
+"en-US": "Clean, balanced sound",
+"zh-Hans": "干净、均衡的声音",
+"ja": "クリアでバランスのよい音",
+"de-DE": "Sauberer, ausgewogener Ton",
+"fr-FR": "Un son net et équilibré",
+"es-ES": "Un sonido limpio y equilibrado",
+"ko": "깨끗하고 균형 잡힌 소리",
+"pt-BR": "Som limpo e equilibrado",
+"it": "Audio pulito e bilanciato"
+},
+"rundown": {
+"en-US": "Run a show from a cue list",
+"zh-Hans": "按提示列表运行节目",
+"ja": "キューリストで番組を進行",
+"de-DE": "Eine Show per Cue-Liste steuern",
+"fr-FR": "Pilotez une émission depuis une liste de repères",
+"es-ES": "Dirige un programa desde una lista de pases",
+"ko": "큐 목록으로 방송 진행",
+"pt-BR": "Conduza um programa por uma lista de deixas",
+"it": "Conduci un programma da una lista di cue"
+},
+"destinations": {
+"en-US": "Stream or record, with a backup",
+"zh-Hans": "直播或录制，并自动备份",
+"ja": "配信も録画も、バックアップ付き",
+"de-DE": "Streamen oder aufnehmen, mit Backup",
+"fr-FR": "Diffusez ou enregistrez, avec une sauvegarde",
+"es-ES": "Emite o graba, con copia de seguridad",
+"ko": "스트리밍과 녹화, 백업까지",
+"pt-BR": "Transmita ou grave, com backup",
+"it": "Trasmetti o registra, con backup"
+},
+"media": {
+"en-US": "Play clips and sounds on cue",
+"zh-Hans": "按提示播放视频和音频",
+"ja": "キューでクリップや音を再生",
+"de-DE": "Clips und Töne auf Zuruf abspielen",
+"fr-FR": "Lancez clips et sons au bon moment",
+"es-ES": "Reproduce clips y sonidos a tiempo",
+"ko": "큐에 맞춰 클립과 소리 재생",
+"pt-BR": "Toque clipes e sons na hora certa",
+"it": "Riproduci clip e suoni al momento giusto"
+},
+"tagline": {
+"en-US": "Screenshots, video and cameras",
+"zh-Hans": "截图、录像与摄像头",
+"ja": "スクリーンショットと録画",
+"de-DE": "Screenshots, Video, Kameras",
+"fr-FR": "Captures, vidéo et caméras",
+"es-ES": "Capturas, vídeo y cámaras",
+"ko": "스크린샷, 녹화, 카메라",
+"pt-BR": "Capturas, vídeo e câmeras",
+"it": "Screenshot, video e fotocamere"
+}
+}

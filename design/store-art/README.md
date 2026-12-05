@@ -1,0 +1,27 @@
+# Store art
+
+`scripts/store-art/render.py` builds device-framed marketing images with localized captions (nine languages) at the stores' exact
+sizes: Apple iPhone 1320x2868, iPad 2064x2752, Mac 2880x1800, and the Google Play feature graphic 1024x500. Run it with
+`--preview design/screens/store-art` for the review gallery (`index.html`, 25% size) and `--out DIR` for full-size PNGs (keep those
+out of git).
+
+The captions are in `scripts/store-art/captions.json`. The app interface inside the images stays English until the apps
+themselves are localized.
+
+## What is provisional
+
+The first gallery uses `design/screens/studio-*-dark.png`, the current Studio renders. Those show Studio panels only. Before the
+store upload these real captures (demo data only, never the owner's accounts or files, and a throwaway bundle id on the Mac
+as in the owner's capture rules) are needed:
+
+| Store | Captures needed |
+|---|---|
+| Mac App Store | menu bar quick capture with the region size readout; screen recording with the camera overlay; Studio main window |
+| iPhone App Store (full-screen simulator shots, 6.9 inch) | pairing screen with code and QR; phone camera running; remote control; Studio light setup |
+| iPad App Store (13 inch) | Studio; phone camera |
+| Google Play (phone, 7 and 10 inch tablet) | pairing; phone camera; remote control; screen capture |
+| Microsoft Store (1920x1080) | toolbar and region capture; recording with the webcam overlay; settings; Studio |
+| Flathub (16:9) | region capture on Linux; recording with the webcam overlay; tray and toolbar |
+
+Drop real captures into `design/screens/` as `studio-<device>-<scene>-dark.png`, or extend `TARGETS` and `SCENES` in `render.py`
+for the new scenes and add their captions to `captions.json`.

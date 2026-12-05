@@ -124,3 +124,15 @@ en-US plus zh-Hans, ja, de-DE, fr-FR, es-ES, ko, pt-BR and it, for every store:
 - Google Play: `design/store-notes/play/<locale>/`. Microsoft Store: `design/store-notes/msstore/<locale>/`. Flathub: `xml:lang` in the metainfo.
 - Written by Claude, not by native speakers. Have a native speaker skim the marketing text before the first submission.
 - Checked by `test_store_notes_i18n.py` (limits, wording rules, app name untranslated).
+
+## 7. App Store Connect leftovers (before the first submit)
+
+| Item | Who | Notes |
+|---|---|---|
+| App IDs for the extensions | owner (maybe none) | `com.blainemiller.snapeye` (Mac and iOS, one universal record, exists), `com.blainemiller.snapeye.camera` (Mac camera extension) and `com.blainemiller.snapeye.broadcast` (iOS broadcast extension). `xcodebuild -allowProvisioningUpdates` with the App Store Connect key normally registers them and their profiles itself; if the archive reports a missing App ID or capability (App Groups, the camera extension's system extension entitlement), register the identifier in the developer portal by hand with the same capabilities and re-run `apple-stores` |
+| Internal TestFlight groups | exist | `asc.py testflight` adds every internal group; none needs creating |
+| Screenshots | owner reviews, then rocket | the gallery in `design/screens/store-art/index.html`; real captures replace the provisional Studio renders (see `design/store-art/README.md`); upload with `rocket shots SnapEye --upload` only when a draft 1.0.0 version exists |
+| Localized metadata | rocket | `rocket meta SnapEye --locale all` (dry run passes 9 of 9) |
+| Age rating, privacy answers, export compliance | owner | answers decided in the owner's notes (age rating: dating No, location No); `rocket compliance SnapEye` reads the binary's encryption answer |
+| Build upload | auto | `testflight` job (approval: `release`) or `rocket build SnapEye` |
+| Submit | owner or auto | `rocket submit SnapEye 1.0.0`, or the `app-store-review` job (approval: `release-promote`) |
