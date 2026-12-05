@@ -141,7 +141,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        # 24.04's sway 1.9 / xdg-desktop-portal-wlr 0.7.1 cannot share the screen (the backend rejects the compositor's
+        # screen-copy format); 26.04 matches the x64 job.
+        os: [ubuntu-latest, ubuntu-26.04-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

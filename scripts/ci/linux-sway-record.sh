@@ -32,21 +32,6 @@ source scripts/ci/linux-sound.sh
 first_existing() { for p in "$@"; do [ -x "$p" ] && { echo "$p"; return; }; done; return 1; }
 portal_bin=$(first_existing /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal)
 wlr_bin=$(first_existing /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr)
-# Ubuntu 24.04's backend (0.7.1) answers sway's screen-copy offer with "unable to receive a valid
-# format" (grim, which uses the same protocol, is fine). Build the current release there.
-if [ "$(. /etc/os-release; echo "$VERSION_ID")" = 24.04 ]; then
-  sudo apt-get install -y --no-install-recommends meson ninja-build gcc pkg-config scdoc libpipewire-0.3-dev libspa-0.2-dev \
-    libinih-dev libdrm-dev libgbm-dev libsystemd-dev libwayland-dev wayland-protocols libwayland-bin > /dev/null
-  src=$(mktemp -d)
-  for v in 0.8.1 0.8.0; do
-    curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/emersion/xdg-desktop-portal-wlr/releases/download/v$v/xdg-desktop-portal-wlr-$v.tar.gz" -o "$src/x.tgz" && break
-  done
-  tar -xzf "$src/x.tgz" -C "$src" --strip-components=1
-  meson setup "$src/build" "$src" -Dwerror=false -Dc_args=-include\ unistd.h > "$src/meson.log" 2>&1 || { tail -n 30 "$src/meson.log"; exit 1; }
-  ninja -C "$src/build" > "$src/ninja.log" 2>&1 || { tail -n 30 "$src/ninja.log"; exit 1; }
-  wlr_bin=$src/build/xdg-desktop-portal-wlr
-  echo "using $wlr_bin, built from source"
-fi
 # Services the session bus starts on demand inherit the bus daemon's environment, which has no
 # Wayland socket yet: hand it ours before anything is activated.
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_SESSION_TYPE HOME XDG_CONFIG_HOME \
