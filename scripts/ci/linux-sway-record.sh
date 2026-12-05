@@ -74,7 +74,15 @@ grep -q "video *yes" "$out/doctor.txt" || {
 # The desktop is still, so the portal stream sends nothing: Stop must still return within seconds.
 export SNAPEYE_RECORDER_LOG="$out/recorder.log" GST_DEBUG="pipewiresrc:6,videorate:5"
 t0=$(date +%s.%N)
-if ! "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4" | tee "$out/wl.txt"; then
+# The wlroots portal backend sometimes has no screen-copy format yet right after it starts
+# ("unable to receive a valid format from wlr_screencopy"): try again a few times.
+ok=0
+for attempt in 1 2 3 4; do
+  if "$cli" record --seconds 4 --fps 30 --audio none -o "$out/wl.mp4" 2>&1 | tee "$out/wl.txt" && ! grep -q "permission denied or dismissed" "$out/wl.txt"; then ok=1; break; fi
+  echo "attempt $attempt did not start a recording; trying again"; sleep 3
+done
+if [ "$ok" != 1 ]; then
+  echo "FAIL: the portal never started a recording"
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
 fi
 took=$(python3 -c "import time,sys; print(round(time.time() - float(sys.argv[1]), 1))" "$t0")

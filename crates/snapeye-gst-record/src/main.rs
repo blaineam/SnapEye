@@ -245,6 +245,10 @@ mod app {
         let by_name = sym!(g, "gst_bin_get_by_name", ByName);
         let static_pad = sym!(g, "gst_element_get_static_pad", StaticPad);
         let push_event = sym!(g, "gst_pad_push_event", PushEvent);
+        type ObtainClock = unsafe extern "C" fn() -> *mut c_void;
+        type UseClock = unsafe extern "C" fn(*mut c_void, *mut c_void);
+        let system_clock = sym!(g, "gst_system_clock_obtain", ObtainClock);
+        let use_clock = sym!(g, "gst_pipeline_use_clock", UseClock);
 
         // SAFETY: plain GStreamer C calls on objects this function owns for its whole run.
         unsafe {
@@ -270,6 +274,11 @@ mod app {
                 };
                 return Err(format!("could not build the pipeline: {msg}"));
             }
+            // Always time the recording by the system clock. A source that provides a clock (the
+            // PipeWire stream's, a sound card's) can be far ahead of it on its first reading, and
+            // the first frame would then be stamped many seconds in: the file would start late and
+            // `videorate` would fill the gap with copies of the first frame.
+            use_clock(pipeline, system_clock());
             let bus = get_bus(pipeline);
 
             libc::signal(libc::SIGINT, on_signal as *const () as usize);
