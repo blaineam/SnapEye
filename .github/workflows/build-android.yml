@@ -39,7 +39,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: $/.github/actions/set-version
+      - uses: ./.github/actions/set-version
         with:
           version: ${{ inputs.version }}
       - name: Is the signing key set up?
@@ -91,7 +91,7 @@ jobs:
           apk=android/app/build/outputs/apk/release/app-release.apk
           bt=$(printf "%s\n" "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           if [ "$READY" = true ]; then
-            got=$("${bt}apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+            got=$("${bt}apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest/ {print $NF; exit}')
             want=$(tr -d '[:space:]' < android/signing-cert.sha256)
             [ "$got" = "$want" ] || { echo "::error::signed with $got, expected $want"; exit 1; }
           else

@@ -87,13 +87,13 @@ jobs:
     name: gate (the full wave on the release commit)
     needs: plan
     if: needs.plan.outputs.live == 'true'
-    uses: $/.github/workflows/wave-jobs.yml
+    uses: ./.github/workflows/wave-jobs.yml
 
   # ---- build and sign (every one is a reusable workflow, usable alone from the Actions tab) -------------------
   windows:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    uses: $/.github/workflows/build-windows.yml
+    uses: ./.github/workflows/build-windows.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
@@ -104,7 +104,7 @@ jobs:
   macos-dmg:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    uses: $/.github/workflows/release-macos.yml
+    uses: ./.github/workflows/release-macos.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
@@ -120,7 +120,7 @@ jobs:
   apple-stores:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    uses: $/.github/workflows/build-apple-stores.yml
+    uses: ./.github/workflows/build-apple-stores.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
@@ -133,7 +133,7 @@ jobs:
   android:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    uses: $/.github/workflows/build-android.yml
+    uses: ./.github/workflows/build-android.yml
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
@@ -148,7 +148,7 @@ jobs:
   linux:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live != 'true' }}
-    uses: $/.github/workflows/linux-packages.yml
+    uses: ./.github/workflows/linux-packages.yml
     with:
       ref: ${{ inputs.ref }}
 
@@ -229,7 +229,7 @@ jobs:
         with:
           path: parts
           pattern: '{store-*,release-candidate}'
-      - uses: $/.github/actions/set-version
+      - uses: ./.github/actions/set-version
         with:
           version: ${{ inputs.version }}
       - name: Every store script, in dry-run mode (no credentials, nothing sent)

@@ -77,7 +77,7 @@ jobs:
           elif ! out=$(gh pr create --head release/next --base main --title "Release $V" --body-file body.md 2>&1); then
             # The repository setting "Allow GitHub Actions to create and approve pull requests" is the owner's call:
             # when it is off, the branch is still pushed and the pull request is one click away, so this is not a failure.
-            if printf '%s' "$out" | grep -qi 'not permitted to create or approve pull requests'; then
+            if grep -qi 'not permitted to create or approve pull requests' <<<"$out"; then
               echo "::notice title=Release pull request not opened::GitHub Actions may not create pull requests in this repository. Branch release/next is pushed; open the pull request at https://github.com/${REPO}/compare/main...release/next?expand=1 (or turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests)."
             else
               printf '%s\n' "$out" >&2
@@ -91,7 +91,7 @@ jobs:
     if: needs.prepare.outputs.version != ''
     permissions:
       contents: write   # the called workflow declares it for the draft-release job, which a dry run skips
-    uses: $/.github/workflows/release.yml
+    uses: ./.github/workflows/release.yml
     with:
       ref: release/next
       dry_run: true
