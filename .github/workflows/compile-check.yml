@@ -29,7 +29,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: GTK and WebKitGTK headers (Linux)
         if: runner.os == 'Linux'
@@ -37,6 +37,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev
+      # Formatting first: it is the cheapest check, and a wave's test jobs all stop on it.
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The app as shipped: no test features (the test-only ffmpeg encoder is switched on for tests by a
       # dev-dependency, which hid a missing import from the line above).
