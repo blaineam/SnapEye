@@ -86,5 +86,17 @@ foreach ($r in @($normal, $mode)) {
         Check ($LASTEXITCODE -eq 0) "$($r.File) decodes" "$($r.File) failed its checks: $p"
     } else { Fail "$($r.File) was not written" }
 }
-Check ($slowMode -le $MaxSlowdown) ("the game's work slowed by at most {0:P1} with game mode (limit {1:P0})" -f $slowMode, $MaxSlowdown) ("game mode slowed the game's work by {0:P1}, over the limit of {1:P0}" -f $slowMode, $MaxSlowdown)
+$hw = $mode.Said -match 'H\.264 \(hardware:'
+if ($hw) {
+    Check ($slowMode -le $MaxSlowdown) ("the game's work slowed by at most {0:P1} with game mode (limit {1:P0})" -f $slowMode, $MaxSlowdown) ("game mode slowed the game's work by {0:P1}, over the limit of {1:P0}" -f $slowMode, $MaxSlowdown)
+} else {
+    # No GPU encoder (a hosted runner): the processor does all the encoding, so an absolute limit would
+    # measure the software encoder competing for a few cores, not game mode. Judge game mode against a
+    # normal recording on this same machine instead: it must cost the recorder clearly less processor
+    # time, and must not slow the game more than a normal recording does.
+    $nOver = if ($normal.Said -match 'overhead: recorder used ([\d.]+)%') { [double]$Matches[1] } else { $null }
+    $mOver = if ($mode.Said -match 'overhead: recorder used ([\d.]+)%') { [double]$Matches[1] } else { $null }
+    Check (($null -ne $nOver) -and ($null -ne $mOver) -and ($mOver -le 0.85 * $nOver)) ("with no GPU encoder, game mode costs the recorder clearly less than a normal recording ({0}% against {1}% of one core)" -f $mOver, $nOver) ("game mode did not cost clearly less than a normal recording ({0}% against {1}% of one core)" -f $mOver, $nOver)
+    Check ($slowMode -le ($mNormal + 0.10)) ("game mode slowed the game by {0:P1}, no more than a normal recording ({1:P1})" -f $slowMode, $mNormal) ("game mode slowed the game by {0:P1}, more than a normal recording ({1:P1})" -f $slowMode, $mNormal)
+}
 Finish

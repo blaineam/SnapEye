@@ -352,6 +352,7 @@ fn capture(
         kbps,
         hardware: options.hardware_encode,
         audio_tracks: 0,
+        light: false,
     };
     let chosen = choose_encoder(&device, &spec, options.hardware_encode)?;
     if let Some(note) = chosen.warning {

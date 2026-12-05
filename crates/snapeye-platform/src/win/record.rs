@@ -271,6 +271,9 @@ pub(super) struct WriterSpec {
     pub kbps: u32,
     pub hardware: bool,
     pub audio_tracks: usize,
+    /// Game mode on the processor: the simplest H.264 profile (no CABAC or B-frames), the cheapest
+    /// for the software encoder.
+    pub light: bool,
 }
 
 pub(super) struct Writer {
@@ -369,6 +372,7 @@ pub(super) fn create_writer(
         kbps,
         hardware,
         audio_tracks,
+        light,
     } = *spec;
     // SAFETY: Media Foundation setup with objects we own; every out-parameter is valid.
     unsafe {
@@ -433,7 +437,8 @@ pub(super) fn create_writer(
         out.SetUINT64(&MF_MT_FRAME_RATE, pack(fps, 1)).map_err(be)?;
         out.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))
             .map_err(be)?;
-        out.SetUINT32(&MF_MT_MPEG2_PROFILE, 100).map_err(be)?; // High profile
+        out.SetUINT32(&MF_MT_MPEG2_PROFILE, if light { 66 } else { 100 })
+            .map_err(be)?; // Baseline when light, else High
         let stream = writer.AddStream(&out).map_err(be)?;
 
         let inp: IMFMediaType = MFCreateMediaType().map_err(be)?;
@@ -1216,6 +1221,7 @@ fn record(
         kbps,
         hardware: options.hardware_encode,
         audio_tracks: tracks_wanted,
+        light: false,
     };
     // Decide GPU or software encoding up front, with a note if a GPU encoder was wanted and broke.
     let chosen = choose_encoder(&device, &spec, options.hardware_encode)?;
@@ -1237,6 +1243,7 @@ fn record(
             &WriterSpec {
                 hardware: chosen.hardware,
                 audio_tracks: tracks,
+                light: options.game_mode && !chosen.hardware,
                 ..spec
             },
         )
