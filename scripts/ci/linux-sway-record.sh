@@ -49,13 +49,16 @@ for _ in $(seq 1 25); do swaymsg -t get_outputs 2> /dev/null | grep HEADLESS-1 >
 swaymsg -t get_outputs | grep -E "name|current_mode" | head -n 4 || { cat "$out/sway.log"; exit 1; }
 # The wlr backend runs in the foreground of this script's background, logging to a file; wait until it
 # owns its bus name, and only then start the frontend (which would otherwise activate its own copy).
-"$wlr_bin" -l DEBUG > "$out/portal-wlr.log" 2>&1 &
+"$wlr_bin" -l TRACE > "$out/portal-wlr.log" 2>&1 &
 wlr_pid=$!
 for _ in $(seq 1 50); do
   busctl --user list 2> /dev/null | grep "org.freedesktop.impl.portal.desktop.wlr" > /dev/null && break
   kill -0 "$wlr_pid" 2> /dev/null || { echo "xdg-desktop-portal-wlr exited"; cat "$out/portal-wlr.log"; exit 1; }
   sleep 0.2
 done
+# A plain screen-copy client first: it tells a compositor that cannot copy its screen from a portal
+# backend that cannot use what the compositor offers.
+if grim "$out/grim.png" 2> "$out/grim.err"; then echo "grim (wlr-screencopy) works: $(stat -c %s "$out/grim.png") bytes"; else echo "grim failed: $(cat "$out/grim.err")"; fi
 "$portal_bin" -r > "$out/portal.log" 2>&1 &
 sleep 2
 
@@ -83,6 +86,7 @@ for attempt in 1 2 3 4; do
 done
 if [ "$ok" != 1 ]; then
   echo "FAIL: the portal never started a recording"
+  grep -iE "screencopy|format|buffer|dmabuf|shm" "$out/portal-wlr.log" | cut -c1-200 | head -n 40
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
 fi
 took=$(python3 -c "import time,sys; print(round(time.time() - float(sys.argv[1]), 1))" "$t0")
