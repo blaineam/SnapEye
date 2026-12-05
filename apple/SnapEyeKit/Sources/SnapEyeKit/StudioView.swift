@@ -71,12 +71,18 @@ public struct StudioView: View {
             if s.recording { Label("Recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(SE.rec) }
             // Pressing it again while it is starting cancels the start. After Stop it says so until the files are finished.
             Button(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record") {
-                if s.recording { stopping = true }
+                if s.recording {
+                    stopping = true
+                    // "Stopping…" never outlasts the engine: if the phase does not change to idle (or the
+                    // press was lost) the button goes back to showing what the engine says.
+                    Task { try? await Task.sleep(for: .seconds(30)); stopping = false }
+                }
                 Task { await model.press("record") }
             }
             .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(stopping).accessibilityIdentifier("studio-record")
             .accessibilityValue(stopping ? "stopping" : s.recordingPhase)
             .onChange(of: s.recordingPhase) { _, p in if p == "idle" { stopping = false } }
+            .onChange(of: s.recording) { _, r in if !r { stopping = false } }
             .onChange(of: model.message) { _, m in if m != nil { stopping = false } }
         }
     }

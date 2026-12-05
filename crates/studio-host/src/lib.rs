@@ -2252,6 +2252,24 @@ fn start(config: &HostConfig) -> Running {
                         .collect();
                 }
                 outputs_tick.phase_us[3].store(phase3.elapsed().as_micros() as u64, Ordering::Relaxed);
+                // A tick that took a long time says where, at most once a second (the cost of one
+                // picture is what a starved machine's frame rate is made of).
+                {
+                    static LAST_SLOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                    static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+                    let ms = phase1.elapsed().as_millis() as u64;
+                    let at = T0.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1;
+                    if ms > 250 && at.saturating_sub(LAST_SLOW.load(Ordering::Relaxed)) > 1000 {
+                        LAST_SLOW.store(at, Ordering::Relaxed);
+                        let ph: [u64; 4] = std::array::from_fn(|i| {
+                            outputs_tick.phase_us[i].load(Ordering::Relaxed) / 1000
+                        });
+                        tick_log(&format!(
+                            "RECDIAG slow tick {ms} ms: begin {} ms, render {} ms (no lock), finish_tick {} ms, locked part after the render {} ms",
+                            ph[0], ph[1], ph[2], ph[3]
+                        ));
+                    }
+                }
                 if let Some((w, h, px)) = live {
                     if let Ok(mut v) = vcam_tick.lock() {
                         match &vcam_px {
