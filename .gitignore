@@ -4,3 +4,7 @@ node_modules/
 web-tests/studio/shots/
 __pycache__/
 apple/build/
+
+soren-artifacts/
+soren-junit.xml
+soren-results.json

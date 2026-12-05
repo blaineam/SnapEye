@@ -1,0 +1,14 @@
+{
+  "name": "snapeye web client",
+  "device": "web:chrome",
+  "steps": [
+    { "do": "open_url", "url": "${SERVE_URL}/app/" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect_text", "text": "SnapEye" },
+    { "do": "screenshot", "save": "client.png", "max": 1200 },
+    { "do": "open_url", "url": "${SERVE_URL}/" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "expect_text", "text": "SnapEye" },
+    { "do": "screenshot", "save": "site.png", "max": 1200 }
+  ]
+}
