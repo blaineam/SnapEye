@@ -87,7 +87,7 @@ for attempt in 1 2 3 4; do
 done
 if [ "$ok" != 1 ]; then
   echo "FAIL: the portal never started a recording"
-  grep -E "screencopy_frame_v1.*(buffer|linux_dmabuf)" "$out/portal-wlr.log" | cut -c1-200 | head -n 12; grep -iE "format|shm" "$out/portal-wlr.log" | grep -v "interface to register" | cut -c1-200 | head -n 20; xdg-desktop-portal-wlr --version 2>&1 | head -n 1; dpkg -l | grep -E "wlroots|xdg-desktop-portal-wlr|sway " | cut -c1-110
+  grep -E "screencopy_frame_v1.*(buffer|linux_dmabuf)" "$out/portal-wlr.log" | cut -c1-200 | head -n 12; grep -iE "format|shm" "$out/portal-wlr.log" | grep -v "interface to register" | cut -c1-200 | head -n 20; dpkg -l | grep -E "wlroots|xdg-desktop-portal-wlr|sway |pipewire " | cut -c1-110 || true; n=$(grep -n "start: found matching session" "$out/portal-wlr.log" | head -n 1 | cut -d: -f1); sed -n "$((n-2)),$((n+30))p" "$out/portal-wlr.log" | cut -c1-200
   tail -n 40 "$out/portal.log" "$out/portal-wlr.log" "$out/sway.log"; exit 1
 fi
 took=$(python3 -c "import time,sys; print(round(time.time() - float(sys.argv[1]), 1))" "$t0")
