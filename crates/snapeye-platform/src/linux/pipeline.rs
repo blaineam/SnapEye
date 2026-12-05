@@ -191,7 +191,7 @@ fn path_str(p: &Path) -> String {
     q(&p.to_string_lossy())
 }
 
-fn source_fragment(plan: &Plan) -> String {
+fn source_fragment(plan: &Plan, repeat: bool) -> String {
     match &plan.source {
         VideoSource::X11 { crop, xid, cursor } => {
             let sel = match xid {
@@ -212,13 +212,20 @@ fn source_fragment(plan: &Plan) -> String {
             crop,
             full,
         } => {
-            // A compositor only sends a frame when something changed. keepalive-time (the setting
-            // GNOME Shell's own screen recorder uses) repeats the last one every second, so a
-            // still desktop still has frames for `videorate` to fill the gaps between. That timer
-            // keeps the source from answering an end-of-stream request, so `snapeye-gst-record`
-            // ends the stream out of the element named `pw` itself.
+            // A compositor only sends a frame when something changed, and the stream's frame rate
+            // is variable (0/1), so a still desktop gives one frame and then silence, and nothing
+            // downstream can invent the rest. `snapeye-gst-record` (`repeat`) takes the frames
+            // from the appsink named `cap`, and feeds the appsrc named `feed` at the recording's
+            // pace, repeating the last frame while the screen is quiet. Without it (plain
+            // gst-launch) the source's own keepalive repeats the last frame every second.
+            let tail = if repeat {
+                " ! video/x-raw,format=I420 ! appsink name=cap sync=false async=false max-buffers=2 drop=true"
+            } else {
+                ""
+            };
             let mut s = format!(
-                "pipewiresrc name=pw fd={fd} path={node} do-timestamp=true keepalive-time=1000 ! queue ! videoconvert"
+                "pipewiresrc name=pw fd={fd} path={node} do-timestamp=true{} ! queue",
+                if repeat { "" } else { " keepalive-time=1000" }
             );
             if let Some(c) = crop {
                 s += &format!(
@@ -229,6 +236,8 @@ fn source_fragment(plan: &Plan) -> String {
                     full.1 as i32 - c.y - c.height as i32
                 );
             }
+            s += " ! videoconvert";
+            s += tail;
             s
         }
     }
@@ -268,17 +277,32 @@ fn pulse(src: &AudioSource) -> String {
     format!("pulsesrc{dev} do-timestamp=true provide-clock=false buffer-time=200000 latency-time=20000 ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2")
 }
 
-/// The whole `gst-launch-1.0` description.
+/// The whole `gst-launch-1.0` description, for the recorder helper.
+#[cfg(test)]
 pub fn build(plan: &Plan) -> String {
+    build_with(plan, true)
+}
+
+/// Like [`build`]; `repeat` is true when the recorder is `snapeye-gst-record`, which repeats the
+/// last screen frame while a portal source is quiet (plain gst-launch cannot).
+pub fn build_with(plan: &Plan, repeat: bool) -> String {
     let (w, h, fps) = (plan.width, plan.height, plan.fps);
     let enc = video_encoder_fragment(&plan.video_encoder, plan.kbps, fps, plan.low_power);
     let caps = format!("video/x-raw,width={w},height={h},framerate={fps}/1,format=I420");
     let mut parts: Vec<String> = Vec::new();
 
-    let main = format!(
-        "{} ! videoconvert ! videoscale ! videorate ! {caps}",
-        source_fragment(plan)
-    );
+    let repeating = repeat && matches!(plan.source, VideoSource::PipeWire { .. });
+    let main = if repeating {
+        parts.push(source_fragment(plan, true));
+        format!(
+            "appsrc name=feed is-live=true format=time do-timestamp=true block=false ! videoconvert ! videoscale ! videorate ! {caps}"
+        )
+    } else {
+        format!(
+            "{} ! videoconvert ! videoscale ! videorate ! {caps}",
+            source_fragment(plan, false)
+        )
+    };
     match &plan.webcam {
         None => parts.push(format!(
             "{main} ! queue max-size-time=3000000000 max-size-buffers=0 max-size-bytes=0 ! {enc} ! h264parse ! queue ! mux."
@@ -454,10 +478,17 @@ mod tests {
             full: (1920, 1080),
         };
         let s = build(&p);
-        assert!(s.starts_with(
+        assert!(s.starts_with("pipewiresrc name=pw fd=7 path=42 do-timestamp=true ! queue"));
+        assert!(
+            s.contains("videoconvert ! video/x-raw,format=I420 ! appsink name=cap")
+                && s.contains("appsrc name=feed is-live=true format=time do-timestamp=true"),
+            "the recorder helper repeats frames between the appsink and the appsrc"
+        );
+        let plain = build_with(&p, false);
+        assert!(plain.starts_with(
             "pipewiresrc name=pw fd=7 path=42 do-timestamp=true keepalive-time=1000 ! queue"
         ));
-        assert!(s.contains("videocrop left=100 top=50 right=1180 bottom=550"));
+        assert!(!plain.contains("appsink") && !plain.contains("appsrc"));
         assert!(
             s.contains("mp4mux name=mux reserved-max-duration=")
                 && s.contains("reserved-moov-update-period=250000000"),

@@ -8,6 +8,10 @@
 //! encoder and the muxer see it and write the index. It exits 0 once the end of stream arrived, and 1
 //! (saying why) when it did not within the cap.
 //!
+//! It also repeats frames: a portal screen source sends one frame and then nothing while the desktop is
+//! still. When the description has an appsink named `cap` and an appsrc named `feed`, the last frame is
+//! passed on again every 33 ms until a new one comes (`start_repeater`).
+//!
 //! GStreamer is loaded at run time (`dlopen`), the same libraries `gst-launch-1.0` uses, so building
 //! this needs no GStreamer development files. Standard input is not read: the cleaned microphone
 //! arrives there.
@@ -19,6 +23,7 @@ mod app {
     use std::time::{Duration, Instant};
 
     static STOP: AtomicBool = AtomicBool::new(false);
+    static DEBUG: AtomicBool = AtomicBool::new(false);
 
     extern "C" fn on_signal(_: c_int) {
         STOP.store(true, Ordering::SeqCst);
@@ -60,22 +65,143 @@ mod app {
 
     impl Gst {
         fn load() -> Result<Gst, String> {
-            let names = [
+            Gst::open(&[
                 "libgstreamer-1.0.so.0",
                 "libgstreamer-1.0.0.dylib",
                 "/opt/homebrew/lib/libgstreamer-1.0.0.dylib",
                 "/usr/local/lib/libgstreamer-1.0.0.dylib",
-            ];
+            ])
+            .ok_or_else(|| "cannot load libgstreamer-1.0 (is GStreamer installed?)".to_string())
+        }
+
+        fn load_app() -> Result<Gst, String> {
+            Gst::open(&[
+                "libgstapp-1.0.so.0",
+                "libgstapp-1.0.0.dylib",
+                "/opt/homebrew/lib/libgstapp-1.0.0.dylib",
+                "/usr/local/lib/libgstapp-1.0.0.dylib",
+            ])
+            .ok_or_else(|| "cannot load libgstapp-1.0".to_string())
+        }
+
+        fn open(names: &[&str]) -> Option<Gst> {
             for n in names {
-                let c = CString::new(n).unwrap();
+                let c = CString::new(*n).unwrap();
                 // SAFETY: loading a shared library by name.
                 let h = unsafe { libc::dlopen(c.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL) };
                 if !h.is_null() {
-                    return Ok(Gst { handle: h });
+                    return Some(Gst { handle: h });
                 }
             }
-            Err("cannot load libgstreamer-1.0 (is GStreamer installed?)".into())
+            None
         }
+    }
+
+    /// The tick of the repeat: 30 frames a second (the recording's own rate is applied after it).
+    const REPEAT_EVERY: Duration = Duration::from_millis(33);
+
+    /// A portal screen source only sends a frame when the desktop changes, and its frame rate is
+    /// variable, so nothing downstream can fill the quiet. When the description has an appsink
+    /// named `cap` and an appsrc named `feed`, this passes every frame on at once and, when no new
+    /// one came within a tick, passes the last one again. Each is a new buffer sharing the frame's
+    /// memory and without a time, so the appsrc stamps it with the pipeline's clock.
+    fn start_repeater(g: &Gst, pipeline: *mut c_void) -> Result<(), String> {
+        type ByName = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
+        let by_name = sym!(g, "gst_bin_get_by_name", ByName);
+        let cap_name = CString::new("cap").unwrap();
+        let feed_name = CString::new("feed").unwrap();
+        // SAFETY: looking elements up in a pipeline that lives until the process exits.
+        let (cap, feed) = unsafe {
+            (
+                by_name(pipeline, cap_name.as_ptr()),
+                by_name(pipeline, feed_name.as_ptr()),
+            )
+        };
+        if cap.is_null() || feed.is_null() {
+            return Ok(());
+        }
+        let app = Gst::load_app()?;
+        type Pull = unsafe extern "C" fn(*mut c_void, u64) -> *mut c_void;
+        type SampleGet = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+        type Unref = unsafe extern "C" fn(*mut c_void);
+        type MemRange = unsafe extern "C" fn(*mut c_void, c_uint, c_int) -> *mut c_void;
+        type NewBuf = unsafe extern "C" fn() -> *mut c_void;
+        type Append = unsafe extern "C" fn(*mut c_void, *mut c_void);
+        type SetCaps = unsafe extern "C" fn(*mut c_void, *mut c_void);
+        type Push = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
+        type Eos = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type NewEos = unsafe extern "C" fn() -> *mut c_void;
+        type SendEvent = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
+        let new_eos = sym!(g, "gst_event_new_eos", NewEos);
+        let send_event = sym!(g, "gst_element_send_event", SendEvent);
+        let pull = sym!(app, "gst_app_sink_try_pull_sample", Pull);
+        let set_caps = sym!(app, "gst_app_src_set_caps", SetCaps);
+        let push = sym!(app, "gst_app_src_push_buffer", Push);
+        let end = sym!(app, "gst_app_src_end_of_stream", Eos);
+        let sample_buffer = sym!(g, "gst_sample_get_buffer", SampleGet);
+        let sample_caps = sym!(g, "gst_sample_get_caps", SampleGet);
+        let sample_unref = sym!(g, "gst_mini_object_unref", Unref);
+        let mem_range = sym!(g, "gst_buffer_get_memory_range", MemRange);
+        let new_buf = sym!(g, "gst_buffer_new", NewBuf);
+        let append = sym!(g, "gst_buffer_append_memory", Append);
+        let (cap, feed) = (cap as usize, feed as usize);
+        std::thread::spawn(move || {
+            let (cap, feed) = (cap as *mut c_void, feed as *mut c_void);
+            let mut last: *mut c_void = std::ptr::null_mut();
+            let mut have_caps = false;
+            let mut next = Instant::now() + REPEAT_EVERY;
+            // SAFETY: the elements live until the process exits; samples are released as soon as
+            // they are replaced, and a pushed buffer belongs to the appsrc.
+            unsafe {
+                loop {
+                    if STOP.load(Ordering::SeqCst) {
+                        // The encoder side ends here, and the capture side is ended at its sink,
+                        // so a screen source that never answers cannot hold the recording open.
+                        end(feed);
+                        send_event(cap, new_eos());
+                        return;
+                    }
+                    let wait = next.saturating_duration_since(Instant::now());
+                    let got = pull(cap, wait.as_nanos() as u64);
+                    if !got.is_null() {
+                        if !last.is_null() {
+                            sample_unref(last);
+                        }
+                        last = got;
+                        if DEBUG.load(Ordering::Relaxed) {
+                            eprintln!("repeater: a frame from the screen source");
+                        }
+                        if !have_caps {
+                            let c = sample_caps(last);
+                            if !c.is_null() {
+                                set_caps(feed, c);
+                                have_caps = true;
+                            }
+                        }
+                    } else if last.is_null() || Instant::now() < next {
+                        continue;
+                    }
+                    if last.is_null() || !have_caps {
+                        continue;
+                    }
+                    let src = sample_buffer(last);
+                    let mem = mem_range(src, 0, -1);
+                    if mem.is_null() {
+                        continue;
+                    }
+                    let b = new_buf();
+                    append(b, mem);
+                    let flow = push(feed, b);
+                    if flow != 0 {
+                        // Flushing or end of stream: the pipeline is finishing.
+                        end(feed);
+                        return;
+                    }
+                    next = Instant::now() + REPEAT_EVERY;
+                }
+            }
+        });
+        Ok(())
     }
 
     pub fn main() -> i32 {
@@ -149,6 +275,11 @@ mod app {
             libc::signal(libc::SIGINT, on_signal as *const () as usize);
             libc::signal(libc::SIGTERM, on_signal as *const () as usize);
             set_state(pipeline, STATE_PLAYING);
+            DEBUG.store(
+                std::env::var_os("SNAPEYE_DEBUG_PIPELINE").is_some(),
+                Ordering::Relaxed,
+            );
+            start_repeater(&g, pipeline)?;
 
             let tick = SECOND / 10;
             let mut stop_at: Option<Instant> = None;

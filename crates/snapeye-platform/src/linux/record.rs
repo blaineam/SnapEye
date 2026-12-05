@@ -176,7 +176,7 @@ fn move_file(from: &Path, to: &Path) -> Result<()> {
 
 /// The recorder: our own helper when it is installed (it finishes a recording even when the
 /// screen source has gone quiet), else plain `gst-launch-1.0 -e`.
-fn recorder_command() -> (Command, String) {
+fn recorder_command() -> (Command, String, bool) {
     let name = "snapeye-gst-record";
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(p) = std::env::var_os("SNAPEYE_GST_RECORD") {
@@ -195,11 +195,11 @@ fn recorder_command() -> (Command, String) {
         candidates.extend(std::env::split_paths(&path).map(|d| d.join(name)));
     }
     match candidates.into_iter().find(|c| c.is_file()) {
-        Some(helper) => (Command::new(&helper), helper.display().to_string()),
+        Some(helper) => (Command::new(&helper), helper.display().to_string(), true),
         None => {
             let mut c = Command::new("gst-launch-1.0");
             c.arg("-e");
-            (c, "gst-launch-1.0 -e".to_string())
+            (c, "gst-launch-1.0 -e".to_string(), false)
         }
     }
 }
@@ -565,14 +565,14 @@ pub fn start(
         webcam,
         output: temp.clone(),
     };
-    let description = pipeline::build(&plan);
+    let (mut recorder, recorder_name, repeats) = recorder_command();
+    let description = pipeline::build_with(&plan, repeats);
     if std::env::var_os("SNAPEYE_DEBUG_PIPELINE").is_some() {
         eprintln!("recording pipeline: {description}");
     }
     let log = temp_file("log");
     let log_file = std::fs::File::create(&log)
         .map_err(|e| Error::Backend(format!("cannot write {}: {e}", log.display())))?;
-    let (mut recorder, recorder_name) = recorder_command();
     let mut child = recorder
         .args(description.split_whitespace())
         .stdin(if clean_mic {
