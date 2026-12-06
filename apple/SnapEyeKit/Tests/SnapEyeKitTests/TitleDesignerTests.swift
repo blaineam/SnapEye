@@ -3,6 +3,14 @@ import SwiftUI
 @testable import SnapEyeKit
 
 final class TitleDesignerPureTests: XCTestCase {
+    func testTheSampleStrapWordsComeFromThePackAndTheFallbackMatchesIt() {
+        let pack = DemoStudioTests.pack
+        let h = DemoStudioNames.host(pack: pack)
+        XCTAssertEqual(h.name, DemoStudioNames.fallback.name, "update DemoStudioNames.fallback with the manifest")
+        XCTAssertEqual(h.role, DemoStudioNames.fallback.role)
+        XCTAssertEqual(DemoStudioNames.host(pack: nil).name, DemoStudioNames.fallback.name)
+    }
+
     func testBoxMatchesTheEnginePlacement() {
         // lower-third-bar: bottom_left, margin 4, size 36, aspect 0.2
         let b = TitleGeometry.box(anchor: "bottom_left", marginPct: 4, sizePct: 36, aspect: 0.2)
@@ -51,7 +59,7 @@ final class TitleDesignerPureTests: XCTestCase {
         let item = try XCTUnwrap(model.state.items("overlay").first)
         let ov = try XCTUnwrap(TitleOverlay(item))
         XCTAssertEqual(ov.layers.count, 4); XCTAssertEqual(ov.steps, 2)
-        XCTAssertEqual(ov.fieldDefs.map(\.id), ["name", "role"]); XCTAssertEqual(ov.value("name"), "Maya Ellis")
+        XCTAssertEqual(ov.fieldDefs.map(\.id), ["name", "role"]); XCTAssertEqual(ov.value("name"), DemoStudioNames.host().name)
         XCTAssertEqual(ov.anim("anim_in").kind, "slide_left"); XCTAssertEqual(ov.anim("anim_in").ms, 380); XCTAssertEqual(ov.anim("anim_in").staggerMs, 110)
         XCTAssertTrue(ov.output("stream")); XCTAssertNotNil(ov.layer("accent"))
         let gallery = try XCTUnwrap(model.state.items("titles").first?.raw["gallery"]?.array)

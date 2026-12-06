@@ -50,7 +50,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
              "letter_spacing": 0.0, "line_height": 1.15, "uppercase": false, "fit": "shrink", "opacity": 1.0, "step": 1, "rect": ["x": 0.06, "y": y, "w": 0.9, "h": h]]
         }
         let design: [String: Any] = [
-            "aspect": 0.2, "fields": [["id": "name", "label": "Name", "default": "Maya Ellis"], ["id": "role", "label": "Role", "default": "Host"]],
+            "aspect": 0.2, "fields": [["id": "name", "label": "Name", "default": DemoStudioNames.host().name], ["id": "role", "label": "Role", "default": "Host"]],
             "anim_in": ["kind": "slide_left", "duration_us": 380_000, "easing": "ease_out", "stagger_us": 110_000],
             "anim_out": ["kind": "fade", "duration_us": 300_000, "easing": "ease_in", "stagger_us": 0],
             "layers": [["id": "panel", "type": "shape", "fill": ["kind": "solid", "color": "#0f172a"], "radius": 0.12, "border": NSNull(), "opacity": 1.0, "step": 0, "rect": ["x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0]],
@@ -58,7 +58,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
                        text("name", "name", 0.12, 0.46, 0.36, true, "#ffffff"), text("role", "role", 0.6, 0.3, 0.24, false, "#cbd5e1")]]
         return [
             ["kind": "overlay", "overlay_kind": "design", "id": "lower-third-bar", "name": "Lower third: bar", "on": false, "anchor": "bottom_left", "margin_pct": 4.0, "size_pct": 36.0, "opacity": 1.0,
-             "fields": ["name": "Maya Ellis", "role": "Host"], "design": design, "outputs": ["stream": true, "recording": true, "virtual_camera": true, "ndi": true, "srt": true, "preview": true]],
+             "fields": ["name": DemoStudioNames.host().name, "role": DemoStudioNames.host().role], "design": design, "outputs": ["stream": true, "recording": true, "virtual_camera": true, "ndi": true, "srt": true, "preview": true]],
             ["kind": "design_font", "family": "Inter", "style": "sans", "bold": true, "weights": [400, 700], "source": "bundled"],
             ["kind": "design_font", "family": "Montserrat", "style": "sans", "bold": true, "source": "bundled"],
             ["kind": "design_font", "family": "Oswald", "style": "condensed", "bold": true, "weights": [400, 700], "source": "bundled"],

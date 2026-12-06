@@ -113,7 +113,7 @@ final class TitleDesignerPictureTests: XCTestCase {
     func testTheEditorShowsTheEnginesPictureNotAPlaceholder() async throws {
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let model = StudioModel(transport: host)
-        _ = host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": "Maya Ellis", "role": "Host"]]])
+        _ = host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": DemoStudioNames.host().name, "role": DemoStudioNames.host().role]]])
         await model.refresh()
         let id = try XCTUnwrap(model.state.items("overlay").first { TitleOverlay($0) != nil }?.itemID)
         let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }

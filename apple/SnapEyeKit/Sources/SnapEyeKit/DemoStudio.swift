@@ -144,3 +144,14 @@ public enum DemoMotion {
         return (1 + m.zoom * (0.5 - 0.5 * cos(p)), m.pan * sin(p), m.pan * 0.6 * sin(p * 0.5))
     }
 }
+
+/// The sample production's host strap (name and role), read from the pack bundled with the app. Where no pack is bundled (the
+/// package's own tests) the same words are used, and a test checks they still match the manifest.
+public enum DemoStudioNames {
+    public static let fallback = (name: "Alex", role: "Host")
+    public static func host(pack: URL? = Bundle.main.url(forResource: "demo-studio", withExtension: nil)) -> (name: String, role: String) {
+        guard let pack, let m = try? DemoStudioManifest.load(from: pack),
+              let f = m.graphics.first(where: { $0.kind == "lower_third" })?.fields, let name = f["name"], let role = f["role"] else { return fallback }
+        return (name, role)
+    }
+}
