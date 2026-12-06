@@ -78,7 +78,7 @@ final class SnapEyeUITests: XCTestCase {
         let scenesRail = studio.descendants(matching: .any)["studio-rail-scenes"]
         XCTAssertTrue(scenesRail.waitForExistence(timeout: 20))
         scenesRail.click()
-        let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-sample-'")).firstMatch
+        let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-' AND value CONTAINS[c] 'sample'")).firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 20), "a SAMPLE badge on a sample scene")
         let clear = studio.buttons["studio-clear-samples"]
         XCTAssertTrue(clear.waitForExistence(timeout: 10), "Clear samples")

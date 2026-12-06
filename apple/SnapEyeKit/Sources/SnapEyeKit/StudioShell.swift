@@ -374,7 +374,7 @@ extension StudioView {
                     if sc.itemID.hasPrefix("demo-") {
                         Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
                             .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
-                            .accessibilityIdentifier("studio-sample-" + sc.itemID)
+                            .accessibilityHidden(true)      // the tile's own value says "sample"; a child id would be hidden by the button's anyway
                     }
                 }
                 HStack(spacing: 4) {
