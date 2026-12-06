@@ -125,6 +125,8 @@ pub struct Broadcaster {
     backup_on: bool,
     encoder: EncoderFactory,
     specs: BTreeMap<String, DestSpec>,
+    /// What Go Live sends to, when a show or preset named it; `None` is every destination.
+    selection: Option<std::collections::BTreeSet<String>>,
     /// Destination id to the key of the group (encode) it is on.
     sessions: BTreeMap<String, String>,
     groups: BTreeMap<String, Group>,
@@ -190,6 +192,7 @@ impl Broadcaster {
             backup_on: true,
             encoder: Arc::new(|s| crate::encode::start_best(s, true).map(|(e, _)| e)),
             specs: BTreeMap::new(),
+            selection: None,
             sessions: BTreeMap::new(),
             groups: BTreeMap::new(),
             ndi: None,
@@ -219,6 +222,12 @@ impl Broadcaster {
 
     /// Add or change a destination. A running one keeps its old settings until it is restarted.
     pub fn upsert(&mut self, spec: DestSpec) -> Result<(), String> {
+        // A destination someone has just added is one they mean to use.
+        if !self.specs.contains_key(&spec.id) {
+            if let Some(s) = &mut self.selection {
+                s.insert(spec.id.clone());
+            }
+        }
         if spec.id.is_empty() || spec.name.trim().is_empty() {
             return Err("A destination needs a name.".into());
         }
@@ -534,8 +543,45 @@ impl Broadcaster {
         Ok(())
     }
 
+    /// Choose what the next Go Live sends to (`None`: everything). Starts and stops nothing.
+    pub fn select(&mut self, ids: Option<Vec<String>>) {
+        self.selection = ids.map(|v| v.into_iter().collect());
+    }
+
+    /// Whether Go Live would send here.
+    pub fn selected(&self, id: &str) -> bool {
+        self.selection.as_ref().is_none_or(|s| s.contains(id))
+    }
+
+    /// Whether the choice is narrower than "everything".
+    pub fn selection_limited(&self) -> bool {
+        self.specs.keys().any(|id| !self.selected(id))
+    }
+
+    /// Whether something is on air and the choice differs from it: it applies from the next Go Live.
+    pub fn selection_pending(&self) -> bool {
+        !self.sessions.is_empty()
+            && self
+                .specs
+                .keys()
+                .any(|id| self.selected(id) != self.sessions.contains_key(id))
+    }
+
+    /// Go Live: start every selected destination.
     pub fn start_all(&mut self) -> Vec<(String, String)> {
-        let ids: Vec<String> = self.specs.keys().cloned().collect();
+        let ids: Vec<String> = self
+            .specs
+            .keys()
+            .filter(|id| self.selected(id))
+            .cloned()
+            .collect();
+        if ids.is_empty() && !self.specs.is_empty() {
+            return vec![(
+                String::new(),
+                "None of the chosen destinations is set up any more. Choose where to stream."
+                    .into(),
+            )];
+        }
         ids.into_iter()
             .filter_map(|id| self.start(&id).err().map(|e| (id, e)))
             .collect()

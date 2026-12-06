@@ -8208,5 +8208,55 @@
   "ko": "서비스의 WHIP 주소. 요구하는 경우 키는 Bearer 토큰입니다.",
   "pt-BR": "O endereço WHIP do serviço; a chave é o token bearer, se ele pedir.",
   "zh-Hans": "服务的 WHIP 地址；如需要，密钥即为 Bearer 令牌。"
+ },
+ "Not chosen": {
+  "de": "Nicht ausgewählt",
+  "es": "No elegido",
+  "fr": "Non choisi",
+  "it": "Non scelto",
+  "ja": "未選択",
+  "ko": "선택 안 됨",
+  "pt-BR": "Não escolhido",
+  "zh-Hans": "未选择"
+ },
+ "Your new choice applies from the next Go Live.": {
+  "de": "Die neue Auswahl gilt ab dem nächsten „Live gehen“.",
+  "es": "La nueva elección se aplica la próxima vez que salgas en directo.",
+  "fr": "Votre nouveau choix s’appliquera au prochain passage en direct.",
+  "it": "La nuova scelta vale dalla prossima diretta.",
+  "ja": "新しい選択は次に配信を始めるときから適用されます。",
+  "ko": "새 선택은 다음에 방송을 시작할 때 적용됩니다.",
+  "pt-BR": "A nova escolha vale a partir da próxima transmissão ao vivo.",
+  "zh-Hans": "新的选择将在下次开始直播时生效。"
+ },
+ "Go Live sends to the chosen places only.": {
+  "de": "„Live gehen“ sendet nur an die ausgewählten Ziele.",
+  "es": "Al salir en directo solo se envía a los destinos elegidos.",
+  "fr": "Le passage en direct n’envoie qu’aux destinations choisies.",
+  "it": "La diretta va solo alle destinazioni scelte.",
+  "ja": "配信は選択した配信先にのみ送られます。",
+  "ko": "방송은 선택한 곳으로만 보냅니다.",
+  "pt-BR": "Ao entrar ao vivo, o envio vai só para os destinos escolhidos.",
+  "zh-Hans": "开始直播时只发送到所选的目标。"
+ },
+ "Use all of them": {
+  "de": "Alle verwenden",
+  "es": "Usar todos",
+  "fr": "Tout utiliser",
+  "it": "Usa tutte",
+  "ja": "すべて使う",
+  "ko": "모두 사용",
+  "pt-BR": "Usar todos",
+  "zh-Hans": "全部使用"
+ },
+ "None of the chosen destinations is set up any more. Choose where to stream.": {
+  "de": "Keines der ausgewählten Ziele ist noch eingerichtet. Wähle, wohin gestreamt wird.",
+  "es": "Ninguno de los destinos elegidos sigue configurado. Elige dónde emitir.",
+  "fr": "Aucune des destinations choisies n’est encore configurée. Choisissez où diffuser.",
+  "it": "Nessuna delle destinazioni scelte è ancora configurata. Scegli dove trasmettere.",
+  "ja": "選択した配信先はどれも設定されていません。配信先を選んでください。",
+  "ko": "선택한 곳이 더 이상 설정되어 있지 않습니다. 방송할 곳을 선택하세요.",
+  "pt-BR": "Nenhum dos destinos escolhidos continua configurado. Escolha para onde transmitir.",
+  "zh-Hans": "所选目标均已不存在。请选择直播目标。"
  }
 }

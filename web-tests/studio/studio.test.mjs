@@ -1853,6 +1853,32 @@ if (want("stream-presets")) {
 }
 
 // ---- the key field tells the truth about where the key is kept
+if (want("stream-selection")) {
+  const page = await open("&stream=1");
+  await tab(page, "Record & stream");
+  for (const name of ["One", "Two"]) {
+    await tid(page, "dest-new").click(); await tid(page, "preset-rtmp").click();
+    await page.locator('[data-destform] [name="name"]').fill(name);
+    await page.locator('[data-destform] [name="url"]').fill("rtmp://127.0.0.1/live");
+    await page.locator('[data-destform] [name="key"]').fill("k");
+    await tid(page, "dest-save").click();
+  }
+  const ids = await page.locator("[data-dest]").evaluateAll((n) => n.map((e) => e.dataset.dest));
+  check((await tid(page, "selection-note").count()) === 0, "with everything chosen there is no note", "note");
+  await page.evaluate((id) => window.studioTest.engine.press("stream_select", { ids: [id] }), ids[1]);
+  await advance(page, 600);
+  await tid(page, "selection-note").waitFor();
+  check((await tid(page, `dest-unchosen-${ids[0]}`).count()) === 1, "the destination left out says so", "unchosen");
+  await tid(page, "go-live").click();
+  await page.waitForTimeout(300);
+  check((await tid(page, `dest-state-${ids[0]}`).textContent()).includes("Off"), "Go Live leaves out what is not chosen", "state");
+  await tid(page, "go-live").click();
+  await tid(page, "select-all").click();
+  await page.waitForTimeout(300);
+  check((await tid(page, "selection-note").count()) === 0, "Use all of them clears the choice", "note");
+  await page.context().close();
+}
+
 if (want("stream-key-storage")) {
   let page = await open("&stream=1");
   await tab(page, "Record & stream");

@@ -387,13 +387,19 @@ export function createFakeEngine(opts = {}) {
         case "stream_key": { if (!s.streamOut) { s.stream.keySet = !!arg; break; } const d = s.streamOut.destinations.find((x) => x.id === arg.id); if (!d) throw new Error("No such place to stream to"); d.keySet = !!arg.key; break; }
         case "stream_dest_remove": { const S = s.streamOut; if (!S.destinations.some((x) => x.id === arg.id)) throw new Error("No such place to stream to"); S.destinations = S.destinations.filter((x) => x.id !== arg.id); break; }
         case "stream_start": {
-          const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations;
+          const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations.filter((x) => x.selected !== false);
           if (!ds.length) { S.notice = "Add a place to stream to first"; throw new Error(S.notice); }
           S.notice = "";
           for (const d of ds) { if (d.state === "live" || d.state === "connecting") continue; if (!d.keySet) { d.state = "error"; d.message = "There is no stream key for this place yet"; continue; } d.state = "connecting"; d.message = ""; d.since = now; }
           break;
         }
         case "stream_stop": { const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations; for (const d of ds) { d.state = "idle"; d.message = ""; d.kbps = 0; d.uptimeSecs = 0; } S.live = S.destinations.some((x) => x.state === "live"); break; }
+        case "stream_select": {
+          const S = s.streamOut, ids = arg?.ids ?? null, on = (x) => ["live", "connecting", "reconnecting"].includes(x.state);
+          for (const d of S.destinations) d.selected = !ids || ids.includes(d.id);
+          S.selection = { limited: S.destinations.some((x) => !x.selected), pending: S.destinations.some(on) && S.destinations.some((x) => x.selected !== on(x)) };
+          break;
+        }
         case "stream_backup": s.streamOut.backup.on = !!arg.on; break;
         case "stream_ndi": { const N = s.streamOut.ndi; if (arg.on && opts.noNdiPlatform) throw new Error("NDI is not available on this platform."); if (arg.on && opts.noNdi) { N.note = "NDI isn't installed on this computer"; throw new Error(N.note); } N.on = !!arg.on; if (arg.name) N.name = arg.name; N.note = ""; break; }
         case "stream_demo_drop": { const d = s.streamOut.destinations.find((x) => x.id === arg); d.state = "reconnecting"; d.since = now; d.message = "The connection was lost; trying again in 2 seconds"; d.reconnects++; break; }

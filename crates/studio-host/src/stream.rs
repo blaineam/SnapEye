@@ -169,6 +169,7 @@ impl Surface for StreamSurface {
                     "width": d.width, "height": d.height, "fps": d.fps,
                     "video_kbps": d.video_kbps, "audio_kbps": d.audio_kbps,
                     "keySet": bc.has_key(&d.id),
+                    "selected": bc.selected(&d.id),
                     "state": st.map_or("idle", |s| s.phase),
                     "message": st.map_or("", |s| s.message.as_str()),
                     "kbps": st.map_or(0, |s| s.kbps),
@@ -186,6 +187,7 @@ impl Surface for StreamSurface {
             items: vec![json!({
                 "kind": "stream", "id": "stream", "live": live,
                 "destinations": dests,
+                "selection": {"limited": bc.selection_limited(), "pending": bc.selection_pending()},
                 "keyStorage": bc.key_storage(),
                 "presets": studio_io::presets::all(),
                 "pasteAddress": studio_io::presets::PASTE_ADDRESS,
@@ -260,6 +262,16 @@ impl Surface for StreamSurface {
                     *self.notice.lock().unwrap() = e.clone();
                     return Err(refuse(e.clone()));
                 }
+                Ok(())
+            }
+            // stream_select {ids?: [..]}: what Go Live sends to; no ids means everything.
+            "stream_select" => {
+                let ids = a.get("ids").and_then(Value::as_array).map(|v| {
+                    v.iter()
+                        .filter_map(|x| x.as_str().map(str::to_owned))
+                        .collect()
+                });
+                self.bc.lock().unwrap().select(ids);
                 Ok(())
             }
             "stream_stop" => {

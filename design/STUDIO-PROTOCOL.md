@@ -409,8 +409,10 @@ All local to the project file; no accounts and no network.
   ...fields}` (the id is made from the title and kept unique), `show_edit {id, ...fields}` (only
   what is given changes; `null` clears `starts_at`, `duration_min`, `thumbnail`, `preset`),
   `show_delete {id}`, `show_duplicate {id, title?}` (a copy with no date), `show_open {id}`
-  (applies the show's preset, tells the host the destinations to turn on with a host cue
-  `destinations` `{"type":"enable","only":[...]}`, and marks the show open). `wall_clock {unix}`
+  (applies the show's preset, tells the host the show's destinations with a host cue
+  `destinations` `{"type":"enable","only":[...]}`, and marks the show open). The host only **selects**
+  them for the next Go Live: opening a show or applying a preset never starts a stream and never
+  stops one that is running. `wall_clock {unix}`
   (or `Studio::set_wall_clock`) gives the engine the time so the state can say `upcoming`.
   State items `{"kind":"show", id, title, description, starts_at, duration_min, destinations,
   thumbnail, preset, notes, open, upcoming}` in time order (undated last). The calendar file is
@@ -992,6 +994,12 @@ Presses (arguments in the usual object):
   local backup (`<dir>/<id>-<time>.mp4`, fragmented MP4, playable up to the last whole fragment) and a
   supervisor that reconnects with backoff and resumes on a keyframe. A refused key is not retried
   (`state:"error"`).
+- **Selection.** `stream_start` with no id (Go Live) starts the selected destinations. A show or preset
+  that names destinations selects exactly those; `stream_select {ids?}` sets the selection, and with no
+  `ids` selects everything again. A destination added later joins the selection. Each destination has
+  `selected`; the stream item has `selection: {limited, pending}` (`pending`: something is on air and the
+  selection differs from it, so it applies from the next Go Live). The selection is not saved: after a
+  relaunch everything is selected.
 - `stream_backup {on}` (applies to the next start), `stream_ndi {on, name?}` (NDI out of the program;
   refused in words when the NDI runtime is not installed). The state's `ndi` is `{available, on, name,
   note}`: `available` is false where NDI cannot exist at all (iOS, iPadOS, tvOS, visionOS, watchOS, Android: the

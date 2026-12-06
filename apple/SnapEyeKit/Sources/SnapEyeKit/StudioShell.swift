@@ -487,6 +487,16 @@ extension StudioView {
             Text("Destinations").font(.headline)
             if destinations.isEmpty { Text(tr(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.")).font(.footnote).foregroundStyle(SE.muted) }
             ForEach(Array(destinations.enumerated()), id: \.offset) { _, d in destinationRow(d) }
+            if streamItem?["selection"]?["pending"]?.bool == true {
+                Text(tr("Your new choice applies from the next Go Live.")).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-selection-note")
+            } else if streamItem?["selection"]?["limited"]?.bool == true {
+                HStack {
+                    Text(tr("Go Live sends to the chosen places only.")).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-selection-note")
+                    Spacer()
+                    Button(tr("Use all of them")) { Task { await model.press("stream_select", arg: [:]) } }
+                        .buttonStyle(.bordered).accessibilityIdentifier("studio-select-all")
+                }
+            }
             if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(tr(n)).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-stream-notice") }
         }
         DestinationForm(model: model)
@@ -512,6 +522,7 @@ extension StudioView {
                 Text(d["name"]?.string ?? id).font(.subheadline.weight(.semibold))
                 Text((d["kind"]?.string ?? "").uppercased()).font(.caption2).foregroundStyle(SE.muted)
                 Spacer()
+                if d["selected"]?.bool == false { Text(tr("Not chosen")).font(.caption).foregroundStyle(SE.muted) }
                 Text(tr(["idle": "Ready", "connecting": "Starting…", "live": "Live", "reconnecting": "Reconnecting…", "error": "Problem"][state] ?? state))
                     .font(.caption.weight(.semibold)).foregroundStyle(color).accessibilityIdentifier("studio-dest-state-" + id)
                 Button(tr(state == "idle" || state == "error" ? "Start" : "Stop")) {

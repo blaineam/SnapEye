@@ -72,7 +72,7 @@ export function toSnapshot(sv, ctx = {}) {
     })(),
     streamOut: (() => {
       const st = items.find((i) => i.kind === "stream"); if (!st) return null;
-      return { live: !!st.live, destinations: st.destinations ?? [], backup: st.backup ?? { on: false, dir: "" }, ndi: st.ndi ?? { available: true, on: false, name: "", note: "" }, keyStorage: st.keyStorage ?? "system", presets: st.presets ?? [], pasteAddress: st.pasteAddress ?? null, notice: st.notice ?? "" };
+      return { live: !!st.live, destinations: st.destinations ?? [], backup: st.backup ?? { on: false, dir: "" }, ndi: st.ndi ?? { available: true, on: false, name: "", note: "" }, keyStorage: st.keyStorage ?? "system", presets: st.presets ?? [], pasteAddress: st.pasteAddress ?? null, selection: st.selection ?? { limited: false, pending: false }, notice: st.notice ?? "" };
     })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,
@@ -122,7 +122,7 @@ export function toRequest(id, arg, snap) {
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);
     case "stream": return snap?.streamOut?.live ? press("stream_stop") : press("stream_start");
-    case "stream_dest_save": case "stream_dest_remove": case "stream_key": case "stream_start": case "stream_stop": case "stream_backup": case "stream_ndi": return press(id, arg);
+    case "stream_dest_save": case "stream_dest_remove": case "stream_key": case "stream_start": case "stream_stop": case "stream_select": case "stream_backup": case "stream_ndi": return press(id, arg);
     case "live": case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);
     case "follow_install": case "follow_load": case "follow_arm": case "follow_undo": case "follow_sensitivity": case "slides_next": case "slides_prev": case "slides_action": return press(id, arg);

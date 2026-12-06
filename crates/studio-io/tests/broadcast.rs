@@ -355,3 +355,27 @@ fn a_redacted_address_with_nothing_stored_asks_for_it_again() {
     assert!(err.contains("Paste it again"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn choosing_destinations_starts_nothing_and_a_new_one_joins_the_choice() {
+    let mut b = Broadcaster::new(Arc::new(MemoryStore::default()), None);
+    let spec = |id: &str| DestSpec::new(id, id, DestKind::Rtmp, "rtmp://127.0.0.1:9/live");
+    b.upsert(spec("a")).unwrap();
+    b.upsert(spec("b")).unwrap();
+    assert!(!b.selection_limited() && b.selected("a"));
+    b.select(Some(vec!["b".into()]));
+    assert!(b.selection_limited() && b.selected("b") && !b.selected("a"));
+    assert!(!b.running("a") && !b.running("b") && !b.selection_pending());
+    b.upsert(spec("c")).unwrap();
+    assert!(
+        b.selected("c"),
+        "a destination just added is meant to be used"
+    );
+    // A show naming only destinations that are gone sends nowhere, not everywhere.
+    b.select(Some(vec!["gone".into()]));
+    let errors = b.start_all();
+    assert!(errors[0].1.contains("None of the chosen"), "{errors:?}");
+    assert!(!b.running("a") && !b.running("b") && !b.running("c"));
+    b.select(None);
+    assert!(!b.selection_limited());
+}

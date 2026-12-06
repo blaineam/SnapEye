@@ -2375,17 +2375,20 @@ fn start(config: &HostConfig) -> Running {
                         if let Ok(b) = broadcast_tick.try_lock() {
                             // Only now: if the streams were busy, ask again on the next tick.
                             preflight_at = Some(Instant::now());
+                            // On air: what is running. Otherwise: what Go Live would start.
+                            let on_air = b.specs().iter().any(|d| b.running(&d.id));
+                            let on = |id: &str| if on_air { b.running(id) } else { b.selected(id) };
                             let dests: Vec<Value> = b
                                 .specs()
                                 .iter()
                                 .map(|d| {
-                                    serde_json::json!({"id": d.id, "name": d.name, "enabled": b.running(&d.id), "key_present": b.has_key(&d.id)})
+                                    serde_json::json!({"id": d.id, "name": d.name, "enabled": on(&d.id), "key_present": b.has_key(&d.id)})
                                 })
                                 .collect();
                             let kbps: u32 = b
                                 .specs()
                                 .iter()
-                                .filter(|d| b.running(&d.id))
+                                .filter(|d| on(&d.id))
                                 .map(|d| d.video_kbps + d.audio_kbps)
                                 .sum();
                             let _ = studio.press(
@@ -2397,7 +2400,8 @@ fn start(config: &HostConfig) -> Running {
                     }
                 }
                 guest_handle.apply_cues(&cue_bus.take("guests"));
-                // A show or preset was opened: turn on exactly the destinations it names.
+                // A show or preset was opened: choose its destinations for the next Go Live.
+                // Opening a file never starts a stream, and never stops one that is running.
                 for c in cue_bus.take("destinations") {
                     if c.payload["type"] == "enable" {
                         let only: Vec<String> = c.payload["only"]
@@ -2405,18 +2409,9 @@ fn start(config: &HostConfig) -> Running {
                             .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                             .unwrap_or_default();
                         if let Ok(mut b) = broadcast_tick.lock() {
-                            for id in b.specs().iter().map(|d| d.id.clone()).collect::<Vec<_>>() {
-                                if !only.contains(&id) {
-                                    b.stop(&id);
-                                }
-                            }
-                            for id in &only {
-                                let _ = b.start(id);
-                            }
+                            b.select(Some(only));
                         }
-                        // The pre-flight was told what was on before this: tell it again on the
-                        // next tick, not up to a second later ("Every destination is turned off"
-                        // right after opening a show).
+                        // Tell the pre-flight on the next tick, not up to a second later.
                         preflight_at = None;
                     }
                 }
@@ -5173,7 +5168,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_show_turns_on_its_destinations_and_the_preflight_gets_the_hosts_facts() {
+    fn opening_a_show_chooses_its_destinations_and_starts_nothing() {
         let _turn = heavy();
         use studio_io::rtmp_server::RtmpTestServer;
         if studio_io::encode::find_ffmpeg().is_none() {
@@ -5210,72 +5205,88 @@ mod tests {
             .as_str()
             .unwrap()
             .to_owned();
-        handle(
-            &s,
-            &json!({"op": "press", "id": "stream_start", "arg": {"id": "a"}}),
-        );
-        let r = handle(
-            &s,
-            &json!({"op": "press", "id": "show_open", "arg": {"id": show_id}}),
-        );
-        assert_eq!(r["ok"], true, "{r}");
-        // exactly the show's destinations: b goes on, a goes off
-        let state_of = |r: &Value, id: &str| -> String {
-            r["state"]["items"]
+        let press = |id: &str, arg: Value| {
+            let r = handle(&s, &json!({"op": "press", "id": id, "arg": arg}));
+            assert_eq!(r["ok"], true, "{id}: {r}");
+        };
+        let stream = || -> Value {
+            handle(&s, &json!({"op": "state"}))["state"]["items"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .find(|i| i["kind"] == "stream")
-                .unwrap()["destinations"]
+                .unwrap()
+                .clone()
+        };
+        let dest = |id: &str, field: &str| -> Value {
+            stream()["destinations"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .find(|d| d["id"] == id)
-                .unwrap()["state"]
-                .as_str()
-                .unwrap()
-                .to_owned()
+                .unwrap()[field]
+                .clone()
         };
-        let t = Instant::now();
-        let mut pre = Value::Null;
-        loop {
-            std::thread::sleep(Duration::from_millis(250));
-            let r = handle(&s, &json!({"op": "state"}));
-            if let Some(p) = r["state"]["items"]
+        let wait = |what: &str, done: &dyn Fn() -> bool| {
+            let t = Instant::now();
+            while !done() {
+                assert!(
+                    t.elapsed() < Duration::from_secs(40),
+                    "waiting for {what}: {}",
+                    stream()
+                );
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        };
+
+        // Opening the show chooses b and puts nothing on air.
+        press("show_open", json!({"id": show_id}));
+        wait("the choice", &|| dest("a", "selected") == false);
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(dest("a", "state"), "idle");
+        assert_eq!(dest("b", "state"), "idle");
+        assert_eq!(dest("b", "selected"), true);
+        assert_eq!(stream()["selection"]["limited"], true);
+        assert_eq!(stream()["selection"]["pending"], false);
+        // The pre-flight sees what Go Live would do, with the host's facts.
+        let preflight = || -> Value {
+            handle(&s, &json!({"op": "state"}))["state"]["items"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .find(|i| i["kind"] == "preflight")
-            {
-                pre = p.clone();
-            }
-            // The pre-flight hears from the host a tick after the destinations change: wait for
-            // it to say so too, not just for the streams.
-            let told = pre["checks"].as_array().is_some_and(|c| {
-                c.iter()
-                    .any(|c| c["id"] == "destinations" && c["status"] != "fail")
-            });
-            if state_of(&r, "b") == "live" && state_of(&r, "a") == "idle" && told {
-                break;
-            }
-            assert!(
-                t.elapsed() < Duration::from_secs(40),
-                "a={} b={} preflight={pre}",
-                state_of(&r, "a"),
-                state_of(&r, "b")
-            );
-        }
-        let checks = pre["checks"].as_array().unwrap();
-        let find = |id: &str| {
-            checks
-                .iter()
-                .find(|c| c["id"] == id)
                 .cloned()
                 .unwrap_or(Value::Null)
         };
-        assert_ne!(find("destinations")["status"], "fail", "{pre}");
-        assert_ne!(find("keys")["status"], "fail", "{pre}");
-        handle(&s, &json!({"op": "press", "id": "stream_stop"}));
+        let passes = |id: &str| {
+            preflight()["checks"]
+                .as_array()
+                .is_some_and(|c| c.iter().any(|c| c["id"] == id && c["status"] != "fail"))
+        };
+        wait("the pre-flight", &|| {
+            passes("destinations") && passes("keys")
+        });
+
+        // Go Live starts exactly the show's destinations.
+        press("stream_start", Value::Null);
+        wait("b on air", &|| dest("b", "state") == "live");
+        assert_eq!(dest("a", "state"), "idle");
+        press("stream_stop", Value::Null);
+        wait("off air", &|| dest("b", "state") == "idle");
+
+        // Opening a show while something else is on air changes nothing on air.
+        press("stream_start", json!({"id": "a"}));
+        wait("a on air", &|| dest("a", "state") == "live");
+        press("show_open", json!({"id": show_id}));
+        wait("pending", &|| stream()["selection"]["pending"] == true);
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(dest("a", "state"), "live");
+        assert_eq!(dest("b", "state"), "idle");
+
+        // The choice can be widened again.
+        press("stream_select", json!({}));
+        assert_eq!(stream()["selection"]["limited"], false);
+        press("stream_stop", Value::Null);
     }
 
     #[test]
