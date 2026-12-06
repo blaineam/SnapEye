@@ -1519,6 +1519,8 @@ impl Surface for Studio {
                 "outputs": serde_json::to_value(o.outputs).unwrap_or(Value::Null),
                 "countdown": o.countdown, "ticker": o.ticker,
                 "design": o.design,
+                "x": o.x, "y": o.y,
+                "place_box": o.design.as_ref().map(|d| self.title_box(o, d.aspect)),
                 "on": on, "alpha": draw.as_ref().map_or(0.0, |d| d.alpha),
                 "lines": draw.as_ref().map(|d| d.lines.clone()),
             }));
@@ -4501,6 +4503,35 @@ impl Studio {
         }
     }
 
+    /// For an editor's drag: where a designed title's box is on the program canvas, and where each
+    /// anchor would put it (the snap targets), all as fractions of the frame.
+    fn title_box(&self, o: &crate::overlay::Overlay, aspect: f32) -> Value {
+        use crate::bug::Anchor as A;
+        let canvas = (self.project.canvas.width, self.project.canvas.height);
+        let content = (1000, ((1000.0 * aspect).round() as u32).max(1));
+        let safe = self.project.bug.safe_area;
+        let now = o.place(canvas, content, safe);
+        let mut at = o.clone();
+        (at.x, at.y) = (None, None);
+        let anchors: Vec<Value> = [
+            A::TopLeft,
+            A::TopCenter,
+            A::TopRight,
+            A::Center,
+            A::BottomLeft,
+            A::BottomCenter,
+            A::BottomRight,
+        ]
+        .into_iter()
+        .map(|a| {
+            at.anchor = a;
+            let r = at.place(canvas, content, safe);
+            json!({"anchor": a, "x": r.x, "y": r.y})
+        })
+        .collect();
+        json!({"x": now.x, "y": now.y, "w": now.w, "h": now.h, "anchors": anchors})
+    }
+
     pub(crate) fn overlay_fields(
         &self,
         a: &Value,
@@ -4540,6 +4571,22 @@ impl Studio {
         }
         if let Some(v) = num("size_pct") {
             o.size_pct = v as f32;
+        }
+        // Free placement: x and y put the box anywhere; null, or naming an anchor, goes back.
+        if a.get("anchor").is_some() || a.get("x") == Some(&Value::Null) {
+            (o.x, o.y) = (None, None);
+        }
+        for (key, slot) in [("x", &mut o.x), ("y", &mut o.y)] {
+            match a.get(key) {
+                None | Some(Value::Null) => {}
+                Some(v) => {
+                    let v = v.as_f64().ok_or("x and y are numbers from 0 to 1")?;
+                    *slot = Some(v as f32);
+                }
+            }
+        }
+        if o.x.is_some() != o.y.is_some() {
+            return Err("send x and y together".into());
         }
         if let Some(v) = num("opacity") {
             o.opacity = v as f32;

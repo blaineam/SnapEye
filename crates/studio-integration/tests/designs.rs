@@ -486,3 +486,63 @@ fn a_title_is_cued_from_the_rundown_and_survives_save_and_load() {
     assert!(old.overlays.is_empty() && old.design_presets.is_empty());
     assert!(old.problems().is_empty(), "{:?}", old.problems());
 }
+
+#[test]
+fn a_title_box_is_dragged_anywhere_and_snaps_back_to_an_anchor() {
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "design_add",
+        json!({"preset": "lower-third-bar"})
+    )));
+    let item = |s: &Studio| {
+        s.state()
+            .items
+            .into_iter()
+            .find(|i| i["kind"] == "overlay")
+            .unwrap()
+    };
+    let id = item(&s)["id"].as_str().unwrap().to_string();
+    assert_eq!(item(&s)["x"], Value::Null);
+    assert_eq!(
+        item(&s)["place_box"]["anchors"].as_array().unwrap().len(),
+        7
+    );
+
+    press(
+        &mut s,
+        0,
+        "design_edit",
+        json!({"id": id, "x": 0.25, "y": 0.5}),
+    );
+    let i = item(&s);
+    assert!((i["place_box"]["x"].as_f64().unwrap() - 0.25).abs() < 1e-6);
+    assert!((i["place_box"]["y"].as_f64().unwrap() - 0.5).abs() < 1e-6);
+
+    // Past the edge it stays inside the frame.
+    press(
+        &mut s,
+        0,
+        "design_edit",
+        json!({"id": id, "x": 1.0, "y": 1.0}),
+    );
+    let b = item(&s)["place_box"].clone();
+    assert!(b["x"].as_f64().unwrap() + b["w"].as_f64().unwrap() <= 1.0001);
+
+    press(
+        &mut s,
+        0,
+        "design_edit",
+        json!({"id": id, "anchor": "top_left"}),
+    );
+    assert_eq!(item(&s)["x"], Value::Null);
+    press(
+        &mut s,
+        0,
+        "design_edit",
+        json!({"id": id, "x": 0.2, "y": 0.2}),
+    );
+    press(&mut s, 0, "design_edit", json!({"id": id, "x": null}));
+    assert_eq!(item(&s)["y"], Value::Null);
+}

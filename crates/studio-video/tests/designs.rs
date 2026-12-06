@@ -249,3 +249,55 @@ fn a_recorded_designed_title_is_redrawn_from_the_edit_list_as_it_was_live() {
         assert!(seen_in_between >= 8, "{preset}: {seen_in_between}");
     }
 }
+
+#[test]
+fn a_title_at_a_free_position_draws_there_live_and_when_redrawn_and_round_trips() {
+    use studio_core::bug::SafeArea;
+    use studio_core::time::secs;
+    // Where the changed pixels are, as (left, top) fractions of the frame.
+    let ink_at = |f: &Frame| {
+        let blank = canvas();
+        let (mut x0, mut y0) = (f.width, f.height);
+        for y in 0..f.height {
+            for x in 0..f.width {
+                let i = ((y * f.width + x) * 4) as usize;
+                if f.rgba[i..i + 4] != blank.rgba[i..i + 4] {
+                    (x0, y0) = (x0.min(x), y0.min(y));
+                }
+            }
+        }
+        (x0 as f32 / f.width as f32, y0 as f32 / f.height as f32)
+    };
+    let mut o = Overlay::from_design_preset("lower-third-bar", "d", "Design").unwrap();
+    let anchored = serde_json::to_string(&o).unwrap();
+    assert!(!anchored.contains("\"x\":null"), "old shape is unchanged");
+    (o.x, o.y) = (Some(0.4), Some(0.1));
+    assert!(o.problems().is_empty(), "{:?}", o.problems());
+    let back: Overlay = serde_json::from_str(&serde_json::to_string(&o).unwrap()).unwrap();
+    assert_eq!(back, o);
+
+    let mut p = Project::new("t");
+    p.overlays.push(o);
+    let mut s = Studio::new(p);
+    let started = secs(10);
+    s.start_recording(started).unwrap();
+    s.overlay_show(started + secs(1), "d").unwrap();
+    let mut live = canvas();
+    OverlayPainter::new().paint(
+        &mut live,
+        &s.overlay_layers(started + secs(3), OutputKind::Recording),
+    );
+    let (left, top) = ink_at(&live);
+    assert!(
+        (left - 0.4).abs() < 0.02 && (top - 0.1).abs() < 0.02,
+        "{left} {top}"
+    );
+    let (list, _) = s.stop_recording(started + secs(6)).unwrap();
+    // The safe area does not move a free title, and the re-render puts it in the same place.
+    let mut again = canvas();
+    OverlayPainter::new().paint(&mut again, &list.overlay_draws_at(secs(3), SafeArea::Off));
+    assert_eq!(again.rgba, live.rgba);
+    let mut safe = canvas();
+    OverlayPainter::new().paint(&mut safe, &list.overlay_draws_at(secs(3), SafeArea::Title));
+    assert_eq!(safe.rgba, live.rgba);
+}

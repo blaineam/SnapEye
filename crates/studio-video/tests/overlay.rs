@@ -39,6 +39,8 @@ fn overlay(id: &str, kind: OverlayKind, fields: &[(&str, &str)]) -> Overlay {
         anchor: Anchor::BottomLeft,
         margin_pct: 3.0,
         size_pct: 40.0,
+        x: None,
+        y: None,
         opacity: 1.0,
         anim_in: Anim::new(AnimKind::Fade, 400_000),
         anim_out: Anim::new(AnimKind::Fade, 400_000),

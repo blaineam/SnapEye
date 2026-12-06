@@ -92,6 +92,8 @@ impl Studio {
             anchor: p.anchor,
             margin_pct: p.margin_pct,
             size_pct: p.size_pct,
+            x: None,
+            y: None,
             design: (p.design)(),
         })
     }
@@ -171,6 +173,7 @@ impl Studio {
                 o.anchor = src.anchor;
                 o.margin_pct = src.margin_pct;
                 o.size_pct = src.size_pct;
+                (o.x, o.y) = (src.x, src.y);
                 o.fields = src
                     .design
                     .fields
@@ -347,6 +350,7 @@ impl Studio {
                     o.anchor = src.anchor;
                     o.margin_pct = src.margin_pct;
                     o.size_pct = src.size_pct;
+                    (o.x, o.y) = (src.x, src.y);
                 }
                 self.commit_design(now, i, o)
             }
@@ -399,6 +403,8 @@ impl Studio {
                     anchor: o.anchor,
                     margin_pct: o.margin_pct,
                     size_pct: o.size_pct,
+                    x: o.x,
+                    y: o.y,
                     design,
                 };
                 match self.project.design_presets.iter_mut().find(|d| d.id == pid) {

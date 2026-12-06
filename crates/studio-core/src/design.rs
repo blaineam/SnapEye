@@ -530,6 +530,10 @@ pub struct SavedDesign {
     pub anchor: crate::bug::Anchor,
     pub margin_pct: f32,
     pub size_pct: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f32>,
     pub design: Design,
 }
 

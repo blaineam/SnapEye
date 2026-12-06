@@ -128,6 +128,12 @@ pub struct Overlay {
     /// Width, as a percentage of the canvas width.
     #[serde(default = "size")]
     pub size_pct: f32,
+    /// A free place for the box: its left and top as fractions of the frame. Both set, they win
+    /// over `anchor` and `margin_pct`; unset (as in older projects), the anchor places it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f32>,
     #[serde(default = "one")]
     pub opacity: f32,
     pub anim_in: Anim,
@@ -174,6 +180,14 @@ impl Overlay {
         }
         if !(0.0..=20.0).contains(&self.margin_pct) {
             out.push("margin is 0 to 20 percent of the width".into());
+        }
+        if self.x.is_some() != self.y.is_some()
+            || [self.x, self.y]
+                .iter()
+                .flatten()
+                .any(|v| !(0.0..=1.0).contains(v))
+        {
+            out.push("a free position is x and y together, each 0 to 1 of the frame".into());
         }
         if !(0.0..=1.0).contains(&self.opacity) {
             out.push("opacity is 0 to 1".into());
@@ -230,14 +244,21 @@ impl Overlay {
     /// Where the overlay's box goes for a canvas and a content shape (`content` is the pixel
     /// size of the rendered text box or picture; its shape is kept).
     pub fn place(&self, canvas: (u32, u32), content: (u32, u32), safe: SafeArea) -> Rect {
-        place_box(
+        let mut r = place_box(
             self.anchor,
             self.margin_pct,
             self.size_pct,
             canvas,
             content,
             safe,
-        )
+        );
+        // A free place is used exactly (the safe area is where it snaps, not a fence); the box is
+        // only kept inside the frame, so a wider box or a narrower output never loses part of it.
+        if let (Some(x), Some(y)) = (self.x, self.y) {
+            r.x = x.clamp(0.0, (1.0 - r.w).max(0.0));
+            r.y = y.clamp(0.0, (1.0 - r.h).max(0.0));
+        }
+        r
     }
 }
 
@@ -391,6 +412,8 @@ impl Overlay {
             anchor,
             margin_pct: margin(),
             size_pct: size,
+            x: None,
+            y: None,
             opacity: 1.0,
             anim_in,
             anim_out,
@@ -430,6 +453,8 @@ impl Overlay {
             anchor: p.anchor,
             margin_pct: p.margin_pct,
             size_pct: p.size_pct,
+            x: None,
+            y: None,
             opacity: 1.0,
             anim_in: Anim::new(AnimKind::Fade, 0),
             anim_out: Anim::new(AnimKind::Fade, 0),
