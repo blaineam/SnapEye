@@ -1265,6 +1265,8 @@ if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const bars = page.locator('[data-testid="title-lane"] [data-title]');
   check(await bars.count() === 2, "the edit timeline has a bar for each time a title was on air", `bars ${await bars.count()}`);
   check((await bars.first().getAttribute("aria-label")).includes("Ana Lopez") && (await bars.first().getAttribute("aria-label")).includes("0:02 to 0:05"), "a title bar says what it showed and when", await bars.first().getAttribute("aria-label"));
+  // The bars are laid out a frame after the tab opens: wait for a width instead of measuring at once.
+  await page.waitForFunction(() => { const b = document.querySelector('[data-testid="title-lane"] [data-title]'); return b && b.getBoundingClientRect().width > 0; }, null, { timeout: 5000 }).catch(() => {});
   const w = await bars.first().evaluate((e) => e.getBoundingClientRect().width), lane = await tid(page, "title-lane").evaluate((e) => e.getBoundingClientRect().width);
   check(w > 0 && w < lane * 0.9, "the bar's length matches how long it was up", `${w} of ${lane}`);
   await page.context().close();
