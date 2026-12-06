@@ -1313,7 +1313,26 @@ if (want("live-pictures")) {
   await page.waitForFunction(() => document.querySelector('img[data-live="program"]')?.getAttribute("src"), null, { timeout: 5000 }).catch(() => {});
   const got = await page.evaluate(() => { const i = document.querySelector('img[data-live="program"]'); return { src: !!i?.getAttribute("src"), shown: i?.parentElement.clientWidth ?? 0, asked: window.studioTest.engine.asked.filter((a) => a[0] === "program").at(-1)?.[1] ?? 0 }; });
   check(got.src && got.shown > 0 && got.asked === Math.min(1920, got.shown), "the program shows the engine's picture, at the width it is drawn", JSON.stringify(got));
+  // No view may show a placeholder as the program or preview while the engine has a picture.
+  const bare = () => page.evaluate(() => {
+    const s = window.studioTest.engine.state();
+    return [...document.querySelectorAll(".mon")].filter((m) => m.clientWidth > 0 && (m.classList.contains("pgm") ? m.dataset.scene === s.program : m.dataset.scene === s.preview))
+      .filter((m) => { const i = m.querySelector(":scope > img.live"); if (!i?.getAttribute("src")) return true; const cs = getComputedStyle(i); return cs.display === "none" || +cs.zIndex < 1 || i.clientWidth < m.clientWidth - 4; })
+      .map((m) => m.className);
+  });
+  const views = [];
+  for (const go of ["Switcher", "preview-mode", "Titles"]) {
+    if (go === "preview-mode") await page.locator("#previewmode").click(); else await tab(page, go);
+    await page.waitForTimeout(500);
+    const left = await bare(), count = await page.locator(".mon img.live").count();
+    views.push([go, count, left]);
+  }
+  check(views.every(([, count, left]) => count > 0 && !left.length) && views[1][1] >= 2, "no program or preview is a placeholder when the engine has a picture", JSON.stringify(views));
   await page.context().close();
+  const marks = await open("&samples=1&nomarks=1");
+  await marks.waitForTimeout(500);
+  check(await marks.locator('[data-testid="demo-samples"]:visible, [data-testid="sample-badge"]:visible').count() === 0, "the capture switch hides the sample banner and tags", "still shown");
+  await marks.context().close();
 }
 
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove

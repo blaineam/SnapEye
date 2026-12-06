@@ -317,7 +317,7 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
                     .iter()
                     .map(|(slot, _, r, frame)| {
                         json!({"slot": slot, "rect": {"x": r[0], "y": r[1], "w": r[2], "h": r[3]}, "z": 0,
-                            "style": if *frame { json!({"border": {"width": 4, "color": [255, 255, 255]}, "corner_radius": 12}) } else { json!({}) }})
+                            "style": if *frame { json!({"border": {"width": 0.003, "color": [255, 255, 255]}, "corner_radius": 0.06, "shadow": true}) } else { json!({}) }})
                     })
                     .collect();
                 let before = ids(&state(s)?, "layout");

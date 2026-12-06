@@ -212,32 +212,52 @@ function Snap-Studio([string]$name) {
     for ($try = 0; $try -lt 12; $try++) { Start-Sleep -Seconds 2; [void](Snap $studio $name); if ((Colours "$OutDir/$name.png") -gt 40) { return $true } }
     return $false
 }
+# The app loads the sample studio into this new set-up itself; wait for it and for the engine's picture.
+function Wait-Studio {
+    for ($i = 0; $i -lt 120; $i++) {
+        try { if ((Invoke-StudioPage "String(!!document.querySelector('[data-testid=demo-samples]') && !!document.querySelector('img[data-live=program]')?.getAttribute('src'))") -eq 'true') { return $true } } catch {}
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+function Take-StudioShots([string]$suffix) {
+    Check (Wait-Studio) "the sample studio is on screen with the program picture$suffix" "the sample studio did not appear$suffix"
+    # The two-up with its name strap on air, the single camera waiting in preview.
+    Studio-Press 'preview:demo-two-up'; Studio-Press 'cut'; Studio-Press 'overlay_show' @{ id = 'demo-name-strap' }
+    Studio-Press 'preview:demo-single'
+    Start-Sleep -Seconds 4
+    Shot "studio-program$suffix" { Snap-Studio "studio-program$suffix" }
+    Studio-Press 'overlay_hide' @{ id = 'demo-name-strap' }
+    Studio-Press 'preview:demo-screen'; Studio-Press 'cut'; Studio-Press 'preview:demo-pip'
+    Start-Sleep -Seconds 4
+    Shot "studio-layout$suffix" { Snap-Studio "studio-layout$suffix" }
+    Studio-Press 'preview:demo-two-up'; Studio-Press 'cut'
+    Panel 'audio'
+    Shot "studio-audio$suffix" { Snap-Studio "studio-audio$suffix" }
+    Close-Panel
+    Panel 'rundown'
+    Shot "studio-rundown$suffix" { Snap-Studio "studio-rundown$suffix" }
+    Close-Panel
+}
 if ($studio -ne [IntPtr]::Zero) {
     try {
         Start-Sleep -Seconds 8
-        # Demo show content: two more cameras, and a program that shows several of them at once.
-        # The app loads the sample studio into this new set-up itself: wait for it and for the engine's picture.
-        $ready = $false
-        for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
-            $ready = (Invoke-StudioPage "String(!!document.querySelector('[data-testid=demo-samples]') && !!document.querySelector('img[data-live=program]')?.getAttribute('src'))") -eq 'true'
-            if (-not $ready) { Start-Sleep -Milliseconds 500 }
+        Take-StudioShots ''
+        # The title designer over the real program picture.
+        Panel 'titles'
+        [void](Invoke-StudioPage "document.querySelector('#subtabs [data-tab=designer]').click(); 'ok'")
+        Start-Sleep -Seconds 1
+        [void](Invoke-StudioPage "(document.querySelector('[data-dadd]') || {click(){}}).click(); 'ok'")
+        Start-Sleep -Seconds 4
+        Shot 'studio-designer' { Snap-Studio 'studio-designer' }
+        [void](Invoke-StudioPage "(document.querySelector('[data-ddelete]') || {click(){}}).click(); 'ok'")
+        Close-Panel
+        # The page is translated: the same Studio shots in each store language.
+        foreach ($lang in @('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans')) {
+            [void](Invoke-StudioPage "location.replace(location.pathname + '?lang=$lang'); 'ok'")
+            Start-Sleep -Seconds 3
+            Take-StudioShots ".$lang"
         }
-        Check $ready 'the sample studio is on screen with the program picture' 'the sample studio did not appear'
-        Studio-Press 'preview:demo-single'
-        Start-Sleep -Seconds 4
-        Shot 'studio-program' { Snap-Studio 'studio-program' }
-        Studio-Press 'preview:demo-screen'
-        Studio-Press 'cut'
-        Studio-Press 'preview:demo-pip'
-        Start-Sleep -Seconds 4
-        Start-Sleep -Seconds 3
-        Shot 'studio-layout' { Snap-Studio 'studio-layout' }
-        Panel 'audio'
-        Shot 'studio-audio' { Snap-Studio 'studio-audio' }
-        Close-Panel
-        Panel 'rundown'
-        Shot 'studio-rundown' { Snap-Studio 'studio-rundown' }
-        Close-Panel
     } catch { Fail "Studio shots: $($_.Exception.Message)" }
 }
 Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force

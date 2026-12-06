@@ -361,3 +361,6 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .mon > img.live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; pointer-events: none; }
 .mon > img.live:not([src]) { display: none; }
 .mon > .tag, .mon > .trans, .mon > [data-testid$="-box"] { z-index: 2; }
+.no-sample-marks .sample, .no-sample-marks [data-testid="demo-samples"] { display: none !important; }
+.dcanvas img.live { object-fit: cover; }
+.dcanvas img.live:not([src]) { display: none; }

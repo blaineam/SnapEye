@@ -14,7 +14,7 @@ export function tauriEngine() {
   const eng = remoteLike(call, raw);
   const inv = window.__TAURI__.core.invoke;
   // The sample studio: loaded on a new set-up by the app, cleared in one action.
-  eng.demo = { auto: () => inv("studio_demo", { action: "auto" }), clear: () => inv("studio_demo", { action: "clear" }) };
+  eng.demo = { auto: () => inv("studio_demo", { action: "auto" }), clear: () => inv("studio_demo", { action: "clear" }), marks: () => inv("studio_demo", { action: "marks" }) };
   // Open Studio when signing in: only where the app supports it (Windows today).
   eng.login = { get: () => inv("studio_login_get"), set: (on) => inv("studio_login_set", { on }) };
   return eng;
@@ -92,15 +92,15 @@ export function fakeEngine(params) {
 }
 
 /** The pretend engine with a sample scene in it, so the page's sample marks can be tested. */
-function withSamples(eng) {
+function withSamples(eng, params) {
   let on = true; const base = eng.state;
   eng.state = () => { const s = base(); return s && on ? { ...s, scenes: [...s.scenes, { id: "demo-two-up", name: "Two-up", hidden: false, layers: [] }] } : s; };
-  eng.demo = { auto: async () => {}, clear: async () => { on = false; await eng.press("set_preview", base().scenes[1].id); } };
+  eng.demo = { marks: async () => !params.has("nomarks"), auto: async () => {}, clear: async () => { on = false; await eng.press("set_preview", base().scenes[1].id); } };
   return eng;
 }
 
 export function pickEngine(params) {
-  if (params.get("engine") === "fake") return params.has("samples") ? withSamples(fakeEngine(params)) : fakeEngine(params);
+  if (params.get("engine") === "fake") return params.has("samples") ? withSamples(fakeEngine(params), params) : fakeEngine(params);
   if (params.get("engine") === "http") return httpEngine("");   // the full page, talking to a Studio endpoint (tests, a second computer)
   if (window.__TAURI__?.core) return tauriEngine();
   if (params.get("remote")) return httpEngine(params.get("t") || sessionStorage.getItem("snapeye-token") || "");

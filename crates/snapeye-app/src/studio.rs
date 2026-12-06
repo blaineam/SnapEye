@@ -288,6 +288,8 @@ pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Resu
                 return Ok(false);
             }
         }
+        // whether the page marks samples (the capture-only switch hides banner and tags)
+        "marks" => return Ok(std::env::var_os("SNAPEYE_HIDE_SAMPLE_MARKS").is_none()),
         other => return Err(format!("unknown action '{other}'")),
     }
     if demo::loaded(&state) {

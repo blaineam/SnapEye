@@ -96,7 +96,7 @@ export const designerView = {
     const sub = L ? { x: r.x + L.rect.x * r.w, y: r.y + L.rect.y * r.h, w: L.rect.w * r.w, h: L.rect.h * r.h } : null;
     return `<div class="grid">${gallery}
       <div class="card"><h2>My titles</h2><div class="row wrap">${d.designs.map((x) => `<button class="btn small ${x.id === o.id ? "primary" : ""}" data-dsel="${esc(x.id)}" aria-pressed="${x.id === o.id}" data-no-i18n>${esc(x.name)}</button>`).join("")}</div>
-        <div class="dcanvas" data-testid="design-canvas"><img data-dpreview alt=""><div class="dsafe" style="${box({ x: guide, y: guide, w: 1 - 2 * guide, h: 1 - 2 * guide })}"></div>
+        <div class="dcanvas" data-testid="design-canvas"><img class="live" data-live="program" alt=""><img data-dpreview alt=""><div class="dsafe" style="${box({ x: guide, y: guide, w: 1 - 2 * guide, h: 1 - 2 * guide })}"></div>
           <div class="dbox" data-testid="design-box" data-ddrag="box" style="${box(r)}"><b class="dgrip" data-testid="design-grip" title="Move the title">✥</b><i data-dsize="box" aria-hidden="true"></i></div>
           ${sub ? `<div class="dsub" data-testid="design-layer-box" data-ddrag="layer" style="${box(sub)}"><i data-dsize="layer" aria-hidden="true"></i></div>` : ""}</div>
         <div class="row wrap"><button class="btn primary" data-dshow data-testid="design-show">${o.on ? "Take off air" : "Show on air"}</button>

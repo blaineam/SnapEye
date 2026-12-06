@@ -112,7 +112,11 @@ def main():
     made = 0
     for locale in a.locales.split(","):
         for name, cap, key, kind in SHOTS:
-            src = raw / f"{cap}.png"
+            # a capture in the listing's language where there is one (the Studio page is translated)
+            lang = locale if locale in ("pt-BR", "zh-Hans") else locale.split("-")[0]
+            src = raw / f"{cap}.{lang}.png"
+            if not src.exists():
+                src = raw / f"{cap}.png"
             if not src.exists():
                 print(f"skip {locale} {name}: no capture {src.name}", file=sys.stderr)
                 continue
