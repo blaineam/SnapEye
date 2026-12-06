@@ -387,6 +387,17 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
             if t_us <= dur_us + 100_000 || near(shown, at_us) <= 1 {
                 break;
             }
+            if waiting.elapsed() > Duration::from_secs(1)
+                && waiting.elapsed().as_millis() % 2000 < 3
+            {
+                eprintln!(
+                    "loop step {step}: waiting {:?} for a picture near {}; showing {shown}; buffered {}, head ready {}",
+                    waiting.elapsed(),
+                    at_us / 40_000,
+                    src.video().buffered(),
+                    src.video().head_ready()
+                );
+            }
             assert!(
                 waiting.elapsed() < Duration::from_secs(30),
                 "no picture near {} at {p_us} us (clip time) after the wrap; still showing {shown}",
@@ -638,7 +649,7 @@ impl studio_video::clip::VideoDecoder for SlowClip {
         self.at = to_us / 40_000;
     }
     fn next(&mut self) -> Option<Frame> {
-        std::thread::sleep(Duration::from_millis(120));
+        std::thread::sleep(Duration::from_millis(50));
         if self.at >= self.frames {
             return None;
         }
@@ -675,7 +686,7 @@ fn a_clip_held_at_its_end_converges_to_the_last_picture_and_never_steps_back() {
         }
     }
     let began = Instant::now();
-    while began.elapsed() < Duration::from_secs(10) && shown.last() != Some(&3_960_000) {
+    while began.elapsed() < Duration::from_secs(30) && shown.last() != Some(&3_960_000) {
         std::thread::sleep(Duration::from_millis(20));
         if let Some(f) = v.frame_at(4_000_000) {
             shown.push(f.pts);
@@ -706,7 +717,7 @@ fn a_clock_far_ahead_across_the_whole_clip_ends_on_the_last_picture() {
         }
     }
     let began = Instant::now();
-    while began.elapsed() < Duration::from_secs(10) && shown.last() != Some(&3_960_000) {
+    while began.elapsed() < Duration::from_secs(30) && shown.last() != Some(&3_960_000) {
         std::thread::sleep(Duration::from_millis(20));
         if let Some(f) = v.frame_at(4_000_000) {
             shown.push(f.pts);

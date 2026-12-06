@@ -80,25 +80,6 @@ const VIDEO_REACH_US: Micros = 1_500_000;
 /// As [`VIDEO_REACH_US`], for a clip whose seeks land far before their target (long groups of
 /// pictures): a forward seek is only worth making when the target is this far past the decoder.
 const LONG_GOP_REACH_US: Micros = 20_000_000;
-/// How long (wall time) a decoder may be left to decode forward to a position ahead of it before
-/// a seek is worth its risk: a seek can land on an earlier keyframe than the decoder has reached
-/// (a long group of pictures), rewinding it, so a decoder that can get there soon is left alone.
-const FORWARD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Whether a position `gap_us` past the newest decoded picture is worth a seek: decoding forward
-/// to it would take longer than [`FORWARD_PATIENCE`] plus what the last seek's landing cost
-/// (that many pictures decoded again from the keyframe). With no seek yet the landing is free;
-/// before the decoder's speed is known nothing short of [`LONG_GOP_REACH_US`] is.
-fn far_enough(st: &VState, gap_us: Micros, frame_us: Micros) -> bool {
-    let Some(per_pic) = st.per_pic else {
-        return gap_us > LONG_GOP_REACH_US;
-    };
-    let pics = |us: Micros| us as f64 / frame_us.max(1) as f64;
-    let forward = per_pic.mul_f64(pics(gap_us));
-    let landing = per_pic.mul_f64(pics(st.land_gap.unwrap_or(0)));
-    forward > FORWARD_PATIENCE + landing
-}
-
 /// Pictures the spare decoder keeps ready at the head (loop start / cue point).
 const VIDEO_HEAD: usize = 8;
 /// A jump this far past the newest head picture still counts as a hit.
@@ -233,8 +214,6 @@ struct VState {
     /// decodes forward from there): a long distance means a long group of pictures, where a
     /// second seek to a later target would land on the same keyframe and start over.
     land_gap: Option<Micros>,
-    /// How long the decoder takes per picture (smoothed), once it has made some.
-    per_pic: Option<std::time::Duration>,
     born: std::time::Instant,
     timeout: std::time::Duration,
     logged: bool,
@@ -304,7 +283,6 @@ impl ClipVideo {
                 had: false,
                 landing: None,
                 land_gap: None,
-                per_pic: None,
                 born: std::time::Instant::now(),
                 timeout: PREP_TIMEOUT,
                 logged: false,
@@ -359,9 +337,7 @@ impl ClipVideo {
                     if let Some(t) = jump {
                         guarded("video", || dec.seek(t));
                     }
-                    let t0 = std::time::Instant::now();
                     let f = guarded("video", || dec.next());
-                    let took = t0.elapsed();
                     let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                     if st.epoch != epoch {
                         continue; // a seek came in while decoding: this picture is stale
@@ -369,10 +345,6 @@ impl ClipVideo {
                     match f {
                         Some(f) => {
                             st.had = true;
-                            st.per_pic = Some(match st.per_pic {
-                                Some(p) => p.mul_f64(0.8) + took.mul_f64(0.2),
-                                None => took,
-                            });
                             if let Some(t) = st.landing.take() {
                                 st.land_gap = Some(t.saturating_sub(f.pts));
                             }
@@ -531,13 +503,14 @@ impl ClipVideo {
         // shows that another seek forward would land on the same keyframe and start the decoder
         // over from there, never catching up with a clock that runs ahead. So the decoder is left
         // to decode forward (the newest picture is shown late) unless the target is far beyond.
+        let reach = match st.land_gap {
+            Some(g) if g <= VIDEO_REACH_US => VIDEO_REACH_US, // seeks here land close: cheap
+            // Seeks land far back, or none has been made so nothing is known of the keyframes: a
+            // seek forward could rewind the decoder, so it is made only for a far jump.
+            _ => LONG_GOP_REACH_US,
+        };
         let outside = match (first, last) {
-            (Some(a), Some(b)) => {
-                pos_us < a
-                    || (pos_us > b + VIDEO_REACH_US
-                        && !st.eof
-                        && far_enough(&st, pos_us - b, frame_us))
-            }
+            (Some(a), Some(b)) => pos_us < a || (pos_us > b + reach && !st.eof),
             _ => false,
         };
         let head_hit = outside
