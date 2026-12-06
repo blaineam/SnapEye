@@ -203,3 +203,49 @@ fn names_in_any_script_draw_in_a_preset() {
         assert!(changed(&f) > changed(&plain) / 2);
     }
 }
+
+/// What a re-render draws from the edit list is what the live program drew, frame for frame, through
+/// the entrance, the hold and the exit (the overlay's draws come from `EditList::overlay_draws_at`).
+#[test]
+fn a_recorded_designed_title_is_redrawn_from_the_edit_list_as_it_was_live() {
+    use studio_core::bug::SafeArea;
+    use studio_core::time::secs;
+    for preset in ["lower-third-split", "title-card", "headline-bar"] {
+        let mut s = studio(preset);
+        let started = secs(10);
+        s.start_recording(started).unwrap();
+        let mut live: Vec<(u64, Frame)> = Vec::new();
+        let mut sample = |s: &mut Studio, program_t: u64| {
+            let now = started + program_t;
+            let mut f = canvas();
+            OverlayPainter::new().paint(&mut f, &s.overlay_layers(now, OutputKind::Recording));
+            live.push((program_t, f));
+        };
+        sample(&mut s, secs(1) / 2); // nothing yet
+        s.overlay_show(started + secs(1), "d").unwrap();
+        for ms in [20, 120, 250, 400, 700, 1500, 3000] {
+            sample(&mut s, secs(1) + ms * 1000);
+        }
+        s.overlay_hide(started + secs(5), Some("d")).unwrap();
+        for ms in [20, 150, 300, 450, 2000] {
+            sample(&mut s, secs(5) + ms * 1000);
+        }
+        let (list, _len) = s.stop_recording(started + secs(9)).unwrap();
+        let mut seen_in_between = 0;
+        for (t, want) in &live {
+            let mut got = canvas();
+            OverlayPainter::new().paint(&mut got, &list.overlay_draws_at(*t, SafeArea::Off));
+            assert_eq!(
+                got.rgba,
+                want.rgba,
+                "{preset}: re-render matches live at {} ms",
+                t / 1000
+            );
+            if changed(&got) > 0 && got.rgba != canvas().rgba {
+                seen_in_between += 1;
+            }
+        }
+        // The check is not vacuous: the title was on screen in most of the sampled frames.
+        assert!(seen_in_between >= 8, "{preset}: {seen_in_between}");
+    }
+}

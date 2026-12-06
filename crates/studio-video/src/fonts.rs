@@ -112,6 +112,10 @@ const SYSTEM_FALLBACKS: &[(&str, u32)] = &[
     ("C:\\Windows\\Fonts\\YuGothR.ttc", 0),
     ("C:\\Windows\\Fonts\\malgun.ttf", 0),
     ("C:\\Windows\\Fonts\\arialuni.ttf", 0),
+    // Android and iOS (where the engine runs there)
+    ("/system/fonts/NotoSansCJK-Regular.ttc", 0),
+    ("/system/fonts/DroidSansFallback.ttf", 0),
+    ("/System/Library/Fonts/Core/PingFang.ttc", 0),
     // Linux
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
     ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
