@@ -15,6 +15,7 @@ jobs:
   release-dry-run:
     permissions:
       contents: write   # declared by the called workflow's draft-release job, which a dry run skips
+      actions: read     # declared by the called workflow's Microsoft Store job (it downloads an artifact from the run)
     uses: $/.github/workflows/release.yml
     with:
       dry_run: true
