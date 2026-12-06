@@ -52,6 +52,19 @@ public enum TitleGeometry {
     }
 }
 
+/// Moving a whole title by hand: kept inside the frame, catching on the places the anchors would put it and on the safe margins.
+public enum TitlePlacement {
+    public enum Result: Equatable { case anchor(String), free(x: Double, y: Double) }
+    public static func moved(box: CGRect, by d: CGSize, anchors: [(anchor: String, x: Double, y: Double)], safeInset: Double, within: Double = 0.02) -> Result {
+        var x = min(max(box.minX + d.width, 0), max(1 - box.width, 0))
+        var y = min(max(box.minY + d.height, 0), max(1 - box.height, 0))
+        if let hit = anchors.first(where: { abs($0.x - x) <= within && abs($0.y - y) <= within }) { return .anchor(hit.anchor) }
+        for t in [safeInset, 1 - safeInset - box.width] where abs(x - t) <= within { x = t }
+        for t in [safeInset, 1 - safeInset - box.height] where abs(y - t) <= within { y = t }
+        return .free(x: x, y: y)
+    }
+}
+
 /// The play button's timeline: entrance, a hold, exit; mapped to the preview's `moment` and `at_ms`.
 public enum TitleTimeline {
     /// Total time of an animation with `steps` stagger groups (duration plus one stagger per step after the first).
@@ -123,6 +136,19 @@ public struct TitleOverlay {
     public func output(_ key: String) -> Bool { raw["outputs"]?[key]?.bool ?? true }
     public func layer(_ id: String) -> JSONValue? { layers.first { $0["id"]?.string == id } }
     public var on: Bool { raw["on"]?.bool ?? false }
+    /// A box dragged somewhere of its own (left and top as fractions of the frame); nil when it sits at an anchor.
+    public var freePosition: (x: Double, y: Double)? { if let x = raw["x"]?.double, let y = raw["y"]?.double { return (x, y) }; return nil }
+    /// The engine's own account of the box now (fractions of the frame), and where each anchor would put it (snap targets).
+    public var placeBox: CGRect? {
+        guard let b = raw["place_box"], let x = b["x"]?.double, let y = b["y"]?.double, let w = b["w"]?.double, let h = b["h"]?.double else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+    public var anchorPoints: [(anchor: String, x: Double, y: Double)] {
+        (raw["place_box"]?["anchors"]?.array ?? []).compactMap { a in
+            guard let n = a["anchor"]?.string, let x = a["x"]?.double, let y = a["y"]?.double else { return nil }
+            return (n, x, y)
+        }
+    }
 }
 
 extension JSONValue {

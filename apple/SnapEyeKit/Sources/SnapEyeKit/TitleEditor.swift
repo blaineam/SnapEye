@@ -244,14 +244,30 @@ struct TitleEditor: View {
     }
 
     private func canvas(_ ov: TitleOverlay) -> some View {
-        let box = TitleGeometry.box(anchor: ov.anchor, marginPct: ov.marginPct, sizePct: ov.sizePct, aspect: ov.aspect, safeArea: safeArea)
+        // The engine says where the box is (anchored or dragged); an engine that does not is computed the way it places it.
+        let box = ov.placeBox ?? TitleGeometry.box(anchor: ov.anchor, marginPct: ov.marginPct, sizePct: ov.sizePct, aspect: ov.aspect, safeArea: safeArea)
         return ZStack {
             Color(red: 0.17, green: 0.18, blue: 0.23)
             if let backdrop { Image(decorative: backdrop, scale: 1).resizable().scaledToFill().accessibilityHidden(true) }
             if let preview { Image(decorative: preview, scale: 1).resizable().scaledToFit() }
             else { Text(previewFailed ? tr("Preview is not available here.") : tr("Drawing…")).font(.footnote).foregroundStyle(.white.opacity(0.6)) }
             GeometryReader { geo in
-                if let id = selected, let layer = ov.layer(id), let r = rect(of: layer) {
+                if tab == .box {
+                    // On the Position tab the whole title is dragged, not one of its parts.
+                    let f = CGRect(x: box.minX * geo.size.width, y: box.minY * geo.size.height, width: box.width * geo.size.width, height: box.height * geo.size.height)
+                    Rectangle().strokeBorder(SE.accent, lineWidth: 2).background(SE.accent.opacity(0.1))
+                        .frame(width: f.width, height: f.height).position(x: f.midX + moveBy.width, y: f.midY + moveBy.height)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture().onChanged { g in moveBy = g.translation }.onEnded { g in
+                            moveBy = .zero
+                            let d = CGSize(width: g.translation.width / geo.size.width, height: g.translation.height / geo.size.height)
+                            switch TitlePlacement.moved(box: box, by: d, anchors: ov.anchorPoints, safeInset: TitleGeometry.inset(safeArea)) {
+                            case .anchor(let a): edit(ov, ["anchor": a])
+                            case .free(let x, let y): edit(ov, ["x": x, "y": y])
+                            }
+                        })
+                        .accessibilityIdentifier("studio-title-move")
+                } else if let id = selected, let layer = ov.layer(id), let r = rect(of: layer) {
                     let frame = CGRect(x: (box.minX + r.minX * box.width) * geo.size.width, y: (box.minY + r.minY * box.height) * geo.size.height,
                                        width: r.width * box.width * geo.size.width, height: r.height * box.height * geo.size.height)
                     ZStack(alignment: .bottomTrailing) {
@@ -285,6 +301,7 @@ struct TitleEditor: View {
         .accessibilityIdentifier("studio-title-preview")
     }
     @State private var resizeLive: CGRect?
+    @State private var moveBy: CGSize = .zero
 
     private func rect(of layer: JSONValue) -> CGRect? {
         guard let r = layer["rect"], let x = r["x"]?.double, let y = r["y"]?.double, let w = r["w"]?.double, let h = r["h"]?.double else { return nil }
@@ -481,9 +498,11 @@ struct TitleEditor: View {
     @ViewBuilder private func boxInspector(_ ov: TitleOverlay) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Name", text: Binding(get: { ov.name }, set: { edit(ov, ["name": $0]) })).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-title-name")
-            Picker("Where", selection: Binding(get: { ov.anchor }, set: { edit(ov, ["anchor": $0]) })) {
+            Picker("Where", selection: Binding(get: { ov.freePosition == nil ? ov.anchor : "" }, set: { if !$0.isEmpty { edit(ov, ["anchor": $0]) } })) {
+                if ov.freePosition != nil { Text("Placed by hand").tag("") }
                 ForEach(Self.anchors, id: \.0) { Text(tr($0.1)).tag($0.0) }
             }.accessibilityIdentifier("studio-title-anchor")
+            Text("Drag the title on the picture above to put it anywhere.").font(.caption).foregroundStyle(SE.muted)
             LiveSlider(title: "Size", value: ov.sizePct, range: 10...100, format: { "\(Int($0))%" }, id: "studio-title-box-size") { edit(ov, ["size_pct": $0]) }
             LiveSlider(title: "Distance from the edge", value: ov.marginPct, range: 0...20, format: { "\(Int($0))%" }, id: "studio-title-box-margin") { edit(ov, ["margin_pct": $0]) }
             LiveSlider(title: "Opacity", value: ov.opacity, range: 0...1, format: { "\(Int($0 * 100))%" }, id: "studio-title-box-opacity") { edit(ov, ["opacity": $0]) }

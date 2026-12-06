@@ -1,0 +1,26 @@
+{
+ "Placed by hand": {
+  "en": "Placed by hand",
+  "de": "Von Hand platziert",
+  "es": "Colocado a mano",
+  "fr": "Placé à la main",
+  "it": "Posizionato a mano",
+  "ja": "手動で配置",
+  "ko": "직접 배치함",
+  "pt-BR": "Posicionado à mão",
+  "zh-Hans": "手动放置",
+  "manual": true
+ },
+ "Drag the title on the picture above to put it anywhere.": {
+  "en": "Drag the title on the picture above to put it anywhere.",
+  "de": "Ziehe den Titel im Bild oben an eine beliebige Stelle.",
+  "es": "Arrastra el título en la imagen de arriba para ponerlo donde quieras.",
+  "fr": "Faites glisser le titre sur l’image ci-dessus pour le placer où vous voulez.",
+  "it": "Trascina il titolo sull’immagine qui sopra per metterlo dove vuoi.",
+  "ja": "上の画像でタイトルをドラッグして、好きな場所に置けます。",
+  "ko": "위 화면에서 제목을 끌어 원하는 곳에 놓으세요.",
+  "pt-BR": "Arraste o título na imagem acima para colocá-lo onde quiser.",
+  "zh-Hans": "在上方画面中拖动标题,可放到任意位置。",
+  "manual": true
+ }
+}

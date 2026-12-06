@@ -80,3 +80,18 @@ final class TitleDesignerPureTests: XCTestCase {
         XCTAssertNil(img)
     }
 }
+
+final class TitlePlacementTests: XCTestCase {
+    let box = CGRect(x: 0.04, y: 0.7, width: 0.36, height: 0.13)
+    func testDraggingStaysInTheFrameAndCatchesOnAnchorsAndSafeMargins() {
+        let anchors = [(anchor: "top_left", x: 0.04, y: 0.07), (anchor: "bottom_left", x: 0.04, y: 0.7)]
+        XCTAssertEqual(TitlePlacement.moved(box: box, by: CGSize(width: 0.005, height: -0.63), anchors: anchors, safeInset: 0), .anchor("top_left"))
+        XCTAssertEqual(TitlePlacement.moved(box: box, by: CGSize(width: 0.3, height: -0.3), anchors: anchors, safeInset: 0), .free(x: 0.34, y: 0.39999999999999997))
+        if case .free(let x, let y) = TitlePlacement.moved(box: box, by: CGSize(width: 5, height: 5), anchors: [], safeInset: 0) {
+            XCTAssertEqual(x, 0.64, accuracy: 1e-9); XCTAssertEqual(y, 0.87, accuracy: 1e-9)
+        } else { XCTFail("kept inside the frame") }
+        if case .free(let x, _) = TitlePlacement.moved(box: box, by: CGSize(width: 0.02, height: -0.2), anchors: [], safeInset: 0.05) {
+            XCTAssertEqual(x, 0.05, accuracy: 1e-9, "catches on the safe margin")
+        } else { XCTFail() }
+    }
+}
