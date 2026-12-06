@@ -145,6 +145,11 @@ pub struct Feeder<B: Backend> {
     wiring: Wiring,
     feed: Feed,
     open: BTreeMap<String, Open>,
+    /// Ask the system for its devices every this many syncs (listing costs a program run or an
+    /// enumeration; a new binding must not wait for it).
+    list_every: u32,
+    syncs: u32,
+    devices: Vec<InputDevice>,
 }
 
 impl<B: Backend> Feeder<B> {
@@ -154,12 +159,25 @@ impl<B: Backend> Feeder<B> {
             wiring,
             feed,
             open: BTreeMap::new(),
+            list_every: 1,
+            syncs: 0,
+            devices: vec![],
         }
+    }
+
+    /// List devices only every `n` syncs (the first one always lists).
+    pub fn list_every(mut self, n: u32) -> Self {
+        self.list_every = n.max(1);
+        self
     }
 
     /// List the devices (reporting them), close what is gone or not wanted, open what is.
     pub fn sync(&mut self) {
-        let devices = self.backend.list();
+        if self.syncs % self.list_every == 0 {
+            self.devices = self.backend.list();
+        }
+        self.syncs = self.syncs.wrapping_add(1);
+        let devices = self.devices.clone();
         if self.wiring.devices() != devices {
             self.wiring.report(devices.clone());
         }
@@ -238,7 +256,8 @@ pub fn spawn<B: Backend + 'static>(
     let thread = std::thread::Builder::new()
         .name("input-capture".into())
         .spawn(move || {
-            let mut feeder = Feeder::new(make(), wiring, feed);
+            // bindings are followed every 0.4 s, devices listed every 2 s
+            let mut feeder = Feeder::new(make(), wiring, feed).list_every(5);
             while !flag.load(Ordering::SeqCst) {
                 feeder.sync();
                 // short naps so stopping does not wait
@@ -734,6 +753,27 @@ mod tests {
             f.open_devices().is_empty(),
             "nothing wants the device: it is closed"
         );
+    }
+
+    #[test]
+    fn devices_are_listed_now_and_then_but_bindings_are_followed_every_time() {
+        let fake = Fake::default();
+        *fake.devices.lock().unwrap() = vec![dev("usb", 2)];
+        let (_s, w) = wired(&[("a", "usb", &[1])]);
+        let (_h, feed) = listener();
+        let mut f = Feeder::new(fake.clone(), w.clone(), feed).list_every(3);
+        f.sync();
+        assert_eq!(f.open_devices(), ["usb"], "the first sync lists and opens");
+        fake.devices.lock().unwrap().clear();
+        f.sync();
+        f.sync();
+        assert_eq!(f.open_devices(), ["usb"], "not listed again yet");
+        f.sync();
+        assert!(
+            f.open_devices().is_empty(),
+            "the third sync later it is gone"
+        );
+        assert!(w.devices().is_empty());
     }
 
     #[test]
