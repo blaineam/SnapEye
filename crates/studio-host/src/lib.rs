@@ -194,6 +194,19 @@ struct Outputs {
     phase_us: [std::sync::atomic::AtomicU64; 4],
     /// Pictures the tick thread has finished (the program picture is stored with it).
     ticks: std::sync::atomic::AtomicU64,
+    /// Mono samples the host's own capture has delivered to channels.
+    captured: Arc<std::sync::atomic::AtomicU64>,
+}
+
+/// What the host's own capture and monitor playback have done (see [`StudioState::audio_io`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AudioIo {
+    /// Mono 48 kHz samples delivered to channels by the host's capture.
+    pub captured_samples: u64,
+    pub outputs_opened: u64,
+    pub outputs_closed: u64,
+    /// The most callbacks a monitor output made (WASAPI; 0 where the backend cannot tell).
+    pub output_callbacks: u64,
 }
 
 impl Default for HostConfig {
@@ -853,8 +866,10 @@ fn start_playback() -> Option<playback::Playback> {
 fn start_capture(
     wiring: inputs::Wiring,
     queues: phone::PhoneAudio,
+    captured: Arc<std::sync::atomic::AtomicU64>,
 ) -> Option<capture::CaptureThread> {
     let feed: capture::Feed = Arc::new(move |channel, mono| {
+        captured.fetch_add(mono.len() as u64, Ordering::SeqCst);
         let Ok(mut all) = queues.lock() else { return 0 };
         let q = all.entry(channel.to_string()).or_default();
         q.extend(mono.iter().copied());
@@ -1838,6 +1853,24 @@ impl StudioState {
     }
 
     /// The newest program picture, `None` before the first tick or without a graphics adapter.
+    pub fn audio_io(&self) -> AudioIo {
+        let g = self.running.lock().unwrap();
+        let Some(r) = g.as_ref() else {
+            return AudioIo::default();
+        };
+        let play = |f: fn(&playback::Stats) -> &std::sync::atomic::AtomicU64| {
+            r._playback
+                .as_ref()
+                .map_or(0, |p| f(&p.stats()).load(Ordering::SeqCst))
+        };
+        AudioIo {
+            captured_samples: r.outputs.captured.load(Ordering::SeqCst),
+            outputs_opened: play(|s| &s.opened),
+            outputs_closed: play(|s| &s.closed),
+            output_callbacks: play(|s| &s.callbacks),
+        }
+    }
+
     pub fn ticks_done(&self) -> u64 {
         let g = self.running.lock().unwrap();
         g.as_ref()
@@ -2180,12 +2213,17 @@ fn start(config: &HostConfig) -> Running {
     let rig_keep = rig.clone();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
+    let captured: Arc<std::sync::atomic::AtomicU64> = Arc::default();
+    let counted = captured.clone();
     let capture_thread = config
         .capture_inputs
-        .then(|| start_capture(wiring, phone_audio.clone()))
+        .then(|| start_capture(wiring, phone_audio.clone(), counted))
         .flatten();
     let demos_tick = demos.clone();
-    let outputs = Arc::new(Outputs::default());
+    let outputs = Arc::new(Outputs {
+        captured,
+        ..Outputs::default()
+    });
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
     let on_audio = config.on_audio.clone();

@@ -324,12 +324,18 @@ pub struct Player {
     _stream: Stream,
     ring: Producer,
     broken: Arc<std::sync::atomic::AtomicBool>,
+    callbacks: Arc<std::sync::atomic::AtomicU64>,
     rate: u32,
     pos: f64,
     last: [f32; 2],
 }
 
 impl Player {
+    /// How many times the device has asked for sound: it is really running when this grows.
+    pub fn callbacks(&self) -> u64 {
+        self.callbacks.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// Queue interleaved stereo at 48 kHz (resampled to the device's rate). False when the
     /// stream has failed. A full queue drops what does not fit, so it never falls far behind.
     pub fn write(&mut self, stereo48: &[f32]) -> bool {
@@ -390,8 +396,11 @@ pub fn open_output(name: Option<&str>) -> Result<Player, DeviceError> {
         flag.store(true, Ordering::SeqCst);
     };
     let mut stereo: Vec<f32> = vec![];
+    let callbacks = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let asked = callbacks.clone();
     // the stereo goes to the first two channels; a mono device gets their average
     let mut fill = move |out: &mut [f32]| {
+        asked.fetch_add(1, Ordering::SeqCst);
         let frames = out.len() / ch.max(1);
         stereo.clear();
         stereo.resize(frames * 2, 0.0);
@@ -440,6 +449,7 @@ pub fn open_output(name: Option<&str>) -> Result<Player, DeviceError> {
         _stream: stream,
         ring: producer,
         broken,
+        callbacks,
         rate,
         pos: 0.0,
         last: [0.0; 2],

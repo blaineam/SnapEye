@@ -11,7 +11,7 @@
 //! for checking levels, music and a guest; it is not for a singer monitoring their own voice (use
 //! the interface's direct monitoring for that).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -24,6 +24,19 @@ use studio_core::ui::{OptionView, PressError, StateView, Surface};
 pub trait Output {
     /// False when the output has broken (unplugged, the player exited): it is reopened.
     fn write(&mut self, interleaved: &[f32]) -> bool;
+    /// How many times the device has asked for sound, where the backend can tell (else 0).
+    fn callbacks(&self) -> u64 {
+        0
+    }
+}
+
+/// What the playback has done, for diagnostics and the checks on real devices.
+#[derive(Default)]
+pub struct Stats {
+    pub opened: AtomicU64,
+    pub closed: AtomicU64,
+    /// The most callbacks any one output made.
+    pub callbacks: AtomicU64,
 }
 
 /// A way to list outputs and open one (`None`: the system's default). Used on one thread.
@@ -52,10 +65,15 @@ pub struct Playback {
     blocks: SyncSender<Vec<f32>>,
     choice: Arc<Mutex<Choice>>,
     stop: Arc<AtomicBool>,
+    stats: Arc<Stats>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Playback {
+    pub fn stats(&self) -> Arc<Stats> {
+        self.stats.clone()
+    }
+
     pub fn start(backend: impl OutputBackend + 'static) -> Option<Playback> {
         Playback::start_with_idle(backend, IDLE)
     }
@@ -65,14 +83,17 @@ impl Playback {
         let choice = Arc::new(Mutex::new(Choice::default()));
         let stop = Arc::new(AtomicBool::new(false));
         let (c, f) = (choice.clone(), stop.clone());
+        let stats = Arc::new(Stats::default());
+        let counted = stats.clone();
         let thread = std::thread::Builder::new()
             .name("monitor-out".into())
-            .spawn(move || run(backend, rx, &c, &f, idle))
+            .spawn(move || run(backend, rx, &c, &f, idle, &counted))
             .ok()?;
         Some(Playback {
             blocks,
             choice,
             stop,
+            stats,
             thread: Some(thread),
         })
     }
@@ -111,7 +132,16 @@ fn run(
     choice: &Mutex<Choice>,
     stop: &AtomicBool,
     idle: Duration,
+    stats: &Stats,
 ) {
+    // close the output, counting it
+    let close = |open: &mut Option<(Option<String>, Box<dyn Output>)>| {
+        if let Some((_, o)) = open.take() {
+            stats.callbacks.fetch_max(o.callbacks(), Ordering::SeqCst);
+            drop(o);
+            stats.closed.fetch_add(1, Ordering::SeqCst);
+        }
+    };
     let lock = || choice.lock().unwrap_or_else(|e| e.into_inner());
     let mut open: Option<(Option<String>, Box<dyn Output>)> = None;
     let mut last_sound = Instant::now();
@@ -127,7 +157,7 @@ fn run(
             Ok(b) => b,
             Err(RecvTimeoutError::Timeout) => {
                 if open.is_some() && last_sound.elapsed() > idle {
-                    open = None;
+                    close(&mut open);
                 }
                 continue;
             }
@@ -139,19 +169,22 @@ fn run(
         } else if open.is_none() {
             continue; // silence opens nothing
         } else if last_sound.elapsed() > idle {
-            open = None;
+            close(&mut open);
             continue;
         }
         let wanted = lock().device.clone();
         if open.as_ref().is_some_and(|(d, _)| *d != wanted) {
-            open = None;
+            close(&mut open);
         }
         if open.is_none() {
             if Instant::now() < retry_after {
                 continue;
             }
             match backend.open(wanted.as_deref()) {
-                Ok(o) => open = Some((wanted, o)),
+                Ok(o) => {
+                    stats.opened.fetch_add(1, Ordering::SeqCst);
+                    open = Some((wanted, o));
+                }
                 Err(e) => {
                     eprintln!("monitor output: {e}");
                     retry_after = Instant::now() + Duration::from_secs(2);
@@ -160,12 +193,15 @@ fn run(
             }
         }
         if let Some((_, o)) = &mut open {
-            if !o.write(&block) {
-                open = None;
+            let ok = o.write(&block);
+            stats.callbacks.fetch_max(o.callbacks(), Ordering::SeqCst);
+            if !ok {
+                close(&mut open);
                 retry_after = Instant::now() + Duration::from_millis(500);
             }
         }
     }
+    close(&mut open);
 }
 
 /// The option `monitor_output`: which output the monitor plays on ("" is the system default).
@@ -227,6 +263,9 @@ pub mod wasapi {
     impl Output for Open {
         fn write(&mut self, interleaved: &[f32]) -> bool {
             self.0.write(interleaved)
+        }
+        fn callbacks(&self) -> u64 {
+            self.0.callbacks()
         }
     }
 
