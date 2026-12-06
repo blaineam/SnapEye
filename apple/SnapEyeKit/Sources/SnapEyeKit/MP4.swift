@@ -21,6 +21,7 @@ public final class MP4Writer: @unchecked Sendable {
     private var started = false
     public private(set) var count = 0
     private var failed: String?
+    public var failureMessage: String? { lock.lock(); defer { lock.unlock() }; return failed }
 
     /// `width` and `height` are rounded down to even numbers, which H.264 needs.
     /// With `audio`, the file also gets an AAC track (48 kHz stereo) fed by `appendAudio`.
@@ -52,6 +53,10 @@ public final class MP4Writer: @unchecked Sendable {
         guard writer.startWriting() else { throw MP4Error(message: writer.error?.localizedDescription ?? "The video file could not be started.") }
     }
 
+    /// How many 5 ms steps an append waits for the file to take more before it gives up and fails the file (1 s by default, which is
+    /// right for a live recording; an offline generator on a loaded machine sets this much higher).
+    public var maxWaitSteps = 200
+
     /// One picture. `bgra` points at `height` rows of `stride` bytes. Returns false when the file failed.
     @discardableResult
     public func append(bgra: UnsafePointer<UInt8>, width w: Int, height h: Int, stride: Int, ptsMicros: Int64) -> Bool {
@@ -59,7 +64,7 @@ public final class MP4Writer: @unchecked Sendable {
         guard failed == nil else { return false }
         startIfNeeded()
         var waited = 0
-        while !input.isReadyForMoreMediaData && waited < 200 { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
+        while !input.isReadyForMoreMediaData && waited < maxWaitSteps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
         guard input.isReadyForMoreMediaData, let pool = adaptor.pixelBufferPool else { failed = "The video file is not keeping up."; return false }
         var pb: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb) == kCVReturnSuccess, let buf = pb else { failed = "Out of memory for a video picture."; return false }
@@ -111,7 +116,7 @@ public final class MP4Writer: @unchecked Sendable {
         var sb: CMSampleBuffer?
         guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blk, formatDescription: fmt, sampleCount: outFrames, presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &sb) == noErr, let buf = sb else { failed = "A sound block could not be made."; return false }
         var waited = 0
-        while !audioInput.isReadyForMoreMediaData && waited < 200 { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
+        while !audioInput.isReadyForMoreMediaData && waited < maxWaitSteps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
         guard audioInput.isReadyForMoreMediaData, audioInput.append(buf) else { failed = writer.error?.localizedDescription ?? "The sound could not be written."; return false }
         return true
     }
