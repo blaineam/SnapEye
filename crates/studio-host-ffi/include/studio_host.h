@@ -2,6 +2,7 @@
 // format of design/STUDIO-PROTOCOL.md.
 #ifndef SNAPEYE_STUDIO_H
 #define SNAPEYE_STUDIO_H
+#include <stddef.h>   // size_t (the monitor callback)
 typedef struct SnapEyeStudio SnapEyeStudio;
 // Start the engine. Either path may be NULL (recordings go to the temp folder; key bindings are not saved).
 SnapEyeStudio *snapeye_studio_new(const char *recordings_dir, const char *keys_file);
