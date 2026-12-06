@@ -26,7 +26,10 @@ export function httpEngine(token) {
   }).then((r) => r.json());
   return remoteLike((req) => raw(req).then(unwrap), raw);
 }
-const unwrap = (r) => { if (!r.ok) throw new Error(r.error || "That didn't work"); return r.state; };
+/** What a refusal says to the person. Where it carries a code, our own translated words lead and the
+ *  engine's text (which names what to install) follows. */
+export const refusal = (r) => (r.code === "media_support_missing" ? `This computer can't read this video yet: ${r.error}` : r.error || "That didn't work");
+const unwrap = (r) => { if (!r.ok) throw new Error(refusal(r)); return r.state; };
 /** Wraps a wire-format caller (Tauri or HTTP) in the page's engine shape via protocol.js. */
 function remoteLike(fullCall, raw) {
   const call = slimCaller(fullCall, raw);

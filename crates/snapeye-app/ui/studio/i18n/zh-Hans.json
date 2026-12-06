@@ -1299,6 +1299,7 @@
  "This camera reports no controls Studio can change.": "此摄像头没有可由 Studio 调整的控制项。",
  "This clip already has a scene": "该片段已有场景",
  "This clip is on air or in preview; take another scene first": "此片段正在播出或预览中,请先切换到其他场景",
+ "This computer can't read this video yet: {1}": "这台电脑暂时无法读取此视频：{1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "这台电脑暂时无法显示手机画面,手机虽然能连上,但你什么也看不到。",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "此电脑暂时没有 SnapEye 可用的凭据库,因此无法安全保存推流密钥。请每次手动输入。",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "此电脑还没有 SnapEye 可用于推流的视频编码器。请改为录制到文件。",

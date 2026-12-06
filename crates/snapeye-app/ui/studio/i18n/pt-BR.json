@@ -1299,6 +1299,7 @@
  "This camera reports no controls Studio can change.": "Esta câmera não informa controles que o Studio possa alterar.",
  "This clip already has a scene": "Este clipe já tem uma cena",
  "This clip is on air or in preview; take another scene first": "Este clipe está no ar ou na prévia; coloque antes outra cena no ar",
+ "This computer can't read this video yet: {1}": "Este computador ainda não consegue ler este vídeo: {1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "Este computador ainda não consegue mostrar a imagem de um celular: o celular se conectaria, mas você não veria nada.",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "Este computador ainda não tem um cofre de credenciais que o SnapEye possa usar, então a chave de transmissão não pode ser salva com segurança. Digite-a a cada vez.",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "Este computador ainda não tem um codificador de vídeo com o qual o SnapEye possa transmitir. Grave em um arquivo.",

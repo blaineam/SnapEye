@@ -1335,6 +1335,14 @@ if (want("live-pictures")) {
   await marks.context().close();
 }
 
+// ---- a missing video decoder is said in our words, with what to install after them
+if (want("media-support-missing")) {
+  const page = await open();
+  const said = await page.evaluate(async () => { const { refusal } = await import("./transports.js"); return [refusal({ code: "media_support_missing", error: "Install openh264" }), refusal({ error: "plain" })]; });
+  check(/can't read this video yet: Install openh264$/.test(said[0]) && said[1] === "plain", "a missing decoder keeps the install advice beside our sentence", JSON.stringify(said));
+  await page.context().close();
+}
+
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove
 if (want("mixer-channels")) {
   const page = await open("&inputs=1"); await tab(page, "Mixer");

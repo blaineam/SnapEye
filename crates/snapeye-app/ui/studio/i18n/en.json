@@ -1299,6 +1299,7 @@
  "This camera reports no controls Studio can change.": "This camera reports no controls Studio can change.",
  "This clip already has a scene": "This clip already has a scene",
  "This clip is on air or in preview; take another scene first": "This clip is on air or in preview; take another scene first",
+ "This computer can't read this video yet: {1}": "This computer can't read this video yet: {1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.",

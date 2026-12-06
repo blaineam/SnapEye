@@ -1299,6 +1299,7 @@
  "This camera reports no controls Studio can change.": "このカメラには、Studio から変更できる設定がありません。",
  "This clip already has a scene": "このクリップにはすでにシーンがあります",
  "This clip is on air or in preview; take another scene first": "このクリップはオンエア中またはプレビュー中です。先に別のシーンをテイクしてください",
+ "This computer can't read this video yet: {1}": "このコンピュータはまだこの動画を読み込めません: {1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "このコンピューターではまだスマートフォンの映像を表示できないため、接続はできても何も映りません。",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "このコンピュータにはSnapEyeが使える資格情報ストアがまだないため、ストリームキーを安全に保存できません。そのつど入力してください。",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "このコンピュータには、SnapEyeで配信に使えるビデオエンコーダがまだありません。代わりにファイルに録画してください。",
