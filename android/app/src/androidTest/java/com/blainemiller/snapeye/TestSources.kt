@@ -59,6 +59,7 @@ class SineSource : PcmSource {
 class StillCamera(private val still: android.graphics.Bitmap) : VideoCapturer {
     private var observer: CapturerObserver? = null
     @Volatile private var running = false
+    private var pump: Thread? = null
     private val buffer: JavaI420Buffer by lazy {
         val w = still.width and 1.inv(); val h = still.height and 1.inv()
         val px = IntArray(w * h); still.getPixels(px, 0, w, 0, 0, w, h)
@@ -76,7 +77,7 @@ class StillCamera(private val still: android.graphics.Bitmap) : VideoCapturer {
     override fun initialize(helper: SurfaceTextureHelper?, context: Context?, observer: CapturerObserver?) { this.observer = observer }
     override fun startCapture(width: Int, height: Int, fps: Int) {
         running = true
-        thread(name = "still-camera") {
+        pump = thread(name = "still-camera") {
             // The session may tear down underneath us (the observer and its buffers go away): stop quietly then.
             while (running) {
                 try {
@@ -89,7 +90,12 @@ class StillCamera(private val still: android.graphics.Bitmap) : VideoCapturer {
             }
         }
     }
-    override fun stopCapture() { running = false }
+    override fun stopCapture() {
+        running = false
+        // Wait for the frame in flight: the app disposes the video source right after this returns.
+        pump?.join(2_000)
+        pump = null
+    }
     override fun changeCaptureFormat(width: Int, height: Int, fps: Int) = Unit
     override fun dispose() { running = false }
     override fun isScreencast() = false
