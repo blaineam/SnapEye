@@ -1,5 +1,19 @@
 import XCTest
 
+/// Every text entry goes through here: tap the field, wait until it really has keyboard focus (a tap on a slow runner can
+/// land before the field is ready), tap again if it does not, and only then type.
+@discardableResult
+func enterText(_ text: String, in field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+    for _ in 0..<5 {
+        if field.exists, field.isHittable { field.tap() }
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        let e = XCTNSPredicateExpectation(predicate: focused, object: field)
+        if XCTWaiter().wait(for: [e], timeout: 4) == .completed { field.typeText(text); return true }
+    }
+    XCTFail("the field never took keyboard focus", file: file, line: line)
+    return false
+}
+
 final class SnapEyeUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -94,8 +108,7 @@ final class SnapEyeUITests: XCTestCase {
     func testCameraAnswersAnOfferLink() throws {
         let field = app.textFields["camera-input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("https://blaineam.github.io/SnapEye/app/camera/#o=" + (try offerCode()))
+        enterText("https://blaineam.github.io/SnapEye/app/camera/#o=" + (try offerCode()), in: field)
         app.buttons["start-camera"].tap()
         XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["copy-code"].exists)
@@ -106,7 +119,7 @@ final class SnapEyeUITests: XCTestCase {
     func testCameraRejectsGarbage() {
         let field = app.textFields["camera-input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("hello")
+        enterText("hello", in: field)
         app.buttons["start-camera"].tap()
         XCTAssertTrue(app.staticTexts["camera-error"].waitForExistence(timeout: 5))
     }
@@ -115,7 +128,7 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Remote")
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("http://192.168.1.5:7878/?t=uitest")
+        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
         app.buttons["pair"].tap()
         XCTAssertTrue(app.staticTexts["remote-title"].waitForExistence(timeout: 5))
         let record = app.buttons["btn-record"]

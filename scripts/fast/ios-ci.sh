@@ -36,7 +36,7 @@ for s in $schemes; do
 done
 g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" $DD/Build/Products/ admin@"$ip":$DD/Build/Products/ || exit 1
 # UI tests read shared fixtures from the source tree (their #filePath): same absolute path in the guest
-src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mjs' --include='*.h264' --include='*.mp4' --exclude='*' web-tests apple/iOS/UITests apple/iOS/Tests apple/SnapEyeKit/Tests admin@"$ip":"$src"/ 2>/dev/null   # rsync keeps each given path relative, so apple/... lands under $src/apple/...
+src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mjs' --include='*.h264' --include='*.mp4' --exclude='*' web-tests crates/studio-slides/tests/decks apple/iOS/UITests apple/iOS/Tests apple/SnapEyeKit/Tests admin@"$ip":"$src"/ 2>/dev/null   # rsync keeps each given path relative, so apple/... lands under $src/apple/...
 
 # one simulator in the guest
 udid=$(g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl list devices available | grep -E 'iPhone 17 \(' | head -1 | grep -oE '[0-9A-F-]{36}'")

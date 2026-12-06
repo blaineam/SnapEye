@@ -32,7 +32,7 @@ final class StoreCaptureTests: XCTestCase {
     func startPhoneCamera() throws {
         let field = app.textFields["camera-input"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap(); field.typeText("https://blaineam.github.io/SnapEye/app/camera/#o=" + (try offerCode()))
+        enterText("https://blaineam.github.io/SnapEye/app/camera/#o=" + (try offerCode()), in: field)
         app.buttons["start-camera"].tap()
         XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 10))
     }
@@ -53,7 +53,7 @@ final class StoreCaptureTests: XCTestCase {
         if unpair.waitForExistence(timeout: 3) { unpair.tap() }
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap(); field.typeText("http://192.168.1.5:7878/?t=uitest")
+        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
         app.buttons["pair"].tap()
         XCTAssertTrue(app.buttons["btn-record"].waitForExistence(timeout: 10))
         try shot("remote-control")
