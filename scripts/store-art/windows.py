@@ -27,10 +27,10 @@ LOCALES = base.LOCALES
 SHOTS = [
     ("01-quick-capture", "region", "quick-capture", "screen"),
     ("02-markup", "markup", "markup", "window"),
-    ("03-recording", "recording", "recording", "screen"),
+    ("03-recording", "toolbar", "recording", "screen"),
     ("04-settings", "settings", "settings", "window"),
     ("05-studio", "studio-program", "studio", "window"),
-    ("06-multi-camera", "studio-layout", "multi-camera", "window"),
+    ("06-multi-camera", "studio-layout", "scenes", "window"),
     ("07-audio-mixer", "studio-audio", "audio", "window"),
     ("08-rundown", "studio-rundown", "rundown", "window"),
 ]

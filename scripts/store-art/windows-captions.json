@@ -31,16 +31,5 @@
   "ko": "간단한 설정, 계정 불필요",
   "pt-BR": "Ajustes simples. Sem conta.",
   "it": "Impostazioni semplici. Nessun account."
- },
- "multi-camera": {
-  "en-US": "Multi-camera layouts with live titles",
-  "zh-Hans": "多机位布局，实时标题",
-  "ja": "マルチカメラのレイアウトとライブタイトル",
-  "de-DE": "Multikamera-Layouts mit Live-Titeln",
-  "fr-FR": "Mises en page multicaméra, titres en direct",
-  "es-ES": "Diseños multicámara con títulos en vivo",
-  "ko": "멀티 카메라 레이아웃과 실시간 타이틀",
-  "pt-BR": "Layouts multicâmera com títulos ao vivo",
-  "it": "Layout multicamera con titoli live"
  }
 }

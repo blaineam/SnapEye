@@ -1,5 +1,5 @@
 # Real captures of the Windows app for the Microsoft Store listing: the area picker with its size readout,
-# recording, the markup editor, Settings, and Studio (program and source strip, a four-camera layout with a lower
+# the toolbar, the markup editor, Settings, and Studio (program and source strip, a four-camera layout with a lower
 # third, the audio mixer, the rundown). The app is the real one, on a 1920x1080 desktop with a picture as its
 # wallpaper and demo content; nothing is drawn by hand. scripts/store-art/windows.py frames them with headlines.
 #   ./scripts/ci/windows-store-shots.ps1 -Dir target/debug -OutDir store-shots/raw
@@ -140,16 +140,15 @@ Shot 'region' { Screen 'region' }
 Start-Sleep -Seconds 3
 $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
 
-# ---- recording
-& $synth key ctrl+shift+6
-Start-Sleep -Seconds 5
-Shot 'recording' { Screen 'recording' }
-& $synth key ctrl+shift+6
-Start-Sleep -Seconds 8
-$t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+# ---- the toolbar: screenshot, window, area, record
+& $synth key ctrl+shift+5
+$bar = Wait-Window 'SnapEye Toolbar' 20
+Check ($bar -ne [IntPtr]::Zero) 'Ctrl+Shift+5 opens the toolbar' 'the toolbar did not open'
+Start-Sleep -Seconds 3
+Shot 'toolbar' { Screen 'toolbar' }
+if ($bar -ne [IntPtr]::Zero) { Close-Window $bar }
+Start-Sleep -Seconds 1
 Hide-Cover
-Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-
 # ---- markup: an arrow, a box and a hidden patch on the picture
 Start-Process $app -ArgumentList '--markup', "`"$mkSrc`"" | Out-Null
 $mk = Wait-Window 'SnapEye Markup' 30
@@ -207,17 +206,16 @@ function Snap-Studio([string]$name) {
 if ($studio -ne [IntPtr]::Zero) {
     try {
         Start-Sleep -Seconds 8
-        # Demo show content: two more cameras on the wall, and a lower third.
-        Studio-Press 'source_add' @{ id = 'host'; name = 'Host'; scene = $false; kind = @{ type = 'color'; rgba = @(23, 128, 130, 255) } }
-        Studio-Press 'source_add' @{ id = 'guest'; name = 'Guest'; scene = $false; kind = @{ type = 'color'; rgba = @(110, 86, 207, 255) } }
+        # Demo show content: two more cameras, and a program that shows several of them at once.
+        Studio-Press 'source_add' @{ id = 'cam3'; name = 'Guest'; scene = $false; kind = @{ type = 'color'; rgba = @(138, 79, 214, 255) } }
+        Studio-Press 'source_add' @{ id = 'slides'; name = 'Slides'; scene = $false; kind = @{ type = 'color'; rgba = @(214, 90, 138, 255) } }
+        foreach ($pair in @(@('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'cam3'), @('cam4', 'slides'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
+        Studio-Press 'layout:side-by-side'
+        Start-Sleep -Seconds 3
         Shot 'studio-program' { Snap-Studio 'studio-program' }
-        foreach ($pair in @(@('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'host'), @('cam4', 'guest'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
         Studio-Press 'layout:gallery-4'
-        Studio-Press 'title:lower-third' @{ name = 'Maya Chen'; role = 'Director of Photography' }
         Start-Sleep -Seconds 3
         Shot 'studio-layout' { Snap-Studio 'studio-layout' }
-        Studio-Press 'title_off'
-        Panel 'audio'
         Shot 'studio-audio' { Snap-Studio 'studio-audio' }
         Close-Panel
         Panel 'rundown'

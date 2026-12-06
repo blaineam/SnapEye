@@ -62,6 +62,8 @@ struct State {
     result: Option<Picked>,
     space_down: bool,
     painted: Option<Rect>,
+    /// Where the label was last asked to repaint from, so it is wiped when the pointer moves on.
+    label_at: (i32, i32),
 }
 
 thread_local! {
@@ -127,8 +129,13 @@ fn refresh(st: &mut State) {
         invalidate(st, area);
     }
     // The label follows the pointer even with no selection yet.
+    // The hint is about 500 px wide at 100% (more when scaled), so the strip is wider than the pill; the old
+    // place is wiped too, or a fast move leaves the end of the hint behind.
     let (x, y) = st.cursor;
-    invalidate(st, Rect::new(x - 30, y - 30, 360, 120));
+    let (ox, oy) = st.label_at;
+    st.label_at = (x, y);
+    invalidate(st, Rect::new(x - 30, y - 30, 1500, 120));
+    invalidate(st, Rect::new(ox - 30, oy - 30, 1500, 120));
 }
 
 fn update_hover(st: &mut State) {
@@ -511,6 +518,7 @@ pub fn run(frozen: &[(MonitorInfo, Frame)], windows: Vec<WindowInfo>, mode: Pick
             result: None,
             space_down: GetAsyncKeyState(VK_SPACE.0 as i32) as u16 & 0x8000 != 0,
             painted: None,
+            label_at: (0, 0),
         };
         update_hover(&mut st);
         let first = st
