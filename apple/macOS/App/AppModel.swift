@@ -16,6 +16,9 @@ final class AppModel: ObservableObject {
     @Published var status = tr("Ready")
     @Published var permissionGranted = false
     @Published var lastFile: URL?
+    @Published var lastRecording: URL?
+    /// Where captures and recordings are saved now.
+    var recordingsFolder: URL { settings.destination == .folder ? URL(fileURLWithPath: settings.folder ?? outputDir.path) : outputDir }
 
     private let args = ProcessInfo.processInfo.arguments
     private(set) var fake: Bool
@@ -133,7 +136,10 @@ final class AppModel: ObservableObject {
         Task { @MainActor in
             if isRecording {
                 CaptionPanel.hide()
-                do { let r = try await recorder.stop(); lastFile = r.screenFile; status = trf("Saved %@", r.screenFile.lastPathComponent) }
+                do {
+                    let r = try await recorder.stop(); lastFile = r.screenFile; lastRecording = r.screenFile; status = trf("Saved %@", r.screenFile.lastPathComponent)
+                    if settings.showThumbnail { ReviewWindowController.shared.open(r.screenFile, stillsFolder: recordingsFolder) }
+                }
                 catch { status = trf("Recording failed: %@", "\(error)") }
                 isRecording = false
             } else {

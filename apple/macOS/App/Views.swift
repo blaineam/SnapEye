@@ -13,6 +13,13 @@ struct MenuContent: View {
         Button(m.isRecording ? tr("Stop Recording") : trf("Record Screen  (%@)", "\(m.settings.hotkeys.record)")) { m.toggleRecording() }
         Divider()
         Text(m.status)
+        if let last = m.lastRecording {
+            Button("Trim or Take Stills from Last Recording…") { ReviewWindowController.shared.open(last, stillsFolder: m.recordingsFolder) }
+        }
+        Button("Review a Recording…") {
+            let studio = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
+            ReviewWindowController.shared.chooseAndOpen(start: studio, stillsFolder: m.recordingsFolder)
+        }
         Button("Present a Deck…") {
             let panel = NSOpenPanel(); panel.allowedContentTypes = [.pdf, .json, .init(filenameExtension: "pptx") ?? .data]
             guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -54,6 +61,15 @@ struct ControlsView: View {
                 action("Capture Selected Area", "viewfinder.rectangular", "\(m.settings.hotkeys.region)", id: "capture-area") { m.captureRegion() }
                 action("Capture Window", "macwindow", "\(m.settings.hotkeys.window)", id: "capture-window") { m.captureWindow() }
                 action(m.isRecording ? "Stop Recording" : "Record Screen", m.isRecording ? "stop.circle.fill" : "record.circle", "\(m.settings.hotkeys.record)", id: "record") { m.toggleRecording() }
+            }
+            HStack {
+                if let last = m.lastRecording {
+                    Button("Trim or take stills") { ReviewWindowController.shared.open(last, stillsFolder: m.recordingsFolder) }.accessibilityIdentifier("review-last")
+                }
+                Button("Review a recording…") {
+                    let studio = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
+                    ReviewWindowController.shared.chooseAndOpen(start: studio, stillsFolder: m.recordingsFolder)
+                }.accessibilityIdentifier("review-choose")
             }
             PhoneCameraSection().environmentObject(m.phone)
             PresentationSection(controller: m.presentation, model: m.presentation.model)
