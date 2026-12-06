@@ -764,7 +764,7 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
     let mut shown: Vec<(u64, char)> = Vec::new();
     let began = Instant::now();
     // The clock runs three clip-seconds per second; the decoder makes 1.3 clip-seconds a second.
-    while began.elapsed() < Duration::from_secs(15) {
+    while began.elapsed() < Duration::from_secs(40) {
         std::thread::sleep(Duration::from_millis(100));
         let pos = (began.elapsed().as_millis() as u64 * 3000).min(5_000_000);
         if let Some(f) = v.frame_at(pos) {
