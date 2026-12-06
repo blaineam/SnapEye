@@ -4,11 +4,13 @@ import Foundation
 /// iPhone, iPad, Apple TV and Apple Vision nothing about NDI is shown: no toggle, no source, no note, no help text.
 /// The engine says the same thing in the stream state (`ndi.available`); either one saying "no" hides NDI.
 public enum NDIPlatform {
+    /// Set by the host at start: false in a build that cannot ship NDI (the Mac App Store flavour).
+    nonisolated(unsafe) public static var hostAllows = true
     public static var allowed: Bool {
         #if os(iOS) || os(tvOS) || os(visionOS) || os(watchOS)
         return false
         #else
-        return true
+        return hostAllows
         #endif
     }
 }
