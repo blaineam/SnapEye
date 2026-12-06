@@ -67,21 +67,46 @@ pub fn parse_discoverer(text: &str) -> Option<(ClipInfo, (u32, u32))> {
     Some((info, fps_frac))
 }
 
+/// What `gst-discoverer-1.0` says this computer cannot decode in a file it could otherwise read
+/// (it still exits well, and the clip would play as nothing): a missing picture decoder, or a
+/// missing sound decoder when the file is only sound.
+pub fn missing_decoder(text: &str) -> Option<String> {
+    let has_video = text.lines().any(|l| l.trim().starts_with("video"));
+    let after = &text[text.find("Missing plugins")?..];
+    // (gstreamer|1.0|gst-discoverer-1.0|H.264 (High Profile) decoder|decoder-video/x-h264, ...)
+    after.lines().find_map(|l| {
+        let mut f = l.trim().trim_start_matches('(').split('|').skip(3);
+        let (what, detail) = (f.next()?, f.next()?);
+        let wanted = detail.starts_with("decoder-video")
+            || (!has_video && detail.starts_with("decoder-audio"));
+        wanted.then(|| {
+            let h264 = if detail.starts_with("decoder-video/x-h264") {
+                " Install gstreamer1.0-libav (Debian, Ubuntu), gst-libav (Arch) or gstreamer1-plugin-openh264 (Fedora)."
+            } else {
+                " Install the GStreamer plug-in that provides it."
+            };
+            format!("This computer has no {what}, so SnapEye can't play this file.{h264}")
+        })
+    })
+}
+
+const NEEDS_GSTREAMER: &str = "SnapEye needs GStreamer to read video and sound files. On Debian or Ubuntu install gstreamer1.0-tools, gstreamer1.0-plugins-base-apps, gstreamer1.0-plugins-good and gstreamer1.0-libav; on Fedora gstreamer1-plugins-base-tools, gstreamer1-plugins-good and gstreamer1-plugin-openh264.";
+
 /// What a file is, without decoding it.
 pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
     if !crate::gstmedia::available() {
-        return Err(SourceError::Open("GStreamer is not installed".into()));
+        return Err(SourceError::Missing(NEEDS_GSTREAMER.into()));
     }
     let uri = format!("file://{}", path.display());
     let out = Command::new("gst-discoverer-1.0")
         .arg(&uri)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| {
-            SourceError::Open(format!(
-                "could not run gst-discoverer-1.0 ({e}); on Linux it comes with gstreamer1.0-plugins-base-apps (Debian, Ubuntu) or gstreamer1-plugins-base-tools (Fedora)"
-            ))
-        })?;
+        .map_err(|e| SourceError::Missing(format!("{NEEDS_GSTREAMER} ({e})")))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    if let Some(m) = missing_decoder(&text) {
+        return Err(SourceError::Missing(m));
+    }
     if !out.status.success() {
         return Err(SourceError::Open(format!(
             "{} could not be read: {}",
@@ -93,7 +118,7 @@ pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
                 .trim()
         )));
     }
-    parse_discoverer(&String::from_utf8_lossy(&out.stdout))
+    parse_discoverer(&text)
         .ok_or_else(|| SourceError::Open(format!("{}: no duration found", path.display())))
 }
 

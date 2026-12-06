@@ -1456,7 +1456,13 @@ impl Rig {
         if !p.is_file() {
             return Err(refuse(format!("There is no file at {path}")));
         }
-        let probed = media::probe(p).map_err(refuse)?;
+        let probed = media::probe(p).map_err(|e| match e {
+            media::ProbeError::NotMedia(m) => refuse(m),
+            media::ProbeError::Missing(message) => PressError::Coded {
+                code: "media_support_missing".into(),
+                message,
+            },
+        })?;
         let name = p
             .file_stem()
             .and_then(|s| s.to_str())

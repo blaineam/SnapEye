@@ -58,6 +58,10 @@ impl ShowClock {
 pub enum SourceError {
     #[error("{0}")]
     Open(String),
+    /// The file may well be good: this computer lacks something that reads it. The words say
+    /// what to install.
+    #[error("{0}")]
+    Missing(String),
     #[error("could not read the image: {0}")]
     Image(String),
 }

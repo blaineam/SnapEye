@@ -64,8 +64,12 @@ One request, one reply, as JSON:
 | `{"op": "set_option", "id": "duration_ms", "value": 800}` | change an option |
 
 Reply: `{"ok": true, "state": {…}}` or `{"ok": false, "error": "plain words"}`. Errors are for a
-A refusal that a UI should say in its own words also carries `"code"`: `unknown_scene`, `unknown_layout`, `unknown_source`, `layout_no_slots`, `layout_nothing_to_show`, `bad_slots`. Map the code; `error` is English for logs.
 person to read. In Rust this is `studio_core::ui::dispatch(&mut surface, now, &request)`.
+
+A refusal that a UI should say in its own words also carries `"code"`: `unknown_scene`,
+`unknown_layout`, `unknown_source`, `layout_no_slots`, `layout_nothing_to_show`, `bad_slots`,
+`media_support_missing`. Map the code; `error` is English for logs. For `media_support_missing` the
+`error` names what to install, so show it beside the translated sentence.
 
 The phone remote (`snapeye-remote`) serves `GET /api/state` and `POST /api/press {"id"}` today.
 Carrying `arg`, `set_option` and `now` over it is a small extension still to do; until then a

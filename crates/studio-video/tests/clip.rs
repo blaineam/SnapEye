@@ -826,3 +826,17 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
     );
     drop(v);
 }
+
+#[test]
+fn a_decoder_the_computer_lacks_is_named_not_swallowed() {
+    use studio_video::clip_gst::missing_decoder;
+    // What gst-discoverer-1.0 prints (exiting well) for the sample clip with no H.264 decoder.
+    let out = "Done discovering file:///x/clip.mp4\nMissing plugins\n (gstreamer|1.0|gst-discoverer-1.0|H.264 (High Profile) decoder|decoder-video/x-h264, level=(string)3.1)\n\nProperties:\n  Duration: 0:00:08.000000000\n    video #1: H.264 (High Profile)\n";
+    let words = missing_decoder(out).unwrap();
+    assert!(words.contains("H.264 (High Profile) decoder") && words.contains("gstreamer1.0-libav"));
+    // A file with a picture still plays when only its sound cannot be decoded.
+    let quiet = out.replace("decoder-video/x-h264", "decoder-audio/x-ac3");
+    assert_eq!(missing_decoder(&quiet), None);
+    assert!(missing_decoder(&quiet.replace("    video #1: H.264 (High Profile)\n", "")).is_some());
+    assert_eq!(missing_decoder("Done discovering\nProperties:\n"), None);
+}

@@ -15,13 +15,34 @@ pub struct Probe {
     pub height: u32,
 }
 
+/// Why a file could not be taken into the pool.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ProbeError {
+    /// It is not a video or sound file.
+    NotMedia(String),
+    /// This computer lacks what reads it; the words say what to install.
+    Missing(String),
+}
+
+impl ProbeError {
+    fn from_reader(e: studio_video::sources::SourceError) -> ProbeError {
+        match e {
+            studio_video::sources::SourceError::Missing(m) => ProbeError::Missing(m),
+            _ => ProbeError::not_media(),
+        }
+    }
+
+    fn not_media() -> ProbeError {
+        ProbeError::NotMedia("That isn't a video or sound file SnapEye can play".into())
+    }
+}
+
 /// Open the file with the engine's own media reader (GStreamer, Media Foundation or the Apple
 /// callbacks), so nothing else needs to be installed. Plain-words error when it isn't media.
-pub fn probe(path: &Path) -> Result<Probe, String> {
-    let not_media = || "That isn't a video or sound file SnapEye can play".to_string();
-    let info = studio_video::clip::probe(path).map_err(|_| not_media())?;
+pub fn probe(path: &Path) -> Result<Probe, ProbeError> {
+    let info = studio_video::clip::probe(path).map_err(ProbeError::from_reader)?;
     if info.duration_us == 0 || (!info.has_video && !info.has_audio) {
-        return Err(not_media());
+        return Err(ProbeError::not_media());
     }
     Ok(Probe {
         duration_us: info.duration_us,
@@ -136,5 +157,24 @@ mod tests {
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+}
+
+#[cfg(test)]
+mod probe_error_tests {
+    use super::*;
+    use studio_video::sources::SourceError;
+
+    #[test]
+    fn a_computer_that_cannot_read_a_file_is_told_what_it_lacks() {
+        let words = "SnapEye needs GStreamer".to_string();
+        assert_eq!(
+            ProbeError::from_reader(SourceError::Missing(words.clone())),
+            ProbeError::Missing(words)
+        );
+        assert_eq!(
+            ProbeError::from_reader(SourceError::Open("no duration found".into())),
+            ProbeError::not_media()
+        );
     }
 }

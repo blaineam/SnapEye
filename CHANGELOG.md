@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Windows trim window: mark any number of moments (M; shown on the timeline, removable), save them all as full-size PNG stills next to the recording, numbered in order (Shift+S or the button), save just the frame on screen (S), and open a saved still in markup. `snapeye trim FILE --still SECONDS` does the same from the command line. A clip under 0.25 s is refused with a message instead of being saved silently, and the keys no longer depend on the video element catching up. Not on Linux yet (trimming itself is Windows only).
+
+- Studio on Linux: importing a video on a computer without GStreamer or without a decoder for it now says what to install (error code `media_support_missing`). Before, the first said the file wasn't a video, and the second imported a clip that played nothing. The Fedora package recommends the H.264 decoder.
+
 - Android app: a Quick Settings tile starts or stops a screen recording, and the Remote tab uses two columns on tablets and phones held sideways.
 
 - Studio: a picture is no longer stretched to the shape of its tile or layer. Cameras, phones, clips and images fill it with the overflow trimmed evenly from the centre (a two-up showed people squeezed to half their width); screens, windows and cards are shown whole.
