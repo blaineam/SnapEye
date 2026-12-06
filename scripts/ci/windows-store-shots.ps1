@@ -225,6 +225,7 @@ if ($studio -ne [IntPtr]::Zero) {
         Studio-Press 'layout:gallery-4'
         Start-Sleep -Seconds 3
         Shot 'studio-layout' { Snap-Studio 'studio-layout' }
+        Panel 'audio'
         Shot 'studio-audio' { Snap-Studio 'studio-audio' }
         Close-Panel
         Panel 'rundown'

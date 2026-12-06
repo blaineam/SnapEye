@@ -197,6 +197,9 @@ def gallery(folder, targets, locales):
             if imgs:
                 html.append(f"<h3>{l}</h3><div class=row>" + "".join(f"<img src='{t}/{l}/{i.name}' alt=''>" for i in imgs) + "</div>")
     html.append("<h2>Google Play feature graphic</h2><div class=row>" + "".join(f"<div><h3>{l}</h3><img src='play-feature-graphic/{l}.jpg' alt=''></div>" for l in locales) + "</div>")
+    if (folder / "windows-store").is_dir():  # the Microsoft Store images (windows.py makes them and their previews)
+        import windows
+        html.append(windows.windows_block(folder / "windows-store", locales))
     (folder / "index.html").write_text("\n".join(html), encoding="utf-8")
 
 
