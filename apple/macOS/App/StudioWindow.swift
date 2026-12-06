@@ -101,6 +101,7 @@ final class StudioController: ObservableObject {
         let source = DeckFrameSource(deck: deck)
         deckSource = source
         AppModel.shared.presentation.source = source
+        PresenterController.shared.open(deck: deck, output: source)
     }
 
     /// Pick video files and put them in the media pool. The engine opens them by path, so the file stays where it is.

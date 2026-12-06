@@ -1,0 +1,74 @@
+{
+ "%lld slides": {
+  "en": "%lld slides",
+  "de": "%lld Folien",
+  "es": "%lld diapositivas",
+  "fr": "%lld diapositives",
+  "it": "%lld diapositive",
+  "ja": "%lld枚のスライド",
+  "ko": "슬라이드 %lld장",
+  "pt-BR": "%lld slides",
+  "zh-Hans": "%lld 张幻灯片",
+  "manual": true
+ },
+ "Slide %lld": {
+  "en": "Slide %lld",
+  "de": "Folie %lld",
+  "es": "Diapositiva %lld",
+  "fr": "Diapositive %lld",
+  "it": "Diapositiva %lld",
+  "ja": "スライド %lld",
+  "ko": "슬라이드 %lld",
+  "pt-BR": "Slide %lld",
+  "zh-Hans": "第 %lld 张幻灯片",
+  "manual": true
+ },
+ "Last slide": {
+  "en": "Last slide",
+  "de": "Letzte Folie",
+  "es": "Última diapositiva",
+  "fr": "Dernière diapositive",
+  "it": "Ultima diapositiva",
+  "ja": "最後のスライド",
+  "ko": "마지막 슬라이드",
+  "pt-BR": "Último slide",
+  "zh-Hans": "最后一张幻灯片",
+  "manual": true
+ },
+ "No notes for this slide.": {
+  "en": "No notes for this slide.",
+  "de": "Keine Notizen für diese Folie.",
+  "es": "No hay notas para esta diapositiva.",
+  "fr": "Pas de notes pour cette diapositive.",
+  "it": "Nessuna nota per questa diapositiva.",
+  "ja": "このスライドにメモはありません。",
+  "ko": "이 슬라이드에는 메모가 없습니다.",
+  "pt-BR": "Nenhuma nota neste slide.",
+  "zh-Hans": "这张幻灯片没有备注。",
+  "manual": true
+ },
+ "Time presenting": {
+  "en": "Time presenting",
+  "de": "Dauer der Präsentation",
+  "es": "Tiempo de presentación",
+  "fr": "Durée de la présentation",
+  "it": "Durata della presentazione",
+  "ja": "プレゼンの経過時間",
+  "ko": "발표 경과 시간",
+  "pt-BR": "Tempo de apresentação",
+  "zh-Hans": "演示用时",
+  "manual": true
+ },
+ "Presenter": {
+  "en": "Presenter",
+  "de": "Referentenansicht",
+  "es": "Vista del presentador",
+  "fr": "Vue du présentateur",
+  "it": "Vista relatore",
+  "ja": "発表者ビュー",
+  "ko": "발표자 보기",
+  "pt-BR": "Modo apresentador",
+  "zh-Hans": "演讲者视图",
+  "manual": true
+ }
+}
