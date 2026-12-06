@@ -43,8 +43,84 @@ use studio_core::ui::{dispatch, PressError, Projected, StateView, Surface};
 #[cfg(test)]
 static FORCE_WEBM: AtomicBool = AtomicBool::new(false);
 
+/// Set by tests to make every writer fail from its Nth picture (0: off), as an app's writer does
+/// when its encoder is starved.
+#[cfg(test)]
+static FAIL_WRITES_FROM: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The platform's writer, failing from a picture on (tests only).
+#[cfg(test)]
+struct FailingSinks(Box<dyn studio_video::record::SinkFactory>, usize);
+
+#[cfg(test)]
+struct FailingSink(Box<dyn studio_video::record::FrameSink>, usize, usize);
+
+#[cfg(test)]
+impl studio_video::record::FrameSink for FailingSink {
+    fn write(&mut self, f: &studio_video::Frame) -> Result<(), studio_video::record::RecordError> {
+        self.2 += 1;
+        if self.2 >= self.1 {
+            return Err(studio_video::record::RecordError::Sink(
+                "the test writer gave up".into(),
+            ));
+        }
+        self.0.write(f)
+    }
+    fn write_audio(
+        &mut self,
+        b: &studio_core::audio_track::AudioBlock,
+    ) -> Result<(), studio_video::record::RecordError> {
+        self.0.write_audio(b)
+    }
+    fn carries_audio(&self) -> bool {
+        self.0.carries_audio()
+    }
+    fn finish(self: Box<Self>) -> Result<u64, studio_video::record::RecordError> {
+        self.0.finish()
+    }
+}
+
+#[cfg(test)]
+impl studio_video::record::SinkFactory for FailingSinks {
+    fn create_av(
+        &mut self,
+        path: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: studio_core::time::Fps,
+        audio: Option<studio_video::record::AudioFormat>,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        Ok(Box::new(FailingSink(
+            self.0.create_av(path, w, h, fps, audio)?,
+            self.1,
+            0,
+        )))
+    }
+    fn create(
+        &mut self,
+        path: &std::path::Path,
+        w: u32,
+        h: u32,
+        fps: studio_core::time::Fps,
+    ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
+        self.create_av(path, w, h, fps, None)
+    }
+    fn extension(&self) -> &'static str {
+        self.0.extension()
+    }
+}
+
 /// The recording writer: the platform's own, or (in tests) the forced WebM one.
 fn host_sinks() -> Option<Box<dyn studio_video::record::SinkFactory>> {
+    #[cfg(test)]
+    {
+        let from = FAIL_WRITES_FROM.load(Ordering::SeqCst);
+        if from > 0 {
+            return studio_video::default_sinks(true).map(|s| {
+                Box::new(FailingSinks(s, from)) as Box<dyn studio_video::record::SinkFactory>
+            });
+        }
+    }
     #[cfg(test)]
     if FORCE_WEBM.load(Ordering::SeqCst) {
         return studio_video::gstmedia::GstSinks::webm()
@@ -1200,34 +1276,7 @@ impl Rig {
                 }
             }
             let m = v.stop_recording(now).map_err(|e| refuse(e.to_string()))?;
-            let folder = self.recording_dir.take();
-            let place = folder
-                .as_ref()
-                .map(|d| d.display().to_string())
-                .unwrap_or_default();
-            self.note = format!(
-                "Saved {} camera files and the program to {place}",
-                m.sources.len()
-            );
-            if let Some(list) = v.studio.edit_list().cloned() {
-                if let Ok(mut e) = self.editor.lock() {
-                    e.load(list, m.length_us, v.studio.project(), folder.clone());
-                }
-            }
-            self.note.push_str(&audio_note);
-            // Things to know that are not problems (for example: the files are WebM because no
-            // H.264 encoder is installed).
-            for n in &m.notes {
-                self.note.push_str(". ");
-                self.note.push_str(n.trim_end_matches('.'));
-            }
-            if !m.problems.is_empty() {
-                self.note.push_str(&format!(
-                    ". {} problems: {}",
-                    m.problems.len(),
-                    m.problems.join("; ")
-                ));
-            }
+            self.finish_note(&m, &audio_note);
             return Ok(());
         }
         // Starting: opening the files takes a moment, so it runs on a thread while the show goes
@@ -1259,9 +1308,76 @@ impl Rig {
         Ok(())
     }
 
+    /// Say what a finished recording left: the note, the editor and the problems.
+    fn finish_note(&mut self, m: &studio_video::record::Manifest, audio_note: &str) {
+        let folder = self.recording_dir.take();
+        let place = folder
+            .as_ref()
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
+        self.note = format!(
+            "Saved {} camera files and the program to {place}",
+            m.sources.len()
+        );
+        if let Some(v) = &self.video {
+            if let Some(list) = v.studio.edit_list().cloned() {
+                if let Ok(mut e) = self.editor.lock() {
+                    e.load(list, m.length_us, v.studio.project(), folder.clone());
+                }
+            }
+        }
+        self.note.push_str(audio_note);
+        // Things to know that are not problems (for example: the files are WebM because no
+        // H.264 encoder is installed).
+        for n in &m.notes {
+            self.note.push_str(". ");
+            self.note.push_str(n.trim_end_matches('.'));
+        }
+        if !m.problems.is_empty() {
+            self.note.push_str(&format!(
+                ". {} problems: {}",
+                m.problems.len(),
+                m.problems.join("; ")
+            ));
+        }
+    }
+
+    /// Called on every tick: a recording whose file writer failed has been stopped by the engine
+    /// (the files that could be finished are finished). Stop the sound too and say so: the page
+    /// must not keep showing "recording" while nothing more is written.
+    fn poll_failed_recording(&mut self) {
+        let Some(v) = &mut self.video else { return };
+        let Some(failed) = v.take_failed_recording() else {
+            return;
+        };
+        if let Some(a) = &self.audio {
+            if let Ok(mut a) = a.lock() {
+                let _ = a.stop_audio_recording();
+            }
+        }
+        match &failed.manifest {
+            Ok(m) => {
+                self.finish_note(m, "");
+                self.note = format!("Recording stopped: {}. {}", failed.reason, self.note);
+            }
+            Err(e) => {
+                let place = self
+                    .recording_dir
+                    .take()
+                    .map(|d| d.display().to_string())
+                    .unwrap_or_default();
+                self.note = format!(
+                    "Recording stopped: {}. The files in {place} could not be finished: {e}",
+                    failed.reason
+                );
+            }
+        }
+    }
+
     /// Called on every tick: when the files of a starting recording are open, take time zero once
     /// and give it to the pictures and the sound alike.
     fn poll_recording(&mut self) {
+        self.poll_failed_recording();
         let Some(v) = &mut self.video else { return };
         if self.pending.is_none()
             || v.recording_phase() != studio_video::engine::RecordingPhase::Ready
@@ -2076,6 +2192,9 @@ fn start(config: &HostConfig) -> Running {
                             None => None,
                         };
                         g.extras = ex;
+                        // A writer that failed in this step has ended the recording; say so before
+                        // the lock is let go, so the page never shows idle with no word why.
+                        g.poll_failed_recording();
                         job
                     }
                     Err(_) => None,
@@ -2762,6 +2881,74 @@ mod tests {
             s1 = s;
         }
         (s1 * s1 + s2 * s2 - c * s1 * s2) / (x.len().max(1) as f32)
+    }
+
+    #[test]
+    fn a_writer_that_fails_ends_the_recording_and_the_page_says_so() {
+        let _turn = heavy();
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-host-failing-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let d2 = dir.clone();
+        let s = Arc::new(StudioState::new(HostConfig {
+            recordings: Arc::new(move || Ok(d2.clone())),
+            ..HostConfig::default()
+        }));
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let _ = studio_video::default_sinks(true);
+        FAIL_WRITES_FROM.store(8, Ordering::SeqCst);
+        let r = handle(&s, &json!({"op": "press", "id": "record"}));
+        if r["ok"] == false {
+            FAIL_WRITES_FROM.store(0, Ordering::SeqCst);
+            assert!(r["error"].as_str().unwrap().contains("encoder"), "{r}");
+            eprintln!("skipped: no H.264 encoder here");
+            return;
+        }
+        wait_recording(&s);
+        // The writer gives up on its eighth picture; the page must leave "recording" by itself.
+        let mut phase = json!("recording");
+        let mut status = String::new();
+        for _ in 0..1500 {
+            let r = handle(&s, &json!({"op": "state"}));
+            let item = r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "recording")
+                .cloned()
+                .unwrap_or_default();
+            phase = item["phase"].clone();
+            status = r["state"]["status"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            if phase != json!("recording") && status.starts_with("Recording stopped") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        FAIL_WRITES_FROM.store(0, Ordering::SeqCst);
+        assert_ne!(phase, json!("recording"), "still recording: {status}");
+        assert!(
+            status.starts_with("Recording stopped: "),
+            "the note says the recording stopped: {status}"
+        );
+        assert!(status.contains("gave up"), "and why: {status}");
+        let m: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("iso.json")).unwrap()).unwrap();
+        assert!(
+            m["problems"].to_string().contains("recording stopped"),
+            "the manifest keeps the reason: {m}"
+        );
+        s.stop();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

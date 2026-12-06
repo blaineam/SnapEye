@@ -33,6 +33,15 @@ pub struct PreparedRecording {
     iso: IsoRecorder,
 }
 
+/// A recording that stopped on its own because a file writer failed.
+#[derive(Debug)]
+pub struct FailedRecording {
+    /// What the writer said.
+    pub reason: String,
+    /// The finished files' manifest (its problems name the reason), or why even that failed.
+    pub manifest: Result<Manifest, String>,
+}
+
 /// Where a recording is, for the interface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecordingPhase {
@@ -204,6 +213,9 @@ pub struct Engine {
     sources: BTreeMap<String, Box<dyn VideoSource>>,
     pushers: BTreeMap<String, crate::sources::PushHandle>,
     iso: Option<IsoRecorder>,
+    /// A recording a failing writer stopped, until the host takes it (see
+    /// [`Engine::take_failed_recording`]).
+    failed: Option<FailedRecording>,
     pending: Option<PendingPrep>,
     delay: Option<DelayBuffer>,
     fps: Fps,
@@ -241,6 +253,7 @@ impl Engine {
             sources: BTreeMap::new(),
             pushers: BTreeMap::new(),
             iso: None,
+            failed: None,
             pending: None,
             delay: None,
             fps,
@@ -795,6 +808,30 @@ impl Engine {
         Ok(iso.finish(&edit, len, captions.as_ref(), &self.grades)?)
     }
 
+    /// A file writer failed while recording: stop at once (a writer that has failed does not
+    /// recover: the app's gives up for good, and carrying on would only drop pictures and sound
+    /// without saying so), finish the files that can be finished, and keep the reason for the
+    /// host ([`Engine::take_failed_recording`]). The tick itself goes on, so the show does too.
+    fn fail_recording(&mut self, now: Micros, e: &RecordError) {
+        let reason = e.to_string();
+        let Some(mut iso) = self.iso.take() else {
+            return;
+        };
+        iso.note_problem(format!("recording stopped: {reason}"));
+        let manifest = match self.studio.stop_recording(now) {
+            Ok((edit, len)) => iso
+                .finish(&edit, len, self.captions.as_ref(), &self.grades)
+                .map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        self.failed = Some(FailedRecording { reason, manifest });
+    }
+
+    /// The recording a failing writer stopped, once (see [`FailedRecording`]).
+    pub fn take_failed_recording(&mut self) -> Option<FailedRecording> {
+        self.failed.take()
+    }
+
     /// Audio sinks for the recording in progress: the program mix (before the delay, matching
     /// the live program picture) and one per source (that source's own sound, such as a camera's
     /// microphone). The audio runtime writes blocks into them; they land in the same MP4 as the
@@ -847,6 +884,7 @@ impl Engine {
             })
             .collect();
         let mut uploads = Vec::new();
+        let mut write_failed: Option<RecordError> = None;
         for (id, src) in self.sources.iter_mut() {
             if let Some(mut f) = src.poll(now) {
                 if external_sources.contains(id) {
@@ -858,11 +896,16 @@ impl Engine {
                     }
                 }
                 if let Some(iso) = &mut self.iso {
-                    iso.source_frame(id, &f)?;
+                    if let Err(e) = iso.source_frame(id, &f) {
+                        write_failed = Some(e);
+                    }
                 }
                 uploads.push((id.clone(), f.clone()));
                 self.last.insert(id.clone(), f);
             }
+        }
+        if let Some(e) = write_failed {
+            self.fail_recording(now, &e);
         }
         self.aim_windows();
         let made_thumbs = self
@@ -941,9 +984,16 @@ impl Engine {
         if self.iso.is_some() {
             // The recording carries the bug and the overlays only where their switches say so.
             let dressed = self.dress(&live, studio_core::bug::OutputKind::Recording, now);
+            let mut write_failed = None;
             if let Some(iso) = &mut self.iso {
-                iso.program_frame(dressed.as_ref().unwrap_or(&live))?;
-                iso.tick_audio(now)?;
+                write_failed = iso
+                    .program_frame(dressed.as_ref().unwrap_or(&live))
+                    .and_then(|()| iso.tick_audio(now))
+                    .err();
+            }
+            // A writer that failed ends the recording here; the show goes on.
+            if let Some(e) = write_failed {
+                self.fail_recording(now, &e);
             }
         }
         let delayed = match &mut self.delay {

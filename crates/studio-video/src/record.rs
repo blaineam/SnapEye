@@ -847,6 +847,11 @@ impl IsoRecorder {
         self.titles.push(rel, titles);
     }
 
+    /// Say something in the manifest's problems.
+    pub fn note_problem(&mut self, text: String) {
+        self.stalls.push(text);
+    }
+
     pub fn frames_written(&self, source: &str) -> u64 {
         self.frames_written.get(source).copied().unwrap_or(0)
     }
