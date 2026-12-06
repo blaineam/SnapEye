@@ -178,4 +178,5 @@
     <plurals name="stills_saved">
         <item quantity="other">정지 화면 %d장을 Pictures/SnapEye에 저장함</item>
     </plurals>
+    <string name="remote_computer">이 컴퓨터</string>
 </resources>

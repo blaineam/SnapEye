@@ -40,6 +40,7 @@ studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 
 [dev-dependencies]
+snapeye-remote = { path = "../snapeye-remote" }
 studio-io = { path = "../studio-io", features = ["ffmpeg-tools"] }
 
 [lints]

@@ -153,7 +153,7 @@
     <string name="sample_try">Beispielstudio testen</string>
     <string name="sample_banner">Beispielstudio: Nichts ist verbunden. Erfundene Szenen und Pegel.</string>
     <string name="sample_title">Open Desk (Beispiel)</string>
-    <string name="sample_take" formatted="true">%1$s auf Sendung</string>
+    <string name="sample_take" formatted="true">%1$s übernehmen</string>
     <string name="sample_scene_host">Moderation</string>
     <string name="sample_scene_wide">Totale</string>
     <string name="sample_scene_two_up">Split-Screen</string>
@@ -180,4 +180,5 @@
         <item quantity="one">%d Standbild in Pictures/SnapEye gespeichert</item>
         <item quantity="other">%d Standbilder in Pictures/SnapEye gespeichert</item>
     </plurals>
+    <string name="remote_computer">Dieser Computer</string>
 </resources>

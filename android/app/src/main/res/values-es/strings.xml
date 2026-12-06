@@ -182,4 +182,5 @@
         <item quantity="many">%d fotogramas guardados en Pictures/SnapEye</item>
         <item quantity="other">%d fotogramas guardados en Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">Este ordenador</string>
 </resources>

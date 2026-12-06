@@ -139,7 +139,7 @@
     <string name="remote_off">Non sélectionnée</string>
     <string name="remote_scenes">Scènes</string>
     <string name="remote_mixer">Mélangeur</string>
-    <string name="remote_mute">Muet</string>
+    <string name="remote_mute">Couper le son</string>
     <string name="remote_state_muted">Son coupé</string>
     <string name="remote_state_live">Son actif</string>
     <string name="remote_db" formatted="true">%1$.0f dB</string>
@@ -182,4 +182,5 @@
         <item quantity="many">%d images enregistrées dans Pictures/SnapEye</item>
         <item quantity="other">%d images enregistrées dans Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">Cet ordinateur</string>
 </resources>

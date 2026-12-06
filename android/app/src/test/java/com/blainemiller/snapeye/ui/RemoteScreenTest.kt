@@ -44,6 +44,7 @@ class RemoteScreenTest {
                     .addHeader("Set-Cookie", "snapeye_remote=$token; Path=/; HttpOnly")
                 if (request.getHeader("Cookie") != "snapeye_remote=$token") return MockResponse().setResponseCode(401).setBody("no")
                 return when {
+                    path == "/api/studio" -> MockResponse().setResponseCode(404)   // a computer with no Studio open
                     path == "/api/state" -> MockResponse().setBody(
                         """{"title":"SnapEye","status":"${if (recording) "Recording 0:03" else "Ready"}","live":$recording,"controls":[
                           {"id":"screen","label":"Take a screenshot","primary":true},
@@ -97,8 +98,9 @@ class RemoteScreenTest {
         compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
         compose.onNodeWithTag("paste-field").performTextInput(link(token))
         compose.onNodeWithTag("pair-button").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("forget") > 0 }
-        compose.onNodeWithTag("forget").performClick()
+        // "Forget" is there while connecting too, higher up; wait for the buttons so it has stopped moving.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("control-record") > 0 }
+        compose.onNodeWithTag("forget").performScrollTo().performClick()
         compose.onNodeWithTag("scan").performScrollTo().assertIsDisplayed()
     }
 

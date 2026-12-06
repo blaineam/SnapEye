@@ -153,7 +153,7 @@
     <string name="sample_try">Experimentar um estúdio de exemplo</string>
     <string name="sample_banner">Estúdio de exemplo: nada está conectado. Cenas e níveis fictícios.</string>
     <string name="sample_title">Open Desk (exemplo)</string>
-    <string name="sample_take" formatted="true">Colocar %1$s no ar</string>
+    <string name="sample_take" formatted="true">Ao ar: %1$s</string>
     <string name="sample_scene_host">Apresentação</string>
     <string name="sample_scene_wide">Plano aberto</string>
     <string name="sample_scene_two_up">Tela dividida</string>
@@ -182,4 +182,5 @@
         <item quantity="many">%d imagens salvas em Pictures/SnapEye</item>
         <item quantity="other">%d imagens salvas em Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">Este computador</string>
 </resources>

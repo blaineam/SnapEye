@@ -114,6 +114,15 @@ class RemoteModel(
         refresh()
     }
 
+    suspend fun pressComputer(id: String) {
+        val a = api ?: return
+        try { a.pressComputer(id) } catch (e: RemoteException) {
+            _ui.update { (it as? RemoteUi.Connected)?.copy(error = e.message) ?: it }
+            return
+        }
+        refresh()
+    }
+
     suspend fun refresh() {
         val a = api ?: return
         try {

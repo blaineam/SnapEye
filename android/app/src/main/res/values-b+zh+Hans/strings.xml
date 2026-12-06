@@ -178,4 +178,5 @@
     <plurals name="stills_saved">
         <item quantity="other">已将 %d 张静帧保存到 Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">这台电脑</string>
 </resources>

@@ -181,4 +181,5 @@
         <item quantity="one">Saved %d still to Pictures/SnapEye</item>
         <item quantity="other">Saved %d stills to Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">This computer</string>
 </resources>

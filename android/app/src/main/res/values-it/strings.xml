@@ -153,7 +153,7 @@
     <string name="sample_try">Prova uno studio di esempio</string>
     <string name="sample_banner">Studio di esempio: non è collegato nulla. Scene e livelli inventati.</string>
     <string name="sample_title">Open Desk (esempio)</string>
-    <string name="sample_take" formatted="true">Manda in onda %1$s</string>
+    <string name="sample_take" formatted="true">In onda: %1$s</string>
     <string name="sample_scene_host">Conduttore</string>
     <string name="sample_scene_wide">Campo largo</string>
     <string name="sample_scene_two_up">Doppio riquadro</string>
@@ -182,4 +182,5 @@
         <item quantity="many">%d fotogrammi salvati in Pictures/SnapEye</item>
         <item quantity="other">%d fotogrammi salvati in Pictures/SnapEye</item>
     </plurals>
+    <string name="remote_computer">Questo computer</string>
 </resources>

@@ -36,6 +36,8 @@ data class RemoteState(
     val title: String, val status: String, val live: Boolean, val controls: List<Control>,
     val items: List<Item> = emptyList(), val options: List<Option> = emptyList(),
     val program: String? = null, val previewScene: String? = null,
+    /** The computer's own buttons, shown beside Studio while Studio is open. */
+    val computer: List<Control> = emptyList(),
 ) {
     val channels get() = items.filter { it.kind == "channel" }
     val buses get() = items.filter { it.kind == "bus" }
@@ -157,6 +159,8 @@ interface RemoteApi : SignalApi {
     suspend fun pair()
     suspend fun state(): RemoteState
     suspend fun press(id: String)
+    /** One of the computer's own buttons, outside Studio. */
+    suspend fun pressComputer(id: String) = press(id)
     /** `{"op":"press","id":..,"arg":..}` or `{"op":"set_option","id":..,"value":..}` (design/STUDIO-PROTOCOL.md). */
     suspend fun studio(request: JSONObject) {}
 }
@@ -171,23 +175,24 @@ class RemoteClient(private val base: String, private val token: String) : Remote
         }
     }
 
-    /** Whether the host is a Studio that answers the slim state; unknown until the first full one. */
-    @Volatile private var slim: Boolean? = null
+    /** True while the computer's Studio answers; the state's buttons are then pressed at /api/studio. */
+    @Volatile private var studioOpen = false
 
     /**
-     * The first read is the whole state. A Studio (it has items) is then polled with the slim state, the
-     * live part only (design/STUDIO-PROTOCOL.md, "Slim state and catalogs"). The catalogs it leaves out are
-     * shipped title designs, fonts and layouts, none of which the phone shows, so they are never fetched.
+     * A computer has two doors: `/api/state` is its own buttons (screenshot, record), and Studio answers at
+     * `/api/studio`, only while it is open. Studio is asked for its slim state, the live part only
+     * (design/STUDIO-PROTOCOL.md, "Slim state and catalogs"); the catalogs it leaves out are shipped title
+     * designs, fonts and layouts, none of which the phone shows. The computer's own buttons come with it.
      */
     override suspend fun state(): RemoteState {
-        if (slim == true) slimState()?.let { return it }
-        val full = fullState()
-        if (slim == null && full.items.isNotEmpty()) slim = true
-        return full
+        val studio = slimState()
+        studioOpen = studio != null
+        val own = fullState()
+        return studio?.copy(computer = own.controls) ?: own
     }
 
     private suspend fun slimState(): RemoteState? = call("POST", "/api/studio", """{"op":"state","slim":true}""") { code, body ->
-        if (code == 404 || code == 422) { slim = false; return@call null }
+        if (code == 404 || code == 422) return@call null
         check(code, body)
         try { RemoteState.parse(JSONObject(body).getJSONObject("state")) }
         catch (_: JSONException) { throw RemoteException(Say.t(R.string.err_not_understood)) }
@@ -199,6 +204,10 @@ class RemoteClient(private val base: String, private val token: String) : Remote
     }
 
     override suspend fun press(id: String) {
+        if (studioOpen) studio(JSONObject().put("op", "press").put("id", id)) else pressComputer(id)
+    }
+
+    override suspend fun pressComputer(id: String) {
         val body = JSONObject().put("id", id).toString()
         call("POST", "/api/press", body) { code, text ->
             if (code == 422) {

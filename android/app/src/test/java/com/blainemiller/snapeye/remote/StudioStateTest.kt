@@ -51,22 +51,34 @@ class StudioStateTest {
         assertEquals("title:x", s.titleEntries.single().show!!.id)
     }
 
-    @Test fun `a studio is polled with the slim state, and a host that refuses it is not asked again`() {
-        server.enqueue(MockResponse().setBody(state))
-        server.enqueue(MockResponse().setBody("""{"ok":true,"state":{"title":"Slim","items":[{"kind":"channel","id":"mic","peak_db":-9},{"kind":"catalog","name":"titles","rev":1}]}}"""))
-        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"ok":false,"error":"this remote does not take studio requests"}"""))
-        server.enqueue(MockResponse().setBody(state))
-        server.enqueue(MockResponse().setBody(state))
+    @Test fun `an open studio is read at its own door, with the computer's buttons beside it`() {
+        val computer = """{"title":"SnapEye","controls":[{"id":"screen","label":"Take a screenshot"}]}"""
+        server.enqueue(MockResponse().setBody("""{"ok":true,"state":{"title":"Studio","controls":[{"id":"take","label":"Take"}],"items":[{"kind":"channel","id":"mic","peak_db":-9}]}}"""))
+        server.enqueue(MockResponse().setBody(computer))
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"ok":false,"error":"Studio isn't open on the computer."}"""))
+        server.enqueue(MockResponse().setBody(computer))
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         val client = RemoteClient(server.url("/").toString().removeSuffix("/"), "tok")
         runBlocking {
-            assertEquals("Show", client.state().title)
-            assertEquals("Slim", client.state().title)
-            assertEquals("Show", client.state().title)
-            assertEquals("Show", client.state().title)
+            val s = client.state()
+            assertEquals("Studio", s.title)
+            assertEquals(listOf("screen"), s.computer.map { it.id })
+            client.press("take")
+            client.pressComputer("screen")
+            val closed = client.state()
+            assertEquals("SnapEye", closed.title)
+            assertTrue(closed.computer.isEmpty())
+            client.press("screen")
         }
         val asked = List(server.requestCount) { server.takeRequest() }
-        assertEquals(listOf("/api/state", "/api/studio", "/api/studio", "/api/state", "/api/state"), asked.map { it.path })
-        assertTrue(JSONObject(asked[1].body.readUtf8()).getBoolean("slim"))
+        assertEquals(
+            listOf("/api/studio", "/api/state", "/api/studio", "/api/press", "/api/studio", "/api/state", "/api/press"),
+            asked.map { it.path },
+        )
+        assertTrue(JSONObject(asked[0].body.readUtf8()).getBoolean("slim"))
+        assertEquals("take", JSONObject(asked[2].body.readUtf8()).getString("id"))
     }
 
     @Test fun `mute and fader go to the studio door with the header`() {

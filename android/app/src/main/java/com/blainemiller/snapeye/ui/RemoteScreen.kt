@@ -55,6 +55,9 @@ import com.blainemiller.snapeye.remote.RemoteState
 import com.blainemiller.snapeye.remote.RemoteUi
 import kotlinx.coroutines.launch
 
+/** The Studio buttons a phone offers beside scenes, mixer and titles, in this order. */
+private val LIVE = listOf("cut", "go", "back", "record", "standby", "pause", "auto")
+
 /** Pair with the SnapEye on a computer, then run its Studio from the phone: scenes, the mixer, titles. */
 @Composable
 fun RemoteScreen(model: RemoteModel, scan: @Composable (onResult: (String) -> Unit, onClose: () -> Unit) -> Unit = { _, _ -> }) {
@@ -78,6 +81,7 @@ fun RemoteScreen(model: RemoteModel, scan: @Composable (onResult: (String) -> Un
                 onPress = { scope.launch { model.press(it) } },
                 onStudio = { id, arg -> scope.launch { model.studioPress(id, arg) } },
                 onOption = { id, v -> scope.launch { model.setOption(id, v) } },
+                onComputer = { scope.launch { model.pressComputer(it) } },
                 onForget = model::forget,
             )
         }
@@ -111,6 +115,7 @@ private fun Connected(
     onPress: (String) -> Unit,
     onStudio: (String, org.json.JSONObject?) -> Unit,
     onOption: (String, Double) -> Unit,
+    onComputer: (String) -> Unit,
     onForget: () -> Unit,
 ) {
     val s = u.state
@@ -152,7 +157,10 @@ private fun Connected(
 
     // Scenes, titles and the mixer have their own places; a Studio also lists them as plain buttons.
     val placed = listOf("preview:", "title:", "mute:", "mutebus:", "solo:")
-    val others = s.controls.filter { c -> c.id !in shown && placed.none { c.id.startsWith(it) } && c.id != "title_off" }
+    val loose = s.controls.filter { c -> c.id !in shown && placed.none { c.id.startsWith(it) } && c.id != "title_off" }
+    // A Studio lists every editing action too (undo, media, matching…); on a phone only the live ones help.
+    val studio = s.items.any { it.kind == "scene" }
+    val others = if (studio) LIVE.mapNotNull { id -> loose.firstOrNull { it.id == id } } else loose
     if (others.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (c in others) {
             val colors = if (c.active) ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White)
@@ -180,6 +188,12 @@ private fun Connected(
             if (press.arg == null && s.controls.any { it.id == press.id }) onPress(press.id) else onStudio(press.id, press.arg)
         }
         if (titlesOff != null) OutlinedButton({ onPress(titlesOff.id) }, Modifier.fillMaxWidth().testTag("title-off")) { Text(stringResource(R.string.remote_hide_titles)) }
+    }
+    if (s.computer.isNotEmpty()) Card {
+        Text(stringResource(R.string.remote_computer), style = MaterialTheme.typography.titleMedium)
+        for (c in s.computer) OutlinedButton(
+            { onComputer(c.id) }, Modifier.fillMaxWidth().testTag("computer-${c.id}"), enabled = !c.disabled,
+        ) { Text(c.label) }
     }
     ForgetButton(onForget)
 }

@@ -1,5 +1,9 @@
 package com.blainemiller.snapeye
 
+import com.blainemiller.snapeye.capture.Mp4Recorder
+import com.blainemiller.snapeye.capture.Library
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -80,6 +84,11 @@ class StoreShotsTest {
                 compose.onNodeWithTag("tab-remote").performClick()
                 compose.waitUntil(20_000) { compose.onAllNodesWithTagCount("control-take") > 0 }
                 save("remote")
+                if (compose.onAllNodesWithTagCount("titles") > 0) {
+                    compose.onNodeWithTag("titles").performScrollTo()
+                    compose.waitForIdle()
+                    save("remote-mixer")
+                }
             }
         } finally {
             PrefsPairingStore(context).clear()
@@ -118,6 +127,50 @@ class StoreShotsTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("record") > 0 }
             save("capture")
         }
+    }
+
+    /** The player on a recording made by the app's own recorder from the demo studio's pictures. */
+    @Test fun recordingPlayer() {
+        val frames = listOf("demo-wide.jpg", "demo-camera.jpg", "demo-guest.jpg").mapNotNull { name ->
+            runCatching { inst.context.assets.open(name).use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
+        org.junit.Assume.assumeTrue(frames.size == 3)
+        val library = Library(context.contentResolver)
+        val pending = library.newVideo()
+        val recorder = Mp4Recorder(1280, 720, 30, 6_000_000, null, pending.fd.fileDescriptor)
+        val surface = recorder.start()
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < 12_000) {
+            val frame = frames[((System.currentTimeMillis() - start) / 4_000).toInt().coerceAtMost(2)]
+            val canvas = surface.lockHardwareCanvas()
+            canvas.drawBitmap(frame, null, android.graphics.Rect(0, 0, 1280, 720), null)
+            surface.unlockCanvasAndPost(canvas)
+            Thread.sleep(33)
+        }
+        recorder.stop()
+        surface.release()
+        pending.fd.close()
+        library.finish(pending.uri)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                compose.onNodeWithTag("tab-capture").performClick()
+                compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("recording-0") > 0 }
+                compose.onNodeWithTag("recording-0").performScrollTo()
+                Thread.sleep(1500)
+                save("recordings")
+                compose.onNodeWithTag("recording-0").performClick()
+                compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("mark") > 0 }
+                for (at in listOf(2_000f, 6_000f, 10_000f)) {
+                    compose.onNodeWithTag("scrub").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(at) }
+                    compose.waitForIdle()
+                    Thread.sleep(700)
+                    compose.onNodeWithTag("mark").performScrollTo().performClick()
+                }
+                compose.onNodeWithTag("player-back").performScrollTo()
+                Thread.sleep(1500)
+                save("player")
+            }
+        } finally { library.discard(pending.uri) }
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String) =

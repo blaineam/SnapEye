@@ -37,11 +37,13 @@ class RemoteClientTest {
     @Test fun `pairing keeps the cookie the host sets and sends it afterwards`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(303).addHeader("Location", "/")
             .addHeader("Set-Cookie", "snapeye_remote=tok; Path=/; HttpOnly; SameSite=Strict"))
+        server.enqueue(MockResponse().setResponseCode(404))   // not a Studio
         server.enqueue(MockResponse().setBody(state).addHeader("Content-Type", "application/json"))
         val client = RemoteClient(base, "tok")
         client.pair()
         assertEquals("/?t=tok", server.takeRequest().path)
         val s = client.state()
+        assertEquals("/api/studio", server.takeRequest().path)
         assertEquals("snapeye_remote=tok", server.takeRequest().getHeader("Cookie"))
         assertEquals("Ready", s.status)
         assertEquals(listOf("screen", "record"), s.controls.map { it.id })
