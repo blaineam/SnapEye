@@ -133,5 +133,25 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertGreaterThan(distinctColours(sheet), 6)
         if let out { try png(img).write(to: out.appendingPathComponent("studio-mac-audio-inputs-light.png")); try png(sheet).write(to: out.appendingPathComponent("studio-add-channel-light.png")) }
     }
+
+    func testTitlesPanelAndEditorRender() async throws {
+        let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }
+        if let out { try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
+        let model = StudioModel(transport: StudioDemoTransport())
+        await model.refresh()
+        let panel = StudioView(model: model, pictures: StudioPictures(), mediaImport: AnyView(Text("Add video…")), chooseLogo: { nil }, layout: .wide, initialPanel: .titles)
+        let a = try snapshot(panel, size: CGSize(width: 1280, height: 900), dark: false)
+        XCTAssertGreaterThan(distinctColours(a), 8)
+        for dark in [false, true] {
+            let editor = ScrollView { TitleEditor(model: model, overlayID: "lower-third-bar", chooseImage: { nil }, done: {}).padding(16) }.background(SE.bg)
+            let b = try snapshot(editor, size: CGSize(width: 390, height: 1500), dark: dark)
+            XCTAssertGreaterThan(distinctColours(b), 8)
+            if let out { try png(b).write(to: out.appendingPathComponent("title-editor-phone-\(dark ? "dark" : "light").png")) }
+            let editorMac = ScrollView { TitleEditor(model: model, overlayID: "lower-third-bar", chooseImage: { nil }, done: {}).padding(16) }.background(SE.bg)
+            let c = try snapshot(editorMac, size: CGSize(width: 480, height: 1200), dark: dark)
+            if let out, !dark { try png(c).write(to: out.appendingPathComponent("title-editor-mac-light.png")) }
+        }
+        if let out { try png(a).write(to: out.appendingPathComponent("studio-mac-titles-light.png")) }
+    }
 }
 #endif

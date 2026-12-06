@@ -37,6 +37,13 @@ public enum JSONValue: Equatable, Sendable, Codable {
 /// both JSON text (design/STUDIO-PROTOCOL.md). It may block, so callers use it off the main thread.
 public protocol StudioTransport: AnyObject, Sendable {
     func send(_ request: String) -> String?
+    /// A designed title drawn for the editor (the engine's `snapeye_studio_design_preview`): RGBA, top row first. Hosts that
+    /// cannot draw one return nil and the editor says the preview is not available.
+    func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)?
+}
+
+public extension StudioTransport {
+    func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? { nil }
 }
 
 public struct StudioControl: Equatable, Sendable, Decodable, Identifiable {

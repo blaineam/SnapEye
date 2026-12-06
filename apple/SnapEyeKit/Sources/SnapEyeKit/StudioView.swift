@@ -318,15 +318,18 @@ public struct StudioView: View {
     static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
 
     var titles: some View {
-        SECard {
-            Text("Titles").font(.headline)
-            HStack {
-                ForEach(s.titleControls) { c in
-                    Button(c.label) { Task { await model.press(c.id) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-" + c.id.replacingOccurrences(of: ":", with: "-"))
-                }
-                Button("Hide titles") { Task { await model.press("title_off") } }.buttonStyle(SESecondaryButtonStyle())
-                    .disabled(s.control("title_off")?.disabled ?? true).accessibilityIdentifier("studio-title-off")
+        TitlesPanel(model: model, chooseImage: chooseLogo, quick: AnyView(quickTitles))
+            .accessibilityIdentifier("studio-titles")
+    }
+
+    /// The older fixed titles (title templates the engine lists as controls): kept for people who only want to type a name and show it.
+    var quickTitles: some View {
+        HStack {
+            ForEach(s.titleControls) { c in
+                Button(c.label) { Task { await model.press(c.id) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-" + c.id.replacingOccurrences(of: ":", with: "-"))
             }
+            Button("Hide titles") { Task { await model.press("title_off") } }.buttonStyle(SESecondaryButtonStyle())
+                .disabled(s.control("title_off")?.disabled ?? true).accessibilityIdentifier("studio-title-off")
         }
     }
 

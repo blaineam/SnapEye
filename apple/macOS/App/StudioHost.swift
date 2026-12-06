@@ -13,6 +13,14 @@ final class StudioHost: @unchecked Sendable {
     deinit { snapeye_studio_free(handle) }
 
     /// One request. Returns the reply object, or nil when the request was not valid JSON.
+    /// A designed title for the editor's live preview (needs no running engine).
+    func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? {
+        var w: UInt32 = 0, h: UInt32 = 0
+        var buf = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
+        guard snapeye_studio_design_preview(request, &w, &h, &buf, UInt(buf.count)) == 1, w > 0, h > 0 else { return nil }
+        return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
+    }
+
     func dispatch(_ request: [String: Any]) -> [String: Any]? {
         guard let data = try? JSONSerialization.data(withJSONObject: request), let text = String(data: data, encoding: .utf8) else { return nil }
         return dispatch(json: text).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

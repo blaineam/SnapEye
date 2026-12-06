@@ -25,7 +25,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
                 ["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1],
                 ["id": "gain:mic2", "label": "Level", "type": "range", "value": -3, "min": -60, "max": 12],
             ],
-            "items": scenes + channels + cues + clips + [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]],
+            "items": scenes + channels + cues + clips + titleItems + [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]],
             "preview": ["program": "wide", "preview": "cam1"],
         ]
         return String(data: try! JSONSerialization.data(withJSONObject: ["ok": true, "state": state]), encoding: .utf8)
@@ -42,6 +42,54 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
          ["kind": "channel", "id": "mic2", "name": "Room mic", "mute": true, "peak_db": -60.0, "hold_db": -40.0, "gain_db": -3.0, "device_state": "missing"],
          ["kind": "bus", "id": "master", "name": "Master", "peak_db": -14.0, "hold_db": -9.0]]
     }
+    /// A designed title in the show, the gallery, fonts and animations: what the Titles panel and editor show.
+    var titleItems: [[String: Any]] {
+        func text(_ id: String, _ field: String, _ y: Double, _ h: Double, _ size: Double, _ bold: Bool, _ color: String) -> [String: Any] {
+            ["id": id, "type": "text", "field": field, "text": "", "family": bold ? "Montserrat" : "Inter", "bold": bold, "italic": false, "size": size, "color": color, "align": "left",
+             "letter_spacing": 0.0, "line_height": 1.15, "uppercase": false, "fit": "shrink", "opacity": 1.0, "step": 1, "rect": ["x": 0.06, "y": y, "w": 0.9, "h": h]]
+        }
+        let design: [String: Any] = [
+            "aspect": 0.2, "fields": [["id": "name", "label": "Name", "default": "Maya Ellis"], ["id": "role", "label": "Role", "default": "Host"]],
+            "anim_in": ["kind": "slide_left", "duration_us": 380_000, "easing": "ease_out", "stagger_us": 110_000],
+            "anim_out": ["kind": "fade", "duration_us": 300_000, "easing": "ease_in", "stagger_us": 0],
+            "layers": [["id": "panel", "type": "shape", "fill": ["kind": "solid", "color": "#0f172a"], "radius": 0.12, "border": NSNull(), "opacity": 1.0, "step": 0, "rect": ["x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0]],
+                       ["id": "accent", "type": "shape", "fill": ["kind": "solid", "color": "#38bdf8"], "radius": 0.0, "border": NSNull(), "opacity": 1.0, "step": 0, "rect": ["x": 0.0, "y": 0.0, "w": 0.022, "h": 1.0]],
+                       text("name", "name", 0.12, 0.46, 0.36, true, "#ffffff"), text("role", "role", 0.6, 0.3, 0.24, false, "#cbd5e1")]]
+        return [
+            ["kind": "overlay", "overlay_kind": "design", "id": "lower-third-bar", "name": "Lower third: bar", "on": false, "anchor": "bottom_left", "margin_pct": 4.0, "size_pct": 36.0, "opacity": 1.0,
+             "fields": ["name": "Maya Ellis", "role": "Host"], "design": design, "outputs": ["stream": true, "recording": true, "virtual_camera": true, "ndi": true, "srt": true, "preview": true]],
+            ["kind": "design_font", "family": "Inter", "style": "sans", "bold": true, "source": "bundled"],
+            ["kind": "design_font", "family": "Montserrat", "style": "sans", "bold": true, "source": "bundled"],
+            ["kind": "design_font", "family": "Oswald", "style": "condensed", "bold": true, "source": "bundled"],
+            ["kind": "design_anim", "anims": [["id": "cut", "label": "Cut"], ["id": "fade", "label": "Fade"], ["id": "slide_left", "label": "Slide from left"], ["id": "scale", "label": "Scale up"]],
+             "easings": [["id": "linear", "label": "Linear"], ["id": "ease_out", "label": "Ease out"], ["id": "back", "label": "Overshoot"]]],
+            ["kind": "titles", "id": "titles", "gallery": [
+                ["source": "design_preset", "type": "lower_third", "id": "lower-third-bar", "name": "Lower third: bar", "own": false, "add": ["press": "design_add", "arg": ["preset": "lower-third-bar"]]],
+                ["source": "design_preset", "type": "lower_third", "id": "lower-third-glass", "name": "Lower third: glass", "own": false, "add": ["press": "design_add", "arg": ["preset": "lower-third-glass"]]],
+                ["source": "design_preset", "type": "headline", "id": "headline-big", "name": "Headline", "own": false, "add": ["press": "design_add", "arg": ["preset": "headline-big"]]],
+                ["source": "design", "type": "lower_third", "id": "lower-third-bar", "name": "Lower third: bar", "on": false,
+                 "show": ["press": "design_show", "arg": ["id": "lower-third-bar"]], "hide": ["press": "design_hide", "arg": ["id": "lower-third-bar"]],
+                 "outputs": ["stream": true, "recording": true, "virtual_camera": true, "ndi": true, "srt": true, "preview": true]],
+                ["source": "overlay_preset", "type": "ticker", "id": "ticker-bottom", "name": "Ticker", "add": ["press": "overlay_add", "arg": ["preset": "ticker-bottom"]]]]],
+        ]
+    }
+
+    /// A drawn stand-in for the engine's title preview: the pretend studio picture with a bar where the title sits.
+    public func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? {
+        guard let cg = Self.testPicture(0, size: CGSize(width: 640, height: 360)) else { return nil }
+        let w = 640, h = 360
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.setFillColor(CGColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1)); ctx.fill(CGRect(x: 26, y: 26, width: 230, height: 46))
+            ctx.setFillColor(CGColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 1)); ctx.fill(CGRect(x: 26, y: 26, width: 5, height: 46))
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 42, y: 48, width: 120, height: 12))
+            ctx.setFillColor(CGColor(gray: 0.78, alpha: 1)); ctx.fill(CGRect(x: 42, y: 32, width: 70, height: 8))
+        }
+        return (w, h, Data(px))
+    }
+
     var cues: [[String: Any]] {
         [["kind": "cue", "id": "c1", "name": "Welcome", "current": true, "next": false, "index": 0],
          ["kind": "cue", "id": "c2", "name": "Interview", "current": false, "next": true, "index": 1],

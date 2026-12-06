@@ -59,6 +59,21 @@ final class SnapEyeUITests: XCTestCase {
         rail.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-vcam-toggle"].waitForExistence(timeout: 20), "Mac output controls")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-mic-toggle"].exists)
+        // Titles: start from a design, edit it in the designer, see it in the show.
+        let titlesRail = studio.descendants(matching: .any)["studio-rail-titles"]
+        XCTAssertTrue(titlesRail.waitForExistence(timeout: 20)); titlesRail.click()
+        let use = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 20), "designs to start from"); use.click()
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the designer's picture")
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-title-play"].exists, "play the animation")
+        studio.buttons["Motion"].click()
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-title-anim_in-kind"].waitForExistence(timeout: 10), "entrance picker")
+        studio.buttons["Words"].click()
+        let word = studio.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-word-'")).firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 10), "a field to retype")
+        studio.buttons["studio-title-done"].click()
+        let show = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-show-'")).firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "the title is in the show with Show/Hide")
         // The sample studio: marked, and one action clears it.
         let scenesRail = studio.descendants(matching: .any)["studio-rail-scenes"]
         XCTAssertTrue(scenesRail.waitForExistence(timeout: 20))
