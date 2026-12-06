@@ -1,0 +1,46 @@
+{
+ "markup": {
+  "en-US": "Mark it up and hide what's private",
+  "zh-Hans": "标注画面，遮盖隐私内容",
+  "ja": "書き込みも、見せたくない部分の目隠しも",
+  "de-DE": "Markieren und Privates verbergen",
+  "fr-FR": "Annotez et masquez le privé",
+  "es-ES": "Anota y oculta lo privado",
+  "ko": "표시하고, 민감한 부분은 가리세요",
+  "pt-BR": "Anote e esconda o que é privado",
+  "it": "Annota e nascondi ciò che è privato"
+ },
+ "recording": {
+  "en-US": "Record your screen with one shortcut",
+  "zh-Hans": "一个快捷键即可录制屏幕",
+  "ja": "ショートカットひとつで画面を録画",
+  "de-DE": "Bildschirmaufnahme per Tastenkürzel",
+  "fr-FR": "Enregistrez votre écran en un raccourci",
+  "es-ES": "Graba tu pantalla con un atajo",
+  "ko": "단축키 하나로 화면 녹화",
+  "pt-BR": "Grave sua tela com um atalho",
+  "it": "Registra lo schermo con una scorciatoia"
+ },
+ "settings": {
+  "en-US": "Simple settings. No account.",
+  "zh-Hans": "设置简单，无需账户",
+  "ja": "シンプルな設定。アカウント不要",
+  "de-DE": "Einfache Einstellungen. Ohne Konto.",
+  "fr-FR": "Réglages simples. Sans compte.",
+  "es-ES": "Ajustes sencillos. Sin cuenta.",
+  "ko": "간단한 설정, 계정 불필요",
+  "pt-BR": "Ajustes simples. Sem conta.",
+  "it": "Impostazioni semplici. Nessun account."
+ },
+ "multi-camera": {
+  "en-US": "Multi-camera layouts with live titles",
+  "zh-Hans": "多机位布局，实时标题",
+  "ja": "マルチカメラのレイアウトとライブタイトル",
+  "de-DE": "Multikamera-Layouts mit Live-Titeln",
+  "fr-FR": "Mises en page multicaméra, titres en direct",
+  "es-ES": "Diseños multicámara con títulos en vivo",
+  "ko": "멀티 카메라 레이아웃과 실시간 타이틀",
+  "pt-BR": "Layouts multicâmera com títulos ao vivo",
+  "it": "Layout multicamera con titoli live"
+ }
+}

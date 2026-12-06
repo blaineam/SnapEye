@@ -1,0 +1,43 @@
+# Microsoft Store screenshots: real captures of the Windows app (region picker, recording, markup, Settings, Studio)
+# on a 1920x1080 desktop with demo content, then framed with a headline in each of the nine listing languages.
+# By hand only (scripts/ci/try.sh store-screens-windows.yml <name>, or Run workflow); the artifact "store-art-windows"
+# holds design/store-art-windows/<locale>/NN-*.png to commit, and "store-raw" the captures themselves.
+name: Store screens (Windows)
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    name: capture and compose
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p snapeye-app -p snapeye-cli -p snapeye-testkit
+      - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
+      - name: Capture the app
+        run: ./scripts/ci/windows-store-shots.ps1 -Dir "$PWD/target/debug" -OutDir store-shots/raw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: store-raw
+          path: store-shots/raw
+          retention-days: 14
+      - name: Compose the store images (Windows fonts)
+        run: |
+          python -m pip install --quiet pillow
+          python scripts/store-art/windows.py --raw store-shots/raw --out store-shots/composed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-art-windows
+          path: store-shots/composed
+          retention-days: 14

@@ -1,0 +1,216 @@
+# Real captures of the Windows app for the Microsoft Store listing: the area picker with its size readout,
+# recording, the markup editor, Settings, and Studio (program and source strip, a four-camera layout with a lower
+# third, the audio mixer, the rundown). The app is the real one, on a 1920x1080 desktop with a picture as its
+# wallpaper and demo content; nothing is drawn by hand. scripts/store-art/windows.py frames them with headlines.
+#   ./scripts/ci/windows-store-shots.ps1 -Dir target/debug -OutDir store-shots/raw
+param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'store-shots/raw')
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
+$app = Join-Path $Dir 'SnapEye.exe'; $cli = Join-Path $Dir 'snapeye-cli.exe'; $synth = Join-Path $Dir 'synth.exe'
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$OutDir = (Resolve-Path $OutDir).Path
+$desktop = [Environment]::GetFolderPath('Desktop')
+$data = Join-Path $env:RUNNER_TEMP 'store-data'
+Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+$env:SNAPEYE_DATA_DIR = $data
+$env:SNAPEYE_NO_DIALOG = '1'
+$env:SNAPEYE_PICK_FILE = ''
+$ready = Join-Path $env:RUNNER_TEMP 'store-pick.ready'
+$env:SNAPEYE_PICK_READY_FILE = $ready
+$env:SNAPEYE_WEBVIEW_DEBUG_PORT = '9222'
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP ('webview-' + [guid]::NewGuid().ToString('N'))
+
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text; using System.Collections.Generic;
+public static class Win {
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint action, uint param, string value, uint flags);
+}
+public static class WinList {
+    delegate bool Cb(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Cb cb, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int L, T, R, B; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+    public static string Center(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return ((r.L + r.R) / 2) + " " + ((r.T + r.B) / 2); }
+    public static string Bounds(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return r.L + " " + r.T + " " + r.R + " " + r.B; }
+    public static long Find(string title) {
+        long found = 0;
+        EnumWindows((h, l) => { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); if (s.ToString() == title && IsWindowVisible(h)) { found = (long)h; return false; } return true; }, IntPtr.Zero);
+        return found;
+    }
+}
+'@
+function Find([string]$title) { return [IntPtr][WinList]::Find($title) }
+function Wait-Window([string]$title, [int]$seconds = 30) {
+    for ($i = 0; $i -lt $seconds * 4; $i++) { $h = Find $title; if ($h -ne [IntPtr]::Zero) { return $h }; Start-Sleep -Milliseconds 250 }
+    return [IntPtr]::Zero
+}
+function Wait-NoWindow([string]$title, [int]$seconds = 15) {
+    for ($i = 0; $i -lt $seconds * 4; $i++) { if ((Find $title) -eq [IntPtr]::Zero) { return $true }; Start-Sleep -Milliseconds 250 }
+    return $false
+}
+function Close-Window([IntPtr]$h) { [void][Win]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+function Snap([IntPtr]$h, [string]$name) { & $cli shot --window ([int64]$h) -o "$OutDir/$name.png" 2>&1 | Out-Null; Test-Path "$OutDir/$name.png" }
+function Screen([string]$name) { & $cli shot -o "$OutDir/$name.png" 2>&1 | Out-Null; Test-Path "$OutDir/$name.png" }
+# How many distinct colours a picture has on a coarse grid: a blank or half-painted window has few.
+function Colours([string]$path) {
+    $seen = @{}
+    try { $b = [System.Drawing.Bitmap]::new($path); for ($x = 0; $x -lt $b.Width; $x += 13) { for ($y = 0; $y -lt $b.Height; $y += 13) { $seen[$b.GetPixel($x, $y).ToArgb()] = 1 } }; $b.Dispose() } catch {}
+    return $seen.Count
+}
+$made = New-Object System.Collections.ArrayList
+function Shot([string]$name, [scriptblock]$take) {
+    try { if (& $take) { [void]$made.Add($name); Write-Host "shot  $name ($(Colours "$OutDir/$name.png") colours)" } else { Fail "no picture for $name" } }
+    catch { Fail "$name failed: $($_.Exception.Message)" }
+}
+
+# ---- demo content: a picture for the wallpaper and for markup (a landscape and a small profile card; no text anywhere)
+function New-Scene([int]$w, [int]$h, [string]$path, [bool]$card) {
+    $bmp = [System.Drawing.Bitmap]::new($w, $h); $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $sky = [System.Drawing.Drawing2D.LinearGradientBrush]::new([System.Drawing.Point]::new(0, 0), [System.Drawing.Point]::new(0, $h), [System.Drawing.Color]::FromArgb(24, 36, 84), [System.Drawing.Color]::FromArgb(236, 138, 156))
+    $g.FillRectangle($sky, 0, 0, $w, $h)
+    $g.FillEllipse([System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(250, 232, 236)), [int]($w * 0.68), [int]($h * 0.2), [int]($h * 0.2), [int]($h * 0.2))
+    $layers = @(@(0.58, 14, 70, 120), @(0.68, 12, 40, 100), @(0.78, 10, 22, 76))
+    $i = 0
+    foreach ($l in $layers) {
+        $pts = New-Object System.Collections.ArrayList
+        [void]$pts.Add([System.Drawing.PointF]::new(0, $h));
+        for ($x = 0; $x -le $w; $x += [int]($w / 40)) { [void]$pts.Add([System.Drawing.PointF]::new($x, [float]($h * $l[0] + [math]::Sin($x / ($w / (5 + 2 * $i)) + $i * 2) * $h * 0.05))) }
+        [void]$pts.Add([System.Drawing.PointF]::new($w, $h))
+        $g.FillPolygon([System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb($l[2], 60 + $l[3] / 2, $l[3] + 30)), $pts.ToArray())
+        $i++
+    }
+    if ($card) {
+        $x0 = [int]($w * 0.07); $y0 = [int]($h * 0.12); $cw = [int]($w * 0.36); $ch = [int]($h * 0.36)
+        $g.FillRectangle([System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(235, 247, 250, 252)), $x0, $y0, $cw, $ch)
+        $g.FillEllipse([System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(23, 128, 130)), $x0 + 24, $y0 + 24, 64, 64)
+        $bar = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(70, 84, 112))
+        foreach ($k in 0..3) { $g.FillRectangle($bar, $x0 + 110, $y0 + 30 + $k * 22, [int]($cw * (0.5 - $k * 0.06)), 10) }
+        foreach ($k in 0..2) { $g.FillRectangle([System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(150, 160, 180)), $x0 + 24, $y0 + 112 + $k * 26, [int]($cw * (0.82 - $k * 0.14)), 12) }
+    }
+    $g.Dispose(); $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+$wall = Join-Path $OutDir 'demo-wallpaper.png'; New-Scene 1920 1080 $wall $false
+$mkSrc = Join-Path $OutDir 'demo-markup.png'; New-Scene 1100 700 $mkSrc $true
+[void][Win]::SystemParametersInfoW(20, 0, $wall, 3)   # SPI_SETDESKWALLPAPER, saved and broadcast
+Start-Sleep -Seconds 2
+
+# ---- first run: Settings
+$p = Start-Process $app -PassThru
+$settings = Wait-Window 'SnapEye Settings' 60
+Check ($settings -ne [IntPtr]::Zero) 'the first run opens Settings' 'Settings did not open'
+if ($settings -ne [IntPtr]::Zero) {
+    Start-Sleep -Seconds 4
+    Shot 'settings' { Snap $settings 'settings' }
+    Close-Window $settings; [void](Wait-NoWindow 'SnapEye Settings')
+}
+Start-Sleep -Seconds 2
+
+# ---- the area picker, mid-drag, with its size readout
+Remove-Item $ready -ErrorAction SilentlyContinue
+& $synth key ctrl+shift+4
+for ($i = 0; $i -lt 120 -and -not (Test-Path $ready); $i++) { Start-Sleep -Milliseconds 250 }
+Start-Sleep -Milliseconds 600
+& $synth drag 380 220 1260 760 hold
+Start-Sleep -Milliseconds 900
+Shot 'region' { Screen 'region' }
+& $synth up
+Start-Sleep -Seconds 3
+$t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+
+# ---- recording
+& $synth key ctrl+shift+6
+Start-Sleep -Seconds 5
+Shot 'recording' { Screen 'recording' }
+& $synth key ctrl+shift+6
+Start-Sleep -Seconds 8
+$t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+
+# ---- markup: an arrow, a box and a hidden patch on the picture
+Start-Process $app -ArgumentList '--markup', "`"$mkSrc`"" | Out-Null
+$mk = Wait-Window 'SnapEye Markup' 30
+Check ($mk -ne [IntPtr]::Zero) 'the markup editor opens' 'the markup editor did not open'
+if ($mk -ne [IntPtr]::Zero) {
+    Start-Sleep -Seconds 3
+    $b = [WinList]::Bounds([int64]$mk) -split ' '; $l = [int]$b[0]; $tp = [int]$b[1]; $r = [int]$b[2]; $bt = [int]$b[3]
+    $cx = [int](($l + $r) / 2); $cy = [int](($tp + $bt) / 2)
+    & $synth click $cx $cy; Start-Sleep -Milliseconds 400
+    $u = [int](($r - $l) / 1100 * 100)   # a hundred picture pixels in screen pixels
+    & $synth key r; Start-Sleep -Milliseconds 250
+    & $synth drag ($cx - 5 * $u) ($cy - 3 * $u) ($cx - 0 * $u) ($cy - 1 * $u); Start-Sleep -Milliseconds 400
+    & $synth key a; Start-Sleep -Milliseconds 250
+    & $synth drag ($cx + 3 * $u) ($cy - 4 * $u) ($cx - 0 * $u) ($cy - 1 * $u); Start-Sleep -Milliseconds 400
+    & $synth key p; Start-Sleep -Milliseconds 250
+    & $synth drag ($cx - 4 * $u) ($cy + 0 * $u) ($cx - 1 * $u) ($cy + 1 * $u); Start-Sleep -Milliseconds 700
+    Shot 'markup' { Snap $mk 'markup' }
+    & $synth key ctrl+s; [void](Wait-NoWindow 'SnapEye Markup' 15)
+    $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+}
+
+# ---- Studio
+Start-Process $app -ArgumentList '--studio' | Out-Null
+$studio = Wait-Window 'SnapEye Studio' 40
+Check ($studio -ne [IntPtr]::Zero) 'Studio opens' 'Studio did not open'
+function Invoke-StudioPage([string]$expr) {
+    $pg = $null
+    for ($try = 0; $try -lt 40 -and -not $pg; $try++) {
+        try { $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5; $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0] } catch {}
+        if (-not $pg) { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $pg) { throw 'the Studio page is not reachable through the web view debugger' }
+    $ws = [System.Net.WebSockets.ClientWebSocket]::new()
+    $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $msg = (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; awaitPromise = $true; returnByValue = $true } } | ConvertTo-Json -Depth 5 -Compress)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $buf = New-Object byte[] 262144
+    $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $ws.Dispose()
+    $res = ([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count) | ConvertFrom-Json).result
+    if ($res.exceptionDetails) { throw "page error: $($res.exceptionDetails.text) $($res.exceptionDetails.exception.description)" }
+    return [string](@($res.result.value) -join ' ')
+}
+function Studio-Press([string]$id, $arg = $null) {
+    $req = @{ op = 'press'; id = $id }; if ($null -ne $arg) { $req.arg = $arg }
+    $json = $req | ConvertTo-Json -Depth 8 -Compress
+    $r = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_dispatch', { request: $json }).then((x) => JSON.stringify({ ok: x.ok, error: x.error }))"
+    Write-Host "    press $id -> $r"
+}
+function Panel([string]$id) { [void](Invoke-StudioPage "(document.getElementById('studio-rail-$id') || document.querySelector('[data-panel=$id]')).click(); 'ok'"); Start-Sleep -Milliseconds 1200 }
+function Close-Panel { try { [void](Invoke-StudioPage "(document.getElementById('panel-close') || {click(){}}).click(); 'ok'") } catch {}; Start-Sleep -Milliseconds 600 }
+# The window paints a moment after it opens; wait until it has an interface, not a blank page.
+function Snap-Studio([string]$name) {
+    for ($try = 0; $try -lt 12; $try++) { Start-Sleep -Seconds 2; [void](Snap $studio $name); if ((Colours "$OutDir/$name.png") -gt 40) { return $true } }
+    return $false
+}
+if ($studio -ne [IntPtr]::Zero) {
+    try {
+        Start-Sleep -Seconds 8
+        # Demo show content: a rundown, and a lower third to put on air.
+        foreach ($c in 'Welcome', 'Interview', 'Product demo', 'Questions', 'Wrap up') { Studio-Press 'cue_add' @{ name = $c } }
+        Studio-Press 'overlay_add' @{ preset = 'lower-third-classic'; id = 'guest'; name = 'Guest'; fields = @{ title = 'Maya Chen'; subtitle = 'Director of Photography' } }
+        Shot 'studio-program' { Snap-Studio 'studio-program' }
+        Studio-Press 'layout:gallery-4'
+        Studio-Press 'overlay_show' @{ id = 'guest' }
+        Start-Sleep -Seconds 3
+        Shot 'studio-layout' { Snap-Studio 'studio-layout' }
+        Studio-Press 'overlay_hide'
+        Panel 'audio'
+        Shot 'studio-audio' { Snap-Studio 'studio-audio' }
+        Close-Panel
+        Panel 'rundown'
+        Shot 'studio-rundown' { Snap-Studio 'studio-rundown' }
+        Close-Panel
+    } catch { Fail "Studio shots: $($_.Exception.Message)" }
+}
+Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
+
+Write-Host "captured: $($made -join ', ')"
+Check ($made.Count -ge 6) "$($made.Count) real captures" "only $($made.Count) real captures"
+Finish
