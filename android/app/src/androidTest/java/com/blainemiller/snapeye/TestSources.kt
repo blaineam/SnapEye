@@ -77,11 +77,14 @@ class StillCamera(private val still: android.graphics.Bitmap) : VideoCapturer {
     override fun startCapture(width: Int, height: Int, fps: Int) {
         running = true
         thread(name = "still-camera") {
+            // The session may tear down underneath us (the observer and its buffers go away): stop quietly then.
             while (running) {
-                buffer.retain()
-                val frame = VideoFrame(buffer, 0, System.nanoTime())
-                observer?.onFrameCaptured(frame)
-                frame.release()
+                try {
+                    buffer.retain()
+                    val frame = VideoFrame(buffer, 0, System.nanoTime())
+                    observer?.onFrameCaptured(frame)
+                    frame.release()
+                } catch (_: Throwable) { running = false }
                 Thread.sleep(100)
             }
         }
