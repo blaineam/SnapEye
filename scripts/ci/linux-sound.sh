@@ -9,7 +9,28 @@ pipewire > "$out/pipewire.log" 2>&1 &
 sleep 1
 wireplumber > "$out/wireplumber.log" 2>&1 &
 pipewire-pulse > "$out/pipewire-pulse.log" 2>&1 &
-for _ in $(seq 1 50); do pactl info > /dev/null 2>&1 && break; sleep 0.2; done
+pulse_pid=$!
+# The pulse socket can refuse connections for a while (or for good, when pipewire-pulse started
+# before the graph was ready): wait up to 30 s, start pipewire-pulse again once after 12 s, and
+# say what its log holds when it never answers.
+pulse_up=0
+for i in $(seq 1 150); do
+  if pactl info > /dev/null 2>&1; then pulse_up=1; break; fi
+  if [ "$i" = 60 ]; then
+    echo "pipewire-pulse did not answer in 12 s; starting it again"
+    kill "$pulse_pid" 2> /dev/null || true
+    sleep 0.5
+    pipewire-pulse >> "$out/pipewire-pulse.log" 2>&1 &
+  fi
+  sleep 0.2
+done
+if [ "$pulse_up" != 1 ]; then
+  echo "FAIL: the PulseAudio interface never accepted a connection"
+  pactl info 2>&1 | head -n 3 || true
+  tail -n 30 "$out/pipewire.log" "$out/wireplumber.log" "$out/pipewire-pulse.log" 2> /dev/null || true
+  ls -la "$XDG_RUNTIME_DIR" || true
+  false
+fi
 pactl info | grep -E "Server Name|Default Sink"
 # WirePlumber may still be starting (PipeWire 1.0 answers "Not supported" until it is): retry.
 retry() { for _ in $(seq 1 20); do "$@" > /dev/null 2>&1 && return 0; sleep 1; done; "$@"; }
