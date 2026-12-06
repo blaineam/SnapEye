@@ -47,7 +47,7 @@ PLIST
   dist_id=$(security find-identity -v -p codesigning | awk -F'"' '/Apple Distribution: .*\('"$APPLE_TEAM_ID"'\)/ {if(!d){print $2; d=1}}')
   app_in_archive=$(ls -d "$archive"/Products/Applications/*.app)
   while IFS= read -r nested; do
-    authority=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
+    authority=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}') || true
     case "$authority" in "Apple Distribution:"*) continue ;; esac
     if [ -n "$dist_id" ]; then
       codesign --force --sign "$dist_id" --timestamp=none "$nested"
@@ -70,8 +70,8 @@ PLIST
   [ -n "$want" ] || { echo "::error::the exported app is not signed by an Apple Distribution identity"; exit 1; }
   bad=0
   while IFS= read -r nested; do
-    got=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
-    team=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^TeamIdentifier=/ {if(!d){print $2; d=1}}')
+    got=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}') || true
+    team=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^TeamIdentifier=/ {if(!d){print $2; d=1}}') || true
     case "$nested" in *.bundle) [ -n "$got" ] || continue ;; esac   # an unsigned resource-only bundle is covered by the app's seal
     if [ "$got" != "$want" ] || [ "$team" != "$APPLE_TEAM_ID" ]; then echo "::error::$nested is signed by '$got' (team $team), expected '$want' ($APPLE_TEAM_ID)"; bad=1; fi
   done < <(find "$root" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.systemextension' -o -name '*.xpc' -o -name '*.app' -o -name '*.dylib' \) -not -path "$root")
