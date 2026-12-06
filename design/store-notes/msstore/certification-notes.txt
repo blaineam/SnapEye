@@ -1,0 +1,7 @@
+SnapEye is a free, open-source screenshot, screen recording and live-production app for Windows. It has no account, no ads and no analytics, and it uploads nothing.
+
+It is a desktop (full trust) app because it captures the screen, system sound, the webcam and the microphone as the signed-in user, and only when the user starts a capture. No administrator rights, drivers or background service are needed.
+
+The phone remote and the phone-as-camera feature listen on the local network only, and pairing is refused for any address outside the user's own network.
+
+Source: https://github.com/blaineam/SnapEye

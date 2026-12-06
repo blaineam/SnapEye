@@ -1,0 +1,96 @@
+name: ms-store
+# Fills the Microsoft Store submission for SnapEye Studio through the Store submission API (scripts/release/msstore.py).
+# Standalone: dispatch it with the run id of any run that holds the `store-windows` artifact. Leave `commit` off to stop at a
+# filled draft and read what Partner Center still lacks. release.yml calls it for the live release (environment release-promote).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id whose store-windows artifact holds the .msixbundle'
+        required: true
+      commit:
+        description: 'Send the submission to certification'
+        type: boolean
+        default: false
+      category:
+        description: 'ApplicationCategory value from the API (empty keeps what the draft has)'
+        default: ''
+  workflow_call:
+    inputs:
+      run_id:
+        type: string
+        required: true
+      commit:
+        type: boolean
+        default: false
+      category:
+        type: string
+        default: ''
+      ref:
+        type: string
+        default: ''
+    secrets:
+      MSSTORE_TENANT_ID:
+        required: false
+      MSSTORE_CLIENT_ID:
+        required: false
+      MSSTORE_CLIENT_SECRET:
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  submit:
+    name: Microsoft Store submission
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-windows
+          path: store
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Install the Store command line tool and an unlocked keyring
+        run: |
+          set -euo pipefail
+          V=v0.4.3
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsecret-1-0 gnome-keyring dbus-user-session >/dev/null
+          curl -fsSL -o "$RUNNER_TEMP/msstore.tgz" "https://github.com/microsoft/msstore-cli/releases/download/$V/MSStoreCLI-linux-x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/msstore.sha" "https://github.com/microsoft/msstore-cli/releases/download/$V/MSStoreCLI-linux-x64.tar.gz.sha256.txt"
+          want="$(tr -d '\000\r\n ' < "$RUNNER_TEMP/msstore.sha" | grep -oE '[0-9a-fA-F]{64}' | head -1)"
+          echo "$want  $RUNNER_TEMP/msstore.tgz" | sha256sum -c -
+          mkdir -p "$HOME/msstore-bin" && tar -xzf "$RUNNER_TEMP/msstore.tgz" -C "$HOME/msstore-bin" && chmod +x "$HOME/msstore-bin/msstore"
+      - name: Fill the submission
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          MSSTORE_SELLER_ID: '95100630'
+          COMMIT: ${{ inputs.commit }}
+          CATEGORY: ${{ inputs.category }}
+        run: |
+          set -euo pipefail
+          bundle=$(ls store/*.msixbundle)
+          args=(submit --bundle "$bundle")
+          [ "$COMMIT" = true ] && args+=(--commit)
+          [ -n "$CATEGORY" ] && args+=(--category "$CATEGORY")
+          if [ -z "$MSSTORE_CLIENT_SECRET" ]; then
+            echo "::notice title=Dry run::no Microsoft Store credentials, nothing is sent"
+            python3 -I scripts/release/msstore.py "${args[@]}"
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/ms-run.sh" <<'SH'
+          set -euo pipefail
+          export PATH="$HOME/msstore-bin:$PATH"
+          echo "" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+          msstore reconfigure --tenantId "$MSSTORE_TENANT_ID" --clientId "$MSSTORE_CLIENT_ID" --clientSecret "$MSSTORE_CLIENT_SECRET" --sellerId "$MSSTORE_SELLER_ID" 2>&1 | tail -3
+          python3 -I scripts/release/msstore.py --apply "$@"
+          SH
+          dbus-run-session -- bash "$RUNNER_TEMP/ms-run.sh" "${args[@]}"

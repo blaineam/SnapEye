@@ -133,7 +133,13 @@ class Workflow(unittest.TestCase):
     def test_every_store_upload_job_is_live_only_and_behind_an_environment(self):
         jobs = self.jobs()
         for name in ("testflight", "play-beta", "ms-store", "play-production", "app-store-review", "flathub"):
-            self.assertIn("environment: release", jobs[name]) if name in ("testflight", "play-beta") else self.assertIn("environment: release-promote", jobs[name])
+            if name == "ms-store":
+                # a reusable workflow: the environment lives in ms-store.yml, and that file must carry it
+                self.assertIn("uses: ./.github/workflows/ms-store.yml", jobs[name].replace("$/", "./"))
+                called = (ROOT / ".github/workflows/ms-store.yml").read_text(encoding="utf-8")
+                self.assertIn("environment: release-promote", called)
+            else:
+                self.assertIn("environment: release", jobs[name]) if name in ("testflight", "play-beta") else self.assertIn("environment: release-promote", jobs[name])
             self.assertIn("live == 'true'", jobs[name], name)
 
     def test_a_tag_is_never_created_by_the_release_workflow(self):

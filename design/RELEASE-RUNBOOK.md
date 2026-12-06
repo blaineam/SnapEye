@@ -64,7 +64,7 @@ Rule: no other platform's name in any App Store Connect text (`design/store-note
 | Step | Who | How |
 |---|---|---|
 | Product, name, listing, pricing, age rating | owner | Partner Center. The API cannot create a product's first submission, so the **first** submission is entirely by hand: upload `SnapEye-1.0.0-windows.msixbundle` from the run's `store-windows` artifact (it is unsigned on purpose; the Store signs it), paste `design/store-notes/msstore-whats-new.txt`, submit. The name reservation expires three months after 2026-12-03 |
-| Later versions | auto | `ms-store` job (`msstore.py submit`): deletes failed submissions, stages the bundle. It commits only when variable `MSSTORE_COMMIT=true`; otherwise the owner presses Submit in Partner Center (the portal ignores the API-staged copy, so upload there if the stage looks wrong) |
+| Later versions | auto | `ms-store` job (`msstore.py submit`, through the Store API: fills the draft in nine languages with the screenshots and the package. It commits only when variable `MSSTORE_COMMIT=true`; otherwise the owner presses Submit in Partner Center (the portal ignores the API-staged copy, so upload there if the stage looks wrong) |
 
 ### Flathub
 

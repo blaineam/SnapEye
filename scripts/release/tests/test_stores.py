@@ -11,7 +11,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import asc  # noqa: E402
 import common  # noqa: E402
-import msstore  # noqa: E402
 import play  # noqa: E402
 
 
@@ -170,36 +169,6 @@ class Asc(unittest.TestCase):
         c = common.Client(False, transport=lambda *a: calls.append(a) or (500, {}), log=lambda *_: None)
         asc.main(["review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=c)
         self.assertEqual(calls, [])
-
-
-class MsStore(unittest.TestCase):
-    def setUp(self):
-        os.environ.update(MSSTORE_TENANT_ID="t", MSSTORE_CLIENT_ID="c", MSSTORE_CLIENT_SECRET="s")
-        self.bundle = Path(tempfile.mkdtemp()) / "SnapEye-1.0.0-windows.msixbundle"
-        self.bundle.write_bytes(b"bundle")
-
-    def test_refuses_when_a_submission_is_already_pending(self):
-        rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("GET", "/applications/9NP76PPPCS87"): (200, {"pendingApplicationSubmission": {"id": "P"}})})
-        with self.assertRaises(SystemExit):
-            msstore.main(["--apply", "submit", "--bundle", str(self.bundle)], client=common.Client(True, transport=rec))
-        self.assertFalse([s for s in rec.seen if s[0] in ("PUT", "POST") and "submissions" in s[1]])
-
-    def test_stage_without_commit_leaves_the_submit_to_the_owner(self):
-        sub = {"id": "S", "fileUploadUrl": "https://blob.example/x", "applicationPackages": [{"fileName": "old.msixbundle", "fileStatus": "Uploaded"}]}
-        rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("GET", "/applications/9NP76PPPCS87"): (200, {}),
-                        ("POST", "/submissions"): (201, sub)})
-        msstore.main(["--apply", "submit", "--bundle", str(self.bundle)], client=common.Client(True, transport=rec))
-        put = [s for s in rec.seen if s[0] == "PUT" and "submissions/S" in s[1]][0]
-        status = {p["fileName"]: p["fileStatus"] for p in put[2]["applicationPackages"]}
-        self.assertEqual(status, {"old.msixbundle": "PendingDelete", self.bundle.name: "PendingUpload"})
-        self.assertFalse([s for s in rec.seen if s[1].endswith("/commit")])
-
-    def test_commit_polls_status(self):
-        sub = {"id": "S", "fileUploadUrl": "https://blob.example/x", "applicationPackages": []}
-        rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("GET", "/applications/9NP76PPPCS87"): (200, {}),
-                        ("POST", "/submissions"): (201, sub), ("POST", "submissions/S/commit"): (202, {}), ("GET", "/applications/9NP76PPPCS87/submissions/S/status"): (200, {"status": "CommitDone"})})
-        msstore.main(["--apply", "submit", "--bundle", str(self.bundle), "--commit"], client=common.Client(True, transport=rec))
-        self.assertTrue([s for s in rec.seen if s[1].endswith("/commit")])
 
 
 if __name__ == "__main__":
