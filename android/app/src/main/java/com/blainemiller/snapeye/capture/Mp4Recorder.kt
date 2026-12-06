@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Bundle
 import android.view.Surface
 import java.io.FileDescriptor
 import java.util.concurrent.CountDownLatch
@@ -48,7 +49,7 @@ class Mp4Recorder(
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             // A still screen sends no frames; repeat the last one so the video keeps its length.
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / 5)
         }
@@ -119,7 +120,14 @@ class Mp4Recorder(
     private fun drain(codec: MediaCodec, isVideo: Boolean) {
         val info = MediaCodec.BufferInfo()
         var lastPts = -1L
+        var keyAsked = nowUs()
         while (true) {
+            // A trim can only start at a key frame, and encoders count the interval above in frames, which a
+            // still or slow screen produces few of; so also ask for one each second by the clock.
+            if (isVideo && !stopping && nowUs() - keyAsked >= 1_000_000) {
+                keyAsked = nowUs()
+                runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
+            }
             val i = codec.dequeueOutputBuffer(info, 50_000)
             when {
                 i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> addTrack(codec.outputFormat, isVideo)
