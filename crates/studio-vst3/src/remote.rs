@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use memmap2::MmapMut;
 use studio_audio::plugin::{
@@ -147,11 +147,106 @@ impl RemotePlugin {
         if send(&mut self.stdin, tag, payload).is_err() {
             return Err(self.die("the plugin crashed"));
         }
-        match self.replies.recv_timeout(deadline) {
-            Ok(r) => Ok(r),
-            Err(RecvTimeoutError::Timeout) => Err(self.die("the plugin stopped responding")),
-            Err(RecvTimeoutError::Disconnected) => Err(self.die("the plugin crashed")),
+        // Wait in short slices. A worker that has exited is a crash at once (its pipe can take a
+        // while to report it, on Windows while the crash is being reported to the system), and the
+        // time limit counts only time this thread ran on schedule: when the machine stalls, the
+        // plugin is not blamed for it.
+        let mut silence = Silence::new(deadline);
+        loop {
+            let slice = silence.left().min(SLICE);
+            let began = Instant::now();
+            match self.replies.recv_timeout(slice) {
+                Ok(r) => return Ok(r),
+                Err(RecvTimeoutError::Disconnected) => return Err(self.die("the plugin crashed")),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return Err(self.die("the plugin crashed"));
+            }
+            silence.add(slice, began.elapsed());
+            if silence.expired() {
+                return Err(self.die("the plugin stopped responding"));
+            }
         }
+    }
+}
+
+/// How long to wait before looking at the worker again.
+const SLICE: Duration = Duration::from_millis(10);
+
+/// How long a plugin has been silent, counting only time this thread demonstrably ran on time.
+/// A wait of `asked` that took much longer than that means the machine stalled (a loaded runner, a
+/// laptop waking, swapping): the worker was starved as much as we were, so the overshoot is not
+/// held against it. A plugin that is hung stays silent through every slice and runs out its limit.
+#[derive(Debug)]
+pub(crate) struct Silence {
+    limit: Duration,
+    silent: Duration,
+}
+
+impl Silence {
+    /// How late a wake-up may be before it counts as a stall.
+    const SLACK: Duration = Duration::from_millis(5);
+
+    pub(crate) fn new(limit: Duration) -> Self {
+        Silence {
+            limit,
+            silent: Duration::ZERO,
+        }
+    }
+
+    pub(crate) fn add(&mut self, asked: Duration, took: Duration) {
+        self.silent += took.min(asked + Self::SLACK);
+    }
+
+    pub(crate) fn expired(&self) -> bool {
+        self.silent >= self.limit
+    }
+
+    pub(crate) fn left(&self) -> Duration {
+        self.limit.saturating_sub(self.silent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn silence_runs_out_on_time_when_the_machine_keeps_up() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        let mut slices = 0;
+        while !s.expired() {
+            s.add(SLICE, SLICE);
+            slices += 1;
+        }
+        assert_eq!(slices, 50);
+    }
+
+    #[test]
+    fn a_stall_is_not_held_against_the_plugin() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        // the machine froze for two seconds in the middle of one 10 ms wait
+        s.add(SLICE, Duration::from_secs(2));
+        assert!(!s.expired(), "{s:?}");
+        assert!(s.left() > Duration::from_millis(480), "{s:?}");
+        // but silence that goes on after the stall still counts
+        for _ in 0..60 {
+            s.add(SLICE, SLICE);
+        }
+        assert!(s.expired());
+    }
+
+    #[test]
+    fn small_lateness_still_counts_so_a_hang_is_found_in_bounded_time() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        for _ in 0..200 {
+            if s.expired() {
+                break;
+            }
+            s.add(SLICE, SLICE + Duration::from_millis(4));
+        }
+        assert!(s.expired());
     }
 }
 

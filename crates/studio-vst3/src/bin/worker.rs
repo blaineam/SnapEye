@@ -15,7 +15,24 @@ use studio_vst3::proto::*;
 use studio_vst3::scan::parse_class_id;
 use studio_vst3::{Instance, Module};
 
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetErrorMode(mode: u32) -> u32;
+}
+
 fn main() {
+    // A plugin that crashes takes only this process down, quickly and silently: no "has stopped
+    // working" box on stage, and no waiting for the system's crash report before the engine learns
+    // that the worker is gone.
+    #[cfg(windows)]
+    // SAFETY: SetErrorMode takes a flag set and has no preconditions.
+    unsafe {
+        const SEM_FAILCRITICALERRORS: u32 = 0x1;
+        const SEM_NOGPFAULTERRORBOX: u32 = 0x2;
+        const SEM_NOOPENFILEERRORBOX: u32 = 0x8000;
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    }
     let args: Vec<String> = std::env::args().collect();
     let code = match args.get(1).map(String::as_str) {
         Some("scan") if args.len() == 3 => scan(&args[2]),
