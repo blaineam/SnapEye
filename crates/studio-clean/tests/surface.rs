@@ -9,7 +9,7 @@ use studio_clean::*;
 use studio_core::ui::{PressError, Surface};
 
 fn rig() -> (CleanRig, Vec<CleanPlugin>) {
-    let mut r = CleanRig::new();
+    let r = CleanRig::new();
     let mut plugins = vec![];
     for (id, role) in [("mic1", Role::Feed), ("master", Role::Master)] {
         let (p, c) = CleanPlugin::new(48000, role, Settings::default());

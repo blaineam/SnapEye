@@ -11,6 +11,7 @@ pub mod duplex;
 pub mod engine;
 pub mod flac;
 pub mod hosts;
+pub mod inputs;
 pub mod program_delay;
 pub mod recorder;
 pub mod ring;

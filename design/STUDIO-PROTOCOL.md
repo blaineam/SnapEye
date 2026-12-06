@@ -219,6 +219,16 @@ mutebus:<bus>
 gain:<channel>
 pan:<channel>
 busgain:<bus>
+channel_add
+channel_remove
+channel_rename
+channel_input
+input_devices
+input_state
+plugin_add
+plugin_remove
+plugin_bypass
+monitor:<channel>
 cam_set
 cam_ptz
 cam_ptz_stop
@@ -538,6 +548,60 @@ renders, the audio engine owns its `Mixer`, and the app keeps each behind a lock
 `crates/studio-integration` drives the real pieces together (director into the compositor,
 protocol ids against this document, the audio engine's mixer) and fails if this document lists an
 id that no part understands.
+
+## Inputs and channels
+
+`studio_audio_rt::inputs::InputsSurface` is the mixer's surface (it delegates the mixer's own
+controls above) plus the editing of channels and which system input feeds each one. It is in every
+host (`studio-host`, so the desktop apps and the C interface); the macOS, iOS, iPadOS and Android
+apps reach it through `snapeye_studio_dispatch` like everything else. `arg` is an object.
+
+**What the engine does and does not do.** The engine never opens a sound device here. The app
+captures (Windows and Linux: the host's own capture; macOS and iOS: Core Audio / `AVAudioSession`;
+Android: `AudioRecord`), takes the device channel or channels a channel is bound to, averages them
+to mono at 48 kHz and feeds `snapeye_studio_feed_audio(handle, <channel id>, samples, count)`. The
+protocol is the agreed description of *what to capture* and of *what is missing*.
+
+Presses:
+
+| Press | Arguments | Does |
+|---|---|---|
+| `input_devices` | `devices`: `[{id, name, channels, default?}]` | The app reports the system's inputs whenever the list changes (start, plug, unplug, route change). `id` is the app's stable id for the device. Replaces the list and clears every `input_state` override. |
+| `channel_add` | `name`, `id?`, `channels?` 1 or 2, `input?` `{device, channels: [n]}`, `demo?` `"voice"` or `"music"` | Makes a mixer input with gain, pan, mute, solo, a clean-up and a plug-in chain. `channels: 2` makes a stereo pair: two linked mono channels `<id>` (pan -100, "Name L") and `<id>-r` (pan +100, "Name R"); `input.channels` then names the two device channels, left first. `demo` makes a channel the host feeds with a built-in sample (no device). `id` is 1 to 32 of `a-z 0-9 - _`; without one it is made from the name. At most 32 channels. |
+| `channel_remove` | `id` | Removes the channel (and its pair), its clean-up and plug-ins. Only channels made here (and `mic1`, `mic2`); a guest's or a clip's channel belongs to its source. |
+| `channel_rename` | `id`, `name` | 1 to 40 characters. A pair keeps its L and R. |
+| `channel_input` | `id`, `device`, `channels: [n]` | Binds the channel to one or two channels of a device, counting from 1 (one: "mono from channel 3"; two: those summed to mono, or on a pair one for each side). `device: null` unbinds. Refused when the device is known and has fewer channels. A device that is not listed (unplugged right now) is accepted: the channel reads `missing`. |
+| `input_state` | `id`, `state`: `ok` or `missing` | For a platform that knows better than the list (a route change it can see): overrides one channel's `device_state` until the next `input_devices`. |
+| `plugin_add` | `channel`, `plugin` | Appends a plug-in from the catalogue (`plugin_catalog` item) to the channel's chain. Refused when it fails to load. At most 8 slots, the clean-up included. The chain is rebuilt: the clean-up keeps its settings but re-learns the room. |
+| `plugin_remove` | `channel`, `slot` | Removes a slot. Slot 0 (the clean-up) stays: `cleanup_bypass` is its switch. |
+| `plugin_bypass` | `channel`, `slot`, `on?` | Bypasses a plug-in (toggles when `on` is missing); latency compensation follows. |
+| `monitor:<channel>` (option, toggle) | `true` / `false` | Sends the channel to the monitor bus. `busgain:monitor` is the monitor's level and `mutebus:monitor` its mute. Refused on a host with no monitor output. |
+
+Slot numbers are the chain indices the plug-in editor presses use (`plugin_editor_open`).
+
+State. The mixer's `channel` items (`id`, `name`, `peak_db`, `hold_db`, `mute`) gain:
+
+- `device_state`: `ok` (the device is there and has the channels), `missing` (it was bound but the
+  device is not in the list, or has fewer channels now: show a "missing" badge; nothing else to
+  do, it rebinds by itself when the device returns), `unassigned` (no input chosen yet),
+  `demo` (a built-in sample), `none` (somebody else feeds it: a paired phone, a clip).
+- `input`: `{device, channels}` or `null`. This is what to capture.
+- `slots`: `[{slot, plugin, name, bypass, builtin}]`; slot 0 is `builtin: true`, "Clean-up".
+- `monitor`, `pair` (the other side's id, or null), `demo`, `removable`.
+
+Other items: `input_device` `{id, name, channels, default, present}` (every reported device, and a
+bound one that is not reported with `present: false`) and one `plugin_catalog` `{plugins: [{id,
+name, vendor, format}]}` (VST3 and Audio Unit plug-ins the host found; empty where a platform has
+none). Options: `monitor:<channel>` for each channel when the host has a monitor output.
+
+Per-channel settings, and where each lives: name (`channel_rename`), level (`gain:<channel>`),
+pan, mute, solo, the clean-up (`cleanup_*` presses) and the plug-in chain (`plugin_*`), monitoring
+(`monitor:<channel>`) are all in the protocol. Plug-in parameters and automation are engine calls
+(`Engine::parameters`, `set_param`, automation) for the plug-in editor panel. There is no input
+trim: the clean-up's leveller and the fader are the level controls.
+
+Host side: `HostConfig::on_monitor(left, right)` receives the monitor bus (not delayed) to play on
+the host's headphone output; `HostConfig::on_audio` stays the program.
 
 ## Layouts
 

@@ -29,6 +29,7 @@ pub fn host_config() -> HostConfig {
         log: Arc::new(crate::app::log_line),
         on_tick: None,
         on_audio: None,
+        on_monitor: None,
         // Same default the host uses: any local interface, a port the OS picks.
         phone_bind: HostConfig::default().phone_bind,
     }

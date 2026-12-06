@@ -6,6 +6,7 @@
 pub mod clip;
 pub mod db;
 pub mod delay;
+pub mod demo;
 pub mod meter;
 pub mod mixer;
 pub mod plugin;

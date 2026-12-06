@@ -17,9 +17,10 @@ use crate::{Feature, LearnState, LoudnessPreset, Settings, SourceKind, Status};
 /// The master's feed id.
 pub const MASTER: &str = "master";
 
-#[derive(Default)]
+/// Cloning shares the same feeds, so a host can add a clean-up to a channel made later.
+#[derive(Clone, Default)]
 pub struct CleanRig {
-    feeds: Vec<(String, Control)>,
+    feeds: std::sync::Arc<std::sync::Mutex<Vec<(String, Control)>>>,
 }
 
 fn feature_mut<'a>(s: &'a mut Settings, id: &str) -> Option<&'a mut Feature> {
@@ -80,28 +81,38 @@ impl CleanRig {
     }
 
     /// Add a feed: a mixer channel id (or [`MASTER`]) and its control handle.
-    pub fn add(&mut self, id: &str, control: Control) {
-        self.feeds.retain(|(i, _)| i != id);
-        self.feeds.push((id.into(), control));
+    pub fn add(&self, id: &str, control: Control) {
+        let mut f = self.feeds.lock().unwrap_or_else(|e| e.into_inner());
+        f.retain(|(i, _)| i != id);
+        f.push((id.into(), control));
     }
 
-    fn feed(&self, arg: Option<&Value>) -> Result<&Control, PressError> {
+    /// Drop a feed (its channel was removed).
+    pub fn remove(&self, id: &str) {
+        let mut f = self.feeds.lock().unwrap_or_else(|e| e.into_inner());
+        f.retain(|(i, _)| i != id);
+    }
+
+    /// The control of one feed, if it has a clean-up.
+    pub fn control(&self, id: &str) -> Option<Control> {
+        let f = self.feeds.lock().unwrap_or_else(|e| e.into_inner());
+        f.iter().find(|(i, _)| i == id).map(|(_, c)| c.clone())
+    }
+
+    fn feed(&self, arg: Option<&Value>) -> Result<Control, PressError> {
         let id = arg
             .and_then(|a| a.get("id"))
             .and_then(Value::as_str)
             .ok_or_else(|| PressError::Refused("needs an object with the feed's id".into()))?;
-        self.feeds
-            .iter()
-            .find(|(i, _)| i == id)
-            .map(|(_, c)| c)
+        self.control(id)
             .ok_or_else(|| PressError::Refused(format!("no clean-up on '{id}'")))
     }
 }
 
 impl Surface for CleanRig {
     fn state(&self) -> StateView {
-        let items = self
-            .feeds
+        let feeds = self.feeds.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let items = feeds
             .iter()
             .map(|(id, c)| {
                 let s = c.settings();
@@ -142,7 +153,7 @@ impl Surface for CleanRig {
             .collect();
         StateView {
             title: "Clean-up".into(),
-            status: format!("{} feeds", self.feeds.len()),
+            status: format!("{} feeds", feeds.len()),
             live: false,
             controls: vec![],
             options: vec![],

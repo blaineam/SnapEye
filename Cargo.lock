@@ -6050,6 +6050,7 @@ version = "1.0.0"
 dependencies = [
  "claxon",
  "cpal",
+ "serde_json",
  "studio-audio",
  "studio-clean",
  "studio-core",

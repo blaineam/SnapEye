@@ -17,6 +17,7 @@ mod clips;
 mod cues;
 mod extras;
 mod guests;
+pub use studio_audio_rt::inputs;
 mod media;
 mod phone;
 pub mod present;
@@ -24,15 +25,9 @@ mod stream;
 
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
-use studio_audio::plugin::fake::FakeHost;
-use studio_audio::plugin::{ChainSpec, SlotSpec};
 use studio_audio_rt::engine::Engine as AudioEngine;
-use studio_audio_rt::hosts::{BuiltinHost, CompositeHost};
 use studio_auto::{Autopilot, DirectorConfig, Grammar, Hypothesis};
 use studio_camera::surface::CameraRig;
-use studio_clean::plugin::{CleanPlugin, Control, StereoCleanPlugin};
-use studio_clean::surface::{CleanRig, MASTER};
-use studio_clean::{Role, Settings};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
@@ -151,6 +146,9 @@ pub struct HostConfig {
     /// Called with each block of program sound (left, right) at [`AUDIO_RATE`], for a virtual
     /// microphone or a stream.
     pub on_audio: Option<AudioHook>,
+    /// Called with each block of the monitor bus (the channels switched to monitor), for headphones
+    /// or a talkback return: the host plays it on whatever output it chose. Not delayed.
+    pub on_monitor: Option<AudioHook>,
     /// The local address a paired phone's WebRTC connection listens on.
     pub phone_bind: String,
 }
@@ -204,6 +202,7 @@ impl Default for HostConfig {
             log: Arc::new(|m| eprintln!("{m}")),
             on_tick: None,
             on_audio: None,
+            on_monitor: None,
             phone_bind: "0.0.0.0:0".into(),
         }
     }
@@ -814,54 +813,6 @@ impl Captions {
             "cues": self.cues.iter().map(|c| serde_json::json!({"id": c.id, "start": c.start / 1000, "end": c.end / 1000, "text": c.text, "fixed": false})).collect::<Vec<_>>(),
         })
     }
-}
-
-/// Put a clean-up on each microphone and a stereo one on the master bus; returns the surface that
-/// drives them (the check boxes of the page's panel).
-fn clean_chains(audio: &mut AudioEngine, feeds: &[&str]) -> CleanRig {
-    let controls: Arc<Mutex<Vec<(String, Control)>>> = Arc::new(Mutex::new(vec![]));
-    let mut builtin = BuiltinHost::default();
-    for feed in feeds {
-        let (c, f) = (controls.clone(), (*feed).to_string());
-        builtin.register(&format!("builtin:clean:{feed}"), "Clean-up", move |rate| {
-            let (p, ctl) = CleanPlugin::new(rate, Role::Feed, Settings::default());
-            if let Ok(mut v) = c.lock() {
-                v.push((f.clone(), ctl));
-            }
-            Box::new(p)
-        });
-    }
-    let c = controls.clone();
-    builtin.register_stereo(&format!("builtin:clean:{MASTER}"), move |rate| {
-        let (p, ctl) = StereoCleanPlugin::new(rate, Role::Master, Settings::default());
-        if let Ok(mut v) = c.lock() {
-            v.push((MASTER.to_string(), ctl));
-        }
-        Box::new(p)
-    });
-    let mut other = FakeHost;
-    let mut host = CompositeHost {
-        builtin: &mut builtin,
-        other: &mut other,
-    };
-    let spec = |feed: &str| ChainSpec {
-        slots: vec![SlotSpec {
-            plugin: format!("builtin:clean:{feed}"),
-            bypass: false,
-            state: None,
-        }],
-    };
-    for f in feeds {
-        audio.set_input_chain(f, &spec(f), &mut host);
-    }
-    audio.set_bus_chain("master", &spec(MASTER), &mut host);
-    let mut rig = CleanRig::new();
-    if let Ok(v) = controls.lock() {
-        for (id, ctl) in v.iter() {
-            rig.add(id, ctl.clone());
-        }
-    }
-    rig
 }
 
 /// The virtual camera and microphone as the page controls them. The camera runs on Windows (the
@@ -1986,18 +1937,26 @@ fn start(config: &HostConfig) -> Running {
         adapter,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
-    let mut audio_engine = AudioEngine::new(
+    let audio_engine = AudioEngine::new(
         48_000,
         vec![
             Channel::new("mic1", "Host mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
         ],
-        vec![Bus::new("master", "Master")],
+        vec![
+            Bus::new("master", "Master"),
+            Bus::new(inputs::MONITOR_BUS, "Monitor"),
+        ],
         "master",
     );
-    // Self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
-    let clean = clean_chains(&mut audio_engine, &["mic1", "mic2"]);
     let audio = Arc::new(Mutex::new(audio_engine));
+    // Channels and inputs (add, remove, bind to a device, plug-ins, monitor) over the mixer, with
+    // the self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
+    let mut inputs_surface = inputs::InputsSurface::new(audio.clone(), Box::new(inputs::NoPlugins));
+    inputs_surface.adopt("mic1");
+    inputs_surface.adopt("mic2");
+    let clean = inputs_surface.clean_rig();
+    let demos = inputs_surface.demos();
     if let Ok(mut g) = rig.lock() {
         g.audio = Some(audio.clone());
     }
@@ -2033,10 +1992,12 @@ fn start(config: &HostConfig) -> Running {
     let rig_keep = rig.clone();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
+    let demos_tick = demos.clone();
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
     let on_tick = config.on_tick.clone();
     let on_audio = config.on_audio.clone();
+    let on_monitor = config.on_monitor.clone();
     let broadcast_audio = broadcaster.clone();
     let vis_feed = rig.lock().ok().and_then(|g| g.extras.feed());
     if let Ok(mut h) = follow.lock() {
@@ -2080,11 +2041,7 @@ fn start(config: &HostConfig) -> Running {
     let cue_bus = cues::CueBus::default();
     let surface = CompositeSurface::default()
         .with(RigSurface(rig.clone()))
-        .with(Projected::new(
-            audio.clone(),
-            |e: &AudioEngine| e.mixer_ref(),
-            |e: &mut AudioEngine| e.mixer(),
-        ))
+        .with(inputs_surface)
         .with(clean)
         .with(studio_pilot::surface::PilotSurface(follow.clone()))
         .with(pres)
@@ -2386,6 +2343,14 @@ fn start(config: &HostConfig) -> Running {
                                 blocks.push((id.clone(), b));
                             }
                         }
+                        // demo channels make their own sound
+                        if let Ok(mut d) = demos_tick.lock() {
+                            for (id, src) in d.iter_mut() {
+                                if a.mixer_ref().channel_levels(id).is_some() {
+                                    blocks.push((id.clone(), src.next_block(1600)));
+                                }
+                            }
+                        }
                         let inputs: Vec<(&str, &[f32])> = blocks
                             .iter()
                             .map(|(i, b)| (i.as_str(), b.as_slice()))
@@ -2402,6 +2367,9 @@ fn start(config: &HostConfig) -> Running {
                         }
                         if let Some(f) = &on_audio {
                             f(&out.program.l, &out.program.r);
+                        }
+                        if let (Some(f), Some(m)) = (&on_monitor, out.live.get(inputs::MONITOR_BUS)) {
+                            f(&m.l, &m.r);
                         }
                         audio_done += 1600;
                         ran += 1;
@@ -2782,6 +2750,104 @@ mod tests {
         let mut open = EditList::new(studio_core::time::Fps::F30);
         open.record_title(ev(1_000_000, "lower", true));
         assert!(edit_item(&open)["titles"][0]["until"].is_null(), "still up");
+    }
+
+    #[test]
+    fn channels_and_inputs_are_edited_through_the_host_and_a_demo_channel_moves_its_meter() {
+        let _turn = heavy();
+        let monitor_blocks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let m2 = monitor_blocks.clone();
+        let loud = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let l2 = loud.clone();
+        let s = StudioState::new(HostConfig {
+            on_monitor: Some(Arc::new(move |l, _| {
+                if l.iter().any(|v| v.abs() > 0.01) {
+                    l2.store(true, Ordering::SeqCst);
+                }
+                m2.fetch_add(1, Ordering::SeqCst);
+            })),
+            ..HostConfig::default()
+        });
+        let channels = |st: &Value| -> Vec<Value> {
+            st["state"]["items"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|i| i["kind"] == "channel")
+                .collect()
+        };
+        let st = handle(&s, &json!({"op": "state"}));
+        assert!(
+            channels(&st)
+                .iter()
+                .any(|c| c["id"] == "mic1" && c["device_state"] == "unassigned"),
+            "{st}"
+        );
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "input_devices", "arg": {"devices": [{"id": "usb", "name": "Interface", "channels": 8}]}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "channel_add", "arg": {"id": "sample", "name": "Sample voice", "demo": "voice"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "channel_add", "arg": {"id": "gtr", "name": "Guitar", "input": {"device": "usb", "channels": [3]}}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor:sample", "value": true}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let mut moved = false;
+        for _ in 0..200 {
+            std::thread::sleep(Duration::from_millis(50));
+            let st = handle(&s, &json!({"op": "state"}));
+            if channels(&st)
+                .iter()
+                .any(|c| c["id"] == "sample" && c["peak_db"].as_f64().unwrap_or(-100.0) > -40.0)
+                && loud.load(Ordering::SeqCst)
+            {
+                moved = true;
+                break;
+            }
+        }
+        assert!(
+            moved,
+            "the demo voice moved its meter and reached the monitor output"
+        );
+        let st = handle(&s, &json!({"op": "state"}));
+        let g = channels(&st)
+            .into_iter()
+            .find(|c| c["id"] == "gtr")
+            .unwrap();
+        assert_eq!(g["device_state"], "ok");
+        assert_eq!(g["input"]["channels"], json!([3]));
+        // the interface goes away
+        handle(
+            &s,
+            &json!({"op": "press", "id": "input_devices", "arg": {"devices": []}}),
+        );
+        let st = handle(&s, &json!({"op": "state"}));
+        assert_eq!(
+            channels(&st)
+                .into_iter()
+                .find(|c| c["id"] == "gtr")
+                .unwrap()["device_state"],
+            "missing"
+        );
+        // the clean-up's panel has the new channel too
+        assert!(st["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["kind"] == "cleanup" && i["channel"] == "gtr"));
+        s.stop();
     }
 
     #[test]

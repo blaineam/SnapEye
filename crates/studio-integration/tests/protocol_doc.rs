@@ -14,6 +14,20 @@ use studio_core::time::secs;
 use studio_core::ui::{PressError, Surface};
 use studio_io::surface::CompositeSurface;
 
+/// The channel and input editing surface, over an engine with a monitor bus.
+fn inputs() -> studio_audio_rt::inputs::InputsSurface {
+    let e = studio_audio_rt::engine::Engine::new(
+        48_000,
+        vec![Channel::new("spare", "Spare", "master")],
+        vec![Bus::new("master", "Master"), Bus::new("monitor", "Monitor")],
+        "master",
+    );
+    studio_audio_rt::inputs::InputsSurface::new(
+        std::sync::Arc::new(std::sync::Mutex::new(e)),
+        Box::new(studio_audio_rt::inputs::NoPlugins),
+    )
+}
+
 /// The ids the document lists in its machine-checked `ids` block.
 fn documented_ids() -> BTreeSet<String> {
     let doc = include_str!("../../../design/STUDIO-PROTOCOL.md").replace("\r\n", "\n");
@@ -59,6 +73,7 @@ fn every_documented_id_is_understood_by_the_merged_surface() {
         ))
         .with(mixer)
         .with(CameraRig::new())
+        .with(inputs())
         .with(studio_clean::surface::CleanRig::new());
     let mut unknown = vec![];
     for doc_id in &ids {
@@ -142,6 +157,7 @@ fn every_control_and_option_the_parts_offer_is_documented() {
         ))
         .with(mixer)
         .with(CameraRig::new())
+        .with(inputs())
         .with(studio_clean::surface::CleanRig::new());
     let st = s.state();
     let offered = st
