@@ -54,3 +54,40 @@ class SineSource : PcmSource {
     }
     override fun close() { open = false }
 }
+
+/** A camera stand-in that shows one still picture (a staged angle), steadily, at 10 fps. */
+class StillCamera(private val still: android.graphics.Bitmap) : VideoCapturer {
+    private var observer: CapturerObserver? = null
+    @Volatile private var running = false
+    private val buffer: JavaI420Buffer by lazy {
+        val w = still.width and 1.inv(); val h = still.height and 1.inv()
+        val px = IntArray(w * h); still.getPixels(px, 0, w, 0, 0, w, h)
+        val buf = JavaI420Buffer.allocate(w, h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
+            buf.dataY.put(y * buf.strideY + x, (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255).toByte())
+            if (x % 2 == 0 && y % 2 == 0) {
+                buf.dataU.put(y / 2 * buf.strideU + x / 2, (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte())
+                buf.dataV.put(y / 2 * buf.strideV + x / 2, (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte())
+            }
+        }
+        buf
+    }
+    override fun initialize(helper: SurfaceTextureHelper?, context: Context?, observer: CapturerObserver?) { this.observer = observer }
+    override fun startCapture(width: Int, height: Int, fps: Int) {
+        running = true
+        thread(name = "still-camera") {
+            while (running) {
+                buffer.retain()
+                val frame = VideoFrame(buffer, 0, System.nanoTime())
+                observer?.onFrameCaptured(frame)
+                frame.release()
+                Thread.sleep(100)
+            }
+        }
+    }
+    override fun stopCapture() { running = false }
+    override fun changeCaptureFormat(width: Int, height: Int, fps: Int) = Unit
+    override fun dispose() { running = false }
+    override fun isScreencast() = false
+}

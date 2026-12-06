@@ -31,7 +31,7 @@ class PhoneCameraService : Service() {
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (_link.value == null) {
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "snapeye:phone-camera").apply { acquire(6 * 60 * 60 * 1000L) }
-            val l = PhoneLink(this, scope)
+            val l = PhoneLink(this, scope, capturerFor = capturerOverride ?: { front -> PhoneLink.defaultCapturer(this, front) })
             l.start(frontFacing = intent?.getBooleanExtra(FRONT, false) == true)
             _link.value = l
         }
@@ -51,6 +51,10 @@ class PhoneCameraService : Service() {
         private val _link = MutableStateFlow<PhoneLink?>(null)
         /** The running session, for the screen to show a preview and the code. */
         val link: StateFlow<PhoneLink?> = _link
+
+        /** A picture source to use instead of the camera. Only instrumented tests set it (for store pictures that
+         *  show a staged angle); the app itself never does. */
+        @Volatile var capturerOverride: ((front: Boolean) -> org.webrtc.VideoCapturer?)? = null
 
         fun start(context: Context, front: Boolean) =
             context.startForegroundService(Intent(context, PhoneCameraService::class.java).putExtra(FRONT, front))

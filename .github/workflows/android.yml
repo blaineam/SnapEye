@@ -172,6 +172,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # A staged angle from the demo studio pack is the phone camera's picture (the test APK carries it).
+      - name: Add the demo camera angle to the test APK
+        run: |
+          mkdir -p android/app/src/androidTest/assets
+          cp design/demo-studio/cameras/host.jpg android/app/src/androidTest/assets/demo-camera.jpg
+
       - name: Fetch dependencies and build the test APKs
         working-directory: android
         run: |

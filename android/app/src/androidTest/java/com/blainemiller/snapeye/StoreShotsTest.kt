@@ -88,6 +88,10 @@ class StoreShotsTest {
     }
 
     @Test fun phoneCamera() {
+        // A staged angle from the demo studio pack instead of the emulator's flat virtual scene, when the job gives one.
+        runCatching { inst.context.assets.open("demo-camera.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { bmp ->
+            com.blainemiller.snapeye.camera.PhoneCameraService.capturerOverride = { StillCamera(bmp) }
+        }
         grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("start-camera").performClick()
@@ -97,6 +101,7 @@ class StoreShotsTest {
             save("camera")
             compose.onNodeWithTag("stop-camera").performClick()
         }
+        com.blainemiller.snapeye.camera.PhoneCameraService.capturerOverride = null
     }
 
     @Test fun aboutAndSupport() {
