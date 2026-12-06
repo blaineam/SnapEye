@@ -51,7 +51,15 @@ jobs:
       # Which graphics adapters work here, each tried in its own process (information for the log).
       - run: cargo run --locked -p studio-video --bin studio-gpu-smoke
       # One test thread: several wgpu devices at once on lavapipe crashed the process (SIGSEGV).
-      - run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
+      # On macOS the run goes through a watchdog that prints the running test, load, memory and the
+      # biggest processes every 30 s and stops a test that runs past 5 minutes (a runner that is
+      # starved to death leaves no log).
+      - name: studio-video tests (watched)
+        if: runner.os == 'macOS'
+        run: scripts/ci/cargo-watch.sh cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
+      - name: studio-video tests
+        if: runner.os != 'macOS'
+        run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
 
   studio-webm:
     # A machine with no H.264 encoder (a minimal Linux install, a Flatpak without its codec
