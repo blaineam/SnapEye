@@ -38,25 +38,18 @@ struct AudienceView: View {
     }
 }
 
-struct SlideThumb: View {
-    let frame: SlideFrame?
-    let number: Int
-    var body: some View {
-        ZStack {
-            Color.black
-            if let f = frame, !f.image.isEmpty, let ui = UIImage(data: f.image) { Image(uiImage: ui).resizable().scaledToFit() }
-            else { Text(frame?.title ?? "\(number)").font(.caption2).foregroundStyle(.white).multilineTextAlignment(.center).padding(4) }
-        }
-        .frame(width: 112, height: 63).clipShape(RoundedRectangle(cornerRadius: 6))
-    }
-}
-
 struct PresentScreen: View {
     @EnvironmentObject var env: AppEnvironment
     @ObservedObject var model: PresentationModel
     @State private var picking = false
 
     var body: some View {
+        // With an AirPlay or HDMI screen this device is the presenter: current and next slide, notes, clock, thumbnails, controls.
+        if model.presenting, !model.externalScreens.isEmpty { PresenterView(model: model).background(SE.bg).accessibilityIdentifier("presenter") }
+        else { setUp }
+    }
+
+    var setUp: some View {
         Screen("Present", settings: false) {
             SECard {
                 HStack {
@@ -82,7 +75,7 @@ struct PresentScreen: View {
                     Text(model.stage.notes).font(.callout).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(SE.surface2, in: RoundedRectangle(cornerRadius: SE.rSm)).accessibilityIdentifier("stage-notes")
                 }
-                if model.hasSlides { thumbnails }
+                if model.hasSlides { DeckThumbnails(model: model, style: .strip) }
                 HStack {
                     Button("Previous") { model.previous() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-previous")
                     Button("Next") { model.next() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-next")
@@ -103,28 +96,6 @@ struct PresentScreen: View {
             case .failure(let e): env.deckError = e.localizedDescription
             }
         }
-    }
-
-    /// The deck as small pictures: the current one is outlined, a tap jumps to any slide.
-    var thumbnails: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 8) {
-                    ForEach(0..<model.count, id: \.self) { i in
-                        Button { model.go(to: i) } label: {
-                            SlideThumb(frame: model.source?.frame(at: i), number: i + 1)
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(i == model.index ? SE.accent : SE.line, lineWidth: i == model.index ? 3 : 1))
-                        }
-                        .buttonStyle(.plain).id(i)
-                        .accessibilityLabel("Slide \(i + 1)").accessibilityIdentifier("slide-thumb-\(i)")
-                        .accessibilityValue(i == model.index ? "current" : "")
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-            .onChange(of: model.index) { _, i in withAnimation { proxy.scrollTo(i, anchor: .center) } }
-        }
-        .frame(height: 74)
     }
 
     static let deckTypes: [UTType] = [.pdf, .json, UTType(filenameExtension: "pptx") ?? .data]
@@ -155,7 +126,8 @@ struct ThisScreenOverlay: View {
 
     var body: some View {
         ZStack {
-            if model.target != .off { PresentKeys(model: model) }
+            // With a second screen the shared PresenterView has the keys; on this screen these buttons do.
+            if model.target == .thisScreen { PresentKeys(model: model) }
             if model.target == .thisScreen {
                 GeometryReader { geo in
                     ZStack(alignment: .bottom) {

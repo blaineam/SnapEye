@@ -21,6 +21,15 @@ final class StudioHost: @unchecked Sendable {
         return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
     }
 
+    /// The newest small picture of a scene asked for with `thumbnails_watch`, nil when there is none yet.
+    func thumbnail(_ id: String) -> (width: Int, height: Int, rgba: Data)? {
+        var w: UInt32 = 0, h: UInt32 = 0
+        var buf = [UInt8](repeating: 0, count: 320 * 320 * 4)
+        lock.lock(); defer { lock.unlock() }
+        guard snapeye_studio_thumbnail(handle, id, &w, &h, &buf, UInt(buf.count)) == 1, w > 0, h > 0 else { return nil }
+        return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
+    }
+
     /// One request. Returns the reply object, or nil when the request was not valid JSON.
     func dispatch(_ request: [String: Any]) -> [String: Any]? {
         guard let data = try? JSONSerialization.data(withJSONObject: request), let text = String(data: data, encoding: .utf8) else { return nil }

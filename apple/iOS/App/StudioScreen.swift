@@ -252,10 +252,20 @@ final class StudioController: ObservableObject {
         pump?.cancel()
         let host = host
         pump = Task { [weak self] in
+            var turn = 0
+            var thumbs: [String: CGImage] = [:]
             while !Task.isCancelled {
-                let frames = await Task.detached { (host.frame(preview: false), host.frame(preview: true), host.pilotListening) }.value
+                // The strip's pictures are asked for again every few seconds (the request lapses by itself) and read about twice a second.
+                let ids = self?.model.state.scenes.map(\.itemID) ?? []
+                if turn % (Self.uiTest ? 10 : 30) == 0, !ids.isEmpty {
+                    _ = host.dispatch(["op": "press", "id": "thumbnails_watch", "arg": ["client": "ios-strip", "scenes": ids, "max_w": 320, "fps": 3]])
+                }
+                let wantThumbs = turn % (Self.uiTest ? 4 : 5) == 1 ? ids : []
+                turn += 1
+                let frames = await Task.detached { (host.frame(preview: false), host.frame(preview: true), host.pilotListening, wantThumbs.compactMap { id in host.thumbnail(id).map { (id, $0) } }) }.value
                 guard let self else { return }
-                self.pictures = StudioPictures(program: frames.0.flatMap(Self.image), preview: frames.1.flatMap(Self.image))
+                for (id, t) in frames.3 { thumbs[id] = Self.image(t) }
+                self.pictures = StudioPictures(program: frames.0.flatMap(Self.image), preview: frames.1.flatMap(Self.image), thumbs: thumbs)
                 // With external speech the engine reports `listening` too (armed): open the microphone for the system recogniser.
                 let wantsMic = frames.2 || (self.externalSpeech && self.model.state.follow?.raw["state"]?.string == "armed")
                 if wantsMic && !self.mic.running {

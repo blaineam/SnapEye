@@ -250,7 +250,7 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["overlay-end"].tap()
         XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5), "ending the show returns to the Slides page")
         // The slides are small pictures to jump around by.
-        app.buttons["slide-thumb-2"].tap()
+        app.buttons["presenter-thumb-2"].tap()
         XCTAssertEqual(app.staticTexts["stage-title"].label, "Thank you")
     }
 
