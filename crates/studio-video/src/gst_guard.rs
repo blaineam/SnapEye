@@ -93,8 +93,134 @@ pub fn untrack(pid: u32) {
     imp::untrack(pid);
 }
 
+/// Kill a child by process id (from another thread than the one waiting on it).
+pub fn kill(pid: u32) {
+    #[cfg(unix)]
+    // SAFETY: `kill` takes plain integers; a pid that has already gone is harmless.
+    unsafe {
+        libc::kill(pid as libc::pid_t, libc::SIGKILL);
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/F", "/T", "/PID", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+}
+
+/// Kills a child that has not finished `limit` after this was made; disarmed when dropped.
+/// A pipeline that hangs then becomes an error in minutes, not a job that runs for hours.
+pub struct Watchdog {
+    done: Option<std::sync::mpsc::Sender<()>>,
+    /// 0 armed, 1 fired (the child was killed), 2 disarmed.
+    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+}
+
+impl Watchdog {
+    pub fn arm(pid: u32, limit: std::time::Duration) -> Watchdog {
+        use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let state = std::sync::Arc::new(AtomicU8::new(0));
+        let s2 = state.clone();
+        let _ = std::thread::Builder::new()
+            .name("studio-gst-watchdog".into())
+            .spawn(move || {
+                if rx.recv_timeout(limit).is_err()
+                    && s2.compare_exchange(0, 1, SeqCst, SeqCst).is_ok()
+                {
+                    eprintln!("studio: a GStreamer process ran past {limit:?}; it is killed");
+                    kill(pid);
+                }
+            });
+        Watchdog {
+            done: Some(tx),
+            state,
+        }
+    }
+
+    /// Whether the limit passed and the child was killed.
+    pub fn fired(&self) -> bool {
+        self.state.load(std::sync::atomic::Ordering::SeqCst) == 1
+    }
+}
+
+impl Drop for Watchdog {
+    fn drop(&mut self) {
+        use std::sync::atomic::Ordering::SeqCst;
+        // Disarm before the channel closes, so the woken thread does not kill a pid that may by
+        // now belong to something else.
+        let _ = self.state.compare_exchange(0, 2, SeqCst, SeqCst);
+        self.done.take();
+    }
+}
+
+/// Run `cmd` to its end like `Command::output`, but kill it after `limit` and return an error.
+pub fn run_bounded(
+    cmd: &mut Command,
+    limit: std::time::Duration,
+) -> std::io::Result<std::process::Output> {
+    use std::io::Read;
+    use std::process::Stdio;
+    prepare(cmd);
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let pid = child.id();
+    let guard = Watchdog::arm(pid, limit);
+    let mut so = child.stdout.take().expect("piped");
+    let mut se = child.stderr.take().expect("piped");
+    let ho = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        let _ = so.read_to_end(&mut v);
+        v
+    });
+    let he = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        let _ = se.read_to_end(&mut v);
+        v
+    });
+    let stdout = ho.join().unwrap_or_default();
+    let stderr = he.join().unwrap_or_default();
+    let status = child.wait()?;
+    let timed_out = guard.fired();
+    drop(guard);
+    if timed_out {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            format!("GStreamer ran past {limit:?} and was killed"),
+        ));
+    }
+    Ok(std::process::Output {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
 #[cfg(all(test, unix))]
 mod tests {
+    #[test]
+    fn a_process_that_runs_past_its_limit_is_killed_and_reported() {
+        let began = std::time::Instant::now();
+        let r = run_bounded(
+            Command::new("sleep").arg("30"),
+            std::time::Duration::from_millis(300),
+        );
+        assert!(began.elapsed() < std::time::Duration::from_secs(10));
+        assert_eq!(r.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        let ok = run_bounded(
+            Command::new("echo").arg("hi"),
+            std::time::Duration::from_secs(30),
+        )
+        .unwrap();
+        assert!(ok.status.success());
+        assert_eq!(String::from_utf8_lossy(&ok.stdout).trim(), "hi");
+    }
+
     use super::*;
 
     #[test]

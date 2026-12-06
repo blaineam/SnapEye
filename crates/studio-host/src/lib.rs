@@ -3783,14 +3783,32 @@ mod tests {
             match ending {
                 "hold" => {
                     assert_eq!(program, scene, "hold stays on the clip's scene");
-                    let (a, b) = (brightness(&s), {
-                        std::thread::sleep(Duration::from_millis(300));
-                        brightness(&s)
-                    });
+                    // The state says "ended" as soon as the show clock passes the end; a slow
+                    // machine's tick (a software GPU takes over a second to render) has not drawn
+                    // the clip's last picture yet. Wait, bounded, for the picture to be composed
+                    // rather than for a fixed time...
+                    let mut shown = false;
+                    for _ in 0..300 {
+                        if brightness(&s) > 20.0 {
+                            shown = true;
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
                     assert!(
-                        a > 20.0 && (a - b).abs() < 1.0,
-                        "hold keeps the last picture ({a}, {b})"
+                        shown,
+                        "hold: the clip's last picture never reached the program"
                     );
+                    // ...and from then on the program holds it: never black, never changing.
+                    let first = brightness(&s);
+                    for _ in 0..30 {
+                        std::thread::sleep(Duration::from_millis(50));
+                        let b = brightness(&s);
+                        assert!(
+                            b > 20.0 && (first - b).abs() < 1.0,
+                            "hold keeps the last picture ({first}, {b})"
+                        );
+                    }
                 }
                 "black" => {
                     assert_eq!(program, scene, "black stays on the clip's scene");

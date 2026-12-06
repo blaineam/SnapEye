@@ -47,8 +47,19 @@ fn project() -> Project {
     p
 }
 
+/// A hang in a pipeline must fail the run within minutes, not hold it for hours: past `secs` the
+/// process exits (which also stops any `gst-launch` child still recorded).
+fn deadline(secs: u64) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(secs));
+        eprintln!("real_rerender: a test ran past {secs} s; exiting");
+        std::process::exit(101);
+    });
+}
+
 #[test]
 fn a_recorded_session_is_edited_and_re_rendered_to_a_real_mp4_that_decodes_right() {
+    deadline(300);
     let Some(gpu) = gpu_for_tests() else { return };
     let Some(sinks) = default_sinks(false) else {
         assert!(
@@ -186,6 +197,7 @@ fn a_real_recording_with_a_deleted_middle_re_renders_to_the_kept_length_with_pic
     use studio_core::audio_track::AudioBlock;
     use studio_core::editor::EditSession;
     use studio_video::record::AudioFormat;
+    deadline(300);
     let Some(gpu) = gpu_for_tests() else { return };
     let Some(sinks) = default_sinks(false) else {
         assert!(

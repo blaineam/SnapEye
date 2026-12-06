@@ -149,16 +149,20 @@ pub fn png_pipeline(path: &Path, dir: &Path) -> Vec<String> {
     args
 }
 
+/// The longest a one-shot GStreamer process (a decode, a mux) may run before it is killed. Every
+/// legitimate one here takes seconds; a hang must become an error, not a stuck run.
+const RUN_LIMIT: std::time::Duration = std::time::Duration::from_secs(180);
+
 /// Decode a video with alpha to `dir/f00000.png`, `f00001.png`, ...
 pub fn decode_to_pngs(path: &Path, dir: &Path) -> Result<(), String> {
     if !path.exists() {
         return Err(format!("{} does not exist", path.display()));
     }
-    let out = Command::new("gst-launch-1.0")
-        .args(png_pipeline(path, dir))
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("could not start GStreamer: {e}"))?;
+    let out = crate::gst_guard::run_bounded(
+        Command::new("gst-launch-1.0").args(png_pipeline(path, dir)),
+        RUN_LIMIT,
+    )
+    .map_err(|e| format!("could not run GStreamer: {e}"))?;
     if out.status.success() {
         Ok(())
     } else {
@@ -187,12 +191,8 @@ pub fn decode_audio(path: &Path, rate: u32, channels: u8) -> Option<Vec<f32>> {
         .split_whitespace()
         .map(String::from),
     );
-    let out = Command::new("gst-launch-1.0")
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+    let out =
+        crate::gst_guard::run_bounded(Command::new("gst-launch-1.0").args(args), RUN_LIMIT).ok()?;
     if !out.status.success() || out.stdout.is_empty() {
         return None;
     }
@@ -559,12 +559,32 @@ impl GstSink {
         let Some(tx) = self.tx.as_ref() else {
             return Err(RecordError::Sink("the file is already finished".into()));
         };
-        tx.send(bgra.to_vec()).map_err(|_| {
-            RecordError::Sink(format!(
-                "GStreamer stopped taking pictures for {}",
-                self.path.display()
-            ))
-        })?;
+        // A full queue means the encoder is behind: wait, but not for ever (an encoder that has
+        // stopped reading is killed after a minute without a picture taken).
+        let mut item = bgra.to_vec();
+        let waited = std::time::Instant::now();
+        loop {
+            match tx.try_send(item) {
+                Ok(()) => break,
+                Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                    return Err(RecordError::Sink(format!(
+                        "GStreamer stopped taking pictures for {}",
+                        self.path.display()
+                    )));
+                }
+                Err(std::sync::mpsc::TrySendError::Full(back)) => {
+                    item = back;
+                    if waited.elapsed() > std::time::Duration::from_secs(60) {
+                        crate::gst_guard::kill(self.child.id());
+                        return Err(RecordError::Sink(format!(
+                            "GStreamer stopped taking pictures for {} (no picture taken for 60 s)",
+                            self.path.display()
+                        )));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+            }
+        }
         self.next += 1;
         Ok(())
     }
@@ -646,6 +666,8 @@ impl FrameSink for GstSink {
 
     fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
         drop(self.tx.take()); // end of input: the writer thread drains, then GStreamer ends the file
+                              // A pipeline that never ends the file is killed rather than waited for for ever.
+        let _dog = crate::gst_guard::Watchdog::arm(self.child.id(), RUN_LIMIT);
         let wrote = self
             .writer
             .take()
@@ -694,11 +716,9 @@ impl FrameSink for GstSink {
             } else {
                 mux_pipeline(&video, &raw, rate, ch, aac, &self.path)
             };
-            let out = Command::new("gst-launch-1.0")
-                .args(args)
-                .stdin(Stdio::null())
-                .output()
-                .map_err(|e| RecordError::Sink(format!("could not start GStreamer: {e}")))?;
+            let out =
+                crate::gst_guard::run_bounded(Command::new("gst-launch-1.0").args(args), RUN_LIMIT)
+                    .map_err(|e| RecordError::Sink(format!("could not run GStreamer: {e}")))?;
             let _ = std::fs::remove_file(&raw);
             if !out.status.success() {
                 // Keep the picture-only file rather than lose the take.
@@ -864,6 +884,7 @@ fn run_filter(args: &[String], input: Vec<u8>) -> Result<Vec<u8>, DelayError> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| DelayError::Codec(format!("could not start GStreamer: {e}")))?;
+    let _dog = crate::gst_guard::Watchdog::arm(child.id(), RUN_LIMIT);
     let mut stdin = child.stdin.take().expect("piped");
     // Feed on another thread so a full output pipe cannot stall the input.
     let feeder = std::thread::spawn(move || {
