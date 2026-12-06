@@ -170,10 +170,38 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.textFields["remote-link"].waitForExistence(timeout: 5))
     }
 
-    func testCaptureScreenHasRecordAndScreenshot() {
+    func testCaptureScreenStartsTheBroadcastAndListsRecordings() {
         openTab("Capture")
-        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["screenshot"].exists)
+        XCTAssertTrue(app.buttons["record-screen"].waitForExistence(timeout: 5), "one large Record screen action")
+        XCTAssertTrue(app.descendants(matching: .any)["capture-state"].exists, "a clear recording state")
+        XCTAssertTrue(app.descendants(matching: .any)["recordings-empty"].exists || app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).count > 0)
+        XCTAssertFalse(app.buttons["screenshot"].exists, "no card for capturing SnapEye's own window")
+    }
+
+    /// A finished recording (a generated one is placed in the library): mark three moments, see them listed, trim a copy.
+    func testARecordingCanBeMarkedForStillsAndTrimmed() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_SEED_RECORDING"]
+        app.launch()
+        openTab("Capture")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "the recording is listed")
+        row.tap()
+        XCTAssertTrue(app.buttons["player-mark"].waitForExistence(timeout: 15))
+        let scrub = app.sliders["player-scrub"]
+        for p in [0.2, 0.5, 0.8] {
+            scrub.adjust(toNormalizedSliderPosition: p)
+            app.buttons["player-mark"].tap()
+        }
+        XCTAssertTrue(app.buttons["player-mark-2"].waitForExistence(timeout: 10), "three marked moments are listed")
+        app.buttons["player-mark-remove-1"].tap()
+        XCTAssertFalse(app.buttons["player-mark-2"].exists, "a mark can be removed")
+        XCTAssertTrue(app.buttons["player-save-marked"].exists && app.buttons["player-save-frame"].exists, "save all marked, and one quick frame")
+        app.buttons["player-trim-save"].tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'trimmed'"), evaluatedWith: app.staticTexts["player-note"])], timeout: 60), .completed, "the trimmed copy is saved")
+        app.buttons["player-done"].tap()
+        XCTAssertGreaterThanOrEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).count, 2, "the copy is listed beside the original")
     }
 
     func testPresentTabHasAirPlayPickerAndMovesThroughSlides() {
