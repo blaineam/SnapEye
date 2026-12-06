@@ -1,10 +1,13 @@
 import SwiftUI
+import Combine
 import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
 import SnapEyeKit
 
-extension StudioHost: StudioTransport { func send(_ request: String) -> String? { dispatch(json: request) } }
+extension StudioHost: StudioTransport {
+    func send(_ request: String) -> String? { dispatch(json: request) }
+}
 
 /// The microphone for the autopilot: opened only while the autopilot is armed and wants it, 16 kHz mono Float,
 /// never recorded or sent anywhere (the engine listens on this device).
@@ -82,6 +85,27 @@ final class StudioController: ObservableObject {
     private let speech = OnDeviceSpeech()
     private var externalSpeech = false { didSet { flag.set(externalSpeech) } }
     private let flag = Flag()
+    /// Sound inputs for the mixer (device, which channels feed which mixer channel, the missing-device state).
+    private var stateWatch: AnyCancellable?
+    lazy var audioInputs: IOSAudioInputs = {
+        let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
+        inputs.reportDevices = { [host] list in
+            _ = host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
+        }
+        inputs.refreshDevices()
+        stateWatch = model.$state.sink { [weak inputs] st in inputs?.apply(channels: st.channels) }
+        return inputs
+    }()
+
+    /// The sample production (design/demo-studio), loaded on a new start-up and cleared in one action.
+    lazy var demo = DemoStudioLoader(host: host)
+    private var demoLoaded = false
+    func clearSamples() { demo.clear(); Task { await model.refresh() } }
+    /// UI tests start from the plain engine (their scenes are the engine's own) unless they ask for the samples.
+    private var wantsDemo: Bool {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-SNAPEYE_DEMO_STUDIO") || !a.contains("-SNAPEYE_UITEST")
+    }
 
     init() {
         let fm = FileManager.default
@@ -190,6 +214,10 @@ final class StudioController: ObservableObject {
     }
 
     func start() {
+        if wantsDemo {
+            if demoLoaded { demo.startFeeding() }
+            else if demo.shouldLoad, demo.load() { demoLoaded = true; Task { await model.refresh() } }
+        }
         model.startPolling()
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
         // autopilot and the recogniser actually starts listening.
@@ -228,7 +256,7 @@ final class StudioController: ObservableObject {
     }
     nonisolated static let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
-    func stop() { model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
+    func stop() { demo.stop(); model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
 
     nonisolated static func image(_ f: (width: Int, height: Int, rgba: Data)) -> CGImage? {
         guard let provider = CGDataProvider(data: f.rgba as CFData) else { return nil }
@@ -245,7 +273,7 @@ struct StudioScreen: View {
     var body: some View {
         NavigationStack {
             StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
-                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() })
+                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() })
                 .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in

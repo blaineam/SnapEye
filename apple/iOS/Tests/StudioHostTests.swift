@@ -112,6 +112,32 @@ final class StudioHostTests: XCTestCase {
         XCTAssertEqual(track.durationSecondsSync, manifestSeconds, accuracy: 0.3, "the sound is as long as the engine says")
     }
 
+    /// A recording whose file cannot be written stops by itself and says why (engine c332222): no silent file that ends early.
+    func testAWriterThatFailsStopsTheRecordingAndSaysSo() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir); VideoFileBridge.resetFailure() }
+        let h = StudioHost(recordingsDirectory: dir, keysFile: nil)
+        let c = StudioClient(transport: h)
+        if try c.state().preview["video"] == .null { throw XCTSkip("the video engine did not start on this simulator") }
+        VideoFileBridge.resetFailure(); VideoFileBridge.failFromPicture = 4
+        var s = try c.press("record")
+        let t0 = Date()
+        // It starts, then the writer fails at its fourth picture: the phase must leave "recording" without anyone pressing Stop.
+        var sawRecording = false
+        while Date().timeIntervalSince(t0) < 90 {
+            s = try c.state()
+            if s.recording { sawRecording = true }
+            if sawRecording && s.recordingPhase != "recording" { break }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        XCTAssertTrue(sawRecording, "recording started")
+        XCTAssertNotEqual(s.recordingPhase, "recording", "the failed recording stopped by itself")
+        let note = s.status
+        print("RECDIAG failed-writer status: \(note)")
+        XCTAssertTrue(note.hasPrefix("Recording stopped: "), "the person is told: \(note)")
+    }
+
     func testModelDrivesTheRealEngine() async {
         let m = StudioModel(transport: host())
         await m.refresh(); XCTAssertEqual(m.state.programScene, "wide")

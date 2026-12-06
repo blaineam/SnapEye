@@ -141,6 +141,11 @@ enum ReaderQueue {
 
 enum VideoFileBridge {
     private static var registered = false
+    /// Test hook: the writer reports a failure from this picture on (a disk that fills mid-recording), to prove the engine stops the
+    /// recording and says why.
+    nonisolated(unsafe) static var failFromPicture: Int?
+    nonisolated(unsafe) private static var pictures = 0
+    static func resetFailure() { failFromPicture = nil; pictures = 0 }
 
     static func register() {
         guard !registered else { return }
@@ -154,6 +159,7 @@ enum VideoFileBridge {
         }, { _, handle, bgra, w, h, stride, pts in
             guard let handle, let bgra else { return -1 }
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeUnretainedValue()
+            if let from = failFromPicture { pictures += 1; if pictures >= from { return -1 } }
             return writer.append(bgra: bgra, width: Int(w), height: Int(h), stride: Int(stride), ptsMicros: Int64(pts)) ? 0 : -1
         }, { _, handle in
             guard let handle else { return -1 }

@@ -438,6 +438,38 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     /// The shared rundown editor and the brand-mark card are on the Studio tab (the pickers themselves are manual).
+    /// The Audio panel offers the phone's inputs and a way to add a mixer channel for one of them.
+    func testAudioPanelOffersInputsAndAddingAChannel() {
+        openTab("Studio")
+        openPanel("audio")
+        XCTAssertTrue(app.descendants(matching: .any)["studio-input-device"].waitForExistence(timeout: 20), "the input picker")
+        let add = app.buttons["studio-add-channel"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "an Add channel button")
+        add.tap()
+        XCTAssertTrue(app.textFields["studio-addchannel-name"].waitForExistence(timeout: 10), "the add-channel sheet asks for a name")
+        app.buttons["studio-addchannel-cancel"].tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+    }
+
+    /// A new start-up opens a realistic sample production (not flat colours); one action clears the samples.
+    func testStartingStudioShowsSamplesThatOneActionClears() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_DEMO_STUDIO"]
+        app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"; app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"
+        app.launch()
+        openTab("Studio")
+        let samples = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
+        XCTAssertTrue(samples.firstMatch.waitForExistence(timeout: 60), "the sample scenes are in the strip")
+        XCTAssertGreaterThanOrEqual(samples.count, 3, "several sample scenes, not one")
+        openPanel("scenes")
+        let clear = app.buttons["studio-clear-samples"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "one action clears the samples")
+        clear.tap()
+        let gone = expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: samples)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "no sample scene is left")
+    }
+
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
         openTab("Studio")
         openPanel("rundown")
