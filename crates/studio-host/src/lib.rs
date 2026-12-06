@@ -2334,8 +2334,9 @@ fn start(config: &HostConfig) -> Running {
                     }
                     // The facts only the host knows, for the pre-flight check (about every 2 s).
                     if preflight_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
-                        preflight_at = Some(Instant::now());
                         if let Ok(b) = broadcast_tick.try_lock() {
+                            // Only now: if the streams were busy, ask again on the next tick.
+                            preflight_at = Some(Instant::now());
                             let dests: Vec<Value> = b
                                 .specs()
                                 .iter()
@@ -2375,6 +2376,10 @@ fn start(config: &HostConfig) -> Running {
                                 let _ = b.start(id);
                             }
                         }
+                        // The pre-flight was told what was on before this: tell it again on the
+                        // next tick, not up to a second later ("Every destination is turned off"
+                        // right after opening a show).
+                        preflight_at = None;
                     }
                 }
                 // Hiding or banning a comment is on the screen only: reading chat is anonymous
@@ -5175,7 +5180,13 @@ mod tests {
             {
                 pre = p.clone();
             }
-            if state_of(&r, "b") == "live" && state_of(&r, "a") == "idle" && pre["known"] == true {
+            // The pre-flight hears from the host a tick after the destinations change: wait for
+            // it to say so too, not just for the streams.
+            let told = pre["checks"].as_array().is_some_and(|c| {
+                c.iter()
+                    .any(|c| c["id"] == "destinations" && c["status"] != "fail")
+            });
+            if state_of(&r, "b") == "live" && state_of(&r, "a") == "idle" && told {
                 break;
             }
             assert!(
