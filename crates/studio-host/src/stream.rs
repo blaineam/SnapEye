@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 use studio_core::time::Micros;
 use studio_core::ui::{PressError, StateView, Surface};
-use studio_io::broadcast::{Broadcaster, DestKind, DestSpec};
+use studio_io::broadcast::{is_redacted, secret_address, Broadcaster, DestKind, DestSpec};
 
 pub type SharedBroadcaster = Arc<Mutex<Broadcaster>>;
 
@@ -40,9 +40,27 @@ impl StreamSurface {
         let Ok(specs) = serde_json::from_str::<Vec<DestSpec>>(&text) else {
             return;
         };
-        let mut bc = self.bc.lock().unwrap();
-        for s in specs {
-            let _ = bc.upsert(s);
+        let mut moved = false;
+        {
+            let mut bc = self.bc.lock().unwrap();
+            for s in specs {
+                let before = s.url.clone();
+                let kind = s.kind;
+                match bc.upsert(s.clone()) {
+                    // An address that is itself a credential (from a file saved before these were kept in the
+                    // credential store) moves there now.
+                    Ok(()) => moved |= bc.spec(&s.id).is_some_and(|d| d.url != before),
+                    // (Also a redacted address whose secret is gone, a new run with session-only keys: the
+                    // destination stays so the person only pastes the address again.)
+                    Err(_) if is_redacted(&before) || secret_address(kind, &before).is_some() => {
+                        bc.adopt(s)
+                    }
+                    Err(_) => {}
+                }
+            }
+        }
+        if moved {
+            self.save();
         }
     }
 
@@ -147,6 +165,7 @@ impl Surface for StreamSurface {
                 let st = statuses.iter().find(|s| s.id == d.id);
                 json!({
                     "id": d.id, "name": d.name, "kind": d.kind, "url": d.url,
+                    "addressSecret": is_redacted(&d.url),
                     "width": d.width, "height": d.height, "fps": d.fps,
                     "video_kbps": d.video_kbps, "audio_kbps": d.audio_kbps,
                     "keySet": bc.has_key(&d.id),

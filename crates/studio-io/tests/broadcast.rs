@@ -276,3 +276,82 @@ fn destinations_with_matching_settings_share_one_encode_and_can_join_and_leave_w
     assert!(!b.any_live());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_address_that_is_itself_a_credential_is_kept_like_a_key() {
+    use studio_io::broadcast::{is_redacted, secret_address};
+    let dir = std::env::temp_dir().join(format!("se-addr-{}", std::process::id()));
+    let (mut b, store) = broadcaster(&dir);
+    let whip = "https://customer-abc.cloudflarestream.com/SECRETTOKEN123/webRTC/publish";
+    let srt = "srt://ingest.example.test:9000?streamid=publish/live/SECRETSTREAMID&passphrase=SECRETPASS1234";
+    b.upsert(DestSpec::new("w", "Whip", DestKind::Whip, whip))
+        .unwrap();
+    b.upsert(DestSpec::new("s", "Srt", DestKind::Srt, srt))
+        .unwrap();
+    // only the scheme and host are in the spec (what the state and the destinations file show)
+    assert_eq!(
+        b.spec("w").unwrap().url,
+        "https://customer-abc.cloudflarestream.com/\u{2026}"
+    );
+    assert_eq!(
+        b.spec("s").unwrap().url,
+        "srt://ingest.example.test:9000/\u{2026}"
+    );
+    let shown = serde_json::to_string(&b.specs()).unwrap();
+    for secret in ["SECRETTOKEN123", "SECRETSTREAMID", "SECRETPASS1234"] {
+        assert!(
+            !shown.contains(secret),
+            "{secret} must not be in what is saved or shown"
+        );
+    }
+    // the whole address went to the credential store
+    assert_eq!(store.get("stream-url/w").unwrap().as_deref(), Some(whip));
+    assert_eq!(store.get("stream-url/s").unwrap().as_deref(), Some(srt));
+    // saving the form again with what the state showed keeps the stored address
+    let mut again = b.spec("w").unwrap().clone();
+    again.name = "Renamed".into();
+    b.upsert(again).unwrap();
+    assert_eq!(store.get("stream-url/w").unwrap().as_deref(), Some(whip));
+    assert!(is_redacted(&b.spec("w").unwrap().url));
+    // a plain server address is not a credential, and replacing a secret one clears the stored copy
+    b.upsert(DestSpec::new(
+        "w",
+        "Whip",
+        DestKind::Whip,
+        "https://whip.example.test/",
+    ))
+    .unwrap();
+    assert_eq!(store.get("stream-url/w").unwrap(), None);
+    assert_eq!(b.spec("w").unwrap().url, "https://whip.example.test/");
+    // removing a destination removes its stored address
+    b.remove("s");
+    assert_eq!(store.get("stream-url/s").unwrap(), None);
+    // the rule itself
+    assert!(secret_address(DestKind::Rtmp, "rtmps://live.example.test:443/app").is_none());
+    assert!(secret_address(DestKind::Rtmp, "rtmp://user:pw@host/app").is_some());
+    assert!(secret_address(DestKind::Rtmp, "rtmp://host/app?token=abc").is_some());
+    assert!(secret_address(DestKind::Srt, "example.test:9000").is_none());
+    assert!(
+        secret_address(DestKind::Srt, "example.test:9000?streamid=abc")
+            .unwrap()
+            .ends_with("example.test:9000/\u{2026}")
+    );
+    assert!(secret_address(DestKind::Whip, "https://whip.example.test").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_redacted_address_with_nothing_stored_asks_for_it_again() {
+    let dir = std::env::temp_dir().join(format!("se-addr2-{}", std::process::id()));
+    let (mut b, _store) = broadcaster(&dir);
+    let err = b
+        .upsert(DestSpec::new(
+            "w",
+            "Whip",
+            DestKind::Whip,
+            "https://host.example.test/\u{2026}",
+        ))
+        .unwrap_err();
+    assert!(err.contains("Paste it again"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

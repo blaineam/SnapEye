@@ -983,7 +983,11 @@ Presses (arguments in the usual object):
   Windows Credential Manager; Linux Secret Service through `secret-tool`); where none is available the key is held in
   memory until SnapEye closes. The stream item's `keyStorage` is `"system"` or `"session"` so each screen words the
   key field truthfully. Keys are never in the state, the destinations file, set-ups or logs. (`studio-keys.json` is
-  the keyboard-shortcut map, not stream keys.)
+  the keyboard-shortcut map, not stream keys.) An address that is itself the credential (a WHIP address with a
+  token in its path, an SRT address with a stream id or passphrase, any address with a user name or a query) is
+  kept whole in the same store and only its redacted form (`scheme://host:port/…`, `addressSecret: true`) is in
+  the state and the destinations file; saving the form with the redacted address keeps the stored one, and a
+  destinations file from before this is migrated once when it is read.
 
 The picture sent is the program at the canvas size scaled to each destination; the sound is the
 program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the

@@ -137,6 +137,51 @@ fn account(id: &str) -> String {
     format!("stream-key/{id}")
 }
 
+/// Where an address that is itself a credential is kept (see [`secret_address`]).
+fn url_account(id: &str) -> String {
+    format!("stream-url/{id}")
+}
+
+/// What a saved address ends with when its secret part is kept in the credential store.
+pub const REDACTED_TAIL: &str = "/\u{2026}";
+
+/// True for an address already shown in its redacted form.
+pub fn is_redacted(url: &str) -> bool {
+    url.ends_with(REDACTED_TAIL)
+}
+
+/// When an address is itself the credential (a WHIP address with a token in its path, an SRT address with a
+/// stream id or passphrase in its query, any address with a user name or a query), the redacted form
+/// (`scheme://host:port/…`) to show and save in its place. `None` for an ordinary server address.
+pub fn secret_address(kind: DestKind, url: &str) -> Option<String> {
+    let t = url.trim();
+    if is_redacted(t) || t.is_empty() {
+        return None;
+    }
+    let (scheme, rest) = match t.split_once("://") {
+        Some((s, r)) => (Some(s), r),
+        None => (None, t),
+    };
+    let (before_query, has_query) = match rest.split_once('?') {
+        Some((b, _)) => (b, true),
+        None => (rest, false),
+    };
+    let (authority, path) = match before_query.split_once('/') {
+        Some((a, p)) => (a, p.trim_matches('/')),
+        None => (before_query, ""),
+    };
+    let has_userinfo = authority.contains('@');
+    let secret = has_userinfo || has_query || (kind == DestKind::Whip && !path.is_empty());
+    if !secret {
+        return None;
+    }
+    let host = authority.rsplit('@').next().unwrap_or(authority);
+    Some(match scheme {
+        Some(s) => format!("{s}://{host}{REDACTED_TAIL}"),
+        None => format!("{host}{REDACTED_TAIL}"),
+    })
+}
+
 impl Broadcaster {
     pub fn new(store: Arc<dyn SecretStore>, backup_dir: Option<PathBuf>) -> Self {
         Self {
@@ -192,14 +237,48 @@ impl Broadcaster {
         if !(100..=100_000).contains(&spec.video_kbps) {
             return Err("The video bitrate is out of range.".into());
         }
-        self.specs.insert(spec.id.clone(), spec);
+        let mut spec = spec;
+        let id = spec.id.clone();
+        let sent = spec.url.trim().to_owned();
+        if is_redacted(&sent) {
+            // The form handed back what the state showed: keep the stored address.
+            if self.store.get(&url_account(&id)).ok().flatten().is_none() {
+                return Err("The address was not kept. Paste it again.".into());
+            }
+            spec.url = sent;
+        } else if let Some(red) = secret_address(spec.kind, &sent) {
+            self.store
+                .set(&url_account(&id), &sent)
+                .map_err(|e| e.to_string())?;
+            spec.url = red;
+        } else {
+            let _ = self.store.delete(&url_account(&id));
+            spec.url = sent;
+        }
+        self.specs.insert(id, spec);
         Ok(())
+    }
+
+    /// Put a destination back as it is, without moving its address into the store (a saved file from before
+    /// addresses were kept in the store, when the store could not take it just now).
+    pub fn adopt(&mut self, spec: DestSpec) {
+        self.specs.insert(spec.id.clone(), spec);
+    }
+
+    /// The whole address of a destination, from the store when it is a credential.
+    fn full_address(&self, spec: &DestSpec) -> String {
+        self.store
+            .get(&url_account(&spec.id))
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| spec.url.trim().to_owned())
     }
 
     pub fn remove(&mut self, id: &str) {
         self.stop(id);
         self.specs.remove(id);
         let _ = self.store.delete(&account(id));
+        let _ = self.store.delete(&url_account(id));
     }
 
     /// Save a destination's key in the credential store (an empty key removes it).
@@ -273,7 +352,10 @@ impl Broadcaster {
 
     fn connector(&self, spec: &DestSpec) -> Result<Box<dyn Connect>, String> {
         let key = self.store.get(&account(&spec.id)).ok().flatten();
-        let url = spec.url.trim().to_owned();
+        let url = self.full_address(spec);
+        if is_redacted(&url) {
+            return Err("The address was not kept. Paste it again.".into());
+        }
         match spec.kind {
             DestKind::Rtmp => {
                 let key = key.ok_or("Paste the stream key for this destination first.")?;
@@ -563,6 +645,7 @@ impl Broadcaster {
             health: "idle",
         };
         let key = self.store.get(&account(id)).ok().flatten();
+        let secret_url = self.store.get(&url_account(id)).ok().flatten();
         let Some(gk) = self.sessions.get(id) else {
             return idle;
         };
@@ -604,6 +687,9 @@ impl Broadcaster {
         }
         if let Some(k) = &key {
             message = redact(&message, &[k]);
+        }
+        if let Some(u) = &secret_url {
+            message = redact(&message, &[u]);
         }
         let target = self
             .specs
