@@ -1,0 +1,557 @@
+//! The sample production ("Open Desk") for a computer shell: loads design/demo-studio (format
+//! version 1) into the engine with ordinary presses, so a new install opens Studio with scenes,
+//! overlays, a rundown and a mixer instead of an empty program. Everything it adds has an id that
+//! starts `demo-`, so one call clears it, and nothing that already exists is touched. The Apple
+//! shells do the same in Swift (`DemoStudio.swift`); the steps here follow theirs.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+use crate::{handle, Frame, StudioState};
+
+/// The prefix every sample id starts with.
+pub const PREFIX: &str = "demo-";
+
+/// Scenes and sources a fresh engine starts with; anything else that is not a sample is the
+/// person's own.
+const STARTER: [&str; 9] = [
+    "wide",
+    "closeup",
+    "standby",
+    "pause-card",
+    "audio-only",
+    "cam1",
+    "cam2",
+    "guest",
+    "slides",
+];
+
+pub fn is_sample(id: &str) -> bool {
+    // the engine names a clip's own scene "c-" and the clip's id
+    id.starts_with(PREFIX) || id.strip_prefix("c-").is_some_and(|r| r.starts_with(PREFIX))
+}
+
+/// One thing the loader asks the engine to do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Step {
+    Press(String, Value),
+    /// A scene made from several layers: save a layout from the tiles, give it to the scene, fill
+    /// each slot, and switch the scene to it.
+    Layers {
+        scene: String,
+        tiles: Vec<(String, String, [f64; 4], bool)>,
+    },
+}
+
+/// A picture to push into a pushed source: the sources' ids and the file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Picture {
+    pub source: String,
+    pub file: PathBuf,
+}
+
+pub struct Pack {
+    pub dir: PathBuf,
+    pub manifest: Value,
+}
+
+impl Pack {
+    pub fn load(dir: &Path) -> Result<Pack, String> {
+        let text = std::fs::read_to_string(dir.join("demo-studio.json"))
+            .map_err(|e| format!("no sample studio at {}: {e}", dir.display()))?;
+        let manifest: Value =
+            serde_json::from_str(&text).map_err(|e| format!("the sample studio file: {e}"))?;
+        if manifest["format"] != "snapeye-demo-studio" || manifest["version"] != 1 {
+            return Err("the sample studio is a version this app does not know".into());
+        }
+        Ok(Pack {
+            dir: dir.into(),
+            manifest,
+        })
+    }
+
+    fn list(&self, key: &str) -> Vec<&Value> {
+        self.manifest[key]
+            .as_array()
+            .map(|a| a.iter().collect())
+            .unwrap_or_default()
+    }
+    fn path(&self, rel: &str) -> String {
+        self.dir.join(rel).to_string_lossy().into_owned()
+    }
+
+    /// Cameras and the full-screen graphics (title card, slide) are pictures pushed into sources.
+    pub fn pictures(&self) -> Vec<Picture> {
+        let mut out: Vec<Picture> = self
+            .list("cameras")
+            .iter()
+            .filter_map(|c| Some((c["id"].as_str()?, c["image"].as_str()?)))
+            .map(|(id, f)| Picture {
+                source: id.into(),
+                file: self.dir.join(f),
+            })
+            .collect();
+        for g in self.list("graphics") {
+            if matches!(g["kind"].as_str(), Some("full_screen" | "slide")) {
+                if let (Some(id), Some(f)) = (g["id"].as_str(), g["image"].as_str()) {
+                    out.push(Picture {
+                        source: id.into(),
+                        file: self.dir.join(f),
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    pub fn steps(&self) -> Vec<Step> {
+        let mut out = vec![];
+        let name = |v: &Value| v["name"].as_str().unwrap_or_default().to_string();
+        let phone = |id: &str| json!({"type": "phone", "peer": id});
+        for p in self.pictures() {
+            let nm = self
+                .list("cameras")
+                .iter()
+                .chain(self.list("graphics").iter())
+                .find(|v| v["id"] == p.source.as_str())
+                .map(|v| name(v))
+                .unwrap_or_else(|| p.source.clone());
+            out.push(Step::Press(
+                "source_add".into(),
+                json!({"id": p.source, "name": nm, "scene": false, "kind": phone(&p.source)}),
+            ));
+        }
+        for g in self.list("graphics") {
+            if !matches!(
+                g["kind"].as_str(),
+                Some("lower_third" | "name_strap" | "logo_bug")
+            ) {
+                continue;
+            }
+            let mut a = json!({"preset": "image-corner", "id": g["id"], "name": g["name"],
+                "image": self.path(g["image"].as_str().unwrap_or_default()),
+                "anchor": "top_left", "margin_pct": 0, "size_pct": 100});
+            if g["fields"].is_object() {
+                a["fields"] = g["fields"].clone();
+            }
+            out.push(Step::Press("overlay_add".into(), a));
+        }
+        for c in self.list("media") {
+            out.push(Step::Press(
+                "media_import".into(),
+                json!({"path": self.path(c["path"].as_str().unwrap_or_default()), "id": c["id"],
+                    "name": c["name"], "duration_us": c["duration_s"].as_f64().unwrap_or(0.0) * 1e6,
+                    "has_audio": false}),
+            ));
+        }
+        for ch in self.list("mixer") {
+            let mut a = json!({"id": ch["id"], "name": ch["name"], "channels": 1});
+            if let Some(bed) = ch["bed"].as_str() {
+                // the engine plays its own sample sound
+                a["demo"] = json!(if bed.contains("music") {
+                    "music"
+                } else {
+                    "voice"
+                });
+            }
+            out.push(Step::Press("channel_add".into(), a));
+        }
+        let clips: BTreeSet<&str> = self
+            .list("media")
+            .iter()
+            .filter_map(|m| m["id"].as_str())
+            .collect();
+        for s in self.list("scenes") {
+            let layers = s["layers"].as_array().cloned().unwrap_or_default();
+            let sid = s["id"].as_str().unwrap_or_default();
+            if let [only] = layers.as_slice() {
+                if let Some(src) = only["source"].as_str() {
+                    if clips.contains(src) {
+                        out.push(Step::Press("media_scene".into(), json!({"id": src})));
+                        continue;
+                    }
+                }
+            }
+            out.push(Step::Press(
+                "source_add".into(),
+                json!({"id": sid, "name": s["name"], "scene": true, "kind": phone(sid)}),
+            ));
+            let rect = |l: &Value| -> [f64; 4] {
+                let r = l["rect"].as_array().cloned().unwrap_or_default();
+                let n = |i: usize| r.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+                [n(0), n(1), n(2), n(3)]
+            };
+            let plain = layers.len() == 1
+                && rect(&layers[0]) == [0.0, 0.0, 1.0, 1.0]
+                && layers[0]["source"] == sid;
+            if !plain {
+                out.push(Step::Layers {
+                    scene: sid.into(),
+                    tiles: layers
+                        .iter()
+                        .enumerate()
+                        .map(|(i, l)| {
+                            (
+                                format!("s{i}"),
+                                l["source"].as_str().unwrap_or_default().into(),
+                                rect(l),
+                                l["frame"].as_bool().unwrap_or(false),
+                            )
+                        })
+                        .collect(),
+                });
+            }
+        }
+        for (i, c) in self.list("rundown").iter().enumerate() {
+            out.push(Step::Press(
+                "cue_add".into(),
+                json!({"name": c["name"], "id": format!("demo-cue-{}", i + 1)}),
+            ));
+        }
+        out
+    }
+}
+
+/// A person with their own set-up gets no samples: any scene or source that is neither a sample
+/// nor part of the fresh start.
+pub fn has_own_setup(scene_ids: &[String], source_ids: &[String]) -> bool {
+    let own = |id: &String| {
+        !is_sample(id) && !STARTER.contains(&id.as_str()) && !id.starts_with("builtin")
+    };
+    scene_ids.iter().any(own) || source_ids.iter().any(own)
+}
+
+fn items(state: &Value, kind: &str) -> Vec<Value> {
+    state["items"]
+        .as_array()
+        .map(|a| a.iter().filter(|i| i["kind"] == kind).cloned().collect())
+        .unwrap_or_default()
+}
+fn ids(state: &Value, kind: &str) -> Vec<String> {
+    items(state, kind)
+        .iter()
+        .filter_map(|i| i["id"].as_str().map(String::from))
+        .collect()
+}
+
+/// The engine's state, or an error in words.
+fn state(s: &StudioState) -> Result<Value, String> {
+    let r = handle(s, &json!({"op": "state"}));
+    if r["ok"] != true {
+        return Err(r["error"]
+            .as_str()
+            .unwrap_or("the engine did not answer")
+            .into());
+    }
+    Ok(r["state"].clone())
+}
+
+fn press(s: &StudioState, id: &str, arg: Value) -> Result<Value, String> {
+    let r = handle(s, &json!({"op": "press", "id": id, "arg": arg}));
+    if r["ok"] == true {
+        Ok(r["state"].clone())
+    } else {
+        Err(r["error"].as_str().unwrap_or("refused").to_string())
+    }
+}
+
+/// Whether the engine has a set-up of the person's own (so no samples are added).
+pub fn own_setup(s: &StudioState) -> Result<bool, String> {
+    let st = state(s)?;
+    Ok(has_own_setup(&ids(&st, "scene"), &[]))
+}
+
+/// What the engine lists as samples right now.
+pub fn loaded(s: &StudioState) -> bool {
+    state(s)
+        .map(|st| ids(&st, "scene").iter().any(|i| is_sample(i)))
+        .unwrap_or(false)
+}
+
+fn picture(file: &Path) -> Option<Frame> {
+    let img = image::open(file).ok()?.to_rgba8();
+    let (w, h) = (img.width(), img.height());
+    // 1280 wide is plenty for the program and keeps the push cheap
+    let img = if w > 1280 {
+        image::imageops::resize(
+            &img,
+            1280,
+            h * 1280 / w,
+            image::imageops::FilterType::Triangle,
+        )
+    } else {
+        img
+    };
+    Some(Frame {
+        width: img.width(),
+        height: img.height(),
+        rgba: img.into_raw(),
+    })
+}
+
+/// Load the pack. Steps the engine refuses are collected, not fatal (a clip that cannot be probed
+/// leaves the rest in place). `skip` holds ids the person deleted by hand earlier.
+pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec<String>, String> {
+    let mut problems = vec![];
+    for step in pack.steps() {
+        let added = match &step {
+            Step::Press(_, a) => a["id"].as_str().filter(|i| is_sample(i)).map(String::from),
+            Step::Layers { scene, .. } => Some(scene.clone()),
+        };
+        if added.as_ref().is_some_and(|i| skip.contains(i)) {
+            continue;
+        }
+        match step {
+            Step::Press(id, arg) => {
+                if let Err(e) = press(s, &id, arg) {
+                    problems.push(format!("{id}: {e}"));
+                }
+            }
+            Step::Layers { scene, tiles } => {
+                let wire: Vec<Value> = tiles
+                    .iter()
+                    .map(|(slot, _, r, frame)| {
+                        json!({"slot": slot, "rect": {"x": r[0], "y": r[1], "w": r[2], "h": r[3]}, "z": 0,
+                            "style": if *frame { json!({"border": {"width": 4, "color": [255, 255, 255]}, "corner_radius": 12}) } else { json!({}) }})
+                    })
+                    .collect();
+                let before = ids(&state(s)?, "layout");
+                if let Err(e) = press(
+                    s,
+                    "layout_save",
+                    json!({"name": format!("Sample {scene}"), "tiles": wire}),
+                ) {
+                    problems.push(format!("layout_save: {e}"));
+                    continue;
+                }
+                let st = state(s)?;
+                let Some(layout) = ids(&st, "layout").into_iter().find(|l| !before.contains(l))
+                else {
+                    continue;
+                };
+                for (slot, source, _, _) in &tiles {
+                    if let Err(e) = press(
+                        s,
+                        "layout_assign",
+                        json!({"scene": scene, "slot": slot, "source": source}),
+                    ) {
+                        problems.push(format!("layout_assign: {e}"));
+                    }
+                }
+                // `layout:` switches the program scene: put this scene there for the moment
+                let _ = press(s, &format!("preview:{scene}"), Value::Null);
+                let _ = press(s, "cut", Value::Null);
+                if let Err(e) = press(s, &format!("layout:{layout}"), Value::Null) {
+                    problems.push(format!("layout: {e}"));
+                }
+            }
+        }
+    }
+    for p in pack.pictures() {
+        match picture(&p.file) {
+            Some(f) => {
+                s.set_source_frame(&p.source, &f);
+            }
+            None => problems.push(format!("picture {}: cannot read it", p.file.display())),
+        }
+    }
+    if let Some(start) = pack.manifest["start"].as_object() {
+        for (key, op) in [("preview", None), ("program", Some("cut"))] {
+            if let Some(sc) = start.get(key).and_then(Value::as_str) {
+                let _ = press(s, &format!("preview:{sc}"), Value::Null);
+                if let Some(op) = op {
+                    let _ = press(s, op, Value::Null);
+                }
+            }
+        }
+        if let Some(sc) = start.get("preview").and_then(Value::as_str) {
+            let _ = press(s, &format!("preview:{sc}"), Value::Null);
+        }
+    }
+    // the overlays the pack wants up on the starting program
+    if let Some(on) = pack.manifest["start"]["program"]
+        .as_str()
+        .and_then(|p| pack.manifest["overlays_on"][p].as_array())
+    {
+        for id in on.iter().filter_map(Value::as_str) {
+            if let Err(e) = press(s, "overlay_show", json!({"id": id})) {
+                problems.push(format!("overlay_show: {e}"));
+            }
+        }
+    }
+    Ok(problems)
+}
+
+/// Take every sample out: cues, overlays, channels, clips, scenes, sources, layouts.
+pub fn clear(s: &StudioState) -> Result<(), String> {
+    let st = state(s)?;
+    // leave a sample scene before removing it: the starter wide shot is always there
+    let _ = press(s, "preview:wide", Value::Null);
+    let _ = press(s, "cut", Value::Null);
+    let _ = press(s, "preview:closeup", Value::Null);
+    let mut steps: Vec<(&str, Value)> = vec![];
+    for id in ids(&st, "cue").into_iter().filter(|i| is_sample(i)) {
+        steps.push(("cue_remove", json!({"id": id})));
+    }
+    for id in ids(&st, "overlay").into_iter().filter(|i| is_sample(i)) {
+        steps.push(("overlay_delete", json!({"id": id})));
+    }
+    for id in ids(&st, "channel").into_iter().filter(|i| is_sample(i)) {
+        steps.push(("channel_remove", json!({"id": id})));
+    }
+    for id in ids(&st, "media_item").into_iter().filter(|i| is_sample(i)) {
+        steps.push(("media_remove", json!({"id": id})));
+    }
+    for l in items(&st, "layout") {
+        if l["custom"] == true && l["name"].as_str().is_some_and(|n| n.starts_with("Sample ")) {
+            // a layout in use by a scene is released with the scene below
+            if let Some(id) = l["id"].as_str() {
+                steps.push(("layout_delete", json!({"id": id})));
+            }
+        }
+    }
+    let scenes = ids(&st, "scene");
+    for id in scenes.iter().filter(|i| is_sample(i)) {
+        steps.push(("source_remove", json!({"id": id})));
+    }
+    let mut failed = vec![];
+    // layouts are deleted after the scenes that use them
+    steps.sort_by_key(|(id, _)| (*id == "layout_delete") as u8);
+    for (id, arg) in steps {
+        if let Err(e) = press(s, id, arg) {
+            failed.push(format!("{id}: {e}"));
+        }
+    }
+    // the picture-only sources the scenes were built from
+    for id in [
+        "demo-wide",
+        "demo-host",
+        "demo-guest",
+        "demo-desk",
+        "demo-title-card",
+        "demo-slide",
+    ] {
+        let _ = press(s, "source_remove", json!({"id": id}));
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(failed.join("; "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pack() -> Pack {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design/demo-studio");
+        Pack::load(&dir).expect("the pack in the repository loads")
+    }
+
+    #[test]
+    fn the_pack_in_the_repository_plans_a_production_every_id_a_sample() {
+        let p = pack();
+        let steps = p.steps();
+        // four cameras, the title card and the slide, three overlays, a clip, four channels,
+        // seven scenes, seven cues
+        let presses = |name: &str| {
+            steps
+                .iter()
+                .filter(|s| matches!(s, Step::Press(i, _) if i == name))
+                .count()
+        };
+        assert_eq!(presses("overlay_add"), 3);
+        assert_eq!(presses("channel_add"), 4);
+        assert_eq!(presses("cue_add"), 7);
+        assert_eq!(presses("media_import"), 1);
+        assert!(steps.iter().any(|s| matches!(s, Step::Layers { scene, tiles, .. } if scene == "demo-two-up" && tiles.len() == 2)));
+        for s in &steps {
+            if let Step::Press(_, a) = s {
+                if let Some(id) = a["id"].as_str() {
+                    assert!(is_sample(id), "{id} is not marked as a sample");
+                }
+            }
+        }
+        // every picture the plan pushes exists and decodes
+        for pic in p.pictures() {
+            assert!(
+                picture(&pic.file).is_some(),
+                "{} decodes",
+                pic.file.display()
+            );
+        }
+    }
+
+    #[test]
+    fn a_persons_own_scene_means_no_samples() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(!has_own_setup(
+            &s(&["wide", "closeup", "standby", "demo-wide-s"]),
+            &[]
+        ));
+        assert!(has_own_setup(&s(&["wide", "my-camera"]), &[]));
+        assert!(has_own_setup(&[], &s(&["lobby-cam"])));
+    }
+
+    #[test]
+    fn loading_then_clearing_leaves_the_engine_as_it_was() {
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        let before = ids(&state(&s).unwrap(), "scene");
+        assert!(
+            !has_own_setup(&before, &[]),
+            "a fresh engine has no set-up of its own"
+        );
+        let problems = load(&s, &pack(), &BTreeSet::new()).unwrap();
+        assert!(
+            problems.is_empty(),
+            "the engine takes every step: {problems:?}"
+        );
+        let after = state(&s).unwrap();
+        let scenes = ids(&after, "scene");
+        for want in [
+            "demo-single",
+            "demo-two-up",
+            "demo-pip",
+            "demo-screen",
+            "demo-title",
+        ] {
+            assert!(
+                scenes.contains(&want.to_string()),
+                "{want} in {scenes:?} (problems: {problems:?})"
+            );
+        }
+        assert_eq!(
+            ids(&after, "overlay")
+                .iter()
+                .filter(|i| is_sample(i))
+                .count(),
+            3,
+            "{problems:?}"
+        );
+        assert_eq!(
+            ids(&after, "cue").iter().filter(|i| is_sample(i)).count(),
+            7,
+            "{problems:?}"
+        );
+        assert!(
+            ids(&after, "channel").iter().any(|i| i == "demo-mic-host"),
+            "{problems:?}"
+        );
+        assert!(loaded(&s));
+        clear(&s).unwrap();
+        let end = state(&s).unwrap();
+        assert!(!loaded(&s));
+        assert_eq!(ids(&end, "scene"), before);
+        assert!(ids(&end, "overlay").iter().all(|i| !is_sample(i)));
+        assert!(ids(&end, "cue").iter().all(|i| !is_sample(i)));
+        assert!(ids(&end, "channel").iter().all(|i| !is_sample(i)));
+    }
+}

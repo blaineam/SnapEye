@@ -1249,6 +1249,20 @@ if (want("slide-autopilot")) {
   await ph.context().close();
 }
 
+// ---- the sample studio is marked and cleared in one action
+if (want("sample-studio-marks")) {
+  const page = await open("&samples=1");
+  await page.locator('[data-testid="sample-badge"]').first().waitFor({ timeout: 5000 }).catch(() => {});
+  check(await tid(page, "demo-samples").count() === 1 && await page.locator('[data-testid="sample-badge"]').count() === 1, "sample sources are marked and a banner says they are samples", "no mark");
+  await tid(page, "demo-clear").click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="demo-samples"]') && !document.querySelector('[data-testid="sample-badge"]'), null, { timeout: 5000 }).catch(() => {});
+  check(await tid(page, "demo-samples").count() === 0 && await page.locator('[data-testid="sample-badge"]').count() === 0, "one action clears the samples", "still there");
+  await page.context().close();
+  const plain = await open();
+  check(await tid(plain, "demo-samples").count() === 0, "no sample banner without samples", "banner");
+  await plain.context().close();
+}
+
 // ---- edit timeline shows the titles that were on air
 if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();

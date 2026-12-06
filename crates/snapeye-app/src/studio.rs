@@ -222,6 +222,81 @@ fn store_package() -> bool {
             .unwrap_or(false)
 }
 
+/// The sample studio (design/demo-studio), carried in the program and written beside the settings
+/// the first time it is needed.
+macro_rules! pack {
+    ($($f:literal),+ $(,)?) => {
+        &[$(($f, include_bytes!(concat!("../../../design/demo-studio/", $f)) as &[u8])),+]
+    };
+}
+const DEMO_FILES: &[(&str, &[u8])] = pack![
+    "demo-studio.json",
+    "cameras/wide.jpg",
+    "cameras/host.jpg",
+    "cameras/guest.jpg",
+    "cameras/desk.jpg",
+    "graphics/lower-third.png",
+    "graphics/name-strap.png",
+    "graphics/logo-bug.png",
+    "graphics/title-card.jpg",
+    "graphics/slide.jpg",
+    "media/clip.mp4",
+];
+
+fn data_dir() -> Result<std::path::PathBuf, String> {
+    let settings = snapeye_output::settings_path().map_err(|e| e.to_string())?;
+    Ok(settings.parent().ok_or("no settings folder")?.to_path_buf())
+}
+
+fn demo_dir() -> Result<std::path::PathBuf, String> {
+    let dir = data_dir()?.join("demo-studio");
+    for (name, bytes) in DEMO_FILES {
+        let path = dir.join(name);
+        if std::fs::read(&path).ok().as_deref() != Some(*bytes) {
+            std::fs::create_dir_all(path.parent().ok_or("no folder")?)
+                .map_err(|e| e.to_string())?;
+            std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(dir)
+}
+
+/// `auto` loads the sample studio into a new set-up unless the person has cleared it before; `clear`
+/// removes every sample and remembers that; `load` brings them back. Answers whether samples are in.
+/// (`SNAPEYE_NO_DEMO` keeps `auto` out of the way for scripted tests and captures.)
+#[tauri::command(async)]
+pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Result<bool, String> {
+    use studio_host::demo;
+    let cleared = data_dir()?.join("studio-samples-cleared");
+    match action.as_str() {
+        "clear" => {
+            demo::clear(&state)?;
+            std::fs::write(&cleared, b"").map_err(|e| e.to_string())?;
+            return Ok(false);
+        }
+        "load" => {
+            let _ = std::fs::remove_file(&cleared);
+        }
+        "auto" => {
+            if cleared.exists() || std::env::var_os("SNAPEYE_NO_DEMO").is_some() {
+                return Ok(false);
+            }
+            if demo::own_setup(&state)? {
+                return Ok(false);
+            }
+        }
+        other => return Err(format!("unknown action '{other}'")),
+    }
+    if demo::loaded(&state) {
+        return Ok(true);
+    }
+    let pack = demo::Pack::load(&demo_dir()?)?;
+    for problem in demo::load(&state, &pack, &Default::default())? {
+        crate::app::log_line(&format!("studio samples: {problem}"));
+    }
+    Ok(true)
+}
+
 /// Open the Studio window (or bring it forward). The engine starts with its first request.
 pub fn open_studio(app: &AppHandle) {
     #[cfg(windows)]

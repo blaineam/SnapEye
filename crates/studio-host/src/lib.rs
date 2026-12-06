@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 mod chat;
 mod clips;
 mod cues;
+pub mod demo;
 mod extras;
 mod guests;
 pub use studio_audio_rt::inputs;
@@ -1404,11 +1405,18 @@ impl Rig {
         } else {
             String::new()
         };
-        Ok(serde_json::json!({
+        let mut import = serde_json::json!({
             "path": path, "name": name, "duration_us": probed.duration_us,
             "size_bytes": probed.size_bytes, "has_audio": probed.has_audio,
             "width": probed.width, "height": probed.height, "thumbnail": thumb,
-        }))
+        });
+        // The caller may name the clip (the sample studio's ids start "demo-").
+        for key in ["id", "name"] {
+            if let Some(v) = arg.and_then(|a| a.get(key)).filter(|v| v.is_string()) {
+                import[key] = v.clone();
+            }
+        }
+        Ok(import)
     }
 
     /// Hand the probed file to the studio (under the lock, which only inserts).

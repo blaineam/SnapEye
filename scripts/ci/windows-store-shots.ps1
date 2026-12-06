@@ -13,6 +13,7 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $data = Join-Path $env:RUNNER_TEMP 'store-data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data
+$env:SNAPEYE_NO_DEMO = '1'         # the Studio checks expect the engine's own starting scenes
 $env:SNAPEYE_NO_DIALOG = '1'
 $env:SNAPEYE_PICK_FILE = ''
 $ready = Join-Path $env:RUNNER_TEMP 'store-pick.ready'

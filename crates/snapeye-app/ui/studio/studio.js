@@ -152,6 +152,7 @@ function renderBanners(s) {
   const A = s.presentation?.autopilot;
   if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. The autopilot resumes in <b data-count="aphold" data-no-i18n></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
   if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Autopilot moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small primary" data-act="auto_undo">Undo</button></div>`);
+  if (engine.demo && s.scenes.some((x) => /^(c-)?demo-/.test(x.id))) parts.push(`<div class="banner info" data-testid="demo-samples"><span class="grow">Sample set-up: these cameras, titles and sounds are examples.</span><button class="btn small" data-act="demo_clear" data-testid="demo-clear">Clear samples</button></div>`);
   const key = JSON.stringify(parts);
   if (key !== lastBanner) { lastBanner = key; $("#notices").innerHTML = parts.join("") + s.notices.slice(-1).map((n) => `<div class="banner" data-testid="notice"><span class="grow">${esc(n.text)}</span><button class="btn small quiet" data-act="dismiss_notice" data-arg="${n.id}">OK</button></div>`).join(""); lastNoticeId = s.notices.at(-1)?.id; }
   else if (s.notices.at(-1)?.id !== lastNoticeId) { lastBanner = ""; renderBanners(s); }
@@ -207,6 +208,7 @@ document.addEventListener("click", (e) => {
   const arg = a.dataset.arg;
   const act = a.dataset.act;
   if (act === "tab") return tabTo(arg);
+  if (act === "demo_clear") return void engine.demo.clear().catch((err) => ctx.fail(err));
   if (ctx.local?.[act]) return ctx.local[act](a, e);
   send(act, arg === undefined ? undefined : arg === "true" ? true : arg === "false" ? false : (/^-?\d+(\.\d+)?$/.test(arg) ? +arg : arg));
 });
@@ -241,6 +243,7 @@ const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindin
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
 engine.start?.();
+if (!remote) engine.demo?.auto().catch((e) => ctx.fail(e));   // a new set-up opens with the sample studio
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
 if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }

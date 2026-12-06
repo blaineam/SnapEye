@@ -11,6 +11,7 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $data = Join-Path $env:RUNNER_TEMP 'snapeye-data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data      # settings live here, not in the runner profile
+$env:SNAPEYE_NO_DEMO = '1'         # the Studio checks expect the engine's own starting scenes
 $env:SNAPEYE_NO_DIALOG = '1'       # no message boxes
 
 Add-Type -TypeDefinition @'

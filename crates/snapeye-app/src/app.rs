@@ -250,6 +250,7 @@ pub fn run() {
             crate::studio::studio_log,
             crate::studio::studio_open_url,
             crate::studio::studio_support_info,
+            crate::studio::studio_demo,
             crate::pick::studio_pick_file,
             crate::edit::markup_state,
             crate::edit::markup_set,
