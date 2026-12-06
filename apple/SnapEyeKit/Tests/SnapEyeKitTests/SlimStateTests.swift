@@ -44,3 +44,13 @@ final class SlimStateTests: XCTestCase {
         XCTAssertEqual(t.fetched, ["layouts"], "only the one that changed")
     }
 }
+
+final class StripSceneTests: XCTestCase {
+    func testHiddenBuiltInScenesStayOutOfTheStrip() throws {
+        final class T: StudioTransport {
+            func send(_ r: String) -> String? { #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"preview":null,"items":[{"kind":"scene","id":"a","name":"A"},{"kind":"scene","id":"pause-card","name":"Paused","hidden":true},{"kind":"scene","id":"b","name":"B","hidden":false}]}}"# }
+        }
+        let s = try StudioClient(transport: T()).state()
+        XCTAssertEqual(s.scenes.count, 3); XCTAssertEqual(s.stripScenes.map(\.itemID), ["a", "b"])
+    }
+}

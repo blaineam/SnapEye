@@ -12,7 +12,6 @@ final class DemoStudioLoaderTests: XCTestCase {
     func testLoadBuildsTheSampleScenesAndClearRemovesThemAgain() throws {
         let defaults = UserDefaults(suiteName: "snapeye.demo.test.\(UUID().uuidString)")!
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
-        let before = items(host).filter { $0["kind"] as? String == "scene" }.compactMap { $0["id"] as? String }
         let loader = DemoStudioLoader(host: host, folder: Self.pack, defaults: defaults)
         XCTAssertTrue(loader.shouldLoad)
         XCTAssertTrue(loader.load())
@@ -20,9 +19,10 @@ final class DemoStudioLoaderTests: XCTestCase {
         print("DEMO-REFUSALS: \(loader.lastRefusals)")
         let scenes = items(host).filter { $0["kind"] as? String == "scene" }.compactMap { $0["id"] as? String }
         for s in ["demo-single", "demo-wide-s", "demo-two-up", "demo-pip", "demo-screen", "demo-title"] { XCTAssertTrue(scenes.contains(s), "scene \(s) in \(scenes)") }
-        for b in before { XCTAssertTrue(scenes.contains(b), "saved scene \(b) kept") }
+        for placeholder in ["wide", "closeup", "standby"] { XCTAssertFalse(scenes.contains(placeholder), "the colour placeholder \(placeholder) is gone: \(scenes)") }
         XCTAssertEqual(loader.lastRefusals, [], "nothing refused")
         let chans = items(host).filter { $0["kind"] as? String == "channel" }.compactMap { $0["id"] as? String }
+        XCTAssertFalse(chans.contains("mic1") || chans.contains("mic2"), "no empty starter microphones: \(chans)")
         for c in ["demo-mic-host", "demo-mic-guest", "demo-music"] { XCTAssertTrue(chans.contains(c), "channel \(c) in \(chans)") }
         XCTAssertGreaterThanOrEqual(scenes.filter { $0.hasPrefix("demo-") || $0 == "clip" }.count, 7, "all seven sample scenes: \(scenes)")
         let layouts = items(host).filter { $0["kind"] as? String == "scene_layout" }
@@ -35,7 +35,7 @@ final class DemoStudioLoaderTests: XCTestCase {
         let after = items(host).filter { $0["kind"] as? String == "scene" }.compactMap { $0["id"] as? String }
         XCTAssertFalse(after.contains { $0.hasPrefix("demo-") || $0 == "clip" }, "samples cleared: \(after)")
         XCTAssertFalse(items(host).filter { $0["kind"] as? String == "channel" }.compactMap { $0["id"] as? String }.contains { $0.hasPrefix("demo-") }, "sample channels cleared")
-        for b in before { XCTAssertTrue(after.contains(b), "saved scene \(b) kept after clear") }
+        XCTAssertEqual(after.filter { !["pause-card", "audio-only"].contains($0) }, ["scene-1"], "clearing leaves one empty scene, not the colours")
         XCTAssertFalse(loader.shouldLoad, "cleared stays cleared")
     }
 
@@ -47,7 +47,7 @@ final class DemoStudioLoaderTests: XCTestCase {
         let h1 = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let l1 = DemoStudioLoader(host: h1, folder: Self.pack, defaults: defaults)
         XCTAssertTrue(l1.load()); defer { l1.stop() }
-        _ = h1.dispatch(["op": "press", "id": "preview:wide"]); _ = h1.dispatch(["op": "press", "id": "cut"]); _ = h1.dispatch(["op": "press", "id": "preview:closeup"])
+        _ = h1.dispatch(["op": "press", "id": "preview:demo-single"]); _ = h1.dispatch(["op": "press", "id": "cut"]); _ = h1.dispatch(["op": "press", "id": "preview:demo-wide-s"])
         _ = h1.dispatch(["op": "press", "id": "layout_clear", "arg": ["scene": "demo-pip"]])
         XCTAssertEqual(h1.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "demo-pip"]])?["ok"] as? Bool, true, "the person deletes a sample")
         l1.noteRemovals(presentIDs: l1.presentIDs())

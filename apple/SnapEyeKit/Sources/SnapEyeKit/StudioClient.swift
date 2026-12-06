@@ -106,6 +106,8 @@ public struct StudioState: Equatable, Sendable, Decodable {
     public func option(_ id: String) -> StudioOption? { options.first { $0.id == id } }
     public func items(_ kind: String) -> [StudioItem] { items.filter { $0.kind == kind } }
     public var scenes: [StudioItem] { items("scene") }
+    /// The scenes a strip shows: the engine's holding card and audio-only scene stay out until they are used (`hidden`).
+    public var stripScenes: [StudioItem] { scenes.filter { $0.raw["hidden"]?.bool != true } }
     public var cues: [StudioItem] { items("cue") }
     public var channels: [StudioItem] { items("channel") }
     public var buses: [StudioItem] { items("bus") }

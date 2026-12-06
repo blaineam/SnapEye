@@ -71,6 +71,7 @@ final class DemoStudioLoader {
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }
+        dropStarterPlaceholders()
 
         if let st = m.start {          // the opening state: the program scene on air, the next one in preview
             _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
@@ -82,6 +83,14 @@ final class DemoStudioLoader {
         defaults.set(true, forKey: Self.loadedKey)
         startFeeding()
         return true
+    }
+
+    /// A new set-up starts with flat colour placeholder scenes, an unused rundown and two empty microphones; with the sample
+    /// studio on screen they only get in the way. (This runs after the samples are in, so the program is already a sample.)
+    private func dropStarterPlaceholders() {
+        for cue in ["welcome", "message", "close"] { _ = host.dispatch(["op": "press", "id": "cue_remove", "arg": ["id": cue]]) }
+        for source in ["cam1", "cam2", "standby"] { _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": source]]) }   // takes wide, close-up and stand by with them
+        for mic in ["mic1", "mic2"] { _ = host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": mic]]) }
     }
 
     private func press(_ id: String, _ arg: [String: Any]) -> [String: Any]? {
@@ -178,8 +187,15 @@ final class DemoStudioLoader {
         stop()
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         func ids(_ kind: String) -> [String] { items.filter { $0["kind"] as? String == kind }.compactMap { $0["id"] as? String } }
-        // Samples cannot be removed while on air: cut to one of the person's own scenes first.
-        if let own = ids("scene").first(where: { !DemoStudioManifest.isSample($0) }) { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
+        // Samples cannot be removed while on air: cut to one of the person's own scenes first; with none left, one empty scene
+        // is made (never the colour placeholders again).
+        let builtins: Set<String> = ["pause-card", "audio-only"]
+        var own = ids("scene").first { !DemoStudioManifest.isSample($0) && !builtins.contains($0) }
+        if own == nil {
+            _ = press("source_add", ["id": "scene-1", "name": tr("Scene 1"), "scene": true, "kind": ["type": "phone", "peer": "scene-1"]])
+            own = "scene-1"
+        }
+        if let own { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
         for sc in ids("scene") where DemoStudioManifest.isSample(sc) { _ = press("layout_clear", ["scene": sc]) }
         let steps = DemoStudioPlan.clearSteps(sceneIDs: ids("scene"), overlayIDs: ids("overlay"), cueIDs: ids("cue"), channelIDs: ids("channel"), mediaIDs: ids("media_item"), sourceIDs: pictures.keys.map { $0 })
         lastRefusals = []

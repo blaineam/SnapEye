@@ -3,10 +3,9 @@ import AppKit
 import SnapEyeKit
 import SnapEyeMacCore
 
-/// `SnapEye --store-art <folder>` draws the three store pictures at 2880 x 1800 from demo data only and exits.
-/// Nothing is captured, no setting or file of the owner's is read or written; run it under a throwaway bundle id.
-/// The pictures are the real views (the area picker's own drawing, the Studio window, the recorder's overlay maths)
-/// over a drawn desktop, because a hosted runner cannot grant Screen Recording.
+/// `SnapEye --store-art <folder> -AppleLanguages "(de)"` draws this language's store pictures at 2880 x 1800 and exits: the real
+/// views over the real engine with the sample studio, in real titled windows. Nothing is captured from the screen and nothing
+/// of the owner's is read or written (own temporary folders; run it under a throwaway bundle id).
 @MainActor
 enum StoreArt {
     static let size = CGSize(width: 1440, height: 900)   // x2 = 2880 x 1800
@@ -18,7 +17,6 @@ enum StoreArt {
         let out = dir.appendingPathComponent(lang, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         var shots: [(String, NSImage?)] = []
-        if lang == "en" { shots += [("mac-1-quick-capture", render(AnyView(quickCapture))), ("mac-2-recording-camera", render(AnyView(recording)))] }
         shots += await studioShots(language: lang)
         shots.append(("mac-6-presenter", await presenter(language: lang)))
         shots.append(("mac-7-recording-review", await review()))
@@ -36,8 +34,6 @@ enum StoreArt {
         let c = StudioController.shared
         c.start()
         try? await Task.sleep(for: .seconds(1))
-        // The starter's empty microphones are removed and its flat colour placeholder scenes left out of the strip (the sample studio is what shows).
-        for id in ["mic1", "mic2"] { _ = c.host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": id]]) }
         let names = DemoStudioNames.host()
         // Raised above the floating controls so the whole strap is seen.
         _ = c.host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": names.name, "role": names.role], "anchor": "bottom_left", "margin_pct": 14, "size_pct": 30]])
@@ -45,12 +41,10 @@ enum StoreArt {
         let title = c.model.state.items("overlay").first { $0.raw["overlay_kind"]?.string == "design" }?.itemID
         if let title { _ = c.host.dispatch(["op": "press", "id": "design_show", "arg": ["id": title]]) }
         try? await Task.sleep(for: .seconds(5))     // entrance done, pictures and meters moving
-        let shown = StudioModel(transport: WithoutPlaceholders(c.host))
-        await shown.refresh()
         func studio(_ panel: StudioPanel?, editing: String? = nil) async -> NSImage? {
-            await shown.refresh()
-            let view = StudioView(model: shown, pictures: c.pictures, mediaImport: nil, chooseLogo: { nil }, layout: .wide, initialPanel: panel, editingTitle: editing)
-            return await shot(AnyView(view), wait: 2.5)
+            await c.model.refresh()
+            let view = StudioView(model: c.model, pictures: c.pictures, mediaImport: nil, chooseLogo: { nil }, layout: .wide, initialPanel: panel, editingTitle: editing)
+            return await shot(AnyView(view), title: "SnapEye Studio", wait: 2.5)
         }
         let plain = await studio(nil)
         let mixer = await studio(.audio)
@@ -73,7 +67,7 @@ enum StoreArt {
         guard let pdf = deckPDF(titles), let deck = try? SlideDeck(data: pdf) else { return nil }
         let model = PresentationModel(source: SlideDeckSource(deck: deck))
         model.start(); model.go(to: 1)
-        return await shot(AnyView(PresenterView(model: model).background(SE.bg)), wait: 2.5)
+        return await shot(AnyView(PresenterView(model: model).background(SE.bg)), title: tr("Presenter"), wait: 2.5)
     }
 
     static func deckPDF(_ titles: [String]) -> Data? {
@@ -104,149 +98,51 @@ enum StoreArt {
         m.seek(1.2); m.mark(); m.seek(4.6); m.mark(); m.seek(2.4)
         m.trimStart = 1.0; m.trimEnd = max(m.duration - 1.0, 2)
         let view = ReviewView(model: m, stillsFolder: FileManager.default.temporaryDirectory, poster: poster)
-        return await shot(AnyView(view.background(Color(nsColor: .windowBackgroundColor))), wait: 1.5)
+        return await shot(AnyView(view.background(Color(nsColor: .windowBackgroundColor))), title: "SnapEye " + clip.lastPathComponent, wait: 1.5)
     }
 
-    /// Draw a view in a window that is on (but far off) the screen, so its tasks run, at 2880 x 1800.
-    static func shot(_ view: AnyView, wait seconds: Double) async -> NSImage? {
-        let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
-        hosting.frame = NSRect(origin: .zero, size: size)
-        let win = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    /// The app as it appears on a Mac: the view in a real titled window (title bar and traffic lights drawn by AppKit), on a quiet
+    /// desktop backdrop, at 2880 x 1800. The window is on (but far off) the screen so its tasks run.
+    static func shot(_ view: AnyView, title: String, wait seconds: Double) async -> NSImage? {
+        let content = CGSize(width: 1360, height: 822)
+        let hosting = NSHostingView(rootView: view.frame(width: content.width, height: content.height).environment(\.colorScheme, .dark))
+        let win = NSWindow(contentRect: NSRect(origin: .zero, size: content), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        win.title = title
         win.appearance = NSAppearance(named: .darkAqua)
         win.contentView = hosting
         win.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
-        win.orderFrontRegardless()
+        NSApp.setActivationPolicy(.regular)
+        win.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         try? await Task.sleep(for: .seconds(seconds))
-        hosting.layoutSubtreeIfNeeded()
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
-                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        rep.size = size
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        guard let frameView = hosting.superview else { return nil }
+        frameView.layoutSubtreeIfNeeded()
+        let windowSize = frameView.bounds.size
+        func bitmap(_ s: CGSize) -> NSBitmapImageRep? {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(s.width) * 2, pixelsHigh: Int(s.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            rep?.size = s
+            return rep
+        }
+        guard let windowRep = bitmap(windowSize), let canvas = bitmap(size) else { return nil }
+        frameView.cacheDisplay(in: frameView.bounds, to: windowRep)
         win.orderOut(nil)
-        let image = NSImage(size: size); image.addRepresentation(rep)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: canvas)
+        NSGradient(colors: [NSColor(srgbRed: 0.09, green: 0.17, blue: 0.30, alpha: 1), NSColor(srgbRed: 0.20, green: 0.18, blue: 0.38, alpha: 1)])?
+            .draw(in: NSRect(origin: .zero, size: size), angle: -35)
+        let box = NSRect(x: (size.width - windowSize.width) / 2, y: (size.height - windowSize.height) / 2, width: windowSize.width, height: windowSize.height)
+        let shape = NSBezierPath(roundedRect: box, xRadius: 12, yRadius: 12)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow(); shadow.shadowColor = NSColor.black.withAlphaComponent(0.5); shadow.shadowBlurRadius = 30; shadow.shadowOffset = NSSize(width: 0, height: -12); shadow.set()
+        NSColor.black.setFill(); shape.fill()
+        NSGraphicsContext.restoreGraphicsState()
+        shape.addClip()
+        windowRep.draw(in: box)
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size); image.addRepresentation(canvas)
         return image
     }
 
-    // MARK: pictures
-
-    /// A desktop: soft wallpaper, a menu bar and a demo document window.
-    static func desktop(recording: Bool, content: some View = EmptyView()) -> some View {
-        ZStack(alignment: .top) {
-            LinearGradient(colors: [Color(red: 0.10, green: 0.24, blue: 0.38), Color(red: 0.16, green: 0.42, blue: 0.52), Color(red: 0.30, green: 0.30, blue: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            demoWindow.padding(.top, 90).padding(.horizontal, 150).padding(.bottom, 90)
-            content
-            menuBar(recording: recording)
-        }
-        .frame(width: size.width, height: size.height)
-    }
-
-    static var demoWindow: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Circle().fill(.red.opacity(0.8)).frame(width: 12)
-                Circle().fill(Color.gray.opacity(0.5)).frame(width: 12); Circle().fill(.green.opacity(0.8)).frame(width: 12)
-                Spacer(); Text("Launch plan").font(.system(size: 13, weight: .medium)).foregroundColor(.black.opacity(0.6)); Spacer()
-            }.padding(.horizontal, 14).frame(height: 40).background(Color(white: 0.94))
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(["Overview", "Schedule", "Budget", "Team", "Notes"], id: \.self) { Text(LocalizedStringKey($0)).font(.system(size: 15)).foregroundColor(.black.opacity(0.65)) }
-                    Spacer()
-                }.padding(20).frame(width: 200, alignment: .leading).background(Color(white: 0.97))
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Spring launch").font(.system(size: 34, weight: .bold)).foregroundColor(.black.opacity(0.85))
-                    Text("Everything the team needs for the first week, in one place.").font(.system(size: 17)).foregroundColor(.black.opacity(0.55))
-                    HStack(spacing: 18) {
-                        ForEach([("Posts", "24"), ("Videos", "6"), ("Emails", "3")], id: \.0) { k, v in
-                            VStack(alignment: .leading, spacing: 4) { Text(v).font(.system(size: 38, weight: .bold)); Text(LocalizedStringKey(k)).font(.system(size: 14)).foregroundColor(.black.opacity(0.5)) }
-                                .foregroundColor(.black.opacity(0.85)).padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(Color(red: 0.88, green: 0.94, blue: 0.97)))
-                        }
-                    }
-                    ForEach(0..<4, id: \.self) { i in
-                        HStack { Circle().fill(Color(red: 0.16, green: 0.5, blue: 0.6)).frame(width: 10); Text(LocalizedStringKey(["Finish the intro video", "Review captions", "Send the newsletter", "Post the announcement"][i])).font(.system(size: 16)).foregroundColor(.black.opacity(0.7)); Spacer() }
-                    }
-                    Spacer()
-                }.padding(32).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(Color.white)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14)).shadow(color: .black.opacity(0.35), radius: 30, y: 14)
-    }
-
-    static func menuBar(recording: Bool) -> some View {
-        HStack(spacing: 18) {
-            Image(systemName: "applelogo"); Text("SnapEye").fontWeight(.bold)
-            Text("File"); Text("Edit"); Text("View"); Text("Window")
-            Spacer()
-            if recording {
-                HStack(spacing: 6) { Circle().fill(Color(red: 0.89, green: 0.16, blue: 0.25)).frame(width: 9); Text("00:42").monospacedDigit() }
-            }
-            Image(nsImage: MenuBarIcon.image(recording: recording)).renderingMode(.template)
-            Image(systemName: "wifi"); Image(systemName: "battery.100"); Text("Tue 9:41 AM")
-        }
-        .font(.system(size: 14)).foregroundColor(.white).padding(.horizontal, 16).frame(height: 30).frame(maxWidth: .infinity)
-        .background(.black.opacity(0.35))
-    }
-
-    /// The area picker's real drawing (veil, selection, size readout) over the desktop.
-    static var quickCapture: some View {
-        desktop(recording: false, content: RegionDemo())
-    }
-
-    struct RegionDemo: NSViewRepresentable {
-        func makeNSView(context: Context) -> NSView {
-            let v = RegionPicker.DragView(frame: NSRect(origin: .zero, size: StoreArt.size)); v.scale = 2
-            v.start = NSPoint(x: 300, y: 200); v.current = NSPoint(x: 1120, y: 660)
-            return v
-        }
-        func updateNSView(_ v: NSView, context: Context) {}
-    }
-
-    /// A recording in progress: the screen with the camera overlay placed by the recorder's own rule, and the red badge.
-    static var recording: some View {
-        let cam = StudioDemoTransport.testPicture(1, size: CGSize(width: 640, height: 360))
-        let r = Compositor.overlayRect(frame: (Int(size.width), Int(size.height)), camera: (16, 9), corner: .bottomRight, fraction: 0.22)
-        return desktop(recording: true, content: ZStack(alignment: .topLeading) {
-            Color.clear
-            if let cam {
-                Image(decorative: cam, scale: 1).resizable().scaledToFill()
-                    .frame(width: r.width, height: r.height).clipShape(RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.8), lineWidth: 3))
-                    .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
-                    .offset(x: r.minX, y: size.height - r.maxY)   // Core Image origin is bottom-left
-            }
-        })
-    }
-
-    // MARK: rendering
-
-    static func render(_ view: AnyView) -> NSImage? {
-        let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height).environment(\.colorScheme, .light))
-        hosting.frame = NSRect(origin: .zero, size: size)
-        let win = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        win.appearance = NSAppearance(named: .aqua)
-        win.contentView = hosting
-        win.displayIfNeeded(); hosting.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return nil }
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
-        let image = NSImage(size: size); image.addRepresentation(rep)
-        return image
-    }
 }
 
-/// The engine as it is, except that the flat colour placeholder scenes of a fresh set-up are not listed.
-final class WithoutPlaceholders: StudioTransport, @unchecked Sendable {
-    static let hidden: Set<String> = ["wide", "closeup", "standby", "pause-card", "audio-only"]
-    private let base: StudioHost
-    init(_ base: StudioHost) { self.base = base }
-    func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? { base.designPreview(request) }
-    func send(_ request: String) -> String? {
-        let reply = base.send(request)
-        guard let reply,
-              var top = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any],
-              var state = top["state"] as? [String: Any], let items = state["items"] as? [[String: Any]] else { return reply }
-        state["items"] = items.filter { !($0["kind"] as? String == "scene" && Self.hidden.contains($0["id"] as? String ?? "")) }
-        top["state"] = state
-        return (try? JSONSerialization.data(withJSONObject: top)).map { String(decoding: $0, as: UTF8.self) } ?? reply
-    }
-}

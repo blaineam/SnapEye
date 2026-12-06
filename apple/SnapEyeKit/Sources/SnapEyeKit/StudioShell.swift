@@ -326,7 +326,7 @@ extension StudioView {
     // MARK: the strip of sources
     var stripContent: some View {
         HStack(spacing: SE.s1) {
-            ForEach(Array(s.scenes.enumerated()), id: \.element.id) { index, sc in tile(sc, key: index < 9 ? "\(index + 1)" : nil) }
+            ForEach(Array(s.stripScenes.enumerated()), id: \.element.id) { index, sc in tile(sc, key: index < 9 ? "\(index + 1)" : nil) }
             Button { panel = .scenes } label: {
                 Image(systemName: "plus").font(.title3).frame(width: 56, height: 56).background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
             }.buttonStyle(.plain).foregroundStyle(.white).help("Add a source").accessibilityLabel("Add a source").accessibilityIdentifier("studio-strip-add")
