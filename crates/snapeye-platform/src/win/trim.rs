@@ -437,3 +437,103 @@ pub fn extract_frame(path: &Path, time_us: u64) -> Result<snapeye_core::Frame> {
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Media::MediaFoundation::{MFCreateMemoryBuffer, MFCreateSample};
+
+    /// 2 s at 30 fps, 320x240: red for the first second and blue for the second, with a green
+    /// square in the top left corner so an upside-down picture is caught.
+    fn write_clip(path: &Path) -> Result<()> {
+        let _mf = Mf::start()?;
+        let name = wide(path);
+        // SAFETY: Media Foundation calls on objects created here; the buffer is filled only
+        // while locked and within its length.
+        unsafe {
+            let writer =
+                MFCreateSinkWriterFromURL(PCWSTR(name.as_ptr()), None, None).map_err(be)?;
+            let kind = |subtype: &GUID| -> Result<IMFMediaType> {
+                let t: IMFMediaType = MFCreateMediaType().map_err(be)?;
+                t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+                    .map_err(be)?;
+                t.SetGUID(&MF_MT_SUBTYPE, subtype).map_err(be)?;
+                t.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)
+                    .map_err(be)?;
+                t.SetUINT64(&MF_MT_FRAME_SIZE, pack(320, 240)).map_err(be)?;
+                t.SetUINT64(&MF_MT_FRAME_RATE, pack(30, 1)).map_err(be)?;
+                t.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))
+                    .map_err(be)?;
+                Ok(t)
+            };
+            let out = kind(&MFVideoFormat_H264)?;
+            out.SetUINT32(&MF_MT_AVG_BITRATE, 2_000_000).map_err(be)?;
+            let stream = writer.AddStream(&out).map_err(be)?;
+            let input = kind(&MFVideoFormat_RGB32)?;
+            input
+                .SetUINT32(&MF_MT_DEFAULT_STRIDE, 320 * 4)
+                .map_err(be)?;
+            writer.SetInputMediaType(stream, &input, None).map_err(be)?;
+            writer.BeginWriting().map_err(be)?;
+            let len = 320 * 240 * 4;
+            for i in 0..60i64 {
+                let buffer = MFCreateMemoryBuffer(len as u32).map_err(be)?;
+                let mut ptr = std::ptr::null_mut();
+                buffer.Lock(&mut ptr, None, None).map_err(be)?;
+                let pixels = std::slice::from_raw_parts_mut(ptr, len);
+                for y in 0..240 {
+                    for x in 0..320 {
+                        let bgra: [u8; 4] = if x < 60 && y < 60 {
+                            [0, 220, 0, 255]
+                        } else if i < 30 {
+                            [0, 0, 220, 255]
+                        } else {
+                            [220, 0, 0, 255]
+                        };
+                        pixels[(y * 320 + x) * 4..][..4].copy_from_slice(&bgra);
+                    }
+                }
+                buffer.Unlock().map_err(be)?;
+                buffer.SetCurrentLength(len as u32).map_err(be)?;
+                let sample = MFCreateSample().map_err(be)?;
+                sample.AddBuffer(&buffer).map_err(be)?;
+                sample.SetSampleTime(i * 333_333).map_err(be)?;
+                sample.SetSampleDuration(333_333).map_err(be)?;
+                writer.WriteSample(stream, &sample).map_err(be)?;
+            }
+            writer.Finalize().map_err(be)
+        }
+    }
+
+    #[test]
+    fn a_frame_is_taken_at_the_asked_time_the_right_way_up() {
+        let dir = std::env::temp_dir().join(format!("snapeye-still-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("clip.mp4");
+        write_clip(&clip).unwrap();
+        for (time_us, first_half) in [(0, true), (500_000, true), (1_500_000, false)] {
+            let f = extract_frame(&clip, time_us).unwrap();
+            assert_eq!((f.width, f.height), (320, 240));
+            // (red, green, blue) of one pixel of the BGRA frame.
+            let rgb = |x: usize, y: usize| {
+                let o = y * f.stride + x * 4;
+                (f.data[o + 2], f.data[o + 1], f.data[o])
+            };
+            let (r, _, b) = rgb(160, 120);
+            if first_half {
+                assert!(r > 170 && b < 90, "at {time_us} us wanted red, got {r} {b}");
+            } else {
+                assert!(
+                    b > 170 && r < 90,
+                    "at {time_us} us wanted blue, got {r} {b}"
+                );
+            }
+            let (r, g, b) = rgb(30, 30);
+            assert!(
+                g > 150 && r < 110 && b < 110,
+                "the green corner is not top left: {r} {g} {b}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
