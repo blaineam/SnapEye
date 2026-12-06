@@ -33,6 +33,8 @@ studio-slides-out = { path = "../studio-slides-out" }
 studio-au = { path = "../studio-au" }
 
 [target.'cfg(windows)'.dependencies]
+# Capturing the bound inputs (WASAPI).
+studio-audio-rt = { path = "../studio-audio-rt", features = ["cpal"] }
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 # Microphone capture for the autopilot (WASAPI); elsewhere a recorder program is used.
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }

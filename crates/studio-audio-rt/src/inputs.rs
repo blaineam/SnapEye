@@ -51,6 +51,51 @@ struct Binding {
     channels: Vec<u32>,
 }
 
+/// A bound channel: what a capture has to read and where the sound goes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Route {
+    pub channel: String,
+    pub device: String,
+    /// 1-based channel numbers of the device, averaged to the channel's mono input.
+    pub channels: Vec<u32>,
+}
+
+/// What a capture shares with the surface: it reports the devices the machine has and reads which
+/// channels want which of them. Cloning shares it. A host that captures in the same process (the
+/// Windows and Linux apps) uses this; apps that capture elsewhere use the `input_devices` press and
+/// the state.
+#[derive(Clone, Default)]
+pub struct Wiring {
+    devices: Arc<Mutex<Vec<InputDevice>>>,
+    routes: Arc<Mutex<Vec<Route>>>,
+}
+
+impl Wiring {
+    /// Replace the list of devices the machine has now.
+    pub fn report(&self, devices: Vec<InputDevice>) {
+        *self.devices.lock().unwrap_or_else(|e| e.into_inner()) = devices;
+    }
+
+    pub fn devices(&self) -> Vec<InputDevice> {
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// The bound channels, whether or not their device is there.
+    pub fn routes(&self) -> Vec<Route> {
+        self.routes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn publish(&self, routes: Vec<Route>) {
+        *self.routes.lock().unwrap_or_else(|e| e.into_inner()) = routes;
+    }
+}
+
 struct Chan {
     binding: Option<Binding>,
     /// Set by `input_state`; cleared when the device list changes.
@@ -69,7 +114,7 @@ pub struct InputsSurface {
     builtin: BuiltinHost,
     other: Box<dyn PluginHost + Send>,
     catalog: Vec<PluginInfo>,
-    devices: Vec<InputDevice>,
+    wiring: Wiring,
     chans: BTreeMap<String, Chan>,
     demos: Demos,
 }
@@ -118,7 +163,7 @@ impl InputsSurface {
             builtin: BuiltinHost::default(),
             catalog: vec![],
             other,
-            devices: vec![],
+            wiring: Wiring::default(),
             chans: BTreeMap::new(),
             demos: Arc::new(Mutex::new(BTreeMap::new())),
         };
@@ -173,10 +218,30 @@ impl InputsSurface {
 
     /// Replace the list of input devices the system has now (the same as the `input_devices` press).
     pub fn set_devices(&mut self, devices: Vec<InputDevice>) {
-        self.devices = devices;
+        self.wiring.report(devices);
         for c in self.chans.values_mut() {
             c.forced = None;
         }
+    }
+
+    /// The shared view a capture uses (see [`Wiring`]).
+    pub fn wiring(&self) -> Wiring {
+        self.wiring.clone()
+    }
+
+    fn publish(&self) {
+        self.wiring.publish(
+            self.chans
+                .iter()
+                .filter_map(|(id, c)| {
+                    c.binding.as_ref().map(|b| Route {
+                        channel: id.clone(),
+                        device: b.device.clone(),
+                        channels: b.channels.clone(),
+                    })
+                })
+                .collect(),
+        );
     }
 
     fn register_clean(&mut self, id: &str) {
@@ -232,7 +297,7 @@ impl InputsSurface {
         if let Some(ok) = c.forced {
             return if ok { "ok" } else { "missing" };
         }
-        match self.devices.iter().find(|d| d.id == b.device) {
+        match self.wiring.devices().iter().find(|d| d.id == b.device) {
             Some(d) if b.channels.iter().all(|n| *n <= d.channels) => "ok",
             _ => "missing",
         }
@@ -247,7 +312,7 @@ impl InputsSurface {
                 "Name one or two channels of the input, counting from 1",
             ));
         }
-        if let Some(d) = self.devices.iter().find(|d| d.id == device) {
+        if let Some(d) = self.wiring.devices().iter().find(|d| d.id == device) {
             if let Some(n) = channels.iter().find(|n| **n > d.channels) {
                 return Err(refused(format!(
                     "{} has {} channel{}, not {n}",
@@ -652,6 +717,30 @@ impl InputsSurface {
         }
         Ok(())
     }
+
+    fn press_inner(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Result<(), PressError> {
+        match id {
+            "channel_add" => self.add_channel(arg),
+            "channel_remove" => self.remove_channel(arg),
+            "channel_rename" => self.rename_channel(arg),
+            "channel_input" => self.bind(arg),
+            "input_devices" => self.report_devices(arg),
+            "input_state" => self.force_state(arg),
+            "plugin_add" | "plugin_remove" | "plugin_bypass" => self.plugin_edit(id, arg),
+            _ => {
+                let mut a = self
+                    .audio
+                    .lock()
+                    .map_err(|_| refused("The engine stopped"))?;
+                a.mixer().press(now, id, arg)
+            }
+        }
+    }
 }
 
 fn parse_channels(v: Option<&Value>) -> Result<Vec<u32>, PressError> {
@@ -739,13 +828,14 @@ impl Surface for InputsSurface {
                 }
             }
         }
-        for d in &self.devices {
+        let devices = self.wiring.devices();
+        for d in &devices {
             v.items
                 .push(json!({"kind": "input_device", "id": d.id, "name": d.name,
                 "channels": d.channels, "default": d.default, "present": true}));
         }
         // a bound device that is not in the list still shows, so the page can name what is missing
-        let mut seen: Vec<&str> = self.devices.iter().map(|d| d.id.as_str()).collect();
+        let mut seen: Vec<&str> = devices.iter().map(|d| d.id.as_str()).collect();
         for c in self.chans.values() {
             if let Some(b) = &c.binding {
                 if !seen.contains(&b.device.as_str()) {
@@ -766,22 +856,9 @@ impl Surface for InputsSurface {
     }
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
-        match id {
-            "channel_add" => self.add_channel(arg),
-            "channel_remove" => self.remove_channel(arg),
-            "channel_rename" => self.rename_channel(arg),
-            "channel_input" => self.bind(arg),
-            "input_devices" => self.report_devices(arg),
-            "input_state" => self.force_state(arg),
-            "plugin_add" | "plugin_remove" | "plugin_bypass" => self.plugin_edit(id, arg),
-            _ => {
-                let mut a = self
-                    .audio
-                    .lock()
-                    .map_err(|_| refused("The engine stopped"))?;
-                a.mixer().press(now, id, arg)
-            }
-        }
+        let done = self.press_inner(now, id, arg);
+        self.publish();
+        done
     }
 
     fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {

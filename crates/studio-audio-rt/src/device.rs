@@ -237,6 +237,77 @@ fn build_input(
     .map_err(audio)
 }
 
+/// Capture every channel of the input called `name`, interleaved, as the device delivers it:
+/// `on_block(samples, channels, sample_rate)`. `on_error` runs if the stream breaks (unplugged).
+pub fn open_input(
+    name: &str,
+    mut on_block: impl FnMut(&[f32], usize, u32) + Send + 'static,
+    mut on_error: impl FnMut() + Send + 'static,
+) -> Result<Capture, DeviceError> {
+    let host = cpal::default_host();
+    let dev = host
+        .input_devices()
+        .map_err(audio)?
+        .find(|d| d.description().is_ok_and(|n| n.name() == name))
+        .ok_or_else(|| audio(format!("the input device \"{name}\" is not there")))?;
+    let cfg = dev.default_input_config().map_err(audio)?;
+    let (rate, ch, format) = (
+        cfg.sample_rate(),
+        cfg.channels() as usize,
+        cfg.sample_format(),
+    );
+    let config: StreamConfig = cfg.into();
+    let err = move |e: cpal::Error| {
+        eprintln!("audio stream error: {e}");
+        on_error();
+    };
+    let stream = match format {
+        SampleFormat::F32 => dev.build_input_stream(
+            config,
+            move |d: &[f32], _: &cpal::InputCallbackInfo| on_block(d, ch, rate),
+            err,
+            None,
+        ),
+        SampleFormat::I16 => {
+            let mut scratch: Vec<f32> = vec![];
+            dev.build_input_stream(
+                config,
+                move |d: &[i16], _: &cpal::InputCallbackInfo| {
+                    scratch.clear();
+                    scratch.extend(d.iter().map(|s| *s as f32 / 32768.0));
+                    on_block(&scratch, ch, rate);
+                },
+                err,
+                None,
+            )
+        }
+        SampleFormat::I32 => {
+            let mut scratch: Vec<f32> = vec![];
+            dev.build_input_stream(
+                config,
+                move |d: &[i32], _: &cpal::InputCallbackInfo| {
+                    scratch.clear();
+                    scratch.extend(d.iter().map(|s| *s as f32 / 2_147_483_648.0));
+                    on_block(&scratch, ch, rate);
+                },
+                err,
+                None,
+            )
+        }
+        other => {
+            return Err(audio(format!(
+                "the input device uses {other}, which is not supported yet"
+            )))
+        }
+    }
+    .map_err(audio)?;
+    stream.play().map_err(audio)?;
+    Ok(Capture {
+        _stream: stream,
+        sample_rate: rate,
+    })
+}
+
 /// A running microphone capture. Dropping it stops capture.
 pub struct Capture {
     _stream: Stream,

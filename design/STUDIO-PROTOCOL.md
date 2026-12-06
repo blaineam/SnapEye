@@ -662,6 +662,12 @@ pan, mute, solo, the clean-up (`cleanup_*` presses) and the plug-in chain (`plug
 (`Engine::parameters`, `set_param`, automation) for the plug-in editor panel. There is no input
 trim: the clean-up's leveller and the fader are the level controls.
 
+**Capture on Windows and Linux** is the host's own (`studio_host::capture`, on with
+`HostConfig::capture_inputs`; the desktop app turns it on): it reports the machine's devices
+(`input_devices` is not needed from the page), opens each device a channel is bound to, averages the
+bound channels to mono, brings them to 48 kHz and feeds the channel. A device's `id` is its name on
+Windows and its PulseAudio source name on Linux. macOS, iOS and Android apps capture themselves.
+
 Host side: `HostConfig::on_monitor(left, right)` receives the monitor bus (not delayed) to play on
 the host's headphone output; `HostConfig::on_audio` stays the program.
 

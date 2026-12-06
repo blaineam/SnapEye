@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+pub mod capture;
 mod chat;
 mod clips;
 mod cues;
@@ -150,6 +151,9 @@ pub struct HostConfig {
     /// Called with each block of the monitor bus (the channels switched to monitor), for headphones
     /// or a talkback return: the host plays it on whatever output it chose. Not delayed.
     pub on_monitor: Option<AudioHook>,
+    /// Open the inputs the channels are bound to and feed them (see [`capture`]). The Windows and
+    /// Linux apps turn this on; apps that capture themselves (macOS, iOS, Android) leave it off.
+    pub capture_inputs: bool,
     /// The local address a paired phone's WebRTC connection listens on.
     pub phone_bind: String,
 }
@@ -204,6 +208,7 @@ impl Default for HostConfig {
             on_tick: None,
             on_audio: None,
             on_monitor: None,
+            capture_inputs: false,
             phone_bind: "0.0.0.0:0".into(),
         }
     }
@@ -813,6 +818,35 @@ impl Captions {
             "hearing": hearing, "onAir": on_air,
             "cues": self.cues.iter().map(|c| serde_json::json!({"id": c.id, "start": c.start / 1000, "end": c.end / 1000, "text": c.text, "fixed": false})).collect::<Vec<_>>(),
         })
+    }
+}
+
+/// Capture the bound inputs into the mixer's input queues (the same ones `feed_audio` fills).
+fn start_capture(
+    wiring: inputs::Wiring,
+    queues: phone::PhoneAudio,
+) -> Option<capture::CaptureThread> {
+    let feed: capture::Feed = Arc::new(move |channel, mono| {
+        let Ok(mut all) = queues.lock() else { return 0 };
+        let q = all.entry(channel.to_string()).or_default();
+        q.extend(mono.iter().copied());
+        while q.len() > capture::MOST_WAITING {
+            q.pop_front();
+        }
+        q.len()
+    });
+    #[cfg(windows)]
+    {
+        capture::spawn(capture::wasapi::Wasapi::default, wiring, feed)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        capture::spawn(capture::pulse::Pulse::default, wiring, feed)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = (wiring, feed);
+        None
     }
 }
 
@@ -1725,6 +1759,8 @@ pub struct Running {
     outputs: Arc<Outputs>,
     follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
     surface: CompositeSurface,
+    /// Capturing the bound inputs; closed with the engine.
+    _capture: Option<capture::CaptureThread>,
     start: Instant,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -1977,6 +2013,7 @@ fn start(config: &HostConfig) -> Running {
     inputs_surface.adopt("mic2");
     let clean = inputs_surface.clean_rig();
     let demos = inputs_surface.demos();
+    let wiring = inputs_surface.wiring();
     if let Ok(mut g) = rig.lock() {
         g.audio = Some(audio.clone());
     }
@@ -2012,6 +2049,10 @@ fn start(config: &HostConfig) -> Running {
     let rig_keep = rig.clone();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
+    let capture_thread = config
+        .capture_inputs
+        .then(|| start_capture(wiring, phone_audio.clone()))
+        .flatten();
     let demos_tick = demos.clone();
     let outputs = Arc::new(Outputs::default());
     let outputs_tick = outputs.clone();
@@ -2522,6 +2563,7 @@ fn start(config: &HostConfig) -> Running {
         outputs,
         follow: follow_keep,
         surface,
+        _capture: capture_thread,
         start,
         stop,
         thread,
