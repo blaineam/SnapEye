@@ -53,27 +53,30 @@ fn beginning_a_recording_and_its_first_ticks_do_not_wait_for_the_writers_to_star
     }
     ticks.sort();
     let base = ticks[ticks.len() / 2];
-    let t = Instant::now();
-    let prepared = eng
-        .prepare_recording(
-            std::path::Path::new(&std::env::temp_dir().join("bt")),
-            sinks,
-            None,
-        )
-        .unwrap();
-    let prepare = t.elapsed();
-    let t = Instant::now();
-    eng.begin_recording(prepared, 1_000_000).unwrap();
-    let begin = t.elapsed();
-    let t = Instant::now();
-    eng.tick(1_040_000).unwrap();
-    let first = t.elapsed();
-    eng.tick(1_080_000).unwrap();
-    let dir = std::env::temp_dir().join("bt");
-    let m = eng.stop_recording(1_120_000).unwrap();
-    assert!(m.problems.is_empty(), "{:?}", m.problems);
-    let _ = std::fs::remove_dir_all(dir);
-    eprintln!("baseline tick {base:?}; prepare {prepare:?}; begin {begin:?}; first tick {first:?}");
+    // The stall this guards against waits for the writers to start, and it does so every time a
+    // recording begins. A loaded machine can delay any one tick by a scheduler slice, so the
+    // recording is begun three times and each measure is the best of the three: a real wait is in
+    // all of them, a stray delay is not.
+    let mut begin = std::time::Duration::MAX;
+    let mut first = std::time::Duration::MAX;
+    for attempt in 0..3u64 {
+        let sinks = default_sinks(false).expect("sinks were there a moment ago");
+        let dir = std::env::temp_dir().join(format!("bt{attempt}"));
+        let at = 1_000_000 + attempt * 1_000_000;
+        let prepared = eng.prepare_recording(&dir, sinks, None).unwrap();
+        let t = Instant::now();
+        eng.begin_recording(prepared, at).unwrap();
+        begin = begin.min(t.elapsed());
+        let t = Instant::now();
+        eng.tick(at + 40_000).unwrap();
+        first = first.min(t.elapsed());
+        eng.tick(at + 80_000).unwrap();
+        let m = eng.stop_recording(at + 120_000).unwrap();
+        assert!(m.problems.is_empty(), "{:?}", m.problems);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    drop(sinks);
+    eprintln!("baseline tick {base:?}; best begin {begin:?}; best first tick {first:?}");
     // The stall this guards against was a quarter of a second or more of waiting for the writers
     // to start (and grows with how many there are). Starting the clock is a few milliseconds;
     // the first tick is an ordinary tick (the first pictures go into the writers' queues). Both

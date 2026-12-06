@@ -619,6 +619,10 @@ fn a_slow_decoder_behind_a_fast_clock_still_shows_newer_pictures() {
         late >= 2,
         "pictures newer than 10 s shown while the clock ran: {shown:?}"
     );
+    assert!(
+        shown.windows(2).all(|w| w[0] < w[1]),
+        "the picture stepped back while the clock only moved forward: {shown:?}"
+    );
     drop(v);
 }
 
@@ -729,9 +733,11 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
     use studio_video::clip::{ClipInfo, VideoDecoder};
     struct OneKey {
         at: u64,
+        seeks: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     }
     impl VideoDecoder for OneKey {
         fn seek(&mut self, _to_us: u64) {
+            self.seeks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(40));
             self.at = 0; // the only keyframe
         }
@@ -760,7 +766,15 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
         has_audio: false,
         rotation: 0,
     };
-    let mut v = ClipVideo::new(Box::new(OneKey { at: 0 }), info, None);
+    let seeks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut v = ClipVideo::new(
+        Box::new(OneKey {
+            at: 0,
+            seeks: seeks.clone(),
+        }),
+        info,
+        None,
+    );
     let mut shown: Vec<(u64, char)> = Vec::new();
     let began = Instant::now();
     // The clock runs three clip-seconds per second; the decoder makes 1.3 clip-seconds a second.
@@ -785,12 +799,15 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
         Some(3_960_000),
         "the last picture was never shown: {shown:?}"
     );
-    // The first seek is how the clip learns its keyframes are far apart (it lands on the start);
-    // after that the decoder is never started over again.
-    let restarts = shown.windows(2).filter(|w| w[0].0 >= w[1].0).count();
+    // A playing clip's decoder is never moved: no seek, and no picture older than one shown.
+    assert_eq!(
+        seeks.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the decoder was seeked while the clip played: {shown:?}"
+    );
     assert!(
-        restarts <= 1,
-        "the decoder was restarted {restarts} times (an earlier picture came after a later one): {shown:?}"
+        shown.windows(2).all(|w| w[0].0 < w[1].0),
+        "the picture stepped back or repeated: {shown:?}"
     );
     assert!(
         colours.contains('r') && colours.contains('g') && colours.ends_with('b'),

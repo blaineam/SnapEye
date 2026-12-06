@@ -80,6 +80,25 @@ const VIDEO_REACH_US: Micros = 1_500_000;
 /// As [`VIDEO_REACH_US`], for a clip whose seeks land far before their target (long groups of
 /// pictures): a forward seek is only worth making when the target is this far past the decoder.
 const LONG_GOP_REACH_US: Micros = 20_000_000;
+/// How long (wall time) a decoder may be left to decode forward to a position ahead of it before
+/// a seek is worth its risk: a seek can land on an earlier keyframe than the decoder has reached
+/// (a long group of pictures), rewinding it, so a decoder that can get there soon is left alone.
+const FORWARD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Whether a position `gap_us` past the newest decoded picture is worth a seek: decoding forward
+/// to it would take longer than [`FORWARD_PATIENCE`] plus what the last seek's landing cost
+/// (that many pictures decoded again from the keyframe). With no seek yet the landing is free;
+/// before the decoder's speed is known nothing short of [`LONG_GOP_REACH_US`] is.
+fn far_enough(st: &VState, gap_us: Micros, frame_us: Micros) -> bool {
+    let Some(per_pic) = st.per_pic else {
+        return gap_us > LONG_GOP_REACH_US;
+    };
+    let pics = |us: Micros| us as f64 / frame_us.max(1) as f64;
+    let forward = per_pic.mul_f64(pics(gap_us));
+    let landing = per_pic.mul_f64(pics(st.land_gap.unwrap_or(0)));
+    forward > FORWARD_PATIENCE + landing
+}
+
 /// Pictures the spare decoder keeps ready at the head (loop start / cue point).
 const VIDEO_HEAD: usize = 8;
 /// A jump this far past the newest head picture still counts as a hit.
@@ -214,6 +233,8 @@ struct VState {
     /// decodes forward from there): a long distance means a long group of pictures, where a
     /// second seek to a later target would land on the same keyframe and start over.
     land_gap: Option<Micros>,
+    /// How long the decoder takes per picture (smoothed), once it has made some.
+    per_pic: Option<std::time::Duration>,
     born: std::time::Instant,
     timeout: std::time::Duration,
     logged: bool,
@@ -229,6 +250,10 @@ pub struct ClipVideo {
     head_thread: Option<std::thread::JoinHandle<()>>,
     info: ClipInfo,
     last_pts: Option<Micros>,
+    /// The newest picture shown and the position it was asked for at: while the position only
+    /// moves forward, a picture older than the one shown is never shown.
+    shown_max: Option<Micros>,
+    last_pos: Micros,
     fit: Option<(u32, u32)>,
 }
 
@@ -279,6 +304,7 @@ impl ClipVideo {
                 had: false,
                 landing: None,
                 land_gap: None,
+                per_pic: None,
                 born: std::time::Instant::now(),
                 timeout: PREP_TIMEOUT,
                 logged: false,
@@ -333,7 +359,9 @@ impl ClipVideo {
                     if let Some(t) = jump {
                         guarded("video", || dec.seek(t));
                     }
+                    let t0 = std::time::Instant::now();
                     let f = guarded("video", || dec.next());
+                    let took = t0.elapsed();
                     let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                     if st.epoch != epoch {
                         continue; // a seek came in while decoding: this picture is stale
@@ -341,6 +369,10 @@ impl ClipVideo {
                     match f {
                         Some(f) => {
                             st.had = true;
+                            st.per_pic = Some(match st.per_pic {
+                                Some(p) => p.mul_f64(0.8) + took.mul_f64(0.2),
+                                None => took,
+                            });
                             if let Some(t) = st.landing.take() {
                                 st.land_gap = Some(t.saturating_sub(f.pts));
                             }
@@ -447,6 +479,8 @@ impl ClipVideo {
             head_thread,
             info,
             last_pts: None,
+            shown_max: None,
+            last_pos: 0,
             fit,
         }
     }
@@ -483,6 +517,10 @@ impl ClipVideo {
             40_000
         };
         let pos_us = pos_us.min(self.info.duration_us.saturating_sub(frame_us / 2));
+        if pos_us < self.last_pos {
+            self.shown_max = None; // a jump back (a loop wrap, a cue): older pictures are right
+        }
+        self.last_pos = pos_us;
         let (lock, cv) = &*self.shared;
         let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         st.want = pos_us;
@@ -493,14 +531,13 @@ impl ClipVideo {
         // shows that another seek forward would land on the same keyframe and start the decoder
         // over from there, never catching up with a clock that runs ahead. So the decoder is left
         // to decode forward (the newest picture is shown late) unless the target is far beyond.
-        let reach = match st.land_gap {
-            // Nothing sought yet: the first seek is made to find out how far back keyframes are.
-            None => VIDEO_REACH_US,
-            Some(g) if g > VIDEO_REACH_US => LONG_GOP_REACH_US,
-            Some(_) => VIDEO_REACH_US,
-        };
         let outside = match (first, last) {
-            (Some(a), Some(b)) => pos_us < a || (pos_us > b + reach && !st.eof),
+            (Some(a), Some(b)) => {
+                pos_us < a
+                    || (pos_us > b + VIDEO_REACH_US
+                        && !st.eof
+                        && far_enough(&st, pos_us - b, frame_us))
+            }
             _ => false,
         };
         let head_hit = outside
@@ -539,6 +576,10 @@ impl ClipVideo {
             self.last_pts = None;
             cv.notify_all();
             drop(st);
+            let late = late.filter(|f| self.shown_max.is_none_or(|m| f.pts >= m));
+            if let Some(f) = &late {
+                self.shown_max = Some(f.pts);
+            }
             return late.map(|f| match self.fit {
                 Some((w, h)) if (f.width, f.height) != (w, h) => fit_into(&f, w, h),
                 _ => f,
@@ -557,6 +598,10 @@ impl ClipVideo {
         if f.pts > pos_us || self.last_pts == Some(f.pts) {
             return None;
         }
+        if self.shown_max.is_some_and(|m| f.pts < m) {
+            return None; // moving forward: never step back to an older picture
+        }
+        self.shown_max = Some(f.pts);
         self.last_pts = Some(f.pts);
         drop(st);
         Some(match self.fit {
