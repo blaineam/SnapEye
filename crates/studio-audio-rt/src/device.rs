@@ -62,6 +62,38 @@ pub fn list_input_devices() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// An input device with its channel count, for the `input_devices` press: the app passes
+/// `{id: name, name, channels, default}` for each.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InputInfo {
+    pub name: String,
+    pub channels: u32,
+    pub default: bool,
+}
+
+/// The input devices on this machine with how many channels each delivers (an interface with
+/// eighteen inputs lists eighteen).
+pub fn list_inputs() -> Vec<InputInfo> {
+    let host = cpal::default_host();
+    let default = host
+        .default_input_device()
+        .and_then(|d| d.description().ok().map(|x| x.name().to_string()));
+    host.input_devices()
+        .map(|devs| {
+            devs.filter_map(|d| {
+                let name = d.description().ok()?.name().to_string();
+                let channels = d.default_input_config().ok()?.channels() as u32;
+                Some(InputInfo {
+                    default: default.as_deref() == Some(name.as_str()),
+                    name,
+                    channels,
+                })
+            })
+            .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The default input and output devices' common sample rate: the output device's.
 pub fn default_rate() -> Result<u32, DeviceError> {
     let host = cpal::default_host();

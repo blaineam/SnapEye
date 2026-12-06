@@ -581,3 +581,14 @@ fn only_known_presses_and_the_mixers_own_ids_pass_through() {
     let st = r.s.state();
     assert!(st.controls.iter().any(|c| c.id == "solo:mic1" && c.active));
 }
+
+#[cfg(feature = "cpal")]
+#[test]
+fn the_machines_inputs_list_with_channel_counts() {
+    // (a CI machine may have no sound device: the list is then empty, never a failure)
+    let list = studio_audio_rt::device::list_inputs();
+    for d in &list {
+        assert!(!d.name.is_empty() && d.channels >= 1, "{d:?}");
+    }
+    assert!(list.iter().filter(|d| d.default).count() <= 1);
+}
