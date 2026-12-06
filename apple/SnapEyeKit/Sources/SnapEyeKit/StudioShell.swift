@@ -385,7 +385,7 @@ extension StudioView {
         }
         .buttonStyle(.plain)
         .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
-        .accessibilityLabel(sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
+        .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
         .accessibilityIdentifier("studio-strip-" + sc.itemID)
     }
 
