@@ -111,8 +111,8 @@ Store wants). Force another version with the `release_as` input of the Release P
 
 `release-pr.yml` runs on every push to `main` (one cheap Linux job), force-pushes branch `release/next` with the
 version bump, every consumer and the rolled `CHANGELOG.md` (your hand-written `[Unreleased]` notes become the release
-notes, plus the commit list), and opens or updates the PR "Release X.Y.Z". It then calls `release.yml` on that branch
-as a dry run. Merge the PR (squash, subject `release: vX.Y.Z`): `tag-release.yml` sees `VERSION` change, checks the
+notes, plus the commit list), and opens or updates the PR "Release X.Y.Z". It then starts `release.yml` on that branch
+as a dry run (a separate "Release" run on `release/next`, started by dispatch). Merge the PR (squash, subject `release: vX.Y.Z`): `tag-release.yml` sees `VERSION` change, checks the
 changelog has the section, creates the tag through the API and starts `release.yml` on it with `dry_run=false`. **It
 is off until the repository variable `SNAPEYE_RELEASE_AUTOTAG` is `true`.** The old `windows-v*` trigger is gone
 (`release-windows.yml` deleted).

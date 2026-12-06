@@ -22,10 +22,6 @@ on:
         default: ''
   workflow_call:
     inputs:
-      ref:
-        description: 'Git ref to build (the release PR branch)'
-        type: string
-        default: ''
       version:
         type: string
         default: ''
@@ -52,19 +48,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - id: p
         env:
           IS_TAG: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
           DRY_INPUT: ${{ inputs.dry_run }}
           FAKE: ${{ inputs.version }}
-          REF_INPUT: ${{ inputs.ref }}
           REF_NAME: ${{ github.ref_name }}
           HAVE_DEVID: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 != '' && secrets.MACOS_NOTARY_APP_PASSWORD != '' }}
         run: |
           live=false
-          if [ "$IS_TAG" = true ] && [ "$DRY_INPUT" != true ] && [ -z "$REF_INPUT" ]; then live=true; fi
+          if [ "$IS_TAG" = true ] && [ "$DRY_INPUT" != true ]; then live=true; fi
           scripts/version.sh check
           version=$(scripts/version.sh get)
           if [ "$live" = true ]; then
@@ -95,7 +89,6 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     uses: $/.github/workflows/build-windows.yml
     with:
-      ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
     secrets:
       SNAPEYE_SIGN_PFX_BASE64: ${{ secrets.SNAPEYE_SIGN_PFX_BASE64 }}
@@ -106,7 +99,6 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     uses: $/.github/workflows/release-macos.yml
     with:
-      ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
       dry_run: ${{ needs.plan.outputs.mac_dry == 'true' }}
     secrets:
@@ -122,7 +114,6 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     uses: $/.github/workflows/build-apple-stores.yml
     with:
-      ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
     secrets:
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -135,7 +126,6 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     uses: $/.github/workflows/build-android.yml
     with:
-      ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -149,8 +139,6 @@ jobs:
     needs: [plan, gate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live != 'true' }}
     uses: $/.github/workflows/linux-packages.yml
-    with:
-      ref: ${{ inputs.ref }}
 
   # ---- the release candidate: a DRAFT release (live) or a workflow artifact (dry run) -------------------------
   candidate:
@@ -163,7 +151,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -223,7 +210,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

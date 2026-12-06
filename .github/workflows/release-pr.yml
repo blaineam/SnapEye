@@ -86,12 +86,16 @@ jobs:
           fi
 
   dry-run:
-    name: dry run of the whole pipeline on the release branch
+    # Starts the release workflow ON the release branch, as a dry run: every checkout there is then the branch
+    # itself, with no ref passed around. The result shows on the pull request as that branch's "Release" run.
+    name: start the dry run of the whole pipeline on the release branch
     needs: prepare
     if: needs.prepare.outputs.version != ''
+    runs-on: ubuntu-24.04
     permissions:
-      contents: write   # the called workflow declares it for the draft-release job, which a dry run skips
-    uses: $/.github/workflows/release.yml
-    with:
-      ref: release/next
-      dry_run: true
+      actions: write   # to start release.yml on release/next
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run release.yml --repo "$REPO" --ref release/next -f dry_run=true

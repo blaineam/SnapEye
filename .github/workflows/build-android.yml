@@ -5,9 +5,6 @@ name: Build Android (release)
 on:
   workflow_call:
     inputs:
-      ref:
-        type: string
-        default: ''
       version:
         description: 'Override VERSION on the runner (dry runs)'
         type: string
@@ -37,7 +34,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: $/.github/actions/set-version
         with:
