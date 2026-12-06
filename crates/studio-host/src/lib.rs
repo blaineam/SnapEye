@@ -19,6 +19,7 @@ mod cues;
 pub mod demo;
 mod extras;
 mod guests;
+pub mod playback;
 pub use studio_audio_rt::inputs;
 mod media;
 mod phone;
@@ -154,6 +155,9 @@ pub struct HostConfig {
     /// Open the inputs the channels are bound to and feed them (see [`capture`]). The Windows and
     /// Linux apps turn this on; apps that capture themselves (macOS, iOS, Android) leave it off.
     pub capture_inputs: bool,
+    /// Play the monitor bus on this computer (see [`playback`]): the Windows and Linux apps turn
+    /// this on. With neither this nor `on_monitor` there is no monitor bus, and no switch.
+    pub monitor_playback: bool,
     /// The local address a paired phone's WebRTC connection listens on.
     pub phone_bind: String,
 }
@@ -209,6 +213,7 @@ impl Default for HostConfig {
             on_audio: None,
             on_monitor: None,
             capture_inputs: false,
+            monitor_playback: false,
             phone_bind: "0.0.0.0:0".into(),
         }
     }
@@ -818,6 +823,29 @@ impl Captions {
             "hearing": hearing, "onAir": on_air,
             "cues": self.cues.iter().map(|c| serde_json::json!({"id": c.id, "start": c.start / 1000, "end": c.end / 1000, "text": c.text, "fixed": false})).collect::<Vec<_>>(),
         })
+    }
+}
+
+/// A way to play the monitor on this platform, if there is one.
+fn start_playback() -> Option<playback::Playback> {
+    #[cfg(windows)]
+    {
+        if studio_audio_rt::device::list_outputs().is_empty() {
+            return None;
+        }
+        playback::Playback::start(playback::wasapi::Wasapi)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let pulse = playback::pulse::Pulse::default();
+        pulse
+            .available()
+            .then(|| playback::Playback::start(pulse))
+            .flatten()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        None
     }
 }
 
@@ -1761,6 +1789,8 @@ pub struct Running {
     surface: CompositeSurface,
     /// Capturing the bound inputs; closed with the engine.
     _capture: Option<capture::CaptureThread>,
+    /// Playing the monitor bus; closed with the engine.
+    _playback: Option<playback::Playback>,
     start: Instant,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -1993,16 +2023,19 @@ fn start(config: &HostConfig) -> Running {
         adapter,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
+    // A monitor bus only where something will play it: a switch that makes no sound is not offered.
+    let player = config.monitor_playback.then(start_playback).flatten();
+    let mut buses = vec![Bus::new("master", "Master")];
+    if player.is_some() || config.on_monitor.is_some() {
+        buses.push(Bus::new(inputs::MONITOR_BUS, "Monitor"));
+    }
     let audio_engine = AudioEngine::new(
         48_000,
         vec![
             Channel::new("mic1", "Host mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
         ],
-        vec![
-            Bus::new("master", "Master"),
-            Bus::new(inputs::MONITOR_BUS, "Monitor"),
-        ],
+        buses,
         "master",
     );
     let audio = Arc::new(Mutex::new(audio_engine));
@@ -2059,6 +2092,7 @@ fn start(config: &HostConfig) -> Running {
     let on_tick = config.on_tick.clone();
     let on_audio = config.on_audio.clone();
     let on_monitor = config.on_monitor.clone();
+    let play_monitor = player.as_ref().map(playback::Playback::feed);
     let broadcast_audio = broadcaster.clone();
     let vis_feed = rig.lock().ok().and_then(|g| g.extras.feed());
     if let Ok(mut h) = follow.lock() {
@@ -2126,6 +2160,10 @@ fn start(config: &HostConfig) -> Running {
         .with(CameraManager::new(store))
         .with(stream::StreamSurface::new(broadcaster.clone(), stream_file))
         .with(chat_surface);
+    let surface = match &player {
+        Some(p) => surface.with(p.surface()),
+        None => surface,
+    };
     let scene_ids = surface.scene_ids();
     let surface = surface.with_keys(&scene_ids, config.keys_file.clone());
 
@@ -2434,8 +2472,13 @@ fn start(config: &HostConfig) -> Running {
                         if let Some(f) = &on_audio {
                             f(&out.program.l, &out.program.r);
                         }
-                        if let (Some(f), Some(m)) = (&on_monitor, out.live.get(inputs::MONITOR_BUS)) {
-                            f(&m.l, &m.r);
+                        if let Some(m) = out.live.get(inputs::MONITOR_BUS) {
+                            if let Some(f) = &on_monitor {
+                                f(&m.l, &m.r);
+                            }
+                            if let Some(f) = &play_monitor {
+                                f(&m.l, &m.r);
+                            }
                         }
                         audio_done += 1600;
                         ran += 1;
@@ -2569,6 +2612,7 @@ fn start(config: &HostConfig) -> Running {
         follow: follow_keep,
         surface,
         _capture: capture_thread,
+        _playback: player,
         start,
         stop,
         thread,
@@ -3030,6 +3074,31 @@ mod tests {
             &json!({"op": "press", "id": "plugin_remove", "arg": {"channel": "mic1", "slot": 1}}),
         );
         assert_eq!(slots(&r).len(), 1);
+        s.stop();
+    }
+
+    #[test]
+    fn a_host_with_nothing_to_play_the_monitor_offers_no_monitor_switch() {
+        let _turn = heavy();
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        let options = st["state"]["options"].as_array().unwrap();
+        assert!(options
+            .iter()
+            .all(|o| !o["id"].as_str().unwrap_or("").starts_with("monitor")));
+        let items = st["state"]["items"].as_array().unwrap();
+        assert!(items
+            .iter()
+            .filter(|i| i["kind"] == "channel")
+            .all(|i| i.get("monitor").is_none()));
+        assert!(items
+            .iter()
+            .all(|i| i["kind"] != "bus" || i["id"] != "monitor"));
+        let r = handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor:mic1", "value": true}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
         s.stop();
     }
 

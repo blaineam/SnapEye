@@ -773,12 +773,15 @@ impl Surface for InputsSurface {
             .map(|c| c.id.clone())
             .collect();
         let has_monitor = a.mixer_ref().buses().any(|b| b.id == MONITOR_BUS);
+        // (no monitor bus: no `monitor` field and no option, so the apps show no switch)
         for item in &mut v.items {
             if item["kind"] != "channel" {
                 continue;
             }
             let id = item["id"].as_str().unwrap_or("").to_string();
-            item["monitor"] = json!(monitored.contains(&id));
+            if has_monitor {
+                item["monitor"] = json!(monitored.contains(&id));
+            }
             match self.chans.get(&id) {
                 Some(c) => {
                     item["device_state"] = json!(self.state_of(c));
@@ -863,8 +866,10 @@ impl Surface for InputsSurface {
 
     fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
         if let Some(ch) = id.strip_prefix("monitor:") {
+            // a toggle arrives as a boolean, or as 0 and 1 from the Apple apps
             let on = value
                 .as_bool()
+                .or_else(|| value.as_f64().map(|v| v >= 0.5))
                 .ok_or_else(|| refused(format!("bad value for '{id}'")))?;
             return self.set_monitor(ch, on);
         }

@@ -33,6 +33,7 @@ pub fn host_config() -> HostConfig {
         on_monitor: None,
         // the app captures the inputs its channels are bound to
         capture_inputs: true,
+        monitor_playback: true,
         // Same default the host uses: any local interface, a port the OS picks.
         phone_bind: HostConfig::default().phone_bind,
     }

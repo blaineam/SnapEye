@@ -495,6 +495,11 @@ fn monitor_sends_a_channel_to_the_monitor_bus_only_when_asked() {
     r.s.set_option(0, "busgain:monitor", &json!(-12.0)).unwrap();
     r.s.set_option(0, "monitor:mic1", &json!(false)).unwrap();
     assert_eq!(monitor_peak(&r), 0.0);
+    // the Apple apps send 1 and 0
+    r.s.set_option(0, "monitor:mic1", &json!(1.0)).unwrap();
+    assert_eq!(r.channel("mic1")["monitor"], true);
+    r.s.set_option(0, "monitor:mic1", &json!(0.0)).unwrap();
+    assert_eq!(r.channel("mic1")["monitor"], false);
     assert!(matches!(
         r.s.set_option(0, "monitor:nobody", &json!(true)),
         Err(PressError::Unknown(_))

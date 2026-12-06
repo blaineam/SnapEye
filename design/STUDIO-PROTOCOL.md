@@ -668,6 +668,22 @@ trim: the clean-up's leveller and the fader are the level controls.
 bound channels to mono, brings them to 48 kHz and feeds the channel. A device's `id` is its name on
 Windows and its PulseAudio source name on Linux. macOS, iOS and Android apps capture themselves.
 
+**Monitor playback** (Windows and Linux, `HostConfig::monitor_playback`): the monitor bus plays on
+the system's default output, or the one chosen with the option `monitor_output` (a `select`; `""` is
+the default). `busgain:monitor` is its level and `mutebus:monitor` its mute. Nothing is monitored
+until switched on, and no output is opened until something is. It runs about 70 to 120 ms behind, so
+it is for checking sound, not for a singer's own voice. **A host with nothing to play it has no
+monitor bus**: no `monitor:<channel>` options and no `monitor` field on channels, so apps show no
+switch (macOS, iOS and iPadOS today; Linux without `pacat`).
+
+**Hands-on check** for capture and monitor on a real or virtual device (not done by any test):
+1. Open Studio, add a channel, choose a microphone and channel 1: speak and its meter moves.
+2. Headphones on, switch that channel's Monitor on: you hear yourself a moment late; switch it off: silence.
+3. Unplug the microphone: the channel says its input is missing; plug it back: the meter moves again by itself.
+
+On a runner, a virtual device does 1 and 3 (Linux: a PulseAudio null sink with a remapped source,
+removed and re-added with `pactl`); 2 is checked by recording the output sink's monitor.
+
 Host side: `HostConfig::on_monitor(left, right)` receives the monitor bus (not delayed) to play on
 the host's headphone output; `HostConfig::on_audio` stays the program.
 

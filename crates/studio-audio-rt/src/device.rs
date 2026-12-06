@@ -308,6 +308,144 @@ pub fn open_input(
     })
 }
 
+/// Names of the output devices on this machine.
+pub fn list_outputs() -> Vec<String> {
+    cpal::default_host()
+        .output_devices()
+        .map(|d| {
+            d.filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A running playback taking interleaved stereo at 48 kHz. Dropping it stops.
+pub struct Player {
+    _stream: Stream,
+    ring: Producer,
+    broken: Arc<std::sync::atomic::AtomicBool>,
+    rate: u32,
+    pos: f64,
+    last: [f32; 2],
+}
+
+impl Player {
+    /// Queue interleaved stereo at 48 kHz (resampled to the device's rate). False when the
+    /// stream has failed. A full queue drops what does not fit, so it never falls far behind.
+    pub fn write(&mut self, stereo48: &[f32]) -> bool {
+        use std::sync::atomic::Ordering;
+        let step = 48_000.0 / f64::from(self.rate.max(1));
+        let frames = stereo48.len() / 2;
+        let mut out = Vec::with_capacity(stereo48.len());
+        // position 0 is the previous block's last frame, 1 is this block's first
+        while self.pos < frames as f64 {
+            let i = self.pos.floor() as usize;
+            let f = (self.pos - i as f64) as f32;
+            for c in 0..2 {
+                let a = if i == 0 {
+                    self.last[c]
+                } else {
+                    stereo48[(i - 1) * 2 + c]
+                };
+                out.push(a + (stereo48[i * 2 + c] - a) * f);
+            }
+            self.pos += step;
+        }
+        self.pos -= frames as f64;
+        if frames > 0 {
+            self.last = [stereo48[frames * 2 - 2], stereo48[frames * 2 - 1]];
+        }
+        self.ring.push(&out);
+        !self.broken.load(Ordering::SeqCst)
+    }
+}
+
+/// Open an output (`None`: the system default) for [`Player::write`].
+pub fn open_output(name: Option<&str>) -> Result<Player, DeviceError> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let host = cpal::default_host();
+    let dev = match name {
+        None => host
+            .default_output_device()
+            .ok_or(DeviceError::NoDevice("output"))?,
+        Some(n) => host
+            .output_devices()
+            .map_err(audio)?
+            .find(|d| d.description().is_ok_and(|x| x.name() == n))
+            .ok_or_else(|| audio(format!("the output device \"{n}\" is not there")))?,
+    };
+    let cfg = dev.default_output_config().map_err(audio)?;
+    let (rate, ch, format) = (
+        cfg.sample_rate(),
+        cfg.channels() as usize,
+        cfg.sample_format(),
+    );
+    let config: StreamConfig = cfg.into();
+    // about 100 ms of stereo
+    let (producer, consumer) = ring((rate as usize / 10) * 2);
+    let broken = Arc::new(AtomicBool::new(false));
+    let flag = broken.clone();
+    let err = move |e: cpal::Error| {
+        eprintln!("audio stream error: {e}");
+        flag.store(true, Ordering::SeqCst);
+    };
+    let mut stereo: Vec<f32> = vec![];
+    // the stereo goes to the first two channels; a mono device gets their average
+    let mut fill = move |out: &mut [f32]| {
+        let frames = out.len() / ch.max(1);
+        stereo.clear();
+        stereo.resize(frames * 2, 0.0);
+        consumer.pop(&mut stereo);
+        for (frame, s) in out.chunks_mut(ch.max(1)).zip(stereo.chunks(2)) {
+            frame.fill(0.0);
+            if frame.len() == 1 {
+                frame[0] = 0.5 * (s[0] + s[1]);
+            } else {
+                frame[0] = s[0];
+                frame[1] = s[1];
+            }
+        }
+    };
+    let stream = match format {
+        SampleFormat::F32 => dev.build_output_stream(
+            config,
+            move |d: &mut [f32], _: &cpal::OutputCallbackInfo| fill(d),
+            err,
+            None,
+        ),
+        SampleFormat::I16 => {
+            let mut scratch: Vec<f32> = vec![];
+            dev.build_output_stream(
+                config,
+                move |d: &mut [i16], _: &cpal::OutputCallbackInfo| {
+                    scratch.resize(d.len(), 0.0);
+                    fill(&mut scratch);
+                    for (o, s) in d.iter_mut().zip(&scratch) {
+                        *o = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+                    }
+                },
+                err,
+                None,
+            )
+        }
+        other => {
+            return Err(audio(format!(
+                "the output device uses {other}, which is not supported yet"
+            )))
+        }
+    }
+    .map_err(audio)?;
+    stream.play().map_err(audio)?;
+    Ok(Player {
+        _stream: stream,
+        ring: producer,
+        broken,
+        rate,
+        pos: 0.0,
+        last: [0.0; 2],
+    })
+}
+
 /// A running microphone capture. Dropping it stops capture.
 pub struct Capture {
     _stream: Stream,
