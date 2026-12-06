@@ -1,0 +1,28 @@
+# Advisories that the vulnerability scanners (OSV-Scanner, OpenSSF Scorecard) may skip, each with its reason.
+# Every entry is an "unmaintained" notice, not a vulnerability: no code path is known to be exploitable. They are
+# crates pulled in by the tray (Tauri) and D-Bus stacks; none can be replaced without replacing that stack.
+# Review this list whenever Cargo.lock changes: remove an entry as soon as the crate leaves the tree.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono: unmaintained notice only. Transitive; used for timestamps, no known vulnerability."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+reason = "paste: unmaintained notice only. A compile-time macro crate; nothing of it runs in the app."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+reason = "ttf-parser: unmaintained notice only. Parses only the fonts SnapEye ships or the system provides."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names: unmaintained notice only. Part of the zbus D-Bus stack (Linux portal and tray)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant: unmaintained notice only. Part of the zbus D-Bus stack (Linux portal and tray)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive: unmaintained notice only. Compile-time derive for zvariant."

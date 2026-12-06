@@ -53,7 +53,7 @@ jobs:
           case "$RUNNER_OS" in
             macOS) brew install ffmpeg ;;
             Linux) sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg ;;
-            Windows) choco install ffmpeg -y --no-progress ;;
+            Windows) choco install ffmpeg --version=9.1.0 --require-checksums -y --no-progress ;;
           esac
           echo "STUDIO_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
       # The phone's picture is decoded by the system's own decoder (GStreamer on Linux).

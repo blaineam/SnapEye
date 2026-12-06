@@ -11,38 +11,38 @@ permissions:
 
 jobs:
   release-tools:
-    uses: ./.github/workflows/release-tools.yml
+    uses: $/.github/workflows/release-tools.yml
   ci:
-    uses: ./.github/workflows/ci.yml
+    uses: $/.github/workflows/ci.yml
   windows-displays:
-    uses: ./.github/workflows/windows-displays.yml
+    uses: $/.github/workflows/windows-displays.yml
   windows-game-capture:
-    uses: ./.github/workflows/windows-game-capture.yml
+    uses: $/.github/workflows/windows-game-capture.yml
   linux:
-    uses: ./.github/workflows/linux.yml
+    uses: $/.github/workflows/linux.yml
   linux-packages:
-    uses: ./.github/workflows/linux-packages.yml
+    uses: $/.github/workflows/linux-packages.yml
   studio-audio:
-    uses: ./.github/workflows/studio-audio.yml
+    uses: $/.github/workflows/studio-audio.yml
   studio-speech:
-    uses: ./.github/workflows/studio-speech.yml
+    uses: $/.github/workflows/studio-speech.yml
   studio-clean:
-    uses: ./.github/workflows/studio-clean.yml
+    uses: $/.github/workflows/studio-clean.yml
   studio-video:
-    uses: ./.github/workflows/studio-video.yml
+    uses: $/.github/workflows/studio-video.yml
   studio-camera:
-    uses: ./.github/workflows/studio-camera.yml
+    uses: $/.github/workflows/studio-camera.yml
   studio-propresenter:
-    uses: ./.github/workflows/studio-propresenter.yml
+    uses: $/.github/workflows/studio-propresenter.yml
   vcam:
-    uses: ./.github/workflows/vcam.yml
+    uses: $/.github/workflows/vcam.yml
   studio-slides:
-    uses: ./.github/workflows/studio-slides.yml
+    uses: $/.github/workflows/studio-slides.yml
   studio-follow:
-    uses: ./.github/workflows/studio-follow.yml
+    uses: $/.github/workflows/studio-follow.yml
   android:
-    uses: ./.github/workflows/android.yml
+    uses: $/.github/workflows/android.yml
   apple:
-    uses: ./.github/workflows/apple.yml
+    uses: $/.github/workflows/apple.yml
   macos:
-    uses: ./.github/workflows/macos.yml
+    uses: $/.github/workflows/macos.yml

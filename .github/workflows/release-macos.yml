@@ -50,7 +50,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: ./.github/actions/set-version
+      - uses: $/.github/actions/set-version
         with:
           version: ${{ inputs.version }}
       - name: Tools
