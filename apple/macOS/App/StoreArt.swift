@@ -48,7 +48,7 @@ enum StoreArt {
             }.padding(.horizontal, 14).frame(height: 40).background(Color(white: 0.94))
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(["Overview", "Schedule", "Budget", "Team", "Notes"], id: \.self) { Text($0).font(.system(size: 15)).foregroundColor(.black.opacity(0.65)) }
+                    ForEach(["Overview", "Schedule", "Budget", "Team", "Notes"], id: \.self) { Text(LocalizedStringKey($0)).font(.system(size: 15)).foregroundColor(.black.opacity(0.65)) }
                     Spacer()
                 }.padding(20).frame(width: 200, alignment: .leading).background(Color(white: 0.97))
                 VStack(alignment: .leading, spacing: 18) {
@@ -56,13 +56,13 @@ enum StoreArt {
                     Text("Everything the team needs for the first week, in one place.").font(.system(size: 17)).foregroundColor(.black.opacity(0.55))
                     HStack(spacing: 18) {
                         ForEach([("Posts", "24"), ("Videos", "6"), ("Emails", "3")], id: \.0) { k, v in
-                            VStack(alignment: .leading, spacing: 4) { Text(v).font(.system(size: 38, weight: .bold)); Text(k).font(.system(size: 14)).foregroundColor(.black.opacity(0.5)) }
+                            VStack(alignment: .leading, spacing: 4) { Text(v).font(.system(size: 38, weight: .bold)); Text(LocalizedStringKey(k)).font(.system(size: 14)).foregroundColor(.black.opacity(0.5)) }
                                 .foregroundColor(.black.opacity(0.85)).padding(18).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(RoundedRectangle(cornerRadius: 14).fill(Color(red: 0.88, green: 0.94, blue: 0.97)))
                         }
                     }
                     ForEach(0..<4, id: \.self) { i in
-                        HStack { Circle().fill(Color(red: 0.16, green: 0.5, blue: 0.6)).frame(width: 10); Text(["Finish the intro video", "Review captions", "Send the newsletter", "Post the announcement"][i]).font(.system(size: 16)).foregroundColor(.black.opacity(0.7)); Spacer() }
+                        HStack { Circle().fill(Color(red: 0.16, green: 0.5, blue: 0.6)).frame(width: 10); Text(LocalizedStringKey(["Finish the intro video", "Review captions", "Send the newsletter", "Post the announcement"][i])).font(.system(size: 16)).foregroundColor(.black.opacity(0.7)); Spacer() }
                     }
                     Spacer()
                 }.padding(32).frame(maxWidth: .infinity, alignment: .leading)

@@ -76,8 +76,8 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         case setup, noCamera
         var errorDescription: String? {
             switch self {
-            case .setup: return "Couldn't set up the connection."
-            case .noCamera: return "No camera is available."
+            case .setup: return tr("Couldn't set up the connection.")
+            case .noCamera: return tr("No camera is available.")
             }
         }
     }

@@ -9,7 +9,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
 
     public func send(_ request: String) -> String? {
         let state: [String: Any] = [
-            "title": "Weekly show", "status": live ? "Live" : "Ready", "live": live,
+            "title": tr("Weekly show"), "status": tr(live ? "Live" : "Ready"), "live": live,
             "controls": [
                 ["id": "take", "label": "Take", "active": false, "primary": true, "disabled": false],
                 ["id": "cut", "label": "Cut", "active": false, "primary": false, "disabled": false],
@@ -18,12 +18,12 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
                 ["id": "auto", "label": "Auto-director", "active": false, "primary": false, "disabled": false],
             ],
             "options": [
-                ["id": "transition", "label": "Transition", "type": "select", "value": "fade", "choices": [["cut", "Cut"], ["fade", "Fade"], ["wipe", "Wipe"]]],
-                ["id": "duration_ms", "label": "Duration", "type": "range", "value": 500, "min": 0, "max": 3000],
-                ["id": "gain:mic1", "label": "Level", "type": "range", "value": 0, "min": -60, "max": 12],
-                ["id": "pan:mic1", "label": "Pan", "type": "range", "value": -20, "min": -100, "max": 100],
+                ["id": "transition", "label": "Transition", "type": "select", "value": "fade", "choices": [["cut", tr("Cut")], ["fade", tr("Fade")], ["wipe", tr("Wipe")]]],
+                ["id": "duration_ms", "label": "Transition length (ms)", "type": "range", "value": 500, "min": 0, "max": 3000],
+                ["id": "gain:mic1", "label": tr("Camera 1 mic") + " level (dB)", "type": "range", "value": 0, "min": -60, "max": 12],
+                ["id": "pan:mic1", "label": tr("Camera 1 mic") + " pan", "type": "range", "value": -20, "min": -100, "max": 100],
                 ["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1],
-                ["id": "gain:mic2", "label": "Level", "type": "range", "value": -3, "min": -60, "max": 12],
+                ["id": "gain:mic2", "label": tr("Room mic") + " level (dB)", "type": "range", "value": -3, "min": -60, "max": 12],
             ],
             "items": scenes + channels + cues + clips + titleItems + [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]],
             "preview": ["program": "wide", "preview": "cam1"],
@@ -32,15 +32,15 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
     }
 
     var scenes: [[String: Any]] {
-        [("wide", "Wide shot", true, false), ("cam1", "Camera 1", false, true), ("closeup", "Close-up", false, false),
-         ("guest", "Guest", false, false), ("slides", "Slides", false, false)]
+        [("wide", tr("Wide shot"), true, false), ("cam1", tr("Camera 1"), false, true), ("closeup", tr("Close-up"), false, false),
+         ("guest", tr("Guest"), false, false), ("slides", tr("Slides"), false, false)]
             .map { ["kind": "scene", "id": $0.0, "name": $0.1, "program": $0.2, "preview": $0.3] }
     }
     var channels: [[String: Any]] {
-        [["kind": "channel", "id": "mic1", "name": "Camera 1 mic", "mute": false, "peak_db": -18.0, "hold_db": -12.0, "gain_db": 0.0,
+        [["kind": "channel", "id": "mic1", "name": tr("Camera 1 mic"), "mute": false, "peak_db": -18.0, "hold_db": -12.0, "gain_db": 0.0,
           "slots": [["slot": 0, "name": "Warm EQ", "bypass": false], ["slot": 1, "name": "Compressor", "bypass": true]]],
-         ["kind": "channel", "id": "mic2", "name": "Room mic", "mute": true, "peak_db": -60.0, "hold_db": -40.0, "gain_db": -3.0, "device_state": "missing"],
-         ["kind": "bus", "id": "master", "name": "Master", "peak_db": -14.0, "hold_db": -9.0]]
+         ["kind": "channel", "id": "mic2", "name": tr("Room mic"), "mute": true, "peak_db": -60.0, "hold_db": -40.0, "gain_db": -3.0, "device_state": "missing"],
+         ["kind": "bus", "id": "master", "name": tr("Master"), "peak_db": -14.0, "hold_db": -9.0]]
     }
     /// A designed title in the show, the gallery, fonts and animations: what the Titles panel and editor show.
     var titleItems: [[String: Any]] {
@@ -90,20 +90,20 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
     }
 
     var cues: [[String: Any]] {
-        [["kind": "cue", "id": "c1", "name": "Welcome", "current": true, "next": false, "index": 0],
-         ["kind": "cue", "id": "c2", "name": "Interview", "current": false, "next": true, "index": 1],
-         ["kind": "cue", "id": "c3", "name": "Wrap-up", "current": false, "next": false, "index": 2]]
+        [["kind": "cue", "id": "c1", "name": tr("Welcome"), "current": true, "next": false, "index": 0],
+         ["kind": "cue", "id": "c2", "name": tr("Interview"), "current": false, "next": true, "index": 1],
+         ["kind": "cue", "id": "c3", "name": tr("Wrap-up"), "current": false, "next": false, "index": 2]]
     }
     var clips: [[String: Any]] {
-        [["kind": "clip", "id": "intro", "name": "Intro bumper", "state": "paused", "position_us": 1_200_000, "duration_us": 5_000_000,
+        [["kind": "clip", "id": "intro", "name": tr("Intro bumper"), "state": "paused", "position_us": 1_200_000, "duration_us": 5_000_000,
           "hasAudio": true, "loop": false, "volume": 1.0, "playOnTake": true, "sceneId": "intro", "black": false],
          ["kind": "media_item", "id": "outro", "name": "Outro", "path": "/media/outro.mp4", "duration_us": 8_000_000, "has_audio": true, "in_use": false, "width": 1920, "height": 1080]]
     }
     var stream: [String: Any] {
         ["kind": "stream", "id": "stream", "live": live,
          "destinations": [
-            ["id": "yt", "name": "Video site", "kind": "rtmp", "url": "rtmp://example.invalid/live", "keySet": true, "state": live ? "live" : "idle", "message": "", "kbps": 4_200, "dropped": 0, "uptimeSecs": 125, "reconnects": 0],
-            ["id": "backup", "name": "Backup", "kind": "srt", "url": "srt://example.invalid:9000", "keySet": false, "state": "idle", "message": "", "kbps": 0, "dropped": 0, "uptimeSecs": 0, "reconnects": 0]],
+            ["id": "yt", "name": tr("Video site"), "kind": "rtmp", "url": "rtmp://example.invalid/live", "keySet": true, "state": live ? "live" : "idle", "message": "", "kbps": 4_200, "dropped": 0, "uptimeSecs": 125, "reconnects": 0],
+            ["id": "backup", "name": tr("Backup"), "kind": "srt", "url": "srt://example.invalid:9000", "keySet": false, "state": "idle", "message": "", "kbps": 0, "dropped": 0, "uptimeSecs": 0, "reconnects": 0]],
          "backup": ["on": true, "dir": "/Movies"], "ndi": ["on": false, "name": "SnapEye", "note": ""], "notice": ""]
     }
     var bug: [String: Any] {

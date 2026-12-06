@@ -116,7 +116,7 @@ final class StudioController: ObservableObject {
             await model.addClip(info)
             importMessage = model.message
         } catch {
-            importMessage = "Couldn't add \(url.lastPathComponent): \(error.localizedDescription)"
+            importMessage = trf("Couldn't add %@: %@", url.lastPathComponent, error.localizedDescription)
         }
     }
     @Published var importMessage: String?
@@ -138,7 +138,7 @@ final class StudioController: ObservableObject {
             let copy = dir.appendingPathComponent(UUID().uuidString.lowercased() + "-" + url.lastPathComponent)
             try FileManager.default.copyItem(at: url, to: copy)
             logoContinuation?.resume(returning: copy)
-        } catch { importMessage = "Couldn't use that logo: \(error.localizedDescription)"; logoContinuation?.resume(returning: nil) }
+        } catch { importMessage = trf("Couldn't use that logo: %@", error.localizedDescription); logoContinuation?.resume(returning: nil) }
         logoContinuation = nil
     }
 
@@ -162,7 +162,7 @@ final class StudioController: ObservableObject {
     func loadCameras(testPattern: Bool) {
         var list = CameraCatalog.available()
         if testPattern || list.isEmpty {
-            list.append(CameraChoice(id: "cam-test", name: "Test pattern camera", position: .unspecified, deviceType: nil))
+            list.append(CameraChoice(id: "cam-test", name: tr("Test pattern camera"), position: .unspecified, deviceType: nil))
             makeSource = { c -> PictureSource in c.id == "cam-test" ? TestPatternSource() : CaptureCameraSource(c) }
         }
         cameraChoices = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
@@ -258,7 +258,7 @@ struct StudioScreen: View {
             guard let item else { return }
             Task {
                 if let v = try? await item.loadTransferable(type: PickedVideo.self) { await controller.importVideo(v.url, scoped: false) }
-                else { controller.importMessage = "That video could not be loaded from Photos." }
+                else { controller.importMessage = tr("That video could not be loaded from Photos.") }
                 photo = nil
             }
         }

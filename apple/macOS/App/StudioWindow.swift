@@ -123,7 +123,7 @@ final class StudioController: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .svg, .webP]
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a logo: PNG, SVG or WebP with a transparent background (up to 300 KB)"
+        panel.message = tr("Choose a logo: PNG, SVG or WebP with a transparent background (up to 300 KB)")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -142,7 +142,7 @@ final class StudioController: ObservableObject {
         if on {
             let ring = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("SnapEye/vcam.ring")
-            guard let ring, host.vcamStart(ringFile: ring) else { outputMessage = "The virtual camera could not start."; vcamOn = false; return }
+            guard let ring, host.vcamStart(ringFile: ring) else { outputMessage = tr("The virtual camera could not start."); vcamOn = false; return }
             outputMessage = nil; vcamOn = true
         } else { host.vcamStop(); vcamOn = false }
     }
@@ -150,7 +150,7 @@ final class StudioController: ObservableObject {
     func setVirtualMic(_ on: Bool) {
         if on {
             guard !micDevice.isEmpty, host.micStart(device: micDevice) else {
-                outputMessage = micDevices.isEmpty ? "No audio output device found. Install a virtual cable such as BlackHole first." : "Could not open \(micDevice)."
+                outputMessage = micDevices.isEmpty ? tr("No audio output device found. Install a virtual cable such as BlackHole first.") : trf("Could not open %@.", micDevice)
                 micOn = false; return
             }
             outputMessage = nil; micOn = true

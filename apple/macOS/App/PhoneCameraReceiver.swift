@@ -31,7 +31,7 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         close()
         let cfg = RTCConfiguration(); cfg.sdpSemantics = .unifiedPlan
         let c = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
-        guard let pc = Self.factory.peerConnection(with: cfg, constraints: c, delegate: self) else { state = .failed("Couldn't set up the connection."); return }
+        guard let pc = Self.factory.peerConnection(with: cfg, constraints: c, delegate: self) else { state = .failed(tr("Couldn't set up the connection.")); return }
         self.pc = pc
         for kind in [RTCRtpMediaType.video, .audio] {
             let i = RTCRtpTransceiverInit(); i.direction = .recvOnly
@@ -45,18 +45,18 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
             guard let sdp = pc.localDescription?.sdp else { throw NSError(domain: "snapeye", code: 1) }
             offerCode = try PhoneCode.encode(SessionDescription(type: .offer, sdp: sdp))
             state = .waitingForPhone
-        } catch { state = .failed("Couldn't make the connection code.") }
+        } catch { state = .failed(tr("Couldn't make the connection code.")) }
     }
 
     /// The code the phone shows after it opened ours.
     func accept(answerCode: String) async {
-        guard let pc else { state = .failed("Start a connection first."); return }
+        guard let pc else { state = .failed(tr("Start a connection first.")); return }
         do {
             let d = try PhoneCode.decode(answerCode)
-            guard d.type == .answer else { state = .failed("That is this Mac's own code. Paste the one the phone shows."); return }
+            guard d.type == .answer else { state = .failed(tr("That is this Mac's own code. Paste the one the phone shows.")); return }
             state = .connecting
             try await pc.setRemoteAsync(RTCSessionDescription(type: .answer, sdp: d.sdp))
-        } catch { state = .failed((error as? LocalizedError)?.errorDescription ?? "That code didn't work.") }
+        } catch { state = .failed((error as? LocalizedError)?.errorDescription ?? tr("That code didn't work.")) }
     }
 
     /// Inbound video statistics (frames received/decoded, decoder), for diagnostics.
@@ -110,7 +110,7 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         Task { @MainActor in
             switch newState {
             case .connected: self.state = .connected
-            case .failed: self.state = .failed("The connection dropped.")
+            case .failed: self.state = .failed(tr("The connection dropped."))
             case .closed: if self.state == .connected { self.state = .idle }
             default: break
             }

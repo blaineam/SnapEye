@@ -16,7 +16,7 @@ final class TestCardFrameSource: PresentationFrameSource {
         ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: w, y: h), options: [])
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
-        let s = NSAttributedString(string: feed == .main ? "SnapEye: audience" : "SnapEye: stage", attributes: [
+        let s = NSAttributedString(string: feed == .main ? tr("SnapEye: audience") : tr("SnapEye: stage"), attributes: [
             .font: NSFont.systemFont(ofSize: CGFloat(h) / 12, weight: .semibold), .foregroundColor: NSColor.white])
         s.draw(at: NSPoint(x: (CGFloat(w) - s.size().width) / 2, y: CGFloat(h) / 2))
         NSGraphicsContext.restoreGraphicsState()
@@ -115,7 +115,7 @@ struct PresentationSection: View {
                     AirPlayRoutePicker().frame(width: 28, height: 28) }
                 ForEach(model.displays) { d in
                     HStack {
-                        Text(d.name + (d.isAirPlay ? " (AirPlay)" : d.isBuiltIn ? " (this screen)" : "")).lineLimit(1)
+                        Text(d.isAirPlay ? trf("%@ (AirPlay)", d.name) : d.isBuiltIn ? trf("%@ (this screen)", d.name) : d.name).lineLimit(1)
                         Spacer()
                         Picker("", selection: Binding(get: { model.feed(on: d.id) }, set: { controller.assign($0, to: d.id) })) {
                             Text("Off").tag(PresentationFeed?.none)

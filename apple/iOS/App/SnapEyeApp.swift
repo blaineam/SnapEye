@@ -41,7 +41,7 @@ final class AppEnvironment: ObservableObject {
     /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
     private(set) lazy var studio = StudioController()
     let presentation = PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
-    @Published var deckName = "Sample slides"
+    @Published var deckName = tr("Sample slides")
     @Published var deckError: String?
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
     /// `-SNAPEYE_DEMO` (with `-SNAPEYE_UITEST`): the phone camera shows a drawn demo picture, for store captures on a simulator
@@ -66,7 +66,7 @@ final class AppEnvironment: ObservableObject {
             deckName = url.deletingPathExtension().lastPathComponent
             deckError = nil
         } catch {
-            deckError = "Couldn't open \(url.lastPathComponent): \(error.localizedDescription)"
+            deckError = trf("Couldn't open %@: %@", url.lastPathComponent, error.localizedDescription)
         }
     }
 

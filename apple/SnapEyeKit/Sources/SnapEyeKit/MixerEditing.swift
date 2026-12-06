@@ -21,9 +21,9 @@ struct ChannelEditor: View {
                 Text("No input chosen yet").font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-channel-unassigned-" + ch.itemID)
             }
             HStack {
-                Button(ch.raw["solo"]?.bool == true ? "Unsolo" : "Solo") { Task { await model.press("solo:" + ch.itemID) } }
+                Button(tr(ch.raw["solo"]?.bool == true ? "Unsolo" : "Solo")) { Task { await model.press("solo:" + ch.itemID) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-solo-" + ch.itemID)
-                    .accessibilityValue(ch.raw["solo"]?.bool == true ? "soloed" : "off")
+                    .accessibilityValue(tr(ch.raw["solo"]?.bool == true ? "soloed" : "off"))
                 if let m = s.option("monitor:" + ch.itemID) {
                     Toggle("Monitor", isOn: Binding(get: { m.number >= 0.5 }, set: { v in Task { await model.set(m.id, v ? 1.0 : 0.0) } }))
                         .toggleStyle(.button).accessibilityIdentifier("studio-monitor-" + ch.itemID)
@@ -57,7 +57,7 @@ struct ChannelEditor: View {
                         let n = slot["slot"]?.double.map { Int($0) } ?? i
                         let bypass = slot["bypass"]?.bool ?? false
                         HStack {
-                            Text(slot["name"]?.string ?? "Plug-in").font(.footnote)
+                            Text(slot["name"]?.string ?? tr("Plug-in")).font(.footnote)
                             Spacer()
                             Toggle("On", isOn: Binding(get: { !bypass }, set: { on in Task { await model.press("plugin_bypass", arg: ["channel": ch.itemID, "slot": n, "on": !on]) } }))
                                 .labelsHidden().accessibilityIdentifier("studio-plugin-on-\(ch.itemID)-\(n)")
@@ -82,7 +82,7 @@ struct ChannelEditor: View {
         }
     }
 
-    static func panText(_ v: Double) -> String { v == 0 ? "Centre" : v < 0 ? "L \(Int(-v))" : "R \(Int(v))" }
+    static func panText(_ v: Double) -> String { v == 0 ? tr("Centre") : v < 0 ? trf("L %lld", Int(-v)) : trf("R %lld", Int(v)) }
 }
 
 /// The clean-up block in detail: the A/B switch and each feature's strength.
@@ -101,12 +101,12 @@ struct CleanupDetail: View {
                 if let f = cleanup.raw["features"]?[key] {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Toggle(title, isOn: Binding(get: { f["on"]?.bool ?? false }, set: { v in Task { await model.press("cleanup_feature", arg: ["id": channel, "feature": key, "on": v]) } }))
+                            Toggle(tr(title), isOn: Binding(get: { f["on"]?.bool ?? false }, set: { v in Task { await model.press("cleanup_feature", arg: ["id": channel, "feature": key, "on": v]) } }))
                                 .font(.footnote).accessibilityIdentifier("studio-cleanup-\(key)-" + channel)
                         }
                         if f["on"]?.bool == true {
                             Slider(value: Binding(get: { f["strength"]?.double ?? 0.5 }, set: { v in Task { await model.press("cleanup_strength", arg: ["id": channel, "feature": key, "value": v]) } }), in: 0...1)
-                                .accessibilityIdentifier("studio-cleanup-strength-\(key)-" + channel).accessibilityLabel("\(title) strength")
+                                .accessibilityIdentifier("studio-cleanup-strength-\(key)-" + channel).accessibilityLabel(trf("%@ strength", tr(title)))
                         }
                     }
                 }
@@ -132,7 +132,7 @@ struct AddChannelSheet: View {
             Text("Add a channel").font(.headline)
             TextField("Name (for example Host)", text: $name).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-addchannel-name")
             Picker("Input device", selection: $device) {
-                ForEach(host.devices) { Text($0.available ? $0.name : "\($0.name) (not connected)").tag($0.id) }
+                ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
             }.accessibilityIdentifier("studio-addchannel-device")
             if let d = current, d.channels > 0 {
                 Text("Channels from this device").font(.footnote).foregroundStyle(SE.muted)
@@ -142,7 +142,7 @@ struct AddChannelSheet: View {
                             .toggleStyle(.button).accessibilityIdentifier("studio-addchannel-ch-\(c)")
                     }
                 }
-                Text(picks.count > 1 ? "Several channels are mixed together into one." : "One channel, as a mono feed.").font(.footnote).foregroundStyle(SE.muted)
+                Text(tr(picks.count > 1 ? "Several channels are mixed together into one." : "One channel, as a mono feed.")).font(.footnote).foregroundStyle(SE.muted)
             }
             HStack {
                 Button("Cancel") { done() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-addchannel-cancel")
@@ -184,7 +184,7 @@ struct AudioInputsCard: View {
             HStack {
                 Picker("Input", selection: Binding(get: { host.selectedDeviceID ?? "" }, set: { host.select(deviceID: $0.isEmpty ? nil : $0); tick += 1 })) {
                     Text("None").tag("")
-                    ForEach(host.devices) { Text($0.available ? $0.name : "\($0.name) (not connected)").tag($0.id) }
+                    ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
                 }.accessibilityIdentifier("studio-input-device")
                 Button("Add channel") { adding = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-add-channel")
             }

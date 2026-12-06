@@ -33,7 +33,7 @@ public final class CameraSession: ObservableObject {
         do {
             let offer = try PhoneCode.decode(code)
             guard offer.type == .offer else {
-                error = "That is a phone's answer. Paste the link SnapEye shows on the computer."
+                error = tr("That is a phone's answer. Paste the link SnapEye shows on the computer.")
                 return
             }
             state = .connecting

@@ -22,7 +22,7 @@ public struct StageInfo: Equatable, Sendable {
     public init(index: Int, count: Int, title: String, next: String? = nil, notes: String = "") {
         self.index = index; self.count = count; self.title = title; self.next = next; self.notes = notes
     }
-    public var progress: String { count > 0 ? "\(index + 1) of \(count)" : "No slides" }
+    public var progress: String { count > 0 ? trf("%lld of %lld", index + 1, count) : tr("No slides") }
 }
 
 /// Something that supplies slides and answers the operator's buttons. The shared slide engine implements it;
@@ -77,9 +77,9 @@ public final class PresentationModel: ObservableObject {
     /// What the operator's view should say about the output, in plain words.
     public var statusText: String {
         switch target {
-        case .off: return hasSlides ? "Ready" : "No slides"
-        case .externalDisplay(let name): return blanked ? "Blank on \(name)" : "On \(name)"
-        case .thisScreen: return blanked ? "Blank on this screen" : routeIsMirroring ? "Mirroring this screen" : "On this screen"
+        case .off: return hasSlides ? tr("Ready") : tr("No slides")
+        case .externalDisplay(let name): return blanked ? trf("Blank on %@", name) : trf("On %@", name)
+        case .thisScreen: return blanked ? tr("Blank on this screen") : routeIsMirroring ? tr("Mirroring this screen") : tr("On this screen")
         }
     }
 

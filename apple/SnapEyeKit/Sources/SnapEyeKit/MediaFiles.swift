@@ -25,8 +25,8 @@ public enum MediaProbeError: Error, LocalizedError, Equatable {
     case notVideo, empty
     public var errorDescription: String? {
         switch self {
-        case .notVideo: return "That file has no video."
-        case .empty: return "That video has no length."
+        case .notVideo: return tr("That file has no video.")
+        case .empty: return tr("That video has no length.")
         }
     }
 }

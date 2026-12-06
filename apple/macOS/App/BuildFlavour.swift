@@ -1,4 +1,5 @@
 import Foundation
+import SnapEyeKit
 
 /// Which build is running. The Mac App Store build is sandboxed with library validation, so it cannot load code the
 /// app did not ship (a downloaded speech engine, the NDI runtime, user-installed plug-ins). The notarised download
@@ -35,9 +36,9 @@ enum BuildFlavour: String {
         let c = capabilities
         var missing: [String] = []
         if !c.ndi { missing.append("NDI") }
-        if !c.userPlugins { missing.append("your own audio plug-ins") }
-        if !c.downloadedSpeechEngine { missing.append("the downloadable speech engine (Apple's on-device speech is used instead)") }
+        if !c.userPlugins { missing.append(tr("your own audio plug-ins")) }
+        if !c.downloadedSpeechEngine { missing.append(tr("the downloadable speech engine (Apple's on-device speech is used instead)")) }
         guard !missing.isEmpty else { return nil }
-        return "The App Store version can't use " + missing.joined(separator: ", ") + ". They are in the version you download from the website."
+        return trf("The App Store version can't use %@. They are in the version you download from the website.", missing.joined(separator: ", "))
     }
 }

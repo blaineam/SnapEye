@@ -69,13 +69,13 @@ public struct StudioView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(s.title.isEmpty ? "Studio" : s.title).font(.title2.weight(.semibold))
-                Text(s.status).foregroundStyle(SE.muted).accessibilityIdentifier("studio-status")
+                Text(s.title.isEmpty ? tr("Studio") : s.title).font(.title2.weight(.semibold))
+                Text(tr(s.status)).foregroundStyle(SE.muted).accessibilityIdentifier("studio-status")
             }
             Spacer()
             if s.recording { Label("Recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(SE.rec) }
             // Pressing it again while it is starting cancels the start. After Stop it says so until the files are finished.
-            Button(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record") {
+            Button(tr(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record")) {
                 if s.recording {
                     stopping = true
                     // "Stopping…" never outlasts the engine: if the phase does not change to idle (or the
@@ -100,7 +100,7 @@ public struct StudioView: View {
     }
     private func picture(_ label: String, _ image: CGImage?, id: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(SE.muted)
+            Text(tr(label)).font(.caption.weight(.semibold)).foregroundStyle(SE.muted)
             ZStack {
                 Color.black
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
@@ -131,9 +131,9 @@ public struct StudioView: View {
                             VStack(spacing: 6) {
                                 c.icon.frame(height: 44).frame(maxWidth: .infinity)
                                     .background(SE.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                Text(c.name).font(.caption).foregroundStyle(SE.text).lineLimit(1)
+                                Text(tr(c.name)).font(.caption).foregroundStyle(SE.text).lineLimit(1).minimumScaleFactor(0.8)
                             }
-                        }.buttonStyle(.plain).help(c.name).accessibilityLabel(c.name).accessibilityIdentifier("studio-layout-" + c.id)
+                        }.buttonStyle(.plain).help(tr(c.name)).accessibilityLabel(tr(c.name)).accessibilityIdentifier("studio-layout-" + c.id)
                     }
                 }
             }
@@ -141,14 +141,14 @@ public struct StudioView: View {
                 Text("Transition").font(.headline)
                 if let t = s.option("transition") {
                     Picker("Transition", selection: Binding(get: { t.text }, set: { v in Task { await model.set("transition", v) } })) {
-                        ForEach(t.choices ?? [], id: \.first) { c in Text(c.last ?? "").tag(c.first ?? "") }
+                        ForEach(t.choices ?? [], id: \.first) { c in Text(tr(c.last ?? "")).tag(c.first ?? "") }
                     }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("studio-transition")
                 }
                 if let d = s.option("duration_ms") { slider(d, id: "studio-duration", format: { "\(Int($0)) ms" }) }
             }
             SECard {
                 Text("On air").font(.headline)
-                Button((s.control("standby")?.active ?? false) ? "Back from standby" : "Standby") { Task { await model.press("standby") } }
+                Button(tr((s.control("standby")?.active ?? false) ? "Back from standby" : "Standby")) { Task { await model.press("standby") } }
                     .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-standby")
                 if let a = s.control("auto") {
                     Toggle("Auto-director", isOn: Binding(get: { a.active }, set: { _ in Task { await model.press("auto") } }))
@@ -198,7 +198,7 @@ public struct StudioView: View {
                 HStack(spacing: 6) {
                     Text(Self.time(m.durationSeconds)).font(.caption.monospacedDigit()).foregroundStyle(SE.muted)
                     Image(systemName: m.hasAudio ? "speaker.wave.2.fill" : "speaker.slash").font(.caption).foregroundStyle(SE.muted)
-                        .accessibilityLabel(m.hasAudio ? "Has sound" : "No sound")
+                        .accessibilityLabel(tr(m.hasAudio ? "Has sound" : "No sound"))
                 }
             }
             Spacer()
@@ -234,7 +234,7 @@ public struct StudioView: View {
     func clipProblem(_ c: MediaClip) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label("Couldn't play this clip", systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold))
-            if let r = c.reason, !r.isEmpty { Text(r).font(.caption) }
+            if let r = c.reason, !r.isEmpty { Text(tr(r)).font(.caption) }
         }
         .foregroundStyle(.white).padding(SE.s1).frame(maxWidth: .infinity, alignment: .leading)
         .background(SE.rec.opacity(0.9), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -246,7 +246,7 @@ public struct StudioView: View {
             HStack {
                 Text(c.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Text(c.failed ? "Problem" : c.preparing ? "Preparing…" : ["idle": "Ready", "playing": "Playing", "paused": "Paused", "ended": "Ended"][c.state] ?? c.state)
+                Text(tr(c.failed ? "Problem" : c.preparing ? "Preparing…" : ["idle": "Ready", "playing": "Playing", "paused": "Paused", "ended": "Ended"][c.state] ?? c.state))
                     .font(.caption.weight(.semibold)).foregroundStyle(c.failed ? SE.rec : c.playing ? SE.accent : SE.muted)
                     .accessibilityIdentifier("studio-clip-state-" + c.id)
             }
@@ -266,7 +266,7 @@ public struct StudioView: View {
                 }
             }
             HStack {
-                Button(c.playing ? "Pause" : "Play") { Task { await model.transport("media_toggle", clip: c.id) } }
+                Button(tr(c.playing ? "Pause" : "Play")) { Task { await model.transport("media_toggle", clip: c.id) } }
                     .buttonStyle(SEPrimaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-toggle-" + c.id)
                 Button("Restart") { Task { await model.transport("media_restart", clip: c.id) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-clip-restart-" + c.id)
@@ -302,13 +302,13 @@ public struct StudioView: View {
     /// What a cue does with a clip when it runs (`cue_media {index, op, clip}`; the cue's state item carries `media: {op, clip}`).
     private func cueClipMenu(index: Int, cue: StudioItem) -> some View {
         let current = cue.raw["media"]
-        let label = current?["op"]?.string.map { op in (Self.cueOps.first { $0.0 == op }?.1 ?? op) + " " + (current?["clip"]?.string ?? "") } ?? "No clip action"
+        let label = current?["op"]?.string.map { op in tr(Self.cueOps.first { $0.0 == op }?.1 ?? op) + " " + (current?["clip"]?.string ?? "") } ?? tr("No clip action")
         return Menu {
             Button("No clip action") { Task { await model.press("cue_media", arg: ["index": index, "op": NSNull()]) } }
             ForEach(s.clips) { clip in
                 Menu(clip.name) {
                     ForEach(Self.cueOps, id: \.0) { op, title in
-                        Button(title) { Task { await model.press("cue_media", arg: ["index": index, "op": op, "clip": clip.id]) } }
+                        Button(tr(title)) { Task { await model.press("cue_media", arg: ["index": index, "op": op, "clip": clip.id]) } }
                     }
                 }
             }
@@ -337,7 +337,7 @@ public struct StudioView: View {
         SECard {
             HStack {
                 Text("Cues").font(.headline); Spacer()
-                Button(editingCues ? "Done" : "Edit") { editingCues.toggle() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-cues-edit")
+                Button(tr(editingCues ? "Done" : "Edit")) { editingCues.toggle() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-cues-edit")
             }
             if s.cues.isEmpty { Text("No cues in this show.").foregroundStyle(SE.muted) }
             ForEach(Array(s.cues.enumerated()), id: \.element.id) { index, c in
@@ -361,7 +361,7 @@ public struct StudioView: View {
                     TextField("New cue name", text: $newCue).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-cue-name")
                     Button("Add cue for the preview") {
                         let name = newCue.trimmingCharacters(in: .whitespaces)
-                        Task { await model.addCue(name: name.isEmpty ? (s.previewScene ?? "Cue") : name, scene: s.previewScene); newCue = "" }
+                        Task { await model.addCue(name: name.isEmpty ? (s.previewScene ?? tr("Cue")) : name, scene: s.previewScene); newCue = "" }
                     }.buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(s.previewScene == nil).accessibilityIdentifier("studio-cue-add")
                 }
             }
@@ -390,9 +390,9 @@ public struct StudioView: View {
             HStack {
                 Text(ch.name).font(.subheadline.weight(.semibold))
                 Spacer()
-                Button(ch.mute ? "Unmute" : "Mute") { Task { await model.press("mute:" + ch.itemID) } }
+                Button(tr(ch.mute ? "Unmute" : "Mute")) { Task { await model.press("mute:" + ch.itemID) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-mute-" + ch.itemID)
-                    .accessibilityValue(ch.mute ? "muted" : "live")
+                    .accessibilityValue(tr(ch.mute ? "muted" : "live"))
             }
             meter(ch.peakDB)
             if let g = s.option("gain:" + ch.itemID) { slider(g, id: "studio-fader-" + ch.itemID, format: { String(format: "%.1f dB", $0) }) }
@@ -403,7 +403,7 @@ public struct StudioView: View {
                 if on {
                     HStack {
                         let learning = c.raw["learn"]?.string == "learning"
-                        Button(learning ? "Learning the room…" : "Learn the room") { Task { await model.press("cleanup_learn", arg: ["id": ch.itemID]) } }
+                        Button(tr(learning ? "Learning the room…" : "Learn the room")) { Task { await model.press("cleanup_learn", arg: ["id": ch.itemID]) } }
                             .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-learn-" + ch.itemID)
                         Spacer()
                     }
@@ -418,7 +418,7 @@ public struct StudioView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(b.name).font(.subheadline.weight(.semibold)); Spacer()
-                Button(b.mute ? "Unmute" : "Mute") { Task { await model.press("mutebus:" + b.itemID) } }
+                Button(tr(b.mute ? "Unmute" : "Mute")) { Task { await model.press("mutebus:" + b.itemID) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-mutebus-" + b.itemID)
             }
             meter(b.peakDB)
@@ -437,11 +437,17 @@ public struct StudioView: View {
         .frame(height: 6).accessibilityHidden(true)
     }
 
+    /// An engine option label in the person's language. Per-channel labels carry the channel's name ("Host level (dB)").
+    static func optionLabel(_ l: String) -> String {
+        for (suffix, key) in [(" level (dB)", "%@ level (dB)"), (" pan", "%@ pan")] where l.hasSuffix(suffix) { return trf(key, String(l.dropLast(suffix.count))) }
+        return tr(l)
+    }
+
     private func slider(_ o: StudioOption, id: String, format: @escaping (Double) -> String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack { Text(o.label).font(.footnote).foregroundStyle(SE.muted); Spacer(); Text(format(o.number)).font(.footnote.monospacedDigit()) }
+            HStack { Text(Self.optionLabel(o.label)).font(.footnote).foregroundStyle(SE.muted); Spacer(); Text(format(o.number)).font(.footnote.monospacedDigit()) }
             Slider(value: Binding(get: { o.number }, set: { v in Task { await model.set(o.id, v) } }), in: (o.min ?? 0)...(o.max ?? 1))
-                .accessibilityIdentifier(id).accessibilityLabel(o.label)
+                .accessibilityIdentifier(id).accessibilityLabel(Self.optionLabel(o.label))
         }
     }
 
@@ -455,10 +461,10 @@ public struct StudioView: View {
                 Toggle("Follow the singers and speaker", isOn: Binding(get: { armed }, set: { v in Task { await model.press("follow_arm", arg: v) } }))
                     .disabled(!ready(f))
                     .accessibilityIdentifier("studio-follow-arm")
-                Text(["off": "Off", "armed": "Armed: following", "paused": "Paused: you took over"][state] ?? state)
+                Text(tr(["off": "Off", "armed": "Armed: following", "paused": "Paused: you took over"][state] ?? state))
                     .foregroundStyle(SE.muted).accessibilityIdentifier("studio-follow-state")
-                if let e = f.raw["refusal"]?.string, !e.isEmpty { Text(e).font(.footnote).foregroundStyle(SE.rec) }
-                if let e = f.raw["error"]?.string, !e.isEmpty { Text(e).font(.footnote).foregroundStyle(SE.rec) }
+                if let e = f.raw["refusal"]?.string, !e.isEmpty { Text(tr(e)).font(.footnote).foregroundStyle(SE.rec) }
+                if let e = f.raw["error"]?.string, !e.isEmpty { Text(tr(e)).font(.footnote).foregroundStyle(SE.rec) }
                 if !ready(f), f.raw["canInstall"]?.bool != false { installCard(f) }
                 else if !ready(f) { Text("Speech recognition is not available on this device.").font(.footnote).foregroundStyle(SE.muted) }
                 if f.raw["loaded"]?.bool ?? false {
@@ -468,7 +474,7 @@ public struct StudioView: View {
                     let conf = f.raw["confidence"]?.double ?? 0
                     HStack { ProgressView(value: conf).tint(SE.accent); Text("\(Int(conf * 100))%").monospacedDigit() }
                         .accessibilityIdentifier("studio-follow-confidence")
-                    if let why = f.raw["lastMove"]?["why"]?.string { Text("Last move: \(why)").font(.footnote).foregroundStyle(SE.muted) }
+                    if let why = f.raw["lastMove"]?["why"]?.string { Text("Last move: \(tr(why))").font(.footnote).foregroundStyle(SE.muted) }
                     HStack {
                         Button("Back one") { Task { await model.press("slides_prev") } }.buttonStyle(SESecondaryButtonStyle())
                         Button("Next slide") { Task { await model.press("slides_next") } }.buttonStyle(SESecondaryButtonStyle())
@@ -482,7 +488,7 @@ public struct StudioView: View {
                         HStack { Text("Sensitivity").font(.footnote).foregroundStyle(SE.muted); Spacer(); Text("\(Int(sens.number * 100))%").font(.footnote.monospacedDigit()) }
                         Slider(value: Binding(get: { sens.number }, set: { v in Task { await model.press("follow_sensitivity", arg: v) } }), in: 0...1)
                             .accessibilityIdentifier("studio-follow-sensitivity").accessibilityLabel("Sensitivity")
-                        if let h = sens.hint { Text(h).font(.caption).foregroundStyle(SE.muted) }
+                        if let h = sens.hint { Text(tr(h)).font(.caption).foregroundStyle(SE.muted) }
                     }
                 }
                 DisclosureGroup("Words to follow") {
@@ -512,12 +518,12 @@ public struct StudioView: View {
                 let done = i?["done"]?.double ?? 0, total = i?["total"]?.double ?? 0
                 ProgressView(value: total > 0 ? done / total : nil)
                     .accessibilityIdentifier("studio-install-progress")
-                Text(phase == "verifying" ? "Checking the download" : phase == "unpacking" ? "Unpacking" : "Downloading").font(.caption)
+                Text(tr(phase == "verifying" ? "Checking the download" : phase == "unpacking" ? "Unpacking" : "Downloading")).font(.caption)
             } else if (f.raw["canInstall"]?.bool ?? true) {
-                Button(phase == "failed" ? "Try again" : "Install the speech engine") { Task { await model.press("follow_install") } }
+                Button(tr(phase == "failed" ? "Try again" : "Install the speech engine")) { Task { await model.press("follow_install") } }
                     .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("studio-follow-install")
             }
-            if phase == "failed", let e = i?["error"]?.string { Text(e).font(.caption).foregroundStyle(SE.rec) }
+            if phase == "failed", let e = i?["error"]?.string { Text(tr(e)).font(.caption).foregroundStyle(SE.rec) }
         }
     }
 

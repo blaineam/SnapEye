@@ -42,10 +42,10 @@ public enum RemoteError: Error, Equatable, LocalizedError {
     case network(String)
     public var errorDescription: String? {
         switch self {
-        case .badLink: return "That isn't a SnapEye remote link."
-        case .unauthorized: return "The computer didn't accept this pairing. Scan the code again."
+        case .badLink: return tr("That isn't a SnapEye remote link.")
+        case .unauthorized: return tr("The computer didn't accept this pairing. Scan the code again.")
         case .rejected(let m): return m
-        case .network(let m): return "Can't reach the computer: \(m)"
+        case .network(let m): return trf("Can't reach the computer: %@", m)
         }
     }
 }
@@ -103,7 +103,7 @@ public struct RemoteClient: Sendable {
         let (d, code) = try await send(request("api/state"))
         if code == 401 { throw RemoteError.unauthorized }
         guard code == 200, let s = try? JSONDecoder().decode(RemoteState.self, from: d) else {
-            throw RemoteError.rejected("Unexpected answer (\(code)).")
+            throw RemoteError.rejected(trf("Unexpected answer (%lld).", code))
         }
         return s
     }
@@ -116,8 +116,8 @@ public struct RemoteClient: Sendable {
         case 401: throw RemoteError.unauthorized
         case 422:
             let msg = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["error"] as? String
-            throw RemoteError.rejected(msg ?? "The computer refused that button.")
-        default: throw RemoteError.rejected("Unexpected answer (\(code)).")
+            throw RemoteError.rejected(msg ?? tr("The computer refused that button."))
+        default: throw RemoteError.rejected(trf("Unexpected answer (%lld).", code))
         }
     }
 }

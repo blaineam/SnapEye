@@ -69,9 +69,9 @@ public final class PresentationOutputModel: ObservableObject {
 
     /// One line for the settings page.
     public var summary: String {
-        guard !displays.isEmpty else { return "No displays found" }
+        guard !displays.isEmpty else { return tr("No displays found") }
         let shown = assignments.count
-        if shown == 0 { return suggestedAudienceDisplay == nil ? "Only this screen is available" : "Not showing on any display" }
-        return shown == 1 ? "Showing on 1 display" : "Showing on \(shown) displays"
+        if shown == 0 { return suggestedAudienceDisplay == nil ? tr("Only this screen is available") : tr("Not showing on any display") }
+        return shown == 1 ? tr("Showing on 1 display") : trf("Showing on %lld displays", shown)
     }
 }

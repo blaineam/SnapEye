@@ -28,6 +28,8 @@ targets:
     sources:
       - App
       - { path: ../../design/demo-studio, type: folder, buildPhase: resources }
+      # One catalog for the whole UI (SnapEyeKit's strings resolve against the main bundle) and the permission texts.
+      - { path: ../Localization/Localizable.xcstrings, buildPhase: resources }
     preBuildScripts:
       - name: Build the Studio engine host (Rust)
         basedOnDependencyAnalysis: false

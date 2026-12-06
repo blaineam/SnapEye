@@ -5,7 +5,7 @@ import AudioToolbox
 
 public struct MP4Error: Error, LocalizedError, Equatable {
     public var message: String
-    public var errorDescription: String? { message }
+    public var errorDescription: String? { tr(message) }
 }
 
 /// Writes pictures the engine hands over (top-down BGRA with a time in microseconds) into an H.264 .mp4, with

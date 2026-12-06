@@ -143,7 +143,7 @@ extension JSONValue {
 
 /// A slider that moves smoothly under the finger and sends each change; the engine's answer re-syncs it when not dragging.
 struct LiveSlider: View {
-    var title: String
+    var title: LocalizedStringKey
     var value: Double
     var range: ClosedRange<Double>
     var format: (Double) -> String = { String(format: "%.2f", $0) }
@@ -162,7 +162,7 @@ struct LiveSlider: View {
 
 /// A colour well with a few ready colours and the ones used lately (no yellow, gold or amber among the ready colours).
 struct ColorRow: View {
-    var title: String
+    var title: LocalizedStringKey
     var hex: String
     var id: String
     var commit: (String) -> Void

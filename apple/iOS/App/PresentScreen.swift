@@ -61,7 +61,7 @@ struct PresentScreen: View {
                     Button("Open deck") { picking = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("open-deck")
                 }
                 if let e = env.deckError { Text(e).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("deck-error") }
-                Text(model.stage.title.isEmpty ? "No slides" : model.stage.title)
+                Text(model.stage.title.isEmpty ? tr("No slides") : model.stage.title)
                     .font(.title2.weight(.semibold)).accessibilityIdentifier("stage-title")
                 Text(model.stage.progress).foregroundStyle(SE.muted).accessibilityIdentifier("stage-progress")
                 if let n = model.stage.next { Text("Next: \(n)").foregroundStyle(SE.muted).accessibilityIdentifier("stage-next") }
@@ -72,7 +72,7 @@ struct PresentScreen: View {
                 HStack {
                     if model.presenting {
                         Button("Stop") { model.stop() }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-stop")
-                        Button(model.blanked ? "Show" : "Blank") { model.toggleBlank() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-blank")
+                        Button(model.blanked ? tr("Show") : tr("Blank")) { model.toggleBlank() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-blank")
                     } else {
                         Button("Present") { model.start() }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-start")
                     }

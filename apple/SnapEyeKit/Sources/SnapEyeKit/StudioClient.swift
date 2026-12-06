@@ -202,13 +202,13 @@ public struct StudioClient: Sendable {
 
     func call(_ request: [String: Any]) throws -> StudioState {
         let data = try JSONSerialization.data(withJSONObject: request)
-        guard let reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: "Studio did not answer.") }
+        guard let reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: tr("Studio did not answer.")) }
         struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var state: StudioState? }
         let r: Reply
         do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
-        catch { throw StudioError(message: "Studio sent something this app does not understand.") }
-        guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error ?? "Studio refused that.") }
-        guard let s = r.state else { throw StudioError(message: "Studio sent no state.") }
+        catch { throw StudioError(message: tr("Studio sent something this app does not understand.")) }
+        guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error.map { tr($0) } ?? tr("Studio refused that.")) }
+        guard let s = r.state else { throw StudioError(message: tr("Studio sent no state.")) }
         return s
     }
 }

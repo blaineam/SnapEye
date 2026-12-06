@@ -40,7 +40,7 @@ struct TitlesPanel: View {
                         Text("More").font(.headline)
                         ForEach(Array(more.enumerated()), id: \.offset) { _, e in
                             HStack {
-                                Text(e["name"]?.string ?? "")
+                                Text(tr(e["name"]?.string ?? ""))
                                 Spacer()
                                 Button("Add") { Task { await press(e["add"]) } }.buttonStyle(SESecondaryButtonStyle()).fixedSize()
                                     .accessibilityIdentifier("studio-title-add-" + (e["id"]?.string ?? ""))
@@ -69,8 +69,8 @@ struct TitlesPanel: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(e["name"]?.string ?? id).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(e["own"]?.bool == true ? "Yours" : (e["type"]?.string ?? "").replacingOccurrences(of: "_", with: " ").capitalized).font(.caption2).foregroundStyle(SE.muted)
+                Text(e["own"]?.bool == true ? (e["name"]?.string ?? id) : tr(e["name"]?.string ?? id)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(e["own"]?.bool == true ? tr("Yours") : tr((e["type"]?.string ?? "").replacingOccurrences(of: "_", with: " ").capitalized)).font(.caption2).foregroundStyle(SE.muted)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous).fill(SE.surface).overlay(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous).stroke(SE.line)))
@@ -87,7 +87,7 @@ struct TitlesPanel: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Circle().fill(on ? SE.rec : SE.line).frame(width: 8, height: 8)
-                Text(e["name"]?.string ?? id).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(tr(e["name"]?.string ?? id)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -97,11 +97,11 @@ struct TitlesPanel: View {
                 }
                 Button(on ? "Hide" : "Show") { Task { await press(on ? e["hide"] : e["show"]) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-show-" + id)
-                    .accessibilityValue(on ? "on air" : "off")
+                    .accessibilityValue(on ? tr("on air") : tr("off"))
                 if let outs = e["outputs"]?.object {
                     Menu {
                         ForEach(Self.outputKeys.filter { outs[$0.0] != nil && ($0.0 != "ndi" || NDIPlatform.allowed) }, id: \.0) { key, label in
-                            Toggle(label, isOn: Binding(get: { outs[key]?.bool ?? true }, set: { v in Task { await model.press("overlay_edit", arg: ["id": id, "outputs": [key: v]]) } }))
+                            Toggle(tr(label), isOn: Binding(get: { outs[key]?.bool ?? true }, set: { v in Task { await model.press("overlay_edit", arg: ["id": id, "outputs": [key: v]]) } }))
                         }
                     } label: { Image(systemName: "rectangle.on.rectangle") }
                     .fixedSize().accessibilityLabel("Where it shows").accessibilityIdentifier("studio-title-outputs-" + id)
@@ -176,7 +176,7 @@ struct TitleEditor: View {
                             Button("Duplicate") { Task { await duplicate(ov) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-duplicate")
                             Button("Delete", role: .destructive) { Task { await model.press("design_delete", arg: ["id": ov.id]); done() } }
                                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-delete")
-                        }
+                        }.lineLimit(1).minimumScaleFactor(0.8)
                         if savingPreset {
                             HStack {
                                 TextField("Preset name", text: $presetName).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-title-preset-name")
@@ -190,7 +190,7 @@ struct TitleEditor: View {
                     // The picture stays at the top while the settings scroll under it.
                     SECard {
                         HStack {
-                            Text(ov.name).font(.headline).lineLimit(1)
+                            Text(tr(ov.name)).font(.headline).lineLimit(1)
                             Spacer()
                             Button("Done") { playing = false; done() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-done")
                         }
@@ -237,7 +237,7 @@ struct TitleEditor: View {
             Color(red: 0.17, green: 0.18, blue: 0.23)
             if let backdrop { Image(decorative: backdrop, scale: 1).resizable().scaledToFill().accessibilityHidden(true) }
             if let preview { Image(decorative: preview, scale: 1).resizable().scaledToFit() }
-            else { Text(previewFailed ? "Preview is not available here." : "Drawing…").font(.footnote).foregroundStyle(.white.opacity(0.6)) }
+            else { Text(previewFailed ? tr("Preview is not available here.") : tr("Drawing…")).font(.footnote).foregroundStyle(.white.opacity(0.6)) }
             GeometryReader { geo in
                 if let id = selected, let layer = ov.layer(id), let r = rect(of: layer) {
                     let frame = CGRect(x: (box.minX + r.minX * box.width) * geo.size.width, y: (box.minY + r.minY * box.height) * geo.size.height,
@@ -296,7 +296,7 @@ struct TitleEditor: View {
         let length = max(TitleTimeline.length(inMs: inMs, holdMs: holdMs, outMs: outMs), 1)
         return HStack {
             Button { playing ? stop() : play(length: length) } label: { Image(systemName: playing ? "stop.fill" : "play.fill") }
-                .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel(playing ? "Stop" : "Play the animation").accessibilityIdentifier("studio-title-play")
+                .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel(playing ? tr("Stop") : tr("Play the animation")).accessibilityIdentifier("studio-title-play")
             Slider(value: Binding(get: { Double(t) }, set: { playing = false; t = Int($0) }), in: 0...Double(length))
                 .accessibilityIdentifier("studio-title-scrub").accessibilityLabel("Scrub the animation")
         }
@@ -339,7 +339,7 @@ struct TitleEditor: View {
         let id = (l["id"]?.string ?? "layer").lowercased()
         switch l["type"]?.string {
         case "text":
-            if let f = l["field"]?.string, !f.isEmpty { return ov?.fieldDefs.first { $0.id == f }?.label ?? f.capitalized }
+            if let f = l["field"]?.string, !f.isEmpty { return tr(ov?.fieldDefs.first { $0.id == f }?.label ?? f.capitalized) }
             return String(localized: "Text")
         case "image": return id.contains("logo") ? String(localized: "Logo") : String(localized: "Picture")
         default:
@@ -386,7 +386,7 @@ struct TitleEditor: View {
     @ViewBuilder private func textInspector(_ ov: TitleOverlay, _ id: String, _ l: JSONValue) -> some View {
         let fieldIDs = ov.fieldDefs.map(\.id)
         Picker("Text from", selection: Binding(get: { l["field"]?.string ?? "" }, set: { v in patch(ov, id, v.isEmpty ? ["field": NSNull()] : ["field": v]) })) {
-            Text("Fixed text").tag(""); ForEach(fieldIDs, id: \.self) { f in Text(ov.fieldDefs.first { $0.id == f }?.label ?? f).tag(f) }
+            Text("Fixed text").tag(""); ForEach(fieldIDs, id: \.self) { f in Text(tr(ov.fieldDefs.first { $0.id == f }?.label ?? f)).tag(f) }
         }.accessibilityIdentifier("studio-title-text-field")
         if (l["field"]?.string ?? "").isEmpty {
             let current = l["text"]?.string ?? ""
@@ -442,7 +442,7 @@ struct TitleEditor: View {
             ColorRow(title: "To", hex: c1, id: "studio-title-grad-to") { patch(ov, id, ["fill": ["kind": "gradient", "stops": [[0, c0], [1, $0]]]]) }
             LiveSlider(title: "Angle", value: fill?["angle"]?.double ?? 90, range: 0...360, format: { "\(Int($0))°" }, id: "studio-title-grad-angle") { patch(ov, id, ["fill": ["kind": "gradient", "angle": $0]]) }
         }
-        LiveSlider(title: "Rounded corners", value: l["radius"]?.double ?? 0, range: 0...0.5, format: { $0 >= 0.499 ? "Pill" : "\(Int($0 * 200))%" }, id: "studio-title-radius") { patch(ov, id, ["radius": $0]) }
+        LiveSlider(title: "Rounded corners", value: l["radius"]?.double ?? 0, range: 0...0.5, format: { $0 >= 0.499 ? tr("Pill") : "\(Int($0 * 200))%" }, id: "studio-title-radius") { patch(ov, id, ["radius": $0]) }
         let border = l["border"]
         Toggle("Border", isOn: Binding(get: { border?.object != nil }, set: { on in patch(ov, id, ["border": on ? ["width": 0.02, "color": "#ffffff"] : NSNull()]) })).accessibilityIdentifier("studio-title-border")
         if border?.object != nil {
@@ -452,7 +452,7 @@ struct TitleEditor: View {
     }
 
     @ViewBuilder private func imageInspector(_ ov: TitleOverlay, _ id: String, _ l: JSONValue) -> some View {
-        Text((l["path"]?.string).map { URL(fileURLWithPath: $0).lastPathComponent } ?? "No picture chosen").font(.footnote).foregroundStyle(SE.muted)
+        Text((l["path"]?.string).map { URL(fileURLWithPath: $0).lastPathComponent } ?? tr("No picture chosen")).font(.footnote).foregroundStyle(SE.muted)
         if let chooseImage {
             Button("Choose a picture…") { Task { if let url = await chooseImage() { patch(ov, id, ["path": url.path]) } } }
                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-image-choose")
@@ -470,14 +470,14 @@ struct TitleEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Name", text: Binding(get: { ov.name }, set: { edit(ov, ["name": $0]) })).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-title-name")
             Picker("Where", selection: Binding(get: { ov.anchor }, set: { edit(ov, ["anchor": $0]) })) {
-                ForEach(Self.anchors, id: \.0) { Text($0.1).tag($0.0) }
+                ForEach(Self.anchors, id: \.0) { Text(tr($0.1)).tag($0.0) }
             }.accessibilityIdentifier("studio-title-anchor")
             LiveSlider(title: "Size", value: ov.sizePct, range: 10...100, format: { "\(Int($0))%" }, id: "studio-title-box-size") { edit(ov, ["size_pct": $0]) }
             LiveSlider(title: "Distance from the edge", value: ov.marginPct, range: 0...20, format: { "\(Int($0))%" }, id: "studio-title-box-margin") { edit(ov, ["margin_pct": $0]) }
             LiveSlider(title: "Opacity", value: ov.opacity, range: 0...1, format: { "\(Int($0 * 100))%" }, id: "studio-title-box-opacity") { edit(ov, ["opacity": $0]) }
             Text("Shows on").font(.footnote).foregroundStyle(SE.muted)
             ForEach(TitlesPanel.outputKeys.filter { $0.0 != "ndi" || NDIPlatform.allowed }, id: \.0) { key, label in
-                Toggle(label, isOn: Binding(get: { ov.output(key) }, set: { edit(ov, ["outputs": [key: $0]]) })).font(.footnote).accessibilityIdentifier("studio-title-out-" + key)
+                Toggle(tr(label), isOn: Binding(get: { ov.output(key) }, set: { edit(ov, ["outputs": [key: $0]]) })).font(.footnote).accessibilityIdentifier("studio-title-out-" + key)
             }
         }
     }
@@ -492,18 +492,18 @@ struct TitleEditor: View {
             LiveSlider(title: "Stays on screen (for the preview)", value: Double(holdMs), range: 300...4000, format: { String(format: "%.1f s", $0 / 1000) }, id: "studio-title-hold") { holdMs = Int($0) }
         }
     }
-    private func animBlock(_ ov: TitleOverlay, _ which: String, _ title: String) -> some View {
+    private func animBlock(_ ov: TitleOverlay, _ which: String, _ title: LocalizedStringKey) -> some View {
         let a = ov.anim(which)
         let kinds = s.items("design_anim").first?.raw["anims"]?.array ?? [], easings = s.items("design_anim").first?.raw["easings"]?.array ?? []
         func send(_ p: [String: Any]) { edit(ov, [which: p]) }
         return VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.semibold))
             Picker("Style", selection: Binding(get: { a.kind }, set: { send(["kind": $0, "duration_ms": a.ms, "easing": a.easing, "stagger_ms": a.staggerMs]) })) {
-                ForEach(Array(kinds.enumerated()), id: \.offset) { _, k in Text(k["label"]?.string ?? "").tag(k["id"]?.string ?? "") }
+                ForEach(Array(kinds.enumerated()), id: \.offset) { _, k in Text(tr(k["label"]?.string ?? "")).tag(k["id"]?.string ?? "") }
             }.accessibilityIdentifier("studio-title-\(which)-kind")
             LiveSlider(title: "Time", value: Double(a.ms), range: 0...2000, format: { "\(Int($0)) ms" }, id: "studio-title-\(which)-time") { send(["kind": a.kind, "duration_ms": Int($0), "easing": a.easing, "stagger_ms": a.staggerMs]) }
             Picker("Easing", selection: Binding(get: { a.easing }, set: { send(["kind": a.kind, "duration_ms": a.ms, "easing": $0, "stagger_ms": a.staggerMs]) })) {
-                ForEach(Array(easings.enumerated()), id: \.offset) { _, k in Text(k["label"]?.string ?? "").tag(k["id"]?.string ?? "") }
+                ForEach(Array(easings.enumerated()), id: \.offset) { _, k in Text(tr(k["label"]?.string ?? "")).tag(k["id"]?.string ?? "") }
             }.accessibilityIdentifier("studio-title-\(which)-easing")
             LiveSlider(title: "One after another", value: Double(a.staggerMs), range: 0...500, format: { "\(Int($0)) ms" }, id: "studio-title-\(which)-stagger") { send(["kind": a.kind, "duration_ms": a.ms, "easing": a.easing, "stagger_ms": Int($0)]) }
         }
@@ -514,7 +514,7 @@ struct TitleEditor: View {
             Text("The text you retype each time. Changing it here changes it on the picture above.").font(.footnote).foregroundStyle(SE.muted)
             ForEach(ov.fieldDefs, id: \.id) { f in
                 let v = ov.value(f.id)
-                TextField(f.label, text: Binding(get: { v }, set: { edit(ov, ["fields": [f.id: $0]]) })).textFieldStyle(.roundedBorder)
+                TextField(tr(f.label), text: Binding(get: { v }, set: { edit(ov, ["fields": [f.id: $0]]) })).textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("studio-title-word-" + f.id)
                 if UnshapedScript.contains(v) { unshapedNote }
             }
@@ -553,7 +553,7 @@ struct TitleEditor: View {
     }
     static func uid(_ base: String, _ ov: TitleOverlay) -> String { var n = 1; while ov.layer("\(base)-\(n)") != nil { n += 1 }; return "\(base)-\(n)" }
     static func newText(_ ov: TitleOverlay) -> [String: Any] {
-        ["id": uid("text", ov), "type": "text", "rect": ["x": 0.1, "y": 0.25, "w": 0.8, "h": 0.5], "opacity": 1, "step": 1, "text": "New text", "family": "Inter", "bold": true, "italic": false,
+        ["id": uid("text", ov), "type": "text", "rect": ["x": 0.1, "y": 0.25, "w": 0.8, "h": 0.5], "opacity": 1, "step": 1, "text": tr("New text"), "family": "Inter", "bold": true, "italic": false,
          "size": 0.4, "color": "#ffffff", "align": "left", "letter_spacing": 0, "line_height": 1.15, "uppercase": false, "fit": "shrink"]
     }
     static func newShape(_ ov: TitleOverlay) -> [String: Any] {

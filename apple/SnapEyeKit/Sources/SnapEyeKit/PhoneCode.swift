@@ -17,8 +17,8 @@ public enum PhoneCodeError: Error, Equatable, LocalizedError {
     case damaged
     public var errorDescription: String? {
         switch self {
-        case .notACode: return "That doesn't look like a SnapEye code."
-        case .damaged: return "That code is damaged or incomplete. Copy it again in full."
+        case .notACode: return tr("That doesn't look like a SnapEye code.")
+        case .damaged: return tr("That code is damaged or incomplete. Copy it again in full.")
         }
     }
 }

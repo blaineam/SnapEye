@@ -1,6 +1,7 @@
 import UIKit
 import SwiftUI
 import StudioHostC
+import SnapEyeKit
 
 /// A second screen (AirPlay to a TV, HDMI) registered with the engine as a slide output. The engine draws the picture
 /// (RGBA, top row first) at the screen's pixel size and hands it over on its tick thread; this class copies it, shows it
@@ -26,7 +27,7 @@ final class ExternalScreenController: @unchecked Sendable {
         picture.isHidden = true
         picture.frame = view.bounds; picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(picture)
-        identifyLabel.text = "\\(number)"
+        identifyLabel.text = "\(number)"
         identifyLabel.font = .systemFont(ofSize: 240, weight: .bold)
         identifyLabel.textColor = .white; identifyLabel.textAlignment = .center
         identifyLabel.backgroundColor = UIColor.black.withAlphaComponent(0.6)
@@ -91,7 +92,7 @@ enum ExternalScreens {
 
     static func connect(_ scene: UIWindowScene, host: UIView) -> ExternalScreenController {
         counter += 1
-        let c = ExternalScreenController(id: "display-ext-\\(counter)", name: "External display \\(counter - 1)", number: counter)
+        let c = ExternalScreenController(id: "display-ext-\(counter)", name: trf("External display %lld", counter - 1), number: counter)
         let screen = scene.screen
         let px = CGSize(width: screen.nativeBounds.width, height: screen.nativeBounds.height)
         c.view.frame = host.bounds; c.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

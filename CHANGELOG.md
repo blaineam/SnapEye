@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone, iPad and Mac apps: the whole interface and the permission prompts are localised in the nine languages (en, de, es, fr, it, ja, ko, pt-BR, zh-Hans). One shared catalog (`apple/Localization/Localizable.xcstrings`) plus `InfoPlist.xcstrings` per app; text built at run time goes through `tr()`/`trf()`. `LocalizationTests` fails when any key lacks a language, and `apple/scripts/l10n.py report` lists untranslated and stale keys. Every new string needs its nine translations (fragments in `apple/Localization/fragments/`, then `l10n.py merge`).
 - Studio layouts: pressing a layout on a scene with no slots filled no longer fails with "has no slots filled in". The press can carry `slots` (the sources for its positions, applied together with the layout); without them the scene's own sources and then the project's others fill the positions in a stated order. A refusal now carries a stable `code` for the UIs to translate.
 - Studio recording: a file writer that fails ends the recording at once (the files that can be finished are finished, the reason is in the manifest and the note) instead of leaving the page on "recording".
 

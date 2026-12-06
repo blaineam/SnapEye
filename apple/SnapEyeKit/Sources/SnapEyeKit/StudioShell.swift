@@ -16,23 +16,23 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .scenes: return "Scenes and layouts"
-        case .titles: return "Titles and overlays"
-        case .audio: return "Audio mixer"
-        case .media: return "Media"
-        case .rundown: return "Rundown"
-        case .destinations: return "Destinations"
+        case .scenes: return tr("Scenes and layouts")
+        case .titles: return tr("Titles and overlays")
+        case .audio: return tr("Audio mixer")
+        case .media: return tr("Media")
+        case .rundown: return tr("Rundown")
+        case .destinations: return tr("Destinations")
         }
     }
     /// The rail's label under the icon.
     public var short: String {
         switch self {
-        case .scenes: return "Scenes"
-        case .titles: return "Titles"
-        case .audio: return "Audio"
-        case .media: return "Media"
-        case .rundown: return "Rundown"
-        case .destinations: return "Outputs"
+        case .scenes: return tr("Scenes")
+        case .titles: return tr("Titles")
+        case .audio: return tr("Audio")
+        case .media: return tr("Media")
+        case .rundown: return tr("Rundown")
+        case .destinations: return tr("Outputs")
         }
     }
     public var symbol: String {
@@ -145,7 +145,7 @@ extension StudioView {
                 Button { panel = p } label: {
                     VStack(spacing: 3) {
                         Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                        Text(p.short).font(.caption2).lineLimit(1)
+                        Text(p.short).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(.white.opacity(0.9)).accessibilityLabel(p.title)
@@ -201,7 +201,7 @@ extension StudioView {
                 ForEach(s.scenes) { sc in Button(sc.name) { Task { await model.press("preview:" + sc.itemID) } } }
             } label: { Image(systemName: "video") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Source").accessibilityIdentifier("studio-source-picker")
-            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text(tr($0.rawValue)).tag($0) } }
                 .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityIdentifier("studio-output-mode")
             Spacer(minLength: 4)
             pills
@@ -217,9 +217,9 @@ extension StudioView {
         HStack(spacing: 10) {
             Menu {
                 ForEach(s.scenes) { sc in Button(sc.name) { Task { await model.press("preview:" + sc.itemID) } } }
-            } label: { Label(previewScene?.name ?? onAirScene?.name ?? "Source", systemImage: "video") }
+            } label: { Label(previewScene?.name ?? onAirScene?.name ?? tr("Source"), systemImage: "video") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityIdentifier("studio-source-picker")
-            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text(tr($0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented).fixedSize().labelsHidden().accessibilityIdentifier("studio-output-mode")
             Spacer(minLength: SE.s1)
             pills
@@ -245,12 +245,12 @@ extension StudioView {
             let secs = since.map { max(0, Int(ctx.date.timeIntervalSince($0))) } ?? 0
             HStack(spacing: 5) {
                 Circle().fill(.white).frame(width: 6, height: 6)
-                Text(text).font(.caption.weight(.bold))
+                Text(tr(text)).font(.caption.weight(.bold))
                 Text(String(format: "%d:%02d", secs / 60, secs % 60)).font(.caption.monospacedDigit())
             }
             .padding(.horizontal, 9).padding(.vertical, 4).background(color, in: Capsule()).foregroundStyle(.white)
         }
-        .accessibilityIdentifier(id).accessibilityLabel(text == "LIVE" ? "Live" : "Recording")
+        .accessibilityIdentifier(id).accessibilityLabel(tr(text == "LIVE" ? "Live" : "Recording"))
     }
 
     // MARK: the rail
@@ -261,7 +261,7 @@ extension StudioView {
                 Button { panel = on ? nil : p } label: {
                     VStack(spacing: 3) {
                         Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                        Text(p.short).font(.caption2.weight(on ? .semibold : .regular)).lineLimit(1)
+                        Text(p.short).font(.caption2.weight(on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(width: 56, height: 52)
                     .background(on ? AnyShapeStyle(SE.accent) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
@@ -384,8 +384,8 @@ extension StudioView {
             }.frame(width: 96)
         }
         .buttonStyle(.plain)
-        .help(key.map { "Press \($0) to switch" } ?? sc.name)
-        .accessibilityLabel(sc.name).accessibilityValue(sc.program ? "on air" : sc.preview ? "preview" : "")
+        .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
+        .accessibilityLabel(sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
         .accessibilityIdentifier("studio-strip-" + sc.itemID)
     }
 
@@ -414,7 +414,7 @@ extension StudioView {
             }
             Task { await model.press("record") }
         } label: {
-            Label(label, systemImage: s.recording || stopping ? "stop.circle.fill" : "record.circle")
+            Label(tr(label), systemImage: s.recording || stopping ? "stop.circle.fill" : "record.circle")
                 .font(.callout.weight(.semibold)).padding(.horizontal, SE.s2).frame(height: 40)
                 .background(s.recording || stopping ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
                 .opacity(stopping ? 0.8 : 1)
@@ -461,13 +461,13 @@ extension StudioView {
     /// The button in the middle: Go Live, Starting…, Reconnecting… or End. Teal at rest; red only while live.
     var goLive: some View {
         let busy = streamBusy
-        let title = busy ?? (isLive ? "End" : "Go Live")
+        let title = tr(busy ?? (isLive ? "End" : "Go Live"))
         return Button {
             if isLive { confirmEnd = true }
-            else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage("Add a destination first, then press Go Live.") } }
+            else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage(tr("Add a destination first, then press Go Live.")) } }
             else { Task { await model.press("stream_start") } }
         } label: {
-            Text(title).font(.headline).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
+            Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
                 .background(isLive ? AnyShapeStyle(SE.rec) : AnyShapeStyle(SE.goLiveGradient), in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.25)))
                 .foregroundStyle(.white).opacity(busy == nil ? 1 : 0.8)
@@ -485,9 +485,9 @@ extension StudioView {
     @ViewBuilder var destinationsPanel: some View {
         SECard {
             Text("Destinations").font(.headline)
-            if destinations.isEmpty { Text(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.").font(.footnote).foregroundStyle(SE.muted) }
+            if destinations.isEmpty { Text(tr(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.")).font(.footnote).foregroundStyle(SE.muted) }
             ForEach(Array(destinations.enumerated()), id: \.offset) { _, d in destinationRow(d) }
-            if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-stream-notice") }
+            if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(tr(n)).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-stream-notice") }
         }
         DestinationForm(model: model)
         if let outputsExtra { outputsExtra }
@@ -498,7 +498,7 @@ extension StudioView {
             if model.state.ndiShown {
                 Toggle("Send the picture out as NDI", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
                     .accessibilityIdentifier("studio-stream-ndi")
-                if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(note).font(.caption).foregroundStyle(SE.muted) }
+                if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(tr(note)).font(.caption).foregroundStyle(SE.muted) }
             }
         }
     }
@@ -512,15 +512,15 @@ extension StudioView {
                 Text(d["name"]?.string ?? id).font(.subheadline.weight(.semibold))
                 Text((d["kind"]?.string ?? "").uppercased()).font(.caption2).foregroundStyle(SE.muted)
                 Spacer()
-                Text(["idle": "Ready", "connecting": "Starting…", "live": "Live", "reconnecting": "Reconnecting…", "error": "Problem"][state] ?? state)
+                Text(tr(["idle": "Ready", "connecting": "Starting…", "live": "Live", "reconnecting": "Reconnecting…", "error": "Problem"][state] ?? state))
                     .font(.caption.weight(.semibold)).foregroundStyle(color).accessibilityIdentifier("studio-dest-state-" + id)
-                Button(state == "idle" || state == "error" ? "Start" : "Stop") {
+                Button(tr(state == "idle" || state == "error" ? "Start" : "Stop")) {
                     Task { await model.press(state == "idle" || state == "error" ? "stream_start" : "stream_stop", arg: ["id": id]) }
                 }.buttonStyle(.bordered).accessibilityIdentifier("studio-dest-toggle-" + id)
                 Button(role: .destructive) { Task { await model.press("stream_dest_remove", arg: ["id": id]) } } label: { Image(systemName: "trash") }
                     .accessibilityLabel("Remove destination").accessibilityIdentifier("studio-dest-remove-" + id)
             }
-            if let m = d["message"]?.string, !m.isEmpty { Text(m).font(.caption).foregroundStyle(SE.muted) }
+            if let m = d["message"]?.string, !m.isEmpty { Text(tr(m)).font(.caption).foregroundStyle(SE.muted) }
             if d["keySet"]?.bool == false { Text("No key stored yet.").font(.caption).foregroundStyle(SE.muted) }
             if state == "live" { Text("\(Int(d["kbps"]?.double ?? 0)) kbps · \(Int(d["dropped"]?.double ?? 0)) dropped").font(.caption.monospacedDigit()).foregroundStyle(SE.muted) }
         }
@@ -586,7 +586,7 @@ struct DestinationForm: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(isService ? (preset?["name"]?.string ?? "") : "Add a destination").font(.headline)
+                Text(isService ? (preset?["name"]?.string ?? "") : tr("Add a destination")).font(.headline)
                 Spacer()
                 if !presets.isEmpty { Button("Back") { chosen = nil }.buttonStyle(.borderless).accessibilityIdentifier("studio-preset-back") }
             }

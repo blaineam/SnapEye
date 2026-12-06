@@ -21,10 +21,10 @@ enum CameraCatalog {
     /// The cameras this device has: front, back wide, ultra-wide, telephoto.
     static func available() -> [CameraChoice] {
         let types: [(AVCaptureDevice.DeviceType, AVCaptureDevice.Position, String, String)] = [
-            (.builtInWideAngleCamera, .front, "cam-front", "Front camera"),
-            (.builtInWideAngleCamera, .back, "cam-back", "Back camera"),
-            (.builtInUltraWideCamera, .back, "cam-ultrawide", "Ultra-wide camera"),
-            (.builtInTelephotoCamera, .back, "cam-tele", "Telephoto camera"),
+            (.builtInWideAngleCamera, .front, "cam-front", tr("Front camera")),
+            (.builtInWideAngleCamera, .back, "cam-back", tr("Back camera")),
+            (.builtInUltraWideCamera, .back, "cam-ultrawide", tr("Ultra-wide camera")),
+            (.builtInTelephotoCamera, .back, "cam-tele", tr("Telephoto camera")),
         ]
         return types.compactMap { t, p, id, name in
             AVCaptureDevice.default(t, for: .video, position: p) == nil ? nil : CameraChoice(id: id, name: name, position: p, deviceType: t)
@@ -42,7 +42,7 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
 
     func start(_ handler: @escaping @Sendable (Int, Int, Data) -> Void) throws {
         guard let type = choice.deviceType, let device = AVCaptureDevice.default(type, for: .video, position: choice.position) else {
-            throw NSError(domain: "snapeye", code: 2, userInfo: [NSLocalizedDescriptionKey: "That camera is not available."])
+            throw NSError(domain: "snapeye", code: 2, userInfo: [NSLocalizedDescriptionKey: tr("That camera is not available.")])
         }
         self.handler = handler
         session.beginConfiguration()

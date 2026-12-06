@@ -10,7 +10,7 @@ struct MenuContent: View {
         Button("Capture Selected Area  (\(m.settings.hotkeys.region))") { m.captureRegion() }
         Button("Capture Window  (\(m.settings.hotkeys.window))") { m.captureWindow() }
         Divider()
-        Button(m.isRecording ? "Stop Recording" : "Record Screen  (\(m.settings.hotkeys.record))") { m.toggleRecording() }
+        Button(m.isRecording ? tr("Stop Recording") : trf("Record Screen  (%@)", "\(m.settings.hotkeys.record)")) { m.toggleRecording() }
         Divider()
         Text(m.status)
         Button("Present a Deck…") {
@@ -65,7 +65,7 @@ struct ControlsView: View {
     }
     func action(_ t: String, _ icon: String, _ key: String, id: String, run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            HStack { Image(systemName: icon).frame(width: 24); Text(t); Spacer(); Text(key).font(.caption.monospaced()).foregroundStyle(.secondary) }
+            HStack { Image(systemName: icon).frame(width: 24); Text(tr(t)); Spacer(); Text(key).font(.caption.monospaced()).foregroundStyle(.secondary) }
                 .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier(id)
@@ -84,7 +84,7 @@ struct SettingsView: View {
                     Text("PNG").tag(ImageFormat.png); Text("JPEG").tag(ImageFormat.jpeg)
                     if ImageWriter.supports(.webp) { Text("WebP").tag(ImageFormat.webp) }
                 }
-                HStack { Text(m.settings.folder.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "No folder chosen").foregroundStyle(.secondary); Spacer(); Button("Choose Folder…") { m.chooseFolder() } }
+                HStack { Text(m.settings.folder.map { URL(fileURLWithPath: $0).lastPathComponent } ?? tr("No folder chosen")).foregroundStyle(.secondary); Spacer(); Button("Choose Folder…") { m.chooseFolder() } }
                 Stepper("Countdown: \(m.settings.captureDelaySeconds) s", value: $m.settings.captureDelaySeconds, in: 0...30)
                 Toggle("Show a preview after each capture", isOn: $m.settings.showThumbnail)
             }

@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 import UserNotifications
+import SnapEyeKit
 import ScreenCaptureKit
 import SnapEyeMacCore
 
@@ -12,7 +13,7 @@ final class AppModel: ObservableObject {
     static let shared = AppModel()
     @Published var settings: AppSettings { didSet { save(); applySettings() } }
     @Published var isRecording = false
-    @Published var status = "Ready"
+    @Published var status = tr("Ready")
     @Published var permissionGranted = false
     @Published var lastFile: URL?
 
@@ -77,7 +78,7 @@ final class AppModel: ObservableObject {
     func chooseFolder() {
         let p = NSOpenPanel()
         p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
-        p.prompt = "Save Here"; p.message = "Choose where SnapEye saves screenshots and recordings."
+        p.prompt = tr("Save Here"); p.message = tr("Choose where SnapEye saves screenshots and recordings.")
         guard p.runModal() == .OK, let url = p.url else { return }
         scopedFolder?.stopAccessingSecurityScopedResource()
         storeBookmark(url)
@@ -96,9 +97,9 @@ final class AppModel: ObservableObject {
     func captureScreen() { run { try await self.service.capture(.display(id: CGMainDisplayID()), settings: self.settings) } }
 
     func captureRegion() {
-        status = "Drag to choose an area"
+        status = tr("Drag to choose an area")
         RegionPicker.pick { [weak self] display, rect in
-            guard let self, let rect else { self?.status = "Ready"; return }
+            guard let self, let rect else { self?.status = tr("Ready"); return }
             self.run { try await self.service.capture(.region(display: display, rect: rect), settings: self.settings) }
         }
     }
@@ -119,11 +120,11 @@ final class AppModel: ObservableObject {
             do {
                 let r = try await work()
                 lastFile = r.url
-                status = r.url.map { "Saved \($0.lastPathComponent)" } ?? "Copied to the clipboard"
+                status = r.url.map { trf("Saved %@", $0.lastPathComponent) } ?? tr("Copied to the clipboard")
                 if settings.showThumbnail, !fake { Thumbnail.show(file: r.url) }
             } catch CaptureError.permissionDenied {
-                status = "SnapEye needs Screen Recording permission"; refreshPermission()
-            } catch { status = "Capture failed: \(error)" }
+                status = tr("SnapEye needs Screen Recording permission"); refreshPermission()
+            } catch { status = trf("Capture failed: %@", "\(error)") }
         }
     }
 
@@ -132,8 +133,8 @@ final class AppModel: ObservableObject {
         Task { @MainActor in
             if isRecording {
                 CaptionPanel.hide()
-                do { let r = try await recorder.stop(); lastFile = r.screenFile; status = "Saved \(r.screenFile.lastPathComponent)" }
-                catch { status = "Recording failed: \(error)" }
+                do { let r = try await recorder.stop(); lastFile = r.screenFile; status = trf("Saved %@", r.screenFile.lastPathComponent) }
+                catch { status = trf("Recording failed: %@", "\(error)") }
                 isRecording = false
             } else {
                 let name = Naming.fileName(prefix: "SnapEye", stamp: .init(date: Date()), ext: "mp4")
@@ -142,12 +143,12 @@ final class AppModel: ObservableObject {
                 let cam = settings.video.webcam.saveSeparateFullRes
                     ? Naming.uniqueURL(dir: dir, name: url.deletingPathExtension().lastPathComponent + " camera.mp4", exists: { FileManager.default.fileExists(atPath: $0.path) }) : nil
                 do {
-                    if fake { isRecording = true; status = "Recording (test)"; return }
+                    if fake { isRecording = true; status = tr("Recording (test)"); return }
                     recorder.onCaption = { t in Task { @MainActor in CaptionPanel.show(t) } }
                     try await recorder.start(display: CGMainDisplayID(), settings: settings, to: url, cameraURL: cam)
-                    isRecording = true; status = "Recording"
-                } catch CaptureError.permissionDenied { status = "SnapEye needs Screen Recording permission"; refreshPermission() }
-                catch { status = "Could not start recording: \(error)" }
+                    isRecording = true; status = tr("Recording")
+                } catch CaptureError.permissionDenied { status = tr("SnapEye needs Screen Recording permission"); refreshPermission() }
+                catch { status = trf("Could not start recording: %@", "\(error)") }
             }
         }
     }
@@ -190,8 +191,8 @@ final class RemoteBridge: RemoteController, @unchecked Sendable {
     func state() -> [String: Any] {
         let (rec, status) = DispatchQueue.main.sync { (model?.isRecording ?? false, model?.status ?? "") }
         return ["title": "SnapEye", "status": status, "controls": [
-            ["id": "screen", "label": "Capture screen", "active": false], ["id": "region", "label": "Capture area", "active": false],
-            ["id": "window", "label": "Capture window", "active": false], ["id": "record", "label": rec ? "Stop recording" : "Record screen", "active": rec]]]
+            ["id": "screen", "label": tr("Capture screen"), "active": false], ["id": "region", "label": tr("Capture area"), "active": false],
+            ["id": "window", "label": tr("Capture window"), "active": false], ["id": "record", "label": rec ? tr("Stop recording") : tr("Record screen"), "active": rec]]]
     }
     func press(_ id: String) -> String? {
         let known: [String: @MainActor (AppModel) -> Void] = ["screen": { $0.captureScreen() }, "region": { $0.captureRegion() }, "window": { $0.captureWindow() }, "record": { $0.toggleRecording() }]

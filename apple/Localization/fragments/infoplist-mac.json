@@ -1,0 +1,57 @@
+{
+ "NSCameraUsageDescription": {
+  "en": "SnapEye shows your webcam in recordings, and saves it on its own when you ask.",
+  "de": "SnapEye zeigt Ihre Webcam in Aufnahmen und sichert sie auf Wunsch separat.",
+  "es": "SnapEye muestra tu webcam en las grabaciones y la guarda por separado si lo pides.",
+  "fr": "SnapEye affiche votre webcam dans les enregistrements et l'enregistre séparément à votre demande.",
+  "it": "SnapEye mostra la tua webcam nelle registrazioni e, su richiesta, la salva a parte.",
+  "ja": "SnapEye は録画に Web カメラの映像を表示し、ご希望の場合は単独でも保存します。",
+  "ko": "SnapEye는 녹화에 웹캠 영상을 표시하며, 요청하면 별도로도 저장합니다.",
+  "pt-BR": "O SnapEye mostra sua webcam nas gravações e a salva separadamente quando você pede.",
+  "zh-Hans": "SnapEye 会在录屏中显示你的网络摄像头画面，并在你需要时单独保存。"
+ },
+ "NSMicrophoneUsageDescription": {
+  "en": "SnapEye records your microphone with a screen recording when you turn it on.",
+  "de": "SnapEye nimmt Ihr Mikrofon zusammen mit der Bildschirmaufnahme auf, wenn Sie es einschalten.",
+  "es": "SnapEye graba tu micrófono junto con la grabación de pantalla cuando lo activas.",
+  "fr": "SnapEye enregistre votre micro avec l'enregistrement de l'écran lorsque vous l'activez.",
+  "it": "SnapEye registra il tuo microfono insieme alla registrazione dello schermo quando lo attivi.",
+  "ja": "マイクをオンにすると、SnapEye は画面収録と一緒にマイクの音声を録音します。",
+  "ko": "마이크를 켜면 SnapEye가 화면 녹화와 함께 마이크를 녹음합니다.",
+  "pt-BR": "O SnapEye grava seu microfone junto com a gravação de tela quando você o ativa.",
+  "zh-Hans": "开启麦克风后，SnapEye 会在录屏时一并录制麦克风声音。"
+ },
+ "NSScreenCaptureUsageDescription": {
+  "en": "SnapEye captures your screen only when you choose a capture or recording.",
+  "de": "SnapEye nimmt Ihren Bildschirm nur auf, wenn Sie eine Aufnahme oder Aufzeichnung auslösen.",
+  "es": "SnapEye solo captura tu pantalla cuando eliges hacer una captura o una grabación.",
+  "fr": "SnapEye ne capture votre écran que lorsque vous lancez une capture ou un enregistrement.",
+  "it": "SnapEye cattura lo schermo solo quando scegli di fare una cattura o una registrazione.",
+  "ja": "SnapEye は、撮影または録画を選んだときだけ画面をキャプチャします。",
+  "ko": "SnapEye는 사용자가 캡처나 녹화를 선택할 때만 화면을 캡처합니다.",
+  "pt-BR": "O SnapEye só captura sua tela quando você escolhe fazer uma captura ou gravação.",
+  "zh-Hans": "SnapEye 仅在你选择截图或录屏时才会截取屏幕。"
+ },
+ "NSSpeechRecognitionUsageDescription": {
+  "en": "SnapEye turns your microphone into live captions during a recording when you turn captions on. It runs on your Mac.",
+  "de": "SnapEye wandelt Ihr Mikrofon während einer Aufnahme in Live-Untertitel um, wenn Sie Untertitel einschalten. Das geschieht auf Ihrem Mac.",
+  "es": "SnapEye convierte tu micrófono en subtítulos en directo durante una grabación cuando activas los subtítulos. Todo se procesa en tu Mac.",
+  "fr": "SnapEye transforme votre micro en sous-titres en direct pendant un enregistrement lorsque vous activez les sous-titres. Le traitement se fait sur votre Mac.",
+  "it": "SnapEye trasforma il tuo microfono in sottotitoli in tempo reale durante una registrazione quando attivi i sottotitoli. Funziona sul tuo Mac.",
+  "ja": "字幕をオンにすると、SnapEye は録画中にマイクの音声をライブ字幕に変換します。処理はお使いの Mac 上で行われます。",
+  "ko": "자막을 켜면 SnapEye가 녹화 중 마이크 음성을 실시간 자막으로 변환합니다. 처리는 Mac에서 이루어집니다.",
+  "pt-BR": "O SnapEye transforma seu microfone em legendas ao vivo durante uma gravação quando você ativa as legendas. Tudo é processado no seu Mac.",
+  "zh-Hans": "开启字幕后，SnapEye 会在录制过程中把麦克风声音转成实时字幕。处理在你的 Mac 上完成。"
+ },
+ "NSLocalNetworkUsageDescription": {
+  "en": "The phone remote and phone camera talk to devices on your local network.",
+  "de": "Die Handy-Fernbedienung und die Handy-Kamera kommunizieren mit Geräten in Ihrem lokalen Netzwerk.",
+  "es": "El mando y la cámara del móvil se comunican con dispositivos de tu red local.",
+  "fr": "La télécommande et la caméra du téléphone communiquent avec des appareils de votre réseau local.",
+  "it": "Il telecomando e la fotocamera del telefono comunicano con i dispositivi della tua rete locale.",
+  "ja": "スマートフォンのリモコンとカメラは、ローカルネットワーク上のデバイスと通信します。",
+  "ko": "휴대폰 리모컨과 휴대폰 카메라가 로컬 네트워크의 기기와 통신합니다.",
+  "pt-BR": "O controle remoto e a câmera do celular se comunicam com dispositivos da sua rede local.",
+  "zh-Hans": "手机遥控和手机摄像头会与本地网络中的设备通信。"
+ }
+}

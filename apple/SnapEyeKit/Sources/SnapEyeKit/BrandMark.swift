@@ -59,12 +59,12 @@ public struct BrandMarkCard: View {
         SECard {
             HStack { Text("Brand mark").font(.headline); Spacer()
                 if let m = mark {
-                    Button(m.enabled ? "Hide" : "Show") { Task { await model.showBug(!m.enabled) } }
+                    Button(m.enabled ? tr("Hide") : tr("Show")) { Task { await model.showBug(!m.enabled) } }
                         .buttonStyle(SEPrimaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-bug-toggle")
                 }
             }
             HStack {
-                Button(mark == nil ? "Choose logo…" : "Change logo…") {
+                Button(mark == nil ? tr("Choose logo…") : tr("Change logo…")) {
                     Task { if let url = await chooseLogo() { await model.setBug(["image": url.path]) } }
                 }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-bug-choose")
                 if let m = mark { Text(m.imageName).font(.caption).foregroundStyle(SE.muted).lineLimit(1).accessibilityIdentifier("studio-bug-image") }
@@ -88,7 +88,7 @@ public struct BrandMarkCard: View {
                     Button { Task { await model.setBug(["anchor": a.id]) } } label: {
                         RoundedRectangle(cornerRadius: 6).fill(m.anchor == a.id ? SE.accent : SE.surface2).frame(height: 28)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(a.label).accessibilityAddTraits(m.anchor == a.id ? .isSelected : [])
+                    .buttonStyle(.plain).accessibilityLabel(tr(a.label)).accessibilityAddTraits(m.anchor == a.id ? .isSelected : [])
                     .accessibilityIdentifier("studio-bug-corner-" + a.id)
                 }
             }
@@ -101,7 +101,7 @@ public struct BrandMarkCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Shown on").font(.caption).foregroundStyle(SE.muted)
             ForEach(BugMark.outputNames.filter { $0.id != "ndi" || model.state.ndiShown }, id: \.id) { o in
-                Toggle(o.label, isOn: Binding(get: { m.outputs[o.id] ?? true }, set: { v in Task { await model.setBugOutput(o.id, v) } }))
+                Toggle(tr(o.label), isOn: Binding(get: { m.outputs[o.id] ?? true }, set: { v in Task { await model.setBugOutput(o.id, v) } }))
                     .accessibilityIdentifier("studio-bug-output-" + o.id)
             }
             Toggle("Only while live", isOn: Binding(get: { m.onlyWhileLive }, set: { v in Task { await model.setBug(["only_while_live": v]) } }))
@@ -109,7 +109,7 @@ public struct BrandMarkCard: View {
         }.font(.callout)
     }
 
-    private func slider(_ title: String, value: Double, range: ClosedRange<Double>, unit: String, key: String, id: String, scale: Double = 1, decimals: Int = 0) -> some View {
+    private func slider(_ title: LocalizedStringKey, value: Double, range: ClosedRange<Double>, unit: String, key: String, id: String, scale: Double = 1, decimals: Int = 0) -> some View {
         SliderRow(title: title, value: value, range: range, unit: unit, decimals: decimals, id: id) { v in
             let sent: Any = key.hasSuffix("_ms") ? Int((v * scale).rounded()) : v * scale
             Task { await model.setBug([key: sent]) }
@@ -119,12 +119,12 @@ public struct BrandMarkCard: View {
 
 /// A slider that shows the value while it moves and sends it when the finger or pointer lets go.
 struct SliderRow: View {
-    let title: String, value: Double, range: ClosedRange<Double>, unit: String, decimals: Int, id: String
+    let title: LocalizedStringKey, value: Double, range: ClosedRange<Double>, unit: String, decimals: Int, id: String
     let commit: (Double) -> Void
     @State private var live: Double?
     var body: some View {
         HStack {
-            Text(title).font(.caption).foregroundStyle(SE.muted).frame(width: 64, alignment: .leading)
+            Text(title).font(.caption).foregroundStyle(SE.muted).lineLimit(1).minimumScaleFactor(0.7).frame(width: 64, alignment: .leading)
             Slider(value: Binding(get: { live ?? value }, set: { live = $0 }), in: range) { editing in
                 if !editing, let v = live { commit(v); live = nil }
             }.accessibilityIdentifier("studio-bug-" + id).accessibilityLabel(title)

@@ -53,7 +53,7 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOu
     func refreshDevices() {
         let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
         var list = found.map { AudioInputDevice(id: $0.uniqueID, name: $0.localizedName, channels: Self.channelCount($0)) }
-        if let id = selectedDeviceID, !list.contains(where: { $0.id == id }) { list.append(AudioInputDevice(id: id, name: "Saved input", channels: 0, available: false)) }
+        if let id = selectedDeviceID, !list.contains(where: { $0.id == id }) { list.append(AudioInputDevice(id: id, name: tr("Saved input"), channels: 0, available: false)) }
         devices = list
         reportDevices?(list.filter(\.available))
     }

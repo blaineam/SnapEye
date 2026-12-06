@@ -68,7 +68,7 @@ public final class RemoteRouter: @unchecked Sendable {
             let p = kv.trimmingCharacters(in: .whitespaces).split(separator: "=", maxSplits: 1)
             return p.count == 2 && p[0] == Self.cookieName ? String(p[1]) : nil }.first
         guard let c = cookie, Self.constantEq(c, token) else {
-            return text(401, "This is the SnapEye remote. Open the link or scan the code shown in SnapEye's settings.")
+            return text(401, String(localized: "This is the SnapEye remote. Open the link or scan the code shown in SnapEye's settings."))
         }
         switch (req.method, path) {
         case ("GET", "/"):

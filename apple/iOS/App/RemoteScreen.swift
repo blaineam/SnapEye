@@ -89,7 +89,7 @@ struct RemoteScreen: View {
             SECard {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.state?.title ?? "Connecting…").font(.headline).accessibilityIdentifier("remote-title")
+                        Text(model.state?.title ?? tr("Connecting…")).font(.headline).accessibilityIdentifier("remote-title")
                         Text(model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
                     }
                     Spacer()

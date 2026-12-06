@@ -54,7 +54,7 @@ struct QRScanner: UIViewControllerRepresentable {
 }
 
 struct ScanSheet: View {
-    var title: String
+    var title: LocalizedStringKey
     var onCode: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     var body: some View {

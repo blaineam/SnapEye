@@ -18,9 +18,9 @@ struct RootView: View {
 
 /// Shared screen frame: title, scroll, readable width on iPad.
 struct Screen<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let content: Content
-    init(_ title: String, @ViewBuilder _ content: () -> Content) { self.title = title; self.content = content() }
+    init(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) { self.title = title; self.content = content() }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -67,7 +67,7 @@ struct StatusPill: View {
     var body: some View {
         HStack(spacing: 8) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(text).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text(LocalizedStringKey(text)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .padding(.vertical, 6).padding(.horizontal, 12)
         .background(tone == .idle ? AnyShapeStyle(SE.surface) : AnyShapeStyle(color.opacity(0.14)), in: Capsule())

@@ -108,11 +108,11 @@ private struct SessionView: View {
 
     var label: String {
         switch session.state {
-        case .idle: return "Ready"
-        case .connecting: return session.answerCode == nil ? "Starting…" : "Waiting for the computer"
-        case .connected: return "Streaming"
-        case .reconnecting: return "Reconnecting…"
-        case .failed: return "Connection lost"
+        case .idle: return tr("Ready")
+        case .connecting: return session.answerCode == nil ? tr("Starting…") : tr("Waiting for the computer")
+        case .connected: return tr("Streaming")
+        case .reconnecting: return tr("Reconnecting…")
+        case .failed: return tr("Connection lost")
         }
     }
 
@@ -130,7 +130,7 @@ private struct SessionView: View {
                 .accessibilityIdentifier("answer-code")
             HStack {
                 Button { UIPasteboard.general.string = code; copied = true } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? tr("Copied") : tr("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                 }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("copy-code")
                 ShareLink(item: code) { Label("Share", systemImage: "square.and.arrow.up") }
                     .buttonStyle(SESecondaryButtonStyle())

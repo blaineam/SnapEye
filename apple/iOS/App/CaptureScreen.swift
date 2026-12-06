@@ -24,7 +24,7 @@ final class CaptureModel: ObservableObject {
             if await Photos.saveVideo(url) { try? FileManager.default.removeItem(at: url); saved += 1 }
         }
         refreshInbox()
-        if saved > 0 { message = "Saved \(saved) screen recording\(saved == 1 ? "" : "s") to Photos." }
+        if saved > 0 { message = saved == 1 ? tr("Saved 1 screen recording to Photos.") : trf("Saved %lld screen recordings to Photos.", saved) }
     }
 
     func toggleRecording() async {
@@ -51,7 +51,7 @@ final class CaptureModel: ObservableObject {
             recording = false
             let ok = await Photos.saveVideo(url)
             try? FileManager.default.removeItem(at: url)
-            message = ok ? "Saved to Photos." : "Photos access is off, so the recording couldn't be saved."
+            message = ok ? tr("Saved to Photos.") : tr("Photos access is off, so the recording couldn't be saved.")
         } catch { recording = false; message = error.localizedDescription }
     }
 
@@ -61,7 +61,7 @@ final class CaptureModel: ObservableObject {
         let img = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        message = await Photos.savePhoto(img) ? "Screenshot saved to Photos." : "Photos access is off, so the screenshot couldn't be saved."
+        message = await Photos.savePhoto(img) ? tr("Screenshot saved to Photos.") : tr("Photos access is off, so the screenshot couldn't be saved.")
     }
 }
 
@@ -115,12 +115,12 @@ struct CaptureScreen: View {
                 HStack {
                     Label("Record this app", systemImage: "record.circle").font(.headline)
                     Spacer()
-                    StatusPill(text: model.recording ? "Recording" : "Ready", tone: model.recording ? .rec : .idle)
+                    StatusPill(text: model.recording ? tr("Recording") : tr("Ready"), tone: model.recording ? .rec : .idle)
                 }
                 Toggle("Microphone", isOn: $model.microphone).disabled(model.recording)
                 Toggle("Camera bubble", isOn: $model.camera).disabled(model.recording)
                 Button { Task { await model.toggleRecording() } } label: {
-                    Label(model.recording ? "Stop and save" : "Start recording", systemImage: model.recording ? "stop.fill" : "circle.fill")
+                    Label(model.recording ? tr("Stop and save") : tr("Start recording"), systemImage: model.recording ? "stop.fill" : "circle.fill")
                 }
                 .buttonStyle(SEPrimaryButtonStyle(recording: !model.recording))
                 .keyboardShortcut("r", modifiers: .command)
@@ -135,7 +135,7 @@ struct CaptureScreen: View {
                     Text("Choose “SnapEye Broadcast”").foregroundStyle(SE.muted)
                 }
                 if model.pendingBroadcasts > 0 {
-                    Button("Save \(model.pendingBroadcasts) recording\(model.pendingBroadcasts == 1 ? "" : "s") to Photos") {
+                    Button(model.pendingBroadcasts == 1 ? tr("Save 1 recording to Photos") : trf("Save %lld recordings to Photos", model.pendingBroadcasts)) {
                         Task { await model.importBroadcasts() }
                     }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("import-broadcasts")
                 }
