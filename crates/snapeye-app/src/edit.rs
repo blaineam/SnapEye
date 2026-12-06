@@ -307,6 +307,13 @@ pub fn trim_plan(app: AppHandle, start_us: u64, end_us: u64) -> Result<serde_jso
         .ok_or("there is no recording to trim")?;
     let info = cached_info(&path)?;
     let p = plan(&info, TrimRequest { start_us, end_us }).map_err(|e| e.to_string())?;
+    crate::app::log_line(&format!(
+        "trim plan: asked {start_us}..{end_us} us of {} us, will cut {}..{} us ({})",
+        info.duration_us,
+        p.start_us,
+        p.end_us,
+        method_name(p.method)
+    ));
     Ok(serde_json::json!({
         "method": method_name(p.method),
         "start_us": p.start_us,
@@ -345,6 +352,19 @@ pub async fn trim_apply(
     let job = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value, String> {
         let info = cached_info(&path)?;
         let p = plan(&info, TrimRequest { start_us, end_us }).map_err(|e| e.to_string())?;
+        if p.duration_us() < 250_000.min(info.duration_us) {
+            return Err(format!(
+                "the clip would be only {:.2} s long; set where it starts and ends first",
+                p.duration_us() as f64 / 1e6
+            ));
+        }
+        crate::app::log_line(&format!(
+            "trim apply: asked {start_us}..{end_us} us of {} us, cutting {}..{} us ({})",
+            info.duration_us,
+            p.start_us,
+            p.end_us,
+            method_name(p.method)
+        ));
         let dir = path.parent().map(PathBuf::from).unwrap_or_default();
         let name = snapeye_core::trim::trimmed_name(
             &path

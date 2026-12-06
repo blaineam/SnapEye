@@ -285,4 +285,33 @@ mod tests {
         );
         assert_eq!(trimmed_name("noext", none), "noext trimmed");
     }
+
+    /// A 10 s, 60 fps recording with a keyframe every 2 s (what the tray app records): 1 s to 3 s is
+    /// 2 s, whether the start is a keyframe (copy) or not (re-encode from the exact frame).
+    #[test]
+    fn one_to_three_seconds_of_a_ten_second_sixty_fps_clip_is_two_seconds() {
+        let long = VideoInfo {
+            duration_us: 10_000_000,
+            fps_num: 60,
+            fps_den: 1,
+            keyframes_us: (0..5).map(|i| i * 2_000_000).collect(),
+            width: 1920,
+            height: 1080,
+            audio_tracks: 0,
+        };
+        let p = plan(&long, req(1_000_000, 3_000_000)).unwrap();
+        assert_eq!(p.method, Method::Reencode);
+        assert_eq!((p.start_us, p.end_us), (1_000_000, 3_000_000));
+        assert_eq!(p.duration_us(), 2_000_000);
+        // Frame boundaries of a 60 fps clip: 1 s is frame 60, 3 s is frame 180.
+        let q = plan(&long, req(1_000_000 + 7_000, 3_000_000 - 5_000)).unwrap();
+        assert_eq!((q.start_us, q.end_us), (1_000_000, 3_000_000));
+        let k = plan(&long, req(2_000_000, 4_000_000)).unwrap();
+        assert_eq!(k.method, Method::Copy);
+        assert_eq!(k.duration_us(), 2_000_000);
+        // Two points a frame apart (the state a page that never moved its playhead would send)
+        // are a valid one-frame clip to the plan; the app refuses to save one that short.
+        let f = plan(&long, req(0, 33_333)).unwrap();
+        assert!(f.duration_us() < 250_000);
+    }
 }

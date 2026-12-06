@@ -88,10 +88,13 @@ const snapFrame = (us) => frameTime(Math.round((us * info.fps_num) / (1e6 * info
 const frameNo = (us) => Math.floor((us * info.fps_num) / (1e6 * info.fps_den) + 1e-6);   // the frame being shown (the playhead sits mid-frame)
 const nowFrameUs = () => frameTime(frameNo(nowUs()));
 const clampUs = (us) => Math.max(0, Math.min(info.duration_us, us));
-const nowUs = () => Math.round(v.currentTime * 1e6);
+// Where the playhead is. While playing the video says; when paused it is where we last put it, not what
+// the video element reports, because a slow decoder can lag behind a seek and the keys must not depend on it.
+let head = 0;
+const nowUs = () => (v.paused ? head : Math.round(v.currentTime * 1e6));
 const px = (us) => (us / info.duration_us) * 100 + "%";
 
-function seek(us) { v.currentTime = (snapFrame(clampUs(us)) + frameUs / 2) / 1e6; }   // the middle of the frame, so rounding can't pick its neighbour
+function seek(us) { head = snapFrame(clampUs(us)) + Math.round(frameUs / 2); v.currentTime = head / 1e6; }   // the middle of the frame, so rounding can't pick its neighbour
 function step(n) { v.pause(); seek(frameTime(Math.max(0, frameNo(nowUs()) + n))); }
 
 function layout() {
@@ -120,14 +123,14 @@ function showPlan() {
 function tick() { $("time").innerHTML = `<b>${fmt(nowUs())}</b> &nbsp; frame ${frameNo(nowUs())}`; $("head").style.left = px(Math.min(nowUs(), info.duration_us)); }
 function onFrame() {
   tick();
-  if (!v.paused && nowUs() >= outUs) { v.pause(); seek(inUs); }
+  if (!v.paused && nowUs() >= outUs) { head = nowUs(); v.pause(); seek(inUs); }
   if (!v.paused) loop();
 }
 function loop() { v.requestVideoFrameCallback ? v.requestVideoFrameCallback(onFrame) : requestAnimationFrame(onFrame); }
 v.addEventListener("seeked", tick); v.addEventListener("timeupdate", tick);
 v.addEventListener("play", () => { setPlay(true); loop(); }); v.addEventListener("pause", () => setPlay(false));
 function setPlay(on) { $("playicon").setAttribute("d", on ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"); $("play").title = on ? "Pause (Space)" : "Play the clip (Space)"; $("play").setAttribute("aria-label", on ? "Pause" : "Play"); }
-function toggle() { if (v.paused) { if (nowUs() < inUs || nowUs() >= outUs - frameUs) seek(inUs); v.play(); } else v.pause(); }
+function toggle() { if (!v.paused) head = Math.round(v.currentTime * 1e6); if (v.paused) { if (nowUs() < inUs || nowUs() >= outUs - frameUs) seek(inUs); v.play(); } else v.pause(); }
 
 function setIn(us) { inUs = Math.min(snapFrame(clampUs(us)), outUs - frameUs); saved = null; layout(); }
 function setOut(us) { outUs = Math.max(snapFrame(clampUs(us)), inUs + frameUs); saved = null; layout(); }
@@ -157,8 +160,10 @@ for (const [id, set, get] of [["hIn", setIn, () => inUs], ["hOut", setOut, () =>
   });
 }
 
+const MIN_CLIP_US = 250000;
 async function save() {
-  if (busy) return; busy = true; document.body.classList.add("busy"); $("save").disabled = true; v.pause();
+  if (busy) return;
+  if (outUs - inUs < Math.min(MIN_CLIP_US, info.duration_us)) { $("result").className = "bad"; $("result").textContent = `The clip would be only ${fmt(outUs - inUs)} long. Set where it starts and ends first (I and O).`; return; } busy = true; document.body.classList.add("busy"); $("save").disabled = true; v.pause();
   $("result").className = ""; $("result").textContent = plan && plan.method === "copy" ? "Saving…" : "Re-encoding…";
   try {
     const r = await invoke("trim_apply", { startUs: inUs, endUs: outUs });

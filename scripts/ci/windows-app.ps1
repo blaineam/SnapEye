@@ -267,11 +267,22 @@ if ($vid) {
         Start-Sleep -Seconds 5
         $c = [WinList]::Center([int64]$tw) -split ' '; & $synth click $c[0] ([int]$c[1] + 330); Start-Sleep -Milliseconds 500
         Snap $tw 'app-trim'
-        & $synth key shift+right; Start-Sleep -Milliseconds 700
-        & $synth key i; Start-Sleep -Milliseconds 300
-        & $synth key shift+right; Start-Sleep -Milliseconds 700
-        & $synth key shift+right; Start-Sleep -Milliseconds 700
-        & $synth key o; Start-Sleep -Milliseconds 800
+        # Set 1 s to 3 s, then read what the app planned from its own log; if the keys did not land (a slow
+        # machine can lag behind them), go back to the start and set them again, up to three times.
+        $applog = Join-Path $data 'app.log'
+        $planned = $false
+        for ($try = 1; $try -le 3 -and -not $planned; $try++) {
+            1..5 | ForEach-Object { & $synth key shift+left; Start-Sleep -Milliseconds 400 }
+            & $synth key shift+right; Start-Sleep -Milliseconds 900
+            & $synth key i; Start-Sleep -Milliseconds 400
+            & $synth key shift+right; Start-Sleep -Milliseconds 900
+            & $synth key shift+right; Start-Sleep -Milliseconds 900
+            & $synth key o; Start-Sleep -Milliseconds 1200
+            $last = (Get-Content $applog -ErrorAction SilentlyContinue | Where-Object { $_ -like 'trim plan:*' } | Select-Object -Last 1)
+            Write-Host "    attempt ${try}: $last"
+            if ($last -match 'will cut (\d+)\.\.(\d+) us' -and ([int64]$Matches[2] - [int64]$Matches[1]) -ge 1900000 -and ([int64]$Matches[2] - [int64]$Matches[1]) -le 2100000) { $planned = $true }
+        }
+        Check $planned 'the trim window planned a 2 s cut (1 s to 3 s) before saving' 'the trim window never planned a 2 s cut; see the attempts above'
         Snap $tw 'app-trim-set'
         & $synth key ctrl+s
         $tout = $null
@@ -283,6 +294,7 @@ if ($vid) {
             $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
             Check ($LASTEXITCODE -eq 0) 'the trimmed copy is 2 s long, starts at zero and decodes' 'the trimmed copy failed its checks'
         }
+        Get-Content $applog -ErrorAction SilentlyContinue | Where-Object { $_ -like 'trim *' } | Select-Object -Last 6 | ForEach-Object { Write-Host "    log: $_" }
         Snap $tw 'app-trim-saved'
         Close-Window $tw
     }
