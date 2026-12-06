@@ -238,11 +238,11 @@ private fun RecordingRow(context: Context, r: Recording, tag: String, open: () -
         }
     }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = open).testTag(tag),
+        Modifier.fillMaxWidth().testTag(tag).clickable(onClick = open),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp), contentScale = ContentScale.Crop) }
+            thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp).testTag("thumbnail"), contentScale = ContentScale.Crop) }
         }
         Column(Modifier.width(220.dp)) {
             Text(DateUtils.formatDateTime(context, r.addedSec * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH))

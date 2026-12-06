@@ -85,6 +85,14 @@ class RecordingEditsTest {
         assertTrue("different moments: $colours", colours.toSet().size > 1)
     }
 
+    @Test fun aRecordingIsListedWithItsPicture() {
+        recording(2)
+        compose.setContent { SnapEyeTheme { com.blainemiller.snapeye.ui.CaptureScreen() } }
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("thumbnail"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun thePlayerMarksTwoMomentsAndSavesThemTogether() {
         val original = recording(3)
         val row = library.videos().first { it.uri == original }

@@ -6,6 +6,8 @@ import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,75 +92,86 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
         dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
     )
 
-    Page(stringResource(R.string.player_title)) {
+    Page(stringResource(R.string.player_title), maxWidth = 1100.dp) {
         OutlinedButton(onBack, Modifier.testTag("player-back")) { Text(stringResource(R.string.player_back)) }
-        Card {
-            AndroidView(
-                factory = { c ->
-                    VideoView(c).apply {
-                        setVideoURI(recording.uri)
-                        setOnPreparedListener { seekTo(1) }
-                        setOnCompletionListener { playing = false }
-                        player = this
+        val video: @Composable () -> Unit = {
+                Card {
+                    AndroidView(
+                        factory = { c ->
+                            VideoView(c).apply {
+                                setVideoURI(recording.uri)
+                                setOnPreparedListener { seekTo(1) }
+                                setOnCompletionListener { playing = false }
+                                player = this
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(320.dp),
+                        onRelease = { it.stopPlayback() },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button({
+                            val p = player ?: return@Button
+                            if (playing) { p.pause(); playing = false } else { p.start(); playing = true }
+                        }, Modifier.testTag("play")) { Text(stringResource(if (playing) R.string.player_pause else R.string.player_play)) }
+                        Text("${clockText(position)} / ${clockText(duration)}", Modifier.testTag("position"))
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(320.dp),
-                onRelease = { it.stopPlayback() },
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({
-                    val p = player ?: return@Button
-                    if (playing) { p.pause(); playing = false } else { p.start(); playing = true }
-                }, Modifier.testTag("play")) { Text(stringResource(if (playing) R.string.player_pause else R.string.player_play)) }
-                Text("${clockText(position)} / ${clockText(duration)}", Modifier.testTag("position"))
-            }
-            Slider(position.toFloat().coerceIn(0f, duration.toFloat()), { seek(it.toLong()) }, Modifier.testTag("scrub"), valueRange = 0f..duration.toFloat())
+                    Slider(position.toFloat().coerceIn(0f, duration.toFloat()), { seek(it.toLong()) }, Modifier.testTag("scrub"), valueRange = 0f..duration.toFloat())
+                }
         }
-        Card {
-            Text(stringResource(R.string.stills_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.stills_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button({ marks = marks.add(player?.currentPosition?.toLong()?.takeIf { it > 1 } ?: position) }, Modifier.fillMaxWidth().testTag("mark")) {
-                Text(stringResource(R.string.stills_mark))
-            }
-            for ((i, ms) in marks.at.withIndex()) Row(
-                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton({ seek(ms) }, Modifier.testTag("mark-$i")) { Text(clockText(ms)) }
-                TextButton({ marks = marks.remove(ms) }, Modifier.testTag("unmark-$i")) { Text(stringResource(R.string.stills_remove)) }
-            }
-            if (marks.size > 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({
-                    job { context.resources.getQuantityString(R.plurals.stills_saved, marks.size, Edits.stills(context, recording.uri, marks.at).size) }
-                }, Modifier.testTag("save-stills"), enabled = !working) { Text(pluralStringResource(R.plurals.stills_save, marks.size, marks.size)) }
-                OutlinedButton({
-                    working = true
-                    scope.launch {
-                        val saved = withContext(Dispatchers.IO) { runCatching { Edits.stills(context, recording.uri, marks.at) }.getOrDefault(emptyList()) }
-                        working = false
-                        if (saved.isEmpty()) message = context.getString(R.string.player_failed) else share(context, saved)
+        val tools: @Composable () -> Unit = {
+                Card {
+                    Text(stringResource(R.string.stills_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.stills_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button({ marks = marks.add(player?.currentPosition?.toLong()?.takeIf { it > 1 } ?: position) }, Modifier.fillMaxWidth().testTag("mark")) {
+                        Text(stringResource(R.string.stills_mark))
                     }
-                }, Modifier.testTag("share-stills"), enabled = !working) { Text(stringResource(R.string.stills_share)) }
-            }
+                    for ((i, ms) in marks.at.withIndex()) Row(
+                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        TextButton({ seek(ms) }, Modifier.testTag("mark-$i")) { Text(clockText(ms)) }
+                        TextButton({ marks = marks.remove(ms) }, Modifier.testTag("unmark-$i")) { Text(stringResource(R.string.stills_remove)) }
+                    }
+                    if (marks.size > 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button({
+                            job { context.resources.getQuantityString(R.plurals.stills_saved, marks.size, Edits.stills(context, recording.uri, marks.at).size) }
+                        }, Modifier.testTag("save-stills"), enabled = !working) { Text(pluralStringResource(R.plurals.stills_save, marks.size, marks.size)) }
+                        OutlinedButton({
+                            working = true
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) { runCatching { Edits.stills(context, recording.uri, marks.at) }.getOrDefault(emptyList()) }
+                                working = false
+                                if (saved.isEmpty()) message = context.getString(R.string.player_failed) else share(context, saved)
+                            }
+                        }, Modifier.testTag("share-stills"), enabled = !working) { Text(stringResource(R.string.stills_share)) }
+                    }
+                }
+                Card {
+                    Text(stringResource(R.string.trim_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.trim_keep, clockText(range.start), clockText(range.end)), Modifier.testTag("trim-text"))
+                    RangeSlider(
+                        range.start.toFloat()..range.end.toFloat(),
+                        { r ->
+                            val next = TrimRange.of(r.start.toLong(), r.endInclusive.toLong(), duration)
+                            seek(if (next.start != range.start) next.start else next.end)
+                            range = next
+                        },
+                        Modifier.testTag("trim-range"), valueRange = 0f..duration.toFloat(),
+                    )
+                    Button({
+                        job { Edits.trim(context, recording.uri, range.start, range.end); context.getString(R.string.trim_saved) }
+                    }, Modifier.fillMaxWidth().testTag("save-trim"), enabled = !working && range.isCut()) { Text(stringResource(R.string.trim_save)) }
+                }
+                message?.let { Text(it, Modifier.testTag("player-message")) }
+                OutlinedButton({ share(context, listOf(recording.uri), "video/mp4") }, Modifier.testTag("share-video")) { Text(stringResource(R.string.player_share)) }
+                OutlinedButton({ confirmDelete = true }, Modifier.testTag("delete-recording")) { Text(stringResource(R.string.player_delete)) }
         }
-        Card {
-            Text(stringResource(R.string.trim_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.trim_keep, clockText(range.start), clockText(range.end)), Modifier.testTag("trim-text"))
-            RangeSlider(
-                range.start.toFloat()..range.end.toFloat(),
-                { r ->
-                    val next = TrimRange.of(r.start.toLong(), r.endInclusive.toLong(), duration)
-                    seek(if (next.start != range.start) next.start else next.end)
-                    range = next
-                },
-                Modifier.testTag("trim-range"), valueRange = 0f..duration.toFloat(),
-            )
-            Button({
-                job { Edits.trim(context, recording.uri, range.start, range.end); context.getString(R.string.trim_saved) }
-            }, Modifier.fillMaxWidth().testTag("save-trim"), enabled = !working && range.isCut()) { Text(stringResource(R.string.trim_save)) }
+        // On a tablet or a phone held sideways the picture stays in view beside what is done with it.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 720.dp) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { video() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { tools() }
+            } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { video(); tools() }
         }
-        message?.let { Text(it, Modifier.testTag("player-message")) }
-        OutlinedButton({ share(context, listOf(recording.uri), "video/mp4") }, Modifier.testTag("share-video")) { Text(stringResource(R.string.player_share)) }
-        OutlinedButton({ confirmDelete = true }, Modifier.testTag("delete-recording")) { Text(stringResource(R.string.player_delete)) }
     }
 }
 

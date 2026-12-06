@@ -156,7 +156,7 @@ class StoreShotsTest {
                 compose.onNodeWithTag("tab-capture").performClick()
                 compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("recording-0") > 0 }
                 compose.onNodeWithTag("recording-0").performScrollTo()
-                Thread.sleep(1500)
+                runCatching { compose.waitUntil(15_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("thumbnail"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
                 save("recordings")
                 compose.onNodeWithTag("recording-0").performClick()
                 compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("mark") > 0 }
