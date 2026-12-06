@@ -14,6 +14,8 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOu
     var onChange: (() -> Void)?
 
     private let feed: (String, [Float]) -> Void
+    /// Tells the engine which inputs exist (its `input_devices` press) whenever the list changes.
+    var reportDevices: (([AudioInputDevice]) -> Void)?
     private let defaults: UserDefaults
     private var session: AVCaptureSession?
     private let queue = DispatchQueue(label: "snapeye.audio-inputs")
@@ -52,6 +54,7 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOu
         var list = found.map { AudioInputDevice(id: $0.uniqueID, name: $0.localizedName, channels: Self.channelCount($0)) }
         if let id = selectedDeviceID, !list.contains(where: { $0.id == id }) { list.append(AudioInputDevice(id: id, name: "Saved input", channels: 0, available: false)) }
         devices = list
+        reportDevices?(list.filter(\.available))
     }
 
     static func channelCount(_ d: AVCaptureDevice) -> Int {

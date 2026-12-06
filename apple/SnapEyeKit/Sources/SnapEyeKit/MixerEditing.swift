@@ -17,6 +17,9 @@ struct ChannelEditor: View {
                     .font(.footnote.weight(.semibold)).foregroundStyle(SE.rec)
                     .accessibilityIdentifier("studio-channel-missing-" + ch.itemID)
             }
+            if ch.raw["device_state"]?.string == "unassigned" {
+                Text("No input chosen yet").font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-channel-unassigned-" + ch.itemID)
+            }
             HStack {
                 Button(ch.raw["solo"]?.bool == true ? "Unsolo" : "Solo") { Task { await model.press("solo:" + ch.itemID) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-solo-" + ch.itemID)
@@ -28,8 +31,10 @@ struct ChannelEditor: View {
                 Spacer()
                 Button { newName = ch.name; renaming = true } label: { Image(systemName: "pencil") }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Rename").accessibilityIdentifier("studio-rename-" + ch.itemID)
-                Button { Task { await model.press("channel_remove", arg: ["id": ch.itemID]) } } label: { Image(systemName: "trash") }
-                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Remove channel").accessibilityIdentifier("studio-remove-" + ch.itemID)
+                if ch.raw["removable"]?.bool != false {
+                    Button { Task { await model.press("channel_remove", arg: ["id": ch.itemID]) } } label: { Image(systemName: "trash") }
+                        .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Remove channel").accessibilityIdentifier("studio-remove-" + ch.itemID)
+                }
             }
             if renaming {
                 HStack {
@@ -143,7 +148,7 @@ struct AddChannelSheet: View {
         let id = AddChannelSheet.channelID(for: name, existing: Set(model.state.channels.map(\.itemID)))
         if host.selectedDeviceID != device { host.select(deviceID: device) }
         host.bind(host.bindings.filter { $0.mixerID != id } + [AudioChannelBinding(mixerID: id, deviceChannels: picks.sorted())])
-        Task { await model.press("channel_add", arg: ["id": id, "name": name, "input": id, "channels": 1]); done() }
+        Task { await model.press("channel_add", arg: ["id": id, "name": name, "channels": 1, "input": ["device": device, "channels": picks.sorted().prefix(2).map { $0 + 1 }]]); done() }
     }
 
     /// A safe, unique channel id from a typed name.

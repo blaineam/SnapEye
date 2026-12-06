@@ -79,7 +79,7 @@ public enum DemoStudioPlan {
                                                "duration_us": .number(c.duration_s * 1_000_000), "has_audio": .bool(false)]))
         }
         for ch in m.mixer {
-            out.append(.press("channel_add", ["id": .string(ch.id), "name": .string(ch.name), "input": .string(ch.id), "channels": .number(1)]))
+            out.append(.press("channel_add", ["id": .string(ch.id), "name": .string(ch.name), "channels": .number(1)]))
         }
         for s in m.scenes {
             if s.layers.count == 1, let only = s.layers.first, m.media.contains(where: { $0.id == only.source }) {

@@ -22,6 +22,11 @@ final class DemoStudioLoader {
     private var bedPos: [String: Int] = [:]
     private var task: Task<Void, Never>?
     private(set) var lastRefusals: [String] = []
+    /// Manifest clip id -> the id the engine gave the imported clip (it names it after the file).
+    private var importedClips: [String: String] = [:]
+    private func clipIDs() -> [String] {
+        (((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []).filter { $0["kind"] as? String == "clip" }.compactMap { $0["id"] as? String }
+    }
 
     init(host: StudioHost, folder: URL? = nil, defaults: UserDefaults = .standard) {
         self.host = host; self.defaults = defaults
@@ -56,6 +61,14 @@ final class DemoStudioLoader {
 
     private func run(_ step: DemoStep) {
         switch step {
+        case .press(let id, var args) where id == "media_scene":
+            // the engine names an imported clip after its file; use the id it really gave
+            if case .string(let want)? = args["id"], let real = importedClips[want] { args["id"] = .string(real) }
+            _ = press(id, args.mapValues(\.any))
+        case .press(let id, let args) where id == "media_import":
+            let before = Set(clipIDs())
+            _ = press(id, args.mapValues(\.any))
+            if case .string(let want)? = args["id"], let new = clipIDs().first(where: { !before.contains($0) }) { importedClips[want] = new }
         case .press(let id, let args): _ = press(id, args.mapValues(\.any))
         case .layers(let scene, let tiles):
             let wire = tiles.map { t -> [String: Any] in
@@ -149,6 +162,8 @@ final class DemoStudioLoader {
         let steps = DemoStudioPlan.clearSteps(sceneIDs: ids("scene"), overlayIDs: ids("overlay"), cueIDs: ids("cue"), channelIDs: ids("channel"), mediaIDs: ids("media_item"), sourceIDs: pictures.keys.map { $0 })
         lastRefusals = []
         for case .press(let id, let args) in steps { _ = press(id, args.mapValues(\.any)) }
+        for real in importedClips.values { _ = press("media_remove", ["id": real]) }
+        importedClips = [:]
         for lay in items where lay["kind"] as? String == "layout" && (lay["name"] as? String)?.hasPrefix("Sample demo-") == true {
             if let id = lay["id"] as? String { _ = press("layout_delete", ["id": id]) }
         }

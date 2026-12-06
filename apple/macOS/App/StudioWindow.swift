@@ -14,7 +14,14 @@ final class StudioController: ObservableObject {
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
     lazy var demo = DemoStudioLoader(host: host)
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
-    lazy var audioInputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
+    lazy var audioInputs: MacAudioInputs = {
+        let inputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
+        inputs.reportDevices = { [host] list in
+            host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
+        }
+        inputs.refreshDevices()
+        return inputs
+    }()
     let model: StudioModel
     /// Pictures from the engine for the presentation windows.
     let frames = EngineFrameSource()
