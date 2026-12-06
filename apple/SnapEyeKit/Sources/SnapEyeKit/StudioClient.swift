@@ -188,6 +188,7 @@ public struct StudioError: Error, LocalizedError, Equatable {
 /// Typed face on the JSON protocol: `state`, `press` and `set_option`, each returning the new state.
 public struct StudioClient: Sendable {
     public let transport: StudioTransport
+    private let catalogs = StudioCatalogs()
     public init(transport: StudioTransport) { self.transport = transport }
 
     public func state() throws -> StudioState { try call(["op": "state"]) }
@@ -201,8 +202,11 @@ public struct StudioClient: Sendable {
     public func set(option id: String, value: Any) throws -> StudioState { try call(["op": "set_option", "id": id, "value": value]) }
 
     func call(_ request: [String: Any]) throws -> StudioState {
-        let data = try JSONSerialization.data(withJSONObject: request)
-        guard let reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: tr("Studio did not answer.")) }
+        var slim = request
+        slim["slim"] = true       // the live part only; catalogs are fetched when their revision changes (an engine without this ignores it)
+        let data = try JSONSerialization.data(withJSONObject: slim)
+        guard var reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: tr("Studio did not answer.")) }
+        reply = catalogs.expand(reply: reply, using: transport)
         struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var state: StudioState? }
         let r: Reply
         do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
@@ -224,6 +228,72 @@ public enum StudioRefusal {
         case "layout_nothing_to_show": return String(localized: "Add a camera or a source first, then choose a layout.")
         case "bad_slots": return String(localized: "Those positions do not fit this layout.")
         default: return nil
+        }
+    }
+}
+
+/// The catalogs of a slim state (design/STUDIO-PROTOCOL.md "Slim state and catalogs"), kept by revision and merged back so the
+/// views see the full shape and need no other change.
+final class StudioCatalogs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [String: (rev: String, catalog: [String: Any])] = [:]
+
+    /// The reply with its catalog items replaced by the catalogs themselves. A reply with none (a full state) is returned as it is.
+    func expand(reply: String, using transport: StudioTransport) -> String {
+        guard reply.contains("\"catalog\""),
+              var top = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any],
+              var state = top["state"] as? [String: Any], let items = state["items"] as? [[String: Any]] else { return reply }
+        let refs = items.filter { $0["kind"] as? String == "catalog" }
+        guard !refs.isEmpty else { return reply }
+        var live = items.filter { $0["kind"] as? String != "catalog" }
+        for ref in refs {
+            guard let name = ref["name"] as? String else { continue }
+            let rev = Self.revision(ref["rev"])
+            lock.lock(); let have = held[name]; lock.unlock()
+            var catalog = have?.rev == rev ? have?.catalog : nil
+            if catalog == nil { catalog = fetch(name, using: transport) }
+            guard let catalog else { continue }
+            lock.lock(); held[name] = (rev, catalog); lock.unlock()
+            Self.merge(name, catalog, into: &live)
+        }
+        state["items"] = live
+        top["state"] = state
+        guard let out = try? JSONSerialization.data(withJSONObject: top) else { return reply }
+        return String(decoding: out, as: UTF8.self)
+    }
+
+    private static func revision(_ value: Any?) -> String { value.map { "\($0)" } ?? "" }
+
+    private func fetch(_ name: String, using transport: StudioTransport) -> [String: Any]? {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["op": "catalog", "name": name]),
+              let reply = transport.send(String(decoding: data, as: UTF8.self)),
+              let o = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any], o["ok"] as? Bool == true else { return nil }
+        return o["catalog"] as? [String: Any]
+    }
+
+    static func merge(_ name: String, _ catalog: [String: Any], into items: inout [[String: Any]]) {
+        switch name {
+        case "layouts":
+            for i in items.indices where items[i]["kind"] as? String == "layout" {
+                if let id = items[i]["id"] as? String, let tiles = catalog[id] { items[i]["tiles"] = tiles }
+            }
+        case "titles":
+            let gallery = catalog["gallery"] as? [Any] ?? []
+            for i in items.indices where items[i]["kind"] as? String == "titles" {
+                items[i]["gallery"] = gallery + (items[i]["gallery"] as? [Any] ?? [])
+            }
+            items.append(contentsOf: catalog["items"] as? [[String: Any]] ?? [])
+        default:
+            for (key, value) in catalog {
+                if key == "stream_presets" {
+                    for i in items.indices where items[i]["kind"] as? String == "stream" { items[i]["presets"] = value }
+                } else if key == "plugin_catalog", let item = value as? [String: Any] {
+                    items.append(item)
+                } else if let dot = key.firstIndex(of: ".") {
+                    let kind = String(key[..<dot]), field = String(key[key.index(after: dot)...])
+                    for i in items.indices where items[i]["kind"] as? String == kind { items[i][field] = value }
+                }
+            }
         }
     }
 }

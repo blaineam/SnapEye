@@ -139,3 +139,24 @@ final class TitleDesignerPictureTests: XCTestCase {
         }
     }
 }
+
+/// The slim state, expanded by the shared client, has the same items as the engine's full state.
+@MainActor
+final class SlimStateEngineTests: XCTestCase {
+    func testTheExpandedSlimStateMatchesTheFullOne() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        _ = host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar"]])
+        let full = try XCTUnwrap((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]])
+        let s = try StudioClient(transport: host).state()
+        for kind in ["layout", "design_preset", "design_font", "design_anim", "titles", "overlay", "scene", "stream", "plugin_catalog", "channel"] {
+            XCTAssertEqual(s.items(kind).count, full.filter { $0["kind"] as? String == kind }.count, "same number of \(kind) items")
+        }
+        XCTAssertTrue(s.items("catalog").isEmpty)
+        let layout = try XCTUnwrap(s.items("layout").first { $0.itemID == "side-by-side" })
+        XCTAssertEqual(layout.raw["tiles"]?.array?.count, 2, "tiles are put back")
+        let gallery = try XCTUnwrap(s.items("titles").first?.raw["gallery"]?.array)
+        let fullGallery = try XCTUnwrap(full.first { $0["kind"] as? String == "titles" }?["gallery"] as? [[String: Any]])
+        XCTAssertEqual(gallery.count, fullGallery.count, "the whole gallery")
+        XCTAssertEqual(Set(gallery.compactMap { $0["id"]?.string }), Set(fullGallery.compactMap { $0["id"] as? String }))
+    }
+}
