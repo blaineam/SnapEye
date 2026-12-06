@@ -1774,6 +1774,21 @@ if (want("stream-presets")) {
   await page.context().close();
 }
 
+// ---- the key field tells the truth about where the key is kept
+if (want("stream-key-storage")) {
+  let page = await open("&stream=1");
+  await tab(page, "Record & stream");
+  await tid(page, "dest-new").click(); await tid(page, "preset-rtmp").click();
+  check((await page.locator("[data-destform]").textContent()).includes("credential store"), "with a system credential store the form says the key is kept there", "wording");
+  await page.context().close();
+  page = await open("&stream=1&sessionKeys");
+  await tab(page, "Record & stream");
+  await tid(page, "dest-new").click(); await tid(page, "preset-rtmp").click();
+  const t = await page.locator("[data-destform]").textContent();
+  check(t.includes("until SnapEye closes"), "without one it says the key is kept only until SnapEye closes", t.slice(0, 200));
+  await page.context().close();
+}
+
 // ---- NDI cannot exist on phones and tablets: nothing about it is shown
 if (want("stream-no-ndi-platform")) {
   const page = await open("&stream=1&bug=1&noNdiPlatform");

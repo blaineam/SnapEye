@@ -978,7 +978,12 @@ Presses (arguments in the usual object):
   output choice, and the slides NDI output is not offered. A build that may not load the runtime (the sandboxed
   Mac App Store build) says so with `snapeye_studio_set_ndi_allowed(0)` (C) / `studio_io::ndi::set_allowed(false)`
   and then looks exactly like a phone. Pasting a full RTMP address that already ends in the key
-  (`rtmps://host/app/KEY`) into `url` with no `key` is split into address and key (never shown back).
+  (`rtmps://host/app/KEY`) into `url` with no `key` is split into address and key (never shown back). Stream
+  keys live only in the system credential store (macOS and iOS/iPadOS Keychain, this device only and not synced;
+  Windows Credential Manager; Linux Secret Service through `secret-tool`); where none is available the key is held in
+  memory until SnapEye closes. The stream item's `keyStorage` is `"system"` or `"session"` so each screen words the
+  key field truthfully. Keys are never in the state, the destinations file, set-ups or logs. (`studio-keys.json` is
+  the keyboard-shortcut map, not stream keys.)
 
 The picture sent is the program at the canvas size scaled to each destination; the sound is the
 program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the

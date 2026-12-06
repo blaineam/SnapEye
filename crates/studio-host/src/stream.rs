@@ -167,6 +167,7 @@ impl Surface for StreamSurface {
             items: vec![json!({
                 "kind": "stream", "id": "stream", "live": live,
                 "destinations": dests,
+                "keyStorage": bc.key_storage(),
                 "presets": studio_io::presets::all(),
                 "pasteAddress": studio_io::presets::PASTE_ADDRESS,
                 "backup": {"on": bc.backup_on(), "dir": bc.backup_dir().map(|d| d.display().to_string())},

@@ -54,7 +54,7 @@ export function toSnapshot(sv, ctx = {}) {
     })(),
     streamOut: (() => {
       const st = items.find((i) => i.kind === "stream"); if (!st) return null;
-      return { live: !!st.live, destinations: st.destinations ?? [], backup: st.backup ?? { on: false, dir: "" }, ndi: st.ndi ?? { available: true, on: false, name: "", note: "" }, presets: st.presets ?? [], pasteAddress: st.pasteAddress ?? null, notice: st.notice ?? "" };
+      return { live: !!st.live, destinations: st.destinations ?? [], backup: st.backup ?? { on: false, dir: "" }, ndi: st.ndi ?? { available: true, on: false, name: "", note: "" }, keyStorage: st.keyStorage ?? "system", presets: st.presets ?? [], pasteAddress: st.pasteAddress ?? null, notice: st.notice ?? "" };
     })(),
     phone: items.find((i) => i.kind === "phone") ?? null,
     follow: items.find((i) => i.kind === "follow") ?? null,

@@ -229,7 +229,7 @@ export function createFakeEngine(opts = {}) {
   const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...(s.bug ? ["bug_enable"] : []), ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
-  s.streamOut = opts.stream ? { live: false, destinations: [], backup: { on: true, dir: "Documents\\SnapEye\\Backups" }, ndi: { available: !opts.noNdiPlatform, on: false, name: "SnapEye Studio", note: "" }, presets: STREAM_PRESETS, pasteAddress: { en: "This service gives you its server address too: paste it with the key.", de: "Dieser Dienst nennt auch die Server-Adresse: Mit dem Schlüssel einfügen." }, notice: "" } : null;
+  s.streamOut = opts.stream ? { live: false, destinations: [], backup: { on: true, dir: "Documents\\SnapEye\\Backups" }, ndi: { available: !opts.noNdiPlatform, on: false, name: "SnapEye Studio", note: "" }, keyStorage: opts.sessionKeys ? "session" : "system", presets: STREAM_PRESETS, pasteAddress: { en: "This service gives you its server address too: paste it with the key.", de: "Dieser Dienst nennt auch die Server-Adresse: Mit dem Schlüssel einfügen." }, notice: "" } : null;
   s.bug = opts.bug ? { marks: [], safeArea: "off", live: false } : null;
   if (s.keys) s.keys.offered = keyOffered();
   s.media = opts.media ? { clips: [] } : null;

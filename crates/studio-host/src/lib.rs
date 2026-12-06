@@ -21,7 +21,7 @@ pub use studio_audio_rt::inputs;
 mod media;
 mod phone;
 pub mod present;
-mod stream;
+pub mod stream;
 
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};

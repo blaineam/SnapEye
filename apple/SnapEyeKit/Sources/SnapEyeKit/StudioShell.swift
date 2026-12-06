@@ -485,7 +485,7 @@ extension StudioView {
     @ViewBuilder var destinationsPanel: some View {
         SECard {
             Text("Destinations").font(.headline)
-            if destinations.isEmpty { Text("Add the address and key your service gives you. The key stays in the system's keychain.").font(.footnote).foregroundStyle(SE.muted) }
+            if destinations.isEmpty { Text(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.").font(.footnote).foregroundStyle(SE.muted) }
             ForEach(Array(destinations.enumerated()), id: \.offset) { _, d in destinationRow(d) }
             if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-stream-notice") }
         }

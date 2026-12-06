@@ -19,6 +19,11 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, account: &str, secret: &str) -> Result<(), SecretError>;
     fn get(&self, account: &str) -> Result<Option<String>, SecretError>;
     fn delete(&self, account: &str) -> Result<(), SecretError>;
+    /// True when what is stored survives closing the app (an operating-system credential store).
+    /// False for the in-memory fallback, which the UI words as "kept until SnapEye closes".
+    fn persistent(&self) -> bool {
+        true
+    }
 }
 
 /// For tests and as the fallback while a platform's store is not written.
@@ -50,6 +55,25 @@ impl SecretStore for NoStore {
     }
     fn delete(&self, _: &str) -> Result<(), SecretError> {
         Err(SecretError::Unsupported)
+    }
+}
+
+/// The honest fallback where the system has no credential store SnapEye can use (a Linux desktop without
+/// `secret-tool`): keys live in memory for this run only, are never written anywhere, and the UI says so.
+#[derive(Default)]
+pub struct SessionStore(MemoryStore);
+impl SecretStore for SessionStore {
+    fn set(&self, a: &str, s: &str) -> Result<(), SecretError> {
+        self.0.set(a, s)
+    }
+    fn get(&self, a: &str) -> Result<Option<String>, SecretError> {
+        self.0.get(a)
+    }
+    fn delete(&self, a: &str) -> Result<(), SecretError> {
+        self.0.delete(a)
+    }
+    fn persistent(&self) -> bool {
+        false
     }
 }
 
@@ -89,34 +113,35 @@ fn platform_store() -> Box<dyn SecretStore> {
     {
         Box::new(WindowsStore::new("SnapEye Studio"))
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
+        // macOS: the login keychain. iOS and iPadOS: the app's Keychain, this device only and not synced.
         Box::new(KeychainStore::new("SnapEye Studio"))
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
     {
         // Linux: the desktop's Secret Service (GNOME Keyring, KWallet) through `secret-tool`
-        // when that is installed; otherwise the honest "cannot save" state.
+        // when that is installed; otherwise keys are held in memory for this run only (and the UI says so).
         match SecretToolStore::new("SnapEye Studio") {
             Some(s) => Box::new(s),
-            None => Box::new(NoStore),
+            None => Box::new(SessionStore::default()),
         }
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "ios")))]
 pub use secret_tool::SecretToolStore;
 
 #[cfg(windows)]
 pub use win::WindowsStore;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use mac::KeychainStore;
 
 /// The freedesktop Secret Service through the `secret-tool` program (libsecret's command line;
 /// run as a separate program, never linked or bundled). The secret goes in on standard input and
 /// out on standard output, never on a command line.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "ios")))]
 mod secret_tool {
     use super::{SecretError, SecretStore};
     use std::io::Write;
@@ -206,12 +231,12 @@ mod secret_tool {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod mac {
     use super::{SecretError, SecretStore};
-    use security_framework::passwords::{
-        delete_generic_password, get_generic_password, set_generic_password,
-    };
+    #[cfg(not(target_os = "ios"))]
+    use security_framework::passwords::set_generic_password;
+    use security_framework::passwords::{delete_generic_password, get_generic_password};
 
     /// The macOS login keychain, as generic passwords under a service name.
     pub struct KeychainStore {
@@ -231,8 +256,30 @@ mod mac {
 
     impl SecretStore for KeychainStore {
         fn set(&self, account: &str, secret: &str) -> Result<(), SecretError> {
-            set_generic_password(&self.service, account, secret.as_bytes())
-                .map_err(|e| SecretError::Store(e.to_string()))
+            #[cfg(target_os = "ios")]
+            {
+                use security_framework::access_control::{ProtectionMode, SecAccessControl};
+                use security_framework::passwords::{
+                    set_generic_password_options, PasswordOptions,
+                };
+                // This device only (never synced to iCloud, never in a backup that restores elsewhere), readable
+                // once the device has been unlocked after boot so a stream can keep running with the screen off.
+                let mut o = PasswordOptions::new_generic_password(&self.service, account);
+                let ac = SecAccessControl::create_with_protection(
+                    Some(ProtectionMode::AccessibleAfterFirstUnlockThisDeviceOnly),
+                    0,
+                )
+                .map_err(|e| SecretError::Store(e.to_string()))?;
+                o.set_access_control(ac);
+                o.set_access_synchronized(Some(false));
+                set_generic_password_options(secret.as_bytes(), o)
+                    .map_err(|e| SecretError::Store(e.to_string()))
+            }
+            #[cfg(not(target_os = "ios"))]
+            {
+                set_generic_password(&self.service, account, secret.as_bytes())
+                    .map_err(|e| SecretError::Store(e.to_string()))
+            }
         }
         fn get(&self, account: &str) -> Result<Option<String>, SecretError> {
             match get_generic_password(&self.service, account) {
@@ -455,6 +502,40 @@ mod tests {
         s.delete(&acct).unwrap();
         assert_eq!(s.get(&acct).unwrap(), None);
         s.delete(&acct).unwrap();
+    }
+
+    /// The real login keychain: save, "relaunch" (a second store object), read back, replace, delete.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_keychain_round_trip_survives_a_new_store_object() {
+        let service = format!("SnapEye Studio Test {}", std::process::id());
+        let acct = "stream-key/test";
+        let a = KeychainStore::new(&service);
+        assert_eq!(a.get(acct).unwrap(), None);
+        a.set(acct, "k-é-123").unwrap();
+        let relaunched = KeychainStore::new(&service);
+        assert_eq!(relaunched.get(acct).unwrap().as_deref(), Some("k-é-123"));
+        relaunched.set(acct, "replaced").unwrap();
+        assert_eq!(a.get(acct).unwrap().as_deref(), Some("replaced"));
+        assert!(a.persistent());
+        a.delete(acct).unwrap();
+        assert_eq!(a.get(acct).unwrap(), None);
+        a.delete(acct).unwrap();
+    }
+
+    #[test]
+    fn the_session_fallback_keeps_keys_in_memory_and_says_so() {
+        let s = SessionStore::default();
+        assert!(!s.persistent());
+        s.set("a", "k1").unwrap();
+        assert_eq!(s.get("a").unwrap().as_deref(), Some("k1"));
+        assert_eq!(
+            SessionStore::default().get("a").unwrap(),
+            None,
+            "a new run starts empty"
+        );
+        s.delete("a").unwrap();
+        assert_eq!(s.get("a").unwrap(), None);
     }
 
     /// The real Credential Manager round trip (runs on the Windows CI runner).

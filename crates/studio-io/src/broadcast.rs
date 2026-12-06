@@ -249,6 +249,16 @@ impl Broadcaster {
         }
     }
 
+    /// Where stream keys are kept: `"system"` (the operating system's credential store) or `"session"`
+    /// (memory only, until SnapEye closes). The UIs word the key field from this.
+    pub fn key_storage(&self) -> &'static str {
+        if self.store.persistent() {
+            "system"
+        } else {
+            "session"
+        }
+    }
+
     /// False where NDI cannot exist (phones, tablets): the UI hides the NDI choice entirely.
     pub fn ndi_available(&self) -> bool {
         crate::ndi::available()
