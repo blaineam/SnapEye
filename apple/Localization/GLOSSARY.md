@@ -9,7 +9,7 @@ Do not use church wording. No machine-literal oddities: translate the meaning a 
 | preview | Vorschau | previsualización | prévisualisation | anteprima | プレビュー | 프리뷰 | prévia | 预览 |
 | scene | Szene | escena | scène | scena | シーン | 장면 | cena | 场景 |
 | source | Quelle | fuente | source | sorgente | ソース | 소스 | fonte | 信号源 |
-| take (verb) | Übernehmen | Emitir | Prendre | Manda in onda | テイク | 테이크 | Enviar ao ar | 切到节目 |
+| take (verb) | Übernehmen | Emitir | Prendre | In onda | テイク | 테이크 | Ao ar | 切到节目 |
 | cut | Schnitt | corte | coupe | taglio | カット | 컷 | corte | 切换 |
 | transition | Übergang | transición | transition | transizione | トランジション | 트랜지션 | transição | 转场 |
 | lower third | Bauchbinde | tercio inferior | bandeau | sottopancia | ローワーサード | 로어서드 | lower third | 字幕条 |
