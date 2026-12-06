@@ -48,6 +48,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Browser camera page is now the phone side of Studio pairing: paste or scan the code (vendored jsQR, Apache-2.0), H.264 preferred, answer as text and QR (vendored qrcode-generator, MIT), Disconnect and reconnect with a new code.
 
 ### Added
+- Studio host C interface: `snapeye_studio_new_monitored` hands the monitor bus to the app, so the macOS app can play it (and only then offers the switch).
 - Studio monitoring on Windows and Linux: channels switched to monitor play on the default output or a chosen one, with its own level. Off to begin with, and no output is opened until something is monitored. Where nothing can play it (macOS, iOS for now) the monitor switch is not shown. Hands-on check: bind a microphone, switch on Monitor with headphones, speak.
 - Studio on Windows and Linux: the app captures the inputs its mixer channels are bound to (WASAPI; `pactl`/`parec` on Linux, so PipeWire works and no sound library is linked). It lists the devices with their channel counts, takes the chosen channels (one, or two summed), resamples to 48 kHz and follows devices being unplugged and plugged back.
 - Studio on macOS: the plug-in catalogue is the installed Audio Units (`plugin_add` from the `plugin_catalog` item), through `studio-au`.

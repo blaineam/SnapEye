@@ -5,6 +5,14 @@
 typedef struct SnapEyeStudio SnapEyeStudio;
 // Start the engine. Either path may be NULL (recordings go to the temp folder; key bindings are not saved).
 SnapEyeStudio *snapeye_studio_new(const char *recordings_dir, const char *keys_file);
+
+// The app's monitor output: one block of the monitor bus (48 kHz, `frames` samples per side), called on the
+// engine's thread about every 33 ms, silent blocks included. It must not block: copy the block and return.
+typedef void (*SnapEyeMonitorFn)(void *user, const float *left, const float *right, size_t frames);
+// As snapeye_studio_new, with a monitor output: channels then offer `monitor:<channel>`. Without it there is no
+// monitor bus and no switch. `monitor` and `user` must stay valid until snapeye_studio_free returns.
+SnapEyeStudio *snapeye_studio_new_monitored(const char *recordings_dir, const char *keys_file,
+                                            SnapEyeMonitorFn monitor, void *user);
 // One request against the engine. Returns NULL for NULL/invalid input; free the reply with snapeye_studio_string_free.
 char *snapeye_studio_dispatch(SnapEyeStudio *h, const char *request);
 void snapeye_studio_string_free(char *s);

@@ -27,14 +27,66 @@ fn opt_path(p: *const c_char) -> Option<std::path::PathBuf> {
     unsafe { CStr::from_ptr(p) }.to_str().ok().map(Into::into)
 }
 
-/// Start the engine. `recordings_dir` and `keys_file` may be NULL.
+/// Start the engine. `recordings_dir` and `keys_file` may be NULL. There is no monitor bus (and so
+/// no monitor switch): use [`snapeye_studio_new_monitored`] when the app plays one.
 #[no_mangle]
 pub extern "C" fn snapeye_studio_new(
     recordings_dir: *const c_char,
     keys_file: *const c_char,
 ) -> *mut StudioHost {
+    start_host(recordings_dir, keys_file, None)
+}
+
+/// The app's monitor output: one block of the monitor bus (48 kHz, `frames` samples per side),
+/// called on the engine's thread about every 33 ms, silent blocks included. It must not block:
+/// copy the block and return.
+pub type SnapEyeMonitorFn =
+    unsafe extern "C" fn(user: *mut c_void, left: *const f32, right: *const f32, frames: usize);
+
+struct MonitorUser(*mut c_void);
+// SAFETY: the app promises (see below) that `user` may be used from the engine's thread.
+unsafe impl Send for MonitorUser {}
+unsafe impl Sync for MonitorUser {}
+
+impl MonitorUser {
+    fn get(&self) -> *mut c_void {
+        self.0
+    }
+}
+
+/// As [`snapeye_studio_new`], with a monitor output the app plays: the monitor bus exists, the
+/// channels offer `monitor:<channel>`, and `monitor` receives the bus. A NULL `monitor` is the same
+/// as `snapeye_studio_new`.
+///
+/// # Safety
+/// `monitor` must be safe to call from another thread with `user` until `snapeye_studio_free`
+/// returns, and `user` must stay valid until then.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_new_monitored(
+    recordings_dir: *const c_char,
+    keys_file: *const c_char,
+    monitor: Option<SnapEyeMonitorFn>,
+    user: *mut c_void,
+) -> *mut StudioHost {
+    let hook = monitor.map(|f| {
+        let user = MonitorUser(user);
+        let h: studio_host::AudioHook = Arc::new(move |l: &[f32], r: &[f32]| {
+            // SAFETY: the caller of snapeye_studio_new_monitored guarantees `f` and `user`.
+            unsafe { f(user.get(), l.as_ptr(), r.as_ptr(), l.len().min(r.len())) }
+        });
+        h
+    });
+    start_host(recordings_dir, keys_file, hook)
+}
+
+fn start_host(
+    recordings_dir: *const c_char,
+    keys_file: *const c_char,
+    on_monitor: Option<studio_host::AudioHook>,
+) -> *mut StudioHost {
     let mut config = studio_host::HostConfig {
         keys_file: opt_path(keys_file),
+        on_monitor,
         ..studio_host::HostConfig::default()
     };
     if let Some(root) = opt_path(recordings_dir) {
@@ -868,6 +920,76 @@ mod tests {
         assert!(reader_callbacks().is_some());
         snapeye_studio_set_reader_callbacks(std::ptr::null_mut(), None, None, None, None, None);
         assert!(reader_callbacks().is_none());
+    }
+
+    #[test]
+    fn the_apps_monitor_output_gets_the_monitored_channels_and_only_then_is_there_a_switch() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static LOUD: AtomicUsize = AtomicUsize::new(0);
+        unsafe extern "C" fn hear(user: *mut c_void, l: *const f32, r: *const f32, frames: usize) {
+            assert_eq!(user as usize, 7);
+            // SAFETY: the host passes `frames` readable samples per side.
+            let (l, r) = unsafe {
+                (
+                    std::slice::from_raw_parts(l, frames),
+                    std::slice::from_raw_parts(r, frames),
+                )
+            };
+            if l.iter().chain(r).any(|v| v.abs() > 0.01) {
+                LOUD.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        let ask = |h: *mut StudioHost, q: &str| -> serde_json::Value {
+            let c = CString::new(q).unwrap();
+            // SAFETY: h is live; the reply is freed below.
+            let p = unsafe { snapeye_studio_dispatch(h, c.as_ptr()) };
+            assert!(!p.is_null());
+            // SAFETY: a NUL-terminated reply.
+            let v = serde_json::from_str(unsafe { CStr::from_ptr(p) }.to_str().unwrap()).unwrap();
+            // SAFETY: from dispatch, freed once.
+            unsafe { snapeye_studio_string_free(p) };
+            v
+        };
+        let has_switch = |v: &serde_json::Value| {
+            v["state"]["options"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|o| o["id"] == "monitor:mic1")
+        };
+        let plain = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        assert!(!has_switch(&ask(plain, r#"{"op":"state"}"#)));
+        // SAFETY: plain came from new.
+        unsafe { snapeye_studio_free(plain) };
+
+        // SAFETY: `hear` ignores everything about `user` but its value.
+        let h = unsafe {
+            snapeye_studio_new_monitored(
+                std::ptr::null(),
+                std::ptr::null(),
+                Some(hear),
+                7 as *mut c_void,
+            )
+        };
+        assert!(has_switch(&ask(h, r#"{"op":"state"}"#)));
+        let r = ask(
+            h,
+            r#"{"op":"press","id":"channel_add","arg":{"id":"demo","name":"Demo","demo":"music"}}"#,
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(LOUD.load(Ordering::SeqCst), 0, "nothing is monitored yet");
+        let r = ask(h, r#"{"op":"set_option","id":"monitor:demo","value":1.0}"#);
+        assert_eq!(r["ok"], true, "{r}");
+        for _ in 0..500 {
+            if LOUD.load(Ordering::SeqCst) > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(LOUD.load(Ordering::SeqCst) > 0, "the app hears it");
+        // SAFETY: h came from new_monitored.
+        unsafe { snapeye_studio_free(h) };
     }
 
     #[test]
