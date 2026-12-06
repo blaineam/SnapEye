@@ -6,6 +6,7 @@
 
 pub mod audio_track;
 pub mod bug;
+pub mod catalog;
 pub mod design;
 pub mod design_presets;
 mod design_press;

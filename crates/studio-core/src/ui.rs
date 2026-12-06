@@ -151,7 +151,7 @@ pub trait Surface {
 pub fn dispatch(surface: &mut dyn Surface, now: Micros, request: &Value) -> Value {
     let id = request.get("id").and_then(Value::as_str).unwrap_or("");
     let result = match request.get("op").and_then(Value::as_str) {
-        Some("state") => Ok(()),
+        Some("state") | Some("catalog") => Ok(()),
         Some("press") => surface.press(now, id, request.get("arg").filter(|a| !a.is_null())),
         Some("set_option") => match request.get("value") {
             Some(v) => surface.set_option(now, id, v),
@@ -161,6 +161,16 @@ pub fn dispatch(surface: &mut dyn Surface, now: Micros, request: &Value) -> Valu
         None => Err(PressError::Refused("missing op".into())),
     };
     match result {
+        Ok(()) if request["op"] == "catalog" => {
+            let full = serde_json::to_value(surface.state()).unwrap_or(Value::Null);
+            crate::catalog::reply(full, request["name"].as_str().unwrap_or(""))
+        }
+        // `slim: true` leaves out what rarely changes (see `catalog`); without it the state is whole.
+        Ok(()) if request["slim"] == true => {
+            let mut state = serde_json::to_value(surface.state()).unwrap_or(Value::Null);
+            crate::catalog::split(&mut state);
+            json!({"ok": true, "state": state})
+        }
         Ok(()) => json!({"ok": true, "state": surface.state()}),
         Err(e) => {
             let mut r = json!({"ok": false, "error": e.to_string()});

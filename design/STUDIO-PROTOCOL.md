@@ -1152,3 +1152,24 @@ se_screen_register("display-\(id)", "External display", "display", "slides", UIn
 
 On a Mac an AirPlay display chosen in System Settings is just another monitor: register it like any display (`STUDIO-AIRPLAY.md`).
 On iPhone and iPad register the external `UIScreen`'s window when `UIScreen.didConnectNotification` fires and unregister on disconnect.
+
+## Slim state and catalogs
+
+The full state is large and almost all of it is the same on every poll. A client that sends
+`"slim": true` with `state`, `press` or `set_option` gets the live part only. Without the flag the
+reply is the whole state, as before.
+
+A slim state has one `{"kind":"catalog","name":N,"rev":R}` item per catalog. Fetch a catalog with
+`{"op":"catalog","name":N}` when `R` differs from the one held; the reply is
+`{"ok":true,"name":N,"rev":R,"catalog":{...}}`. `R` is only compared for equality.
+
+| name | `catalog` | how to put it back |
+|---|---|---|
+| `layouts` | `{layout id: tiles}` | set `tiles` on each `layout` item |
+| `titles` | `{"items":[...], "gallery":[...]}` | append `items` (design_preset, design_font, design_anim, overlay_preset); put `gallery` before the `titles` item's own `gallery` |
+| `static` | `{"stream_presets":[...], "plugin_catalog":item, "kind.field":value}` | `stream_presets` is the `stream` item's `presets`; append `plugin_catalog`; `kind.field` sets `field` on the item of that kind |
+
+`studio_core::catalog::expand` is the reference implementation: after it, the state has the full
+shape again (item order differs; the `catalog` items are gone). A client that reads items by kind
+needs no other change.
+
