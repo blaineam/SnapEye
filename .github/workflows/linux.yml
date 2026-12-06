@@ -104,8 +104,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils dbus dbus-x11 ffmpeg \
             gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-pulseaudio \
-            pipewire pipewire-pulse wireplumber pulseaudio-utils
+            pipewire pipewire-pulse wireplumber pulseaudio-utils pkg-config libssl-dev
       - run: xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- bash scripts/ci/linux-record.sh
+      - name: Studio captures a bound input and plays the monitor
+        run: dbus-run-session -- bash scripts/ci/linux-studio-audio.sh
 
   app:
     # The Tauri tray app on Linux: builds against WebKitGTK, then runs in a real X session.
