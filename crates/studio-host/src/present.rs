@@ -317,7 +317,7 @@ impl Outputs {
             });
         }
         // Phones and tablets cannot load the NDI runtime, so there is no NDI output to offer.
-        if studio_io::ndi::platform_supported() {
+        if studio_io::ndi::available() {
             o.slots.push(OutputSlot {
                 spec: OutputSpec {
                     id: "ndi".into(),

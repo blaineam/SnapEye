@@ -13,6 +13,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 serde_json.workspace = true
 studio-host = { path = "../studio-host" }
+studio-io = { path = "../studio-io", default-features = false, features = ["webrtc-stack"] }
 studio-slides = { path = "../studio-slides" }
 studio-video = { path = "../studio-video" }
 studio-vcam = { path = "../studio-vcam" }

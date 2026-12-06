@@ -128,6 +128,30 @@ const fn excerpt(url: &'static str) -> Source {
     }
 }
 
+/// Splits a pasted full RTMP address that already ends in the stream key
+/// (`rtmps://host:443/app/KEY?x=y`) into the server address and the key. `None` when it does not look
+/// like that (a bare server address `rtmp://host/app/` has one path part, so it is left alone).
+pub fn split_pasted_url(pasted: &str) -> Option<(String, String)> {
+    let t = pasted.trim();
+    let rest = t
+        .strip_prefix("rtmps://")
+        .or_else(|| t.strip_prefix("rtmp://"))?;
+    let scheme_len = t.len() - rest.len();
+    let q = t.find('?').unwrap_or(t.len());
+    let path_part = &t[..q];
+    let path_start = scheme_len + rest.find('/')?;
+    let body = path_part[path_start..].trim_end_matches('/');
+    let segments = body.split('/').filter(|s| !s.is_empty()).count();
+    if segments < 2 {
+        return None;
+    }
+    let last = body.rfind('/')?;
+    let key_start = path_start + last + 1;
+    let key = &t[key_start..];
+    let server = t[..key_start].trim_end_matches('/');
+    (!key.is_empty()).then(|| (server.to_owned(), key.to_owned()))
+}
+
 /// Said under a preset whose address is not filled in.
 pub const PASTE_ADDRESS: Loc = Loc {
     en: "This service gives you its server address too: paste it with the key.",
@@ -212,15 +236,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "YouTube Studio, Create, Go live, Stream: copy the server address (the lock shows the secure one) and the stream key.",
-            de: "YouTube Studio, Erstellen, Livestream starten, Stream: Server-Adresse (das Schloss zeigt die gesicherte) und Streamschlüssel kopieren.",
-            es: "YouTube Studio, Crear, Emitir en directo, Transmisión: copia la dirección del servidor (el candado muestra la segura) y la clave de transmisión.",
-            fr: "YouTube Studio, Créer, Passer en direct, Stream : copiez l'adresse du serveur (le cadenas affiche l'adresse sécurisée) et la clé de stream.",
-            it: "YouTube Studio, Crea, Vai in diretta, Stream: copia l'indirizzo del server (il lucchetto mostra quello sicuro) e la chiave di streaming.",
-            ja: "YouTube Studio、作成、ライブ配信を開始、ストリーム：サーバーのアドレス（鍵のアイコンで安全な方が表示されます）とストリームキーをコピーします。",
-            ko: "YouTube 스튜디오, 만들기, 라이브 스트리밍 시작, 스트림: 서버 주소(자물쇠 아이콘이 보안 주소를 보여 줍니다)와 스트림 키를 복사하세요.",
-            pt_br: "YouTube Studio, Criar, Transmitir ao vivo, Transmissão: copie o endereço do servidor (o cadeado mostra o seguro) e a chave de transmissão.",
-            zh_hans: "YouTube 工作室，创建，直播，直播：复制服务器地址（点击锁形图标显示加密地址）和直播密钥。",
+            en: "Copy the Stream URL and the Stream key from YouTube Studio, Create, Go live, Stream (the lock beside the URL shows the secure address).",
+            de: "Stream-URL und Streamschlüssel kopieren aus YouTube Studio, Erstellen, Livestream starten, Stream (das Schloss neben der URL zeigt die gesicherte Adresse).",
+            es: "Copia la URL de la transmisión y la clave de transmisión desde YouTube Studio, Crear, Emitir en directo, Transmisión (el candado junto a la URL muestra la dirección segura).",
+            fr: "Copiez l'URL du stream et la clé de stream depuis YouTube Studio, Créer, Passer en direct, Stream (le cadenas à côté de l'URL affiche l'adresse sécurisée).",
+            it: "Copia l'URL dello stream e la chiave di streaming da YouTube Studio, Crea, Vai in diretta, Stream (il lucchetto accanto all'URL mostra l'indirizzo sicuro).",
+            ja: "YouTube Studio の「作成」「ライブ配信を開始」「ストリーム」から、ストリームURLとストリームキーをコピーします（URLの横の鍵のアイコンで安全なアドレスが表示されます）。",
+            ko: "YouTube 스튜디오의 만들기, 라이브 스트리밍 시작, 스트림에서 스트림 URL과 스트림 키를 복사하세요(URL 옆 자물쇠 아이콘이 보안 주소를 보여 줍니다).",
+            pt_br: "Copie o URL da transmissão e a chave de transmissão em YouTube Studio, Criar, Transmitir ao vivo, Transmissão (o cadeado ao lado do URL mostra o endereço seguro).",
+            zh_hans: "从 YouTube 工作室的“创建”“直播”“直播”页面复制直播网址和直播密钥（网址旁的锁形图标会显示加密地址）。",
         },
         width: 1920,
         height: 1080,
@@ -270,15 +294,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "Go live with streaming software on Facebook: copy the server URL and the stream key it shows (each live video has its own).",
-            de: "Auf Facebook mit Streaming-Software live gehen: Server-URL und den angezeigten Streamschlüssel kopieren (jedes Live-Video hat einen eigenen).",
-            es: "Emite en Facebook con software de transmisión: copia la URL del servidor y la clave de transmisión que se muestra (cada vídeo en directo tiene la suya).",
-            fr: "Lancez un direct Facebook avec un logiciel de streaming : copiez l'URL du serveur et la clé de stream affichée (chaque vidéo en direct a la sienne).",
-            it: "Vai in diretta su Facebook con un software di streaming: copia l'URL del server e la chiave di streaming mostrata (ogni video live ha la sua).",
-            ja: "Facebookでストリーミングソフトを使ってライブ配信：表示されるサーバーURLとストリームキーをコピーします（ライブ動画ごとに異なります）。",
-            ko: "Facebook에서 스트리밍 소프트웨어로 라이브 시작: 표시되는 서버 URL과 스트림 키를 복사하세요(라이브 영상마다 다릅니다).",
-            pt_br: "Transmita no Facebook com software de streaming: copie a URL do servidor e a chave de transmissão exibida (cada vídeo ao vivo tem a sua).",
-            zh_hans: "在 Facebook 用直播软件开播：复制显示的服务器网址和直播密钥（每个直播视频各不相同）。",
+            en: "Copy the Server URL and the Stream key that Facebook shows when you go live with streaming software (each live video has its own).",
+            de: "Server-URL und Streamschlüssel kopieren, die Facebook beim Livegang mit Streaming-Software anzeigt (jedes Live-Video hat eigene).",
+            es: "Copia la URL del servidor y la clave de transmisión que Facebook muestra al emitir con software de transmisión (cada vídeo en directo tiene las suyas).",
+            fr: "Copiez l'URL du serveur et la clé de stream que Facebook affiche quand vous lancez un direct avec un logiciel de streaming (chaque vidéo en direct a les siennes).",
+            it: "Copia l'URL del server e la chiave di streaming che Facebook mostra quando vai in diretta con un software di streaming (ogni video live ha le sue).",
+            ja: "Facebookでストリーミングソフトを使ってライブ配信するときに表示される、サーバーURLとストリームキーをコピーします（ライブ動画ごとに異なります）。",
+            ko: "Facebook에서 스트리밍 소프트웨어로 라이브를 시작할 때 표시되는 서버 URL과 스트림 키를 복사하세요(라이브 영상마다 다릅니다).",
+            pt_br: "Copie a URL do servidor e a chave de transmissão que o Facebook mostra ao transmitir com software de streaming (cada vídeo ao vivo tem as suas).",
+            zh_hans: "复制 Facebook 在你用直播软件开播时显示的服务器网址和直播密钥（每个直播视频各不相同）。",
         },
         width: 1280,
         height: 720,
@@ -299,15 +323,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "LinkedIn Live Studio, Manage streams: copy the stream URL and key for your event (they open shortly before it starts).",
-            de: "LinkedIn Live Studio, Streams verwalten: Stream-URL und Schlüssel für die Veranstaltung kopieren (sie sind kurz vor dem Start verfügbar).",
-            es: "LinkedIn Live Studio, Administrar transmisiones: copia la URL y la clave de tu evento (aparecen poco antes de que empiece).",
-            fr: "LinkedIn Live Studio, Gérer les streams : copiez l'URL et la clé de votre événement (disponibles peu avant le début).",
-            it: "LinkedIn Live Studio, Gestisci stream: copia l'URL e la chiave del tuo evento (compaiono poco prima dell'inizio).",
-            ja: "LinkedIn Live Studio、ストリームの管理：イベントのストリームURLとキーをコピーします（開始の少し前に表示されます）。",
-            ko: "LinkedIn Live Studio, 스트림 관리: 이벤트의 스트림 URL과 키를 복사하세요(시작 직전에 표시됩니다).",
-            pt_br: "LinkedIn Live Studio, Gerenciar streams: copie a URL e a chave do seu evento (aparecem pouco antes do início).",
-            zh_hans: "LinkedIn Live Studio，管理直播流：复制活动的推流网址和密钥（开始前不久才会出现）。",
+            en: "Copy the Stream URL and the Stream key from LinkedIn Live Studio, Manage streams (they open shortly before your event starts).",
+            de: "Stream-URL und Streamschlüssel kopieren aus LinkedIn Live Studio, Streams verwalten (sie sind kurz vor dem Start der Veranstaltung verfügbar).",
+            es: "Copia la URL de la transmisión y la clave de transmisión desde LinkedIn Live Studio, Administrar transmisiones (aparecen poco antes de que empiece tu evento).",
+            fr: "Copiez l'URL du stream et la clé de stream depuis LinkedIn Live Studio, Gérer les streams (disponibles peu avant le début de votre événement).",
+            it: "Copia l'URL dello stream e la chiave di streaming da LinkedIn Live Studio, Gestisci stream (compaiono poco prima dell'inizio dell'evento).",
+            ja: "LinkedIn Live Studio の「ストリームの管理」から、ストリームURLとストリームキーをコピーします（イベント開始の少し前に表示されます）。",
+            ko: "LinkedIn Live Studio의 스트림 관리에서 스트림 URL과 스트림 키를 복사하세요(이벤트 시작 직전에 표시됩니다).",
+            pt_br: "Copie a URL do stream e a chave do stream em LinkedIn Live Studio, Gerenciar streams (aparecem pouco antes do início do evento).",
+            zh_hans: "从 LinkedIn Live Studio 的“管理直播流”复制推流网址和推流密钥（活动开始前不久才会出现）。",
         },
         width: 1280,
         height: 720,
@@ -327,15 +351,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "Kick creator dashboard, Channel, Stream URL and Key: copy the server URL and the key.",
-            de: "Kick-Creator-Dashboard, Kanal, Stream-URL und Schlüssel: Server-URL und Schlüssel kopieren.",
-            es: "Panel de creador de Kick, Canal, URL y clave de transmisión: copia la URL del servidor y la clave.",
-            fr: "Tableau de bord créateur Kick, Chaîne, URL et clé de stream : copiez l'URL du serveur et la clé.",
-            it: "Dashboard creator di Kick, Canale, URL e chiave dello stream: copia l'URL del server e la chiave.",
-            ja: "Kickクリエイターダッシュボード、チャンネル、ストリームURLとキー：サーバーURLとキーをコピーします。",
-            ko: "Kick 크리에이터 대시보드, 채널, 스트림 URL 및 키: 서버 URL과 키를 복사하세요.",
-            pt_br: "Painel do criador da Kick, Canal, URL e chave de transmissão: copie a URL do servidor e a chave.",
-            zh_hans: "Kick 创作者后台，频道，推流网址和密钥：复制服务器网址和密钥。",
+            en: "Copy the Server URL and the Stream key from your Kick creator dashboard: Channel, Stream URL and Key.",
+            de: "Server-URL und Streamschlüssel kopieren aus dem Kick-Creator-Dashboard: Kanal, Stream-URL und Schlüssel.",
+            es: "Copia la URL del servidor y la clave de transmisión desde tu panel de creador de Kick: Canal, URL y clave de transmisión.",
+            fr: "Copiez l'URL du serveur et la clé de stream depuis votre tableau de bord créateur Kick : Chaîne, URL et clé de stream.",
+            it: "Copia l'URL del server e la chiave di streaming dalla tua dashboard creator di Kick: Canale, URL e chiave dello stream.",
+            ja: "Kickクリエイターダッシュボードの「チャンネル」「ストリームURLとキー」から、サーバーURLとストリームキーをコピーします。",
+            ko: "Kick 크리에이터 대시보드의 채널, 스트림 URL 및 키에서 서버 URL과 스트림 키를 복사하세요.",
+            pt_br: "Copie a URL do servidor e a chave de transmissão no painel do criador da Kick: Canal, URL e chave de transmissão.",
+            zh_hans: "从 Kick 创作者后台的“频道”“推流网址和密钥”复制服务器网址和推流密钥。",
         },
         width: 1920,
         height: 1080,
@@ -352,15 +376,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "Vimeo: create a live event with an external encoder, then copy the RTMPS URL and stream key from its Stream panel.",
-            de: "Vimeo: Live-Event mit externem Encoder anlegen, dann RTMPS-URL und Streamschlüssel aus dem Bereich Stream kopieren.",
-            es: "Vimeo: crea un evento en directo con un codificador externo y copia la URL RTMPS y la clave del panel Stream.",
-            fr: "Vimeo : créez un événement en direct avec un encodeur externe, puis copiez l'URL RTMPS et la clé du panneau Stream.",
-            it: "Vimeo: crea un evento live con un encoder esterno, poi copia l'URL RTMPS e la chiave dal pannello Stream.",
-            ja: "Vimeo：外部エンコーダー用のライブイベントを作成し、Streamパネルから RTMPS URL とストリームキーをコピーします。",
-            ko: "Vimeo: 외부 인코더로 라이브 이벤트를 만든 뒤 Stream 패널에서 RTMPS URL과 스트림 키를 복사하세요.",
-            pt_br: "Vimeo: crie um evento ao vivo com codificador externo e copie a URL RTMPS e a chave do painel Stream.",
-            zh_hans: "Vimeo：创建使用外部编码器的直播活动，然后从“Stream”面板复制 RTMPS 网址和推流密钥。",
+            en: "Copy the RTMPS URL and the Stream key from the Stream panel of your Vimeo live event (create it with an external encoder).",
+            de: "RTMPS-URL und Streamschlüssel kopieren aus dem Bereich Stream des Vimeo-Live-Events (mit externem Encoder angelegt).",
+            es: "Copia la URL RTMPS y la clave de transmisión desde el panel Stream de tu evento en directo de Vimeo (créalo con un codificador externo).",
+            fr: "Copiez l'URL RTMPS et la clé de stream depuis le panneau Stream de votre événement en direct Vimeo (créé avec un encodeur externe).",
+            it: "Copia l'URL RTMPS e la chiave di streaming dal pannello Stream del tuo evento live Vimeo (crealo con un encoder esterno).",
+            ja: "Vimeoのライブイベント（外部エンコーダーで作成）の Stream パネルから、RTMPS URL とストリームキーをコピーします。",
+            ko: "Vimeo 라이브 이벤트(외부 인코더로 생성)의 Stream 패널에서 RTMPS URL과 스트림 키를 복사하세요.",
+            pt_br: "Copie a URL RTMPS e a chave de transmissão no painel Stream do seu evento ao vivo do Vimeo (criado com codificador externo).",
+            zh_hans: "从 Vimeo 直播活动（使用外部编码器创建）的“Stream”面板复制 RTMPS 网址和推流密钥。",
         },
         width: 1920,
         height: 1080,
@@ -380,15 +404,15 @@ const ALL: &[Preset] = &[
         url: "",
         regions: &[],
         where_to_find: Loc {
-            en: "Restream: New Stream, choose Encoder | RTMP, then copy the server address and the stream key.",
-            de: "Restream: Neuer Stream, Encoder | RTMP wählen, dann Server-Adresse und Streamschlüssel kopieren.",
-            es: "Restream: New Stream, elige Encoder | RTMP y copia la dirección del servidor y la clave de transmisión.",
-            fr: "Restream : New Stream, choisissez Encoder | RTMP, puis copiez l'adresse du serveur et la clé de stream.",
-            it: "Restream: New Stream, scegli Encoder | RTMP, poi copia l'indirizzo del server e la chiave di streaming.",
-            ja: "Restream：New Stream で Encoder | RTMP を選び、サーバーのアドレスとストリームキーをコピーします。",
-            ko: "Restream: New Stream에서 Encoder | RTMP를 선택한 뒤 서버 주소와 스트림 키를 복사하세요.",
-            pt_br: "Restream: New Stream, escolha Encoder | RTMP e copie o endereço do servidor e a chave de transmissão.",
-            zh_hans: "Restream：点击 New Stream，选择 Encoder | RTMP，然后复制服务器地址和推流密钥。",
+            en: "Copy the server address and the Stream key from Restream: New Stream, Encoder | RTMP.",
+            de: "Server-Adresse und Streamschlüssel kopieren aus Restream: Neuer Stream, Encoder | RTMP.",
+            es: "Copia la dirección del servidor y la clave de transmisión desde Restream: New Stream, Encoder | RTMP.",
+            fr: "Copiez l'adresse du serveur et la clé de stream depuis Restream : New Stream, Encoder | RTMP.",
+            it: "Copia l'indirizzo del server e la chiave di streaming da Restream: New Stream, Encoder | RTMP.",
+            ja: "Restream の New Stream、Encoder | RTMP から、サーバーのアドレスとストリームキーをコピーします。",
+            ko: "Restream의 New Stream, Encoder | RTMP에서 서버 주소와 스트림 키를 복사하세요.",
+            pt_br: "Copie o endereço do servidor e a chave de transmissão em Restream: New Stream, Encoder | RTMP.",
+            zh_hans: "从 Restream 的 New Stream、Encoder | RTMP 复制服务器地址和推流密钥。",
         },
         width: 1920,
         height: 1080,

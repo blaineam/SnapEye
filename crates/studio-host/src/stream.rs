@@ -185,13 +185,28 @@ impl Surface for StreamSurface {
         match id {
             "stream_dest_save" => {
                 let existing = dest.and_then(|d| self.bc.lock().unwrap().spec(d).cloned());
-                let spec = self.spec_from(a, existing.as_ref()).map_err(refuse)?;
+                let mut spec = self.spec_from(a, existing.as_ref()).map_err(refuse)?;
                 let sid = spec.id.clone();
+                // A pasted full address that already ends in the key ("rtmps://host/app/KEY") is split, when no
+                // key was given and none is stored yet.
+                let mut split_key = None;
+                let given = a.get("key").and_then(Value::as_str).unwrap_or("");
+                if spec.kind == DestKind::Rtmp
+                    && given.is_empty()
+                    && !self.bc.lock().unwrap().has_key(&sid)
+                {
+                    if let Some((server, key)) = studio_io::presets::split_pasted_url(&spec.url) {
+                        spec.url = server;
+                        split_key = Some(key);
+                    }
+                }
                 {
                     let mut bc = self.bc.lock().unwrap();
                     bc.upsert(spec).map_err(refuse)?;
                     if let Some(k) = a.get("key").and_then(Value::as_str) {
                         bc.set_key(&sid, k).map_err(refuse)?;
+                    } else if let Some(k) = split_key {
+                        bc.set_key(&sid, &k).map_err(refuse)?;
                     }
                 }
                 self.save();

@@ -4816,6 +4816,52 @@ mod tests {
     }
 
     #[test]
+    fn a_pasted_address_that_contains_the_key_is_split() {
+        studio_io::secrets::use_memory_store_for_tests();
+        let s = StudioState::default();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"preset": "youtube", "url": "rtmps://a.example.test:443/live2/abcd-1234-secret"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let it = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "stream")
+            .unwrap()
+            .clone();
+        let d = &it["destinations"][0];
+        assert_eq!(d["url"], "rtmps://a.example.test:443/live2");
+        assert_eq!(d["keySet"], true, "the key was taken from the address");
+        assert!(
+            !r.to_string().contains("abcd-1234-secret"),
+            "and never comes back"
+        );
+        // an explicit key wins and the address is left as typed
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"name": "Own", "kind": "rtmp", "url": "rtmp://b.example.test/live/app", "key": "k1"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let urls: Vec<String> = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "stream")
+            .unwrap()["destinations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["url"].as_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            urls.contains(&"rtmp://b.example.test/live/app".to_owned()),
+            "{urls:?}"
+        );
+    }
+
+    #[test]
     fn a_guest_waits_in_the_green_room_is_brought_in_muted_and_removed() {
         use studio_io::rtcio::PhoneSender;
         studio_io::secrets::use_memory_store_for_tests();

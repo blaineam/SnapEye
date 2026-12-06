@@ -30,6 +30,19 @@ pub const fn platform_supported() -> bool {
     ))
 }
 
+static NOT_ALLOWED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The app says NDI may not be used in this build (the sandboxed Mac App Store build cannot load the
+/// runtime). From then on NDI is "not available on this platform" everywhere, exactly like on a phone.
+pub fn set_allowed(allowed: bool) {
+    NOT_ALLOWED.store(!allowed, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether NDI may be offered right now: the platform can have it and the build allows it.
+pub fn available() -> bool {
+    platform_supported() && !NOT_ALLOWED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Where users get the runtime.
 pub const NDI_RUNTIME_URL: &str = "https://ndi.video/tools/ndi-core-suite/";
 
@@ -228,7 +241,7 @@ impl NdiRuntime {
 
     /// Load from the usual places.
     pub fn load() -> Result<Self, NdiError> {
-        if !platform_supported() {
+        if !available() {
             return Err(NdiError::NotOnThisPlatform);
         }
         let tried = Self::candidates();
@@ -245,7 +258,7 @@ impl NdiRuntime {
     /// Load a specific library file. A path that does not load is "missing"; one that loads but
     /// lacks the entry point or fails to start is "unusable".
     pub fn load_from(path: &Path) -> Result<Self, NdiError> {
-        if !platform_supported() {
+        if !available() {
             return Err(NdiError::NotOnThisPlatform);
         }
         // SAFETY: loading a library runs its initialisers; this is the NDI runtime the user installed.

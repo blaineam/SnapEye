@@ -914,7 +914,10 @@ Presses (arguments in the usual object):
   note}`: `available` is false where NDI cannot exist at all (iOS, iPadOS, tvOS, visionOS, watchOS, Android: the
   app cannot load the runtime), which is different from "not installed" (a computer, where the note says so and
   where to get it). Every UI hides NDI when `available` is false: no toggle, no note, no sources, no brand-mark
-  output choice, and the slides NDI output is not offered.
+  output choice, and the slides NDI output is not offered. A build that may not load the runtime (the sandboxed
+  Mac App Store build) says so with `snapeye_studio_set_ndi_allowed(0)` (C) / `studio_io::ndi::set_allowed(false)`
+  and then looks exactly like a phone. Pasting a full RTMP address that already ends in the key
+  (`rtmps://host/app/KEY`) into `url` with no `key` is split into address and key (never shown back).
 
 The picture sent is the program at the canvas size scaled to each destination; the sound is the
 program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the

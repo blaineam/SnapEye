@@ -72,6 +72,9 @@ typedef struct {
     unsigned long long pts_us;
     unsigned long len;        // bytes written to buf (on -2: bytes needed)
 } SnapEyeEncodedPacket;
+// Whether this build may use NDI (0 = no). The sandboxed Mac App Store build passes 0, so the engine reports NDI as
+// not available on this platform and no screen mentions it. Call before reading state. Default: allowed.
+void snapeye_studio_set_ndi_allowed(int allowed);
 void snapeye_studio_set_live_encode_callbacks(void *user,
     void *(*create)(void *user, unsigned w, unsigned h, unsigned fps, unsigned video_kbps, unsigned audio_kbps),
     int (*push_video)(void *user, void *handle, const unsigned char *bgra, unsigned long stride, unsigned w, unsigned h, unsigned long long pts_us),

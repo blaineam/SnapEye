@@ -570,6 +570,14 @@ pub extern "C" fn snapeye_studio_set_light_recording(on: std::os::raw::c_int) {
     studio_video::record::set_light_recording(on != 0);
 }
 
+/// Say whether this build may use NDI (0 = no, anything else = yes). The sandboxed Mac App Store build
+/// cannot load the NDI runtime, so it passes 0: the engine then reports NDI as not available on this
+/// platform and every screen hides it. Call before the first state is read. Default: allowed.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
+    studio_io::ndi::set_allowed(allowed != 0);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -111,3 +111,51 @@ fn every_service_names_where_its_facts_came_from() {
     // Names are plain text, with no logos or marks.
     assert!(all().iter().all(|p| p.name.is_ascii()));
 }
+
+#[test]
+fn services_without_a_fixed_address_say_where_both_values_are_shown() {
+    use studio_io::presets::split_pasted_url;
+    for p in all().iter().filter(|p| !p.is_custom() && p.url.is_empty()) {
+        let en = p.where_to_find.en;
+        assert!(en.starts_with("Copy the "), "{}: {en}", p.id);
+        assert!(
+            en.contains("URL") || en.contains("address"),
+            "{}: names the address",
+            p.id
+        );
+        assert!(en.to_lowercase().contains("key"), "{}: names the key", p.id);
+    }
+    assert_eq!(
+        split_pasted_url("rtmps://a.rtmps.youtube.com:443/live2/abcd-1234-efgh"),
+        Some((
+            "rtmps://a.rtmps.youtube.com:443/live2".into(),
+            "abcd-1234-efgh".into()
+        ))
+    );
+    assert_eq!(
+        split_pasted_url("  rtmp://ingest.example.net/app/live_123_abc  "),
+        Some((
+            "rtmp://ingest.example.net/app".into(),
+            "live_123_abc".into()
+        ))
+    );
+    // a key with a query (Facebook style) keeps its query
+    assert_eq!(
+        split_pasted_url("rtmps://live-api-s.facebook.com:443/rtmp/FB-1-0-abc?s_bl=1&s_psm=1"),
+        Some((
+            "rtmps://live-api-s.facebook.com:443/rtmp".into(),
+            "FB-1-0-abc?s_bl=1&s_psm=1".into()
+        ))
+    );
+    // a bare server address is left alone
+    for bare in [
+        "rtmps://live.cloudflare.com:443/live/",
+        "rtmp://host/app",
+        "rtmp://host",
+        "srt://h:1",
+        "https://x/y/z",
+        "",
+    ] {
+        assert_eq!(split_pasted_url(bare), None, "{bare}");
+    }
+}
