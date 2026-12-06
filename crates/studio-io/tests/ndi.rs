@@ -227,3 +227,24 @@ fn ndi_ptz_commands_reach_the_runtime_through_studio_cameras_control() {
     let e = cam.preset_recall(99).unwrap_err().to_string();
     assert!(e.contains("did not take the command"), "{e}");
 }
+
+#[test]
+fn phones_and_tablets_have_no_ndi_at_all() {
+    // The one rule every UI follows: NDI is simply not offered where the runtime cannot exist.
+    let mobile = cfg!(any(
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "visionos",
+        target_os = "watchos",
+        target_os = "android"
+    ));
+    assert_eq!(platform_supported(), !mobile);
+    let e = NdiError::NotOnThisPlatform;
+    assert!(e.is_not_on_this_platform() && !e.is_missing());
+    // Never install instructions, never "this computer".
+    let msg = e.to_string();
+    assert!(
+        !msg.contains("computer") && !msg.contains("ndi.video") && !msg.contains("install"),
+        "{msg}"
+    );
+}

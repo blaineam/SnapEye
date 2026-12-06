@@ -1690,6 +1690,7 @@ if (want("stream-out")) {
   await tab(page, "Record & stream");
   check(await tid(page, "no-dests").count() === 1, "with no destinations the card says so", "empty");
   await tid(page, "dest-new").click();
+  await tid(page, "preset-rtmp").click();
   await page.locator('[data-destform] [name="name"]').fill("YouTube");
   await page.locator('[data-destform] [name="url"]').fill("rtmps://a.rtmp.youtube.com/live2");
   await page.locator("[data-destform] summary").click();
@@ -1725,6 +1726,7 @@ if (want("stream-out")) {
   check((await state(page)).streamOut.live === false, "stopping ends the stream", "still live");
   // a destination with no key can't go on air, in words
   await tid(page, "dest-new").click();
+  await tid(page, "preset-srt").click();
   await page.locator('[data-destform] [name="name"]').fill("Event site");
   await page.locator('[data-destform] [name="url"]').fill("srt://example.org:9000");
   await page.locator('[data-destform] [name="kind"]').selectOption("srt");
@@ -1743,6 +1745,40 @@ if (want("stream-out")) {
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
   // the top button is Go live / End stream for all
   check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go live"), "the top bar offers Go live", "top");
+  await page.context().close();
+}
+
+// ---- destination presets: choose a service, the form is filled, only the key is left
+if (want("stream-presets")) {
+  const page = await open("&stream=1&bug=1");
+  await tab(page, "Record & stream");
+  await tid(page, "dest-new").click();
+  check(await tid(page, "preset-picker").count() === 1 && await tid(page, "preset-twitch").count() === 1 && await tid(page, "preset-rtmp").count() === 1, "adding a place to stream to starts with choosing a service, or Custom", "no picker");
+  await tid(page, "preset-twitch").click();
+  const f = async (n) => page.locator(`[data-destform] [name="${n}"]`).inputValue();
+  check(await f("name") === "Twitch" && await f("url") === "rtmp://ingest.example.test/app" && await f("kind") === "rtmp", "a service fills the name, kind and address", await f("url"));
+  check((await tid(page, "preset-where").textContent()).includes("stream key"), "a line says where to find the key", "no where");
+  await page.locator("[data-destform] summary").click();
+  check(await f("width") === "1280" && await f("video_kbps") === "3000" && await f("audio_kbps") === "128", "and the recommended size and bitrates", await f("video_kbps"));
+  await page.locator('[data-destform] [name="key"]').fill("live_key_123");
+  await tid(page, "dest-save").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
+  check((await state(page)).streamOut.destinations[0].keySet === true, "pasting only the key is enough to save a service", "not saved");
+  // a service with no fixed address says to paste it
+  await tid(page, "dest-new").click(); await tid(page, "preset-youtube").click();
+  check((await tid(page, "preset-where").textContent()).includes("paste it with the key"), "a service without a fixed address says to paste the address too", "no hint");
+  // regions change the address
+  await tid(page, "dest-new").click(); await tid(page, "preset-mux").click();
+  await tid(page, "preset-region").selectOption("us-west");
+  check(await f("url") === "rtmps://us-west.example.test/app", "a region choice changes the address", await f("url"));
+  await page.context().close();
+}
+
+// ---- NDI cannot exist on phones and tablets: nothing about it is shown
+if (want("stream-no-ndi-platform")) {
+  const page = await open("&stream=1&bug=1&noNdiPlatform");
+  await tab(page, "Record & stream");
+  check(await page.locator("[data-ndi-on]").count() === 0 && !/\bNDI\b/.test(await page.locator('[data-testid="stream-card"]').textContent()), "where NDI cannot exist the Destinations card has no NDI at all", "NDI shown");
   await page.context().close();
 }
 

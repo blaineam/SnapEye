@@ -16,6 +16,20 @@ use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
 
+/// Whether NDI can exist on this platform at all. The NDI runtime is a desktop library the person
+/// installs; iOS, iPadOS, tvOS, visionOS, watchOS and Android apps cannot load code that was not
+/// shipped inside them, so there it is "not available on this platform", which is different from
+/// "not installed" (a desktop where the person can still install it). UIs hide NDI when this is false.
+pub const fn platform_supported() -> bool {
+    !cfg!(any(
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "visionos",
+        target_os = "watchos",
+        target_os = "android"
+    ))
+}
+
 /// Where users get the runtime.
 pub const NDI_RUNTIME_URL: &str = "https://ndi.video/tools/ndi-core-suite/";
 
@@ -33,6 +47,8 @@ pub const RUNTIME_PATH_ENV: &str = "SNAPEYE_NDI_RUNTIME";
 
 #[derive(Debug, Error)]
 pub enum NdiError {
+    #[error("NDI is not available on this platform.")]
+    NotOnThisPlatform,
     #[error("NDI is not installed on this computer. Install the free NDI runtime from {NDI_RUNTIME_URL} to use NDI sources and outputs; SnapEye does not include it.")]
     RuntimeMissing { tried: Vec<PathBuf> },
     #[error("The NDI runtime found at {path} could not be used: {reason}")]
@@ -51,6 +67,11 @@ impl NdiError {
     /// True for the "NDI is not installed" case, which the UI shows as a hint, not a failure.
     pub fn is_missing(&self) -> bool {
         matches!(self, NdiError::RuntimeMissing { .. })
+    }
+
+    /// True when this platform cannot have NDI at all; the UI hides NDI instead of hinting.
+    pub fn is_not_on_this_platform(&self) -> bool {
+        matches!(self, NdiError::NotOnThisPlatform)
     }
 }
 
@@ -207,6 +228,9 @@ impl NdiRuntime {
 
     /// Load from the usual places.
     pub fn load() -> Result<Self, NdiError> {
+        if !platform_supported() {
+            return Err(NdiError::NotOnThisPlatform);
+        }
         let tried = Self::candidates();
         for p in &tried {
             match Self::load_from(p) {
@@ -221,6 +245,9 @@ impl NdiRuntime {
     /// Load a specific library file. A path that does not load is "missing"; one that loads but
     /// lacks the entry point or fails to start is "unusable".
     pub fn load_from(path: &Path) -> Result<Self, NdiError> {
+        if !platform_supported() {
+            return Err(NdiError::NotOnThisPlatform);
+        }
         // SAFETY: loading a library runs its initialisers; this is the NDI runtime the user installed.
         let lib = unsafe { Library::new(path) }.map_err(|_| NdiError::RuntimeMissing {
             tried: vec![path.to_owned()],

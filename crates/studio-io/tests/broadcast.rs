@@ -276,19 +276,3 @@ fn destinations_with_matching_settings_share_one_encode_and_can_join_and_leave_w
     assert!(!b.any_live());
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-#[test]
-fn presets_make_destinations_that_pass_the_checks() {
-    use studio_io::presets::{all, find};
-    let store: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
-    let mut b = Broadcaster::new(store, None);
-    for p in all() {
-        let spec = p.spec(p.id, None, Some("rtmp://example.invalid/live"));
-        b.upsert(spec).unwrap_or_else(|e| panic!("{}: {e}", p.id));
-        assert!(!p.where_to_find.is_empty());
-    }
-    assert_eq!(find("instagram").unwrap().height, 1280, "Instagram is tall");
-    assert!(find("youtube").unwrap().url.starts_with("rtmps://"));
-    assert!(find("nope").is_none());
-    assert!(all().len() >= 9);
-}

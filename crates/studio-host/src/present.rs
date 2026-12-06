@@ -316,24 +316,27 @@ impl Outputs {
                 global: false,
             });
         }
-        o.slots.push(OutputSlot {
-            spec: OutputSpec {
-                id: "ndi".into(),
-                name: "NDI: SnapEye Slides".into(),
-                kind: "ndi".into(),
-                address: None,
-                unavailable: None,
-            },
-            on: false,
-            content: "slides".into(),
-            role: None,
-            identify: false,
-            error: None,
-            maker: Some(Box::new(make_ndi)),
-            cast: None,
-            note: None,
-            global: false,
-        });
+        // Phones and tablets cannot load the NDI runtime, so there is no NDI output to offer.
+        if studio_io::ndi::platform_supported() {
+            o.slots.push(OutputSlot {
+                spec: OutputSpec {
+                    id: "ndi".into(),
+                    name: "NDI: SnapEye Slides".into(),
+                    kind: "ndi".into(),
+                    address: None,
+                    unavailable: None,
+                },
+                on: false,
+                content: "slides".into(),
+                role: None,
+                identify: false,
+                error: None,
+                maker: Some(Box::new(make_ndi)),
+                cast: None,
+                note: None,
+                global: false,
+            });
+        }
         o
     }
 

@@ -106,7 +106,7 @@ impl StreamSurface {
         };
         let mut spec = match (base, s("preset").and_then(|p| studio_io::presets::find(&p))) {
             (Some(b), _) => b,
-            (None, Some(p)) => p.spec(&id, None, None),
+            (None, Some(p)) => p.spec(&id, None, Some(p.url_for(s("region").as_deref()))),
             (None, None) => DestSpec::new(&id, "", kind, ""),
         };
         spec.kind = kind;
@@ -168,8 +168,9 @@ impl Surface for StreamSurface {
                 "kind": "stream", "id": "stream", "live": live,
                 "destinations": dests,
                 "presets": studio_io::presets::all(),
+                "pasteAddress": studio_io::presets::PASTE_ADDRESS,
                 "backup": {"on": bc.backup_on(), "dir": bc.backup_dir().map(|d| d.display().to_string())},
-                "ndi": {"on": bc.ndi_name().is_some(), "name": bc.ndi_name(), "note": bc.ndi_note()},
+                "ndi": {"available": bc.ndi_available(), "on": bc.ndi_name().is_some(), "name": bc.ndi_name(), "note": bc.ndi_note()},
                 "notice": self.notice.lock().unwrap().clone(),
             })],
             ..Default::default()

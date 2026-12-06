@@ -36,6 +36,16 @@ const R = (x, y, w, h) => ({ x, y, w, h });
 const ST = () => ({ border: null, corner_radius: 0, shadow: false, label: false, highlight_speaking: false, mirror: false, crop: [0, 0, 0, 0], zoom: 1 });
 const tile = (slot, rect, z = 0) => ({ slot, rect, z, style: ST() });
 const grid = (n) => { const c = Math.ceil(Math.sqrt(n)), r = Math.ceil(n / c); return Array.from({ length: n }, (_, i) => tile(`cam${i + 1}`, R((i % c) / c + 0.01, Math.floor(i / c) / r + 0.01, 1 / c - 0.02, 1 / r - 0.02))); };
+// A few presets in the shape the real engine sends (the real table is studio_io::presets).
+const PL = (en, de) => ({ en, de, es: en, fr: en, it: en, ja: en, ko: en, "pt-BR": en, "zh-Hans": en });
+const PRESET_SRC = [{ url: "https://example.org/docs", read: "2026-12-06", how: "page" }];
+const STREAM_PRESETS = [
+  { id: "twitch", name: "Twitch", kind: "rtmp", url: "rtmp://ingest.example.test/app", regions: [], where_to_find: PL("Copy the stream key from your dashboard.", "Streamschlüssel aus dem Dashboard kopieren."), width: 1280, height: 720, fps: 30, video_kbps: 3000, audio_kbps: 128, keyframe_secs: 2, sources: PRESET_SRC },
+  { id: "youtube", name: "YouTube Live", kind: "rtmp", url: "", regions: [], where_to_find: PL("Copy the server address and the stream key.", "Server-Adresse und Streamschlüssel kopieren."), width: 1920, height: 1080, fps: 30, video_kbps: 6000, audio_kbps: 128, keyframe_secs: 2, sources: PRESET_SRC },
+  { id: "mux", name: "Mux", kind: "rtmp", url: "rtmps://global.example.test/app", regions: [{ id: "global", name: PL("Automatic", "Automatisch"), url: "rtmps://global.example.test/app" }, { id: "us-west", name: PL("US West", "USA West"), url: "rtmps://us-west.example.test/app" }], where_to_find: PL("Copy the stream key.", "Streamschlüssel kopieren."), width: 1920, height: 1080, fps: 30, video_kbps: 5000, audio_kbps: 128, keyframe_secs: 2, sources: PRESET_SRC },
+  { id: "rtmp", name: "Custom RTMP or RTMPS", kind: "rtmp", url: "", regions: [], where_to_find: PL("The address and key your service gives you.", "Adresse und Schlüssel."), width: 1280, height: 720, fps: 30, video_kbps: 3000, audio_kbps: 128, keyframe_secs: 2, sources: [] },
+  { id: "srt", name: "Custom SRT", kind: "srt", url: "", regions: [], where_to_find: PL("The receiver's address.", "Adresse des Empfängers."), width: 1920, height: 1080, fps: 30, video_kbps: 6000, audio_kbps: 128, keyframe_secs: 2, sources: [] },
+];
 export const presetLayouts = () => [
   { id: "full-content", name: "Full screen content", tiles: [tile("content", R(0, 0, 1, 1))] },
   { id: "full-cam1", name: "Full screen camera", tiles: [tile("cam1", R(0, 0, 1, 1))] },
@@ -219,7 +229,7 @@ export function createFakeEngine(opts = {}) {
   const keyOffered = () => ["take", "cut", "go", "back", "hide_titles", "record", "auto", "standby", ...(s.bug ? ["bug_enable"] : []), ...s.scenes.map((x) => "preview:" + x.id), ...(s.media?.clips ?? []).map((c) => "media_toggle:" + c.id)];
   s.keys = opts.keys ? { bindings: keyDefaults(), offered: keyOffered(), unknown: [] } : null;
   const KEYACT = { take: "take", cut: "cut", go: "cue_go", back: "cue_back", hide_titles: "title_hide", record: "record", auto: "director_on", standby: "standby_now" };
-  s.streamOut = opts.stream ? { live: false, destinations: [], backup: { on: true, dir: "Documents\\SnapEye\\Backups" }, ndi: { on: false, name: "SnapEye Studio", note: "" }, notice: "" } : null;
+  s.streamOut = opts.stream ? { live: false, destinations: [], backup: { on: true, dir: "Documents\\SnapEye\\Backups" }, ndi: { available: !opts.noNdiPlatform, on: false, name: "SnapEye Studio", note: "" }, presets: STREAM_PRESETS, pasteAddress: { en: "This service gives you its server address too: paste it with the key.", de: "Dieser Dienst nennt auch die Server-Adresse: Mit dem Schlüssel einfügen." }, notice: "" } : null;
   s.bug = opts.bug ? { marks: [], safeArea: "off", live: false } : null;
   if (s.keys) s.keys.offered = keyOffered();
   s.media = opts.media ? { clips: [] } : null;
@@ -381,7 +391,7 @@ export function createFakeEngine(opts = {}) {
         }
         case "stream_stop": { const S = s.streamOut, ds = arg?.id ? S.destinations.filter((x) => x.id === arg.id) : S.destinations; for (const d of ds) { d.state = "idle"; d.message = ""; d.kbps = 0; d.uptimeSecs = 0; } S.live = S.destinations.some((x) => x.state === "live"); break; }
         case "stream_backup": s.streamOut.backup.on = !!arg.on; break;
-        case "stream_ndi": { const N = s.streamOut.ndi; if (arg.on && opts.noNdi) { N.note = "NDI isn't installed on this computer"; throw new Error(N.note); } N.on = !!arg.on; if (arg.name) N.name = arg.name; N.note = ""; break; }
+        case "stream_ndi": { const N = s.streamOut.ndi; if (arg.on && opts.noNdiPlatform) throw new Error("NDI is not available on this platform."); if (arg.on && opts.noNdi) { N.note = "NDI isn't installed on this computer"; throw new Error(N.note); } N.on = !!arg.on; if (arg.name) N.name = arg.name; N.note = ""; break; }
         case "stream_demo_drop": { const d = s.streamOut.destinations.find((x) => x.id === arg); d.state = "reconnecting"; d.since = now; d.message = "The connection was lost; trying again in 2 seconds"; d.reconnects++; break; }
         case "live": { if (!s.bug) throw new Error("This engine has no brand mark"); s.bug.live = arg?.on ?? !s.bug.live; break; }
         case "bug_clear": { const B = s.bug; if (!B) throw new Error("This engine has no brand mark"); B.marks = arg?.mark ? B.marks.filter((x) => x.id !== arg.mark) : []; break; }

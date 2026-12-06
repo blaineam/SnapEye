@@ -249,6 +249,11 @@ impl Broadcaster {
         }
     }
 
+    /// False where NDI cannot exist (phones, tablets): the UI hides the NDI choice entirely.
+    pub fn ndi_available(&self) -> bool {
+        crate::ndi::platform_supported()
+    }
+
     pub fn ndi_name(&self) -> Option<&str> {
         self.ndi.as_ref().map(|(n, _)| n.as_str())
     }

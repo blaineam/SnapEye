@@ -4698,14 +4698,21 @@ mod tests {
         let d = &it["destinations"][0];
         assert_eq!(d["name"], "Twitch");
         assert_eq!(d["kind"], "rtmp");
-        assert_eq!(d["url"], "rtmps://live.twitch.tv:443/app");
+        assert_eq!(
+            d["url"],
+            "rtmp://ingest.global-contribute.live-video.net/app"
+        );
         assert_eq!(
             (d["width"].as_u64(), d["height"].as_u64()),
-            (Some(1920), Some(1080))
+            (Some(1280), Some(720))
         );
         assert_eq!(d["keySet"], true);
         assert_eq!(d["health"], "idle");
-        assert!(it["presets"].as_array().unwrap().len() >= 9);
+        assert!(it["presets"].as_array().unwrap().len() >= 12);
+        assert!(it["presets"][0]["where_to_find"]["pt-BR"].is_string());
+        assert!(it["pasteAddress"]["zh-Hans"].is_string());
+        // NDI is offered only where it can exist, and the state says which.
+        assert_eq!(it["ndi"]["available"], studio_io::ndi::platform_supported());
         assert!(!r.to_string().contains("live_abc"));
         // a second one of the same service gets its own id
         let r = handle(
@@ -4723,6 +4730,27 @@ mod tests {
             .unwrap()
             .len();
         assert_eq!(n, 2);
+        // a region picks that server's address
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "stream_dest_save", "arg": {"preset": "mux", "region": "us-west"}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let urls: Vec<String> = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "stream")
+            .unwrap()["destinations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["url"].as_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            urls.contains(&"rtmps://us-west.live.mux.com/app".to_owned()),
+            "{urls:?}"
+        );
     }
 
     #[test]
