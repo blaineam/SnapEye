@@ -102,6 +102,26 @@ class RemoteScreenTest {
         compose.onNodeWithTag("scan").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun `a mixer button is not repeated among the plain buttons`() {
+        val api = object : com.blainemiller.snapeye.remote.RemoteApi {
+            override suspend fun pair() {}
+            override suspend fun press(id: String) {}
+            override suspend fun offer(id: String) = ""
+            override suspend fun sendAnswer(id: String, code: String) {}
+            override suspend fun state() = com.blainemiller.snapeye.remote.RemoteState(
+                "Show", "", false,
+                listOf("mute:mic", "solo:mic", "record").map { com.blainemiller.snapeye.remote.Control(it, it, false, false) },
+                listOf(com.blainemiller.snapeye.remote.Item("channel", "mic", "Mic", peakDb = -10.0)),
+            )
+        }
+        val model = RemoteModel(MemoryPairingStore(com.blainemiller.snapeye.remote.PairingLink("http://127.0.0.1", "t")), { api }, pollMs = 100_000, meterMs = 100_000)
+        compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("mixer") > 0 }
+        assertEquals(1, compose.onAllNodesWithTagCount("control-record"))
+        assertEquals(0, compose.onAllNodesWithTagCount("control-mute:mic"))
+        assertEquals(0, compose.onAllNodesWithTagCount("control-solo:mic"))
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String) =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
 }

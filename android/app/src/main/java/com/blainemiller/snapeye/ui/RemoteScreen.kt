@@ -150,7 +150,9 @@ private fun Connected(
         }
     }
 
-    val others = s.controls.filter { it.id !in shown && !it.id.startsWith("preview:") && !it.id.startsWith("title:") && it.id != "title_off" }
+    // Scenes, titles and the mixer have their own places; a Studio also lists them as plain buttons.
+    val placed = listOf("preview:", "title:", "mute:", "mutebus:", "solo:")
+    val others = s.controls.filter { c -> c.id !in shown && placed.none { c.id.startsWith(it) } && c.id != "title_off" }
     if (others.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (c in others) {
             val colors = if (c.active) ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White)
