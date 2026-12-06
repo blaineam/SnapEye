@@ -13,7 +13,6 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $data = Join-Path $env:RUNNER_TEMP 'store-data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data
-$env:SNAPEYE_NO_DEMO = '1'         # the Studio checks expect the engine's own starting scenes
 $env:SNAPEYE_NO_DIALOG = '1'
 $env:SNAPEYE_PICK_FILE = ''
 $ready = Join-Path $env:RUNNER_TEMP 'store-pick.ready'
@@ -217,13 +216,20 @@ if ($studio -ne [IntPtr]::Zero) {
     try {
         Start-Sleep -Seconds 8
         # Demo show content: two more cameras, and a program that shows several of them at once.
-        Studio-Press 'source_add' @{ id = 'cam3'; name = 'Guest'; scene = $false; kind = @{ type = 'color'; rgba = @(138, 79, 214, 255) } }
-        Studio-Press 'source_add' @{ id = 'slides'; name = 'Slides'; scene = $false; kind = @{ type = 'color'; rgba = @(214, 90, 138, 255) } }
-        foreach ($pair in @(@('content', 'slides'), @('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'cam3'), @('cam4', 'slides'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
-        Studio-Press 'layout:side-by-side'
-        Start-Sleep -Seconds 3
+        # The app loads the sample studio into this new set-up itself: wait for it and for the engine's picture.
+        $ready = $false
+        for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
+            $ready = (Invoke-StudioPage "String(!!document.querySelector('[data-testid=demo-samples]') && !!document.querySelector('img[data-live=program]')?.getAttribute('src'))") -eq 'true'
+            if (-not $ready) { Start-Sleep -Milliseconds 500 }
+        }
+        Check $ready 'the sample studio is on screen with the program picture' 'the sample studio did not appear'
+        Studio-Press 'preview:demo-single'
+        Start-Sleep -Seconds 4
         Shot 'studio-program' { Snap-Studio 'studio-program' }
-        Studio-Press 'layout:gallery-4'
+        Studio-Press 'preview:demo-screen'
+        Studio-Press 'cut'
+        Studio-Press 'preview:demo-pip'
+        Start-Sleep -Seconds 4
         Start-Sleep -Seconds 3
         Shot 'studio-layout' { Snap-Studio 'studio-layout' }
         Panel 'audio'
