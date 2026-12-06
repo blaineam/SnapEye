@@ -96,7 +96,6 @@ class StoreShotsTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("start-camera").performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("stop-camera") > 0 }
-            compose.onNodeWithTag("offer-field").performTextInput("snapeye-link-from-your-computer")
             compose.waitForIdle()
             save("camera")
             compose.onNodeWithTag("stop-camera").performClick()
@@ -107,7 +106,7 @@ class StoreShotsTest {
     @Test fun aboutAndSupport() {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("tab-about").performClick()
-            compose.onNodeWithTag("love-apps").performScrollTo()
+            runCatching { compose.onNodeWithTag("love-apps").performScrollTo() }   // a tall tablet shows it all already
             compose.waitForIdle()
             save("about-support")
         }
