@@ -200,7 +200,11 @@ final class SnapEyeUITests: XCTestCase {
 
     func testBadDeckShowsAnError() {
         launch(opening: "does-not-exist.pptx")
-        XCTAssertTrue(app.staticTexts["deck-error"].waitForExistence(timeout: 5))
+        // The error appears once the app has opened the missing file after launch; on a loaded runner the launch and tab switch
+        // alone took ~30 s of this test's 36 s (run 47671728915), so give the error itself a settled 20 s.
+        let shown = app.staticTexts["deck-error"].waitForExistence(timeout: 20)
+        if !shown { dumpDiag("no deck-error; deck-name \(app.staticTexts["deck-name"].exists ? app.staticTexts["deck-name"].label : "absent")") }
+        XCTAssertTrue(shown, "a missing deck file shows an error (deck-name: \(app.staticTexts["deck-name"].exists ? app.staticTexts["deck-name"].label : "absent"))")
         XCTAssertEqual(app.staticTexts["deck-name"].label, "Sample slides")
     }
 
