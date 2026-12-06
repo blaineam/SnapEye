@@ -35,7 +35,7 @@ function remoteLike(fullCall, raw) {
   const thumbs = new Map(); let watchAt = 0;
   const watch = () => {
     const now = Date.now(); if (!snap || now - watchAt < 4000) return; watchAt = now;
-    call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-page", scenes: snap.scenes.map((x) => x.id), max_w: 160, fps: 5 } }).catch(() => {});
+    call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-page", scenes: snap.scenes.map((x) => x.id), max_w: 320, fps: 5 } }).catch(() => {});
   };
   const fetchThumbs = (sv) => {
     const item = (sv.items || []).find((i) => i.kind === "thumbnails"); if (!item) return;
@@ -63,6 +63,8 @@ function remoteLike(fullCall, raw) {
   return {
     // a picture of a title draft, drawn by the engine (no show needed)
     preview: (r) => raw({ ...r, op: "design_preview" }).then((x) => { if (!x.ok) throw new Error(x.error); return x.png; }),
+    // the program or preview as the engine draws it, `w` device pixels wide
+    picture: (which, w) => raw({ op: "picture", which, w }).then((r) => r?.picture ?? null),
     state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, lastError: () => lastError,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -78,6 +80,8 @@ export function fakeEngine(params) {
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
   eng.preview = async () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  // ?live=1: stands in for the host's program and preview pictures, and notes the widths asked for
+  if (params.has("live")) { eng.asked = []; eng.picture = async (which, w) => { eng.asked.push([which, w]); return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="; }; }
   // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)
   // ?builtin=1: the engine's own "Paused" scene, which stays out of the strip until it is used
   if (params.has("builtin")) { const base = eng.state; eng.state = () => { const s = base(); return s && { ...s, scenes: [...s.scenes, { id: "pause-card", name: "Paused", hidden: true, layers: [] }] }; }; }

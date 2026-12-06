@@ -243,6 +243,23 @@ const helpHtml = () => last?.keys ? `<h2>Shortcuts</h2><table>${last.keys.bindin
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
 engine.start?.();
+// The real program and preview pictures, asked for at the size they are shown (device pixels, at most
+// 1920 wide). They are swapped in place, without redrawing the page.
+const live = { last: {}, busy: {} };
+function paintLive() {
+  if (!engine.picture || document.hidden) return;
+  for (const which of ["program", "preview"]) {
+    const imgs = [...document.querySelectorAll(`img[data-live="${which}"]`)].filter((i) => i.parentElement.clientWidth > 0);
+    if (!imgs.length) continue;
+    const show = () => imgs.forEach((i) => { if (live.last[which] && i.getAttribute("src") !== live.last[which]) i.src = live.last[which]; });
+    show();
+    if (live.busy[which]) continue;
+    live.busy[which] = true;
+    const w = Math.min(1920, Math.ceil(Math.max(...imgs.map((i) => i.parentElement.clientWidth)) * (window.devicePixelRatio || 1)));
+    engine.picture(which, w).then((uri) => { live.last[which] = uri; if (uri) document.querySelectorAll(`img[data-live="${which}"]`).forEach((i) => { i.src = uri; }); }, () => {}).finally(() => { live.busy[which] = false; });
+  }
+}
+setInterval(paintLive, remote ? 400 : 100);
 if (!remote) engine.demo?.auto().catch((e) => ctx.fail(e));   // a new set-up opens with the sample studio
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };

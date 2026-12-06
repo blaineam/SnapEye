@@ -1962,6 +1962,33 @@ pub fn set_view_size(width: u32, height: u32) {
     VIEW.store(v, Ordering::Relaxed);
 }
 
+/// A page asked for pictures `width` wide. The engine makes them at the largest width asked for
+/// lately, so a small second screen (a phone) does not soften the computer's own view.
+fn want_view_width(width: u32) {
+    static HELD: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
+    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let keep = held.is_some_and(|(w, at)| w > width && at.elapsed() < Duration::from_secs(2));
+    if !keep {
+        *held = Some((width, Instant::now()));
+        set_view_size(width, width * 9 / 16);
+    }
+}
+
+/// `frame` no wider than `width`, as a JPEG data URI.
+fn jpeg_uri(frame: Frame, width: u32) -> Option<String> {
+    let mut img = image::RgbaImage::from_raw(frame.width, frame.height, frame.rgba)?;
+    if img.width() > width {
+        let height = (img.height() * width / img.width()).max(1);
+        img = image::imageops::resize(&img, width, height, image::imageops::FilterType::Triangle);
+    }
+    let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
+    let mut out = vec![];
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82)
+        .encode_image(&rgb)
+        .ok()?;
+    Some(format!("data:image/jpeg;base64,{}", media::base64(&out)))
+}
+
 /// The size to scale a `w` by `h` picture to for the shell: within what was asked, never larger than
 /// the picture, the picture's own shape kept, both sides even.
 fn view_size(w: u32, h: u32) -> (u32, u32) {
@@ -2717,6 +2744,18 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
             format!("data:image/png;base64,{}", media::base64(&png))
         });
         return serde_json::json!({"ok": true, "thumbnail": png});
+    }
+    // The program or preview picture at the size the page shows it, as a JPEG data URI (null when
+    // there is none yet). It never starts the engine.
+    if request["op"] == "picture" {
+        let width = request["w"].as_u64().unwrap_or(640).clamp(160, 1920) as u32;
+        want_view_width(width);
+        let frame = if request["which"] == "preview" {
+            state.preview_frame()
+        } else {
+            state.program_frame()
+        };
+        return serde_json::json!({"ok": true, "picture": frame.and_then(|f| jpeg_uri(f, width))});
     }
     // A designed title drawn for an editor's live preview: no engine needed, so it never starts it.
     if request["op"] == "design_preview" {
@@ -3599,6 +3638,24 @@ mod tests {
         assert_eq!(view_size(1920, 1080), (1000, 562));
         set_view_size(0, 0);
         assert_eq!(view_size(1920, 1080), SIZE);
+    }
+
+    #[test]
+    fn the_page_gets_the_program_picture_no_wider_than_it_asks() {
+        let s = StudioState::default();
+        let r = handle(&s, &json!({"op": "picture", "which": "program", "w": 800}));
+        assert!(
+            !s.running(),
+            "asking for a picture does not start the engine"
+        );
+        assert_eq!(r["picture"], Value::Null);
+        let frame = Frame {
+            width: 64,
+            height: 36,
+            rgba: vec![128; 64 * 36 * 4],
+        };
+        let uri = jpeg_uri(frame, 32).expect("a picture");
+        assert!(uri.starts_with("data:image/jpeg;base64,/9j/"), "{uri}");
     }
 
     #[test]

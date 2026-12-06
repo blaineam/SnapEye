@@ -28,6 +28,9 @@ const STARTER: [&str; 9] = [
     "slides",
 ];
 
+/// The engine's own holding scenes (the strip keeps them out of sight until used).
+const BUILTIN: [&str; 2] = ["pause-card", "audio-only"];
+
 pub fn is_sample(id: &str) -> bool {
     // the engine names a clip's own scene "c-" and the clip's id
     id.starts_with(PREFIX) || id.strip_prefix("c-").is_some_and(|r| r.starts_with(PREFIX))
@@ -370,6 +373,19 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
             let _ = press(s, &format!("preview:{sc}"), Value::Null);
         }
     }
+    // The new set-up's flat colour scenes, unused cues and empty microphones only get in the way
+    // once the samples are in (the same as the Mac). Removing a source takes its scenes with it.
+    for cue in ["welcome", "message", "close"] {
+        let _ = press(s, "cue_remove", json!({"id": cue}));
+    }
+    for source in ["cam1", "cam2", "standby"] {
+        if let Err(e) = press(s, "source_remove", json!({"id": source})) {
+            problems.push(format!("source_remove {source}: {e}"));
+        }
+    }
+    for mic in ["mic1", "mic2"] {
+        let _ = press(s, "channel_remove", json!({"id": mic}));
+    }
     // the overlays the pack wants up on the starting program
     if let Some(on) = pack.manifest["start"]["program"]
         .as_str()
@@ -387,10 +403,30 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
 /// Take every sample out: cues, overlays, channels, clips, scenes, sources, layouts.
 pub fn clear(s: &StudioState) -> Result<(), String> {
     let st = state(s)?;
-    // leave a sample scene before removing it: the starter wide shot is always there
-    let _ = press(s, "preview:wide", Value::Null);
-    let _ = press(s, "cut", Value::Null);
-    let _ = press(s, "preview:closeup", Value::Null);
+    // Samples cannot be removed while on air: cut to a scene of the person's own first; with none,
+    // one empty scene is made (never the colour placeholders again).
+    let own = ids(&st, "scene")
+        .into_iter()
+        .find(|i| !is_sample(i) && !BUILTIN.contains(&i.as_str()));
+    let own = match own {
+        Some(o) => o,
+        None => {
+            press(
+                s,
+                "source_add",
+                json!({"id": "scene-1", "name": "Scene 1", "scene": true,
+                    "kind": {"type": "phone", "peer": "scene-1"}}),
+            )?;
+            "scene-1".to_string()
+        }
+    };
+    for op in [
+        format!("preview:{own}"),
+        "cut".into(),
+        format!("preview:{own}"),
+    ] {
+        let _ = press(s, &op, Value::Null);
+    }
     let mut steps: Vec<(&str, Value)> = vec![];
     for id in ids(&st, "cue").into_iter().filter(|i| is_sample(i)) {
         steps.push(("cue_remove", json!({"id": id})));
@@ -497,7 +533,7 @@ mod tests {
     }
 
     #[test]
-    fn loading_then_clearing_leaves_the_engine_as_it_was() {
+    fn loading_replaces_the_colour_starters_and_clearing_leaves_one_empty_scene() {
         let s = StudioState::default();
         let st = handle(&s, &json!({"op": "state"}));
         if st["state"]["preview"]["video"].is_null() {
@@ -545,11 +581,30 @@ mod tests {
             ids(&after, "channel").iter().any(|i| i == "demo-mic-host"),
             "{problems:?}"
         );
+        for gone in ["wide", "closeup", "standby"] {
+            assert!(
+                !scenes.contains(&gone.to_string()),
+                "{gone} is still in {scenes:?}"
+            );
+        }
+        let channels = ids(&after, "channel");
+        assert!(
+            !channels.iter().any(|c| c == "mic1" || c == "mic2"),
+            "{channels:?}"
+        );
         assert!(loaded(&s));
         clear(&s).unwrap();
         let end = state(&s).unwrap();
         assert!(!loaded(&s));
-        assert_eq!(ids(&end, "scene"), before);
+        let left: Vec<String> = ids(&end, "scene")
+            .into_iter()
+            .filter(|i| !BUILTIN.contains(&i.as_str()))
+            .collect();
+        assert_eq!(left, ["scene-1"], "one empty scene, no colour placeholders");
+        assert!(
+            before.contains(&"wide".to_string()),
+            "a fresh engine had them"
+        );
         assert!(ids(&end, "overlay").iter().all(|i| !is_sample(i)));
         assert!(ids(&end, "cue").iter().all(|i| !is_sample(i)));
         assert!(ids(&end, "channel").iter().all(|i| !is_sample(i)));

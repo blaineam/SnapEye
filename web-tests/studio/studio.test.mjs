@@ -1302,6 +1302,15 @@ if (want("slim-state")) {
   await page.context().close();
 }
 
+// ---- the program is the engine's picture, asked for at the size it is shown
+if (want("live-pictures")) {
+  const page = await open("&live=1");
+  await page.waitForFunction(() => document.querySelector('img[data-live="program"]')?.getAttribute("src"), null, { timeout: 5000 }).catch(() => {});
+  const got = await page.evaluate(() => { const i = document.querySelector('img[data-live="program"]'); return { src: !!i?.getAttribute("src"), shown: i?.parentElement.clientWidth ?? 0, asked: window.studioTest.engine.asked.filter((a) => a[0] === "program").at(-1)?.[1] ?? 0 }; });
+  check(got.src && got.shown > 0 && got.asked === Math.min(1920, got.shown), "the program shows the engine's picture, at the width it is drawn", JSON.stringify(got));
+  await page.context().close();
+}
+
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove
 if (want("mixer-channels")) {
   const page = await open("&inputs=1"); await tab(page, "Mixer");

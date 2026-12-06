@@ -26,7 +26,8 @@ export function monitor(s, sceneId, kind, titles = true) {
   const c = s.captions;
   const cap = kind === "pgm" && c.enabled && c.burn && !c.hidden ? `<div class="caption ${c.position} ${c.size}" data-testid="caption-on-air">${esc(c.onAir)}</div>` : "";
   const tr = kind === "pgm" && s.transition.active ? `<span class="trans">${esc(s.transition.kind)}</span>` : "";
-  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${tiled}${layers}${t}${cap}${kind === "pgm" ? bugOverlay(s) : ""}${tr}<span class="tag"${sc ? " data-no-i18n" : ""}>${esc(sc?.name ?? "No scene")}</span></div>`;
+  const live = kind === "pgm" && sceneId === s.program ? "program" : kind !== "pgm" && sceneId === s.preview ? "preview" : "";
+  return `<div class="mon ${kind}" data-scene="${esc(sceneId)}">${live ? `<img class="live" data-live="${live}" alt="">` : ""}${tiled}${layers}${t}${cap}${kind === "pgm" ? bugOverlay(s) : ""}${tr}<span class="tag"${sc ? " data-no-i18n" : ""}>${esc(sc?.name ?? "No scene")}</span></div>`;
 }
 export const lyr = (s, l, extra = "") => `<div data-kind="${esc(s.sources.find((x) => x.id === l.source)?.kind ?? "")}" class="lyr ${l.luma || l.chroma?.on ? "keyed" : ""}" style="left:${l.rect.x * 100}%;top:${l.rect.y * 100}%;width:${l.rect.w * 100}%;height:${l.rect.h * 100}%;background-color:${colorOf(l.source)};opacity:${l.opacity}" ${extra} data-no-i18n>${esc(srcName(s, l.source))}</div>`;
 export function lowerThird(s, o) {

@@ -13,7 +13,9 @@ pink and cool white; no yellow, gold or amber (design/BRAND.md).
 
 `cameras/{wide,host,guest,desk}.jpg` are stock photographs by **cottonbro studio** from Pexels, all from one studio
 session, downloaded 2026-12-06 and cropped to 16:9, colour-evened and stripped of hidden data with
-`scripts/demo-studio/import.py` (the upright guest portrait was first widened with its own background).
+`scripts/demo-studio/import.py` (the upright guest portrait was first widened with its own background). For the two-up scene the host was then
+cropped to 86% and the guest moved left, so each face sits mid-frame. The guest photograph has no headroom (the
+headwrap meets the top edge in the original).
 
 | File | Pexels photo |
 |---|---|
