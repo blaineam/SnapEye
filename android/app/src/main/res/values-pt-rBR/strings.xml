@@ -183,4 +183,5 @@
         <item quantity="other">%d imagens salvas em Pictures/SnapEye</item>
     </plurals>
     <string name="remote_computer">Este computador</string>
+    <string name="tile_record">Gravar tela</string>
 </resources>

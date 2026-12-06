@@ -179,4 +179,5 @@
         <item quantity="other">정지 화면 %d장을 Pictures/SnapEye에 저장함</item>
     </plurals>
     <string name="remote_computer">이 컴퓨터</string>
+    <string name="tile_record">화면 녹화</string>
 </resources>

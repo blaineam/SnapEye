@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,9 @@ import com.blainemiller.snapeye.remote.RemoteModel
 import com.blainemiller.snapeye.remote.RemoteState
 import com.blainemiller.snapeye.remote.RemoteUi
 import kotlinx.coroutines.launch
+
+/** From this width the control surface has two columns (a 7-inch tablet held upright is just over it). */
+private val TWO_COLUMNS = 580.dp
 
 /** The Studio buttons a phone offers beside scenes, mixer and titles, in this order. */
 private val LIVE = listOf("cut", "go", "back", "record", "standby", "pause", "auto")
@@ -133,6 +137,23 @@ private fun Connected(
     }
     if (s == null) { ForgetButton(onForget); return }
 
+    // A tablet, or a phone on its side, shows switching on the left and sound and titles on the right.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= TWO_COLUMNS) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f).testTag("column-switching"), verticalArrangement = Arrangement.spacedBy(16.dp)) { Switching(u, s, onPress, onComputer) }
+            Column(Modifier.weight(1f).testTag("column-sound"), verticalArrangement = Arrangement.spacedBy(16.dp)) { SoundAndTitles(u, s, onPress, onStudio, onOption) }
+        } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Switching(u, s, onPress, null)
+            SoundAndTitles(u, s, onPress, onStudio, onOption)
+            Computer(s, onComputer)
+        }
+    }
+    ForgetButton(onForget)
+}
+
+/** Scenes, program and preview, and the live buttons; on a wide screen the computer's own buttons too. */
+@Composable
+private fun Switching(u: RemoteUi.Connected, s: RemoteState, onPress: (String) -> Unit, onComputer: ((String) -> Unit)?) {
     val scenes = s.scenes
     val shown = setOf("take") + scenes.map { s.previewControl(it.id) }
     val take = s.controls.firstOrNull { it.id == "take" }
@@ -174,6 +195,14 @@ private fun Connected(
         }
     }
 
+    if (onComputer != null) Computer(s, onComputer)
+}
+
+@Composable
+private fun SoundAndTitles(
+    u: RemoteUi.Connected, s: RemoteState, onPress: (String) -> Unit,
+    onStudio: (String, org.json.JSONObject?) -> Unit, onOption: (String, Double) -> Unit,
+) {
     val strips = s.channels + s.buses
     if (strips.isNotEmpty()) Card(Modifier.testTag("mixer")) {
         Text(stringResource(R.string.remote_mixer), style = MaterialTheme.typography.titleMedium)
@@ -189,13 +218,16 @@ private fun Connected(
         }
         if (titlesOff != null) OutlinedButton({ onPress(titlesOff.id) }, Modifier.fillMaxWidth().testTag("title-off")) { Text(stringResource(R.string.remote_hide_titles)) }
     }
+}
+
+@Composable
+private fun Computer(s: RemoteState, onComputer: (String) -> Unit) {
     if (s.computer.isNotEmpty()) Card {
         Text(stringResource(R.string.remote_computer), style = MaterialTheme.typography.titleMedium)
         for (c in s.computer) OutlinedButton(
             { onComputer(c.id) }, Modifier.fillMaxWidth().testTag("computer-${c.id}"), enabled = !c.disabled,
         ) { Text(c.label) }
     }
-    ForgetButton(onForget)
 }
 
 @Composable

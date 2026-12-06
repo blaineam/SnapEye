@@ -179,4 +179,5 @@
         <item quantity="other">已将 %d 张静帧保存到 Pictures/SnapEye</item>
     </plurals>
     <string name="remote_computer">这台电脑</string>
+    <string name="tile_record">录屏</string>
 </resources>

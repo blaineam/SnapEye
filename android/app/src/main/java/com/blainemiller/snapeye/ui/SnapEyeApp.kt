@@ -13,6 +13,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.blainemiller.snapeye.capture.CaptureRequests
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +38,8 @@ enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVec
 fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
     SnapEyeTheme {
         var tab by rememberSaveable { mutableStateOf(start) }
+        val wantRecord by CaptureRequests.record.collectAsState()
+        LaunchedEffect(wantRecord) { if (wantRecord) tab = Tab.Capture }
         Scaffold(bottomBar = {
             NavigationBar {
                 for (t in Tab.entries) NavigationBarItem(

@@ -48,6 +48,17 @@
             android:foregroundServiceType="camera|microphone" />
 
         <service
+            android:name=".capture.RecordTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_snapeye"
+            android:label="@string/tile_record"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".capture.CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|camera|microphone" />

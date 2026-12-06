@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.capture.CameraBubble
+import com.blainemiller.snapeye.capture.CaptureRequests
 import com.blainemiller.snapeye.capture.CaptureService
 import com.blainemiller.snapeye.capture.CaptureState
 import com.blainemiller.snapeye.capture.Library
@@ -102,6 +103,19 @@ fun CaptureScreen() {
             }
         }
         if (s is CaptureState.Recording) wasRecording = true
+    }
+
+    // From the Quick Settings tile: the same as pressing "Record the screen".
+    val asked by CaptureRequests.record.collectAsState()
+    LaunchedEffect(asked) {
+        if (!asked) return@LaunchedEffect
+        CaptureRequests.record.value = false
+        playing = null
+        when (state) {
+            is CaptureState.Ready -> record()
+            CaptureState.Idle -> explain = Wanted.Record
+            is CaptureState.Recording -> {}
+        }
     }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->

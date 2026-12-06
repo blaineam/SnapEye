@@ -182,4 +182,5 @@
         <item quantity="other">Saved %d stills to Pictures/SnapEye</item>
     </plurals>
     <string name="remote_computer">This computer</string>
+    <string name="tile_record">Record screen</string>
 </resources>

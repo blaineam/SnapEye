@@ -104,6 +104,7 @@ Rows that need hardware the runner lacks say what stays manual.
 | Android app: Studio control surface in Remote (scenes with on air and preview, mixer meters, mute, faders, titles) and the sample studio | yes | pending wave | JVM: protocol parsing, `/api/studio` requests, Compose tests on the sample studio. Not run against a real SnapEye Studio on a computer. A Studio is polled with its slim state, about twice a second while it has meters. |
 | Android app: recordings (player, trim to a copy, several stills at once, list, delete) and the one-button record flow | yes | pending wave | Emulator tests make a real recording, trim it and extract stills, and drive the player; JVM tests for marks and trim limits. The trim starts at the nearest earlier key frame. The consent dialog, playback and sharing are not automated. |
 | Android app: whole interface in nine languages | yes | pending wave | JVM test: every string in all nine languages with the same placeholders, no words written in code. Translations not reviewed by native speakers. |
+| Android app: Quick Settings record tile; two-column Remote on tablets and sideways phones | yes | pending wave | JVM tests: the tile opens Capture and asks; the columns by width. The tile itself has not been added and tapped on a device. |
 
 ## Browser client
 

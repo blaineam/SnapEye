@@ -179,4 +179,5 @@
         <item quantity="other">%d枚の静止画を Pictures/SnapEye に保存しました</item>
     </plurals>
     <string name="remote_computer">このコンピュータ</string>
+    <string name="tile_record">画面録画</string>
 </resources>

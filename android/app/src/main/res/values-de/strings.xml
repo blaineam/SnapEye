@@ -181,4 +181,5 @@
         <item quantity="other">%d Standbilder in Pictures/SnapEye gespeichert</item>
     </plurals>
     <string name="remote_computer">Dieser Computer</string>
+    <string name="tile_record">Bildschirm aufnehmen</string>
 </resources>
