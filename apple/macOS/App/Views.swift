@@ -146,7 +146,8 @@ struct PhoneCameraSection: View {
                     if trying {
                         if let img = StudioDemoTransport.testPicture(1, size: CGSize(width: 640, height: 360)) {
                             Image(decorative: img, scale: 1).resizable().scaledToFit().frame(maxWidth: 320)
-                                .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityIdentifier("phone-try-picture")
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .accessibilityElement().accessibilityLabel("SAMPLE").accessibilityIdentifier("phone-try-picture")   // a decorative image is invisible to tests and VoiceOver
                         }
                         Text("Sample picture: nothing is recorded or sent. A real phone camera appears here after pairing.").font(.footnote).foregroundStyle(.secondary)
                         Button("Close the sample") { trying = false }.accessibilityIdentifier("phone-try-close")
