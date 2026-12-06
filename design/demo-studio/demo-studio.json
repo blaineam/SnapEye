@@ -1,0 +1,56 @@
+{
+  "format": "snapeye-demo-studio",
+  "version": 1,
+  "name": "Open Desk (sample production)",
+  "note": "Everything here is made by SnapEye (see SOURCES.md). Every item is a sample: shells show a SAMPLE badge and one action (Clear samples) removes them all.",
+  "frame": { "w": 1920, "h": 1080, "fps": 30 },
+  "paths": "Relative to this file. Images are JPEG (cameras, slide, title card) or PNG with alpha (graphics, full frame 1920x1080, transparent outside the graphic). Audio is 48 kHz 16-bit mono WAV, seamless loops. The clip is H.264 MP4 without sound.",
+  "cameras": [
+    { "id": "demo-wide",  "name": "Camera 1 (wide)",   "image": "cameras/wide.jpg",  "motion": { "kind": "drift", "zoom": 0.02, "pan": 0.01, "period_s": 18 } },
+    { "id": "demo-host",  "name": "Camera 2 (host)",   "image": "cameras/host.jpg",  "motion": { "kind": "drift", "zoom": 0.015, "pan": 0.006, "period_s": 13 } },
+    { "id": "demo-guest", "name": "Camera 3 (guest)",  "image": "cameras/guest.jpg", "motion": { "kind": "drift", "zoom": 0.015, "pan": 0.006, "period_s": 16 } },
+    { "id": "demo-desk",  "name": "Camera 4 (desk)",   "image": "cameras/desk.jpg",  "motion": { "kind": "drift", "zoom": 0.02, "pan": 0.01, "period_s": 21 } }
+  ],
+  "graphics": [
+    { "id": "demo-lower-third", "name": "Lower third",    "kind": "lower_third", "image": "graphics/lower-third.png", "fields": { "name": "Maya Ellis", "role": "Host" } },
+    { "id": "demo-name-strap",  "name": "Name strap",     "kind": "name_strap",  "image": "graphics/name-strap.png",  "fields": { "name": "Dr. Ravi Okafor", "role": "Guest" } },
+    { "id": "demo-logo-bug",    "name": "Logo bug",       "kind": "logo_bug",    "image": "graphics/logo-bug.png",    "rect": [0.88, 0.04, 0.10, 0.10] },
+    { "id": "demo-title-card",  "name": "Title card",     "kind": "full_screen", "image": "graphics/title-card.jpg",  "fields": { "text": "Open Desk" } },
+    { "id": "demo-slide",       "name": "Slide",          "kind": "slide",       "image": "graphics/slide.jpg" }
+  ],
+  "media": [
+    { "id": "demo-clip", "name": "Sample clip", "path": "media/clip.mp4", "duration_s": 8, "loop": true }
+  ],
+  "audio": [
+    { "id": "demo-bed-music", "path": "media/bed-music.wav", "loop": true },
+    { "id": "demo-bed-host",  "path": "media/bed-host.wav",  "loop": true },
+    { "id": "demo-bed-guest", "path": "media/bed-guest.wav", "loop": true }
+  ],
+  "mixer": [
+    { "id": "demo-mic-host",  "name": "Host mic",   "bed": "demo-bed-host",  "gain_db": -6,  "pan": -0.15, "chain": ["smart:EQ", "smart:comp"] },
+    { "id": "demo-mic-guest", "name": "Guest mic",  "bed": "demo-bed-guest", "gain_db": -7,  "pan":  0.15, "chain": ["smart:EQ"] },
+    { "id": "demo-music",     "name": "Music bed",  "bed": "demo-bed-music", "gain_db": -20, "pan": 0,     "chain": [] },
+    { "id": "demo-clip-sound","name": "Clip sound", "bed": null,             "gain_db": -12, "pan": 0,     "chain": [] }
+  ],
+  "master": { "gain_db": 0, "chain": ["Limiter"] },
+  "scenes": [
+    { "id": "demo-single", "name": "Host",            "layers": [ { "source": "demo-host",  "rect": [0, 0, 1, 1] } ] },
+    { "id": "demo-wide-s", "name": "Wide",            "layers": [ { "source": "demo-wide",  "rect": [0, 0, 1, 1] } ] },
+    { "id": "demo-two-up", "name": "Two-up",          "layers": [ { "source": "demo-host",  "rect": [0, 0, 0.5, 1] }, { "source": "demo-guest", "rect": [0.5, 0, 0.5, 1] } ] },
+    { "id": "demo-pip",    "name": "Picture in picture", "layers": [ { "source": "demo-wide", "rect": [0, 0, 1, 1] }, { "source": "demo-guest", "rect": [0.68, 0.62, 0.28, 0.32], "frame": true } ] },
+    { "id": "demo-screen", "name": "Screen and camera", "layers": [ { "source": "demo-slide", "rect": [0, 0, 1, 1] }, { "source": "demo-host", "rect": [0.70, 0.60, 0.27, 0.34], "frame": true } ] },
+    { "id": "demo-clip-s", "name": "Clip",            "layers": [ { "source": "demo-clip",  "rect": [0, 0, 1, 1] } ] },
+    { "id": "demo-title",  "name": "Title card",      "layers": [ { "source": "demo-title-card", "rect": [0, 0, 1, 1] } ] }
+  ],
+  "overlays_on": { "demo-single": ["demo-lower-third", "demo-logo-bug"], "demo-two-up": ["demo-name-strap", "demo-logo-bug"], "demo-pip": ["demo-logo-bug"], "demo-wide-s": ["demo-logo-bug"] },
+  "start": { "program": "demo-two-up", "preview": "demo-single", "music_on": true },
+  "rundown": [
+    { "name": "Open",        "scene": "demo-title" },
+    { "name": "Welcome",     "scene": "demo-wide-s" },
+    { "name": "Introduce",   "scene": "demo-single",  "title": "demo-lower-third" },
+    { "name": "Conversation","scene": "demo-two-up",  "title": "demo-name-strap" },
+    { "name": "Slides",      "scene": "demo-screen" },
+    { "name": "Clip",        "scene": "demo-clip-s" },
+    { "name": "Close",       "scene": "demo-pip" }
+  ]
+}
