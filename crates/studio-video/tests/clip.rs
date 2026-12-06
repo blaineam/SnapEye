@@ -375,7 +375,10 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
         let waiting = Instant::now();
         let mut at_us;
         loop {
-            at_us = p_us + 20_000 + (waiting.elapsed().as_millis() as u64).min(60) * 1000;
+            // A looping clock never sits at or past the end (it wraps to the start), so the
+            // creep stops short of it.
+            at_us = (p_us + 20_000 + (waiting.elapsed().as_millis() as u64).min(60) * 1000)
+                .min(dur_us - 1);
             pos.set(at_us, true);
             if let Some(f) = src.poll(0) {
                 shown = counter(&f);
