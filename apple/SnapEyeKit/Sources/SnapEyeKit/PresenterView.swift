@@ -160,9 +160,13 @@ public struct PresenterView: View {
 
     private var live: some View {
         VStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 14) { current; side.frame(width: 260) }
-                VStack(spacing: 12) { current; side }
+            // Side by side whenever there is room (a window or an iPad); one under another on a phone.
+            GeometryReader { geo in
+                if geo.size.width >= 640 {
+                    HStack(alignment: .top, spacing: 14) { current.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top); side.frame(width: min(max(geo.size.width * 0.27, 240), 380)) }
+                } else {
+                    VStack(spacing: 12) { current; side }
+                }
             }
             controls
             DeckThumbnails(model: model, style: .strip)

@@ -69,10 +69,31 @@ enum StoreArt {
             "pt-BR": ["Boas-vindas", "Programa de hoje", "Novidades da equipe", "Perguntas e respostas", "Obrigado"],
             "zh-Hans": ["欢迎", "今日议程", "团队动态", "问答环节", "谢谢"]]
         let titles = t[language] ?? ["Welcome", "On today’s show", "News from the team", "Questions and answers", "Thank you"]
-        guard let deck = try? SlideDeck(titles: titles, notes: titles.map { _ in "" }) else { return nil }
+        // a real PDF deck (the system draws the text, so every script has its font)
+        guard let pdf = deckPDF(titles), let deck = try? SlideDeck(data: pdf) else { return nil }
         let model = PresentationModel(source: SlideDeckSource(deck: deck))
         model.start(); model.go(to: 1)
         return await shot(AnyView(PresenterView(model: model).background(SE.bg)), wait: 2.5)
+    }
+
+    static func deckPDF(_ titles: [String]) -> Data? {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 960, height: 540)
+        guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return nil }
+        let colours: [CGColor] = [CGColor(red: 0.10, green: 0.18, blue: 0.40, alpha: 1), CGColor(red: 0.07, green: 0.30, blue: 0.38, alpha: 1),
+                                  CGColor(red: 0.26, green: 0.12, blue: 0.42, alpha: 1), CGColor(red: 0.07, green: 0.30, blue: 0.20, alpha: 1), CGColor(red: 0.20, green: 0.22, blue: 0.30, alpha: 1)]
+        for (i, t) in titles.enumerated() {
+            ctx.beginPDFPage(nil)
+            ctx.setFillColor(colours[i % colours.count]); ctx.fill(box)
+            ctx.setFillColor(CGColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 1)); ctx.fill(CGRect(x: 80, y: 205, width: 120, height: 8))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            (t as NSString).draw(in: CGRect(x: 80, y: 240, width: 800, height: 120), withAttributes: [.font: NSFont.systemFont(ofSize: 52, weight: .bold), .foregroundColor: NSColor.white])
+            NSGraphicsContext.restoreGraphicsState()
+            ctx.endPDFPage()
+        }
+        ctx.closePDF()
+        return data as Data
     }
 
     /// The review window over the sample clip (the demo studio's own video), with two moments marked.
