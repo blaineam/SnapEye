@@ -183,8 +183,8 @@ jobs:
           exit 1
 
       # The real remote server (crates/snapeye-remote) answering with a prepared studio state: the app pairs
-      # with it over HTTP exactly as with a computer. The state file is a placeholder until the Studio demo
-      # pack is published (android/store/demo-studio.placeholder.json).
+      # with it over HTTP exactly as with a computer. Its state is made from the Studio demo pack
+      # (design/demo-studio/demo-studio.json) by android/store/state-from-pack.py.
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
@@ -194,8 +194,9 @@ jobs:
       - name: Start the demo studio host
         run: |
           cargo build --locked -p snapeye-remote --example demo_host
+          python3 android/store/state-from-pack.py design/demo-studio/demo-studio.json > demo-state.json
           token=demo$RANDOM$RANDOM
-          setsid nohup target/debug/examples/demo_host "$token" android/store/demo-studio.placeholder.json > demo-host.log 2>&1 &
+          setsid nohup target/debug/examples/demo_host "$token" demo-state.json > demo-host.log 2>&1 &
           for _ in $(seq 1 30); do grep -q '^PORT=' demo-host.log && break; sleep 1; done
           port=$(sed -n 's/^PORT=//p' demo-host.log | head -1)
           [ -n "$port" ] || { cat demo-host.log; exit 1; }
