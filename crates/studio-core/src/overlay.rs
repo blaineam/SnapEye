@@ -29,6 +29,9 @@ pub enum OverlayKind {
     Image,
     /// A viewer's comment: fields `author`, `text`, `platform`.
     Comment,
+    /// A designed title: layers of text, shapes and pictures (see `crate::design`); its fields
+    /// are the design's.
+    Design,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,9 +141,26 @@ pub struct Overlay {
     pub countdown: Option<Countdown>,
     #[serde(default)]
     pub ticker: Option<Ticker>,
+    /// The layers and animations of a `design` overlay.
+    #[serde(default)]
+    pub design: Option<crate::design::Design>,
 }
 
 impl Overlay {
+    /// How long it takes to come on (a design's includes its stagger).
+    pub fn in_us(&self) -> Micros {
+        self.design.as_ref().map_or(self.anim_in.duration_us, |d| {
+            d.total(crate::design::Dir::In)
+        })
+    }
+
+    /// How long it takes to come off.
+    pub fn out_us(&self) -> Micros {
+        self.design.as_ref().map_or(self.anim_out.duration_us, |d| {
+            d.total(crate::design::Dir::Out)
+        })
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.id.is_empty() {
@@ -349,6 +369,7 @@ impl Overlay {
                 f(&mut fields, "platform", "");
             }
             OverlayKind::Image => {}
+            OverlayKind::Design => {}
             OverlayKind::Comment => {
                 f(&mut fields, "author", "");
                 f(&mut fields, "text", "");
@@ -379,7 +400,51 @@ impl Overlay {
                 items: vec!["Welcome to the show".into()],
                 speed_pct: speed(),
             }),
+            design: None,
         })
+    }
+}
+
+impl Overlay {
+    /// A new designed title from a shipped design (`None` for an unknown preset).
+    pub fn from_design_preset(preset: &str, id: &str, name: &str) -> Option<Overlay> {
+        let p = crate::design_presets::preset(preset)?;
+        let design = (p.design)();
+        let fields = design
+            .fields
+            .iter()
+            .map(|f| (f.id.clone(), f.default.clone()))
+            .collect();
+        let mut o = Overlay {
+            id: id.into(),
+            name: name.into(),
+            kind: OverlayKind::Design,
+            preset: Some(preset.into()),
+            fields,
+            image: None,
+            anchor: p.anchor,
+            margin_pct: p.margin_pct,
+            size_pct: p.size_pct,
+            opacity: 1.0,
+            anim_in: Anim::new(AnimKind::Fade, 0),
+            anim_out: Anim::new(AnimKind::Fade, 0),
+            hold_us: None,
+            outputs: Outputs::default(),
+            countdown: None,
+            ticker: None,
+            design: Some(design),
+        };
+        o.sync_anims();
+        Some(o)
+    }
+
+    /// Keep the plain animation timings in step with the design's (older readers and the
+    /// overlay list show them).
+    pub fn sync_anims(&mut self) {
+        if let Some(d) = &self.design {
+            self.anim_in = Anim::new(AnimKind::Fade, d.total(crate::design::Dir::In));
+            self.anim_out = Anim::new(AnimKind::Fade, d.total(crate::design::Dir::Out));
+        }
     }
 }
 
@@ -409,6 +474,8 @@ pub struct OverlayDraw {
     /// The ticker's items joined for drawing.
     pub ticker_text: Option<String>,
     pub safe_area: SafeArea,
+    /// A design's clock: which way it is moving and how long it has been (microseconds).
+    pub design_clock: Option<(crate::design::Dir, Micros)>,
 }
 
 impl OverlayDraw {
@@ -419,7 +486,7 @@ impl OverlayDraw {
 
 /// An overlay on air: since when, and since when it has been coming down.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct OverlayRt {
+pub struct OverlayRt {
     pub shown_at: Micros,
     pub hiding_at: Option<Micros>,
 }
@@ -456,15 +523,13 @@ impl OverlayRt {
         let (phase, p) = match self.hiding_at {
             Some(h) => {
                 let d = now.saturating_sub(h);
-                let dur = o.anim_out.duration_us;
+                let dur = o.out_us();
                 if d >= dur {
                     return None;
                 }
                 (Phase::Out, 1.0 - d as f32 / dur.max(1) as f32)
             }
-            None if t < o.anim_in.duration_us => {
-                (Phase::In, t as f32 / o.anim_in.duration_us.max(1) as f32)
-            }
+            None if t < o.in_us() => (Phase::In, t as f32 / o.in_us().max(1) as f32),
             None => (Phase::Hold, 1.0),
         };
         let anim = if phase == Phase::Out {
@@ -472,7 +537,11 @@ impl OverlayRt {
         } else {
             o.anim_in
         };
-        let (a, dx, dy, scale) = anim.at(p);
+        let (a, dx, dy, scale) = if o.kind == OverlayKind::Design {
+            (1.0, 0.0, 0.0, 1.0)
+        } else {
+            anim.at(p)
+        };
         let field = |k: &str| o.fields.get(k).cloned().unwrap_or_default();
         let lines = match o.kind {
             OverlayKind::LowerThird => vec![field("title"), field("subtitle")],
@@ -487,6 +556,7 @@ impl OverlayRt {
             }
             OverlayKind::Social => vec![field("handle"), field("platform")],
             OverlayKind::Comment => vec![field("text"), field("author")],
+            OverlayKind::Design => vec![],
         };
         Some(OverlayDraw {
             overlay: o.clone(),
@@ -502,12 +572,16 @@ impl OverlayRt {
                 .map_or(0.0, |k| t as f32 / 1e6 * k.speed_pct / 100.0),
             ticker_text: o.ticker.as_ref().map(|k| k.items.join("   •   ")),
             safe_area: safe,
+            design_clock: (o.kind == OverlayKind::Design).then(|| match self.hiding_at {
+                Some(h) => (crate::design::Dir::Out, now.saturating_sub(h)),
+                None => (crate::design::Dir::In, t),
+            }),
         })
     }
 
     /// When it takes itself down, if it does (after its hold, or a countdown reaching zero).
     pub fn auto_hide_at(&self, o: &Overlay, wall: Option<i64>) -> Option<Micros> {
-        let held = o.hold_us.map(|h| self.shown_at + o.anim_in.duration_us + h);
+        let held = o.hold_us.map(|h| self.shown_at + o.in_us() + h);
         let zero = o
             .countdown
             .as_ref()

@@ -6,6 +6,8 @@
 
 pub mod audio_track;
 pub mod bug;
+pub mod design;
+pub mod design_presets;
 pub mod edit;
 pub mod editor;
 pub mod edl;

@@ -1282,7 +1282,7 @@ fn woff1_to_sfnt(b: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// The plain font file inside whatever a font `src` holds (TTF, OTF, WOFF or WOFF2).
-fn font_file(bytes: Vec<u8>) -> Option<Vec<u8>> {
+pub(crate) fn font_file(bytes: Vec<u8>) -> Option<Vec<u8>> {
     if bytes.starts_with(b"wOFF") {
         woff1_to_sfnt(&bytes)
     } else if bytes.starts_with(b"wOF2") {
@@ -2404,7 +2404,7 @@ fn font_of(s: &Style) -> &'static Font {
                 }
             })
         });
-        if let Some(f) = hit {
+        if let Some(f) = hit.or_else(|| crate::fonts::lookup(fam, s.bold)) {
             return f;
         }
     }

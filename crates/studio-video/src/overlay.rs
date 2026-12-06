@@ -91,7 +91,7 @@ fn html_for(kind: OverlayKind, lines: &[String], w: f32) -> String {
             text = line(0),
         ),
         // Images and the ticker's strip are not made from this.
-        OverlayKind::Ticker | OverlayKind::Image => String::new(),
+        OverlayKind::Ticker | OverlayKind::Image | OverlayKind::Design => String::new(),
     }
 }
 
@@ -104,6 +104,8 @@ pub struct OverlayPainter {
     text: HashMap<String, Scaled>,
     /// Ticker strips by text and height, with their width.
     strips: HashMap<String, Scaled>,
+    /// Designed titles: one picture per layer.
+    designs: crate::designrender::DesignPainter,
 }
 
 fn key(parts: &[&str]) -> String {
@@ -170,6 +172,10 @@ impl OverlayPainter {
         for d in draws {
             let canvas = (frame.width, frame.height);
             let (cw, ch) = (canvas.0 as f32, canvas.1 as f32);
+            if d.overlay.kind == OverlayKind::Design {
+                self.designs.paint(frame, d);
+                continue;
+            }
             let box_w = ((d.overlay.size_pct / 100.0 * cw).round() as u32).clamp(8, canvas.0);
             // The overlay as a picture at its final size.
             let (px, w, h): (Scaled, u32, u32) = match d.overlay.kind {

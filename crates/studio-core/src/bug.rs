@@ -21,6 +21,8 @@ pub enum Anchor {
     BottomRight,
     TopCenter,
     BottomCenter,
+    /// The middle of the picture (a title card, an end card).
+    Center,
 }
 
 impl Anchor {
@@ -260,6 +262,7 @@ pub fn place_box(
         Anchor::BottomRight => (right, bottom),
         Anchor::TopCenter => ((cw - w_px) / 2.0, top),
         Anchor::BottomCenter => ((cw - w_px) / 2.0, bottom),
+        Anchor::Center => ((cw - w_px) / 2.0, (ch - h_px) / 2.0),
     };
     let x = x.clamp(0.0, (cw - w_px).max(0.0));
     let y = y.clamp(0.0, (ch - h_px).max(0.0));
