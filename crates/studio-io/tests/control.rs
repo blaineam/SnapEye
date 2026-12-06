@@ -259,6 +259,22 @@ fn parse_reads_the_message_kinds() {
     assert_eq!(parse(&[0xE0, 1, 2]), None);
 }
 
+/// The body of a chunked HTTP/1.1 response: hex size, CRLF, that many bytes, CRLF, ... 0.
+fn dechunk(raw: &str) -> String {
+    let mut out = String::new();
+    let mut rest = raw;
+    while let Some((size, tail)) = rest.split_once("\r\n") {
+        let n =
+            usize::from_str_radix(size.split(';').next().unwrap_or("0").trim(), 16).unwrap_or(0);
+        if n == 0 || tail.len() < n {
+            break;
+        }
+        out.push_str(&tail[..n]);
+        rest = tail[n..].trim_start_matches("\r\n");
+    }
+    out
+}
+
 fn post(port: u16, token: &str, path: &str, body: &str) -> (u16, Value) {
     let req = format!("POST {path} HTTP/1.1\r\nHost: x\r\nCookie: snapeye_remote={token}\r\nX-SnapEye: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -266,9 +282,15 @@ fn post(port: u16, token: &str, path: &str, body: &str) -> (u16, Value) {
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
     let (head, body) = out.split_once("\r\n\r\n").unwrap();
+    // A large state is sent chunked (the server does not know its length up front).
+    let body = if head.to_lowercase().contains("transfer-encoding: chunked") {
+        dechunk(body)
+    } else {
+        body.to_string()
+    };
     (
         head.split_whitespace().nth(1).unwrap().parse().unwrap(),
-        serde_json::from_str(body).unwrap_or(Value::Null),
+        serde_json::from_str(&body).unwrap_or(Value::Null),
     )
 }
 
