@@ -159,18 +159,19 @@ struct ThisScreenOverlay: View {
             if model.target == .thisScreen {
                 GeometryReader { geo in
                     ZStack(alignment: .bottom) {
+                        // The gestures sit on the slide only, so a tap on the strip's buttons reaches the buttons.
                         AudienceView(model: model).accessibilityIdentifier("audience-fullscreen")
+                            .contentShape(Rectangle())
+                            .gesture(SpatialTapGesture(count: 2).onEnded { _ in model.stop() }
+                                .exclusively(before: SpatialTapGesture().onEnded { tap in
+                                    let x = tap.location.x / max(geo.size.width, 1)
+                                    if x > 0.65 { model.next(); showStrip(false) } else if x < 0.35 { model.previous(); showStrip(false) } else { showStrip(!strip) }
+                                }))
+                            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { d in
+                                if d.translation.width < -40 { model.next() } else if d.translation.width > 40 { model.previous() }
+                            })
                         if strip { controlStrip.padding(.bottom, 28).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     }
-                    .contentShape(Rectangle())
-                    .gesture(SpatialTapGesture(count: 2).onEnded { _ in model.stop() }
-                        .exclusively(before: SpatialTapGesture().onEnded { tap in
-                            let x = tap.location.x / max(geo.size.width, 1)
-                            if x > 0.65 { model.next(); showStrip(false) } else if x < 0.35 { model.previous(); showStrip(false) } else { showStrip(!strip) }
-                        }))
-                    .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { d in
-                        if d.translation.width < -40 { model.next() } else if d.translation.width > 40 { model.previous() }
-                    })
                 }
                 .transition(.opacity)
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }

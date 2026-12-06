@@ -32,7 +32,8 @@ g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl list runtimes | grep -q 'iOS 27'" 
 (cd apple/iOS && xcodegen generate >/dev/null) || exit 1
 schemes=(); case "$what" in unit) schemes=(SnapEye);; ui) schemes=(SnapEyeUI);; *) schemes=(SnapEye SnapEyeUI);; esac
 for s in $schemes; do
-  (cd apple/iOS && nice xcodebuild build-for-testing -project SnapEye.xcodeproj -scheme $s -destination 'platform=iOS Simulator,id=9144D0F1-A017-4FBA-947E-E50A2A308E2A' -derivedDataPath $DD CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|TEST BUILD") || true
+  (cd apple/iOS && nice xcodebuild build-for-testing -project SnapEye.xcodeproj -scheme $s -destination 'platform=iOS Simulator,id=9144D0F1-A017-4FBA-947E-E50A2A308E2A' -derivedDataPath $DD CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee /tmp/ios-ci-build-$s.log | grep -E "error:|TEST BUILD") || true
+  grep -q "TEST BUILD SUCCEEDED" /tmp/ios-ci-build-$s.log || { echo "BUILD FAILED for $s: not running stale products"; exit 2; }
 done
 g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" $DD/Build/Products/ admin@"$ip":$DD/Build/Products/ || exit 1
 # UI tests read shared fixtures from the source tree (their #filePath): same absolute path in the guest
@@ -45,7 +46,7 @@ rc=0
 for s in $schemes; do
   xr=$(g "ls $DD/Build/Products/${s}_*.xctestrun | head -1")
   echo "=== $s ($xr)"
-  g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl boot $udid 2>/dev/null; xcodebuild test-without-building -xctestrun '$xr' -destination 'id=$udid' ${extra[*]} > /tmp/ios-ci-$s.log 2>&1; grep -E 'RECDIAG|CLIPDIAG|UITREE|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)' /tmp/ios-ci-$s.log | cut -c1-400 | tail -300"   # the full log stays in the guest at /tmp/ios-ci-<scheme>.log
+  g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl erase $udid 2>/dev/null; xcrun simctl boot $udid 2>/dev/null; xcrun simctl bootstatus $udid -b >/dev/null 2>&1; xcodebuild test-without-building -xctestrun '$xr' -destination 'id=$udid' ${extra[*]} > /tmp/ios-ci-$s.log 2>&1; grep -E 'RECDIAG|CLIPDIAG|UITREE|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)' /tmp/ios-ci-$s.log | cut -c1-400 | tail -300"   # the full log stays in the guest at /tmp/ios-ci-<scheme>.log
   g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl shutdown all"
 done
 g 'cat /tmp/snapeye-diag.log 2>/dev/null | grep -E "WATCHDOG|launch|clip state|toggleCamera|source_add" | tail -40'
