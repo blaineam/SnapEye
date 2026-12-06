@@ -79,7 +79,7 @@ xcodegen generate >/dev/null
 TS_FLAG="--timestamp"; [ "$DEVELOPER_ID_APP" = "-" ] && TS_FLAG="--timestamp=none"
 xcodebuild -project SnapEye.xcodeproj -scheme SnapEye -configuration ReleaseDirect \
     -derivedDataPath "$OUT_DIR/dd" CODE_SIGN_IDENTITY="$DEVELOPER_ID_APP" CODE_SIGNING_REQUIRED=YES \
-    CODE_SIGN_STYLE=Manual OTHER_CODE_SIGN_FLAGS="$TS_FLAG" build >"$OUT_DIR/xcodebuild.log" 2>&1 \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS="$TS_FLAG" build >"$OUT_DIR/xcodebuild.log" 2>&1 \
     || { tail -30 "$OUT_DIR/xcodebuild.log"; exit 1; }
 SRC_APP="$OUT_DIR/dd/Build/Products/ReleaseDirect/$APP_NAME.app"
 [ -d "$SRC_APP" ] || { echo "could not find $APP_NAME.app"; exit 1; }
