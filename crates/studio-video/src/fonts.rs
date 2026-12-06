@@ -101,60 +101,6 @@ pub fn lookup(family: &str, bold: bool) -> Option<&'static Font> {
     stack_for(family, bold).and_then(|s| s.first().copied())
 }
 
-/// Where each platform keeps a font with the East Asian (and wide Unicode) letters.
-const SYSTEM_FALLBACKS: &[(&str, u32)] = &[
-    // macOS
-    ("/System/Library/Fonts/PingFang.ttc", 0),
-    ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
-    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-    // Windows
-    ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-    ("C:\\Windows\\Fonts\\YuGothR.ttc", 0),
-    ("C:\\Windows\\Fonts\\malgun.ttf", 0),
-    ("C:\\Windows\\Fonts\\arialuni.ttf", 0),
-    // Android and iOS (where the engine runs there)
-    ("/system/fonts/NotoSansCJK-Regular.ttc", 0),
-    ("/system/fonts/DroidSansFallback.ttf", 0),
-    ("/System/Library/Fonts/Core/PingFang.ttc", 0),
-    // Linux
-    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 0),
-    (
-        "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-        0,
-    ),
-    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
-    (
-        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-        0,
-    ),
-];
-
-fn system_fonts() -> &'static Vec<&'static Font> {
-    static S: OnceLock<Vec<&'static Font>> = OnceLock::new();
-    S.get_or_init(|| {
-        let mut out = Vec::new();
-        for (path, index) in SYSTEM_FALLBACKS {
-            let Ok(bytes) = std::fs::read(path) else {
-                continue;
-            };
-            let settings = FontSettings {
-                collection_index: *index,
-                ..FontSettings::default()
-            };
-            if let Ok(f) = Font::from_bytes(bytes, settings) {
-                out.push(&*Box::leak(Box::new(f)));
-            }
-        }
-        out
-    })
-}
-
 /// A font the platform has that draws `ch` (CJK and other letters the bundled fonts lack), if any.
-pub fn system_glyph_font(ch: char) -> Option<&'static Font> {
-    system_fonts()
-        .iter()
-        .copied()
-        .find(|f| f.lookup_glyph_index(ch) != 0)
-}
+/// Slides use the same one (`studio-sysfont`).
+pub use studio_sysfont::glyph_font as system_glyph_font;

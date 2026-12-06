@@ -6304,6 +6304,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "studio-sysfont",
  "thiserror 2.0.21",
  "zip",
 ]
@@ -6344,6 +6345,14 @@ dependencies = [
  "studio-clean-metrics",
  "studio-core",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "studio-sysfont"
+version = "1.0.0"
+dependencies = [
+ "fontdue",
+ "ttf-parser",
 ]
 
 [[package]]
@@ -6399,6 +6408,7 @@ dependencies = [
  "snapeye-platform",
  "studio-color",
  "studio-core",
+ "studio-sysfont",
  "studio-vcam",
  "tempfile",
  "thiserror 2.0.21",

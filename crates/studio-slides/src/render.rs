@@ -142,8 +142,42 @@ fn font_for(run: &Run) -> &'static Font {
     }
 }
 
+/// The font that draws this letter of a run: the run's own, then the bundled Noto Sans, then the
+/// platform's (Chinese, Japanese, Korean and others), the same chain titles use.
+fn face_for(run: &Run, ch: char) -> &'static Font {
+    let own = font_for(run);
+    if ch.is_ascii() || own.lookup_glyph_index(ch) != 0 {
+        return own;
+    }
+    let builtin = if run.bold {
+        &fonts().bold
+    } else {
+        &fonts().regular
+    };
+    if builtin.lookup_glyph_index(ch) != 0 {
+        return builtin;
+    }
+    studio_sysfont::glyph_font(ch).unwrap_or(own)
+}
+
 fn advance(run: &Run, ch: char, px: f32) -> f32 {
-    font_for(run).metrics(ch, px).advance_width
+    face_for(run, ch).metrics(ch, px).advance_width
+}
+
+/// Chinese characters, Japanese kana and full-width forms: lines break between them without a space.
+/// (Korean is written with spaces and wraps at them.)
+fn wide(c: char) -> bool {
+    matches!(c as u32,
+        0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF
+        | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
+}
+
+/// May a line end between `a` and `b`? Closing marks never start a line, opening ones never end one.
+fn may_break(a: char, b: char) -> bool {
+    const NEVER_FIRST: &str =
+        "、。，．・：；？！）〕］｝〉》」』】ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;?!)]}”’%";
+    const NEVER_LAST: &str = "（〔［｛〈《「『【([{“‘";
+    (wide(a) || wide(b)) && !NEVER_FIRST.contains(b) && !NEVER_LAST.contains(a)
 }
 
 /// One paragraph ready for layout.
@@ -207,7 +241,7 @@ fn layout_at(
             for &(ch, run, x) in cur.iter() {
                 let r = styles.runs[run];
                 let px = r.size * slide_h * scale;
-                let lm = font_for(r).horizontal_line_metrics(px);
+                let lm = face_for(r, ch).horizontal_line_metrics(px);
                 let (a, d) = lm
                     .map(|m| (m.ascent, -m.descent))
                     .unwrap_or((px * 0.9, px * 0.25));
@@ -301,8 +335,8 @@ fn layout_at(
                 let r = styles.runs[run];
                 let px = r.size * slide_h * scale;
                 if let Some((pc, pr)) = prev {
-                    if pr == run {
-                        if let Some(k) = font_for(r).horizontal_kern(pc, ch, px) {
+                    if pr == run && std::ptr::eq(face_for(r, pc), face_for(r, ch)) {
+                        if let Some(k) = face_for(r, ch).horizontal_kern(pc, ch, px) {
                             x += k;
                         }
                     }
@@ -361,6 +395,15 @@ fn split_words(p: &Paragraph, styles_idx: &mut Vec<Run>) -> Vec<Word> {
                     ));
                 }
             } else {
+                if cur.chars.last().is_some_and(|&(p, _)| may_break(p, ch)) {
+                    words.push(std::mem::replace(
+                        &mut cur,
+                        Word {
+                            chars: Vec::new(),
+                            space_after: false,
+                        },
+                    ));
+                }
                 cur.chars.push((ch, idx));
             }
         }
@@ -564,7 +607,7 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
                 if r.color.3 == 0 || !only(r) {
                     continue;
                 }
-                let (m, bmp) = font_for(r).rasterize(g.ch, g.px);
+                let (m, bmp) = face_for(r, g.ch).rasterize(g.ch, g.px);
                 if m.width == 0 {
                     continue;
                 }
@@ -648,7 +691,7 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
         for (x0, base, l) in &placed {
             for g in l.glyphs.iter().filter(|g| g.run == run) {
                 let r = styles.runs[g.run];
-                let (m, bmp) = font_for(r).rasterize(g.ch, g.px);
+                let (m, bmp) = face_for(r, g.ch).rasterize(g.ch, g.px);
                 if m.width == 0 {
                     continue;
                 }

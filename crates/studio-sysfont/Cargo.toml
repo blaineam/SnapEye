@@ -1,0 +1,16 @@
+[package]
+name = "studio-sysfont"
+description = "SnapEye Studio: the platform's own font for letters the bundled fonts lack (titles and slides)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fontdue = { version = "0.9", default-features = false }
+# the version fontdue itself uses: its Unicode-only character lookup checks fontdue's
+ttf-parser = "0.25"
+
+[lints]
+workspace = true
