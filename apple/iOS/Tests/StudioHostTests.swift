@@ -138,6 +138,13 @@ final class StudioHostTests: XCTestCase {
         XCTAssertTrue(note.hasPrefix("Recording stopped: "), "the person is told: \(note)")
     }
 
+    /// The pictures handed to the screen are sized to the device: full width on a 3x phone, capped, smaller on little memory.
+    @MainActor func testTheViewSizeFitsTheDevice() {
+        XCTAssertTrue(StudioController.viewSize(longEdge: 2622, memory: 8_000_000_000) == (1920, 1080))
+        XCTAssertTrue(StudioController.viewSize(longEdge: 2622, memory: 3_000_000_000) == (1280, 720))
+        XCTAssertTrue(StudioController.viewSize(longEdge: 1334, memory: 8_000_000_000) == (1334, 750))
+    }
+
     func testModelDrivesTheRealEngine() async {
         let m = StudioModel(transport: host())
         await m.refresh(); XCTAssertEqual(m.state.programScene, "wide")

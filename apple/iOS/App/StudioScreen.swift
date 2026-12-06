@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import StudioHostC
 import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
@@ -107,7 +108,20 @@ final class StudioController: ObservableObject {
         return a.contains("-SNAPEYE_DEMO_STUDIO") || !a.contains("-SNAPEYE_UITEST")
     }
 
+    /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
+    /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
+    static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
+        let cap = memory < 4_000_000_000 ? 1280 : 1920
+        let w = max(640, min(longEdge, cap)) / 2 * 2
+        return (w, w * 9 / 16 / 2 * 2)
+    }
+
     init() {
+        if !Self.uiTest {   // UI tests keep the small copy: the simulator composites in software
+            let px = UIScreen.main.nativeBounds.size
+            let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory)
+            snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
+        }
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
