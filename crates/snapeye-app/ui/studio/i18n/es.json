@@ -1369,6 +1369,7 @@
  "This clip is on air or in preview; take another scene first": "Este clip está en el aire o en previsualización; emite antes otra escena",
  "This computer can't read this video yet: {1}": "Este equipo aún no puede leer este vídeo: {1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "Este equipo aún no puede mostrar la imagen de un teléfono: el teléfono se conectaría, pero no verías nada.",
+ "This computer has no Chinese, Japanese or Korean font, so those letters stay blank. Install Noto Sans CJK, then restart SnapEye.": "Este ordenador no tiene ninguna fuente china, japonesa ni coreana, así que esos caracteres quedan en blanco. Instala Noto Sans CJK y reinicia SnapEye.",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "Este equipo aún no tiene un almacén de credenciales que SnapEye pueda usar, así que la clave de transmisión no se puede guardar de forma segura. Escríbela cada vez.",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "Este equipo aún no tiene un codificador de vídeo con el que SnapEye pueda transmitir. Graba en un archivo en su lugar.",
  "This computer isn't on a network a phone can reach.": "Este equipo no está en una red a la que pueda llegar un móvil.",

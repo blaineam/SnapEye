@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - Studio on Linux: importing a video on a computer without GStreamer or without a decoder for it now says what to install (error code `media_support_missing`). Before, the first said the file wasn't a video, and the second imported a clip that played nothing. The Fedora package recommends the H.264 decoder.
 
+- Linux: every package recommends a Chinese, Japanese and Korean font (the Flatpak runtime already has one); fonts are found wherever the distribution keeps them; the title designer says so when no font can draw those letters.
+
 - Android app: a Quick Settings tile starts or stops a screen recording, and the Remote tab uses two columns on tablets and phones held sideways.
 
 - Studio: a picture is no longer stretched to the shape of its tile or layer. Cameras, phones, clips and images fill it with the overflow trimmed evenly from the centre (a two-up showed people squeezed to half their width); screens, windows and cards are shown whole.

@@ -35,6 +35,8 @@ Recommends:     libsecret
 Recommends:     wl-clipboard
 Recommends:     xclip
 Recommends:     grim
+# Chinese, Japanese and Korean titles and slides (the static package; Fedora's default is variable)
+Recommends:     google-noto-sans-cjk-fonts
 Suggests:       gstreamer1-vaapi
 
 %description

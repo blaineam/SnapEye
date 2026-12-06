@@ -21,6 +21,7 @@ optdepends=(
   'xclip: clipboard on X11'
   'wl-clipboard: clipboard on Wayland'
   'grim: screenshots on wlroots compositors (Sway, Hyprland)'
+  'noto-fonts-cjk: Chinese, Japanese and Korean titles and slides'
 )
 # The release tarball is added when a version is tagged (CI swaps in a local one to test this file).
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")

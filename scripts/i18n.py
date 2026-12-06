@@ -52,6 +52,13 @@ def main():
         shutil.copyfile(os.path.join(ROOT, "crates/snapeye-app/ui/studio/i18n/i18n.js"), os.path.join(dst, "i18n.js")); return
     frags = fragments()
     if cmd == "merge":
+        # an entry added straight to the tables has no fragment: rebuilding would silently lose it
+        try: have = json.load(open(os.path.join(DIR, "en.json"), encoding="utf-8"))
+        except FileNotFoundError: have = {}
+        lost = sorted(k for k in have if k not in frags)
+        if lost and "--drop" not in sys.argv:
+            print("only in the tables (add them to a fragment, or pass --drop):", *map(repr, lost), sep="\n  ")
+            sys.exit(1)
         tables = {l: {} for l in LANGS}
         for k, entries in sorted(frags.items()):
             v = entries[-1][1]  # last fragment (alphabetical) wins a duplicate

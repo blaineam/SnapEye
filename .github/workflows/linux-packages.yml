@@ -221,6 +221,8 @@ jobs:
           # A 2 s recording inside the sandbox (H.264 MP4, or WebM when the runtime has no H.264 encoder).
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye record --seconds 2 --audio none -o /tmp/flatpak-rec.mp4 || echo "flatpak recording failed"
           ls -l /tmp/flatpak-rec* || true
+          # Chinese, Japanese and Korean titles need no extra package here: the runtime has the font.
+          flatpak run --command=sh io.github.blaineam.SnapEye -c 'ls -l /usr/share/fonts/noto/NotoSansCJK-Regular.ttc'
           INNER
           xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh inner.sh
       - name: Export the Flatpak as a single-file bundle (the release pipeline attaches it)

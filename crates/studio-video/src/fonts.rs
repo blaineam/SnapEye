@@ -104,3 +104,4 @@ pub fn lookup(family: &str, bold: bool) -> Option<&'static Font> {
 /// A font the platform has that draws `ch` (CJK and other letters the bundled fonts lack), if any.
 /// Slides use the same one (`studio-sysfont`).
 pub use studio_sysfont::glyph_font as system_glyph_font;
+pub use studio_sysfont::lacks_cjk;

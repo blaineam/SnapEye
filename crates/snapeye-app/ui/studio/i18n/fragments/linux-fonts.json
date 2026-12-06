@@ -1,0 +1,22 @@
+{
+ "This computer has no Chinese, Japanese or Korean font, so those letters stay blank. Install Noto Sans CJK, then restart SnapEye.": {
+  "de": "Dieser Computer hat keine chinesische, japanische oder koreanische Schrift, daher bleiben diese Zeichen leer. Installiere Noto Sans CJK und starte SnapEye neu.",
+  "es": "Este ordenador no tiene ninguna fuente china, japonesa ni coreana, así que esos caracteres quedan en blanco. Instala Noto Sans CJK y reinicia SnapEye.",
+  "fr": "Cet ordinateur n'a aucune police chinoise, japonaise ou coréenne : ces caractères restent vides. Installez Noto Sans CJK, puis redémarrez SnapEye.",
+  "it": "Questo computer non ha un font cinese, giapponese o coreano, quindi quei caratteri restano vuoti. Installa Noto Sans CJK e riavvia SnapEye.",
+  "ja": "このコンピューターには中国語・日本語・韓国語のフォントがないため、それらの文字は空白になります。Noto Sans CJK をインストールして、SnapEye を再起動してください。",
+  "ko": "이 컴퓨터에는 중국어, 일본어, 한국어 글꼴이 없어 해당 글자가 비어 보입니다. Noto Sans CJK를 설치한 다음 SnapEye를 다시 시작하세요.",
+  "pt-BR": "Este computador não tem fonte chinesa, japonesa ou coreana, então esses caracteres ficam em branco. Instale a Noto Sans CJK e reinicie o SnapEye.",
+  "zh-Hans": "此电脑没有中文、日文或韩文字体，因此这些文字会显示为空白。请安装 Noto Sans CJK，然后重新启动 SnapEye。"
+ },
+ "Where you put it": {
+  "de": "Wo du ihn abgelegt hast",
+  "es": "Donde lo dejaste",
+  "fr": "Là où vous l’avez posé",
+  "it": "Dove l’hai messo",
+  "ja": "配置した場所",
+  "ko": "놓은 위치",
+  "pt-BR": "Onde você colocou",
+  "zh-Hans": "放置的位置"
+ }
+}

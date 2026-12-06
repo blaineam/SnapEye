@@ -33,7 +33,9 @@ jobs:
           persist-credentials: false
       - name: Software Vulkan (lavapipe)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 fonts-noto-cjk
+          echo "SNAPEYE_REQUIRE_CJK=1" >> "$GITHUB_ENV"
       # MP4 files on macOS and Linux go through the platform's GStreamer (run as its own process).
       - name: GStreamer (Linux)
         if: runner.os == 'Linux'

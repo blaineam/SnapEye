@@ -219,7 +219,7 @@ for (const s of [...found]) if (/^[A-Za-z]:\\/.test(s) || DATA.has(s)) found.del
 if (harvest) { await writeFile(harvest, JSON.stringify([...found].sort(), null, 1)); console.log(`harvested ${found.size} strings to ${harvest}`); }
 else {
   // The fake engine's sample studio: names of cameras, scenes, sources and devices are data from design/demo-studio, not UI text.
-  const SAMPLE = /^(?:cam\d|camera|content|image|screen|smart:\w+|Host mic|Room mic|Side mic|Desk|Lobby camera|Wide|Close-up|Side shot|Slides(?: .*)?|(?:Show )?Camera \d.*|.*ONVIF|.*Stage left.*)$/;
+  const SAMPLE = /^(?:cam\d|camera|content|image|screen|smart:\w+|Host mic|Room mic|Side mic|Desk|Lobby camera|Wide|Close-up|Side shot|Two-up|Slides(?: .*)?|(?:Show )?Camera \d.*|.*ONVIF|.*Stage left.*)$/;
   const unknown = [...found].filter((s) => !(s in tables.en) && !SAMPLE.test(s));
   check(!unknown.length, "every English string the page shows has a table entry", `${unknown.length} English strings have no entry: ${unknown.slice(0, 12).join(" | ")}`);
 }

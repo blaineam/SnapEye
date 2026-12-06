@@ -1258,6 +1258,11 @@ if (want("title-designer")) {
   await tid(page, "design-canvas").waitFor();
   await page.locator('[data-dword="name"]').fill("Sam"); await page.locator('[data-dword="name"]').press("Tab");
   check((await st()).designs[0].fields.name === "Sam", "the named fields are edited", JSON.stringify((await st()).designs[0].fields));
+  check(await tid(page, "design-no-font").isHidden(), "no font warning while the words can be drawn", "warned");
+  await page.evaluate(() => { const e = window.studioTest.engine, p = e.preview; e.preview = (r, font) => { font?.(true); return p.call(e, r); }; });
+  await page.locator('[data-dword="name"]').fill("欢迎"); await page.locator('[data-dword="name"]').press("Tab");
+  await tid(page, "design-no-font").waitFor();
+  check((await tid(page, "design-no-font").textContent()).includes("Noto Sans CJK"), "words no font here draws are explained, with the font to install", "silent");
   await page.locator('[data-dlayer="name"]').click();
   await page.locator('[data-dpatch="family"]').selectOption("Lora");
   await page.locator('[data-dpatch="bold"]').check();

@@ -32,7 +32,8 @@ jobs:
       - name: LibreOffice (a separate program the flatten fallback runs) and python-pptx
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-impress
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-noto-cjk
+          echo "SNAPEYE_REQUIRE_CJK=1" >> "$GITHUB_ENV"
           python3 -m pip install --user --require-hashes -r .github/requirements/studio-slides.txt
       - name: Generate the fixture decks fresh with python-pptx
         run: python3 scripts/slides/make_fixtures.py "$RUNNER_TEMP/decks"

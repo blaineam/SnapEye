@@ -1,0 +1,202 @@
+{
+ "Add channel": {
+  "de": "Kanal hinzufügen",
+  "es": "Añadir canal",
+  "fr": "Ajouter un canal",
+  "it": "Aggiungi canale",
+  "ja": "チャンネルを追加",
+  "ko": "채널 추가",
+  "pt-BR": "Adicionar canal",
+  "zh-Hans": "添加声道"
+ },
+ "Channel name": {
+  "de": "Kanalname",
+  "es": "Nombre del canal",
+  "fr": "Nom du canal",
+  "it": "Nome del canale",
+  "ja": "チャンネル名",
+  "ko": "채널 이름",
+  "pt-BR": "Nome do canal",
+  "zh-Hans": "声道名称"
+ },
+ "Channel name {1}": {
+  "de": "Kanalname {1}",
+  "es": "Nombre del canal {1}",
+  "fr": "Nom du canal {1}",
+  "it": "Nome del canale {1}",
+  "ja": "チャンネル名 {1}",
+  "ko": "채널 이름 {1}",
+  "pt-BR": "Nome do canal {1}",
+  "zh-Hans": "声道名称 {1}"
+ },
+ "Choose a preset to make your first title.": {
+  "de": "Wähle eine Vorlage, um deinen ersten Titel zu erstellen.",
+  "es": "Elige un preajuste para crear tu primer título.",
+  "fr": "Choisissez un préréglage pour créer votre premier titre.",
+  "it": "Scegli un preset per creare il tuo primo titolo.",
+  "ja": "プリセットを選んで最初のタイトルを作成します。",
+  "ko": "프리셋을 골라 첫 제목을 만드세요.",
+  "pt-BR": "Escolha uma predefinição para criar seu primeiro título.",
+  "zh-Hans": "选择一个预设来制作第一个标题。"
+ },
+ "Clear samples": {
+  "de": "Beispiele entfernen",
+  "es": "Quitar ejemplos",
+  "fr": "Retirer les exemples",
+  "it": "Rimuovi esempi",
+  "ja": "サンプルを消去",
+  "ko": "샘플 지우기",
+  "pt-BR": "Remover exemplos",
+  "zh-Hans": "清除示例"
+ },
+ "Designer": {
+  "de": "Gestaltung",
+  "es": "Diseñador",
+  "fr": "Concepteur",
+  "it": "Designer",
+  "ja": "デザイナー",
+  "ko": "디자이너",
+  "pt-BR": "Designer",
+  "zh-Hans": "设计器"
+ },
+ "Edit channel": {
+  "de": "Kanal bearbeiten",
+  "es": "Editar canal",
+  "fr": "Modifier le canal",
+  "it": "Modifica canale",
+  "ja": "チャンネルを編集",
+  "ko": "채널 편집",
+  "pt-BR": "Editar canal",
+  "zh-Hans": "编辑声道"
+ },
+ "Headline": {
+  "de": "Schlagzeile",
+  "es": "Titular",
+  "fr": "Gros titre",
+  "it": "Titolo principale",
+  "ja": "見出し",
+  "ko": "헤드라인",
+  "pt-BR": "Manchete",
+  "zh-Hans": "大标题"
+ },
+ "Input": {
+  "de": "Eingang",
+  "es": "Entrada",
+  "fr": "Entrée",
+  "it": "Ingresso",
+  "ja": "入力",
+  "ko": "입력",
+  "pt-BR": "Entrada",
+  "zh-Hans": "输入"
+ },
+ "Input channel": {
+  "de": "Eingangskanal",
+  "es": "Canal de entrada",
+  "fr": "Canal d'entrée",
+  "it": "Canale di ingresso",
+  "ja": "入力チャンネル",
+  "ko": "입력 채널",
+  "pt-BR": "Canal de entrada",
+  "zh-Hans": "输入声道"
+ },
+ "Input channel of {1}": {
+  "de": "Eingangskanal von {1}",
+  "es": "Canal de entrada de {1}",
+  "fr": "Canal d'entrée de {1}",
+  "it": "Canale di ingresso di {1}",
+  "ja": "{1} の入力チャンネル",
+  "ko": "{1}의 입력 채널",
+  "pt-BR": "Canal de entrada de {1}",
+  "zh-Hans": "{1} 的输入声道"
+ },
+ "Input missing": {
+  "de": "Eingang fehlt",
+  "es": "Falta la entrada",
+  "fr": "Entrée manquante",
+  "it": "Ingresso mancante",
+  "ja": "入力がありません",
+  "ko": "입력 없음(연결 끊김)",
+  "pt-BR": "Entrada ausente",
+  "zh-Hans": "输入缺失"
+ },
+ "Input of {1}": {
+  "de": "Eingang von {1}",
+  "es": "Entrada de {1}",
+  "fr": "Entrée de {1}",
+  "it": "Ingresso di {1}",
+  "ja": "{1} の入力",
+  "ko": "{1}의 입력",
+  "pt-BR": "Entrada de {1}",
+  "zh-Hans": "{1} 的输入"
+ },
+ "Listen on the monitor output": {
+  "de": "Über den Abhörausgang hören",
+  "es": "Escuchar por la salida de monitor",
+  "fr": "Écouter sur la sortie d'écoute",
+  "it": "Ascolta sull'uscita monitor",
+  "ja": "モニター出力で聴く",
+  "ko": "모니터 출력으로 듣기",
+  "pt-BR": "Ouvir na saída de monitor",
+  "zh-Hans": "在监听输出上试听"
+ },
+ "No input": {
+  "de": "Kein Eingang",
+  "es": "Sin entrada",
+  "fr": "Aucune entrée",
+  "it": "Nessun ingresso",
+  "ja": "入力なし",
+  "ko": "입력 없음",
+  "pt-BR": "Sem entrada",
+  "zh-Hans": "无输入"
+ },
+ "No input chosen": {
+  "de": "Kein Eingang gewählt",
+  "es": "No se ha elegido entrada",
+  "fr": "Aucune entrée choisie",
+  "it": "Nessun ingresso scelto",
+  "ja": "入力が選ばれていません",
+  "ko": "선택한 입력 없음",
+  "pt-BR": "Nenhuma entrada escolhida",
+  "zh-Hans": "未选择输入"
+ },
+ "Pan of {1}": {
+  "de": "Panorama von {1}",
+  "es": "Paneo de {1}",
+  "fr": "Panoramique de {1}",
+  "it": "Pan di {1}",
+  "ja": "{1} のパン",
+  "ko": "{1}의 팬",
+  "pt-BR": "Pan de {1}",
+  "zh-Hans": "{1} 的声像"
+ },
+ "Presets": {
+  "de": "Vorlagen",
+  "es": "Preajustes",
+  "fr": "Préréglages",
+  "it": "Preset",
+  "ja": "プリセット",
+  "ko": "프리셋",
+  "pt-BR": "Predefinições",
+  "zh-Hans": "预设"
+ },
+ "Sample": {
+  "de": "Beispiel",
+  "es": "Ejemplo",
+  "fr": "Exemple",
+  "it": "Esempio",
+  "ja": "サンプル",
+  "ko": "샘플",
+  "pt-BR": "Exemplo",
+  "zh-Hans": "示例"
+ },
+ "Solo": {
+  "de": "Solo",
+  "es": "Solo",
+  "fr": "Solo",
+  "it": "Solo",
+  "ja": "ソロ",
+  "ko": "솔로",
+  "pt-BR": "Solo",
+  "zh-Hans": "独听"
+ }
+}

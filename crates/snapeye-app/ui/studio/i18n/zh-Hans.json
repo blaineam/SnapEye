@@ -1369,6 +1369,7 @@
  "This clip is on air or in preview; take another scene first": "此片段正在播出或预览中,请先切换到其他场景",
  "This computer can't read this video yet: {1}": "这台电脑暂时无法读取此视频：{1}",
  "This computer can't show a phone's picture yet, so the phone would connect but you would see nothing.": "这台电脑暂时无法显示手机画面,手机虽然能连上,但你什么也看不到。",
+ "This computer has no Chinese, Japanese or Korean font, so those letters stay blank. Install Noto Sans CJK, then restart SnapEye.": "此电脑没有中文、日文或韩文字体，因此这些文字会显示为空白。请安装 Noto Sans CJK，然后重新启动 SnapEye。",
  "This computer has no credential store SnapEye can use yet, so the stream key cannot be saved safely. Type it in each time instead.": "此电脑暂时没有 SnapEye 可用的凭据库,因此无法安全保存推流密钥。请每次手动输入。",
  "This computer has no video encoder SnapEye can stream with yet. Record to a file instead.": "此电脑还没有 SnapEye 可用于推流的视频编码器。请改为录制到文件。",
  "This computer isn't on a network a phone can reach.": "这台电脑所在的网络，手机无法访问。",

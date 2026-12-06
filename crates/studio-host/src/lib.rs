@@ -2734,6 +2734,14 @@ pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, Str
     render_preview(&overlay, width, moment, at_us, bg, safe).ok_or_else(|| "nothing to draw".into())
 }
 
+/// The words a title preview request carries: the draft's own and any sent beside it.
+fn typed_words(request: &Value) -> impl Iterator<Item = &str> {
+    [&request["overlay"]["fields"], &request["fields"]]
+        .into_iter()
+        .filter_map(Value::as_object)
+        .flat_map(|m| m.values().filter_map(Value::as_str))
+}
+
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
     // A picture, not a press: the newest thumbnail of a source or scene (see `thumbnails_watch`),
@@ -2768,7 +2776,11 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
         return match design_preview(request) {
             Ok(f) => {
                 let png = studio_video::sources::encode_png(&f);
+                // Words in Chinese, Japanese or Korean on a machine with no font for them stay
+                // blank: the editor says so.
+                let no_cjk_font = typed_words(request).any(studio_video::fonts::lacks_cjk);
                 serde_json::json!({"ok": true, "width": f.width, "height": f.height,
+                    "no_cjk_font": no_cjk_font,
                     "png": format!("data:image/png;base64,{}", media::base64(&png))})
             }
             Err(e) => serde_json::json!({"ok": false, "error": e}),

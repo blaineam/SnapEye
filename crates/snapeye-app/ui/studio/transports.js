@@ -65,7 +65,8 @@ function remoteLike(fullCall, raw) {
   const send = async (id, arg) => { const req = toRequest(id, arg, snap); return req ? take(await call(req)) : snap; };
   return {
     // a picture of a title draft, drawn by the engine (no show needed)
-    preview: (r) => raw({ ...r, op: "design_preview" }).then((x) => { if (!x.ok) throw new Error(x.error); return x.png; }),
+    // `font` hears whether the words need a Chinese, Japanese or Korean font this computer lacks
+    preview: (r, font) => raw({ ...r, op: "design_preview" }).then((x) => { if (!x.ok) throw new Error(x.error); font?.(!!x.no_cjk_font); return x.png; }),
     // the program or preview as the engine draws it, `w` device pixels wide
     picture: (which, w) => raw({ op: "picture", which, w }).then((r) => r?.picture ?? null),
     state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, lastError: () => lastError,

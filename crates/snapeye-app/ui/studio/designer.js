@@ -99,6 +99,7 @@ export const designerView = {
         <div class="dcanvas" data-testid="design-canvas"><img class="live" data-live="program" alt=""><img data-dpreview alt=""><div class="dsafe" style="${box({ x: guide, y: guide, w: 1 - 2 * guide, h: 1 - 2 * guide })}"></div>
           <div class="dbox" data-testid="design-box" data-ddrag="box" style="${box(r)}"><b class="dgrip" data-testid="design-grip" title="Move the title">✥</b><i data-dsize="box" aria-hidden="true"></i></div>
           ${sub ? `<div class="dsub" data-testid="design-layer-box" data-ddrag="layer" style="${box(sub)}"><i data-dsize="layer" aria-hidden="true"></i></div>` : ""}</div>
+        <p class="muted small" role="status" data-dnofont data-testid="design-no-font" hidden>This computer has no Chinese, Japanese or Korean font, so those letters stay blank. Install Noto Sans CJK, then restart SnapEye.</p>
         <div class="row wrap"><button class="btn primary" data-dshow data-testid="design-show">${o.on ? "Take off air" : "Show on air"}</button>
           <label class="f">Place ${sel("Place", o.x != null ? [["", "Where you put it"], ...ANCHORS] : ANCHORS, o.x != null ? "" : o.anchor, "data-dplace")}</label>
           <label class="f">Width <input type="range" min="10" max="100" step="1" value="${o.size_pct}" data-dwidth></label>
@@ -120,7 +121,7 @@ export const designerView = {
     all("[data-dthumb]").forEach((img) => ctx.engine.preview?.(d.presets.find((p) => p.id === img.dataset.dthumb).thumbnail ?? { preset: img.dataset.dthumb, width: 320 }).then((png) => { img.src = png; }, () => {}));
     all("[data-dunsave]").forEach((b) => (b.onclick = () => send("design_delete_preset", { preset: b.dataset.dunsave })));
     if (!o) return;
-    const draw = (extra = {}) => ctx.engine.preview?.({ overlay: o.raw ?? o, width: 960, bg: "none", safe_area: d.safe.current, ...extra }).then((png) => { const im = $("[data-dpreview]"); if (im) im.src = png; }, (e) => ctx.fail(e));
+    const draw = (extra = {}) => ctx.engine.preview?.({ overlay: o.raw ?? o, width: 960, bg: "none", safe_area: d.safe.current, ...extra }, (missing) => { const p = $("[data-dnofont]"); if (p) p.hidden = !missing; }).then((png) => { const im = $("[data-dpreview]"); if (im) im.src = png; }, (e) => ctx.fail(e));
     draw();
     all("[data-dsel]").forEach((b) => (b.onclick = () => { ui.design = b.dataset.dsel; ui.layer = null; ctx.rerender(); }));
     all("[data-dlayer]").forEach((b) => (b.onclick = () => { ui.layer = b.dataset.dlayer; ctx.rerender(); }));

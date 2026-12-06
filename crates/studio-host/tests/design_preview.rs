@@ -51,6 +51,18 @@ fn an_unsaved_draft_is_drawn_and_mistakes_are_said_in_words() {
         .as_str()
         .unwrap()
         .starts_with("data:image/png;base64,"));
+    // Words no font here can draw are reported; with a font, or in Latin, nothing is.
+    assert_eq!(r["no_cjk_font"], false, "{}", r["no_cjk_font"]);
+    let r = handle(
+        &s,
+        &json!({"op": "design_preview", "overlay": o, "width": 480, "fields": {"title": "欢迎"}}),
+    );
+    assert_eq!(
+        r["no_cjk_font"],
+        studio_video::fonts::lacks_cjk("欢迎"),
+        "{}",
+        r["no_cjk_font"]
+    );
     for (req, want) in [
         (json!({"op": "design_preview"}), "overlay"),
         (

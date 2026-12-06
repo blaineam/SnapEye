@@ -9,6 +9,8 @@
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in {
+      # The default package finds Noto Sans CJK for Chinese, Japanese and Korean titles and slides;
+      # `nix build .#without-cjk-fonts` leaves it out.
       packages = forAll (pkgs:
         let
           gst = pkgs.gst_all_1;
@@ -17,8 +19,7 @@
             (pkgs.lib.getBin gst.gstreamer)
             (pkgs.lib.getBin gst.gst-plugins-base)
           ];
-        in {
-          default = pkgs.rustPlatform.buildRustPackage {
+          snapeye = { cjkFonts }: pkgs.rustPlatform.buildRustPackage {
             pname = "snapeye";
             version = "1.0.0";
             src = self;
@@ -48,6 +49,8 @@
 
             preFixup = ''
               gappsWrapperArgs+=(
+                ${pkgs.lib.optionalString cjkFonts
+                  "--suffix SNAPEYE_FONT_DIRS : ${pkgs.noto-fonts-cjk-sans-static}/share/fonts"}
                 --prefix PATH : ${pkgs.lib.makeBinPath runtimeTools}
                 --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.libayatana-appindicator ]}
               )
@@ -61,6 +64,9 @@
               mainProgram = "snapeye";
             };
           };
+        in {
+          default = snapeye { cjkFonts = true; };
+          without-cjk-fonts = snapeye { cjkFonts = false; };
         });
     };
 }
