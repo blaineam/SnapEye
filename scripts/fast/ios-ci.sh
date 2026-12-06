@@ -45,7 +45,7 @@ rc=0
 for s in $schemes; do
   xr=$(g "ls $DD/Build/Products/${s}_*.xctestrun | head -1")
   echo "=== $s ($xr)"
-  g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl boot $udid 2>/dev/null; xcodebuild test-without-building -xctestrun '$xr' -destination 'id=$udid' ${extra[*]} 2>&1 | grep -E 'RECDIAG|CLIPDIAG|UITREE|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)' | cut -c1-400 | tail -300"
+  g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl boot $udid 2>/dev/null; xcodebuild test-without-building -xctestrun '$xr' -destination 'id=$udid' ${extra[*]} > /tmp/ios-ci-$s.log 2>&1; grep -E 'RECDIAG|CLIPDIAG|UITREE|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)' /tmp/ios-ci-$s.log | cut -c1-400 | tail -300"   # the full log stays in the guest at /tmp/ios-ci-<scheme>.log
   g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl shutdown all"
 done
 g 'cat /tmp/snapeye-diag.log 2>/dev/null | grep -E "WATCHDOG|launch|clip state|toggleCamera|source_add" | tail -40'
