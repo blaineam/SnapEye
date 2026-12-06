@@ -115,11 +115,9 @@ final class ScreenshotTests: XCTestCase {
     @MainActor final class FakeInputs: StudioAudioInputHost {
         var devices = [AudioInputDevice(id: "usb", name: "USB audio interface", channels: 4), AudioInputDevice(id: "mic", name: "MacBook microphone", channels: 1)]
         var selectedDeviceID: String? = "usb"
-        var bindings = [AudioChannelBinding(mixerID: "mic1", deviceChannels: [0])]
         var state: AudioInputState = .ok
         var onChange: (() -> Void)?
         func select(deviceID: String?) { selectedDeviceID = deviceID }
-        func bind(_ b: [AudioChannelBinding]) { bindings = b }
     }
 
     func testAudioPanelWithInputsAndAddSheetRender() async throws {

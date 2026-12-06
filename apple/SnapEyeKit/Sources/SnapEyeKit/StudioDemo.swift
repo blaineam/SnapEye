@@ -25,7 +25,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
                 ["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1],
                 ["id": "gain:mic2", "label": "Level", "type": "range", "value": -3, "min": -60, "max": 12],
             ],
-            "items": scenes + channels + cues + clips + [stream, bug],
+            "items": scenes + channels + cues + clips + [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]],
             "preview": ["program": "wide", "preview": "cam1"],
         ]
         return String(data: try! JSONSerialization.data(withJSONObject: ["ok": true, "state": state]), encoding: .utf8)

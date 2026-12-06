@@ -44,6 +44,7 @@ final class AudioInputsTests: XCTestCase {
         XCTAssertEqual(mic1.raw["slots"]?.array?.count, 2)
         XCTAssertEqual(mic1.raw["slots"]?.array?.last?["bypass"]?.bool, true)
         XCTAssertNotNil(model.state.option("pan:mic1")); XCTAssertNotNil(model.state.option("monitor:mic1"))
+        XCTAssertEqual(model.state.items("plugin_catalog").first?.raw["plugins"]?.array?.first?["id"]?.string, "au:warm-eq")
         XCTAssertEqual(model.state.channels.first { $0.itemID == "mic2" }?.raw["device_state"]?.string, "missing")
     }
 }

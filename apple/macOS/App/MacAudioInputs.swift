@@ -9,7 +9,6 @@ import SnapEyeKit
 final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOutputSampleBufferDelegate {
     private(set) var devices: [AudioInputDevice] = []
     private(set) var selectedDeviceID: String?
-    private(set) var bindings: [AudioChannelBinding] = []
     private(set) var state: AudioInputState = .ok
     var onChange: (() -> Void)?
 
@@ -26,8 +25,6 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOu
         self.defaults = defaults; self.feed = feed
         super.init()
         selectedDeviceID = defaults.string(forKey: "studio.audioInput.device")
-        if let d = defaults.data(forKey: "studio.audioInput.bindings"), let b = try? JSONDecoder().decode([AudioChannelBinding].self, from: d) { bindings = b }
-        routing = bindings
         refreshDevices()
         let nc = NotificationCenter.default
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
@@ -43,10 +40,14 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost, AVCaptureAudioDataOu
         restart(); onChange?()
     }
 
-    func bind(_ b: [AudioChannelBinding]) {
-        bindings = b; routing = b
-        defaults.set(try? JSONEncoder().encode(b), forKey: "studio.audioInput.bindings")
-        onChange?()
+    /// Follow the engine: each channel bound to the device being captured gets its device channels (1-based in the engine).
+    func apply(channels: [StudioItem]) {
+        guard let device = selectedDeviceID else { routing = []; return }
+        routing = channels.compactMap { ch in
+            guard let input = ch.raw["input"], input.object != nil, input["device"]?.string == device,
+                  let list = input["channels"]?.array?.compactMap({ $0.double.map { Int($0) - 1 } }), !list.isEmpty else { return nil }
+            return AudioChannelBinding(mixerID: ch.itemID, deviceChannels: list)
+        }
     }
 
     func refreshDevices() {

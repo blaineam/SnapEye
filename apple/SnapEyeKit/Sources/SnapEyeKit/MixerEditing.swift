@@ -67,6 +67,17 @@ struct ChannelEditor: View {
                     }
                 }
             }
+            if let list = s.items("plugin_catalog").first?.raw["plugins"]?.array, !list.isEmpty, ch.raw["slots"] != nil {
+                Menu("Add plug-in") {
+                    ForEach(Array(list.enumerated()), id: \.offset) { _, p in
+                        if let pid = p["id"]?.string {
+                            Button([p["name"]?.string, p["vendor"]?.string.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")) {
+                                Task { await model.press("plugin_add", arg: ["channel": ch.itemID, "plugin": pid]) }
+                            }
+                        }
+                    }
+                }.fixedSize().accessibilityIdentifier("studio-plugin-add-" + ch.itemID)
+            }
             if let c = s.cleanup(for: ch.itemID) { CleanupDetail(model: model, channel: ch.itemID, cleanup: c) }
         }
     }
@@ -147,7 +158,6 @@ struct AddChannelSheet: View {
     func add() {
         let id = AddChannelSheet.channelID(for: name, existing: Set(model.state.channels.map(\.itemID)))
         if host.selectedDeviceID != device { host.select(deviceID: device) }
-        host.bind(host.bindings.filter { $0.mixerID != id } + [AudioChannelBinding(mixerID: id, deviceChannels: picks.sorted())])
         Task { await model.press("channel_add", arg: ["id": id, "name": name, "channels": 1, "input": ["device": device, "channels": picks.sorted().prefix(2).map { $0 + 1 }]]); done() }
     }
 

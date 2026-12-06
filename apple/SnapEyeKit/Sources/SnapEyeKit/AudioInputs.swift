@@ -21,15 +21,14 @@ public struct AudioChannelBinding: Codable, Equatable, Sendable, Identifiable {
 
 public enum AudioInputState: String, Sendable { case ok, missing, denied }
 
-/// What the shared mixer sheet needs from a host (Mac: AVCaptureSession; iOS: AVAudioSession). The host owns capture and
-/// feeding the engine; the sheet only lists, binds and shows state.
+/// What the shared mixer sheet needs from a host (Mac: AVCaptureSession; iOS: AVAudioSession). The host lists its devices and
+/// captures the chosen one; which device channels feed which mixer channel lives in the engine (`channel_add` / `channel_input`,
+/// read back from each channel's `input` and `device_state`), so the host only follows what the engine says.
 @MainActor public protocol StudioAudioInputHost: AnyObject {
     var devices: [AudioInputDevice] { get }
     var selectedDeviceID: String? { get }
-    var bindings: [AudioChannelBinding] { get }
     var state: AudioInputState { get }
     func select(deviceID: String?)
-    func bind(_ bindings: [AudioChannelBinding])
     var onChange: (() -> Void)? { get set }
 }
 

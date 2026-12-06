@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import SnapEyeKit
+import Combine
 
 extension StudioHost: StudioTransport { func send(_ request: String) -> String? { dispatch(json: request) } }
 
@@ -13,6 +14,7 @@ final class StudioController: ObservableObject {
     let host: StudioHost
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
     lazy var demo = DemoStudioLoader(host: host)
+    private var stateWatch: AnyCancellable?
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
     lazy var audioInputs: MacAudioInputs = {
         let inputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
@@ -20,6 +22,7 @@ final class StudioController: ObservableObject {
             host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
         }
         inputs.refreshDevices()
+        stateWatch = model.$state.sink { [weak inputs] st in inputs?.apply(channels: st.channels) }
         return inputs
     }()
     let model: StudioModel
