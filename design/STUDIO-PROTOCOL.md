@@ -64,6 +64,7 @@ One request, one reply, as JSON:
 | `{"op": "set_option", "id": "duration_ms", "value": 800}` | change an option |
 
 Reply: `{"ok": true, "state": {…}}` or `{"ok": false, "error": "plain words"}`. Errors are for a
+A refusal that a UI should say in its own words also carries `"code"`: `unknown_scene`, `unknown_layout`, `unknown_source`, `layout_no_slots`, `layout_nothing_to_show`, `bad_slots`. Map the code; `error` is English for logs.
 person to read. In Rust this is `studio_core::ui::dispatch(&mut surface, now, &request)`.
 
 The phone remote (`snapeye-remote`) serves `GET /api/state` and `POST /api/press {"id"}` today.
@@ -85,7 +86,7 @@ Studio (`studio_core::Studio`):
 | `standby` | cut to the standby scene, or return from it |
 | `title:<template>` | show a title; `arg` is an object of field values |
 | `title_off` | animate titles out |
-| `layout:<layout>` | switch the program scene to a layout (a built-in preset id such as `pip-br`, `gallery-4`, `side-by-side`, or one saved in the project), with the current layout motion |
+| `layout:<layout>` | switch the program scene to a layout (a built-in preset id such as `pip-br`, `gallery-4`, `side-by-side`, or one saved in the project), with the current layout motion. `arg` (optional): `{"scene"?: id, "slots"?: {slot: source}}`. With `slots` the layout and the sources for its positions apply in one press. Without them, positions the scene has not filled are filled from the scene's own layers (bottom first), then the project's other sources in the order they were added, each once; positions past the sources stay empty. Refused only when the project has no source (`code` `layout_nothing_to_show`) |
 
 Options: `transition` (`cut`, `fade`, `dip`, `slide`, `wipe`) and `duration_ms`; `layout_ms` (0 to 3000, how long tiles take to move) and `layout_easing` (`linear`, `ease_in_out`, `ease_out`).
 

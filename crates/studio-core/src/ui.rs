@@ -119,6 +119,20 @@ pub enum PressError {
     Unknown(String),
     #[error("{0}")]
     Refused(String),
+    /// Refused, with a stable `code` the interfaces map to their own words (the message is
+    /// English, for logs and for clients that do not know the code).
+    #[error("{message}")]
+    Coded { code: String, message: String },
+}
+
+impl PressError {
+    /// The stable code of a refusal that has one.
+    pub fn code(&self) -> Option<&str> {
+        match self {
+            PressError::Coded { code, .. } => Some(code),
+            _ => None,
+        }
+    }
 }
 
 /// Something a client can show and drive. `now` is the show clock in microseconds, supplied by
@@ -148,7 +162,13 @@ pub fn dispatch(surface: &mut dyn Surface, now: Micros, request: &Value) -> Valu
     };
     match result {
         Ok(()) => json!({"ok": true, "state": surface.state()}),
-        Err(e) => json!({"ok": false, "error": e.to_string()}),
+        Err(e) => {
+            let mut r = json!({"ok": false, "error": e.to_string()});
+            if let Some(c) = e.code() {
+                r["code"] = json!(c);
+            }
+            r
+        }
     }
 }
 

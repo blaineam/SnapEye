@@ -20,6 +20,20 @@ use crate::title::{TitleLook, TitlePlayer};
 use crate::transition::{Direction, Transition, TransitionFrame};
 use crate::ui::{Control, OptionView, PressError, StateView, Surface};
 
+impl StudioError {
+    /// A stable word for the refusals a layout press can meet, for the interfaces to translate.
+    pub fn code(&self) -> Option<&'static str> {
+        Some(match self {
+            StudioError::UnknownScene(_) => "unknown_scene",
+            StudioError::UnknownLayout(_) => "unknown_layout",
+            StudioError::UnknownSource(_) => "unknown_source",
+            StudioError::NoSlots(_) => "layout_no_slots",
+            StudioError::NothingToShow(_) => "layout_nothing_to_show",
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum StudioError {
     #[error("no scene called '{0}'")]
@@ -32,6 +46,8 @@ pub enum StudioError {
     UnknownLayout(String),
     #[error("scene '{0}' has no slots filled in, so it cannot take a layout")]
     NoSlots(String),
+    #[error("there is nothing to show in scene '{0}': add a source first")]
+    NothingToShow(String),
     #[error("a source called '{0}' already exists")]
     DuplicateSource(String),
     #[error("no source called '{0}'")]
@@ -582,6 +598,81 @@ impl Studio {
             });
         }
         Ok(())
+    }
+
+    /// What a layout press does. With `slots` (slot -> source) the layout and the sources for its
+    /// positions are applied together. Without them, the scene keeps the sources it already has in
+    /// its slots, and any position of the layout still empty is filled, in this order: the
+    /// sources the scene shows now (its layers, bottom first), then the other sources of the
+    /// project (in the order they were added), each used once. Fewer sources than positions
+    /// leaves the last positions empty (they draw nothing). Refused (`layout_nothing_to_show`)
+    /// only when the project has no source at all.
+    pub fn apply_layout(
+        &mut self,
+        now: Micros,
+        scene: Option<&str>,
+        layout: &str,
+        slots: Option<BTreeMap<Id, Id>>,
+        origin: Origin,
+    ) -> Result<(), StudioError> {
+        let scene: Id = match scene {
+            Some(s) => s.into(),
+            None => self
+                .program
+                .clone()
+                .ok_or_else(|| StudioError::UnknownScene("(nothing on air)".into()))?,
+        };
+        self.has_scene(&scene)?;
+        let lay = self
+            .project
+            .layout(layout)
+            .ok_or_else(|| StudioError::UnknownLayout(layout.into()))?;
+        let mut wanted: Vec<Id> = Vec::new();
+        for t in &lay.tiles {
+            if !wanted.contains(&t.slot) {
+                wanted.push(t.slot.clone());
+            }
+        }
+        if let Some(given) = slots {
+            for src in given.values() {
+                if !self.project.sources.iter().any(|s| &s.id == src) {
+                    return Err(StudioError::UnknownSource(src.clone()));
+                }
+            }
+            return self.set_layout_slots(now, &scene, layout, given, None, origin);
+        }
+        let mut slots = self
+            .project
+            .scene_layouts
+            .get(&scene)
+            .map(|u| u.slots.clone())
+            .unwrap_or_default();
+        if wanted.iter().all(|w| slots.contains_key(w)) {
+            return self.set_layout(now, Some(&scene), layout, None, origin);
+        }
+        let mut pool: Vec<Id> = Vec::new();
+        if let Some(sc) = self.project.scene(&scene) {
+            pool.extend(sc.layers.iter().map(|l| l.source.clone()));
+        }
+        pool.extend(self.project.sources.iter().map(|s| s.id.clone()));
+        let mut unused: Vec<Id> = Vec::new();
+        for id in pool {
+            if !slots.values().any(|v| *v == id) && !unused.contains(&id) {
+                unused.push(id);
+            }
+        }
+        let mut unused = unused.into_iter();
+        for w in wanted {
+            if let std::collections::btree_map::Entry::Vacant(e) = slots.entry(w) {
+                if let Some(src) = unused.next() {
+                    e.insert(src);
+                }
+            }
+        }
+        if slots.is_empty() {
+            return Err(StudioError::NothingToShow(scene));
+        }
+        self.set_layout_slots(now, &scene, layout, slots, None, origin)
     }
 
     /// Switch a scene to a layout and, in the same move, change which source fills which slot (a
@@ -1767,7 +1858,27 @@ impl Surface for Studio {
                         })
                     })
                 } else if let Some(l) = id.strip_prefix("layout:") {
-                    self.set_layout(now, None, l, None, Origin::Manual)
+                    // `arg` may name the scene (`{"scene": "wide"}`; the program's by default) and
+                    // the source for each position (`{"slots": {"cam1": "cam2"}}`).
+                    let scene = arg.and_then(|a| a.get("scene")).and_then(Value::as_str);
+                    let slots = arg.and_then(|a| a.get("slots")).and_then(Value::as_object);
+                    let slots = match slots {
+                        Some(o) => {
+                            let mut m = BTreeMap::new();
+                            for (k, v) in o {
+                                let Some(v) = v.as_str() else {
+                                    return Err(PressError::Coded {
+                                        code: "bad_slots".into(),
+                                        message: "slots map each position to a source id".into(),
+                                    });
+                                };
+                                m.insert(k.clone(), v.to_string());
+                            }
+                            Some(m)
+                        }
+                        None => None,
+                    };
+                    self.apply_layout(now, scene, l, slots, Origin::Manual)
                 } else if let Some(t) = id.strip_prefix("title:") {
                     let values = arg
                         .and_then(Value::as_object)
@@ -1789,7 +1900,13 @@ impl Surface for Studio {
                 }
             }
         };
-        r.map_err(|e| PressError::Refused(e.to_string()))
+        r.map_err(|e| match e.code() {
+            Some(code) => PressError::Coded {
+                code: code.into(),
+                message: e.to_string(),
+            },
+            None => PressError::Refused(e.to_string()),
+        })
     }
 
     fn set_option(&mut self, _now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
@@ -5238,6 +5355,92 @@ mod tests {
             before,
             "no jump at the interruption"
         );
+    }
+
+    #[test]
+    fn every_layout_can_be_pressed_on_a_scene_with_no_slots_filled() {
+        // The iPhone sends the layout alone: the scene "wide" shows cam1 and has no slots.
+        for l in layout::presets::all() {
+            let mut s = Studio::new(project());
+            s.switch(0, "wide", None, Origin::Manual).unwrap();
+            let r = s.press(
+                ms(10),
+                &format!("layout:{}", l.id),
+                Some(&json!({"scene": "wide"})),
+            );
+            assert_eq!(r, Ok(()), "layout {}", l.id);
+            let u = &s.project().scene_layouts["wide"];
+            let needs: std::collections::BTreeSet<_> = l.tiles.iter().map(|t| &t.slot).collect();
+            // The first position gets what the scene shows now, the next ones the other sources
+            // in project order; each source once, and positions past the sources stay empty.
+            let first = l.tiles[0].slot.clone();
+            assert_eq!(
+                u.slots.get(&first).map(String::as_str),
+                Some("cam1"),
+                "{}",
+                l.id
+            );
+            assert_eq!(u.slots.len(), needs.len().min(3), "{}", l.id);
+            let mut used: Vec<_> = u.slots.values().collect();
+            used.sort();
+            used.dedup();
+            assert_eq!(used.len(), u.slots.len(), "each source once in {}", l.id);
+            // And it ends on the layout, with its tiles on screen.
+            assert_eq!(
+                s.current_layout("wide").map(String::as_str),
+                Some(l.id.as_str())
+            );
+            assert!(!s.scene_tiles("wide", secs(60)).is_empty(), "{}", l.id);
+        }
+    }
+
+    #[test]
+    fn a_layout_press_can_bring_the_sources_for_its_positions() {
+        let mut s = Studio::new(project());
+        s.switch(0, "wide", None, Origin::Manual).unwrap();
+        let r = s.press(
+            ms(10),
+            "layout:side-by-side",
+            Some(&json!({"scene": "wide", "slots": {"cam1": "cam2", "cam2": "cam3"}})),
+        );
+        assert_eq!(r, Ok(()));
+        let u = &s.project().scene_layouts["wide"];
+        assert_eq!(u.slots["cam1"], "cam2");
+        assert_eq!(u.slots["cam2"], "cam3");
+        let r = s.press(
+            ms(20),
+            "layout:pip-br",
+            Some(&json!({"slots": {"cam1": "ghost"}})),
+        );
+        assert!(
+            matches!(&r, Err(PressError::Coded { code, .. }) if code == "unknown_source"),
+            "{r:?}"
+        );
+    }
+
+    #[test]
+    fn a_layout_with_nothing_to_show_is_refused_with_a_stable_code() {
+        let mut p = Project::new("empty");
+        p.scenes.push(Scene {
+            id: "blank".into(),
+            name: "Blank".into(),
+            layers: vec![],
+        });
+        let mut s = Studio::new(p);
+        s.switch(0, "blank", None, Origin::Manual).unwrap();
+        let r = dispatch(
+            &mut s,
+            ms(10),
+            &json!({"op": "press", "id": "layout:pip-br", "arg": {"scene": "blank"}}),
+        );
+        assert_eq!(r["ok"], false);
+        assert_eq!(r["code"], "layout_nothing_to_show");
+        let r = dispatch(
+            &mut s,
+            ms(20),
+            &json!({"op": "press", "id": "layout:nope", "arg": {"scene": "blank"}}),
+        );
+        assert_eq!(r["code"], "unknown_layout");
     }
 
     #[test]
