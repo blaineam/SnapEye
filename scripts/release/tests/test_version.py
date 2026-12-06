@@ -77,11 +77,13 @@ class Files(unittest.TestCase):
         self.assertEqual(run(d, "check").returncode, 0)
 
     def test_check_fails_on_each_kind_of_drift(self):
+        # Whatever version the repository is at: these tests must keep passing after a release.
+        cur = (sandbox() / "VERSION").read_text().strip()
         for rel, old, new in [
-            ("crates/snapeye-app/tauri.conf.json", '"version": "0.1.0"', '"version": "9.9.9"'),
-            ("flake.nix", 'version = "0.1.0";', 'version = "9.9.9";'),
-            ("apple/iOS/project.yml", 'MARKETING_VERSION: "0.1.0"', 'MARKETING_VERSION: "9.9.9"'),
-            ("android/app/build.gradle.kts", '?: "0.1.0"', '?: "9.9.9"'),
+            ("crates/snapeye-app/tauri.conf.json", f'"version": "{cur}"', '"version": "9.9.9"'),
+            ("flake.nix", f'version = "{cur}";', 'version = "9.9.9";'),
+            ("apple/iOS/project.yml", f'MARKETING_VERSION: "{cur}"', 'MARKETING_VERSION: "9.9.9"'),
+            ("android/app/build.gradle.kts", f'?: "{cur}"', '?: "9.9.9"'),
         ]:
             d = sandbox()
             p = d / rel
@@ -100,7 +102,10 @@ class Files(unittest.TestCase):
     def test_check_fails_on_stale_lockfile(self):
         d = sandbox()
         lock = d / "Cargo.lock"
-        lock.write_text(lock.read_text().replace('name = "snapeye-core"\nversion = "0.1.0"', 'name = "snapeye-core"\nversion = "0.0.9"'))
+        cur = (d / "VERSION").read_text().strip()
+        want = f'name = "snapeye-core"\nversion = "{cur}"'
+        self.assertIn(want, lock.read_text())
+        lock.write_text(lock.read_text().replace(want, 'name = "snapeye-core"\nversion = "0.0.9"'))
         self.assertEqual(run(d, "check").returncode, 1)
 
     def test_set_rejects_garbage_and_changes_nothing(self):

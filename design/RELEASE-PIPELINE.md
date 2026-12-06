@@ -196,7 +196,7 @@ attach unsigned dry-run files to the GitHub release.
 | `SNAPEYE_SIGN_PFX_BASE64`, `SNAPEYE_SIGN_PFX_PASSWORD` | repository | Windows Authenticode certificate as `base64 -i cert.pfx`. Optional; without it SmartScreen warns |
 | `MACOS_DEVELOPER_ID_P12_BASE64`, `MACOS_DEVELOPER_ID_P12_PASSWORD` | repository | "Developer ID Application" certificate exported from Keychain as .p12, base64 |
 | `MACOS_DEVELOPER_ID_IDENTITY` | repository | The certificate's common name, e.g. `Developer ID Application: Name (TEAMID)` |
-| `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, `MACOS_NOTARY_APP_PASSWORD` | repository | Apple ID, team id, and an app-specific password from appleid.apple.com |
+| (notarisation) | - | Uses the App Store Connect key below (`notarytool --key`); no Apple ID or app-specific password is needed |
 | `ASC_KEY_P8_BASE64`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID` | repository (build) and environments `release`, `release-promote` | App Store Connect > Users and Access > Integrations > Team Keys: a key with the App Manager role (needed for cloud signing, upload, TestFlight and review). `.p8` as `base64 -i AuthKey_X.p8` |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | repository | The upload keystore (`android/tools/setup-signing.sh` creates it and `android/signing-cert.sha256`, which must be committed) |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | environments `release`, `release-promote` | Google Cloud service account with the Play Android Developer API on, invited in Play Console > Users and permissions with release rights for SnapEye Studio. The JSON key's text |
