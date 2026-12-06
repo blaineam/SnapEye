@@ -17,7 +17,7 @@ class AppLaunchTest {
         compose.onNodeWithTag("tab-remote").performClick()
         compose.onNodeWithTag("scan").assertIsDisplayed()
         compose.onNodeWithTag("tab-capture").performClick()
-        compose.onNodeWithTag("allow-capture").performClick()
+        compose.onNodeWithTag("record").performClick()
         compose.onNodeWithText("Capture the screen").assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()
         compose.onNodeWithTag("tab-about").performClick()

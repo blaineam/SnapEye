@@ -1,6 +1,7 @@
 package com.blainemiller.snapeye.camera
 
 import android.app.Service
+import com.blainemiller.snapeye.R
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -27,7 +28,7 @@ class PhoneCameraService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
-        val n = Notify.build(this, "Phone camera on", "Streaming to your computer. Tap to open.", STOP, PhoneCameraService::class.java)
+        val n = Notify.build(this, getString(R.string.notif_camera_title), getString(R.string.notif_camera_text), STOP, PhoneCameraService::class.java)
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (_link.value == null) {
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "snapeye:phone-camera").apply { acquire(6 * 60 * 60 * 1000L) }

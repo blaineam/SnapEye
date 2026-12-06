@@ -2,16 +2,28 @@ package com.blainemiller.snapeye.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.Settings
 import android.os.Build
+import android.provider.Settings
+import android.text.format.DateUtils
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,123 +31,196 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.capture.CameraBubble
 import com.blainemiller.snapeye.capture.CaptureService
 import com.blainemiller.snapeye.capture.CaptureState
+import com.blainemiller.snapeye.capture.Library
+import com.blainemiller.snapeye.capture.Recording
+import com.blainemiller.snapeye.capture.clockText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+/** What to do as soon as Android has allowed screen capture. */
+private enum class Wanted { None, Record, Shot }
+
+/**
+ * One main action: record the screen. A screenshot is the smaller second one. When a recording ends it opens
+ * in the player, to cut it down or keep stills from it; older recordings are listed underneath.
+ */
 @Composable
 fun CaptureScreen() {
     val context = LocalContext.current
     val state by CaptureService.state.collectAsState()
-    var mic by remember { mutableStateOf(false) }
-    var system by remember { mutableStateOf(false) }
-    var explain by remember { mutableStateOf(false) }
-    var bubble by remember { mutableStateOf(false) }
+    var mic by rememberSaveable { mutableStateOf(false) }
+    var system by rememberSaveable { mutableStateOf(false) }
+    var bubble by rememberSaveable { mutableStateOf(false) }
     var askBubble by remember { mutableStateOf(false) }
+    var explain by remember { mutableStateOf(Wanted.None) }
+    var wanted by rememberSaveable { mutableStateOf(Wanted.None) }
+    var playing by remember { mutableStateOf<Recording?>(null) }
+    var wasRecording by rememberSaveable { mutableStateOf(false) }
+    var library by remember { mutableStateOf(0) }
+
+    fun record() = CaptureService.record(context, mic, bubble && CameraBubble.canShow(context), system)
+
+    var recordings by remember { mutableStateOf(emptyList<Recording>()) }
+    LaunchedEffect(state, library, playing) {
+        recordings = withContext(Dispatchers.IO) { runCatching { Library(context.contentResolver).videos() }.getOrDefault(emptyList()) }
+    }
+
+    LaunchedEffect(state) {
+        val s = state
+        if (s is CaptureState.Ready) {
+            when (wanted) {
+                Wanted.Record -> { wanted = Wanted.None; record() }
+                // The first picture is taken a moment later, once Android's own dialog has gone.
+                Wanted.Shot -> { wanted = Wanted.None; kotlinx.coroutines.delay(700); CaptureService.screenshot(context) }
+                Wanted.None -> {}
+            }
+            if (wasRecording && s.lastIsVideo && s.lastSaved != null) {
+                wasRecording = false
+                playing = withContext(Dispatchers.IO) { Library(context.contentResolver).videos().firstOrNull { it.uri == s.lastSaved } }
+            }
+        }
+        if (s is CaptureState.Recording) wasRecording = true
+    }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) CaptureService.begin(context, r.resultCode, r.data)
+        if (r.resultCode == Activity.RESULT_OK) CaptureService.begin(context, r.resultCode, r.data) else wanted = Wanted.None
     }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { consent.launch(CaptureService.consentIntent(context)) }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) bubble = true }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) mic = true }
     val sysPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) system = true }
 
+    fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+
     if (askBubble) Rationale(
-        "Show your camera on the video",
-        "A small round window with your front camera floats over the screen, so it is part of the recording. " +
-            "Android needs you to allow SnapEye to display over other apps; the next screen is Android's own. Drag the window anywhere.",
+        stringResource(R.string.bubble_title), stringResource(R.string.bubble_text),
         onContinue = {
             askBubble = false
             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
         },
         onCancel = { askBubble = false },
     )
-    if (explain) Rationale(
-        "Capture the screen",
-        "Android will ask you to allow SnapEye to record or capture your screen, and may let you pick one app or the whole screen. " +
-            "Pictures and videos are saved in your gallery (Pictures/SnapEye and Movies/SnapEye) and go nowhere else. " +
-            "A notification shows while the screen is being captured, and you can stop from it.",
+    if (explain != Wanted.None) Rationale(
+        stringResource(R.string.capture_rationale_title), stringResource(R.string.capture_rationale),
         onContinue = {
-            explain = false
-            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                notif.launch(Manifest.permission.POST_NOTIFICATIONS)
+            wanted = explain
+            explain = Wanted.None
+            if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) notif.launch(Manifest.permission.POST_NOTIFICATIONS)
             else consent.launch(CaptureService.consentIntent(context))
         },
-        onCancel = { explain = false },
+        onCancel = { explain = Wanted.None },
     )
 
-    Page("Capture") {
+    val open = playing
+    if (open != null) {
+        PlayerScreen(open, onBack = { playing = null; library++ })
+        return
+    }
+
+    Page(stringResource(R.string.tab_capture)) {
         when (val s = state) {
-            CaptureState.Idle -> Card {
-                Text("Screenshots and screen video", style = MaterialTheme.typography.titleMedium)
+            is CaptureState.Recording -> Card {
+                Text(stringResource(R.string.capture_recording), color = Snap.Rec, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Capture this phone's screen, with or without the microphone. Saved in your gallery, nowhere else.",
+                    stringResource(
+                        when {
+                            s.withMic && s.withSystemAudio -> R.string.capture_with_both
+                            s.withMic -> R.string.capture_with_mic
+                            s.withSystemAudio -> R.string.capture_with_system
+                            else -> R.string.capture_screen_only
+                        },
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button({ explain = true }, Modifier.fillMaxWidth().testTag("allow-capture")) { Text("Allow screen capture") }
+                s.notice?.let { Text(it, Modifier.testTag("recording-notice"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Button(
+                    { CaptureService.stopRecording(context) }, Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("stop-recording"),
+                    colors = ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White),
+                ) { Text(stringResource(R.string.capture_stop)) }
             }
-            is CaptureState.Ready -> {
+            else -> {
+                val ready = s as? CaptureState.Ready
                 Card {
-                    Text("Ready", style = MaterialTheme.typography.titleMedium)
-                    s.message?.let { Text(it, Modifier.testTag("capture-message"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Button({ CaptureService.screenshot(context) }, Modifier.fillMaxWidth().testTag("shot")) { Text("Take a screenshot") }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Record the microphone")
-                        Switch(mic, { on ->
-                            if (!on) mic = false
-                            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true
-                            else micPerm.launch(Manifest.permission.RECORD_AUDIO)
-                        }, Modifier.testTag("mic"))
+                    Text(stringResource(R.string.capture_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ready?.message?.let { Text(it, Modifier.testTag("capture-message"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Button(
+                        { if (ready == null) explain = Wanted.Record else record() },
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("record"),
+                        colors = ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White),
+                    ) { Text(stringResource(R.string.capture_record), style = MaterialTheme.typography.titleMedium) }
+                    Option(stringResource(R.string.capture_mic), mic, "mic") { on ->
+                        if (!on) mic = false else if (granted(Manifest.permission.RECORD_AUDIO)) mic = true else micPerm.launch(Manifest.permission.RECORD_AUDIO)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Record sound from other apps")
-                        Switch(system, { on ->
-                            if (!on) system = false
-                            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) system = true
-                            else sysPerm.launch(Manifest.permission.RECORD_AUDIO)
-                        }, Modifier.testTag("system-audio"))
+                    Option(stringResource(R.string.capture_system), system, "system-audio") { on ->
+                        if (!on) system = false else if (granted(Manifest.permission.RECORD_AUDIO)) system = true else sysPerm.launch(Manifest.permission.RECORD_AUDIO)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Show my camera on the video")
-                        Switch(bubble, { on ->
-                            if (!on) bubble = false
-                            else if (CameraBubble.canShow(context)) bubble = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED || run { cam.launch(Manifest.permission.CAMERA); false }
-                            else askBubble = true
-                        }, Modifier.testTag("bubble"))
+                    Option(stringResource(R.string.capture_bubble), bubble, "bubble") { on ->
+                        if (!on) bubble = false
+                        else if (!CameraBubble.canShow(context)) askBubble = true
+                        else if (granted(Manifest.permission.CAMERA)) bubble = true else cam.launch(Manifest.permission.CAMERA)
                     }
-                    Button({ CaptureService.record(context, mic, bubble && CameraBubble.canShow(context), system) }, Modifier.fillMaxWidth().testTag("record")) { Text("Start recording") }
+                    OutlinedButton(
+                        { if (ready == null) explain = Wanted.Shot else CaptureService.screenshot(context) },
+                        Modifier.fillMaxWidth().testTag("shot"),
+                    ) { Text(stringResource(R.string.capture_shot)) }
                 }
-                OutlinedButton({ CaptureService.end(context) }, Modifier.testTag("end-capture")) { Text("Stop sharing the screen") }
-            }
-            is CaptureState.Recording -> {
+                if (ready != null) OutlinedButton({ CaptureService.end(context) }, Modifier.testTag("end-capture")) { Text(stringResource(R.string.capture_end)) }
                 Card {
-                    Text("Recording", color = Snap.Rec, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            s.withMic && s.withSystemAudio -> "Screen, microphone and sound from other apps"
-                            s.withMic -> "Screen and microphone"
-                            s.withSystemAudio -> "Screen and sound from other apps"
-                            else -> "Screen only"
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    s.notice?.let { Text(it, Modifier.testTag("recording-notice"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Button({ CaptureService.stopRecording(context) }, Modifier.fillMaxWidth().testTag("stop-recording"),
-                        colors = ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = androidx.compose.ui.graphics.Color.White)) { Text("Stop recording") }
+                    Text(stringResource(R.string.recordings_title), style = MaterialTheme.typography.titleMedium)
+                    if (recordings.isEmpty()) Text(stringResource(R.string.recordings_none), Modifier.testTag("no-recordings"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    for ((i, r) in recordings.take(30).withIndex()) RecordingRow(context, r, "recording-$i") { playing = r }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Option(label: String, on: Boolean, tag: String, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, Modifier.weight(1f))
+        Switch(on, change, Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun RecordingRow(context: Context, r: Recording, tag: String, open: () -> Unit) {
+    var thumb by remember(r.uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(r.uri) {
+        thumb = withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(r.uri, Size(256, 256), null) }.getOrNull() }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = open).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp), contentScale = ContentScale.Crop) }
+        }
+        Column(Modifier.width(220.dp)) {
+            Text(DateUtils.formatDateTime(context, r.addedSec * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH))
+            Text(clockText(r.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

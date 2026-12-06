@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.blainemiller.snapeye.R
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -42,7 +44,7 @@ fun Rationale(title: String, text: String, onContinue: () -> Unit, onCancel: () 
         onDismissRequest = onCancel,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton(onContinue) { Text("Continue") } },
-        dismissButton = { TextButton(onCancel) { Text("Not now") } },
+        confirmButton = { TextButton(onContinue) { Text(stringResource(R.string.continue_)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.not_now)) } },
     )
 }

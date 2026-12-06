@@ -1,5 +1,8 @@
 package com.blainemiller.snapeye.remote
 
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -11,6 +14,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /** The phone remote of `crates/snapeye-remote`, with a fake server that behaves like it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class RemoteClientTest {
     private val server = MockWebServer().apply { start() }
     @After fun stop() = server.shutdown()

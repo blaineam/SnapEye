@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.blainemiller.snapeye.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -56,8 +58,8 @@ fun QrScanner(onResult: (String) -> Unit, onClose: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (!it) onClose() }
     if (!asked) {
         Rationale(
-            "Camera to scan the code",
-            "SnapEye uses the camera only to read the code on your computer's screen. The picture is not saved or sent anywhere.",
+            stringResource(R.string.qr_title),
+            stringResource(R.string.qr_text),
             onContinue = { asked = true; launcher.launch(Manifest.permission.CAMERA) }, onCancel = onClose,
         )
         return
@@ -87,7 +89,7 @@ fun QrScanner(onResult: (String) -> Unit, onClose: () -> Unit) {
                 }, ContextCompat.getMainExecutor(c))
                 view
             }, modifier = Modifier.fillMaxSize())
-            Button(onClose, Modifier.align(Alignment.BottomCenter).padding(32.dp)) { Text("Cancel") }
+            Button(onClose, Modifier.align(Alignment.BottomCenter).padding(32.dp)) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

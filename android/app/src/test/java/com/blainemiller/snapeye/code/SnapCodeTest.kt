@@ -1,5 +1,8 @@
 package com.blainemiller.snapeye.code
 
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -8,6 +11,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /** The connection-code format of docs/app/phone.js, proven against the shared golden vectors. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SnapCodeTest {
     // web-tests/fixtures/codes.json is the single copy; the browser tests read the same file.
     private fun golden(): List<Triple<String, String, Description>> {

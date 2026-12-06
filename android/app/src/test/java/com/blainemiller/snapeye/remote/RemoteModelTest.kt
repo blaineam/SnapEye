@@ -1,5 +1,8 @@
 package com.blainemiller.snapeye.remote
 
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -7,6 +10,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class RemoteModelTest {
     private class Fake(var fail: RemoteException? = null) : RemoteApi {
         val pressed = mutableListOf<String>()

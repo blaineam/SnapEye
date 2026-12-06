@@ -1,5 +1,7 @@
 package com.blainemiller.snapeye.code
 
+import com.blainemiller.snapeye.R
+import com.blainemiller.snapeye.Say
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater
@@ -29,8 +31,8 @@ object SnapCode {
     fun decode(code: String): Description {
         val text = code.trim().replace(Regex("\\s+"), "")
         val m = Regex("([01])([A-Za-z0-9_-]+)$").find(text)
-            ?: throw SnapCodeException("That doesn't look like a SnapEye code.")
-        val damaged = SnapCodeException("That code is damaged or incomplete. Copy it again in full.")
+            ?: throw SnapCodeException(Say.t(R.string.err_code_not_snapeye))
+        val damaged = SnapCodeException(Say.t(R.string.err_code_damaged))
         try {
             var bytes = Base64.getUrlDecoder().decode(m.groupValues[2])
             if (m.groupValues[1] == "1") bytes = inflate(bytes)

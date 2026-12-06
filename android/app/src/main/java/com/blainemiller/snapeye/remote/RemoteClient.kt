@@ -1,5 +1,7 @@
 package com.blainemiller.snapeye.remote
 
+import com.blainemiller.snapeye.R
+import com.blainemiller.snapeye.Say
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -11,9 +13,110 @@ import org.json.JSONObject
 
 class RemoteException(message: String) : Exception(message)
 
-data class Control(val id: String, val label: String, val active: Boolean, val primary: Boolean)
+data class Control(val id: String, val label: String, val active: Boolean, val primary: Boolean, val disabled: Boolean = false)
 
-data class RemoteState(val title: String, val status: String, val live: Boolean, val controls: List<Control>)
+/** One press of the Studio protocol: an id, and an optional object of arguments. */
+data class Press(val id: String, val arg: JSONObject? = null)
+
+/** A title (or other graphic) in the Studio's one list; `on` says whether it is on screen now. */
+data class GalleryEntry(val id: String, val name: String, val kind: String, val on: Boolean, val show: Press?, val hide: Press?)
+
+/** An entry of the state's `items`: a scene, a mixer channel or bus, or the titles list. */
+data class Item(
+    val kind: String, val id: String, val name: String,
+    val program: Boolean = false, val preview: Boolean = false,
+    val peakDb: Double? = null, val holdDb: Double? = null, val mute: Boolean = false,
+    val gallery: List<GalleryEntry> = emptyList(),
+)
+
+/** A setting of the Studio (design/STUDIO-PROTOCOL.md): `gain:<channel>` is a fader, in dB. */
+data class Option(val id: String, val label: String, val type: String, val value: Double?, val min: Double?, val max: Double?)
+
+data class RemoteState(
+    val title: String, val status: String, val live: Boolean, val controls: List<Control>,
+    val items: List<Item> = emptyList(), val options: List<Option> = emptyList(),
+    val program: String? = null, val previewScene: String? = null,
+) {
+    val channels get() = items.filter { it.kind == "channel" }
+    val buses get() = items.filter { it.kind == "bus" }
+    val hasMeters get() = items.any { it.peakDb != null }
+
+    /** The scenes to switch between: the Studio's scene items, or else the `preview:<scene>` buttons. */
+    val scenes: List<Item>
+        get() {
+            val fromItems = items.filter { it.kind == "scene" }.map {
+                it.copy(
+                    program = it.program || it.id == program,
+                    preview = it.preview || (it.id == previewScene && it.id != program),
+                )
+            }
+            if (fromItems.isNotEmpty()) return fromItems
+            return controls.filter { it.id.startsWith("preview:") }.map { Item("scene", it.id.removePrefix("preview:"), it.label, program = it.active) }
+        }
+
+    /** The press that puts a scene in the preview. */
+    fun previewControl(scene: String): String = "preview:$scene"
+
+    /** Designed titles, from the Studio's titles list, or else the `title:<graphic>` buttons. */
+    val titleEntries: List<GalleryEntry>
+        get() {
+            val gallery = items.firstOrNull { it.kind == "titles" }?.gallery.orEmpty().filter { it.show != null || it.hide != null }
+            if (gallery.isNotEmpty()) return gallery
+            return controls.filter { it.id.startsWith("title:") }.map { GalleryEntry(it.id, it.label, "title", it.active, Press(it.id), null) }
+        }
+
+    fun faderFor(item: Item): Option? =
+        options.firstOrNull { it.id == (if (item.kind == "bus") "busgain:${item.id}" else "gain:${item.id}") && it.type == "range" }
+
+    companion object {
+        fun parse(o: JSONObject): RemoteState {
+            val arr = o.optJSONArray("controls")
+            val controls = (0 until (arr?.length() ?: 0)).map {
+                val c = arr!!.getJSONObject(it)
+                Control(c.getString("id"), c.optString("label", c.getString("id")), c.optBoolean("active"), c.optBoolean("primary"), c.optBoolean("disabled"))
+            }
+            val items = o.optJSONArray("items").objects().mapNotNull { parseItem(it) }
+            val options = o.optJSONArray("options").objects().mapNotNull { parseOption(it) }
+            val pv = o.optJSONObject("preview")
+            return RemoteState(
+                o.optString("title", "SnapEye"), o.optString("status"), o.optBoolean("live"), controls, items, options,
+                pv?.optString("program")?.ifEmpty { null }, pv?.optString("preview")?.ifEmpty { null },
+            )
+        }
+    }
+}
+
+private fun org.json.JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
+
+private fun parseItem(o: JSONObject): Item? {
+    val kind = o.optString("kind")
+    val id = o.optString("id")
+    if (kind.isEmpty()) return null
+    val peak = if (o.has("peak_db") && !o.isNull("peak_db")) o.optDouble("peak_db") else null
+    val hold = if (o.has("hold_db") && !o.isNull("hold_db")) o.optDouble("hold_db") else null
+    val gallery = o.optJSONArray("gallery").objects().mapNotNull { g ->
+        val gid = g.optString("id")
+        if (gid.isEmpty()) null else GalleryEntry(
+            gid, g.optString("name", gid), g.optString("type"), g.optBoolean("on"),
+            pressOf(g.opt("show")), pressOf(g.opt("hide")),
+        )
+    }
+    return Item(kind, id, o.optString("name", id), o.optBoolean("program"), o.optBoolean("preview"), peak, hold, o.optBoolean("mute"), gallery)
+}
+
+private fun pressOf(v: Any?): Press? = when (v) {
+    is String -> Press(v)
+    is JSONObject -> v.optString("press").ifEmpty { null }?.let { Press(it, v.optJSONObject("arg")) }
+    else -> null
+}
+
+private fun parseOption(o: JSONObject): Option? {
+    val id = o.optString("id")
+    if (id.isEmpty()) return null
+    val type = o.optString("type")
+    fun num(k: String) = if (o.has(k) && !o.isNull(k) && o.opt(k) is Number) o.getDouble(k) else null
+    return Option(id, o.optString("label", id), type, num("value"), num("min"), num("max"))
+}
 
 /** The link SnapEye shows as a QR code: `http://<lan address>:<port>/?t=<token>`. */
 data class PairingLink(val base: String, val token: String, val session: String? = null) {
@@ -54,6 +157,8 @@ interface RemoteApi : SignalApi {
     suspend fun pair()
     suspend fun state(): RemoteState
     suspend fun press(id: String)
+    /** `{"op":"press","id":..,"arg":..}` or `{"op":"set_option","id":..,"value":..}` (design/STUDIO-PROTOCOL.md). */
+    suspend fun studio(request: JSONObject) {}
 }
 
 class RemoteClient(private val base: String, private val token: String) : RemoteApi {
@@ -62,21 +167,35 @@ class RemoteClient(private val base: String, private val token: String) : Remote
     /** Opens the pairing link once, the way a browser would, so the host knows this device. */
     override suspend fun pair() {
         call("GET", "/?t=$token", null, followRedirects = false, withCookie = false) { code, _ ->
-            if (code != 303 && code != 200) throw RemoteException("That link isn't from this SnapEye. Scan the code in SnapEye's settings again.")
+            if (code != 303 && code != 200) throw RemoteException(Say.t(R.string.err_link_not_from))
         }
     }
 
-    override suspend fun state(): RemoteState = call("GET", "/api/state", null) { code, body ->
+    /** Whether the host is a Studio that answers the slim state; unknown until the first full one. */
+    @Volatile private var slim: Boolean? = null
+
+    /**
+     * The first read is the whole state. A Studio (it has items) is then polled with the slim state, the
+     * live part only (design/STUDIO-PROTOCOL.md, "Slim state and catalogs"). The catalogs it leaves out are
+     * shipped title designs, fonts and layouts, none of which the phone shows, so they are never fetched.
+     */
+    override suspend fun state(): RemoteState {
+        if (slim == true) slimState()?.let { return it }
+        val full = fullState()
+        if (slim == null && full.items.isNotEmpty()) slim = true
+        return full
+    }
+
+    private suspend fun slimState(): RemoteState? = call("POST", "/api/studio", """{"op":"state","slim":true}""") { code, body ->
+        if (code == 404 || code == 422) { slim = false; return@call null }
         check(code, body)
-        try {
-            val o = JSONObject(body)
-            val arr = o.optJSONArray("controls")
-            val controls = (0 until (arr?.length() ?: 0)).map {
-                val c = arr!!.getJSONObject(it)
-                Control(c.getString("id"), c.optString("label", c.getString("id")), c.optBoolean("active"), c.optBoolean("primary"))
-            }
-            RemoteState(o.optString("title", "SnapEye"), o.optString("status"), o.optBoolean("live"), controls)
-        } catch (_: JSONException) { throw RemoteException("SnapEye sent something this app doesn't understand.") }
+        try { RemoteState.parse(JSONObject(body).getJSONObject("state")) }
+        catch (_: JSONException) { throw RemoteException(Say.t(R.string.err_not_understood)) }
+    }
+
+    private suspend fun fullState(): RemoteState = call("GET", "/api/state", null) { code, body ->
+        check(code, body)
+        try { RemoteState.parse(JSONObject(body)) } catch (_: JSONException) { throw RemoteException(Say.t(R.string.err_not_understood)) }
     }
 
     override suspend fun press(id: String) {
@@ -84,7 +203,18 @@ class RemoteClient(private val base: String, private val token: String) : Remote
         call("POST", "/api/press", body) { code, text ->
             if (code == 422) {
                 val reason = try { JSONObject(text).optString("error") } catch (_: JSONException) { "" }
-                throw RemoteException(reason.ifEmpty { "SnapEye couldn't do that." })
+                throw RemoteException(reason.ifEmpty { Say.t(R.string.err_cannot_do) })
+            }
+            check(code, text)
+        }
+    }
+
+    /** A request in Studio's protocol (`POST /api/studio`): a press with arguments, or a setting. */
+    override suspend fun studio(request: JSONObject) {
+        call("POST", "/api/studio", JSONObject(request.toString()).put("slim", true).toString()) { code, text ->
+            if (code == 422) {
+                val reason = try { JSONObject(text).optString("error") } catch (_: JSONException) { "" }
+                throw RemoteException(reason.ifEmpty { Say.t(R.string.err_cannot_do) })
             }
             check(code, text)
         }
@@ -93,7 +223,7 @@ class RemoteClient(private val base: String, private val token: String) : Remote
     /** The computer's offer code waiting in its mailbox. */
     override suspend fun offer(id: String): String = call("GET", "/api/signal/offer/$id", null) { code, body ->
         mailboxCheck(code, body)
-        try { JSONObject(body).getString("offer") } catch (_: JSONException) { throw RemoteException("SnapEye sent something this app doesn't understand.") }
+        try { JSONObject(body).getString("offer") } catch (_: JSONException) { throw RemoteException(Say.t(R.string.err_not_understood)) }
     }
 
     /** Hands the answer back so the computer picks it up by itself. */
@@ -105,14 +235,14 @@ class RemoteClient(private val base: String, private val token: String) : Remote
         if (code == 200) return
         val reason = try { JSONObject(body).optString("error") } catch (_: JSONException) { "" }
         if (code == 401) check(code, body)
-        throw RemoteException(reason.ifEmpty { "SnapEye answered $code." })
+        throw RemoteException(reason.ifEmpty { Say.t(R.string.err_answered, code) })
     }
 
     private fun check(code: Int, body: String) {
         when (code) {
             200 -> Unit
-            401 -> throw RemoteException("SnapEye doesn't know this phone. Please pair again.")
-            else -> throw RemoteException("SnapEye answered $code${if (body.isNotBlank()) ": ${body.take(80)}" else ""}.")
+            401 -> throw RemoteException(Say.t(R.string.err_pair_again))
+            else -> throw RemoteException(Say.t(R.string.err_answered, code) + if (body.isNotBlank()) " ${body.take(80)}" else "")
         }
     }
 
@@ -137,7 +267,7 @@ class RemoteClient(private val base: String, private val token: String) : Remote
             val stream = if (code >= 400) conn.errorStream else conn.inputStream
             read(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
         } catch (e: IOException) {
-            throw RemoteException("Can't reach SnapEye. Check that the phone and the computer are on the same network.")
+            throw RemoteException(Say.t(R.string.err_unreachable))
         } finally { conn.disconnect() }
     }
 }

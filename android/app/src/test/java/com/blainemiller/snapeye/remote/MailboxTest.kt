@@ -1,5 +1,8 @@
 package com.blainemiller.snapeye.remote
 
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import com.blainemiller.snapeye.camera.Mailbox
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -15,6 +18,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /** The phone-camera mailbox of `snapeye-remote` (`/api/signal/...`), with a host that follows it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class MailboxTest {
     private val answers = HashMap<String, String>()
     private val seen = ArrayList<String>()

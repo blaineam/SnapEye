@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.blainemiller.snapeye.remote.MemoryPairingStore
 import com.blainemiller.snapeye.remote.RemoteModel
@@ -98,7 +99,7 @@ class RemoteScreenTest {
         compose.onNodeWithTag("pair-button").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("forget") > 0 }
         compose.onNodeWithTag("forget").performClick()
-        compose.onNodeWithTag("scan").assertIsDisplayed()
+        compose.onNodeWithTag("scan").performScrollTo().assertIsDisplayed()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String) =

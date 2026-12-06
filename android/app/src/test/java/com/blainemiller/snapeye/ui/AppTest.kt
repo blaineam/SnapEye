@@ -29,7 +29,7 @@ class AppTest {
         compose.onNodeWithTag("tab-remote").performClick()
         compose.onNodeWithTag("scan").assertIsDisplayed()
         compose.onNodeWithTag("tab-capture").performClick()
-        compose.onNodeWithTag("allow-capture").assertIsDisplayed()
+        compose.onNodeWithTag("record").assertIsDisplayed()
         compose.onNodeWithTag("tab-about").performClick()
         compose.onNodeWithText("Privacy").assertIsDisplayed()
     }
@@ -46,13 +46,14 @@ class AppTest {
     @Test fun `screen capture explains the consent dialog first`() {
         show()
         compose.onNodeWithTag("tab-capture").performClick()
-        compose.onNodeWithTag("allow-capture").performClick()
+        compose.onNodeWithTag("record").performClick()
         compose.onNodeWithText("Capture the screen").assertIsDisplayed()
         compose.onNodeWithText("go nowhere else", substring = true).assertIsDisplayed()
     }
 
     @Test fun `the privacy text says nothing is uploaded and promises nothing it cannot keep`() {
-        assertTrue(PRIVACY.startsWith("SnapEye does not upload anything."))
-        assertFalse(Regex("analytics (are|is) (on|used)|we collect|third part", RegexOption.IGNORE_CASE).containsMatchIn(PRIVACY))
+        val privacy = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(com.blainemiller.snapeye.R.string.privacy)
+        assertTrue(privacy.startsWith("SnapEye does not upload anything."))
+        assertFalse(Regex("analytics (are|is) (on|used)|we collect|third part", RegexOption.IGNORE_CASE).containsMatchIn(privacy))
     }
 }

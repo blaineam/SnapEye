@@ -1,5 +1,7 @@
 package com.blainemiller.snapeye.camera
 
+import com.blainemiller.snapeye.R
+import com.blainemiller.snapeye.Say
 import com.blainemiller.snapeye.remote.PairingLink
 import com.blainemiller.snapeye.remote.RemoteApi
 import com.blainemiller.snapeye.remote.RemoteException
@@ -10,7 +12,7 @@ import com.blainemiller.snapeye.remote.RemoteException
  */
 object Mailbox {
     suspend fun connect(link: PairingLink, api: RemoteApi, answer: suspend (offerCode: String) -> String) {
-        val id = link.session ?: throw RemoteException("That link has no waiting connection in it.")
+        val id = link.session ?: throw RemoteException(Say.t(R.string.err_no_waiting))
         api.pair()
         val offer = api.offer(id)
         api.sendAnswer(id, answer(offer))

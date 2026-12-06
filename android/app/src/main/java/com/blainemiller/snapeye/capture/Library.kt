@@ -1,12 +1,16 @@
 package com.blainemiller.snapeye.capture
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import java.time.LocalDateTime
+
+/** A screen recording in the gallery. */
+data class Recording(val uri: Uri, val name: String, val durationMs: Long, val addedSec: Long)
 
 /** Saves into the phone's own gallery (Pictures/SnapEye, Movies/SnapEye); no storage permission is needed. */
 class Library(private val resolver: ContentResolver) {
@@ -36,6 +40,22 @@ class Library(private val resolver: ContentResolver) {
         ParcelFileDescriptor.AutoCloseOutputStream(p.fd).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         finish(p.uri)
         return p.uri
+    }
+
+    /** SnapEye's own screen recordings, newest first. No storage permission: an app sees what it saved. */
+    fun videos(): List<Recording> {
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val columns = arrayOf(
+            MediaStore.Video.Media._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.MediaColumns.DATE_ADDED,
+        )
+        return resolver.query(
+            collection, columns, "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("SnapEye %"),
+            "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.Video.Media._ID} DESC",
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) add(Recording(ContentUris.withAppendedId(collection, c.getLong(0)), c.getString(1), c.getLong(2), c.getLong(3)))
+            }
+        } ?: emptyList()
     }
 
     fun finish(uri: Uri) {

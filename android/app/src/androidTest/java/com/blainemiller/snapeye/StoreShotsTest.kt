@@ -115,7 +115,7 @@ class StoreShotsTest {
     @Test fun screenCapture() {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("tab-capture").performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("allow-capture") > 0 }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("record") > 0 }
             save("capture")
         }
     }

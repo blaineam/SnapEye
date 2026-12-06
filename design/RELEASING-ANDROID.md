@@ -56,7 +56,7 @@ as workflow artifacts. It does not create a tag, a GitHub release or a Play uplo
 ## Play listing
 
 - Data safety: collects nothing, shares nothing, no data leaves the device. The same sentence as the
-  About screen (`PRIVACY` in `ui/AboutScreen.kt`): "SnapEye does not upload anything." Keep them equal.
+  About screen (the `privacy` string in `res/values*/strings.xml`): "SnapEye does not upload anything." Keep them equal.
 - Permissions the Play review will ask about: `CAMERA` and `RECORD_AUDIO` (phone camera, scanning,
   screen video with sound); `FOREGROUND_SERVICE_CAMERA`, `_MICROPHONE`, `_MEDIA_PROJECTION` (streaming
   and capture with the screen off, each with its notification); `POST_NOTIFICATIONS`; `WAKE_LOCK`

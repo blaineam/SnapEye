@@ -1,5 +1,7 @@
 package com.blainemiller.snapeye.camera
 
+import com.blainemiller.snapeye.R
+import com.blainemiller.snapeye.Say
 import android.content.Context
 import com.blainemiller.snapeye.code.Description
 import com.blainemiller.snapeye.code.SnapCode
@@ -103,14 +105,14 @@ class PhoneLink(
 
     /** Takes the computer's code and returns the answer code to hand back. */
     suspend fun answer(offerCode: String): String {
-        val f = checkNotNull(factory) { "Start the camera first." }
+        val f = checkNotNull(factory) { Say.t(R.string.err_start_camera_first) }
         val offer = SnapCode.decode(SnapCode.fromLink(offerCode))
-        if (offer.type != "offer") throw SnapCodeException("That is not a connection link from SnapEye.")
+        if (offer.type != "offer") throw SnapCodeException(Say.t(R.string.err_not_connection_link))
         _phase.value = LinkPhase.Connecting
         pc?.close()
         val servers = if (offer.sdp.contains("srflx")) listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()) else emptyList()
         val connection = f.createPeerConnection(PeerConnection.RTCConfiguration(servers), Observer())
-            ?: throw SnapCodeException("This phone couldn't start a connection.")
+            ?: throw SnapCodeException(Say.t(R.string.err_phone_no_connection))
         pc = connection
         connection.setRemote(SessionDescription(SessionDescription.Type.OFFER, offer.sdp))
         for (t in connection.transceivers) {
@@ -187,8 +189,8 @@ class PhoneLink(
 private class Done(private val cont: CancellableContinuation<SessionDescription?>, private val sdp: SessionDescription?) : SdpObserver {
     override fun onCreateSuccess(d: SessionDescription?) { if (cont.isActive) cont.resume(d) }
     override fun onSetSuccess() { if (cont.isActive) cont.resume(sdp) }
-    override fun onCreateFailure(e: String?) { if (cont.isActive) cont.resumeWithException(SnapCodeException("The connection failed: $e")) }
-    override fun onSetFailure(e: String?) { if (cont.isActive) cont.resumeWithException(SnapCodeException("The connection failed: $e")) }
+    override fun onCreateFailure(e: String?) { if (cont.isActive) cont.resumeWithException(SnapCodeException(Say.t(R.string.err_connection_failed_why, e ?: ""))) }
+    override fun onSetFailure(e: String?) { if (cont.isActive) cont.resumeWithException(SnapCodeException(Say.t(R.string.err_connection_failed_why, e ?: ""))) }
 }
 
 private suspend fun PeerConnection.setRemote(d: SessionDescription) {
@@ -199,4 +201,4 @@ private suspend fun PeerConnection.setLocal(d: SessionDescription) {
 }
 private suspend fun PeerConnection.createAnswerSuspend(): SessionDescription =
     suspendCancellableCoroutine<SessionDescription?> { createAnswer(Done(it, null), MediaConstraints()) }
-        ?: throw SnapCodeException("The connection failed.")
+        ?: throw SnapCodeException(Say.t(R.string.err_connection_failed))

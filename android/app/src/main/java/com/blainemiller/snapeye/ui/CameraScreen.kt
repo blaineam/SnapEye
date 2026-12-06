@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.blainemiller.snapeye.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -42,14 +44,15 @@ import com.blainemiller.snapeye.remote.RemoteException
 import kotlinx.coroutines.launch
 import org.webrtc.SurfaceViewRenderer
 
-fun phaseText(p: LinkPhase) = when (p) {
-    LinkPhase.Idle -> "Camera off"
-    LinkPhase.Starting -> "Starting the camera…"
-    LinkPhase.Ready -> "Camera on. Paste the link from SnapEye."
-    LinkPhase.Connecting -> "Connecting…"
-    LinkPhase.Streaming -> "Streaming to your computer"
-    LinkPhase.Lost -> "Connection lost. Waiting for it to come back…"
-    LinkPhase.Failed -> "Couldn't connect. Make a new link in SnapEye and paste it here. Both devices need to be on the same network."
+@androidx.annotation.StringRes
+fun phaseText(p: LinkPhase): Int = when (p) {
+    LinkPhase.Idle -> R.string.phase_idle
+    LinkPhase.Starting -> R.string.phase_starting
+    LinkPhase.Ready -> R.string.phase_ready
+    LinkPhase.Connecting -> R.string.phase_connecting
+    LinkPhase.Streaming -> R.string.phase_streaming
+    LinkPhase.Lost -> R.string.phase_lost
+    LinkPhase.Failed -> R.string.phase_failed
 }
 
 private fun needed(): Array<String> =
@@ -65,6 +68,8 @@ fun CameraScreen(scan: @Composable (onResult: (String) -> Unit, onClose: () -> U
     val link by PhoneCameraService.link.collectAsState()
     var ask by remember { mutableStateOf(false) }
     var front by remember { mutableStateOf(false) }
+    // "Try it here": the camera runs for a look at the real controls, and nothing is sent anywhere.
+    var tryHere by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r[Manifest.permission.CAMERA] == true && r[Manifest.permission.RECORD_AUDIO] == true) PhoneCameraService.start(context, front)
     }
@@ -73,35 +78,34 @@ fun CameraScreen(scan: @Composable (onResult: (String) -> Unit, onClose: () -> U
         if (missing.isEmpty()) PhoneCameraService.start(context, front) else ask = true
     }
     if (ask) Rationale(
-        "Camera and microphone",
-        "SnapEye sends this phone's picture and sound straight to your computer over your own network. " +
-            "Nothing is uploaded and nothing is recorded on the phone. Android will ask for the camera and the microphone, " +
-            "and for notifications so it can show that the camera is on while the screen sleeps.",
+        stringResource(R.string.camera_rationale_title),
+        stringResource(R.string.camera_rationale),
         onContinue = { ask = false; launcher.launch(needed()) }, onCancel = { ask = false },
     )
 
-    Page("Phone camera") {
+    Page(stringResource(R.string.camera_page)) {
         val l = link
         if (l == null) {
             Card {
-                Text("Use this phone as a camera", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Start the camera, then paste the link SnapEye shows on your computer (or in its browser version). " +
-                        "You get a short code to put back. After that the picture flows directly, with no account and no server.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(stringResource(R.string.camera_intro_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.camera_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ front = false }, Modifier.testTag("back")) { Text(if (!front) "● Back camera" else "Back camera") }
-                    OutlinedButton({ front = true }, Modifier.testTag("front")) { Text(if (front) "● Front camera" else "Front camera") }
+                    OutlinedButton({ front = false }, Modifier.testTag("back")) { Text(stringResource(if (!front) R.string.camera_back_on else R.string.camera_back)) }
+                    OutlinedButton({ front = true }, Modifier.testTag("front")) { Text(stringResource(if (front) R.string.camera_front_on else R.string.camera_front)) }
                 }
-                Button(::begin, Modifier.fillMaxWidth().testTag("start-camera")) { Text("Start the camera") }
+                Button({ tryHere = false; begin() }, Modifier.fillMaxWidth().testTag("start-camera")) { Text(stringResource(R.string.camera_start)) }
             }
-        } else Live(l, scan)
+            Card {
+                Text(stringResource(R.string.camera_try_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.camera_try_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton({ tryHere = true; begin() }, Modifier.fillMaxWidth().testTag("try-camera")) { Text(stringResource(R.string.camera_try)) }
+            }
+        } else Live(l, scan, previewOnly = tryHere)
     }
 }
 
 @Composable
-private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, onClose: () -> Unit) -> Unit) {
+private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, onClose: () -> Unit) -> Unit, previewOnly: Boolean = false) {
     val context = LocalContext.current
     val phase by l.phase.collectAsState()
     val scope = rememberCoroutineScope()
@@ -109,6 +113,7 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
     var code by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var showConnect by remember { mutableStateOf(!previewOnly) }
 
     fun make(text: String) = scope.launch {
         error = null
@@ -129,31 +134,33 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
             modifier = Modifier.fillMaxWidth().height(220.dp),
             onRelease = { it.release() },
         ) { view -> l.videoTrack?.addSink(view) }
-        Text(phaseText(phase), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton({ l.switchCamera() }, Modifier.testTag("flip")) { Text("Switch camera") }
+        if (previewOnly && !showConnect) Text(stringResource(R.string.camera_sample_note), Modifier.testTag("sample-note"), color = MaterialTheme.colorScheme.secondary)
+        Text(stringResource(phaseText(phase)), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton({ l.switchCamera() }, Modifier.testTag("flip")) { Text(stringResource(R.string.camera_switch)) }
     }
-    Card {
-        Text("Connect", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(offer, { offer = it }, Modifier.fillMaxWidth().testTag("offer-field"), label = { Text("Link from SnapEye") }, minLines = 2)
+    if (!showConnect) OutlinedButton({ showConnect = true }, Modifier.fillMaxWidth().testTag("show-connect")) { Text(stringResource(R.string.camera_connect_show)) }
+    else Card {
+        Text(stringResource(R.string.camera_connect), style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(offer, { offer = it }, Modifier.fillMaxWidth().testTag("offer-field"), label = { Text(stringResource(R.string.camera_link_label)) }, minLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ make(offer) }, Modifier.testTag("make-code"), enabled = offer.isNotBlank()) { Text("Make my code") }
-            OutlinedButton({ scanning = true }) { Text("Scan") }
+            Button({ make(offer) }, Modifier.testTag("make-code"), enabled = offer.isNotBlank()) { Text(stringResource(R.string.camera_make_code)) }
+            OutlinedButton({ scanning = true }) { Text(stringResource(R.string.camera_scan)) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("error")) }
         code?.let { c ->
-            Text("Put this code into SnapEye on your computer:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.camera_put_code), color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(c, {}, Modifier.fillMaxWidth().testTag("answer-code"), readOnly = true, minLines = 3, maxLines = 6)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("SnapEye code", c))
-                }, Modifier.testTag("copy")) { Text("Copy") }
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), c))
+                }, Modifier.testTag("copy")) { Text(stringResource(R.string.camera_copy)) }
                 OutlinedButton({
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, c), "Share the code"))
-                }) { Text("Share") }
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, c), context.getString(R.string.camera_share_code)))
+                }) { Text(stringResource(R.string.camera_share)) }
             }
         }
     }
-    OutlinedButton({ PhoneCameraService.stop(context) }, Modifier.testTag("stop-camera")) { Text("Turn the camera off") }
+    OutlinedButton({ PhoneCameraService.stop(context) }, Modifier.testTag("stop-camera")) { Text(stringResource(R.string.camera_off)) }
 }
 
 fun copyToClipboard(context: Context, text: String) {

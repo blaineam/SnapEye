@@ -17,13 +17,14 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.LifecycleService
 import com.blainemiller.snapeye.Notify
+import com.blainemiller.snapeye.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface CaptureState {
     data object Idle : CaptureState
     /** Consent given; ready to take a screenshot or start a recording. */
-    data class Ready(val message: String? = null, val lastSaved: Uri? = null) : CaptureState
+    data class Ready(val message: String? = null, val lastSaved: Uri? = null, val lastIsVideo: Boolean = false) : CaptureState
     data class Recording(val sinceMs: Long, val withMic: Boolean, val withSystemAudio: Boolean = false, val notice: String? = null) : CaptureState
 }
 
@@ -61,7 +62,7 @@ class CaptureService : LifecycleService() {
         val code = intent.getIntExtra(RESULT_CODE, Activity.RESULT_CANCELED)
         @Suppress("DEPRECATION") val data = intent.getParcelableExtra<Intent>(RESULT_DATA)
         if (code != Activity.RESULT_OK || data == null) { stopSelf(); return }
-        startAs(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION, "Ready to capture the screen")
+        startAs(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION, getString(R.string.notif_capture_ready))
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val p = mpm.getMediaProjection(code, data) ?: run { stopSelf(); return }
         p.registerCallback(object : MediaProjection.Callback() {
@@ -78,18 +79,18 @@ class CaptureService : LifecycleService() {
     }
 
     private fun startAs(type: Int, text: String) {
-        startForeground(2, Notify.build(this, "SnapEye is capturing", text, ACTION_END, CaptureService::class.java), type)
+        startForeground(2, Notify.build(this, getString(R.string.notif_capture_title), text, ACTION_END, CaptureService::class.java), type)
     }
 
     private fun shot() {
         val img = latest
         if (img == null || _state.value is CaptureState.Recording) {
-            _state.value = CaptureState.Ready("Nothing to capture yet. Try again in a moment.", (_state.value as? CaptureState.Ready)?.lastSaved)
+            _state.value = (_state.value as? CaptureState.Ready ?: CaptureState.Ready()).copy(message = getString(R.string.capture_nothing_yet))
             return
         }
         val bmp = Shots.bitmapFrom(img)
         val uri = Library(contentResolver).savePng(bmp)
-        _state.value = CaptureState.Ready("Saved to Pictures/SnapEye", uri)
+        _state.value = CaptureState.Ready(getString(R.string.capture_saved_picture), uri)
     }
 
     private fun startRecording(wantMic: Boolean, withBubble: Boolean, wantSystem: Boolean) {
@@ -100,14 +101,14 @@ class CaptureService : LifecycleService() {
         val mic = wantMic && allowed
         val playback = if (wantSystem && allowed) projection?.let { PlaybackSource.create(it) } else null
         val notice = when {
-            (wantMic || wantSystem) && !allowed -> "No sound: the microphone permission is off."
-            wantSystem && playback == null -> "Sound from other apps is not available here" + if (mic) "; recording the microphone only." else "."
+            (wantMic || wantSystem) && !allowed -> getString(R.string.capture_no_sound)
+            wantSystem && playback == null -> getString(if (mic) R.string.capture_no_system_mic_only else R.string.capture_no_system)
             else -> null
         }
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (mic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         if (withBubble && CameraBubble.canShow(this)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-        startAs(type, "Recording the screen")
+        startAs(type, getString(R.string.notif_recording))
         if (withBubble && CameraBubble.canShow(this)) { bubble = CameraBubble(this, this).also { it.show() } }
         val lib = Library(contentResolver)
         val p = lib.newVideo()
@@ -132,8 +133,8 @@ class CaptureService : LifecycleService() {
         val p = pending
         pending = null
         if (p != null) { p.fd.close(); Library(contentResolver).finish(p.uri) }
-        startAs(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION, "Ready to capture the screen")
-        _state.value = CaptureState.Ready("Saved to Movies/SnapEye", p?.uri)
+        startAs(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION, getString(R.string.notif_capture_ready))
+        _state.value = CaptureState.Ready(getString(R.string.capture_saved_video), p?.uri, lastIsVideo = p != null)
     }
 
     override fun onDestroy() {

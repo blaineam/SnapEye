@@ -84,7 +84,7 @@ class CameraBubble(private val context: Context, private val owner: LifecycleOwn
             }
             root.clipToOutline = true
             root.setBackgroundColor(BACKGROUND)
-            root.contentDescription = "Your camera, shown on the video"
+            root.contentDescription = context.getString(com.blainemiller.snapeye.R.string.bubble_label)
             return root
         }
         fun canShow(context: Context) = Settings.canDrawOverlays(context)

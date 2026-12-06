@@ -20,13 +20,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.remote.RemoteModel
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Camera("Camera", Icons.Outlined.PhotoCamera),
-    Remote("Remote", Icons.Outlined.SettingsRemote),
-    Capture("Capture", Icons.Outlined.Cast),
-    About("About", Icons.Outlined.Info),
+enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVector) {
+    Camera(R.string.tab_camera, Icons.Outlined.PhotoCamera),
+    Remote(R.string.tab_remote, Icons.Outlined.SettingsRemote),
+    Capture(R.string.tab_capture, Icons.Outlined.Cast),
+    About(R.string.tab_about, Icons.Outlined.Info),
 }
 
 @Composable
@@ -37,7 +39,7 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
             NavigationBar {
                 for (t in Tab.entries) NavigationBarItem(
                     selected = tab == t, onClick = { tab = t },
-                    icon = { Icon(t.icon, null) }, label = { Text(t.label) },
+                    icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) },
                     modifier = Modifier.testTag("tab-${t.name.lowercase()}"),
                 )
             }
