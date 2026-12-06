@@ -320,6 +320,67 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   margin_pct, size_pct, opacity, anim_in, anim_out, hold_ms, outputs, countdown, ticker, on,
   alpha, lines}`. The edit list keeps `overlay_events` (set, show, hide, clear; ripple delete
   carries the state; `EditList::overlay_draws_at(t, safe_area)` gives a re-render the overlays on the recording output at program time `t`, in the animation phase they were in, bottom first), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
+- **Designed titles.** One place to make a title: a stack of layers (text, shapes, pictures) in a
+  box, with named fields a design reuses by typing new words, and an entrance and an exit animation.
+  A designed title is an overlay of kind `design`: it is saved with the project, switched per output
+  (`outputs`), shown and hidden with the overlay's animation, cued with the overlay cue action
+  (`{"type":"overlay","overlay":id,"on":bool}`), and recorded in the edit list, so a re-render draws
+  it as it was. Code: `studio-core/src/design.rs` (model and animation maths), `design_presets.rs`
+  (the shipped designs), `design_press.rs` (the presses); drawn by `studio-video/src/designrender.rs`.
+  - **The model** (state item `overlay` with `overlay_kind: "design"` carries it as `design`):
+    `{fields: [{id, label, default}], aspect (box height over width), anim_in, anim_out, layers: [...]}`.
+    The box is `size_pct` of the canvas wide at `anchor` (`top_left`, `top_right`, `bottom_left`,
+    `bottom_right`, `top_center`, `bottom_center`, `center`) with `margin_pct` and the safe area, as for
+    every overlay. Every layer is `{id, type, rect: {x, y, w, h}, opacity, step, ...}` with `rect` in
+    fractions of the box and `step` the stagger group (0 comes first on the way in, last on the way out).
+    `type: "text"`: `field` (or literal `text`), `family`, `bold`, `italic`, `size` (a fraction of the
+    box height), `color`, `align` (`left`, `center`, `right`), `letter_spacing` (em), `line_height`,
+    `uppercase`, `shadow {dx, dy, blur, color}`, `outline {width, color}`, `fit` (`none`, `shrink`).
+    `type: "shape"`: `fill` (`{kind:"solid", color}` or `{kind:"gradient", angle, stops:[[0..1, color]]}`),
+    `radius` (0.5 is a pill), `border {width, color}`. `type: "image"`: `path` (a file, or `{field}` to
+    take it from a field), `fit` (`contain`, `cover`), `radius`. Colours are `#rgb`, `#rrggbb` or
+    `#rrggbbaa`. Animations are `{kind, duration_us, easing, stagger_us}` in state and
+    `{kind, duration_ms, easing, stagger_ms}` in presses; kinds `cut`, `fade`, `slide_left`,
+    `slide_right`, `slide_up`, `slide_down` (the edge it comes from), `wipe_left`, `wipe_right`,
+    `wipe_up`, `wipe_down`, `scale`; easings `linear`, `ease_in`, `ease_out`, `ease_in_out`, `back`
+    (listed by the `design_anim` state item). Slides travel the box's own size again, so a bar then its
+    text can follow one another. Total time in is the duration plus one stagger per step after the first.
+  - **State items.** `{"kind":"design_preset", id, name, group (lower_third, strap, headline, bug,
+    card, quote, or own), own, place: {anchor, margin_pct, size_pct, aspect}, fields}` for every shipped
+    and saved design; `{"kind":"design_font", family, style, bold, source:"bundled"}` (eight open-licence
+    families, listed in `studio-video/assets/fonts/README.md`; any other family name draws in Noto
+    Sans, and any letter a family lacks comes from the next font that has it, including the platform's
+    CJK font); `{"kind":"design_anim", anims: [{id, label}], easings: [{id, label}]}`; and
+    `{"kind":"titles", gallery: [...]}`, the one list of everything a person can put on screen.
+  - **The gallery.** Each entry has `source` (`design_preset`, `design`, `overlay`, `overlay_preset`,
+    `template`, `bug`), `type` (the group or kind), `id`, `name`, and the presses to use: presets have
+    `add: {press, arg}` (own presets also `delete`); things already in the project have `show`, `hide`,
+    `on` and `outputs` (program stream, recording, virtual camera, NDI, SRT, preview). Order: the shipped
+    designs, the person's own, what is in the project, then the older overlay presets worth keeping
+    (banner, ticker, countdown, comment, picture), HTML templates the person added, and the logo bug.
+    The older lower thirds, the social handle and the two built-in HTML titles are replaced by designs
+    in the gallery; projects that use them load and play as before.
+  - **Presses** (all refuse in words and change nothing when something is wrong):
+    `design_add {preset, id?, name?, fields?, anchor?, margin_pct?, size_pct?, opacity?, outputs?,
+    hold_ms?}` (the preset is a shipped or saved design id), `design_edit {id, name?, fields?, anchor?,
+    margin_pct?, size_pct?, opacity?, outputs?, hold_ms?, anim_in?, anim_out?, design?: {aspect?, fields?,
+    layers?}}` (`design` is merged: objects key by key, lists and values replace),
+    `design_layer_add {id, layer, at?}`, `design_layer_edit {id, layer, patch}` (merged into the layer; any
+    property above, so a font, size or colour is one patch), `design_layer_delete {id, layer}`,
+    `design_layer_move {id, layer, to}` (0 is the bottom), `design_apply_preset {id, preset, keep_place?}`
+    (the words in fields both designs have are kept), `design_save_preset {id, name, preset?}` (the words
+    typed become the defaults; the shipped ids cannot be overwritten), `design_delete_preset {preset}`,
+    `design_delete {id}`, `design_show {id, fields?}` and `design_hide {id?}` (same as `overlay_show` and
+    `overlay_hide`; hide with no id takes every overlay down). The `overlay_*` presses work on a designed
+    title too.
+  - **Live preview.** While the person edits, the editor asks for a picture of its draft on every
+    change: the wire request `{"op":"design_preview", "overlay": <the draft overlay, as in the state item>
+    | "preset": "<design id>", "fields"?: {...}, "width"?: 640, "moment"?: "in"|"hold"|"out", "at_ms"?,
+    "bg"?: "#rrggbb"}` answers `{"ok":true, "width", "height", "png": "data:image/png;base64,..."}` (16:9,
+    over the `bg` colour, 43 47 58 by default), and the C function
+    `snapeye_studio_design_preview(request_json, &w, &h, out, len)` writes the RGBA. It needs no engine
+    (it never starts it) and no saved title, so the draft can be unsaved. `moment` `in` and `out` draw
+    `at_ms` into the entrance or exit, which is how an editor scrubs an animation.
 - **Guests.** A guest is a remote person whose picture arrives as a source (the transport is the
   io worker's); its id is also the id of its source and its full-canvas scene, and the source name
   is the guest's name, which is what a layout tile's name label shows. `guest_add {name, id?,

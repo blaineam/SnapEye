@@ -216,6 +216,11 @@ impl Overlay {
                 out.push(format!("'{i}' is not a png, svg, webp or gif"));
             }
         }
+        match (&self.kind, &self.design) {
+            (OverlayKind::Design, None) => out.push("a designed title needs its design".into()),
+            (OverlayKind::Design, Some(d)) => out.extend(d.problems()),
+            _ => {}
+        }
         if self.kind == OverlayKind::Image && self.image.is_none() {
             out.push("an image overlay needs a picture".into());
         }

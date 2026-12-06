@@ -549,6 +549,44 @@ pub unsafe extern "C" fn snapeye_studio_thumbnail(
     }
 }
 
+/// Draw a designed title for an editor's live preview. `request` is the JSON of the `design_preview`
+/// request (see design/STUDIO-PROTOCOL.md): an `overlay` or a `preset`, `fields`, `width`, `moment`,
+/// `at_ms`, `bg`. Writes straight RGBA (top row first) and returns 1; -1 on a bad request or a
+/// buffer that is too small. It needs no host, so it works before the engine starts.
+///
+/// # Safety
+/// `request` is NUL-terminated; `width`/`height` are writable; `out` has `out_len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_design_preview(
+    request: *const c_char,
+    width: *mut u32,
+    height: *mut u32,
+    out: *mut u8,
+    out_len: usize,
+) -> i32 {
+    if request.is_null() || width.is_null() || height.is_null() || out.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let req = unsafe { CStr::from_ptr(request) };
+    let Ok(req) = req.to_str() else { return -1 };
+    let Ok(req) = serde_json::from_str::<serde_json::Value>(req) else {
+        return -1;
+    };
+    match studio_host::design_preview(&req) {
+        Ok(f) if f.rgba.len() <= out_len => {
+            // SAFETY: out holds out_len >= f.rgba.len() bytes; width/height are writable.
+            unsafe {
+                std::ptr::copy_nonoverlapping(f.rgba.as_ptr(), out, f.rgba.len());
+                *width = f.width;
+                *height = f.height;
+            }
+            1
+        }
+        _ => -1,
+    }
+}
+
 /// Stop the engine and free the host.
 ///
 /// # Safety

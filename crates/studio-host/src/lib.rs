@@ -2520,6 +2520,55 @@ fn start(config: &HostConfig) -> Running {
     }
 }
 
+/// The live preview of a designed title: `{"overlay": <the overlay as the editor has it>}` or
+/// `{"preset": "<design id>", "fields": {...}}`, with `width` (default 640), `moment` (`in`, `hold`
+/// or `out`, default `hold`), `at_ms` (into the entrance or exit) and `bg` (`#rrggbb`). The picture
+/// is straight RGBA at 16:9; see design/STUDIO-PROTOCOL.md.
+pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, String> {
+    use studio_video::designrender::{render_preview, Moment};
+    let mut overlay: studio_core::overlay::Overlay = match request.get("overlay") {
+        Some(o) => serde_json::from_value(o.clone()).map_err(|e| format!("the overlay: {e}"))?,
+        None => {
+            let preset = request["preset"]
+                .as_str()
+                .ok_or("send an 'overlay' or a 'preset'")?;
+            studio_core::overlay::Overlay::from_design_preset(preset, "preview", "Preview")
+                .ok_or_else(|| format!("no design called '{preset}'"))?
+        }
+    };
+    if let Some(f) = request.get("fields").and_then(Value::as_object) {
+        for (k, v) in f {
+            if let Some(t) = v.as_str() {
+                overlay.fields.insert(k.clone(), t.to_string());
+            }
+        }
+    }
+    if overlay.design.is_none() {
+        return Err("this title has no design to draw".into());
+    }
+    if let Some(p) = overlay.problems().into_iter().next() {
+        return Err(p);
+    }
+    let moment = match request["moment"].as_str().unwrap_or("hold") {
+        "in" => Moment::In,
+        "hold" => Moment::Hold,
+        "out" => Moment::Out,
+        other => return Err(format!("moment is in, hold or out, not '{other}'")),
+    };
+    let bg = request["bg"]
+        .as_str()
+        .map(|c| {
+            studio_core::design::parse_color(c)
+                .map(|[r, g, b, _]| [r, g, b])
+                .ok_or_else(|| format!("'{c}' is not a colour like #1a2b3c"))
+        })
+        .transpose()?
+        .unwrap_or([43, 47, 58]);
+    let at_us = (request["at_ms"].as_f64().unwrap_or(0.0).max(0.0) * 1000.0) as u64;
+    let width = request["width"].as_u64().unwrap_or(640) as u32;
+    render_preview(&overlay, width, moment, at_us, bg).ok_or_else(|| "nothing to draw".into())
+}
+
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
     // A picture, not a press: the newest thumbnail of a source or scene (see `thumbnails_watch`),
@@ -2536,6 +2585,17 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
             format!("data:image/png;base64,{}", media::base64(&png))
         });
         return serde_json::json!({"ok": true, "thumbnail": png});
+    }
+    // A designed title drawn for an editor's live preview: no engine needed, so it never starts it.
+    if request["op"] == "design_preview" {
+        return match design_preview(request) {
+            Ok(f) => {
+                let png = studio_video::sources::encode_png(&f);
+                serde_json::json!({"ok": true, "width": f.width, "height": f.height,
+                    "png": format!("data:image/png;base64,{}", media::base64(&png))})
+            }
+            Err(e) => serde_json::json!({"ok": false, "error": e}),
+        };
     }
     let asked = Instant::now();
     let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());

@@ -63,6 +63,9 @@ pub struct Project {
     /// The overlay library (additive).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overlays: Vec<crate::overlay::Overlay>,
+    /// The person's own title designs, saved as presets (additive).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub design_presets: Vec<crate::design::SavedDesign>,
     /// The bug: corner marks over the program (additive).
     #[serde(default, skip_serializing_if = "crate::bug::BugConfig::is_empty")]
     pub bug: crate::bug::BugConfig,
@@ -115,6 +118,7 @@ impl Project {
             media: vec![],
             bug: Default::default(),
             overlays: vec![],
+            design_presets: vec![],
             visualizer: Default::default(),
             output_formats: BTreeMap::new(),
             shows: vec![],
@@ -276,6 +280,19 @@ impl Project {
                 o.problems()
                     .into_iter()
                     .map(|p| format!("overlay '{}': {p}", o.id)),
+            );
+        }
+        dup(
+            self.design_presets.iter().map(|d| &d.id).collect(),
+            "design presets",
+            &mut out,
+        );
+        for d in &self.design_presets {
+            out.extend(
+                d.design
+                    .problems()
+                    .into_iter()
+                    .map(|p| format!("design preset '{}': {p}", d.id)),
             );
         }
         dup(

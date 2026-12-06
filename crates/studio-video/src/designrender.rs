@@ -335,3 +335,61 @@ impl DesignPainter {
         }
     }
 }
+
+/// Which moment of a designed title to draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moment {
+    /// `at_us` into the entrance.
+    In,
+    /// Fully in.
+    Hold,
+    /// `at_us` into the exit.
+    Out,
+}
+
+/// A designed title drawn on its own over a plain background, for an editor's live preview: a
+/// `width` by `width * 9 / 16` picture of `overlay` at `moment`. `fields` (if any) replace the
+/// overlay's words. Nothing here needs the engine, so an editor can send its unsaved draft on every
+/// keystroke.
+pub fn render_preview(
+    overlay: &studio_core::overlay::Overlay,
+    width: u32,
+    moment: Moment,
+    at_us: studio_core::time::Micros,
+    bg: [u8; 3],
+) -> Option<Frame> {
+    use studio_core::bug::SafeArea;
+    use studio_core::overlay::OverlayRt;
+    let design = overlay.design.as_ref()?;
+    let w = width.clamp(64, 3840);
+    let h = (w * 9 / 16).max(36);
+    let mut frame = Frame::new(
+        w,
+        h,
+        [bg[0], bg[1], bg[2], 255].repeat(w as usize * h as usize),
+        0,
+    );
+    let tin = design.total(Dir::In);
+    let rt = match moment {
+        Moment::In => OverlayRt {
+            shown_at: 0,
+            hiding_at: None,
+        },
+        Moment::Hold => OverlayRt {
+            shown_at: 0,
+            hiding_at: None,
+        },
+        Moment::Out => OverlayRt {
+            shown_at: 0,
+            hiding_at: Some(tin + 1_000_000),
+        },
+    };
+    let now = match moment {
+        Moment::In => at_us.min(tin.saturating_sub(1)),
+        Moment::Hold => tin + 500_000,
+        Moment::Out => tin + 1_000_000 + at_us.min(design.total(Dir::Out).saturating_sub(1)),
+    };
+    let draw = rt.draw(overlay, now, None, SafeArea::Off)?;
+    DesignPainter::default().paint(&mut frame, &draw);
+    Some(frame)
+}

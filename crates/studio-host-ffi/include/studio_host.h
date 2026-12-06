@@ -104,6 +104,10 @@ int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *
 // The newest thumbnail (RGBA, top row first) of a source or scene asked for with thumbnails_watch; 1 = pixels written,
 // 0 = none yet, -1 = bad arguments or the buffer is too small. The state item "thumbnails" says which versions changed.
 int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
+// A designed title drawn for a live preview: request is the design_preview JSON (an overlay or a preset, fields,
+// width, moment in|hold|out, at_ms, bg). RGBA, top row first. 1 = pixels written, -1 = bad request or small buffer.
+// Needs no host.
+int snapeye_studio_design_preview(const char *request, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

@@ -12,6 +12,7 @@ use crate::media::{
     ClipAudio, ClipEvent, ClipEventKind, ClipHealth, ClipParams, ClipRt, ClipState, ClipView,
     MediaCommand, MediaItem, OnEnd,
 };
+use crate::overlay::OverlayKind;
 use crate::project::Project;
 use crate::rundown::{CueAction, Fired, Runner};
 use crate::scene::{Id, Layer, Scene, Source};
@@ -180,7 +181,7 @@ pub struct Studio {
     layout_move: LayoutMove,
     /// The last time the host told us, for reading progress in `state()`.
     last_now: Micros,
-    project: Project,
+    pub(crate) project: Project,
     preview: Option<Id>,
     program: Option<Id>,
     active: Option<Active>,
@@ -1517,10 +1518,12 @@ impl Surface for Studio {
                 "hold_ms": o.hold_us.map(|h| h / 1000),
                 "outputs": serde_json::to_value(o.outputs).unwrap_or(Value::Null),
                 "countdown": o.countdown, "ticker": o.ticker,
+                "design": o.design,
                 "on": on, "alpha": draw.as_ref().map_or(0.0, |d| d.alpha),
                 "lines": draw.as_ref().map(|d| d.lines.clone()),
             }));
         }
+        items.extend(self.title_items());
         for g in &self.guests {
             let live = self.guest_live(&g.id);
             let scene = self.guest_scene(&g.id);
@@ -1767,6 +1770,22 @@ impl Surface for Studio {
             | "wall_clock" | "preset_save" | "preset_apply" | "preset_delete" | "pause"
             | "pause_set" | "preflight_inputs" => {
                 self.planning_press(now, id, arg)
+                    .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "design_add"
+            | "design_edit"
+            | "design_delete"
+            | "design_show"
+            | "design_hide"
+            | "design_layer_add"
+            | "design_layer_edit"
+            | "design_layer_delete"
+            | "design_layer_move"
+            | "design_apply_preset"
+            | "design_save_preset"
+            | "design_delete_preset" => {
+                self.design_press(now, id, arg)
                     .map_err(PressError::Refused)?;
                 return Ok(());
             }
@@ -3412,7 +3431,7 @@ fn command_op(c: &MediaCommand) -> &'static str {
 
 // ----- shows, presets, pause and pre-flight -----
 
-fn slug(s: &str) -> String {
+pub(crate) fn slug(s: &str) -> String {
     let t: String = s
         .trim()
         .chars()
@@ -4225,6 +4244,127 @@ impl Studio {
 
 // ----- overlays, guests and comments -----
 
+impl Studio {
+    /// The state items of the title designer: the shipped and saved designs, the fonts, the
+    /// animations, and `titles`, one list of everything a person can put on screen with the
+    /// same shape for each (see design/STUDIO-PROTOCOL.md).
+    fn title_items(&self) -> Vec<Value> {
+        use crate::design::{ANIM_KINDS, BUNDLED_FONTS, EASINGS};
+        let p = &self.project;
+        let mut out: Vec<Value> = Vec::new();
+        fn name_of<T: serde::Serialize>(v: &T) -> String {
+            serde_json::to_value(v)
+                .ok()
+                .and_then(|j| j.as_str().map(String::from))
+                .unwrap_or_default()
+        }
+        let mut gallery: Vec<Value> = Vec::new();
+        let place = |a: crate::bug::Anchor, m: f32, s: f32, aspect: f32| json!({"anchor": a, "margin_pct": m, "size_pct": s, "aspect": aspect});
+        for sp in crate::design_presets::presets() {
+            let d = (sp.design)();
+            out.push(json!({
+                "kind": "design_preset", "id": sp.id, "name": sp.name, "group": sp.group, "own": false,
+                "place": place(sp.anchor, sp.margin_pct, sp.size_pct, d.aspect),
+                "fields": d.fields,
+            }));
+            gallery.push(json!({
+                "source": "design_preset", "type": sp.group, "id": sp.id, "name": sp.name, "own": false,
+                "add": {"press": "design_add", "arg": {"preset": sp.id}},
+            }));
+        }
+        for sd in &p.design_presets {
+            out.push(json!({
+                "kind": "design_preset", "id": sd.id, "name": sd.name, "group": sd.group, "own": true,
+                "place": place(sd.anchor, sd.margin_pct, sd.size_pct, sd.design.aspect),
+                "fields": sd.design.fields,
+            }));
+            gallery.push(json!({
+                "source": "design_preset", "type": sd.group, "id": sd.id, "name": sd.name, "own": true,
+                "add": {"press": "design_add", "arg": {"preset": sd.id}},
+                "delete": {"press": "design_delete_preset", "arg": {"preset": sd.id}},
+            }));
+        }
+        for (name, style, bold) in BUNDLED_FONTS {
+            out.push(json!({"kind": "design_font", "family": name, "style": style, "bold": bold, "source": "bundled"}));
+        }
+        out.push(json!({
+            "kind": "design_anim",
+            "anims": ANIM_KINDS.iter().map(|(k, l)| json!({"id": name_of(k), "label": l})).collect::<Vec<_>>(),
+            "easings": EASINGS.iter().map(|(k, l)| json!({"id": name_of(k), "label": l})).collect::<Vec<_>>(),
+        }));
+        // What is already in the project: designed titles and the other overlays.
+        for o in &p.overlays {
+            let on = self.overlay_on(&o.id);
+            let (source, typ) = if o.kind == OverlayKind::Design {
+                (
+                    "design",
+                    o.preset
+                        .as_deref()
+                        .and_then(|pr| {
+                            crate::design_presets::preset(pr).map(|x| x.group.to_string())
+                        })
+                        .unwrap_or_else(|| "own".into()),
+                )
+            } else {
+                ("overlay", name_of(&o.kind))
+            };
+            let (show, hide) = if o.kind == OverlayKind::Design {
+                ("design_show", "design_hide")
+            } else {
+                ("overlay_show", "overlay_hide")
+            };
+            gallery.push(json!({
+                "source": source, "type": typ, "id": o.id, "name": o.name, "on": on,
+                "outputs": serde_json::to_value(o.outputs).unwrap_or(Value::Null),
+                "show": {"press": show, "arg": {"id": o.id}},
+                "hide": {"press": hide, "arg": {"id": o.id}},
+                "toggle": {"press": format!("overlay_toggle:{}", o.id), "arg": null},
+            }));
+        }
+        // The overlay kinds worth keeping as presets; the lower thirds and the social handle are
+        // replaced by the designs above.
+        for op in &crate::overlay::PRESETS {
+            if [
+                "lower-third-classic",
+                "lower-third-minimal",
+                "social-handle",
+            ]
+            .contains(&op.id)
+            {
+                continue;
+            }
+            gallery.push(json!({
+                "source": "overlay_preset", "type": name_of(&op.kind), "id": op.id, "name": op.name,
+                "add": {"press": "overlay_add", "arg": {"preset": op.id}},
+            }));
+        }
+        // HTML templates the person added (the two built in ones are replaced by designs).
+        let builtin = crate::title::builtin_templates();
+        for t in &p.titles {
+            if builtin.contains(t) {
+                continue;
+            }
+            gallery.push(json!({
+                "source": "template", "type": "html", "id": t.id, "name": t.name,
+                "fields": t.fields,
+                "show": {"press": format!("title:{}", t.id), "arg": null},
+                "hide": {"press": "title_off", "arg": null},
+            }));
+        }
+        // The logo bug.
+        for m in &p.bug.marks {
+            gallery.push(json!({
+                "source": "bug", "type": "logo", "id": m.id, "name": m.id, "on": m.enabled,
+                "outputs": serde_json::to_value(m.outputs).unwrap_or(Value::Null),
+                "show": {"press": "bug_enable", "arg": {"mark": m.id, "on": true}},
+                "hide": {"press": "bug_enable", "arg": {"mark": m.id, "on": false}},
+            }));
+        }
+        out.push(json!({"kind": "titles", "gallery": gallery}));
+        out
+    }
+}
+
 /// A guest of the show: a remote person whose picture arrives as a source. The guest's `id` is
 /// also the id of its source and its scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -4249,7 +4389,7 @@ struct Comment {
 const MAX_COMMENTS: usize = 500;
 
 impl Studio {
-    fn note_overlay(&mut self, now: Micros, id: &str, op: crate::edit::OverlayOp) {
+    pub(crate) fn note_overlay(&mut self, now: Micros, id: &str, op: crate::edit::OverlayOp) {
         if let Some(rec) = &mut self.recording {
             rec.edit.record_overlay(crate::edit::OverlayEvent {
                 at: rec.at(now),
@@ -4353,7 +4493,11 @@ impl Studio {
         }
     }
 
-    fn overlay_fields(&self, a: &Value, o: &mut crate::overlay::Overlay) -> Result<(), String> {
+    pub(crate) fn overlay_fields(
+        &self,
+        a: &Value,
+        o: &mut crate::overlay::Overlay,
+    ) -> Result<(), String> {
         let text = |k: &str| a.get(k).and_then(Value::as_str);
         let num = |k: &str| a.get(k).and_then(Value::as_f64);
         if let Some(n) = text("name") {
@@ -4482,7 +4626,12 @@ impl Studio {
         Ok(())
     }
 
-    fn overlay_press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), String> {
+    pub(crate) fn overlay_press(
+        &mut self,
+        now: Micros,
+        id: &str,
+        arg: Option<&Value>,
+    ) -> Result<(), String> {
         let empty = Value::Null;
         let a = arg.unwrap_or(&empty);
         let text = |k: &str| a.get(k).and_then(Value::as_str);

@@ -519,6 +519,20 @@ impl Design {
     }
 }
 
+/// A design the person saved as a preset of their own (with where it sits by default).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedDesign {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub anchor: crate::bug::Anchor,
+    pub margin_pct: f32,
+    pub size_pct: f32,
+    pub design: Design,
+}
+
 /// `#rgb`, `#rrggbb` or `#rrggbbaa` to `[r, g, b, a]`.
 pub fn parse_color(s: &str) -> Option<[u8; 4]> {
     let h = s.strip_prefix('#')?;
