@@ -182,6 +182,26 @@ jobs:
           done
           exit 1
 
+      # The real remote server (crates/snapeye-remote) answering with a prepared studio state: the app pairs
+      # with it over HTTP exactly as with a computer. The state file is a placeholder until the Studio demo
+      # pack is published (android/store/demo-studio.placeholder.json).
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Start the demo studio host
+        run: |
+          cargo build --locked -p snapeye-remote --example demo_host
+          token=demo$RANDOM$RANDOM
+          setsid nohup target/debug/examples/demo_host "$token" android/store/demo-studio.placeholder.json > demo-host.log 2>&1 &
+          for _ in $(seq 1 30); do grep -q '^PORT=' demo-host.log && break; sleep 1; done
+          port=$(sed -n 's/^PORT=//p' demo-host.log | head -1)
+          [ -n "$port" ] || { cat demo-host.log; exit 1; }
+          echo "HOST_PORT=$port" >> "$GITHUB_ENV"
+          echo "HOST_TOKEN=$token" >> "$GITHUB_ENV"
+
       - name: Photograph the screens (${{ matrix.name }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -194,7 +214,7 @@ jobs:
           disable-animations: true
           working-directory: android
           script: |
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.blainemiller.snapeye.StoreShotsTest -Pandroid.testInstrumentationRunnerArguments.storeShots=true
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.blainemiller.snapeye.StoreShotsTest -Pandroid.testInstrumentationRunnerArguments.storeShots=true -Pandroid.testInstrumentationRunnerArguments.remoteBase=http://10.0.2.2:$HOST_PORT -Pandroid.testInstrumentationRunnerArguments.remoteToken=$HOST_TOKEN
             mkdir -p build/screens && adb pull /sdcard/Download/snapeye-store/. build/screens || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

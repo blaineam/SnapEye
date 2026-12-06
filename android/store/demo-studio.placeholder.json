@@ -1,0 +1,20 @@
+{
+  "title": "SnapEye Studio: Sunday service",
+  "status": "Program: WIDE   Preview: PULPIT",
+  "live": true,
+  "controls": [
+    {"id": "take", "label": "Take PULPIT to air", "primary": true},
+    {"id": "preview:wide", "label": "Scene: Wide", "active": true},
+    {"id": "preview:pulpit", "label": "Scene: Pulpit"},
+    {"id": "preview:choir", "label": "Scene: Choir"},
+    {"id": "preview:slides", "label": "Scene: Slides"},
+    {"id": "title:lower_third", "label": "Title: Pastor Dana, Welcome"},
+    {"id": "title_off", "label": "Titles out"},
+    {"id": "record", "label": "Stop recording", "active": true}
+  ],
+  "items": [
+    {"kind": "channel", "id": "ch1", "name": "Pulpit mic", "peak_db": -14.0, "hold_db": -9.0, "mute": false},
+    {"kind": "channel", "id": "ch2", "name": "Choir", "peak_db": -22.0, "hold_db": -17.0, "mute": false},
+    {"kind": "channel", "id": "ch3", "name": "Room", "peak_db": -40.0, "hold_db": -33.0, "mute": true}
+  ]
+}

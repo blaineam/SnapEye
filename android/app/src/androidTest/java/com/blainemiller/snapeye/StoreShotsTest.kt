@@ -60,27 +60,30 @@ class StoreShotsTest {
     }
 
     @Test fun remoteControl() {
-        val server = MockWebServer().apply {
+        val args = InstrumentationRegistry.getArguments()
+        val realBase = args.getString("remoteBase")
+        // With a real host (the store-shots job starts one with the demo studio), pair with it; otherwise a fake.
+        val server = if (realBase != null) null else MockWebServer().apply {
             dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest) = MockResponse().addHeader("Content-Type", "application/json").setBody(
                     """{"title":"SnapEye on Studio PC","status":"Ready","live":false,"controls":[
-                        {"id":"screen","label":"Take a screenshot","primary":true},
+                        {"id":"take","label":"Take a screenshot","primary":true},
                         {"id":"region","label":"Capture an area"},
-                        {"id":"record","label":"Start recording","active":false},
-                        {"id":"markup","label":"Mark up the last capture"}]}""")
+                        {"id":"record","label":"Start recording","active":false}]}""")
             }
             start()
         }
         try {
-            PrefsPairingStore(context).save(PairingLink("http://127.0.0.1:${server.port}", "demo"))
+            val link = if (realBase != null) PairingLink(realBase, args.getString("remoteToken")!!) else PairingLink("http://127.0.0.1:${server!!.port}", "demo")
+            PrefsPairingStore(context).save(link)
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.onNodeWithTag("tab-remote").performClick()
-                compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("control-screen") > 0 }
+                compose.waitUntil(20_000) { compose.onAllNodesWithTagCount("control-take") > 0 }
                 save("remote")
             }
         } finally {
             PrefsPairingStore(context).clear()
-            server.shutdown()
+            server?.shutdown()
         }
     }
 
