@@ -119,8 +119,14 @@ struct TitleEditor: View {
     var chooseImage: (() async -> URL?)?
     var done: () -> Void
     var open: (String) -> Void = { _ in }
+    /// A picture to start with (so a screenshot or a test does not wait for the first draw).
+    var initialPreview: CGImage?
+    init(model: StudioModel, overlayID: String, chooseImage: (() async -> URL?)?, done: @escaping () -> Void, open: @escaping (String) -> Void = { _ in }, initialPreview: CGImage? = nil) {
+        self.model = model; self.overlayID = overlayID; self.chooseImage = chooseImage; self.done = done; self.open = open
+        self.initialPreview = initialPreview; _preview = State(initialValue: initialPreview)
+    }
 
-    enum Tab: String, CaseIterable { case layer = "Layer", box = "Box", motion = "Motion", words = "Words", layers = "Layers" }
+    enum Tab: String, CaseIterable { case layer = "Part", box = "Position", motion = "Animation", words = "Text", layers = "Parts" }
     @State private var tab: Tab = .layer
     @State private var selected: String?
     @State private var preview: CGImage?
@@ -137,43 +143,57 @@ struct TitleEditor: View {
 
     var body: some View {
         if let ov = title {
-            VStack(spacing: SE.s2) {
-                SECard {
-                    HStack {
-                        Text(ov.name).font(.headline).lineLimit(1)
-                        Spacer()
-                        Button("Done") { playing = false; done() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-done")
-                    }
-                    canvas(ov)
-                    playbar(ov)
-                    layerChips(ov)
-                }
-                SECard {
-                    Picker("", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("studio-title-tabs")
-                    switch tab {
-                    case .layer: layerInspector(ov)
-                    case .box: boxInspector(ov)
-                    case .motion: motionInspector(ov)
-                    case .words: wordsInspector(ov)
-                    case .layers: layersInspector(ov)
-                    }
-                }
-                SECard {
-                    HStack {
-                        Button("Save as preset") { presetName = ov.name; savingPreset = true }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-save-preset")
-                        Button("Duplicate") { Task { await duplicate(ov) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-duplicate")
-                        Button("Delete", role: .destructive) { Task { await model.press("design_delete", arg: ["id": ov.id]); done() } }
-                            .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-delete")
-                    }
-                    if savingPreset {
-                        HStack {
-                            TextField("Preset name", text: $presetName).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-title-preset-name")
-                            Button("Save") { Task { await model.press("design_save_preset", arg: ["id": ov.id, "name": presetName]); savingPreset = false } }
-                                .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
-                                .accessibilityIdentifier("studio-title-preset-save")
+            LazyVStack(spacing: SE.s2, pinnedViews: [.sectionHeaders]) {
+                Section {
+                    SECard {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(Tab.allCases, id: \.self) { t in
+                                    Button { tab = t } label: {
+                                        Text(LocalizedStringKey(t.rawValue)).font(.subheadline.weight(tab == t ? .semibold : .regular))
+                                            .padding(.horizontal, 12).padding(.vertical, 7)
+                                            .background(Capsule().fill(tab == t ? SE.accent.opacity(0.2) : SE.surface).overlay(Capsule().stroke(tab == t ? SE.accent : SE.line)))
+                                    }.buttonStyle(.plain).accessibilityAddTraits(tab == t ? .isSelected : []).accessibilityIdentifier("studio-title-tab-" + t.rawValue.lowercased())
+                                }
+                            }
+                        }
+                        switch tab {
+                        case .layer: layerInspector(ov)
+                        case .box: boxInspector(ov)
+                        case .motion: motionInspector(ov)
+                        case .words: wordsInspector(ov)
+                        case .layers: layersInspector(ov)
                         }
                     }
+                    SECard {
+                        HStack {
+                            Button("Save as preset") { presetName = ov.name; savingPreset = true }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-save-preset")
+                            Button("Duplicate") { Task { await duplicate(ov) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-duplicate")
+                            Button("Delete", role: .destructive) { Task { await model.press("design_delete", arg: ["id": ov.id]); done() } }
+                                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-delete")
+                        }
+                        if savingPreset {
+                            HStack {
+                                TextField("Preset name", text: $presetName).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-title-preset-name")
+                                Button("Save") { Task { await model.press("design_save_preset", arg: ["id": ov.id, "name": presetName]); savingPreset = false } }
+                                    .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
+                                    .accessibilityIdentifier("studio-title-preset-save")
+                            }
+                        }
+                    }
+                } header: {
+                    // The picture stays at the top while the settings scroll under it.
+                    SECard {
+                        HStack {
+                            Text(ov.name).font(.headline).lineLimit(1)
+                            Spacer()
+                            Button("Done") { playing = false; done() }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-done")
+                        }
+                        canvas(ov)
+                        playbar(ov)
+                        layerChips(ov)
+                    }
+                    .padding(.bottom, 4).background(SE.bg)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -290,12 +310,13 @@ struct TitleEditor: View {
     private func stop() { playing = false; t = 0 }
 
     private func layerChips(_ ov: TitleOverlay) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let names = Self.layerNames(ov)
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(ov.layers.enumerated()), id: \.offset) { _, l in
                     let id = l["id"]?.string ?? ""
                     Button { selected = id; if tab == .words || tab == .box || tab == .motion { tab = .layer } } label: {
-                        Label(Self.layerName(l), systemImage: Self.icon(l["type"]?.string)).font(.caption).lineLimit(1)
+                        Label(names[id] ?? id, systemImage: Self.icon(l["type"]?.string)).font(.caption).lineLimit(1)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(Capsule().fill(selected == id ? SE.accent.opacity(0.2) : SE.surface).overlay(Capsule().stroke(selected == id ? SE.accent : SE.line)))
                     }.buttonStyle(.plain).accessibilityIdentifier("studio-title-layer-" + id)
@@ -303,11 +324,32 @@ struct TitleEditor: View {
             }
         }
     }
+    static func ordinal(_ n: Int) -> String {
+        let f = NumberFormatter(); f.numberStyle = .ordinal; return f.string(from: NSNumber(value: n)) ?? "\(n)"
+    }
     static func icon(_ type: String?) -> String { type == "text" ? "textformat" : type == "image" ? "photo" : "square.fill" }
-    static func layerName(_ l: JSONValue) -> String {
-        let id = l["id"]?.string ?? "layer"
-        if l["type"]?.string == "text", let f = l["field"]?.string { return f }
-        return id
+    /// A name a person understands for a layer: the field's label for text, a plain role for shapes ("Background", "Accent stripe").
+    static func layerName(_ l: JSONValue, in ov: TitleOverlay? = nil) -> String {
+        let id = (l["id"]?.string ?? "layer").lowercased()
+        switch l["type"]?.string {
+        case "text":
+            if let f = l["field"]?.string, !f.isEmpty { return ov?.fieldDefs.first { $0.id == f }?.label ?? f.capitalized }
+            return String(localized: "Text")
+        case "image": return id.contains("logo") ? String(localized: "Logo") : String(localized: "Picture")
+        default:
+            if ["panel", "bg", "back", "background", "bar", "box", "card", "glass"].contains(where: { id.contains($0) }) { return String(localized: "Background") }
+            if ["accent", "stripe", "line", "rule", "underline"].contains(where: { id.contains($0) }) { return String(localized: "Accent stripe") }
+            return String(localized: "Shape")
+        }
+    }
+    /// Layer names with a number added where two parts would read the same.
+    static func layerNames(_ ov: TitleOverlay) -> [String: String] {
+        var count: [String: Int] = [:], out: [String: String] = [:]
+        let base = ov.layers.map { ($0["id"]?.string ?? "", layerName($0, in: ov)) }
+        for (_, n) in base { count[n, default: 0] += 1 }
+        var seen: [String: Int] = [:]
+        for (id, n) in base { if count[n]! > 1 { seen[n, default: 0] += 1; out[id] = "\(n) \(seen[n]!)" } else { out[id] = n } }
+        return out
     }
 
     // MARK: layer inspector
@@ -326,8 +368,9 @@ struct TitleEditor: View {
                 default: Text("This layer has nothing to change.").foregroundStyle(SE.muted)
                 }
                 LiveSlider(title: "Opacity", value: l["opacity"]?.double ?? 1, range: 0...1, format: { "\(Int($0 * 100))%" }, id: "studio-title-layer-opacity") { patch(ov, id, ["opacity": $0]) }
-                Stepper("Comes in with step \(Int(l["step"]?.double ?? 0))", value: Binding(get: { Int(l["step"]?.double ?? 0) }, set: { patch(ov, id, ["step": max(0, $0)]) }), in: 0...6)
+                Stepper("Animates in: \(Self.ordinal(Int(l["step"]?.double ?? 0) + 1))", value: Binding(get: { Int(l["step"]?.double ?? 0) }, set: { patch(ov, id, ["step": max(0, $0)]) }), in: 0...6)
                     .font(.footnote).accessibilityIdentifier("studio-title-layer-step")
+                Text("Parts with the same number animate together; each later number follows after a short delay.").font(.caption).foregroundStyle(SE.muted)
             }
         } else { Text("Choose a layer above, or add one in Layers.").font(.footnote).foregroundStyle(SE.muted) }
     }
@@ -336,7 +379,7 @@ struct TitleEditor: View {
 
     @ViewBuilder private func textInspector(_ ov: TitleOverlay, _ id: String, _ l: JSONValue) -> some View {
         let fieldIDs = ov.fieldDefs.map(\.id)
-        Picker("Words from", selection: Binding(get: { l["field"]?.string ?? "" }, set: { v in patch(ov, id, v.isEmpty ? ["field": NSNull()] : ["field": v]) })) {
+        Picker("Text from", selection: Binding(get: { l["field"]?.string ?? "" }, set: { v in patch(ov, id, v.isEmpty ? ["field": NSNull()] : ["field": v]) })) {
             Text("Fixed text").tag(""); ForEach(fieldIDs, id: \.self) { f in Text(ov.fieldDefs.first { $0.id == f }?.label ?? f).tag(f) }
         }.accessibilityIdentifier("studio-title-text-field")
         if (l["field"]?.string ?? "").isEmpty {
@@ -348,7 +391,8 @@ struct TitleEditor: View {
             ForEach(fonts.isEmpty ? ["Inter"] : fonts, id: \.self) { Text($0).tag($0) }
         }.accessibilityIdentifier("studio-title-font")
         HStack {
-            Toggle("Bold", isOn: Binding(get: { l["bold"]?.bool ?? false }, set: { patch(ov, id, ["bold": $0]) })).toggleStyle(.button).accessibilityIdentifier("studio-title-bold")
+            let hasBold = s.items("design_font").first { $0.raw["family"]?.string == (l["family"]?.string ?? "Inter") }?.raw["bold"]?.bool ?? true
+            Toggle("Bold", isOn: Binding(get: { l["bold"]?.bool ?? false }, set: { patch(ov, id, ["bold": $0]) })).toggleStyle(.button).disabled(!hasBold).accessibilityIdentifier("studio-title-bold")
             Toggle("Italic", isOn: Binding(get: { l["italic"]?.bool ?? false }, set: { patch(ov, id, ["italic": $0]) })).toggleStyle(.button).accessibilityIdentifier("studio-title-italic")
             Toggle("CAPS", isOn: Binding(get: { l["uppercase"]?.bool ?? false }, set: { patch(ov, id, ["uppercase": $0]) })).toggleStyle(.button).accessibilityIdentifier("studio-title-caps")
         }
@@ -460,7 +504,7 @@ struct TitleEditor: View {
 
     @ViewBuilder private func wordsInspector(_ ov: TitleOverlay) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The words you retype each time.").font(.footnote).foregroundStyle(SE.muted)
+            Text("The text you retype each time. Changing it here changes it on the picture above.").font(.footnote).foregroundStyle(SE.muted)
             ForEach(ov.fieldDefs, id: \.id) { f in
                 let v = ov.value(f.id)
                 TextField(f.label, text: Binding(get: { v }, set: { edit(ov, ["fields": [f.id: $0]]) })).textFieldStyle(.roundedBorder)
@@ -471,6 +515,7 @@ struct TitleEditor: View {
     }
 
     @ViewBuilder private func layersInspector(_ ov: TitleOverlay) -> some View {
+        let names = Self.layerNames(ov)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Menu("Add") {
@@ -483,7 +528,7 @@ struct TitleEditor: View {
             ForEach(Array(ov.layers.enumerated()), id: \.offset) { i, l in
                 let id = l["id"]?.string ?? ""
                 HStack {
-                    Label(Self.layerName(l), systemImage: Self.icon(l["type"]?.string)).font(.footnote)
+                    Label(names[id] ?? id, systemImage: Self.icon(l["type"]?.string)).font(.footnote)
                     Spacer()
                     Button { Task { await model.press("design_layer_move", arg: ["id": ov.id, "layer": id, "to": i + 1]) } } label: { Image(systemName: "arrow.up") }
                         .disabled(i == ov.layers.count - 1).buttonStyle(.borderless).accessibilityLabel("Bring forward").accessibilityIdentifier("studio-title-layer-up-" + id)

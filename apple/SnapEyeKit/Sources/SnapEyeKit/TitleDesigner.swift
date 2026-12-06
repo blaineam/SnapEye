@@ -158,13 +158,40 @@ struct LiveSlider: View {
     }
 }
 
+/// A colour well with a few ready colours and the ones used lately (no yellow, gold or amber among the ready colours).
 struct ColorRow: View {
     var title: String
     var hex: String
     var id: String
     var commit: (String) -> Void
-    var body: some View {
-        ColorPicker(title, selection: Binding(get: { Color(hex: hex) ?? .white }, set: { commit($0.hexString) }), supportsOpacity: true)
-            .font(.footnote).accessibilityIdentifier(id)
+    @State private var recent: [String] = ColorRow.loadRecent()
+    static let ready = ["#ffffff", "#0f172a", "#38bdf8", "#14b8a6", "#6366f1", "#a855f7", "#ef4444", "#22c55e", "#64748b", "#000000"]
+    static let recentKey = "snapeye.title.recentColors"
+    static func loadRecent() -> [String] { UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
+    static func remember(_ hex: String, in list: [String]) -> [String] {
+        Array(([hex] + list.filter { $0 != hex }).prefix(6))
     }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.footnote)
+                Spacer()
+                ColorPicker("", selection: Binding(get: { Color(hex: hex) ?? .white }, set: { set($0.hexString) }), supportsOpacity: true)
+                    .labelsHidden().scaleEffect(1.25).frame(width: 52, height: 34).accessibilityLabel(title).accessibilityIdentifier(id)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(recent + Self.ready.filter { !recent.contains($0) }, id: \.self) { c in
+                        Button { set(c) } label: {
+                            Circle().fill(Color(hex: c) ?? .clear).frame(width: 28, height: 28)
+                                .overlay(Circle().stroke(SE.line, lineWidth: 1))
+                                .overlay(Circle().stroke(SE.accent, lineWidth: c.lowercased() == hex.lowercased() ? 3 : 0).padding(-3))
+                        }.buttonStyle(.plain).accessibilityLabel(c).accessibilityIdentifier(id + "-swatch-" + c.dropFirst())
+                    }
+                }.padding(3)
+            }
+        }
+    }
+    private func set(_ c: String) { recent = Self.remember(c, in: recent); UserDefaults.standard.set(recent, forKey: Self.recentKey); commit(c) }
 }

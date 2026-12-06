@@ -66,9 +66,9 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(use.waitForExistence(timeout: 20), "designs to start from"); use.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the designer's picture")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-play"].exists, "play the animation")
-        studio.buttons["Motion"].click()
+        studio.buttons["Animation"].click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-anim_in-kind"].waitForExistence(timeout: 10), "entrance picker")
-        studio.buttons["Words"].click()
+        studio.buttons["Text"].click()
         let word = studio.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-word-'")).firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 10), "a field to retype")
         studio.buttons["studio-title-done"].click()

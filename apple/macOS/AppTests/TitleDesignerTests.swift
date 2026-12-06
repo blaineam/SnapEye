@@ -1,6 +1,7 @@
 import XCTest
 import CoreGraphics
-import SnapEyeKit
+import SwiftUI
+@testable import SnapEyeKit
 @testable import SnapEye
 
 /// The title designer's presses and live preview against the real engine.
@@ -64,5 +65,51 @@ final class TitleDesignerTests: XCTestCase {
         // a refusal changes nothing and says so in words
         let bad = press(host, "design_layer_edit", ["id": id, "layer": "nope", "patch": ["opacity": 0.5]])
         XCTAssertEqual(bad?["ok"] as? Bool, false)
+    }
+}
+
+/// The designer drawn with the real engine's preview (what the person sees), written out for the screenshot gallery.
+@MainActor
+final class TitleDesignerPictureTests: XCTestCase {
+    func render<V: View>(_ view: V, size: CGSize, dark: Bool, waitFor seconds: Double) -> NSImage? {
+        let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let win = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); win.contentView = hosting
+        win.displayIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+        hosting.layoutSubtreeIfNeeded()
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return nil }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        let img = NSImage(size: size); img.addRepresentation(rep); return img
+    }
+
+    func testTheEditorShowsTheEnginesPictureNotAPlaceholder() async throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let model = StudioModel(transport: host)
+        _ = host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": "Maya Ellis", "role": "Host"]]])
+        await model.refresh()
+        let id = try XCTUnwrap(model.state.items("overlay").first { TitleOverlay($0) != nil }?.itemID)
+        let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }
+        let overlay = try XCTUnwrap(model.state.items("overlay").first { $0.itemID == id }?.raw.foundation as? [String: Any])
+        let drawn = await model.designPreview(overlay: overlay, width: 960, moment: "hold")
+        XCTAssertNotNil(drawn, "the engine's own picture")
+        for dark in [false, true] {
+            let view = ScrollView { TitleEditor(model: model, overlayID: id, chooseImage: { nil }, done: {}, initialPreview: drawn).padding(16) }.background(SE.bg)
+            let img = try XCTUnwrap(render(view, size: CGSize(width: 390, height: 844), dark: dark, waitFor: 2.0))
+            if let out, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+                try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+                try png.write(to: out.appendingPathComponent("title-editor-phone-real-\(dark ? "dark" : "light").png"))
+            }
+            // the engine's own picture is in the view: it must not be the dark placeholder everywhere
+            let cg = try XCTUnwrap(img.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            let probe = try XCTUnwrap(cg.cropping(to: CGRect(x: 0, y: 150, width: cg.width, height: 420)))
+            var seen = Set<UInt32>()
+            let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 64 * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(probe, in: CGRect(x: 0, y: 0, width: 64, height: 64))
+            let px = ctx.data!.bindMemory(to: UInt8.self, capacity: 64 * 64 * 4)
+            for i in 0..<(64 * 64) { seen.insert(UInt32(px[i * 4]) << 16 | UInt32(px[i * 4 + 1]) << 8 | UInt32(px[i * 4 + 2])) }
+            XCTAssertGreaterThan(seen.count, 6, "\(dark ? "dark" : "light"): a drawn picture, not a flat placeholder")
+        }
     }
 }
