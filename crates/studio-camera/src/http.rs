@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use md5::{Digest, Md5};
+use sha2::Sha256;
 
 use crate::control::{CamError, Result};
 use crate::onvif::{dechunk, split_url, Credentials};
@@ -161,11 +162,19 @@ pub fn parse_response(raw: &[u8]) -> Result<HttpResponse> {
     })
 }
 
-fn md5_hex(s: &str) -> String {
-    Md5::digest(s.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The digest hash a challenge names: SHA-256 when the camera offers it (RFC 7616), otherwise the MD5 that
+/// older cameras are limited to (RFC 2617). This hashes the digest-auth exchange the camera defines; it is
+/// not password storage.
+fn digest_hex(sha256: bool, s: &str) -> String {
+    if sha256 {
+        hex(&Sha256::digest(s.as_bytes()))
+    } else {
+        hex(&Md5::digest(s.as_bytes()))
+    }
 }
 
 /// A parsed `WWW-Authenticate: Digest ...` challenge.
@@ -229,17 +238,19 @@ pub fn digest_header(
     nc: u32,
     cnonce: &str,
 ) -> String {
-    let ha1 = md5_hex(&format!("{}:{}:{}", creds.user, c.realm, creds.password));
-    let ha2 = md5_hex(&format!("{method}:{uri}"));
+    let sha = c.algorithm.eq_ignore_ascii_case("SHA-256");
+    let dh = |s: &str| digest_hex(sha, s);
+    let ha1 = dh(&format!("{}:{}:{}", creds.user, c.realm, creds.password));
+    let ha2 = dh(&format!("{method}:{uri}"));
     let ncs = format!("{nc:08x}");
     let response = if c.qop_auth {
-        md5_hex(&format!("{ha1}:{}:{ncs}:{cnonce}:auth:{ha2}", c.nonce))
+        dh(&format!("{ha1}:{}:{ncs}:{cnonce}:auth:{ha2}", c.nonce))
     } else {
-        md5_hex(&format!("{ha1}:{}:{ha2}", c.nonce))
+        dh(&format!("{ha1}:{}:{ha2}", c.nonce))
     };
     let mut h = format!(
-        "Digest username=\"{}\", realm=\"{}\", nonce=\"{}\", uri=\"{uri}\", algorithm=MD5, response=\"{response}\"",
-        creds.user, c.realm, c.nonce
+        "Digest username=\"{}\", realm=\"{}\", nonce=\"{}\", uri=\"{uri}\", algorithm={}, response=\"{response}\"",
+        creds.user, c.realm, c.nonce, if sha { "SHA-256" } else { "MD5" }
     );
     if c.qop_auth {
         h.push_str(&format!(", qop=auth, nc={ncs}, cnonce=\"{cnonce}\""));
@@ -328,7 +339,9 @@ impl<T: Http> Client<T> {
         };
         let challenge = resp.header("www-authenticate").unwrap_or("");
         let scheme = if let Some(d) = parse_digest(challenge) {
-            if !d.algorithm.eq_ignore_ascii_case("MD5") {
+            if !d.algorithm.eq_ignore_ascii_case("MD5")
+                && !d.algorithm.eq_ignore_ascii_case("SHA-256")
+            {
                 return Err(CamError::Protocol(format!(
                     "the camera wants {} digest sign-in, which is not supported",
                     d.algorithm
@@ -350,5 +363,41 @@ impl<T: Http> Client<T> {
             return Err(CamError::Unauthorized);
         }
         Ok(resp)
+    }
+}
+
+#[cfg(test)]
+mod digest_sha256_tests {
+    use super::*;
+
+    /// The worked example from RFC 7616 section 3.9.1.
+    #[test]
+    fn sha256_digest_matches_the_rfc_example() {
+        let c = DigestChallenge {
+            realm: "http-auth@example.org".into(),
+            nonce: "7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v".into(),
+            opaque: None,
+            qop_auth: true,
+            algorithm: "SHA-256".into(),
+        };
+        let creds = Credentials {
+            user: "Mufasa".into(),
+            password: "Circle of Life".into(),
+        };
+        let h = digest_header(
+            &c,
+            &creds,
+            "GET",
+            "/dir/index.html",
+            1,
+            "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ",
+        );
+        assert!(h.contains("algorithm=SHA-256"), "{h}");
+        assert!(
+            h.contains(
+                "response=\"753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1\""
+            ),
+            "{h}"
+        );
     }
 }

@@ -47,12 +47,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install build libraries and packaging tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev rpm dpkg-dev binutils
+      # No restored build cache: a release build compiles from the locked sources only.
       - run: cargo build --release --locked -p snapeye-app -p snapeye-cli -p snapeye-gst-record
       - name: Fetch appimagetool (pinned release, checked against its published digest)
         env:

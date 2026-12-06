@@ -225,7 +225,12 @@ fn serve(
     s.set_read_timeout(Some(Duration::from_secs(30)))?;
     let writer = Arc::new(Mutex::new(s.try_clone()?));
     let mut buf = vec![];
-    let nonce = "0a1b2c3d4e5f60718293a4b5c6d7e8f9".to_owned();
+    // A fresh random digest nonce per connection, from the operating system's random source.
+    let nonce = {
+        let mut b = [0u8; 16];
+        getrandom::fill(&mut b).map_err(|e| std::io::Error::other(e.to_string()))?;
+        b.iter().map(|x| format!("{x:02x}")).collect::<String>()
+    };
     let session = "12345678";
     let streaming = Arc::new(AtomicBool::new(false));
     let mut setup: Option<Setup> = None;
