@@ -23,6 +23,8 @@ state = json.load(open(os.environ["FAKE_STATE"]))
 def save(): json.dump(state, open(os.environ["FAKE_STATE"], "w"))
 a = sys.argv[1:]
 state.setdefault("calls", []).append(a[:2])
+if a[:2] == ["submission", "get"] and not state.get("draft"):
+    state.setdefault("calls", []).append(["no-draft"]); save(); sys.exit(1)
 if a[0] == "publish":
     if state.get("portal_draft"):
         state["draft"] = {"Listings": {}, "ApplicationPackages": []}      # no FileUploadUrl
@@ -127,6 +129,16 @@ class MsStore(unittest.TestCase):
         self.assertNotIn(["submission", "publish"], self.read()["calls"])
         self.assertIn("Pricing", out)                              # reported as still missing
         self.assertIn("Properties", out)
+
+    def test_an_existing_api_draft_is_reused_and_never_recreated(self):
+        self.write_state({"draft": {"FileUploadUrl": f"http://127.0.0.1:{self.server.server_port}/blob?sig=SECRET", "ApplicationCategory": "PhotoAndVideo",
+                                    "Pricing": {"PriceId": "Free"}, "Listings": {"en-us": {"BaseListing": {"Title": "SnapEye Studio"}}}, "ApplicationPackages": []}})
+        code, out, _ = self.run_submit()
+        self.assertEqual(code, 0, out)
+        self.assertIn("reusing the existing API draft", out)
+        self.assertNotIn(["publish", "-id"][:1], [c[:1] for c in self.read()["calls"] if c[0] == "publish"])
+        self.assertIn("ApplicationCategory = ", out)
+        self.assertNotIn("Pricing: no price", out)
 
     def test_screenshots_and_bundle_are_uploaded_in_one_zip(self):
         self.run_submit()

@@ -357,12 +357,11 @@ jobs:
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          RUN: ${{ github.run_number }}
         run: |
           set -euo pipefail
           apply=(); [ -n "$ASC_KEY_P8_BASE64" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && apply=(--apply)
           if [ ${#apply[@]} -eq 0 ]; then echo "::notice title=Dry run::no App Store Connect key, nothing is uploaded"; fi
-          build="$(scripts/version.sh code).$RUN"
+          build=$(scripts/version.sh build)
           if [ ${#apply[@]} -gt 0 ]; then
             mkdir -p ~/.private_keys; (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.private_keys/"AuthKey_$ASC_KEY_ID.p8")
             export ASC_KEY_P8; ASC_KEY_P8=$(cat ~/.private_keys/"AuthKey_$ASC_KEY_ID.p8")
@@ -445,11 +444,10 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          RUN: ${{ github.run_number }}
         run: |
           apply=(); [ -n "$ASC_KEY_P8" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && apply=(--apply)
           if [ ${#apply[@]} -gt 0 ]; then export ASC_KEY_P8; ASC_KEY_P8=$(printf '%s' "$ASC_KEY_P8" | base64 --decode); else echo "::notice title=Dry run::no App Store Connect key"; fi
-          build="$(scripts/version.sh code).$RUN"; ver=$(scripts/version.sh core)
+          build=$(scripts/version.sh build); ver=$(scripts/version.sh core)
           for p in ios macos; do python3 -I scripts/release/asc.py "${apply[@]}" review --platform "$p" --version "$ver" --build "$build"; done
 
   flathub:

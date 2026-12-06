@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 platform=${1:?ios or macos}; out=${2:?output dir}
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-version=$(scripts/version.sh core); build="$(scripts/version.sh code).${GITHUB_RUN_NUMBER:-0}"
+version=$(scripts/version.sh core); build=$(scripts/version.sh build)
 case "$platform" in
   ios)   dir=apple/iOS;   dest='generic/platform=iOS';   export_method=app-store-connect; ext=ipa ;;
   macos) dir=apple/macOS; dest='generic/platform=macOS'; export_method=app-store-connect; ext=pkg ;;
@@ -49,8 +49,15 @@ PLIST
   while IFS= read -r nested; do
     authority=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
     case "$authority" in "Apple Distribution:"*) continue ;; esac
-    [ -n "$dist_id" ] || { echo "::error::$nested is signed by '$authority' and no Apple Distribution identity for team $APPLE_TEAM_ID is in the keychain"; exit 1; }
-    codesign --force --sign "$dist_id" --timestamp=none "$nested"
+    if [ -n "$dist_id" ]; then
+      codesign --force --sign "$dist_id" --timestamp=none "$nested"
+    elif [ -z "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$nested/Info.plist" "$nested/Contents/Info.plist" 2>/dev/null)" ]; then
+      # Cloud signing (CI) holds no distribution certificate on the runner. A resource-only bundle (no executable) needs no
+      # signature of its own: the app's seal covers it as a resource. Remove the development one.
+      codesign --remove-signature "$nested"
+    else
+      echo "::error::$nested has code, is signed by '$authority', and no Apple Distribution identity for team $APPLE_TEAM_ID is available"; exit 1
+    fi
   done < <(find "$app_in_archive" -name '*.bundle' -type d)
   xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export-$platform" -exportOptionsPlist "$plist" "${auth[@]}"
   src=$(ls "$out/export-$platform"/*."$ext")
@@ -65,6 +72,7 @@ PLIST
   while IFS= read -r nested; do
     got=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
     team=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^TeamIdentifier=/ {if(!d){print $2; d=1}}')
+    case "$nested" in *.bundle) [ -n "$got" ] || continue ;; esac   # an unsigned resource-only bundle is covered by the app's seal
     if [ "$got" != "$want" ] || [ "$team" != "$APPLE_TEAM_ID" ]; then echo "::error::$nested is signed by '$got' (team $team), expected '$want' ($APPLE_TEAM_ID)"; bad=1; fi
   done < <(find "$root" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.systemextension' -o -name '*.xpc' -o -name '*.app' -o -name '*.dylib' \) -not -path "$root")
   rm -rf "$check"

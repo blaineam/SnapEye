@@ -125,7 +125,12 @@ class Asc(unittest.TestCase):
              ("GET", "betaGroups"): (200, {"data": [{"id": "G1"}, {"id": "G2"}]}),
              ("GET", "/v1/apps/6842521947/appStoreVersions?"): (200, {"data": []}),
              ("POST", "/v1/appStoreVersions"): (201, {"data": {"id": "V1"}}),
-             ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "S1"}})}
+             ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "S1"}}),
+             ("GET", "appStoreVersionLocalizations"): (200, {"data": [{"id": "L1"}]}),
+             ("GET", "appStoreReviewDetail"): (200, {"data": {"id": "RD1", "attributes": {"demoAccountRequired": True}}}),
+             ("GET", "/v1/reviewSubmissions?"): (200, {"data": []}),
+             ("GET", "/v1/reviewSubmissions/S1/items"): (200, {"data": []}),
+             ("GET", "/v1/reviewSubmissions/S1"): (200, {"data": {"attributes": {"state": "WAITING_FOR_REVIEW"}}})}
         a.update(extra or {})
         return Recorder(a)
 
@@ -154,10 +159,40 @@ class Asc(unittest.TestCase):
         asc.main(["--apply", "review", "--platform", "macos", "--version", "1.0.0", "--build", "10099.5"], client=common.Client(True, transport=rec))
         urls = [u for _, u, _ in rec.seen if _ != "GET" or True]
         order = [(m, u.split("v1/")[-1].split("?")[0]) for m, u, _ in rec.seen if m != "GET"]
-        self.assertEqual(order, [("POST", "appStoreVersions"), ("PATCH", "appStoreVersions/V1/relationships/build"), ("POST", "reviewSubmissions"),
-                                 ("POST", "reviewSubmissionItems"), ("PATCH", "reviewSubmissions/S1")])
-        self.assertFalse([u for u in urls if "Localization" in u])
-        self.assertEqual(rec.seen[-1][2]["data"]["attributes"], {"submitted": True})
+        self.assertEqual(order, [("POST", "appStoreVersions"), ("PATCH", "appStoreReviewDetails/RD1"), ("PATCH", "appStoreVersions/V1/relationships/build"),
+                                 ("POST", "reviewSubmissions"), ("POST", "reviewSubmissionItems"), ("PATCH", "reviewSubmissions/S1")])
+        self.assertFalse([u for m, u, _ in rec.seen if m != "GET" and "Localization" in u])
+        self.assertEqual([b for m, u, b in rec.seen if m == "PATCH" and u.endswith("reviewSubmissions/S1")][0]["data"]["attributes"], {"submitted": True})
+
+    def test_review_says_there_is_no_demo_account_instead_of_hitting_the_409(self):
+        rec = self.server()
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        patch = [b for m, u, b in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u][0]
+        self.assertEqual(patch["data"]["attributes"], {"demoAccountRequired": False})
+
+    def test_a_demo_account_that_is_configured_is_left_alone(self):
+        rec = self.server({("GET", "appStoreReviewDetail"): (200, {"data": {"id": "RD1", "attributes": {"demoAccountName": "demo", "demoAccountRequired": True}}})})
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertFalse([1 for m, u, _ in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u])
+
+    def test_an_open_empty_submission_is_reused_not_duplicated(self):
+        rec = self.server({("GET", "/v1/reviewSubmissions?"): (200, {"data": [{"id": "S9"}]}),
+                           ("GET", "/v1/reviewSubmissions/S9/items"): (200, {"data": []}),
+                           ("GET", "/v1/reviewSubmissions/S9"): (200, {"data": {"attributes": {"state": "WAITING_FOR_REVIEW"}}})})
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertFalse([1 for m, u, _ in rec.seen if m == "POST" and u.endswith("/v1/reviewSubmissions")])
+        self.assertTrue([1 for m, u, _ in rec.seen if m == "PATCH" and u.endswith("/reviewSubmissions/S9")])
+
+    def test_a_version_already_waiting_for_review_is_not_submitted_again(self):
+        rec = self.server({("GET", "/v1/apps/6842521947/appStoreVersions?"): (200, {"data": [{"id": "V1", "attributes": {"appStoreState": "WAITING_FOR_REVIEW"}}]})})
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertEqual({m for m, _, _ in rec.seen}, {"GET"})
+
+    def test_a_version_without_a_listing_is_not_submitted(self):
+        rec = self.server({("GET", "appStoreVersionLocalizations"): (200, {"data": []})})
+        with self.assertRaises(SystemExit):
+            asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertFalse([1 for m, u, _ in rec.seen if m in ("POST", "PATCH") and "review" in u.lower()])
 
     def test_missing_app_record_is_a_clear_error(self):
         rec = self.server({("GET", "/v1/apps/6842521947"): (404, {"errors": [{"title": "not found"}]})})

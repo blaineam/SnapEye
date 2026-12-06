@@ -82,25 +82,53 @@ def testflight(client, a, wait=2400):
                     {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
 
 
+EDITABLE = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+SUBMITTED = ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "READY_FOR_SALE", "PROCESSING_FOR_APP_STORE", "READY_FOR_DISTRIBUTION")
+
+
 def review(client, a, wait=2400):
     h = auth(client)
     app = app_id(client, h)
-    build = find_build(client, h, app, a.platform, a.build, wait)
     plat = PLATFORM[a.platform]
     vers = get(client, h, f"/v1/apps/{app}/appStoreVersions?filter[versionString]={a.version}&filter[platform]={plat}")["data"]
+    if vers and vers[0].get("attributes", {}).get("appStoreState") in SUBMITTED:
+        print(f"{plat} {a.version} is already {vers[0]['attributes']['appStoreState']}: nothing to submit")
+        return
+    build = find_build(client, h, app, a.platform, a.build, wait)
     if vers:
         vid = vers[0]["id"]
     else:
         vid = client.call("POST", f"{BASE}/v1/appStoreVersions", h, {"data": {"type": "appStoreVersions",
             "attributes": {"platform": plat, "versionString": a.version, "releaseType": "MANUAL"},
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "VERSION"}})["data"]["id"]
+    # The listing text and the screenshots are made by rocket and left alone here; a version with none is not submitted.
+    locs = client.call("GET", f"{BASE}/v1/appStoreVersions/{vid}/appStoreVersionLocalizations?limit=50", h, placeholder={"data": [{"id": "L"}]}).get("data") or []
+    if not locs:
+        die(f"{plat} {a.version} has no store listing: run `rocket meta SnapEye --locale all` first")
+    # App Store Connect defaults a new version to "sign-in required" and then refuses the submission (409) until a demo
+    # account is given. SnapEye has no accounts: say so, unless a demo account was configured.
+    rd = client.call("GET", f"{BASE}/v1/appStoreVersions/{vid}/appStoreReviewDetail", h, placeholder={"data": {"id": "RD", "attributes": {}}}).get("data")
+    if not rd:
+        die(f"{plat} {a.version} has no review details (contact name, phone, email): run `rocket meta SnapEye` first")
+    if not rd.get("attributes", {}).get("demoAccountName") and rd.get("attributes", {}).get("demoAccountRequired") is not False:
+        client.call("PATCH", f"{BASE}/v1/appStoreReviewDetails/{rd['id']}", h,
+                    {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": {"demoAccountRequired": False}}})
     client.call("PATCH", f"{BASE}/v1/appStoreVersions/{vid}/relationships/build", h, {"data": {"type": "builds", "id": build}}, ok=(200, 204))
-    sub = client.call("POST", f"{BASE}/v1/reviewSubmissions", h, {"data": {"type": "reviewSubmissions", "attributes": {"platform": plat},
-        "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "SUB"}})["data"]["id"]
-    client.call("POST", f"{BASE}/v1/reviewSubmissionItems", h, {"data": {"type": "reviewSubmissionItems",
-        "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},
-                          "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
+    # An open submission with nothing in it (left by an earlier try) is reused; a second one cannot be opened.
+    open_subs = get(client, h, f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]={plat}&filter[state]=READY_FOR_REVIEW")["data"]
+    if open_subs:
+        sub = open_subs[0]["id"]
+    else:
+        sub = client.call("POST", f"{BASE}/v1/reviewSubmissions", h, {"data": {"type": "reviewSubmissions", "attributes": {"platform": plat},
+            "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "SUB"}})["data"]["id"]
+    items = client.call("GET", f"{BASE}/v1/reviewSubmissions/{sub}/items", h, placeholder={"data": []}).get("data") or []
+    if not items:
+        client.call("POST", f"{BASE}/v1/reviewSubmissionItems", h, {"data": {"type": "reviewSubmissionItems",
+            "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},
+                              "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
     client.call("PATCH", f"{BASE}/v1/reviewSubmissions/{sub}", h, {"data": {"type": "reviewSubmissions", "id": sub, "attributes": {"submitted": True}}})
+    state = client.call("GET", f"{BASE}/v1/reviewSubmissions/{sub}", h, placeholder={"data": {"attributes": {"state": "WAITING_FOR_REVIEW"}}}).get("data", {}).get("attributes", {}).get("state")
+    print(f"{plat} {a.version} build {a.build}: submitted for App Review, state {state}")
 
 
 def main(argv, client=None):

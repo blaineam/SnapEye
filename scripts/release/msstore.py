@@ -152,6 +152,11 @@ def missing_in_portal(draft):
     return out
 
 
+def summary(draft):
+    """Every top-level field that is not a listing, short: shows what Partner Center will read (category, pricing, ratings...)."""
+    return {k: (json.dumps(v)[:160]) for k, v in sorted(draft.items()) if k not in ("Listings", "FileUploadUrl", "ApplicationPackages", "NotesForCertification")}
+
+
 def report_failure(cli, app):
     d = cli.draft(app)
     details = d.get("StatusDetails") or {}
@@ -177,8 +182,16 @@ def submit(a):
     cli = Cli(os.environ.get("MSSTORE_BIN", "msstore"))
     # 1. package into a fresh API draft. The tool may stop at a prompt it cannot show without a terminal; the
     #    draft exists anyway, so only the next read decides.
-    cli.run(["publish", str(bundle.resolve()), "-id", app, "--noCommit", "-v"], check=False)
-    draft = cli.draft(app)
+    #    An API draft that already exists (made earlier with `publish --noCommit`) is REUSED: the portal-only fields
+    #    (pricing, age ratings, properties) live on it, and `publish` would recreate it from the last published one.
+    existing = cli.run(["submission", "get", app], check=False)
+    at = (existing.stdout or "").find("{")
+    draft = json.loads(existing.stdout[at:]) if existing.returncode == 0 and at >= 0 else {}
+    if draft.get("FileUploadUrl"):
+        print("reusing the existing API draft (not recreated)")
+    else:
+        cli.run(["publish", str(bundle.resolve()), "-id", app, "--noCommit", "-v"], check=False)
+        draft = cli.draft(app)
     if not draft.get("FileUploadUrl"):
         die("this draft has no upload address: it was made in Partner Center. Delete it in the portal, then run again.")
     patch(draft, listings, bundle.name, cert, a.category)
@@ -207,6 +220,9 @@ def submit(a):
     print("packages:", json.dumps([[p.get("FileName"), p.get("FileStatus")] for p in after.get("ApplicationPackages", [])]))
     print("languages:", ", ".join(sorted(after.get("Listings", {}))))
     gaps = missing_in_portal(after)
+    print("draft fields as the API reports them:")
+    for k, v in summary(after).items():
+        print(f"  {k} = {v}")
     if not a.commit:
         print("stopped at a filled draft (no --commit). Still missing or to check in Partner Center:")
         for g in gaps:

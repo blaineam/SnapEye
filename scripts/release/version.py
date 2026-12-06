@@ -10,6 +10,7 @@ Derived numbers:
   core      X.Y.Z without any pre-release (Apple marketing versions cannot carry one).
 """
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -157,7 +158,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(ROOT))
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("get", "code", "core", "check"):
+    for name in ("get", "code", "core", "build", "check"):
         sub.add_parser(name)
     sub.add_parser("set").add_argument("version")
     sub.add_parser("bump").add_argument("level", choices=["major", "minor", "patch"])
@@ -169,6 +170,10 @@ def main(argv):
         print(code(read_version(root)))
     elif a.cmd == "core":
         print(core(read_version(root)))
+    elif a.cmd == "build":
+        # The App Store build number: <code>.<run + 100>. Every upload of one version needs a higher one; the offset keeps
+        # CI above the builds uploaded by hand before the first tag run (1000099.1, 1000099.2).
+        print(f"{code(read_version(root))}.{int(os.environ.get('GITHUB_RUN_NUMBER') or 0) + 100}")
     elif a.cmd == "set":
         set_version(root, a.version)
         print(f"VERSION and {len(CONSUMERS)} consumers set to {a.version}")
