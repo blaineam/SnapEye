@@ -1714,6 +1714,7 @@
  "say which clip (the 'clip' argument)": "say which clip (the 'clip' argument)",
  "scene '{1}' has no slots filled in, so it cannot take a layout": "scene '{1}' has no slots filled in, so it cannot take a layout",
  "scene as built": "scene as built",
+ "scene: no change": "scene: no change",
  "self-signed, not trusted yet": "self-signed, not trusted yet",
  "serif": "serif",
  "show guides": "show guides",

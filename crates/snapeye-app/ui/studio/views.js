@@ -291,7 +291,7 @@ views.rundown = {
     return `<div class="card" style="max-width:900px;margin:auto"><h2>Rundown <span class="row"><button class="btn small" data-act="cue_back">Back</button><button class="btn small primary" data-act="cue_go" data-testid="rd-go">Go: next cue</button></span></h2>
     <div class="stack" role="list">${s.cues.map((c, i) => `<div class="cue ${i === s.cueIndex ? "cur" : i === s.cueIndex + 1 ? "next" : ""}" role="listitem" data-cue="${i}" ${i === s.cueIndex ? 'aria-current="true"' : ""}>
       <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
-      ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name, 1]), c.scene, `data-cuescene="${i}"`)}
+      ${sel(`Cue ${i + 1} scene`, [...(c.scene ? [] : [["", "scene: no change"]]), ...s.scenes.map((x) => [x.id, x.name, 1])], c.scene, `data-cuescene="${i}"`)}
       ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
       ${s.bug?.marks.length ? sel(`Cue ${i + 1} brand mark`, [["", "brand mark: no change"], ["on", "mark up"], ["off", "mark down"]], c.bug ? (c.bug.on ? "on" : "off") : "", `data-cuebug="${i}"`) : ""}
       ${s.media?.clips.length ? `${sel(`Cue ${i + 1} media`, [["", "media: no change"], ["play", "play"], ["pause", "pause"], ["stop", "stop"], ["restart", "restart"]], c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name, 1]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}` : ""}

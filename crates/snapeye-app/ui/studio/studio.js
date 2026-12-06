@@ -260,7 +260,8 @@ function paintLive() {
   }
 }
 setInterval(paintLive, remote ? 400 : 100);
-if (!remote) engine.demo?.auto().catch((e) => ctx.fail(e));   // a new set-up opens with the sample studio
+// a new set-up opens with the sample studio ("ready" tells scripted captures the whole of it is in)
+if (!remote) engine.demo?.auto().then(() => { document.body.dataset.samples = "ready"; }, (e) => ctx.fail(e));
 engine.demo?.marks?.().then((on) => document.body.classList.toggle("no-sample-marks", !on), () => {});
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };

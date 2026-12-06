@@ -30,7 +30,7 @@ export function toSnapshot(sv, ctx = {}) {
   for (const i of items.filter((x) => x.kind === "camera")) byId.set(i.id, { ...(byId.get(i.id) ?? {}), ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== null)) });
   const cameras = [...byId.values()].map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.type ?? i.source ?? "uvc" }));
   const mi = items.find((i) => i.kind === "match");
-  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "", media: i.media ?? null, bug: i.bug ?? null }));
+  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: i.actions?.find((a) => a.type === "scene")?.scene ?? "", actions: i.actions ?? [], note: "", media: i.media ?? null, bug: i.bug ?? null }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
   const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db),
@@ -153,6 +153,7 @@ export function toRequest(id, arg, snap) {
     case "plugin_add": return press(id, { channel: arg.id, plugin: arg.name });
     case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
     case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);
+    case "cue_scene": { const c = snap.cues[+arg.index]; return press("cue_set_actions", { id: c.id, actions: [...(arg.scene ? [{ type: "scene", scene: arg.scene }] : []), ...(c.actions ?? []).filter((a) => a.type !== "scene")] }); }
     case "dismiss_notice": return null;
     case "vcam_on": case "vcam_source": case "vcam_format": case "vcam_mirror": case "vcam_flip": case "vmic_on": return press(id, arg);
     case "layout_clear": case "layout_save": case "layout_delete": case "layout_assign": case "auto_layout": case "auto_layout_resume": case "cue_layout": return press(id, arg);

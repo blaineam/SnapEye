@@ -1714,6 +1714,7 @@
  "say which clip (the 'clip' argument)": "어느 클립인지 지정하세요('clip' 인수)",
  "scene '{1}' has no slots filled in, so it cannot take a layout": "'{1}' 장면에 채워진 슬롯이 없어 레이아웃을 적용할 수 없습니다",
  "scene as built": "구성한 그대로의 장면",
+ "scene: no change": "장면: 변경 없음",
  "self-signed, not trusted yet": "자체 서명, 아직 신뢰되지 않음",
  "serif": "세리프",
  "show guides": "가이드 표시",

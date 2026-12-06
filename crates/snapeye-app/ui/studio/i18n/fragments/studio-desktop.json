@@ -789,6 +789,16 @@
   "pt-BR": "O texto vem de",
   "zh-Hans": "文字来源"
  },
+ "scene: no change": {
+  "de": "Szene: unverändert",
+  "es": "escena: sin cambios",
+  "fr": "scène : inchangée",
+  "it": "scena: invariata",
+  "ja": "シーン: 変更なし",
+  "ko": "장면: 변경 없음",
+  "pt-BR": "cena: sem alteração",
+  "zh-Hans": "场景：不变"
+ },
  "{1} movement": {
   "de": "{1}: Bewegung",
   "es": "{1}: movimiento",

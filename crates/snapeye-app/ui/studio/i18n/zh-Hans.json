@@ -1714,6 +1714,7 @@
  "say which clip (the 'clip' argument)": "请指定是哪个素材(“clip”参数)",
  "scene '{1}' has no slots filled in, so it cannot take a layout": "场景“{1}”没有填入任何位置,因此无法套用布局",
  "scene as built": "按原样的场景",
+ "scene: no change": "场景：不变",
  "self-signed, not trusted yet": "自签名,尚未信任",
  "serif": "衬线",
  "show guides": "显示参考线",

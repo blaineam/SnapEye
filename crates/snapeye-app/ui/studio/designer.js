@@ -82,12 +82,15 @@ const animRow = (title, key, a, d) => `<fieldset class="danim"><legend>${title}<
   <label class="f">Length in milliseconds <input type="number" min="0" max="5000" step="50" value="${a.duration_ms}" data-danim="${key}" data-k="duration_ms"></label>
   <button class="btn small" data-dplay="${key === "anim_in" ? "in" : "out"}">Play</button></fieldset>`;
 
+// Pictures already drawn, so a redraw of the page doesn't blank them while they are asked for again.
+const pictures = new Map();
+
 export const designerView = {
   render(s, ctx) {
     const d = s.designer; const ui = ctx.ui.selection;
     if (!d) return `<div class="card"><div class="empty">This engine has no title designer.</div></div>`;
     const o = d.designs.find((x) => x.id === ui.design) ?? d.designs[0]; ui.design = o?.id;
-    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dadd="${esc(p.id)}"${p.own ? "" : ` title="${esc(p.name)}"`}><img data-dthumb="${esc(p.id)}" alt=""><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>`;
+    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dadd="${esc(p.id)}"${p.own ? "" : ` title="${esc(p.name)}"`}><img data-dthumb="${esc(p.id)}" alt=""${pictures.has(p.id) ? ` src="${pictures.get(p.id)}"` : ""}><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>`;
     if (!o) return `<div class="grid">${gallery}<div class="card"><div class="empty" data-testid="design-none">Choose a preset to make your first title.</div></div></div>`;
     const L = o.design.layers.find((l) => l.id === ui.layer) ?? null;
     const inset = (d.safe.options.find((x) => x.id === d.safe.current)?.inset_pct ?? 0) / 100;
@@ -118,7 +121,13 @@ export const designerView = {
     const send = (id, arg) => ctx.send(id, arg);
     const $ = (q) => main.querySelector(q), all = (q) => main.querySelectorAll(q);
     all("[data-dadd]").forEach((b) => (b.onclick = () => { let n = 1; while (d.designs.some((x) => x.id === "title-" + n)) n++; ui.design = "title-" + n; ui.layer = null; send("design_add", { preset: b.dataset.dadd, id: ui.design }); }));
-    all("[data-dthumb]").forEach((img) => ctx.engine.preview?.(d.presets.find((p) => p.id === img.dataset.dthumb).thumbnail ?? { preset: img.dataset.dthumb, width: 320 }).then((png) => { img.src = png; }, () => {}));
+    all("[data-dthumb]").forEach((img) => {
+      const id = img.dataset.dthumb; if (pictures.has(id)) return;
+      pictures.set(id, "");   // asked for once
+      ctx.engine.preview?.(d.presets.find((p) => p.id === id).thumbnail ?? { preset: id, width: 320 }).then((png) => {
+        pictures.set(id, png); document.querySelectorAll(`img[data-dthumb="${CSS.escape(id)}"]`).forEach((i) => { i.src = png; });
+      }, () => pictures.delete(id));
+    });
     all("[data-dunsave]").forEach((b) => (b.onclick = () => send("design_delete_preset", { preset: b.dataset.dunsave })));
     if (!o) return;
     const draw = (extra = {}) => ctx.engine.preview?.({ overlay: o.raw ?? o, width: 960, bg: "none", safe_area: d.safe.current, ...extra }, (missing) => { const p = $("[data-dnofont]"); if (p) p.hidden = !missing; }).then((png) => { const im = $("[data-dpreview]"); if (im) im.src = png; }, (e) => ctx.fail(e));

@@ -215,7 +215,7 @@ function Snap-Studio([string]$name) {
 # The app loads the sample studio into this new set-up itself; wait for it and for the engine's picture.
 function Wait-Studio {
     for ($i = 0; $i -lt 120; $i++) {
-        try { if ((Invoke-StudioPage "String(!!document.querySelector('[data-testid=demo-samples]') && !!document.querySelector('img[data-live=program]')?.getAttribute('src'))") -eq 'true') { return $true } } catch {}
+        try { if ((Invoke-StudioPage "String(document.body.dataset.samples === 'ready' && !!document.querySelector('[data-testid=demo-samples]') && !!document.querySelector('img[data-live=program]')?.getAttribute('src'))") -eq 'true') { return $true } } catch {}
         Start-Sleep -Milliseconds 500
     }
     return $false

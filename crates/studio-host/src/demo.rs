@@ -40,6 +40,8 @@ pub fn is_sample(id: &str) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     Press(String, Value),
+    /// A fader or other option.
+    Set(String, Value),
     /// A scene made from several layers: save a layout from the tiles, give it to the scene, fill
     /// each slot, and switch the scene to it.
     Layers {
@@ -160,6 +162,12 @@ impl Pack {
                 });
             }
             out.push(Step::Press("channel_add".into(), a));
+            let id = ch["id"].as_str().unwrap_or_default();
+            out.push(Step::Set(format!("gain:{id}"), ch["gain_db"].clone()));
+            out.push(Step::Set(
+                format!("pan:{id}"),
+                json!(ch["pan"].as_f64().unwrap_or(0.0) * 100.0),
+            ));
         }
         let clips: BTreeSet<&str> = self
             .list("media")
@@ -207,10 +215,30 @@ impl Pack {
                 });
             }
         }
+        let titles: Vec<&str> = self
+            .list("graphics")
+            .iter()
+            .filter(|g| matches!(g["kind"].as_str(), Some("lower_third" | "name_strap")))
+            .filter_map(|g| g["id"].as_str())
+            .collect();
         for (i, c) in self.list("rundown").iter().enumerate() {
+            let wanted = c["scene"].as_str().unwrap_or_default();
+            // a clip's scene is the engine's own, with the clip's id
+            let scene = self
+                .list("scenes")
+                .iter()
+                .find(|s| s["id"] == wanted)
+                .and_then(|s| s["layers"][0]["source"].as_str())
+                .filter(|src| clips.contains(src))
+                .map_or_else(|| wanted.to_string(), str::to_string);
+            let mut actions = vec![json!({"type": "scene", "scene": scene})];
+            // each cue leaves exactly its own title up
+            for t in &titles {
+                actions.push(json!({"type": "overlay", "overlay": t, "on": c["title"] == *t}));
+            }
             out.push(Step::Press(
                 "cue_add".into(),
-                json!({"name": c["name"], "id": format!("demo-cue-{}", i + 1)}),
+                json!({"name": c["name"], "id": format!("demo-cue-{}", i + 1), "actions": actions}),
             ));
         }
         out
@@ -302,11 +330,18 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
         let added = match &step {
             Step::Press(_, a) => a["id"].as_str().filter(|i| is_sample(i)).map(String::from),
             Step::Layers { scene, .. } => Some(scene.clone()),
+            Step::Set(id, _) => id.split_once(':').map(|(_, c)| c.to_string()),
         };
         if added.as_ref().is_some_and(|i| skip.contains(i)) {
             continue;
         }
         match step {
+            Step::Set(id, value) => {
+                let r = handle(s, &json!({"op": "set_option", "id": id, "value": value}));
+                if r["ok"] != true {
+                    problems.push(format!("{id}: {}", r["error"]));
+                }
+            }
             Step::Press(id, arg) => {
                 if let Err(e) = press(s, &id, arg) {
                     problems.push(format!("{id}: {e}"));
@@ -592,6 +627,27 @@ mod tests {
             !channels.iter().any(|c| c == "mic1" || c == "mic2"),
             "{channels:?}"
         );
+        let items = after["items"].as_array().unwrap();
+        let cue = items.iter().find(|i| i["id"] == "demo-cue-4").unwrap();
+        assert_eq!(cue["actions"][0]["scene"], "demo-two-up", "{cue}");
+        let options = after["options"].as_array().unwrap();
+        let gain = options
+            .iter()
+            .find(|o| o["id"] == "gain:demo-mic-host")
+            .unwrap();
+        assert_eq!(gain["value"].as_f64(), Some(-6.0));
+        // the sample sound moves the meters (it has pauses: watch for a while)
+        let moved = (0..40).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            state(&s).unwrap()["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| {
+                    i["id"] == "demo-mic-host" && i["peak_db"].as_f64().unwrap_or(-100.0) > -50.0
+                })
+        });
+        assert!(moved, "the host mic's meter never moved");
         assert!(loaded(&s));
         clear(&s).unwrap();
         let end = state(&s).unwrap();

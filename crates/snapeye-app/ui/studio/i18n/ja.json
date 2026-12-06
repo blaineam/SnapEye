@@ -1714,6 +1714,7 @@
  "say which clip (the 'clip' argument)": "どのクリップか指定してください('clip' 引数)",
  "scene '{1}' has no slots filled in, so it cannot take a layout": "シーン「{1}」にはスロットが設定されていないため、レイアウトを適用できません",
  "scene as built": "作成したままのシーン",
+ "scene: no change": "シーン: 変更なし",
  "self-signed, not trusted yet": "自己署名、未信頼",
  "serif": "セリフ",
  "show guides": "ガイドを表示",

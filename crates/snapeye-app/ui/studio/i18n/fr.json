@@ -1714,6 +1714,7 @@
  "say which clip (the 'clip' argument)": "indiquez quel clip (l'argument « clip »)",
  "scene '{1}' has no slots filled in, so it cannot take a layout": "la scène « {1} » n'a aucun emplacement rempli : elle ne peut donc pas recevoir de disposition",
  "scene as built": "scène telle que construite",
+ "scene: no change": "scène : inchangée",
  "self-signed, not trusted yet": "auto-signé, pas encore approuvé",
  "serif": "empattement",
  "show guides": "afficher les repères",

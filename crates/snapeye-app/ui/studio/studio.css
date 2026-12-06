@@ -364,3 +364,15 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .no-sample-marks .sample, .no-sample-marks [data-testid="demo-samples"] { display: none !important; }
 .dcanvas img.live { object-fit: cover; }
 .dcanvas img.live:not([src]) { display: none; }
+/* The source strip is a bar under the picture, not over it (it hid lower thirds), and the picture
+   shrinks to what is left of the stage, banners included. */
+@media (min-width: 761px) {
+  #stage { container-type: size; }
+  .livestage { width: min(100%, calc((100cqh - 112px) * 16 / 9)); }
+  .sourcestrip { position: static; margin-top: 8px; background: rgba(8, 10, 16, .88); }
+}
+/* the presets are one row to swipe, so the title being edited stays in view */
+.dgallery { display: flex; overflow-x: auto; padding-bottom: 6px; }
+.dgallery .dpreset { flex: 0 0 9.5rem; }
+.card h2 { flex-wrap: wrap; }
+.meter { box-shadow: inset 0 0 0 1px var(--line); }
