@@ -8,26 +8,27 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
     public init() {}
 
     public func send(_ request: String) -> String? {
-        let state: [String: Any] = [
-            "title": tr("Weekly show"), "status": tr(live ? "Live" : "Ready"), "live": live,
-            "controls": [
+        let controls: [[String: Any]] = [
                 ["id": "take", "label": "Take", "active": false, "primary": true, "disabled": false],
                 ["id": "cut", "label": "Cut", "active": false, "primary": false, "disabled": false],
                 ["id": "record", "label": "Record", "active": recording, "primary": false, "disabled": false],
                 ["id": "standby", "label": "Standby", "active": false, "primary": false, "disabled": false],
                 ["id": "auto", "label": "Auto-director", "active": false, "primary": false, "disabled": false],
-            ],
-            "options": [
-                ["id": "transition", "label": "Transition", "type": "select", "value": "fade", "choices": [["cut", tr("Cut")], ["fade", tr("Fade")], ["wipe", tr("Wipe")]]],
-                ["id": "duration_ms", "label": "Transition length (ms)", "type": "range", "value": 500, "min": 0, "max": 3000],
-                ["id": "gain:mic1", "label": tr("Camera 1 mic") + " level (dB)", "type": "range", "value": 0, "min": -60, "max": 12],
-                ["id": "pan:mic1", "label": tr("Camera 1 mic") + " pan", "type": "range", "value": -20, "min": -100, "max": 100],
-                ["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1],
-                ["id": "gain:mic2", "label": tr("Room mic") + " level (dB)", "type": "range", "value": -3, "min": -60, "max": 12],
-            ],
-            "items": scenes + channels + cues + clips + titleItems + [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]],
-            "preview": ["program": "wide", "preview": "cam1"],
-        ]
+            ]
+        let label1 = tr("Camera 1 mic"), label2 = tr("Room mic")
+        var options: [[String: Any]] = []
+        options.append(["id": "transition", "label": "Transition", "type": "select", "value": "fade", "choices": [["cut", tr("Cut")], ["fade", tr("Fade")], ["wipe", tr("Wipe")]]] as [String: Any])
+        options.append(["id": "duration_ms", "label": "Transition length (ms)", "type": "range", "value": 500, "min": 0, "max": 3000] as [String: Any])
+        options.append(["id": "gain:mic1", "label": label1 + " level (dB)", "type": "range", "value": 0, "min": -60, "max": 12] as [String: Any])
+        options.append(["id": "pan:mic1", "label": label1 + " pan", "type": "range", "value": -20, "min": -100, "max": 100] as [String: Any])
+        options.append(["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1] as [String: Any])
+        options.append(["id": "gain:mic2", "label": label2 + " level (dB)", "type": "range", "value": -3, "min": -60, "max": 12] as [String: Any])
+        var items: [[String: Any]] = scenes
+        items += channels; items += cues; items += clips; items += titleItems
+        let tail: [[String: Any]] = [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]]
+        items += tail
+        let state: [String: Any] = ["title": tr("Weekly show"), "status": tr(live ? "Live" : "Ready"), "live": live, "controls": controls, "options": options, "items": items,
+                                    "preview": ["program": "wide", "preview": "cam1"] as [String: Any]]
         return String(data: try! JSONSerialization.data(withJSONObject: ["ok": true, "state": state]), encoding: .utf8)
     }
 
