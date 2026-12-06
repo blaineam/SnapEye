@@ -137,3 +137,27 @@ fn a_name_in_chinese_japanese_or_korean_draws_when_the_platform_has_a_font() {
     assert!(cjk.frame.width > latin.frame.width * 2);
     assert!(ink(&cjk.frame) > 1500);
 }
+
+#[test]
+fn a_japanese_or_chinese_headline_with_no_spaces_wraps() {
+    // Wrapping does not depend on a platform font: a missing letter still takes its width.
+    let draw = |text: &str| {
+        let html = format!(
+            r#"<div style="width:400px;font-size:40px;color:#ffffff;background:#000000">{text}</div>"#
+        );
+        studio_video::htmltitle::render(&html, 400, 600, None)
+            .unwrap()
+            .frame
+    };
+    let one = draw("速報").height;
+    for text in [
+        "本日の大阪は一日を通して穏やかな天気になる見込みです。",
+        "今天下午全市天气晴朗气温适宜欢迎大家收看我们的节目",
+    ] {
+        let f = draw(text);
+        assert!(f.height >= one * 2, "{text}: {} then {}", one, f.height);
+        assert!(f.width <= 400);
+    }
+    // Korean is written with spaces and a syllable is never split from its word.
+    assert_eq!(draw("환영합니다").height, one);
+}

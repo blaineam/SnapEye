@@ -63,7 +63,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_OBJC_BRIDGING_HEADER: App/SnapEye-Bridging-Header.h
         LIBRARY_SEARCH_PATHS: "$(SRCROOT)/../../target/aarch64-apple-darwin/release"
-        OTHER_LDFLAGS: "-lstudio_host_ffi"
+        OTHER_LDFLAGS: "-lstudio_host_ffi -framework CoreText -framework CoreGraphics -framework CoreFoundation"
       configs:
         Release:
           DEVELOPMENT_TEAM: 8ZVSPZYSVF   # the owner's team (public: it is in every signed app); Debug keeps none so ad hoc UI tests load

@@ -432,4 +432,27 @@ final class StudioHostTests: XCTestCase {
         XCTAssertGreaterThan(best, 1e-5, "the clip's 440 Hz tone is in the recording")
         XCTAssertGreaterThan(best, 20 * other)
     }
+
+    /// Japanese, Korean and Chinese draw as letters, not blanks, in titles and in slides: the app ships in all three, and on
+    /// iPhone and iPad the only Simplified Chinese font is one only the system itself can draw. Two different words of the
+    /// same length must give two different pictures (blank or placeholder letters would give the same one).
+    func testChineseJapaneseAndKoreanDrawInTitlesAndSlides() throws {
+        let pairs = [("ja", "ようこそ", "あいうえ"), ("ko", "환영합니", "오늘순서"), ("zh-Hans", "欢迎观看", "节目开始")]
+        let h = host()
+        for (lang, one, two) in pairs {
+            let title = try [one, two].map { text -> Data in
+                let req: [String: Any] = ["preset": "headline-bar", "fields": ["headline": text], "width": 640, "bg": "#000000"]
+                let json = String(decoding: try JSONSerialization.data(withJSONObject: req), as: UTF8.self)
+                return try XCTUnwrap(h.designPreview(json), "\(lang): the title preview drew nothing").rgba
+            }
+            XCTAssertNotEqual(title[0], title[1], "\(lang): title letters are blank or boxes")
+            // One deck each, both read at slide 0: slides of one deck have different background colours.
+            let slides = try [one, two].map { text -> Data in
+                let deck = try StudioDeck(titles: [text])
+                deck.renderSize = (640, 360)
+                return try XCTUnwrap(deck.frame(at: 0)?.image, "\(lang): no slide picture")
+            }
+            XCTAssertNotEqual(slides[0], slides[1], "\(lang): slide letters are blank or boxes")
+        }
+    }
 }

@@ -1,107 +1,172 @@
 //! A font the platform already has, for the letters the bundled fonts lack (Chinese, Japanese,
 //! Korean and whatever else it covers). Titles and slides share it, so both fall back the same way:
-//! their own font, then the bundled Noto Sans, then this.
+//! their own font, then the bundled Noto Sans, then this. Also where lines may break in text that
+//! is written without spaces.
 //!
-//! Fonts are read one at a time, only when a letter needs them (a CJK collection is tens of
-//! megabytes). On a machine with no such font the letter stays undrawn.
+//! macOS and iOS ask CoreText; elsewhere a font file at a known place is read, one at a time and
+//! only when a letter needs it (a CJK collection is tens of megabytes). On a machine with no such
+//! font the letter stays undrawn.
 
-use std::sync::OnceLock;
+use fontdue::{Font, LineMetrics, Metrics};
 
-use fontdue::{Font, FontSettings};
-use ttf_parser::Face;
+#[cfg(target_vendor = "apple")]
+mod coretext;
+#[cfg(not(target_vendor = "apple"))]
+mod files;
 
-/// Where each platform keeps its wide-coverage fonts, in the order they are tried.
-const PATHS: &[&str] = &[
-    // macOS: Chinese and Japanese, then Korean, then everything
-    "/System/Library/Fonts/PingFang.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
-    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
-    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    // Windows
-    "C:\\Windows\\Fonts\\msyh.ttc",
-    "C:\\Windows\\Fonts\\YuGothR.ttc",
-    "C:\\Windows\\Fonts\\malgun.ttf",
-    "C:\\Windows\\Fonts\\arialuni.ttf",
-    // iOS
-    "/System/Library/Fonts/Core/PingFang.ttc",
-    "/System/Library/Fonts/LanguageSupport/PingFang.ttc",
-    "/System/Library/Fonts/Core/AppleSDGothicNeo.ttc",
-    "/System/Library/Fonts/CoreAddition/AppleSDGothicNeo.ttc",
-    // Android
-    "/system/fonts/NotoSansCJK-Regular.ttc",
-    "/system/fonts/DroidSansFallback.ttf",
-    // Linux
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-];
-
-struct System {
-    font: Font,
-    /// The same file read for its Unicode table alone (see [`System::draws`]).
-    face: Face<'static>,
+/// A font that can draw a letter: one read by `fontdue`, or one the system draws for us.
+#[derive(Clone, Copy)]
+pub enum Face {
+    File(&'static Font),
+    #[cfg(target_vendor = "apple")]
+    System(&'static coretext::CtFont),
 }
 
-impl System {
-    /// Does this font really draw `ch`? The rasterizer reads every character table in a file,
-    /// including old national encodings whose numbers collide with Unicode (a Chinese font then
-    /// "has" a Korean syllable and draws an unrelated character), so its answer must agree with the
-    /// Unicode table.
-    fn draws(&self, ch: char) -> bool {
-        self.face
-            .glyph_index(ch)
-            .is_some_and(|g| g.0 != 0 && g.0 == self.font.lookup_glyph_index(ch))
+impl From<&'static Font> for Face {
+    fn from(f: &'static Font) -> Self {
+        Face::File(f)
     }
 }
 
-static LOADED: [OnceLock<Option<System>>; PATHS.len()] = [const { OnceLock::new() }; PATHS.len()];
+impl Face {
+    pub fn lookup_glyph_index(self, ch: char) -> u16 {
+        match self {
+            Face::File(f) => f.lookup_glyph_index(ch),
+            #[cfg(target_vendor = "apple")]
+            Face::System(f) => f.glyph(ch),
+        }
+    }
 
-fn load(path: &str) -> Option<System> {
-    // Kept for the life of the process, like the font made from it; once per file.
-    let bytes: &'static [u8] = Box::leak(std::fs::read(path).ok()?.into_boxed_slice());
-    let face = Face::parse(bytes, 0).ok()?;
-    let font = Font::from_bytes(bytes, FontSettings::default()).ok()?;
-    Some(System { font, face })
+    pub fn metrics(self, ch: char, px: f32) -> Metrics {
+        match self {
+            Face::File(f) => f.metrics(ch, px),
+            #[cfg(target_vendor = "apple")]
+            Face::System(f) => f.metrics(ch, px),
+        }
+    }
+
+    /// Coverage, one byte a pixel, top row first.
+    pub fn rasterize(self, ch: char, px: f32) -> (Metrics, Vec<u8>) {
+        match self {
+            Face::File(f) => f.rasterize(ch, px),
+            #[cfg(target_vendor = "apple")]
+            Face::System(f) => f.rasterize(ch, px),
+        }
+    }
+
+    pub fn horizontal_line_metrics(self, px: f32) -> Option<LineMetrics> {
+        match self {
+            Face::File(f) => f.horizontal_line_metrics(px),
+            #[cfg(target_vendor = "apple")]
+            Face::System(f) => Some(f.line_metrics(px)),
+        }
+    }
+
+    /// Kerning between two letters of the same face (system faces are used for scripts that do not
+    /// kern).
+    pub fn horizontal_kern(self, a: char, b: char, px: f32) -> Option<f32> {
+        match self {
+            Face::File(f) => f.horizontal_kern(a, b, px),
+            #[cfg(target_vendor = "apple")]
+            Face::System(_) => None,
+        }
+    }
+
+    pub fn same(self, other: Face) -> bool {
+        match (self, other) {
+            (Face::File(a), Face::File(b)) => std::ptr::eq(a, b),
+            #[cfg(target_vendor = "apple")]
+            (Face::System(a), Face::System(b)) => std::ptr::eq(a, b),
+            #[cfg(target_vendor = "apple")]
+            _ => false,
+        }
+    }
 }
 
 /// A platform font that draws `ch`, if there is one.
-pub fn glyph_font(ch: char) -> Option<&'static Font> {
-    // Control characters and spaces never justify reading a large font file.
+pub fn glyph_font(ch: char) -> Option<Face> {
+    // Control characters and spaces never justify looking for a font.
     if ch.is_control() || ch.is_whitespace() {
         return None;
     }
-    PATHS
-        .iter()
-        .zip(LOADED.iter())
-        .filter_map(|(path, slot)| slot.get_or_init(|| load(path)).as_ref())
-        .find(|s| s.draws(ch))
-        .map(|s| &s.font)
+    #[cfg(target_vendor = "apple")]
+    return coretext::font_for(ch).map(Face::System);
+    #[cfg(not(target_vendor = "apple"))]
+    return files::font_for(ch).map(Face::File);
+}
+
+/// Chinese characters, Japanese kana and full-width forms: lines break between them without a space.
+/// (Korean is written with spaces and wraps at them.)
+fn wide(c: char) -> bool {
+    matches!(c as u32,
+        0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF
+        | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
+}
+
+/// May a line end between `a` and `b`, with no space there? Closing marks never start a line,
+/// opening ones never end one.
+pub fn may_break(a: char, b: char) -> bool {
+    const NEVER_FIRST: &str =
+        "、。，．・：；？！）〕］｝〉》」』】ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;?!)]}”’%";
+    const NEVER_LAST: &str = "（〔［｛〈《「『【([{“‘";
+    (wide(a) || wide(b)) && !NEVER_FIRST.contains(b) && !NEVER_LAST.contains(a)
+}
+
+/// A word with no spaces in it, cut where a line may break.
+pub fn segments(word: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut from, mut prev) = (0, None);
+    for (i, ch) in word.char_indices() {
+        if prev.is_some_and(|p| may_break(p, ch)) {
+            out.push(&word[from..i]);
+            from = i;
+        }
+        prev = Some(ch);
+    }
+    if from < word.len() {
+        out.push(&word[from..]);
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn what_it_returns_really_has_the_letter() {
-        for ch in ['中', 'あ', '한'] {
-            match glyph_font(ch) {
-                Some(f) => assert_ne!(f.lookup_glyph_index(ch), 0),
-                None => eprintln!("no platform font has {ch}"),
-            }
-        }
-        assert!(glyph_font(' ').is_none());
+    fn picture(ch: char) -> Option<(Metrics, Vec<u8>)> {
+        glyph_font(ch).map(|f| f.rasterize(ch, 40.0))
     }
 
     #[test]
-    fn a_korean_syllable_is_never_drawn_as_a_chinese_character() {
-        // U+B2C8 and U+8E29 once came out as the same picture on macOS.
-        if let Some(f) = glyph_font('니') {
-            assert_ne!(f.lookup_glyph_index('니'), f.lookup_glyph_index('踩'));
+    fn chinese_japanese_and_korean_letters_have_ink_and_their_own_shapes() {
+        for ch in ['中', '欢', 'あ', '한', '니', '，'] {
+            let Some((m, bmp)) = picture(ch) else {
+                // Every Mac, iPhone and Windows machine has these; a bare Linux box may not.
+                if cfg!(any(target_vendor = "apple", windows)) {
+                    panic!("no system font drew {ch}");
+                }
+                eprintln!("skipped: no platform font has {ch}");
+                continue;
+            };
+            assert!(
+                bmp.iter().filter(|v| **v > 128).count() > 10,
+                "{ch} is blank"
+            );
+            assert!(m.advance_width > 10.0 && m.height < 80, "{ch}: {m:?}");
         }
+        // A Korean syllable once came out as an unrelated Chinese character on macOS.
+        if let (Some((_, a)), Some((_, b))) = (picture('니'), picture('踩')) {
+            assert_ne!(a, b);
+        }
+        assert!(glyph_font(' ').is_none());
+        assert!(glyph_font('\u{10FFFD}').is_none(), "no placeholder boxes");
+    }
+
+    #[test]
+    fn unspaced_text_is_cut_between_letters_but_not_before_closing_marks() {
+        assert_eq!(segments("本日は。"), ["本", "日", "は。"]);
+        assert_eq!(segments("「はい」"), ["「は", "い」"]);
+        assert_eq!(segments("hello,world"), ["hello,world"]);
+        assert_eq!(segments("환영합니다"), ["환영합니다"]);
     }
 }

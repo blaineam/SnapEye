@@ -44,6 +44,7 @@ use std::sync::OnceLock;
 use fontdue::{Font, FontSettings};
 use studio_core::scene::Rect;
 use studio_core::time::Micros;
+use studio_sysfont::Face;
 
 use crate::frame::Frame;
 use crate::titleraster::{RenderedTitle, TitleRasterizer};
@@ -2423,10 +2424,10 @@ fn base_font(bold: bool) -> &'static Font {
 /// Latin, Latin Extended and Cyrillic subsets in turn), then the bundled Noto Sans (Latin, Greek,
 /// Cyrillic, Vietnamese), then a platform font that has the letter; a letter nobody has is drawn
 /// from the first font so the line keeps its width.
-fn font_for(s: &Style, ch: char) -> &'static Font {
+fn font_for(s: &Style, ch: char) -> Face {
     let first = font_of(s);
     if first.lookup_glyph_index(ch) != 0 || ch.is_whitespace() || ch.is_control() {
-        return first;
+        return first.into();
     }
     for fam in &s.families {
         let faced = FACES.with(|c| c.borrow().contains_key(fam));
@@ -2435,15 +2436,15 @@ fn font_for(s: &Style, ch: char) -> &'static Font {
         }
         if let Some(stack) = crate::fonts::stack_for(fam, s.bold) {
             if let Some(f) = stack.iter().find(|f| f.lookup_glyph_index(ch) != 0) {
-                return f;
+                return (*f).into();
             }
         }
     }
     let noto = base_font(s.bold);
     if noto.lookup_glyph_index(ch) != 0 {
-        return noto;
+        return noto.into();
     }
-    crate::fonts::system_glyph_font(ch).unwrap_or(first)
+    crate::fonts::system_glyph_font(ch).unwrap_or(first.into())
 }
 
 fn text_w(text: &str, s: &Style) -> f32 {
@@ -2508,10 +2509,11 @@ impl Collector<'_> {
                             word = word.chars().take(n).collect();
                             *b -= n;
                         }
-                        if !word.is_empty() {
+                        // Chinese and Japanese have no spaces: each piece may start a line.
+                        for part in studio_sysfont::segments(&word) {
                             out.push(Piece::Word(Word {
-                                w: text_w(&word, st),
-                                text: word,
+                                w: text_w(part, st),
+                                text: part.to_string(),
                                 style: st.clone(),
                             }));
                         }

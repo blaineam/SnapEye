@@ -5,6 +5,7 @@
 use std::sync::OnceLock;
 
 use fontdue::{Font, FontSettings};
+use studio_sysfont::Face;
 
 use crate::frame::Frame;
 use crate::model::*;
@@ -144,10 +145,10 @@ fn font_for(run: &Run) -> &'static Font {
 
 /// The font that draws this letter of a run: the run's own, then the bundled Noto Sans, then the
 /// platform's (Chinese, Japanese, Korean and others), the same chain titles use.
-fn face_for(run: &Run, ch: char) -> &'static Font {
+fn face_for(run: &Run, ch: char) -> Face {
     let own = font_for(run);
     if ch.is_ascii() || own.lookup_glyph_index(ch) != 0 {
-        return own;
+        return own.into();
     }
     let builtin = if run.bold {
         &fonts().bold
@@ -155,29 +156,13 @@ fn face_for(run: &Run, ch: char) -> &'static Font {
         &fonts().regular
     };
     if builtin.lookup_glyph_index(ch) != 0 {
-        return builtin;
+        return builtin.into();
     }
-    studio_sysfont::glyph_font(ch).unwrap_or(own)
+    studio_sysfont::glyph_font(ch).unwrap_or(own.into())
 }
 
 fn advance(run: &Run, ch: char, px: f32) -> f32 {
     face_for(run, ch).metrics(ch, px).advance_width
-}
-
-/// Chinese characters, Japanese kana and full-width forms: lines break between them without a space.
-/// (Korean is written with spaces and wraps at them.)
-fn wide(c: char) -> bool {
-    matches!(c as u32,
-        0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF
-        | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
-}
-
-/// May a line end between `a` and `b`? Closing marks never start a line, opening ones never end one.
-fn may_break(a: char, b: char) -> bool {
-    const NEVER_FIRST: &str =
-        "、。，．・：；？！）〕］｝〉》」』】ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;?!)]}”’%";
-    const NEVER_LAST: &str = "（〔［｛〈《「『【([{“‘";
-    (wide(a) || wide(b)) && !NEVER_FIRST.contains(b) && !NEVER_LAST.contains(a)
 }
 
 /// One paragraph ready for layout.
@@ -335,7 +320,7 @@ fn layout_at(
                 let r = styles.runs[run];
                 let px = r.size * slide_h * scale;
                 if let Some((pc, pr)) = prev {
-                    if pr == run && std::ptr::eq(face_for(r, pc), face_for(r, ch)) {
+                    if pr == run && face_for(r, pc).same(face_for(r, ch)) {
                         if let Some(k) = face_for(r, ch).horizontal_kern(pc, ch, px) {
                             x += k;
                         }
@@ -395,7 +380,11 @@ fn split_words(p: &Paragraph, styles_idx: &mut Vec<Run>) -> Vec<Word> {
                     ));
                 }
             } else {
-                if cur.chars.last().is_some_and(|&(p, _)| may_break(p, ch)) {
+                if cur
+                    .chars
+                    .last()
+                    .is_some_and(|&(p, _)| studio_sysfont::may_break(p, ch))
+                {
                     words.push(std::mem::replace(
                         &mut cur,
                         Word {
