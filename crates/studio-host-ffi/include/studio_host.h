@@ -116,6 +116,8 @@ int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, 
 // width, moment in|hold|out, at_ms, bg). RGBA, top row first. 1 = pixels written, -1 = bad request or small buffer.
 // Needs no host.
 int snapeye_studio_design_preview(const char *request, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
+// Program and preview pictures (snapeye_studio_frame) up to this size; the default is a small copy. Zero restores it.
+void snapeye_studio_set_view_size(unsigned width, unsigned height);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

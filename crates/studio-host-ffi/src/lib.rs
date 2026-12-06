@@ -183,6 +183,13 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     }
 }
 
+/// Ask for program and preview pictures up to this size (a native view on a Retina display needs the canvas's own pixels;
+/// the default is a small copy). Zero restores the default.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_view_size(width: u32, height: u32) {
+    studio_host::set_view_size(width, height);
+}
+
 /// 1 when the autopilot is armed and wants the microphone, else 0.
 ///
 /// # Safety

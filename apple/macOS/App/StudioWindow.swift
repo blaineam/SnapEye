@@ -45,6 +45,7 @@ final class StudioController: ObservableObject {
     init() {
         NDIPlatform.hostAllows = BuildFlavour.current.capabilities.ndi     // the Mac App Store build shows no NDI
         snapeye_studio_set_ndi_allowed(BuildFlavour.current.capabilities.ndi ? 1 : 0)   // and the engine agrees (before the host starts)
+        snapeye_studio_set_view_size(1920, 1080)      // the canvas's own pixels: a Retina window upscales a small copy into mush
         let fm = FileManager.default
         // Store pictures use their own temporary folders: nothing of the owner's is read or written.
         let capturing = ProcessInfo.processInfo.arguments.contains("--store-art")

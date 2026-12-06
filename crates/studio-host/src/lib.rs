@@ -1948,6 +1948,33 @@ const DIRECTOR_DELAY_US: Micros = 6_000_000;
 const FRAME: Duration = Duration::from_millis(33);
 const SIZE: (u32, u32) = (640, 360);
 
+/// The size a native shell wants the program and preview pictures handed to its views (0 = the page's `SIZE`).
+static VIEW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Ask for program and preview pictures this wide and high at most (a Retina window needs the
+/// canvas's own pixels, not the page's small copy). Zero for either goes back to the default.
+pub fn set_view_size(width: u32, height: u32) {
+    let v = if width == 0 || height == 0 {
+        0
+    } else {
+        (u64::from(width) << 32) | u64::from(height)
+    };
+    VIEW.store(v, Ordering::Relaxed);
+}
+
+/// The size to scale a `w` by `h` picture to for the shell: within what was asked, never larger than
+/// the picture, the picture's own shape kept, both sides even.
+fn view_size(w: u32, h: u32) -> (u32, u32) {
+    let v = VIEW.load(Ordering::Relaxed);
+    if v == 0 || w == 0 || h == 0 {
+        return SIZE;
+    }
+    let (mw, mh) = ((v >> 32) as u32, v as u32);
+    let width = mw.min(w).min((u64::from(mh) * u64::from(w) / u64::from(h)) as u32);
+    let height = (u64::from(width) * u64::from(h) / u64::from(w)) as u32;
+    ((width & !1).max(2), (height & !1).max(2))
+}
+
 fn start(config: &HostConfig) -> Running {
     let log = config.log.clone();
     let mut project = starter_project();
@@ -2293,7 +2320,9 @@ fn start(config: &HostConfig) -> Running {
                                     &out.live,
                                     now,
                                 );
-                                let f = marked.as_ref().unwrap_or(&out.live).scaled(SIZE.0, SIZE.1);
+                                let shown = marked.as_ref().unwrap_or(&out.live);
+                                let (vw, vh) = view_size(shown.width, shown.height);
+                                let f = shown.scaled(vw, vh);
                                 // Destinations get the program at full size with the marks that are on
                                 // for the stream (each scales it to its own size); NDI its own.
                                 if let Ok(mut b) = broadcast_tick.try_lock() {
@@ -2336,7 +2365,8 @@ fn start(config: &HostConfig) -> Running {
                                     None => None,
                                 };
                                 preview = aux.map(|f| {
-                                    let f = f.scaled(SIZE.0, SIZE.1);
+                                    let (vw, vh) = view_size(f.width, f.height);
+                                    let f = f.scaled(vw, vh);
                                     (f.width, f.height, f.rgba)
                                 });
                             }
@@ -3547,6 +3577,18 @@ mod tests {
         assert!(surface
             .press(0, "edit_export", Some(&json!("zip")))
             .is_err());
+    }
+
+    #[test]
+    fn a_shell_can_ask_for_full_size_pictures_and_the_shape_is_kept() {
+        assert_eq!(view_size(1920, 1080), SIZE, "the page's small copy by default");
+        set_view_size(1920, 1080);
+        assert_eq!(view_size(1920, 1080), (1920, 1080));
+        assert_eq!(view_size(1280, 720), (1280, 720), "never larger than the picture");
+        set_view_size(1000, 1000);
+        assert_eq!(view_size(1920, 1080), (1000, 562));
+        set_view_size(0, 0);
+        assert_eq!(view_size(1920, 1080), SIZE);
     }
 
     #[test]

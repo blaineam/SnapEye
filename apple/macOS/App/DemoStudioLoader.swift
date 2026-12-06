@@ -144,7 +144,7 @@ final class DemoStudioLoader {
             guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
             let w = Double(width) * tr.scale, h = Double(height) * tr.scale
-            ctx.interpolationQuality = .medium
+            ctx.interpolationQuality = .high
             ctx.draw(image, in: CGRect(x: (Double(width) - w) / 2 + tr.dx * Double(width), y: (Double(height) - h) / 2 + tr.dy * Double(height), width: w, height: h))
         }
         return px
@@ -157,17 +157,16 @@ final class DemoStudioLoader {
             let t0 = Date(); var tick = 0
             while !Task.isCancelled {
                 let t = Date().timeIntervalSince(t0)
-                for (id, img) in pics {
-                    let px = Self.frame(img, motion: mo[id], at: t)
-                    px.withUnsafeBytes { _ = host.pushFrame(source: id, width: 1280, height: 720, bytesPerRow: 1280 * 4, bgra: $0.baseAddress!) }
-                }
+                // one rendering per picture and tick, at the canvas's size; a single-picture scene gets the same bytes
+                var rendered: [String: [UInt8]] = [:]
+                for (id, img) in pics { rendered[id] = Self.frame(img, motion: mo[id], at: t, width: 1920, height: 1080) }
+                for (id, px) in rendered { px.withUnsafeBytes { _ = host.pushFrame(source: id, width: 1920, height: 1080, bytesPerRow: 1920 * 4, bgra: $0.baseAddress!) } }
                 for (sceneID, picID) in scenePic {
-                    guard let img = pics[picID] else { continue }
-                    let px = Self.frame(img, motion: mo[picID], at: t)
-                    px.withUnsafeBytes { _ = host.pushFrame(source: sceneID, width: 1280, height: 720, bytesPerRow: 1280 * 4, bgra: $0.baseAddress!) }
+                    guard let px = rendered[picID] else { continue }
+                    px.withUnsafeBytes { _ = host.pushFrame(source: sceneID, width: 1920, height: 1080, bytesPerRow: 1920 * 4, bgra: $0.baseAddress!) }
                 }
                 tick += 1
-                try? await Task.sleep(nanoseconds: 66_000_000)
+                try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
     }
