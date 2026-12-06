@@ -88,7 +88,7 @@ class Play(unittest.TestCase):
         self.assertIn("/edits/E1/tracks/4697760218920853307", put[1])
         self.assertEqual(put[2]["releases"][0]["status"], "draft")
         self.assertEqual(put[2]["releases"][0]["versionCodes"], ["10099"])
-        self.assertTrue(rec.seen[-1][1].endswith("edits/E1:commit"))
+        self.assertTrue([1 for m, u, _ in rec.seen if u.endswith("edits/E1:commit")])
 
     def test_wrong_stored_version_code_aborts_before_the_track_changes(self):
         pem, _ = keypair("rsa")
@@ -99,6 +99,48 @@ class Play(unittest.TestCase):
         with self.assertRaises(SystemExit):
             play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab)], client=common.Client(True, transport=rec))
         self.assertFalse([s for s in rec.seen if s[0] == "PUT"])
+
+    def listing_server(self):
+        pem, _ = keypair("rsa")
+        os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"] = json.dumps({"private_key": pem, "client_email": "sa@x.iam"})
+        langs = [{"language": v} for v in play.LANGS.values()]
+        return Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("POST", "/edits"): (200, {"id": "E1"}),
+                         ("POST", "bundles"): (200, {"versionCode": 10099}), ("GET", "/edits/E1/listings"): (200, {"listings": langs}),
+                         ("GET", "/tracks/"): (200, {"releases": [{"name": "r", "status": "draft", "versionCodes": ["10099"]}]})})
+
+    def test_listings_are_written_in_nine_languages_with_images_in_the_same_edit(self):
+        rec = self.listing_server()
+        aab = Path(tempfile.mkdtemp()) / "a.aab"
+        aab.write_bytes(b"aab")
+        play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab), "--listings"], client=common.Client(True, transport=rec))
+        puts = [b for m, u, b in rec.seen if m == "PUT" and "/listings/" in u]
+        self.assertEqual(sorted(p["language"] for p in puts), sorted(play.LANGS.values()))
+        ja = [p for p in puts if p["language"] == "ja-JP"][0]
+        self.assertLessEqual(len(ja["title"]), 30)
+        self.assertLessEqual(len(ja["shortDescription"]), 80)
+        types = {u.split("/listings/")[1].split("?")[0] for m, u, _ in rec.seen if m == "POST" and "/listings/" in u}
+        self.assertTrue({"de-DE/phoneScreenshots", "it-IT/sevenInchScreenshots", "ko-KR/tenInchScreenshots", "zh-CN/featureGraphic", "pt-BR/icon"} <= types)
+        track = [b for m, u, b in rec.seen if m == "PUT" and "/tracks/" in u][0]
+        self.assertEqual(sorted(n["language"] for n in track["releases"][0]["releaseNotes"]), sorted(play.LANGS.values()))
+        self.assertTrue([1 for m, u, _ in rec.seen if m == "POST" and u.endswith("edits/E1:commit")])
+        self.assertTrue([1 for m, u, _ in rec.seen if m == "GET" and "/tracks/" in u], "the track is read back after the commit")
+
+    def test_incomplete_art_stops_before_any_request(self):
+        import shutil
+        art = Path(tempfile.mkdtemp()) / "art"
+        shutil.copytree(play.ROOT / "design/store-art-play", art)
+        for f in (art / "ja" / "phone").glob("*.png"):
+            f.unlink()
+        with self.assertRaises(SystemExit):
+            play.load_listings(art=art)
+
+    def test_a_title_over_the_play_limit_is_refused(self):
+        import shutil
+        notes = Path(tempfile.mkdtemp()) / "n"
+        shutil.copytree(play.ROOT / "design/store-notes/play", notes)
+        (notes / "de-DE" / "title.txt").write_text("x" * 31, encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            play.load_listings(notes=notes)
 
     def test_promote_is_a_staged_rollout_by_default(self):
         c = common.Client(False, log=lambda *_: None)

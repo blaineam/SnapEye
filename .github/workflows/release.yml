@@ -395,7 +395,12 @@ jobs:
           apply=(); [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] && apply=(--apply)
           [ ${#apply[@]} -gt 0 ] || echo "::notice title=Dry run::no Play service account, nothing is uploaded"
           python3 -I scripts/release/play.py "${apply[@]}" beta --aab parts/store-android/*.aab --version-code "$(scripts/version.sh code)" \
-            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt
+            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt --listings
+          {
+            echo "### Google Play: closed testing"
+            echo "The AAB and the nine-language listing with images went to the closed testing track **SnapEye Beta** (status \`${STATUS:-draft}\`)."
+            echo "A personal developer account needs a closed test with at least 12 opted-in testers for 14 days before production can be applied for."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ---- approval 2: environment `release-promote` (anything that reaches the public stores) -------------------
   ms-store:
