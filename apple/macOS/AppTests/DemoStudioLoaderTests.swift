@@ -39,6 +39,54 @@ final class DemoStudioLoaderTests: XCTestCase {
         XCTAssertFalse(loader.shouldLoad, "cleared stays cleared")
     }
 
+    func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "snapeye.demo.test.\(UUID().uuidString)")! }
+    func sceneIDs(_ host: StudioHost) -> [String] { items(host).filter { $0["kind"] as? String == "scene" }.compactMap { $0["id"] as? String } }
+
+    func testASampleDeletedByHandDoesNotComeBack() throws {
+        let defaults = freshDefaults()
+        let h1 = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let l1 = DemoStudioLoader(host: h1, folder: Self.pack, defaults: defaults)
+        XCTAssertTrue(l1.load()); defer { l1.stop() }
+        _ = h1.dispatch(["op": "press", "id": "preview:wide"]); _ = h1.dispatch(["op": "press", "id": "cut"]); _ = h1.dispatch(["op": "press", "id": "preview:closeup"])
+        _ = h1.dispatch(["op": "press", "id": "layout_clear", "arg": ["scene": "demo-pip"]])
+        XCTAssertEqual(h1.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "demo-pip"]])?["ok"] as? Bool, true, "the person deletes a sample")
+        l1.noteRemovals(presentIDs: l1.presentIDs())
+        XCTAssertTrue(l1.removedByHand.contains("demo-pip"))
+        let h2 = StudioHost(recordingsDirectory: nil, keysFile: nil)      // the next launch: a fresh engine, the same saved choices
+        let l2 = DemoStudioLoader(host: h2, folder: Self.pack, defaults: defaults)
+        XCTAssertTrue(l2.shouldLoad); XCTAssertTrue(l2.load()); defer { l2.stop() }
+        let scenes = sceneIDs(h2)
+        XCTAssertFalse(scenes.contains("demo-pip"), "the deleted sample stays deleted: \(scenes)")
+        XCTAssertTrue(scenes.contains("demo-two-up") && scenes.contains("demo-single"), "the others are back")
+    }
+
+    func testAPersonWithTheirOwnSetUpGetsNoSamples() throws {
+        // a scene of their own in the engine
+        let defaults = freshDefaults()
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        XCTAssertEqual(host.dispatch(["op": "press", "id": "source_add", "arg": ["id": "my-cam", "name": "My camera", "kind": ["type": "phone", "peer": "my-cam"]]])?["ok"] as? Bool, true)
+        let loader = DemoStudioLoader(host: host, folder: Self.pack, defaults: defaults)
+        XCTAssertFalse(loader.load(), "own scene: nothing added")
+        XCTAssertFalse(sceneIDs(host).contains { $0.hasPrefix("demo-") })
+        XCTAssertTrue(sceneIDs(host).contains("my-cam"))
+        // an upgrade from a version that had Studio but no samples: the window remembers its frame
+        let upgraded = freshDefaults(); upgraded.set("0 0 100 100", forKey: DemoStudioLoader.usedBeforeKey)
+        XCTAssertFalse(DemoStudioLoader(host: StudioHost(recordingsDirectory: nil, keysFile: nil), folder: Self.pack, defaults: upgraded).shouldLoad)
+        XCTAssertTrue(DemoStudioLoader(host: StudioHost(recordingsDirectory: nil, keysFile: nil), folder: Self.pack, defaults: freshDefaults()).shouldLoad, "a new install gets them")
+    }
+
+    func testSampleChannelMetersMove() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let loader = DemoStudioLoader(host: host, folder: Self.pack, defaults: freshDefaults())
+        XCTAssertTrue(loader.load()); defer { loader.stop() }
+        var best = -200.0
+        for _ in 0..<40 {
+            Thread.sleep(forTimeInterval: 0.1)
+            for c in items(host) where c["kind"] as? String == "channel" && (c["id"] as? String)?.hasPrefix("demo-mic") == true { best = max(best, (c["peak_db"] as? Double) ?? -200) }
+        }
+        XCTAssertGreaterThan(best, -70, "a sample channel's meter moves with no device")
+    }
+
     func testFramesDriftButStayTheRightSize() throws {
         let m = try DemoStudioManifest.load(from: Self.pack)
         let cam = try XCTUnwrap(m.cameras.first)

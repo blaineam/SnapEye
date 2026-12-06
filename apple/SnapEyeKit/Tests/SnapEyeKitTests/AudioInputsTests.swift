@@ -47,3 +47,19 @@ final class AudioInputsTests: XCTestCase {
         XCTAssertEqual(model.state.channels.first { $0.itemID == "mic2" }?.raw["device_state"]?.string, "missing")
     }
 }
+
+final class RefusalWordsTests: XCTestCase {
+    func testEveryLayoutCodeHasPlainWordsAndNoEngineSentence() {
+        for c in ["unknown_scene", "unknown_layout", "unknown_source", "layout_no_slots", "layout_nothing_to_show", "bad_slots"] {
+            let w = StudioRefusal.words(code: c)
+            XCTAssertNotNil(w, c); XCTAssertFalse(w!.contains("_"), "no code names in the words: \(w!)")
+        }
+        XCTAssertNil(StudioRefusal.words(code: nil)); XCTAssertNil(StudioRefusal.words(code: "something_new"))
+    }
+    func testARefusalWithACodeShowsTheWordsNotTheEngineText() throws {
+        final class T: StudioTransport { func send(_ r: String) -> String? { #"{"ok":false,"error":"scene 'x' has no slots filled in","code":"layout_no_slots"}"# } }
+        XCTAssertThrowsError(try StudioClient(transport: T()).press("layout:pip-br")) { e in
+            XCTAssertEqual((e as? StudioError)?.message, StudioRefusal.words(code: "layout_no_slots"))
+        }
+    }
+}

@@ -36,14 +36,39 @@ final class DemoStudioLoader {
 
     var available: Bool { manifest != nil }
     /// The engine starts fresh each launch, so the samples load every launch until the person clears them (which is remembered).
-    var shouldLoad: Bool { available && !defaults.bool(forKey: Self.clearedKey) }
+    var shouldLoad: Bool { available && !defaults.bool(forKey: Self.clearedKey) && !upgradedFromAnOwnSetup }
+
+    static let addedKey = "studio.demo.added", removedKey = "studio.demo.removed", usedBeforeKey = "NSWindow Frame SnapEyeStudio"
+    /// A person who already used Studio before samples existed (the window remembers its frame) keeps what they have: no samples.
+    var upgradedFromAnOwnSetup: Bool { defaults.object(forKey: Self.usedBeforeKey) != nil && defaults.object(forKey: Self.loadedKey) == nil }
+    var removedByHand: Set<String> { Set(defaults.stringArray(forKey: Self.removedKey) ?? []) }
+    private var added: Set<String> { Set(defaults.stringArray(forKey: Self.addedKey) ?? []) }
+
+    /// Remember samples the person deleted by hand (they were added and are no longer there), so they do not come back.
+    func noteRemovals(presentIDs: Set<String>) {
+        let gone = added.subtracting(presentIDs)
+        guard !gone.isEmpty else { return }
+        defaults.set(Array(removedByHand.union(gone)), forKey: Self.removedKey)
+        defaults.set(Array(added.subtracting(gone)), forKey: Self.addedKey)
+    }
+
+    /// Every id of the scenes, channels, overlays, cues and clips the engine lists now.
+    func presentIDs() -> Set<String> {
+        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        return Set(items.compactMap { $0["id"] as? String })
+    }
 
     /// Build the production in the engine. `existing` are the ids already in the show: nothing with one of those is touched.
     @discardableResult func load() -> Bool {
         guard let m = manifest else { return false }
-        loadPictures(m); loadBeds(m)
+        loadPictures(m)
         lastRefusals = []
-        for step in DemoStudioPlan.steps(m, folder: folder) { run(step) }
+        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        func ids(_ k: String) -> [String] { items.filter { $0["kind"] as? String == k }.compactMap { $0["id"] as? String } }
+        if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
+        let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
+        for step in steps { run(step) }
+        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID))), forKey: Self.addedKey)
         if let st = m.start {          // the opening state: the program scene on air, the next one in preview
             _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
         }
@@ -121,9 +146,9 @@ final class DemoStudioLoader {
 
     private func startFeeding() {
         task?.cancel()
-        let pics = pictures, mo = motions, scenePic = scenePicture, beds = beds, bedFor = channelBed, host = host
+        let pics = pictures, mo = motions, scenePic = scenePicture, host = host
         task = Task.detached(priority: .utility) {
-            let t0 = Date(); var pos: [String: Int] = [:]; var tick = 0
+            let t0 = Date(); var tick = 0
             while !Task.isCancelled {
                 let t = Date().timeIntervalSince(t0)
                 for (id, img) in pics {
@@ -135,14 +160,6 @@ final class DemoStudioLoader {
                     let px = Self.frame(img, motion: mo[picID], at: t)
                     px.withUnsafeBytes { _ = host.pushFrame(source: sceneID, width: 1280, height: 720, bytesPerRow: 1280 * 4, bgra: $0.baseAddress!) }
                 }
-                // 66 ms of sound per tick for each channel with a bed (looped)
-                for (ch, bed) in bedFor { if let s = beds[bed], !s.isEmpty {
-                    let n = 3_168, p = pos[ch] ?? 0
-                    var chunk = [Float](repeating: 0, count: n)
-                    for i in 0..<n { chunk[i] = s[(p + i) % s.count] }
-                    pos[ch] = (p + n) % s.count
-                    host.feedAudio(input: ch, mono48k: chunk)
-                } }
                 tick += 1
                 try? await Task.sleep(nanoseconds: 66_000_000)
             }

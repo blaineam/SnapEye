@@ -68,6 +68,7 @@ final class StudioController: ObservableObject {
             while !Task.isCancelled {
                 let pics = await Task.detached { (host.frame(preview: false), host.frame(preview: tick % 3 == 0), host.pilotListening) }.value
                 guard let self else { return }
+                if tick % 30 == 29 { self.demo.noteRemovals(presentIDs: self.demo.presentIDs()) }
                 if let p = pics.0 { self.frames.push(.main, width: p.width, height: p.height, rgba: p.rgba) }
                 if tick % 3 == 0 {
                     self.pictures = StudioPictures(program: pics.0.flatMap(Self.image), preview: pics.1.flatMap(Self.image))

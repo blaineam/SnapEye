@@ -196,12 +196,27 @@ public struct StudioClient: Sendable {
     func call(_ request: [String: Any]) throws -> StudioState {
         let data = try JSONSerialization.data(withJSONObject: request)
         guard let reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: "Studio did not answer.") }
-        struct Reply: Decodable { var ok: Bool; var error: String?; var state: StudioState? }
+        struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var state: StudioState? }
         let r: Reply
         do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
         catch { throw StudioError(message: "Studio sent something this app does not understand.") }
-        guard r.ok else { throw StudioError(message: r.error ?? "Studio refused that.") }
+        guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error ?? "Studio refused that.") }
         guard let s = r.state else { throw StudioError(message: "Studio sent no state.") }
         return s
+    }
+}
+
+/// Plain words for the engine's refusal codes (design/STUDIO-PROTOCOL.md): the engine's own sentence is English for logs only.
+public enum StudioRefusal {
+    public static func words(code: String?) -> String? {
+        switch code {
+        case "unknown_scene": return String(localized: "That scene is not in this show any more.")
+        case "unknown_layout": return String(localized: "That layout is not available.")
+        case "unknown_source": return String(localized: "That source is not in this show any more.")
+        case "layout_no_slots": return String(localized: "This scene has nothing placed in it yet, so it cannot take a layout.")
+        case "layout_nothing_to_show": return String(localized: "Add a camera or a source first, then choose a layout.")
+        case "bad_slots": return String(localized: "Those positions do not fit this layout.")
+        default: return nil
+        }
     }
 }

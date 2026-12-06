@@ -61,6 +61,30 @@ public enum JSONFree: Equatable, Sendable {
 
 public enum DemoStudioPlan {
     /// The presses that build the sample production. `folder` is where the pack's files are (for absolute paths).
+    /// Scenes a fresh engine starts with. Any other scene or source that is not a sample is the person's own.
+    public static let starterScenes: Set<String> = ["wide", "closeup", "standby", "pause-card", "audio-only", "cam1", "cam2", "guest", "slides"]
+
+    /// A person with their own set-up gets no samples: any scene or source that is neither a sample nor part of the fresh start.
+    public static func hasOwnSetup(sceneIDs: [String], sourceIDs: [String]) -> Bool {
+        sceneIDs.contains { !DemoStudioManifest.isSample($0) && !starterScenes.contains($0) }
+            || sourceIDs.contains { !DemoStudioManifest.isSample($0) && !starterScenes.contains($0) && !$0.hasPrefix("builtin") }
+    }
+
+    /// The ids a step adds (so the loader can remember what it added, and skip what the person deleted by hand).
+    public static func addedID(_ step: DemoStep) -> String? {
+        switch step {
+        case .press(_, let a): if case .string(let id)? = a["id"], DemoStudioManifest.isSample(id) { return id }; return nil
+        case .layers(let scene, _): return scene
+        }
+    }
+
+    public static func steps(_ m: DemoStudioManifest, folder: URL, skipping removed: Set<String> = []) -> [DemoStep] {
+        steps(m, folder: folder).filter { step in
+            guard let id = addedID(step) else { return true }
+            return !removed.contains(id)
+        }
+    }
+
     public static func steps(_ m: DemoStudioManifest, folder: URL) -> [DemoStep] {
         var out: [DemoStep] = []
         func path(_ rel: String) -> String { folder.appendingPathComponent(rel).path }
@@ -79,7 +103,9 @@ public enum DemoStudioPlan {
                                                "duration_us": .number(c.duration_s * 1_000_000), "has_audio": .bool(false)]))
         }
         for ch in m.mixer {
-            out.append(.press("channel_add", ["id": .string(ch.id), "name": .string(ch.name), "channels": .number(1)]))
+            var a: [String: JSONFree] = ["id": .string(ch.id), "name": .string(ch.name), "channels": .number(1)]
+            if let bed = ch.bed { a["demo"] = .string(bed.contains("music") ? "music" : "voice") }     // the engine plays its own sample sound
+            out.append(.press("channel_add", a))
         }
         for s in m.scenes {
             if s.layers.count == 1, let only = s.layers.first, m.media.contains(where: { $0.id == only.source }) {
