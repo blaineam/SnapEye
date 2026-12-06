@@ -3,6 +3,7 @@
 //   subscribe(fn) -> unsubscribe             colors -> {sourceId: css colour} (placeholder pictures)
 import { createFakeEngine } from "./fake-engine.js";
 import { toSnapshot, toRequest } from "./protocol.js";
+import { slimCaller } from "./slim.js";
 
 const SRC_COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: "#d65a8a", bed: "#4a5568" };
 
@@ -27,7 +28,8 @@ export function httpEngine(token) {
 }
 const unwrap = (r) => { if (!r.ok) throw new Error(r.error || "That didn't work"); return r.state; };
 /** Wraps a wire-format caller (Tauri or HTTP) in the page's engine shape via protocol.js. */
-function remoteLike(call, raw) {
+function remoteLike(fullCall, raw) {
+  const call = slimCaller(fullCall, raw);
   // Live pictures for the source strip: ask the host to make them (renewed every few seconds, it
   // lapses on its own), and fetch only the ones whose version changed.
   const thumbs = new Map(); let watchAt = 0;
