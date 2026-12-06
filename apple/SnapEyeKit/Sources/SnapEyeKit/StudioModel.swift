@@ -107,7 +107,7 @@ public final class StudioModel: ObservableObject {
     }
 
     /// The picture of a designed title for the editor, or nil when the host cannot draw one or the request is refused.
-    public func designPreview(overlay: [String: Any], width: Int = 640, moment: String = "hold", atMs: Int = 0) async -> CGImage? {
+    public func designPreview(overlay: [String: Any], width: Int = 640, moment: String = "hold", atMs: Int = 0, safeArea: String? = nil, transparent: Bool = false) async -> CGImage? {
         var req = overlay
         req["kind"] = req.removeValue(forKey: "overlay_kind") ?? "design"      // the state item's own `kind` is "overlay"; the overlay's is its type
         for k in ["anim_in", "anim_out"] {
@@ -115,7 +115,10 @@ public final class StudioModel: ObservableObject {
                 a["duration_us"] = Int(ms * 1000); a.removeValue(forKey: "duration_ms"); req[k] = a
             }
         }
-        let payload = UncheckedBox(["overlay": req, "width": width, "moment": moment, "at_ms": atMs] as [String: Any])
+        var body: [String: Any] = ["overlay": req, "width": width, "moment": moment, "at_ms": atMs]
+        if let safeArea { body["safe_area"] = safeArea }
+        if transparent { body["bg"] = "none" }
+        let payload = UncheckedBox(body)
         let transport = client.transport
         let result: (width: Int, height: Int, rgba: Data)? = await Task.detached {
             guard let data = try? JSONSerialization.data(withJSONObject: payload.value) else { return nil }
@@ -124,7 +127,7 @@ public final class StudioModel: ObservableObject {
         guard let result else { return nil }
         guard let provider = CGDataProvider(data: result.rgba as CFData) else { return nil }
         return CGImage(width: result.width, height: result.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: result.width * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }

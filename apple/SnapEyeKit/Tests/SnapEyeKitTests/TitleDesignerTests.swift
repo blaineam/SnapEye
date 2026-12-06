@@ -13,6 +13,13 @@ final class TitleDesignerPureTests: XCTestCase {
         let r = TitleGeometry.box(anchor: "top_right", marginPct: 5, sizePct: 20, aspect: 0.25)
         XCTAssertEqual(r.maxX, 0.95, accuracy: 1e-9); XCTAssertEqual(r.minY, 0.05 / (9.0 / 16), accuracy: 1e-9)
     }
+    func testSafeAreaPullsTheBoxInFromTheEdge() {
+        let off = TitleGeometry.box(anchor: "bottom_left", marginPct: 4, sizePct: 36, aspect: 0.2)
+        let title = TitleGeometry.box(anchor: "bottom_left", marginPct: 4, sizePct: 36, aspect: 0.2, safeArea: "title")
+        XCTAssertEqual(title.minX - off.minX, 0.05, accuracy: 1e-9, "5% in from the left")
+        XCTAssertEqual(off.maxY - title.maxY, 0.05 / (9.0 / 16) * (9.0 / 16), accuracy: 1e-9, "5% of the height up from the bottom")
+        XCTAssertEqual(TitleGeometry.inset("action"), 0.035); XCTAssertEqual(TitleGeometry.inset("off"), 0); XCTAssertEqual(TitleGeometry.inset(nil), 0)
+    }
     func testSnapPullsToEdgesAndCentre() {
         XCTAssertEqual(TitleGeometry.snap(0.01), 0); XCTAssertEqual(TitleGeometry.snap(0.49), 0.5); XCTAssertEqual(TitleGeometry.snap(0.98), 1); XCTAssertEqual(TitleGeometry.snap(0.3), 0.3)
         let r = TitleGeometry.snapped(CGRect(x: 0.015, y: 0.2, width: 0.4, height: 0.3))

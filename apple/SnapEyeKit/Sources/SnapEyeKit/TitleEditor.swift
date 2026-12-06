@@ -4,6 +4,7 @@ import SwiftUI
 struct TitlesPanel: View {
     @ObservedObject var model: StudioModel
     var chooseImage: (() async -> URL?)?
+    var backdrop: CGImage?
     var quick: AnyView
     @State private var editing: String?
     @State private var presetName = ""
@@ -13,7 +14,7 @@ struct TitlesPanel: View {
 
     var body: some View {
         if let id = editing, let item = s.items("overlay").first(where: { $0.itemID == id }), TitleOverlay(item) != nil {
-            TitleEditor(model: model, overlayID: id, chooseImage: chooseImage, done: { editing = nil }, open: { editing = $0 })
+            TitleEditor(model: model, overlayID: id, chooseImage: chooseImage, done: { editing = nil }, open: { editing = $0 }, backdrop: backdrop)
         } else {
             VStack(spacing: SE.s2) {
                 SECard {
@@ -121,8 +122,10 @@ struct TitleEditor: View {
     var open: (String) -> Void = { _ in }
     /// A picture to start with (so a screenshot or a test does not wait for the first draw).
     var initialPreview: CGImage?
-    init(model: StudioModel, overlayID: String, chooseImage: (() async -> URL?)?, done: @escaping () -> Void, open: @escaping (String) -> Void = { _ in }, initialPreview: CGImage? = nil) {
-        self.model = model; self.overlayID = overlayID; self.chooseImage = chooseImage; self.done = done; self.open = open
+    /// The program picture the title sits over (the title itself is drawn on a clear background); flat colour when there is none.
+    var backdrop: CGImage?
+    init(model: StudioModel, overlayID: String, chooseImage: (() async -> URL?)?, done: @escaping () -> Void, open: @escaping (String) -> Void = { _ in }, initialPreview: CGImage? = nil, backdrop: CGImage? = nil) {
+        self.model = model; self.overlayID = overlayID; self.chooseImage = chooseImage; self.done = done; self.open = open; self.backdrop = backdrop
         self.initialPreview = initialPreview; _preview = State(initialValue: initialPreview)
     }
 
@@ -139,6 +142,8 @@ struct TitleEditor: View {
     @State private var holdMs = 900
 
     var s: StudioState { model.state }
+    /// The project's safe area ("off", "action", "title"): titles are placed inside it on air.
+    var safeArea: String { s.items("bug_settings").first?.raw["safe_area"]?.string ?? "off" }
     var title: TitleOverlay? { s.items("overlay").first { $0.itemID == overlayID }.flatMap(TitleOverlay.init) }
 
     var body: some View {
@@ -221,15 +226,16 @@ struct TitleEditor: View {
         try? await Task.sleep(nanoseconds: 60_000_000)          // let a fast drag settle
         guard !Task.isCancelled, let obj = ov.item.raw.foundation as? [String: Any] else { return }
         let (m, at) = momentNow(ov)
-        let img = await model.designPreview(overlay: obj, width: 960, moment: m, atMs: at)
+        let img = await model.designPreview(overlay: obj, width: 960, moment: m, atMs: at, safeArea: safeArea, transparent: true)
         if Task.isCancelled { return }
         preview = img; previewFailed = img == nil
     }
 
     private func canvas(_ ov: TitleOverlay) -> some View {
-        let box = TitleGeometry.box(anchor: ov.anchor, marginPct: ov.marginPct, sizePct: ov.sizePct, aspect: ov.aspect)
+        let box = TitleGeometry.box(anchor: ov.anchor, marginPct: ov.marginPct, sizePct: ov.sizePct, aspect: ov.aspect, safeArea: safeArea)
         return ZStack {
             Color(red: 0.17, green: 0.18, blue: 0.23)
+            if let backdrop { Image(decorative: backdrop, scale: 1).resizable().scaledToFill().accessibilityHidden(true) }
             if let preview { Image(decorative: preview, scale: 1).resizable().scaledToFit() }
             else { Text(previewFailed ? "Preview is not available here." : "Drawing…").font(.footnote).foregroundStyle(.white.opacity(0.6)) }
             GeometryReader { geo in
@@ -391,7 +397,8 @@ struct TitleEditor: View {
             ForEach(fonts.isEmpty ? ["Inter"] : fonts, id: \.self) { Text($0).tag($0) }
         }.accessibilityIdentifier("studio-title-font")
         HStack {
-            let hasBold = s.items("design_font").first { $0.raw["family"]?.string == (l["family"]?.string ?? "Inter") }?.raw["bold"]?.bool ?? true
+            let font = s.items("design_font").first { $0.raw["family"]?.string == (l["family"]?.string ?? "Inter") }
+            let hasBold = font?.raw["weights"]?.array.map { $0.contains { ($0.double ?? 0) >= 600 } } ?? font?.raw["bold"]?.bool ?? true
             Toggle("Bold", isOn: Binding(get: { l["bold"]?.bool ?? false }, set: { patch(ov, id, ["bold": $0]) })).toggleStyle(.button).disabled(!hasBold).accessibilityIdentifier("studio-title-bold")
             Toggle("Italic", isOn: Binding(get: { l["italic"]?.bool ?? false }, set: { patch(ov, id, ["italic": $0]) })).toggleStyle(.button).accessibilityIdentifier("studio-title-italic")
             Toggle("CAPS", isOn: Binding(get: { l["uppercase"]?.bool ?? false }, set: { patch(ov, id, ["uppercase": $0]) })).toggleStyle(.button).accessibilityIdentifier("studio-title-caps")

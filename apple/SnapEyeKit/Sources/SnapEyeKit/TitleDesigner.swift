@@ -12,12 +12,14 @@ import UIKit
 public enum TitleGeometry {
     public static let canvasAspect = 16.0 / 9.0
 
-    public static func box(anchor: String, marginPct: Double, sizePct: Double, aspect: Double) -> CGRect {
+    public static func inset(_ safeArea: String?) -> Double { safeArea == "action" ? 0.035 : safeArea == "title" ? 0.05 : 0 }
+
+    public static func box(anchor: String, marginPct: Double, sizePct: Double, aspect: Double, safeArea: String? = nil) -> CGRect {
         let ch = 1 / canvasAspect                       // canvas height in widths
         let w = min(max(sizePct / 100, 0.01), 1)
         let h = min(w * aspect, ch)
-        let m = marginPct / 100
-        let left = m, right = 1 - m - w, top = m, bottom = ch - m - h
+        let m = marginPct / 100, ix = inset(safeArea), iy = inset(safeArea) * ch
+        let left = ix + m, right = 1 - ix - m - w, top = iy + m, bottom = ch - iy - m - h
         let (x, y): (Double, Double)
         switch anchor {
         case "top_left": (x, y) = (left, top)

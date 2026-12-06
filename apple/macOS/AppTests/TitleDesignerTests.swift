@@ -42,6 +42,32 @@ final class TitleDesignerTests: XCTestCase {
         XCTAssertNotEqual(start.rgba, after.rgba, "the entrance at 0 ms is not the finished title")
     }
 
+    func testTransparentPreviewKeepsTheTitlesOwnAlphaAndSafeAreaMovesIt() throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        _ = press(host, "design_add", ["preset": "lower-third-bar"])
+        let ov = try XCTUnwrap(design(host))
+        func req(_ extra: [String: Any]) -> String {
+            var o = ov; o["kind"] = o.removeValue(forKey: "overlay_kind") ?? "design"
+            for k in ["anim_in", "anim_out"] { if var a = o[k] as? [String: Any], let ms = a["duration_ms"] as? Int { a["duration_us"] = ms * 1000; a.removeValue(forKey: "duration_ms"); o[k] = a } }
+            var r: [String: Any] = ["overlay": o, "width": 640, "moment": "hold"]; extra.forEach { r[$0.key] = $0.value }
+            return String(decoding: try! JSONSerialization.data(withJSONObject: r), as: UTF8.self)
+        }
+        let clear = try XCTUnwrap(host.designPreview(req(["bg": "none"])))
+        XCTAssertEqual(clear.rgba[3], 0, "the corner is clear")
+        func bbox(_ f: (width: Int, height: Int, rgba: Data)) -> (x: Int, y: Int, x2: Int, y2: Int)? {
+            var b: (Int, Int, Int, Int)? = nil
+            for y in 0..<f.height { for x in 0..<f.width where f.rgba[(y * f.width + x) * 4 + 3] > 8 { b = (min(b?.0 ?? x, x), min(b?.1 ?? y, y), max(b?.2 ?? x, x), max(b?.3 ?? y, y)) } }
+            return b.map { (x: $0.0, y: $0.1, x2: $0.2, y2: $0.3) }
+        }
+        let off = try XCTUnwrap(bbox(clear)), tit = try XCTUnwrap(bbox(try XCTUnwrap(host.designPreview(req(["bg": "none", "safe_area": "title"])))))
+        XCTAssertGreaterThan(tit.x, off.x + 10, "the safe area pulls the title in from the left")
+        XCTAssertLessThan(tit.y2, off.y2 - 5, "and up from the bottom")
+        // the editor's own geometry predicts the drawn box (within a few pixels at 640 wide)
+        let box = TitleGeometry.box(anchor: "bottom_left", marginPct: ov["margin_pct"] as? Double ?? 4, sizePct: ov["size_pct"] as? Double ?? 36, aspect: 0.2, safeArea: "title")
+        XCTAssertEqual(Double(tit.x), box.minX * 640, accuracy: 4); XCTAssertEqual(Double(tit.x2 + 1), box.maxX * 640, accuracy: 4)
+        XCTAssertEqual(Double(tit.y2 + 1), box.maxY * 360, accuracy: 4)
+    }
+
     func testPresetsAnimationsAndLayersRoundTrip() throws {
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let first = try XCTUnwrap(((state(host).first { $0["kind"] as? String == "titles" }?["gallery"] as? [[String: Any]]) ?? []).first { $0["source"] as? String == "design_preset" })
@@ -92,10 +118,10 @@ final class TitleDesignerPictureTests: XCTestCase {
         let id = try XCTUnwrap(model.state.items("overlay").first { TitleOverlay($0) != nil }?.itemID)
         let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }
         let overlay = try XCTUnwrap(model.state.items("overlay").first { $0.itemID == id }?.raw.foundation as? [String: Any])
-        let drawn = await model.designPreview(overlay: overlay, width: 960, moment: "hold")
+        let drawn = await model.designPreview(overlay: overlay, width: 960, moment: "hold", safeArea: "off", transparent: true)
         XCTAssertNotNil(drawn, "the engine's own picture")
         for dark in [false, true] {
-            let view = ScrollView { TitleEditor(model: model, overlayID: id, chooseImage: { nil }, done: {}, initialPreview: drawn).padding(16) }.background(SE.bg)
+            let view = ScrollView { TitleEditor(model: model, overlayID: id, chooseImage: { nil }, done: {}, initialPreview: drawn, backdrop: StudioDemoTransport.testPicture(0, size: CGSize(width: 960, height: 540))).padding(16) }.background(SE.bg)
             let img = try XCTUnwrap(render(view, size: CGSize(width: 390, height: 844), dark: dark, waitFor: 2.0))
             if let out, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
                 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

@@ -318,7 +318,7 @@ public struct StudioView: View {
     static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
 
     var titles: some View {
-        TitlesPanel(model: model, chooseImage: chooseLogo, quick: AnyView(quickTitles))
+        TitlesPanel(model: model, chooseImage: chooseLogo, backdrop: pictures.program ?? pictures.preview, quick: AnyView(quickTitles))
             .accessibilityIdentifier("studio-titles")
     }
 

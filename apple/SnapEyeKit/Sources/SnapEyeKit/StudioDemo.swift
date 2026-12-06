@@ -58,9 +58,10 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
         return [
             ["kind": "overlay", "overlay_kind": "design", "id": "lower-third-bar", "name": "Lower third: bar", "on": false, "anchor": "bottom_left", "margin_pct": 4.0, "size_pct": 36.0, "opacity": 1.0,
              "fields": ["name": "Maya Ellis", "role": "Host"], "design": design, "outputs": ["stream": true, "recording": true, "virtual_camera": true, "ndi": true, "srt": true, "preview": true]],
-            ["kind": "design_font", "family": "Inter", "style": "sans", "bold": true, "source": "bundled"],
+            ["kind": "design_font", "family": "Inter", "style": "sans", "bold": true, "weights": [400, 700], "source": "bundled"],
             ["kind": "design_font", "family": "Montserrat", "style": "sans", "bold": true, "source": "bundled"],
-            ["kind": "design_font", "family": "Oswald", "style": "condensed", "bold": true, "source": "bundled"],
+            ["kind": "design_font", "family": "Oswald", "style": "condensed", "bold": true, "weights": [400, 700], "source": "bundled"],
+            ["kind": "design_font", "family": "Pacifico", "style": "script", "bold": false, "weights": [400], "source": "bundled"],
             ["kind": "design_anim", "anims": [["id": "cut", "label": "Cut"], ["id": "fade", "label": "Fade"], ["id": "slide_left", "label": "Slide from left"], ["id": "scale", "label": "Scale up"]],
              "easings": [["id": "linear", "label": "Linear"], ["id": "ease_out", "label": "Ease out"], ["id": "back", "label": "Overshoot"]]],
             ["kind": "titles", "id": "titles", "gallery": [
@@ -76,12 +77,10 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
 
     /// A drawn stand-in for the engine's title preview: the pretend studio picture with a bar where the title sits.
     public func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? {
-        guard let cg = Self.testPicture(0, size: CGSize(width: 640, height: 360)) else { return nil }
         let w = 640, h = 360
         var px = [UInt8](repeating: 0, count: w * h * 4)
         px.withUnsafeMutableBytes { raw in
             guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
             ctx.setFillColor(CGColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1)); ctx.fill(CGRect(x: 26, y: 26, width: 230, height: 46))
             ctx.setFillColor(CGColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 1)); ctx.fill(CGRect(x: 26, y: 26, width: 5, height: 46))
             ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 42, y: 48, width: 120, height: 12))
