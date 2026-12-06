@@ -63,6 +63,9 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B release/next
           git add -A
+          if git diff --cached --quiet; then
+            echo "::notice title=No release::the next version ($V) equals the current VERSION: nothing to commit"; exit 0
+          fi
           git commit -qm "release: v$V"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/release/next
           python3 -I scripts/release/downstream.py notes CHANGELOG.md "${V%%-beta*}" > body.md
