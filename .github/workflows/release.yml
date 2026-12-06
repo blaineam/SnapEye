@@ -407,6 +407,9 @@ jobs:
     name: Microsoft Store submission
     needs: [plan, publish]
     if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    permissions:
+      contents: read
+      actions: read   # the called workflow downloads an artifact from this run
     uses: ./.github/workflows/ms-store.yml
     with:
       run_id: ${{ github.run_id }}
