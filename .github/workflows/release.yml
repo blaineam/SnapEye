@@ -410,12 +410,12 @@ jobs:
     permissions:
       contents: read
       actions: read   # the called workflow downloads an artifact from this run
-    uses: ./.github/workflows/ms-store.yml
+    # No secrets are passed: the called job names the `release-promote` environment itself and reads that
+    # environment's Microsoft Store secrets there (after the owner's approval).
+    uses: $/.github/workflows/ms-store.yml
     with:
       run_id: ${{ github.run_id }}
       commit: ${{ vars.MSSTORE_COMMIT == 'true' }}
-      ref: ${{ needs.plan.outputs.tag }}
-    secrets: inherit
 
   play-production:
     name: Google Play production
