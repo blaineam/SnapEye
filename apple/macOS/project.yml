@@ -27,6 +27,7 @@ targets:
     platform: macOS
     sources:
       - App
+      - { path: ../../design/demo-studio, type: folder, buildPhase: resources }
     preBuildScripts:
       - name: Build the Studio engine host (Rust)
         basedOnDependencyAnalysis: false

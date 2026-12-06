@@ -12,6 +12,8 @@ final class StudioController: ObservableObject {
     static let shared = StudioController()
     let host: StudioHost
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
+    lazy var demo = DemoStudioLoader(host: host)
+    func clearSamples() { demo.clear(); Task { await model.refresh() } }
     lazy var audioInputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
     let model: StudioModel
     /// Pictures from the engine for the presentation windows.
@@ -47,6 +49,7 @@ final class StudioController: ObservableObject {
     func start() {
         guard pump == nil else { return }
         model.startPolling()
+        if demo.shouldLoad, !ProcessInfo.processInfo.arguments.contains("--no-samples") { demo.load(); Task { await model.refresh() } }
         speech.clockStart = Date()
         Task { @MainActor in
             if await speech.requestAccess(), speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
@@ -155,7 +158,8 @@ struct StudioWindowContent: View {
         StudioView(model: controller.model, pictures: controller.pictures,
                    mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
                    chooseLogo: { await controller.chooseLogo() },
-                   outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs)
+                   outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs,
+                   clearSamples: controller.demo.available ? { controller.clearSamples() } : nil)
             .onAppear { controller.start() }
     }
 }

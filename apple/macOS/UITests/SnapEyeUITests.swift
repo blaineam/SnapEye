@@ -59,6 +59,16 @@ final class SnapEyeUITests: XCTestCase {
         rail.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-vcam-toggle"].waitForExistence(timeout: 20), "Mac output controls")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-mic-toggle"].exists)
+        // The sample studio: marked, and one action clears it.
+        let scenesRail = studio.descendants(matching: .any)["studio-rail-scenes"]
+        XCTAssertTrue(scenesRail.waitForExistence(timeout: 20))
+        scenesRail.click()
+        let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-sample-'")).firstMatch
+        XCTAssertTrue(sample.waitForExistence(timeout: 20), "a SAMPLE badge on a sample scene")
+        let clear = studio.buttons["studio-clear-samples"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "Clear samples")
+        clear.click()
+        XCTAssertTrue(NSPredicate(format: "exists == false").evaluate(with: clear) || !clear.waitForExistence(timeout: 5), "samples cleared")
         // The mixer: editing controls and the input picker with the Add channel sheet.
         let audio = studio.descendants(matching: .any)["studio-rail-audio"]
         XCTAssertTrue(audio.waitForExistence(timeout: 20), "the Audio rail item")

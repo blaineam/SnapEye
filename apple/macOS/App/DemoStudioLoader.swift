@@ -1,0 +1,157 @@
+import Foundation
+import AppKit
+import CoreGraphics
+import AVFoundation
+import SnapEyeKit
+
+/// Loads the sample production into the engine (design/demo-studio, bundled as "demo-studio"), keeps its pictures and sound
+/// moving, and clears it on request. Adds only `demo-` things; a saved set-up is never changed. It loads once per install
+/// (until the person clears the samples) and only where the person has no set-up of their own yet.
+@MainActor
+final class DemoStudioLoader {
+    static let loadedKey = "studio.demo.loaded", clearedKey = "studio.demo.cleared"
+    let host: StudioHost
+    let defaults: UserDefaults
+    private(set) var manifest: DemoStudioManifest?
+    private let folder: URL
+    private var pictures: [String: CGImage] = [:]
+    private var motions: [String: DemoStudioManifest.Motion] = [:]
+    private var scenePicture: [String: String] = [:]   // scene source id -> picture source id
+    private var beds: [String: [Float]] = [:]
+    private var channelBed: [String: String] = [:]
+    private var bedPos: [String: Int] = [:]
+    private var task: Task<Void, Never>?
+    private(set) var lastRefusals: [String] = []
+
+    init(host: StudioHost, folder: URL? = nil, defaults: UserDefaults = .standard) {
+        self.host = host; self.defaults = defaults
+        self.folder = folder ?? Bundle.main.url(forResource: "demo-studio", withExtension: nil) ?? URL(fileURLWithPath: "/nonexistent")
+        manifest = try? DemoStudioManifest.load(from: self.folder)
+    }
+
+    var available: Bool { manifest != nil }
+    /// The engine starts fresh each launch, so the samples load every launch until the person clears them (which is remembered).
+    var shouldLoad: Bool { available && !defaults.bool(forKey: Self.clearedKey) }
+
+    /// Build the production in the engine. `existing` are the ids already in the show: nothing with one of those is touched.
+    @discardableResult func load() -> Bool {
+        guard let m = manifest else { return false }
+        loadPictures(m); loadBeds(m)
+        lastRefusals = []
+        for step in DemoStudioPlan.steps(m, folder: folder) { run(step) }
+        if let st = m.start {          // the opening state: the program scene on air, the next one in preview
+            _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
+        }
+        for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
+        defaults.set(true, forKey: Self.loadedKey)
+        startFeeding()
+        return true
+    }
+
+    private func press(_ id: String, _ arg: [String: Any]) -> [String: Any]? {
+        let r = host.dispatch(["op": "press", "id": id, "arg": arg])
+        if r?["ok"] as? Bool != true { lastRefusals.append("\(id): \((r?["error"] as? String) ?? "refused")") }
+        return r
+    }
+
+    private func run(_ step: DemoStep) {
+        switch step {
+        case .press(let id, let args): _ = press(id, args.mapValues(\.any))
+        case .layers(let scene, let tiles):
+            let wire = tiles.map { t -> [String: Any] in
+                ["slot": t.slot, "rect": ["x": t.rect[0], "y": t.rect[1], "w": t.rect[2], "h": t.rect[3]], "z": 0,
+                 "style": t.frame ? ["border": ["width": 4, "color": [1.0, 1.0, 1.0]], "corner_radius": 12] : [:]]
+            }
+            _ = press("layout_save", ["name": "Sample \(scene)", "tiles": wire])
+            let layouts = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]])?.filter { $0["kind"] as? String == "layout" && $0["custom"] as? Bool == true }
+            if let id = layouts?.last?["id"] as? String {
+                for t in tiles { _ = press("layout_assign", ["scene": scene, "slot": t.slot, "source": t.source]) }
+                _ = press("preview:" + scene, [:]); _ = press("cut", [:])      // `layout:` switches the program scene
+                _ = press("layout:" + id, [:])
+            }
+        }
+    }
+
+    // MARK: pictures and sound
+
+    private func loadPictures(_ m: DemoStudioManifest) {
+        for p in m.pictureSources() {
+            let url = folder.appendingPathComponent(p.image)
+            if let img = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) { pictures[p.id] = img }
+            if let mo = p.motion { motions[p.id] = mo }
+        }
+    }
+
+    private func loadBeds(_ m: DemoStudioManifest) {
+        for b in m.audio {
+            guard let f = try? AVAudioFile(forReading: folder.appendingPathComponent(b.path)),
+                  let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: buf)) != nil,
+                  let ch = buf.floatChannelData?[0] else { continue }
+            beds[b.id] = Array(UnsafeBufferPointer(start: ch, count: Int(buf.frameLength)))
+        }
+        for c in m.mixer { if let b = c.bed { channelBed[c.id] = b } }
+    }
+
+    /// One BGRA frame of a still with its slow drift, at a size the engine takes (1280 x 720).
+    nonisolated static func frame(_ image: CGImage, motion: DemoStudioManifest.Motion?, at t: Double, width: Int = 1280, height: Int = 720) -> [UInt8] {
+        var px = [UInt8](repeating: 0, count: width * height * 4)
+        let tr = DemoMotion.transform(motion, at: t)
+        px.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
+            let w = Double(width) * tr.scale, h = Double(height) * tr.scale
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: (Double(width) - w) / 2 + tr.dx * Double(width), y: (Double(height) - h) / 2 + tr.dy * Double(height), width: w, height: h))
+        }
+        return px
+    }
+
+    private func startFeeding() {
+        task?.cancel()
+        let pics = pictures, mo = motions, scenePic = scenePicture, beds = beds, bedFor = channelBed, host = host
+        task = Task.detached(priority: .utility) {
+            let t0 = Date(); var pos: [String: Int] = [:]; var tick = 0
+            while !Task.isCancelled {
+                let t = Date().timeIntervalSince(t0)
+                for (id, img) in pics {
+                    let px = Self.frame(img, motion: mo[id], at: t)
+                    px.withUnsafeBytes { _ = host.pushFrame(source: id, width: 1280, height: 720, bytesPerRow: 1280 * 4, bgra: $0.baseAddress!) }
+                }
+                for (sceneID, picID) in scenePic {
+                    guard let img = pics[picID] else { continue }
+                    let px = Self.frame(img, motion: mo[picID], at: t)
+                    px.withUnsafeBytes { _ = host.pushFrame(source: sceneID, width: 1280, height: 720, bytesPerRow: 1280 * 4, bgra: $0.baseAddress!) }
+                }
+                // 66 ms of sound per tick for each channel with a bed (looped)
+                for (ch, bed) in bedFor { if let s = beds[bed], !s.isEmpty {
+                    let n = 3_168, p = pos[ch] ?? 0
+                    var chunk = [Float](repeating: 0, count: n)
+                    for i in 0..<n { chunk[i] = s[(p + i) % s.count] }
+                    pos[ch] = (p + n) % s.count
+                    host.feedAudio(input: ch, mono48k: chunk)
+                } }
+                tick += 1
+                try? await Task.sleep(nanoseconds: 66_000_000)
+            }
+        }
+    }
+
+    func stop() { task?.cancel(); task = nil }
+
+    /// Remove everything this loader added, and remember that the person cleared it (so it is not loaded again).
+    func clear() {
+        stop()
+        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        func ids(_ kind: String) -> [String] { items.filter { $0["kind"] as? String == kind }.compactMap { $0["id"] as? String } }
+        // Samples cannot be removed while on air: cut to one of the person's own scenes first.
+        if let own = ids("scene").first(where: { !DemoStudioManifest.isSample($0) }) { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
+        for sc in ids("scene") where DemoStudioManifest.isSample(sc) { _ = press("layout_clear", ["scene": sc]) }
+        let steps = DemoStudioPlan.clearSteps(sceneIDs: ids("scene"), overlayIDs: ids("overlay"), cueIDs: ids("cue"), channelIDs: ids("channel"), mediaIDs: ids("media_item"), sourceIDs: pictures.keys.map { $0 })
+        lastRefusals = []
+        for case .press(let id, let args) in steps { _ = press(id, args.mapValues(\.any)) }
+        for lay in items where lay["kind"] as? String == "layout" && (lay["name"] as? String)?.hasPrefix("Sample demo-") == true {
+            if let id = lay["id"] as? String { _ = press("layout_delete", ["id": id]) }
+        }
+        defaults.set(true, forKey: Self.clearedKey)
+    }
+}

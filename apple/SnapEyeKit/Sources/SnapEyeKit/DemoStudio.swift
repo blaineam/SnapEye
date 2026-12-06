@@ -1,0 +1,120 @@
+import Foundation
+
+/// The sample production ("Open Desk") a shell loads where real cameras and saved set-ups are absent. Format and art are in
+/// design/demo-studio (version 1). Everything it adds has an id starting `demo-`, so one action can clear it, and nothing
+/// that already exists is touched.
+public struct DemoStudioManifest: Decodable, Sendable {
+    public struct Motion: Decodable, Sendable { public var kind: String; public var zoom: Double; public var pan: Double; public var period_s: Double }
+    public struct Camera: Decodable, Sendable { public var id: String; public var name: String; public var image: String; public var motion: Motion? }
+    public struct Graphic: Decodable, Sendable { public var id: String; public var name: String; public var kind: String; public var image: String; public var fields: [String: String]?; public var rect: [Double]? }
+    public struct Media: Decodable, Sendable { public var id: String; public var name: String; public var path: String; public var duration_s: Double; public var loop: Bool? }
+    public struct Bed: Decodable, Sendable { public var id: String; public var path: String; public var loop: Bool? }
+    public struct Channel: Decodable, Sendable { public var id: String; public var name: String; public var bed: String?; public var gain_db: Double; public var pan: Double; public var chain: [String] }
+    public struct Layer: Decodable, Sendable { public var source: String; public var rect: [Double]; public var frame: Bool? }
+    public struct Scene: Decodable, Sendable { public var id: String; public var name: String; public var layers: [Layer] }
+    public struct Cue: Decodable, Sendable { public var name: String; public var scene: String; public var title: String? }
+    public struct Start: Decodable, Sendable { public var program: String; public var preview: String; public var music_on: Bool? }
+    public var name: String
+    public var cameras: [Camera]
+    public var graphics: [Graphic]
+    public var media: [Media]
+    public var audio: [Bed]
+    public var mixer: [Channel]
+    public var scenes: [Scene]
+    public var overlays_on: [String: [String]]?
+    public var start: Start?
+    public var rundown: [Cue]?
+
+    public static func load(from folder: URL) throws -> DemoStudioManifest {
+        try JSONDecoder().decode(DemoStudioManifest.self, from: Data(contentsOf: folder.appendingPathComponent("demo-studio.json")))
+    }
+    public static func isSample(_ id: String) -> Bool { id.hasPrefix("demo-") }
+
+    /// Cameras and full-screen graphics (title card, slide) are pictures a host pushes into engine sources.
+    public func pictureSources() -> [(id: String, name: String, image: String, motion: Motion?)] {
+        cameras.map { ($0.id, $0.name, $0.image, $0.motion) }
+            + graphics.filter { $0.kind == "full_screen" || $0.kind == "slide" }.map { ($0.id, $0.name, $0.image, nil) }
+    }
+}
+
+/// One thing a loader asks the engine to do.
+public enum DemoStep: Equatable, Sendable {
+    case press(String, [String: JSONFree])
+    /// A scene made from several layers: save a layout from the tiles, give it to the scene, fill each slot.
+    case layers(scene: String, tiles: [Tile])
+    public struct Tile: Equatable, Sendable { public var slot: String; public var source: String; public var rect: [Double]; public var frame: Bool }
+}
+
+/// A tiny Equatable JSON value for plan arguments (the real wire value is made when the step runs).
+public enum JSONFree: Equatable, Sendable {
+    case string(String), number(Double), bool(Bool), array([JSONFree]), object([String: JSONFree])
+    public var any: Any {
+        switch self {
+        case .string(let s): return s
+        case .number(let n): return n
+        case .bool(let b): return b
+        case .array(let a): return a.map(\.any)
+        case .object(let o): return o.mapValues(\.any)
+        }
+    }
+}
+
+public enum DemoStudioPlan {
+    /// The presses that build the sample production. `folder` is where the pack's files are (for absolute paths).
+    public static func steps(_ m: DemoStudioManifest, folder: URL) -> [DemoStep] {
+        var out: [DemoStep] = []
+        func path(_ rel: String) -> String { folder.appendingPathComponent(rel).path }
+        for p in m.pictureSources() {
+            out.append(.press("source_add", ["id": .string(p.id), "name": .string(p.name), "scene": .bool(false),
+                                              "kind": .object(["type": .string("phone"), "peer": .string(p.id)])]))
+        }
+        for g in m.graphics where g.kind == "lower_third" || g.kind == "name_strap" || g.kind == "logo_bug" {
+            var a: [String: JSONFree] = ["preset": .string("image-corner"), "id": .string(g.id), "name": .string(g.name), "image": .string(path(g.image)),
+                                         "anchor": .string("top_left"), "margin_pct": .number(0), "size_pct": .number(100)]
+            if let f = g.fields { a["fields"] = .object(f.mapValues { .string($0) }) }
+            out.append(.press("overlay_add", a))
+        }
+        for c in m.media {
+            out.append(.press("media_import", ["path": .string(path(c.path)), "id": .string(c.id), "name": .string(c.name),
+                                               "duration_us": .number(c.duration_s * 1_000_000), "has_audio": .bool(false)]))
+        }
+        for ch in m.mixer {
+            out.append(.press("channel_add", ["id": .string(ch.id), "name": .string(ch.name), "input": .string(ch.id), "channels": .number(1)]))
+        }
+        for s in m.scenes {
+            if s.layers.count == 1, let only = s.layers.first, m.media.contains(where: { $0.id == only.source }) {
+                out.append(.press("media_scene", ["id": .string(only.source)])); continue    // the clip's own scene
+            }
+            out.append(.press("source_add", ["id": .string(s.id), "name": .string(s.name), "scene": .bool(true),
+                                              "kind": .object(["type": .string("phone"), "peer": .string(s.id)])]))
+            if s.layers.count > 1 || s.layers.first?.rect != [0, 0, 1, 1] || s.layers.first.map({ $0.source != s.id }) == true {
+                out.append(.layers(scene: s.id, tiles: s.layers.enumerated().map { i, l in .init(slot: "s\(i)", source: l.source, rect: l.rect, frame: l.frame ?? false) }))
+            }
+        }
+        for (i, c) in (m.rundown ?? []).enumerated() {
+            out.append(.press("cue_add", ["name": .string(c.name), "id": .string("demo-cue-\(i + 1)")]))
+        }
+        return out
+    }
+
+    /// What clearing removes, given the ids the engine currently lists (scenes, sources, overlays, cues, clips, channels, layouts named demo).
+    public static func clearSteps(sceneIDs: [String], overlayIDs: [String], cueIDs: [String], channelIDs: [String], mediaIDs: [String], sourceIDs: [String]) -> [DemoStep] {
+        var out: [DemoStep] = []
+        for id in cueIDs where DemoStudioManifest.isSample(id) { out.append(.press("cue_remove", ["id": .string(id)])) }
+        for id in overlayIDs where DemoStudioManifest.isSample(id) { out.append(.press("overlay_delete", ["id": .string(id)])) }
+        for id in channelIDs where DemoStudioManifest.isSample(id) { out.append(.press("channel_remove", ["id": .string(id)])) }
+        for id in mediaIDs where DemoStudioManifest.isSample(id) { out.append(.press("media_remove", ["id": .string(id)])) }
+        for id in sceneIDs where DemoStudioManifest.isSample(id) { out.append(.press("source_remove", ["id": .string(id)])) }
+        for id in sourceIDs where DemoStudioManifest.isSample(id) && !sceneIDs.contains(id) { out.append(.press("source_remove", ["id": .string(id)])) }
+        return out
+    }
+}
+
+/// The slow drift on a camera still: zoom and pan as a smooth function of time.
+public enum DemoMotion {
+    public static func transform(_ m: DemoStudioManifest.Motion?, at t: Double) -> (scale: Double, dx: Double, dy: Double) {
+        guard let m, m.period_s > 0 else { return (1, 0, 0) }
+        let p = 2 * Double.pi * t / m.period_s
+        return (1 + m.zoom * (0.5 - 0.5 * cos(p)), m.pan * sin(p), m.pan * 0.6 * sin(p * 0.5))
+    }
+}

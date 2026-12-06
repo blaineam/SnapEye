@@ -30,6 +30,8 @@ public struct StudioView: View {
     var chooseLogo: (() async -> URL?)?
     var outputsExtra: AnyView?
     var audioInputs: (any StudioAudioInputHost)?
+    /// Removes the sample production (items whose id starts `demo-`); nil where a host has no samples.
+    var clearSamples: (() -> Void)?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     var wide: Bool { sizeClass == .regular }
@@ -50,7 +52,8 @@ public struct StudioView: View {
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil) {
+        self.clearSamples = clearSamples
         self.audioInputs = audioInputs
         self.outputsExtra = outputsExtra
         self.layout = layout
@@ -112,6 +115,13 @@ public struct StudioView: View {
     // MARK: scenes
     var scenes: some View {
         VStack(spacing: SE.s2) {
+            if let clearSamples, s.scenes.contains(where: { $0.itemID.hasPrefix("demo-") }) {
+                SECard {
+                    Text("Sample studio").font(.headline)
+                    Text("These scenes, graphics and sounds are samples so you can look around. Nothing of yours is changed.").font(.caption).foregroundStyle(SE.muted)
+                    Button("Clear samples") { clearSamples() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-clear-samples")
+                }
+            }
             SECard {
                 Text("Layout").font(.headline)
                 Text("How the sources sit on screen. The sources themselves are in the strip below the picture.").font(.caption).foregroundStyle(SE.muted)

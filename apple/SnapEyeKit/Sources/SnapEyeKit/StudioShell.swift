@@ -370,6 +370,13 @@ extension StudioView {
                 .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
                 .overlay { tileClipBadge(sc) }
+                .overlay(alignment: .topLeading) {
+                    if sc.itemID.hasPrefix("demo-") {
+                        Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
+                            .accessibilityIdentifier("studio-sample-" + sc.itemID)
+                    }
+                }
                 HStack(spacing: 4) {
                     if let key { Text(key).font(.caption2.monospaced()).padding(.horizontal, 4).background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 4)) }
                     Text(sc.name).font(.caption).lineLimit(1)
