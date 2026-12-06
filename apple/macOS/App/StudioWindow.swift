@@ -53,7 +53,7 @@ final class StudioController: ObservableObject {
         let movies = capturing ? scratch.appendingPathComponent("movies") : fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = capturing ? scratch.appendingPathComponent("support") : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
-        host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"))
+        host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: MonitorPlayer())
         model = StudioModel(transport: host)
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
         mic.onBuffer = { [speech] buffer in speech.append(buffer) }
