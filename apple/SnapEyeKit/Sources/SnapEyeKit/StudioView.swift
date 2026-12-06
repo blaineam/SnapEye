@@ -29,6 +29,7 @@ public struct StudioView: View {
     var mediaImport: AnyView?
     var chooseLogo: (() async -> URL?)?
     var outputsExtra: AnyView?
+    var audioInputs: (any StudioAudioInputHost)?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     var wide: Bool { sizeClass == .regular }
@@ -49,7 +50,8 @@ public struct StudioView: View {
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil) {
+        self.audioInputs = audioInputs
         self.outputsExtra = outputsExtra
         self.layout = layout
         _panel = State(initialValue: initialPanel)
@@ -364,6 +366,7 @@ public struct StudioView: View {
             if s.channels.isEmpty { Text("No microphones in this show.").foregroundStyle(SE.muted) }
             ForEach(s.channels) { ch in channelStrip(ch) }
             ForEach(s.buses) { b in busStrip(b) }
+            if let audioInputs { AudioInputsCard(model: model, host: audioInputs) }
         }
     }
 
@@ -393,6 +396,7 @@ public struct StudioView: View {
                     }
                 }
             }
+            ChannelEditor(model: model, ch: ch)
         }
         .padding(.vertical, 4)
     }

@@ -1,0 +1,49 @@
+import XCTest
+@testable import SnapEyeKit
+
+final class AudioInputsTests: XCTestCase {
+    func testMonoFeedPicksOneChannel() {
+        // two frames of a 4-channel interface: ch0 = 1, ch1 = 2, ch2 = 3, ch3 = 4
+        let x: [Float] = [1, 2, 3, 4, 1, 2, 3, 4]
+        let out = AudioChannelMapper.mix(interleaved: x, channels: 4, bindings: [.init(mixerID: "host", deviceChannels: [0]), .init(mixerID: "guest", deviceChannels: [2])])
+        XCTAssertEqual(out["host"], [1, 1]); XCTAssertEqual(out["guest"], [3, 3])
+    }
+    func testTwoChannelsAreSummedToMono() {
+        let out = AudioChannelMapper.mix(interleaved: [1, 3, 1, 3], channels: 2, bindings: [.init(mixerID: "pair", deviceChannels: [0, 1])])
+        XCTAssertEqual(out["pair"], [2, 2])
+    }
+    func testOutOfRangeChannelsAreIgnoredAndEmptyBindingsDropped() {
+        let out = AudioChannelMapper.mix(interleaved: [1, 2], channels: 2, bindings: [.init(mixerID: "a", deviceChannels: [5]), .init(mixerID: "b", deviceChannels: [1, 9])])
+        XCTAssertNil(out["a"]); XCTAssertEqual(out["b"], [2])
+    }
+    func testResampleKeepsDuration() {
+        let x = [Float](repeating: 0.5, count: 44_100)
+        let y = AudioChannelMapper.resampleTo48k(x, from: 44_100)
+        XCTAssertEqual(y.count, 48_000, accuracy: 2)
+        XCTAssertEqual(AudioChannelMapper.resampleTo48k(x, from: 48_000).count, x.count)
+    }
+    func testBindingsRoundTrip() throws {
+        let b = [AudioChannelBinding(mixerID: "mic1", deviceChannels: [0, 1])]
+        XCTAssertEqual(try JSONDecoder().decode([AudioChannelBinding].self, from: JSONEncoder().encode(b)), b)
+    }
+
+    func testChannelIDsAreSafeAndUnique() {
+        XCTAssertEqual(AddChannelSheet.channelID(for: "Host mic!", existing: []), "host-mic")
+        XCTAssertEqual(AddChannelSheet.channelID(for: "Host mic", existing: ["host-mic"]), "host-mic-2")
+        XCTAssertEqual(AddChannelSheet.channelID(for: "!!!", existing: []), "channel")
+    }
+
+    func testPanWording() {
+        XCTAssertEqual(ChannelEditor.panText(0), "Centre"); XCTAssertEqual(ChannelEditor.panText(-20), "L 20"); XCTAssertEqual(ChannelEditor.panText(35), "R 35")
+    }
+
+    @MainActor func testEngineFieldsTheEditorReadsAreParsed() async {
+        let model = StudioModel(transport: StudioDemoTransport())
+        await model.refresh()
+        let mic1 = try! XCTUnwrap(model.state.channels.first { $0.itemID == "mic1" })
+        XCTAssertEqual(mic1.raw["slots"]?.array?.count, 2)
+        XCTAssertEqual(mic1.raw["slots"]?.array?.last?["bypass"]?.bool, true)
+        XCTAssertNotNil(model.state.option("pan:mic1")); XCTAssertNotNil(model.state.option("monitor:mic1"))
+        XCTAssertEqual(model.state.channels.first { $0.itemID == "mic2" }?.raw["device_state"]?.string, "missing")
+    }
+}

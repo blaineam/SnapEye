@@ -110,5 +110,30 @@ final class ScreenshotTests: XCTestCase {
             if let out { try png(img).write(to: out.appendingPathComponent("settings-about-\(dark ? "dark" : "light").png")) }
         }
     }
+
+    /// A host with pretend devices, to render the mixer's input card and the add-channel sheet.
+    @MainActor final class FakeInputs: StudioAudioInputHost {
+        var devices = [AudioInputDevice(id: "usb", name: "USB audio interface", channels: 4), AudioInputDevice(id: "mic", name: "MacBook microphone", channels: 1)]
+        var selectedDeviceID: String? = "usb"
+        var bindings = [AudioChannelBinding(mixerID: "mic1", deviceChannels: [0])]
+        var state: AudioInputState = .ok
+        var onChange: (() -> Void)?
+        func select(deviceID: String?) { selectedDeviceID = deviceID }
+        func bind(_ b: [AudioChannelBinding]) { bindings = b }
+    }
+
+    func testAudioPanelWithInputsAndAddSheetRender() async throws {
+        let out = ProcessInfo.processInfo.environment["SNAPEYE_SCREENS"].map { URL(fileURLWithPath: $0) }
+        if let out { try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
+        let model = StudioModel(transport: StudioDemoTransport())
+        await model.refresh()
+        let host = FakeInputs(); host.state = .missing
+        let view = StudioView(model: model, pictures: StudioPictures(), mediaImport: AnyView(Text("Add video…")), chooseLogo: { nil }, layout: .wide, initialPanel: .audio, audioInputs: host)
+        let img = try snapshot(view, size: CGSize(width: 1280, height: 1000), dark: false)
+        XCTAssertGreaterThan(distinctColours(img), 8)
+        let sheet = try snapshot(AddChannelSheet(model: model, host: host, done: {}).background(SE.bg), size: CGSize(width: 380, height: 300), dark: false)
+        XCTAssertGreaterThan(distinctColours(sheet), 6)
+        if let out { try png(img).write(to: out.appendingPathComponent("studio-mac-audio-inputs-light.png")); try png(sheet).write(to: out.appendingPathComponent("studio-add-channel-light.png")) }
+    }
 }
 #endif

@@ -20,6 +20,10 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
             "options": [
                 ["id": "transition", "label": "Transition", "type": "select", "value": "fade", "choices": [["cut", "Cut"], ["fade", "Fade"], ["wipe", "Wipe"]]],
                 ["id": "duration_ms", "label": "Duration", "type": "range", "value": 500, "min": 0, "max": 3000],
+                ["id": "gain:mic1", "label": "Level", "type": "range", "value": 0, "min": -60, "max": 12],
+                ["id": "pan:mic1", "label": "Pan", "type": "range", "value": -20, "min": -100, "max": 100],
+                ["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1],
+                ["id": "gain:mic2", "label": "Level", "type": "range", "value": -3, "min": -60, "max": 12],
             ],
             "items": scenes + channels + cues + clips + [stream, bug],
             "preview": ["program": "wide", "preview": "cam1"],
@@ -33,8 +37,9 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
             .map { ["kind": "scene", "id": $0.0, "name": $0.1, "program": $0.2, "preview": $0.3] }
     }
     var channels: [[String: Any]] {
-        [["kind": "channel", "id": "mic1", "name": "Camera 1 mic", "mute": false, "peak_db": -18.0, "hold_db": -12.0, "gain_db": 0.0],
-         ["kind": "channel", "id": "mic2", "name": "Room mic", "mute": true, "peak_db": -60.0, "hold_db": -40.0, "gain_db": -3.0],
+        [["kind": "channel", "id": "mic1", "name": "Camera 1 mic", "mute": false, "peak_db": -18.0, "hold_db": -12.0, "gain_db": 0.0,
+          "slots": [["slot": 0, "name": "Warm EQ", "bypass": false], ["slot": 1, "name": "Compressor", "bypass": true]]],
+         ["kind": "channel", "id": "mic2", "name": "Room mic", "mute": true, "peak_db": -60.0, "hold_db": -40.0, "gain_db": -3.0, "device_state": "missing"],
          ["kind": "bus", "id": "master", "name": "Master", "peak_db": -14.0, "hold_db": -9.0]]
     }
     var cues: [[String: Any]] {

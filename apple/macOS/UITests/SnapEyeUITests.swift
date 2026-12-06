@@ -59,6 +59,18 @@ final class SnapEyeUITests: XCTestCase {
         rail.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-vcam-toggle"].waitForExistence(timeout: 20), "Mac output controls")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-mic-toggle"].exists)
+        // The mixer: editing controls and the input picker with the Add channel sheet.
+        let audio = studio.descendants(matching: .any)["studio-rail-audio"]
+        XCTAssertTrue(audio.waitForExistence(timeout: 20), "the Audio rail item")
+        audio.click()
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-input-device"].waitForExistence(timeout: 20), "the input device picker")
+        let add = studio.buttons["studio-add-channel"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "Add channel")
+        add.click()
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-addchannel-name"].waitForExistence(timeout: 10), "the add-channel sheet")
+        studio.buttons["studio-addchannel-cancel"].click()
+        let solo = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-solo-'")).firstMatch
+        XCTAssertTrue(solo.waitForExistence(timeout: 20), "Solo on a channel strip from the engine's state")
         // Something only the engine can have supplied: the starter project's scenes, with the shared view's ids.
         let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")

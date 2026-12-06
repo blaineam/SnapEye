@@ -11,6 +11,8 @@ extension StudioHost: StudioTransport { func send(_ request: String) -> String? 
 final class StudioController: ObservableObject {
     static let shared = StudioController()
     let host: StudioHost
+    /// Sound inputs for the mixer (device, channel mapping, missing-device state).
+    lazy var audioInputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
     let model: StudioModel
     /// Pictures from the engine for the presentation windows.
     let frames = EngineFrameSource()
@@ -153,7 +155,7 @@ struct StudioWindowContent: View {
         StudioView(model: controller.model, pictures: controller.pictures,
                    mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
                    chooseLogo: { await controller.chooseLogo() },
-                   outputsExtra: AnyView(MacOutputsCard(controller: controller)))
+                   outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs)
             .onAppear { controller.start() }
     }
 }
