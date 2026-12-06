@@ -815,6 +815,18 @@ impl Captions {
     }
 }
 
+/// The plug-in format this platform hosts: Audio Units on macOS; elsewhere none yet.
+fn plugin_host() -> Box<dyn studio_audio::plugin::PluginHost + Send> {
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(studio_au::AuHost::new())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Box::new(inputs::NoPlugins)
+    }
+}
+
 /// The virtual camera and microphone as the page controls them. The camera runs on Windows (the
 /// Media Foundation virtual camera fed from the program); elsewhere the card says what is missing.
 /// A picture the camera wants from the studio instead of the program.
@@ -1952,7 +1964,7 @@ fn start(config: &HostConfig) -> Running {
     let audio = Arc::new(Mutex::new(audio_engine));
     // Channels and inputs (add, remove, bind to a device, plug-ins, monitor) over the mixer, with
     // the self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
-    let mut inputs_surface = inputs::InputsSurface::new(audio.clone(), Box::new(inputs::NoPlugins));
+    let mut inputs_surface = inputs::InputsSurface::new(audio.clone(), plugin_host());
     inputs_surface.adopt("mic1");
     inputs_surface.adopt("mic2");
     let clean = inputs_surface.clean_rig();
@@ -2847,6 +2859,56 @@ mod tests {
             .unwrap()
             .iter()
             .any(|i| i["kind"] == "cleanup" && i["channel"] == "gtr"));
+        s.stop();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_a_mac_the_plug_in_catalogue_is_the_installed_audio_units() {
+        let _turn = heavy();
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        let items = st["state"]["items"].as_array().unwrap();
+        let cat = items
+            .iter()
+            .find(|i| i["kind"] == "plugin_catalog")
+            .unwrap();
+        let plugins = cat["plugins"].as_array().unwrap();
+        assert!(!plugins.is_empty(), "every Mac has Apple's effect units");
+        let pick = plugins
+            .iter()
+            .find(|p| p["name"].as_str().is_some_and(|n| n.contains("Limiter")))
+            .unwrap_or(&plugins[0])["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "plugin_add", "arg": {"channel": "mic1", "plugin": pick}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let slots = |r: &Value| -> Vec<Value> {
+            r["state"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["id"] == "mic1" && i["kind"] == "channel")
+                .unwrap()["slots"]
+                .as_array()
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(slots(&r).len(), 2);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "plugin_bypass", "arg": {"channel": "mic1", "slot": 1}}),
+        );
+        assert_eq!(slots(&r)[1]["bypass"], true);
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "plugin_remove", "arg": {"channel": "mic1", "slot": 1}}),
+        );
+        assert_eq!(slots(&r).len(), 1);
         s.stop();
     }
 

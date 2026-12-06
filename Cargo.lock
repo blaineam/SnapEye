@@ -6153,6 +6153,7 @@ dependencies = [
  "base64 0.23.1",
  "image",
  "serde_json",
+ "studio-au",
  "studio-audio",
  "studio-audio-rt",
  "studio-auto",

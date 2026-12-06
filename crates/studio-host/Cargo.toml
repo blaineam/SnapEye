@@ -28,6 +28,10 @@ studio-import-propresenter = { path = "../studio-import-propresenter" }
 base64 = "0.23"
 studio-slides-out = { path = "../studio-slides-out" }
 
+# Audio Units are the plug-in catalogue on macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+studio-au = { path = "../studio-au" }
+
 [target.'cfg(windows)'.dependencies]
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 # Microphone capture for the autopilot (WASAPI); elsewhere a recorder program is used.
