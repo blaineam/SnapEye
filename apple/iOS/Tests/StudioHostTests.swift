@@ -8,7 +8,7 @@ import StudioHostC
 @MainActor
 final class StudioHostTests: XCTestCase {
     /// Program file only: simulators encode in software and six encoders starve a 3-cpu CI runner (5 pictures in 2 s). The engine reads this at each recording start.
-    override func setUp() { super.setUp(); setenv("SNAPEYE_STUDIO_LIGHT", "1", 1); snapeye_studio_set_light_recording(1) }
+    override func setUp() { super.setUp(); setenv("SNAPEYE_STUDIO_LIGHT", "1", 1); setenv("SNAPEYE_STUDIO_CANVAS", "640x360", 1); setenv("SNAPEYE_STUDIO_FPS", "15", 1); snapeye_studio_set_light_recording(1) }
 
     func host() -> StudioHost { StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil) }
 
