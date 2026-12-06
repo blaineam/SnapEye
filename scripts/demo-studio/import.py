@@ -22,13 +22,13 @@ def open_photo(path):
 
 
 def crop_16_9(im):
-    """16:9 as it is, or 4:3 cropped top and bottom. Anything else is refused."""
+    """16:9 as it is, or 3:2 and 4:3 cropped top and bottom. Anything else is refused."""
     w, h = im.size
     if w < h:
         raise ValueError(f"it is upright ({w}x{h}); shoot with the phone sideways")
     ratio = w / h
-    if abs(ratio - 16 / 9) > 0.03 and abs(ratio - 4 / 3) > 0.03:
-        raise ValueError(f"unexpected shape {w}x{h}; use 16:9 or 4:3")
+    if all(abs(ratio - r) > 0.03 for r in (16 / 9, 3 / 2, 4 / 3)):
+        raise ValueError(f"unexpected shape {w}x{h}; use 16:9, 3:2 or 4:3")
     ch = round(w * 9 / 16)
     if ch < h:
         top = (h - ch) // 2

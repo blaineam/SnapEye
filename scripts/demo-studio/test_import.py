@@ -33,6 +33,11 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(len(im.getexif()), 0)
         self.assertIn("own photographs", open(os.path.join(out, "SOURCES.md")).read())
 
+    def test_a_3_2_photograph_is_centre_cropped(self):
+        out = os.path.join(self.d, "out32")
+        imp.run(self.files(wide=self.photo("w.jpg", (6000, 4000))), out)
+        self.assertEqual(Image.open(os.path.join(out, "cameras", "wide.jpg")).size, (1920, 1080))
+
     def test_small_upright_and_odd_shapes_are_refused_and_nothing_is_written(self):
         for bad in ((1280, 720), (3024, 4032), (3000, 3000)):
             out = os.path.join(self.d, f"out{bad[0]}x{bad[1]}")

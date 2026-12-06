@@ -5,8 +5,8 @@ one other), a table. Both people sign the release below before the first picture
 
 ## Phone settings
 - Back camera, **landscape** (turned sideways), 1x lens (not the wide or zoom lens).
-- Format **16:9** if your camera offers it (4:3 also works; it is cropped top and bottom, so leave a
-  little room above heads). At least 1920x1080; any recent phone is far larger, which is good.
+- Format **16:9** if your camera offers it (3:2 and 4:3 also work; they are cropped top and bottom, so
+  leave a little room above heads). At least 1920x1080; any recent phone is far larger, which is good.
 - iPhone: Settings > Camera > Formats > **Most Compatible** (JPEG). HEIC also works on a Mac.
 - Tap on the face and hold to **lock focus and exposure**. No flash, no portrait mode, no filters.
 - Use the 3-second timer if you are in the picture.
