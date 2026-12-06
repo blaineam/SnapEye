@@ -10,9 +10,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -129,11 +132,12 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
     if (scanning) scan({ t -> scanning = false; offer = t; make(t) }, { scanning = false })
 
     Card {
-        AndroidView(
+        // A 16:9 picture that never grows so tall that a wide tablet crops the person out of it.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AndroidView(
             factory = { c -> SurfaceViewRenderer(c).apply { init(l.eglBase.eglBaseContext, null); setEnableHardwareScaler(true) } },
-            modifier = Modifier.fillMaxWidth().height(220.dp),
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().aspectRatio(16f / 9f),
             onRelease = { it.release() },
-        ) { view -> l.videoTrack?.addSink(view) }
+        ) { view -> l.videoTrack?.addSink(view) } }
         if (previewOnly && !showConnect) Text(stringResource(R.string.camera_sample_note), Modifier.testTag("sample-note"), color = MaterialTheme.colorScheme.secondary)
         Text(stringResource(phaseText(phase)), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton({ l.switchCamera() }, Modifier.testTag("flip")) { Text(stringResource(R.string.camera_switch)) }

@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,9 @@ import com.blainemiller.snapeye.remote.RemoteModel
 import com.blainemiller.snapeye.remote.RemoteState
 import com.blainemiller.snapeye.remote.RemoteUi
 import kotlinx.coroutines.launch
+
+/** The width of a scene in the strip. */
+private val CHIP = 112.dp
 
 /** From this width the control surface has two columns (a 7-inch tablet held upright is just over it). */
 private val TWO_COLUMNS = 580.dp
@@ -75,7 +79,7 @@ fun RemoteScreen(model: RemoteModel, scan: @Composable (onResult: (String) -> Un
     var scanning by remember { mutableStateOf(false) }
     if (scanning) scan({ text -> scanning = false; scope.launch { model.pairWith(text) } }, { scanning = false })
 
-    Page(stringResource(R.string.tab_remote)) {
+    Page(stringResource(R.string.tab_remote), maxWidth = 1100.dp) {
         when (val u = ui) {
             is RemoteUi.Unpaired -> Unpaired(
                 u, onScan = { scanning = true }, onPair = { scope.launch { model.pairWith(it) } }, onSample = model::startSample,
@@ -170,7 +174,12 @@ private fun Switching(u: RemoteUi.Connected, s: RemoteState, onPress: (String) -
         ) { Text(take.label, style = MaterialTheme.typography.titleMedium) }
         if (scenes.isNotEmpty()) {
             Text(stringResource(R.string.remote_scenes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The strip follows what is on air (only that: following the preview would move it under a finger).
+            val strip = rememberScrollState()
+            val density = LocalDensity.current
+            val onAir = scenes.indexOfFirst { it.program }
+            LaunchedEffect(onAir) { if (onAir >= 0) strip.animateScrollTo(with(density) { (CHIP + 10.dp).roundToPx() } * (onAir - 1).coerceAtLeast(0)) }
+            Row(Modifier.horizontalScroll(strip), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (sc in scenes) SceneChip(sc, enabled = u.busy == null) { onPress(s.previewControl(sc.id)) }
             }
         }
@@ -182,16 +191,19 @@ private fun Switching(u: RemoteUi.Connected, s: RemoteState, onPress: (String) -
     // A Studio lists every editing action too (undo, media, matching…); on a phone only the live ones help.
     val studio = s.items.any { it.kind == "scene" }
     val others = if (studio) LIVE.mapNotNull { id -> loose.firstOrNull { it.id == id } } else loose
-    if (others.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (c in others) {
+    // A Studio's live buttons sit two to a row; a plain computer's few buttons stay large.
+    if (others.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(if (studio) 8.dp else 12.dp)) {
+        for (pair in others.chunked(if (studio) 2 else 1)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          for (c in pair) {
             val colors = if (c.active) ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White)
             else if (c.primary) ButtonDefaults.buttonColors()
             else ButtonDefaults.filledTonalButtonColors()
             Button(
                 { onPress(c.id) },
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("control-${c.id}").semantics { contentDescription = c.label },
+                Modifier.weight(1f).heightIn(min = if (studio) 48.dp else 64.dp).testTag("control-${c.id}").semantics { contentDescription = c.label },
                 enabled = u.busy == null && !c.disabled, colors = colors,
             ) { Text(c.label, style = MaterialTheme.typography.titleMedium) }
+          }
         }
     }
 
@@ -248,7 +260,7 @@ private fun SceneChip(scene: Item, enabled: Boolean, onClick: () -> Unit) {
     val tint = if (scene.program) Snap.Rec else if (scene.preview) Snap.Ok else MaterialTheme.colorScheme.outline
     val state = stringResource(if (scene.program) R.string.remote_on_air else if (scene.preview) R.string.remote_next else R.string.remote_off)
     Surface(
-        onClick, Modifier.width(112.dp).heightIn(min = 56.dp).testTag("scene-${scene.id}").semantics { stateDescription = state },
+        onClick, Modifier.width(CHIP).heightIn(min = 56.dp).testTag("scene-${scene.id}").semantics { stateDescription = state },
         enabled = enabled, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
         border = androidx.compose.foundation.BorderStroke(if (scene.program || scene.preview) 3.dp else 1.dp, tint),
     ) {

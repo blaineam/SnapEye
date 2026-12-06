@@ -57,7 +57,7 @@ class StoreShotsTest {
         PrefsPairingStore(context).clear()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("tab-remote").performClick()
-            compose.onNodeWithTag("paste-field").performTextInput("http://192.168.1.20:7878/?t=demo-pairing-token")
+            compose.onNodeWithTag("paste-field").performTextInput("http://192.168.1.20:7878/?t=demo")
             compose.waitForIdle()
             save("pairing")
         }
@@ -166,7 +166,7 @@ class StoreShotsTest {
                     Thread.sleep(700)
                     compose.onNodeWithTag("mark").performScrollTo().performClick()
                 }
-                compose.onNodeWithTag("player-back").performScrollTo()
+                compose.onNodeWithTag("save-stills").performScrollTo()
                 Thread.sleep(1500)
                 save("player")
             }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -219,11 +220,22 @@ private fun Option(label: String, on: Boolean, tag: String, change: (Boolean) ->
     }
 }
 
+/** A picture of the recording's start, for when the gallery has not made a thumbnail. */
+private fun firstFrame(context: Context, uri: Uri): Bitmap? = runCatching {
+    val retriever = MediaMetadataRetriever()
+    try {
+        retriever.setDataSource(context, uri)
+        retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 256, 256)
+    } finally { retriever.release() }
+}.getOrNull()
+
 @Composable
 private fun RecordingRow(context: Context, r: Recording, tag: String, open: () -> Unit) {
     var thumb by remember(r.uri) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(r.uri) {
-        thumb = withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(r.uri, Size(256, 256), null) }.getOrNull() }
+        thumb = withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.loadThumbnail(r.uri, Size(256, 256), null) }.getOrNull() ?: firstFrame(context, r.uri)
+        }
     }
     Row(
         Modifier.fillMaxWidth().clickable(onClick = open).testTag(tag),
