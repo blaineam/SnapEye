@@ -316,9 +316,10 @@ def main():
     a = ap.parse_args(); o = a.out; only = a.only.split(",") if a.only else ["img", "clip", "audio"]
     for sub in ("cameras", "graphics", "media"): os.makedirs(os.path.join(o, sub), exist_ok=True)
     if "img" in only:
-        for n, f in (("wide", cam_wide), ("host", cam_host), ("guest", cam_guest), ("desk", cam_desk)): f().save(f"{o}/cameras/{n}.jpg", quality=88, optimize=True)
-        lower_third("Maya Ellis", "Host").save(f"{o}/graphics/lower-third.png", optimize=True)
-        lower_third("Dr. Ravi Okafor", "Guest", True).save(f"{o}/graphics/name-strap.png", optimize=True)
+        if not os.path.exists(f"{o}/cameras/PHOTOS"):  # never draw over the owner's photographs (import.py)
+            for n, f in (("wide", cam_wide), ("host", cam_host), ("guest", cam_guest), ("desk", cam_desk)): f().save(f"{o}/cameras/{n}.jpg", quality=88, optimize=True)
+        lower_third("Alex", "Host").save(f"{o}/graphics/lower-third.png", optimize=True)
+        lower_third("Sam", "Guest", True).save(f"{o}/graphics/name-strap.png", optimize=True)
         logo_bug().save(f"{o}/graphics/logo-bug.png", optimize=True)
         title_card().save(f"{o}/graphics/title-card.jpg", quality=90); slide().save(f"{o}/graphics/slide.jpg", quality=90)
     if "clip" in only: make_clip(f"{o}/media/clip.mp4")

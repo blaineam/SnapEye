@@ -12,8 +12,8 @@
     { "id": "demo-desk",  "name": "Camera 4 (desk)",   "image": "cameras/desk.jpg",  "motion": { "kind": "drift", "zoom": 0.02, "pan": 0.01, "period_s": 21 } }
   ],
   "graphics": [
-    { "id": "demo-lower-third", "name": "Lower third",    "kind": "lower_third", "image": "graphics/lower-third.png", "fields": { "name": "Maya Ellis", "role": "Host" } },
-    { "id": "demo-name-strap",  "name": "Name strap",     "kind": "name_strap",  "image": "graphics/name-strap.png",  "fields": { "name": "Dr. Ravi Okafor", "role": "Guest" } },
+    { "id": "demo-lower-third", "name": "Lower third",    "kind": "lower_third", "image": "graphics/lower-third.png", "fields": { "name": "Alex", "role": "Host" } },
+    { "id": "demo-name-strap",  "name": "Name strap",     "kind": "name_strap",  "image": "graphics/name-strap.png",  "fields": { "name": "Sam", "role": "Guest" } },
     { "id": "demo-logo-bug",    "name": "Logo bug",       "kind": "logo_bug",    "image": "graphics/logo-bug.png",    "rect": [0.88, 0.04, 0.10, 0.10] },
     { "id": "demo-title-card",  "name": "Title card",     "kind": "full_screen", "image": "graphics/title-card.jpg",  "fields": { "text": "Open Desk" } },
     { "id": "demo-slide",       "name": "Slide",          "kind": "slide",       "image": "graphics/slide.jpg" }
