@@ -63,6 +63,46 @@ struct SlidePicture: View {
     }
 }
 
+/// Every slide as a thumbnail: tap to go to it. A scrolling strip (while presenting, or on a slides page) or a grid (before presenting).
+public struct DeckThumbnails: View {
+    public enum Style { case strip, grid }
+    @ObservedObject var model: PresentationModel
+    var style: Style
+    @StateObject private var images = SlideImages()
+
+    public init(model: PresentationModel, style: Style = .strip) { self.model = model; self.style = style }
+
+    public var body: some View {
+        switch style {
+        case .strip:
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 8) { ForEach(0..<model.count, id: \.self) { i in thumb(i, caption: false).frame(width: 110).id(i) } }.padding(.vertical, 4)
+                }
+                .onChange(of: model.index) { _, i in withAnimation { proxy.scrollTo(i, anchor: .center) } }
+                .frame(height: 78)
+            }.accessibilityIdentifier("presenter-thumbs")
+        case .grid:
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) { ForEach(0..<model.count, id: \.self) { i in thumb(i, caption: true) } }
+            }.accessibilityIdentifier("presenter-grid")
+        }
+    }
+
+    private func thumb(_ i: Int, caption: Bool) -> some View {
+        Button { model.go(to: i) } label: {
+            VStack(spacing: 4) {
+                SlidePicture(image: images.image(i, from: model.source), title: model.source?.stage(at: i).title ?? "")
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(model.index == i ? SE.accent : SE.line, lineWidth: model.index == i ? 3 : 1))
+                if caption { Text("\(i + 1)").font(.caption).foregroundStyle(SE.muted) }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(trf("Slide %lld", i + 1)).accessibilityAddTraits(model.index == i ? .isSelected : [])
+        .accessibilityIdentifier("presenter-thumb-\(i)")
+    }
+}
+
 /// The presenter's screen: this slide big, the next one, the notes, the time, thumbnails to jump with, and the controls.
 /// Keys work as in any slide program (arrows, space, Page Up/Down, Home/End, B to blank, Esc to stop), so a clicker works.
 /// Before presenting it shows every slide as a thumbnail with a Present button.
@@ -112,25 +152,8 @@ public struct PresenterView: View {
                 Button("Present") { model.go(to: model.index); model.start() }
                     .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(!model.hasSlides).accessibilityIdentifier("presenter-start")
             }
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                    ForEach(0..<model.count, id: \.self) { i in thumb(i, caption: true) }
-                }
-            }
-            .accessibilityIdentifier("presenter-grid")
+            DeckThumbnails(model: model, style: .grid)
         }
-    }
-
-    private func thumb(_ i: Int, caption: Bool) -> some View {
-        Button { model.go(to: i) } label: {
-            VStack(spacing: 4) {
-                picture(i).overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(model.index == i ? SE.accent : SE.line, lineWidth: model.index == i ? 3 : 1))
-                if caption { Text("\(i + 1)").font(.caption).foregroundStyle(SE.muted) }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(trf("Slide %lld", i + 1)).accessibilityAddTraits(model.index == i ? .isSelected : [])
-        .accessibilityIdentifier("presenter-thumb-\(i)")
     }
 
     // MARK: presenting
@@ -142,15 +165,7 @@ public struct PresenterView: View {
                 VStack(spacing: 12) { current; side }
             }
             controls
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 8) {
-                        ForEach(0..<model.count, id: \.self) { i in thumb(i, caption: false).frame(width: 110).id(i) }
-                    }.padding(.vertical, 4)
-                }
-                .onChange(of: model.index) { _, i in withAnimation { proxy.scrollTo(i, anchor: .center) } }
-                .frame(height: 78)
-            }.accessibilityIdentifier("presenter-thumbs")
+            DeckThumbnails(model: model, style: .strip)
         }
     }
 
