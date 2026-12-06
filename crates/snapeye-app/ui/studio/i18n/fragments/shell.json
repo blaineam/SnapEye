@@ -1,0 +1,3122 @@
+{
+ "'{1}' is not something Studio can ask for": {
+  "de": "Studio kann '{1}' nicht anfordern",
+  "es": "Studio no puede pedir '{1}'",
+  "fr": "Studio ne peut pas demander « {1} »",
+  "it": "Studio non può richiedere '{1}'",
+  "ja": "Studio は「{1}」を要求できません",
+  "ko": "Studio에서는 '{1}'을(를) 요청할 수 없습니다",
+  "pt-BR": "O Studio não pode pedir '{1}'",
+  "zh-Hans": "Studio 无法请求“{1}”"
+ },
+ "1 minute": {
+  "de": "1 Minute",
+  "es": "1 minuto",
+  "fr": "1 minute",
+  "it": "1 minuto",
+  "ja": "1 分",
+  "ko": "1분",
+  "pt-BR": "1 minuto",
+  "zh-Hans": "1 分钟"
+ },
+ "A caption strip shows on your screen (it is not recorded into the video), and .srt and .vtt files are saved beside the video. Everything is recognised on this computer.": {
+  "de": "Ein Untertitelstreifen erscheint auf deinem Bildschirm (er wird nicht ins Video aufgenommen), und .srt- und .vtt-Dateien werden neben dem Video gesichert. Die Spracherkennung läuft vollständig auf diesem Computer.",
+  "es": "Se muestra una franja de subtítulos en la pantalla (no se graba en el vídeo) y se guardan archivos .srt y .vtt junto al vídeo. Todo se reconoce en este equipo.",
+  "fr": "Une bande de sous-titres s'affiche à l'écran (elle n'est pas enregistrée dans la vidéo) et des fichiers .srt et .vtt sont enregistrés à côté de la vidéo. Toute la reconnaissance se fait sur cet ordinateur.",
+  "it": "Sullo schermo compare una striscia di sottotitoli (non viene registrata nel video) e accanto al video vengono salvati file .srt e .vtt. Il riconoscimento avviene interamente su questo computer.",
+  "ja": "画面に字幕が表示され（動画には記録されません）、動画と同じ場所に .srt と .vtt のファイルが保存されます。音声認識はすべてこのコンピューター上で行われます。",
+  "ko": "화면에 자막 띠가 표시되고(영상에는 기록되지 않음) 영상 옆에 .srt 및 .vtt 파일이 저장됩니다. 모든 음성 인식은 이 컴퓨터에서 처리됩니다.",
+  "pt-BR": "Uma faixa de legendas aparece na tela (ela não é gravada no vídeo) e arquivos .srt e .vtt são salvos ao lado do vídeo. Todo o reconhecimento acontece neste computador.",
+  "zh-Hans": "屏幕上会显示字幕条（不会录进视频），.srt 和 .vtt 文件会保存在视频旁边。所有识别都在这台电脑上完成。"
+ },
+ "A shortcut is unavailable": {
+  "de": "Ein Tastenkürzel ist nicht verfügbar",
+  "es": "Un atajo no está disponible",
+  "fr": "Un raccourci est indisponible",
+  "it": "Una scorciatoia non è disponibile",
+  "ja": "ショートカットの 1 つが使用できません",
+  "ko": "단축키 하나를 사용할 수 없습니다",
+  "pt-BR": "Um atalho não está disponível",
+  "zh-Hans": "有一个快捷键不可用"
+ },
+ "Also save the camera's own video": {
+  "de": "Auch das eigene Video der Kamera sichern",
+  "es": "Guardar también el vídeo propio de la cámara",
+  "fr": "Enregistrer aussi la vidéo propre de la caméra",
+  "it": "Salva anche il video originale della fotocamera",
+  "ja": "カメラ自体の映像も保存",
+  "ko": "카메라 원본 영상도 저장",
+  "pt-BR": "Salvar também o vídeo próprio da câmera",
+  "zh-Hans": "同时单独保存摄像头视频"
+ },
+ "An unpacked Vosk model, for example vosk-model-small-en-us-0.15": {
+  "de": "Ein entpacktes Vosk-Modell, zum Beispiel vosk-model-small-en-us-0.15",
+  "es": "Un modelo Vosk descomprimido, por ejemplo vosk-model-small-en-us-0.15",
+  "fr": "Un modèle Vosk décompressé, par exemple vosk-model-small-en-us-0.15",
+  "it": "Un modello Vosk decompresso, ad esempio vosk-model-small-en-us-0.15",
+  "ja": "展開済みの Vosk モデル (例: vosk-model-small-en-us-0.15)",
+  "ko": "압축을 푼 Vosk 모델(예: vosk-model-small-en-us-0.15)",
+  "pt-BR": "Um modelo Vosk descompactado, por exemplo vosk-model-small-en-us-0.15",
+  "zh-Hans": "已解压的 Vosk 模型，例如 vosk-model-small-en-us-0.15"
+ },
+ "Area": {
+  "de": "Bereich",
+  "es": "Área",
+  "fr": "Zone",
+  "it": "Area",
+  "ja": "範囲",
+  "ko": "영역",
+  "pt-BR": "Área",
+  "zh-Hans": "区域"
+ },
+ "Arrow": {
+  "de": "Pfeil",
+  "es": "Flecha",
+  "fr": "Flèche",
+  "it": "Freccia",
+  "ja": "矢印",
+  "ko": "화살표",
+  "pt-BR": "Seta",
+  "zh-Hans": "箭头"
+ },
+ "Arrow (A)": {
+  "de": "Pfeil (A)",
+  "es": "Flecha (A)",
+  "fr": "Flèche (A)",
+  "it": "Freccia (A)",
+  "ja": "矢印 (A)",
+  "ko": "화살표 (A)",
+  "pt-BR": "Seta (A)",
+  "zh-Hans": "箭头 (A)"
+ },
+ "Audio plug-ins (VST3)": {
+  "de": "Audio-Plug-ins (VST3)",
+  "es": "Plug-ins de audio (VST3)",
+  "fr": "Modules audio (VST3)",
+  "it": "Plug-in audio (VST3)",
+  "ja": "オーディオプラグイン (VST3)",
+  "ko": "오디오 플러그인(VST3)",
+  "pt-BR": "Plug-ins de áudio (VST3)",
+  "zh-Hans": "音频插件（VST3）"
+ },
+ "Back one frame": {
+  "de": "Ein Bild zurück",
+  "es": "Un fotograma atrás",
+  "fr": "Image précédente",
+  "it": "Un fotogramma indietro",
+  "ja": "1 フレーム戻る",
+  "ko": "한 프레임 뒤로",
+  "pt-BR": "Voltar um quadro",
+  "zh-Hans": "后退一帧"
+ },
+ "Back one frame (Left)": {
+  "de": "Ein Bild zurück (Links)",
+  "es": "Un fotograma atrás (izquierda)",
+  "fr": "Image précédente (Gauche)",
+  "it": "Un fotogramma indietro (sinistra)",
+  "ja": "1 フレーム戻る (左)",
+  "ko": "한 프레임 뒤로 (왼쪽)",
+  "pt-BR": "Voltar um quadro (esquerda)",
+  "zh-Hans": "后退一帧（左）"
+ },
+ "Black": {
+  "de": "Schwarz",
+  "es": "Negro",
+  "fr": "Noir",
+  "it": "Nero",
+  "ja": "黒",
+  "ko": "검정",
+  "pt-BR": "Preto",
+  "zh-Hans": "黑色"
+ },
+ "Blur": {
+  "de": "Weichzeichnen",
+  "es": "Desenfocar",
+  "fr": "Flouter",
+  "it": "Sfoca",
+  "ja": "ぼかし",
+  "ko": "흐림",
+  "pt-BR": "Desfocar",
+  "zh-Hans": "模糊"
+ },
+ "Blur to hide (B)": {
+  "de": "Zum Verbergen weichzeichnen (B)",
+  "es": "Desenfocar para ocultar (B)",
+  "fr": "Flouter pour masquer (B)",
+  "it": "Sfoca per nascondere (B)",
+  "ja": "ぼかして隠す (B)",
+  "ko": "흐리게 해서 가리기 (B)",
+  "pt-BR": "Desfocar para ocultar (B)",
+  "zh-Hans": "模糊以遮盖 (B)"
+ },
+ "Bottom left": {
+  "de": "Unten links",
+  "es": "Abajo a la izquierda",
+  "fr": "En bas à gauche",
+  "it": "In basso a sinistra",
+  "ja": "左下",
+  "ko": "왼쪽 아래",
+  "pt-BR": "Inferior esquerdo",
+  "zh-Hans": "左下"
+ },
+ "Bottom right": {
+  "de": "Unten rechts",
+  "es": "Abajo a la derecha",
+  "fr": "En bas à droite",
+  "it": "In basso a destra",
+  "ja": "右下",
+  "ko": "오른쪽 아래",
+  "pt-BR": "Inferior direito",
+  "zh-Hans": "右下"
+ },
+ "Cancel": {
+  "de": "Abbrechen",
+  "es": "Cancelar",
+  "fr": "Annuler",
+  "it": "Annulla",
+  "ja": "キャンセル",
+  "ko": "취소",
+  "pt-BR": "Cancelar",
+  "zh-Hans": "取消"
+ },
+ "Caption recordings as you speak": {
+  "de": "Aufnahmen beim Sprechen untertiteln",
+  "es": "Subtitular las grabaciones mientras hablas",
+  "fr": "Sous-titrer les enregistrements pendant que vous parlez",
+  "it": "Sottotitola le registrazioni mentre parli",
+  "ja": "話すそばから録画に字幕を付ける",
+  "ko": "말하는 대로 녹화에 자막 넣기",
+  "pt-BR": "Legendar as gravações enquanto você fala",
+  "zh-Hans": "边说边为录制生成字幕"
+ },
+ "Captions are off for this recording": {
+  "de": "Für diese Aufnahme sind Untertitel aus",
+  "es": "Los subtítulos están desactivados en esta grabación",
+  "fr": "Les sous-titres sont désactivés pour cet enregistrement",
+  "it": "I sottotitoli sono disattivati per questa registrazione",
+  "ja": "この録画では字幕がオフです",
+  "ko": "이 녹화에서는 자막이 꺼져 있습니다",
+  "pt-BR": "As legendas estão desativadas nesta gravação",
+  "zh-Hans": "本次录制未启用字幕"
+ },
+ "Capture an area": {
+  "de": "Bereich erfassen",
+  "es": "Capturar un área",
+  "fr": "Capturer une zone",
+  "it": "Cattura un'area",
+  "ja": "範囲を撮影",
+  "ko": "영역 캡처",
+  "pt-BR": "Capturar uma área",
+  "zh-Hans": "截取区域"
+ },
+ "Capture area": {
+  "de": "Bereich erfassen",
+  "es": "Capturar área",
+  "fr": "Capturer une zone",
+  "it": "Cattura area",
+  "ja": "範囲を撮影",
+  "ko": "영역 캡처",
+  "pt-BR": "Capturar área",
+  "zh-Hans": "截取区域"
+ },
+ "Capture screen": {
+  "de": "Bildschirm erfassen",
+  "es": "Capturar pantalla",
+  "fr": "Capturer l'écran",
+  "it": "Cattura schermo",
+  "ja": "画面を撮影",
+  "ko": "화면 캡처",
+  "pt-BR": "Capturar tela",
+  "zh-Hans": "截取屏幕"
+ },
+ "Capture the screen": {
+  "de": "Bildschirm erfassen",
+  "es": "Capturar la pantalla",
+  "fr": "Capturer l'écran",
+  "it": "Cattura lo schermo",
+  "ja": "画面を撮影",
+  "ko": "화면 캡처",
+  "pt-BR": "Capturar a tela",
+  "zh-Hans": "截取屏幕"
+ },
+ "Capture the whole screen": {
+  "de": "Gesamten Bildschirm erfassen",
+  "es": "Capturar toda la pantalla",
+  "fr": "Capturer tout l'écran",
+  "it": "Cattura tutto lo schermo",
+  "ja": "画面全体を撮影",
+  "ko": "화면 전체 캡처",
+  "pt-BR": "Capturar a tela inteira",
+  "zh-Hans": "截取整个屏幕"
+ },
+ "Capture what the left eye sees": {
+  "de": "Erfassen, was das linke Auge sieht",
+  "es": "Capturar lo que ve el ojo izquierdo",
+  "fr": "Capturer ce que voit l'œil gauche",
+  "it": "Cattura ciò che vede l'occhio sinistro",
+  "ja": "左目に見える映像を撮影",
+  "ko": "왼쪽 눈에 보이는 화면 캡처",
+  "pt-BR": "Capturar o que o olho esquerdo vê",
+  "zh-Hans": "截取左眼看到的画面"
+ },
+ "Capture what the right eye sees": {
+  "de": "Erfassen, was das rechte Auge sieht",
+  "es": "Capturar lo que ve el ojo derecho",
+  "fr": "Capturer ce que voit l'œil droit",
+  "it": "Cattura ciò che vede l'occhio destro",
+  "ja": "右目に見える映像を撮影",
+  "ko": "오른쪽 눈에 보이는 화면 캡처",
+  "pt-BR": "Capturar o que o olho direito vê",
+  "zh-Hans": "截取右眼看到的画面"
+ },
+ "Capture window": {
+  "de": "Fenster erfassen",
+  "es": "Capturar ventana",
+  "fr": "Capturer une fenêtre",
+  "it": "Cattura finestra",
+  "ja": "ウィンドウを撮影",
+  "ko": "창 캡처",
+  "pt-BR": "Capturar janela",
+  "zh-Hans": "截取窗口"
+ },
+ "Capture {1}: left eye": {
+  "de": "{1} erfassen: linkes Auge",
+  "es": "Capturar {1}: ojo izquierdo",
+  "fr": "Capturer {1} : œil gauche",
+  "it": "Cattura {1}: occhio sinistro",
+  "ja": "{1} を撮影: 左目",
+  "ko": "{1} 캡처: 왼쪽 눈",
+  "pt-BR": "Capturar {1}: olho esquerdo",
+  "zh-Hans": "截取 {1}：左眼"
+ },
+ "Capture {1}: right eye": {
+  "de": "{1} erfassen: rechtes Auge",
+  "es": "Capturar {1}: ojo derecho",
+  "fr": "Capturer {1} : œil droit",
+  "it": "Cattura {1}: occhio destro",
+  "ja": "{1} を撮影: 右目",
+  "ko": "{1} 캡처: 오른쪽 눈",
+  "pt-BR": "Capturar {1}: olho direito",
+  "zh-Hans": "截取 {1}：右眼"
+ },
+ "Choose": {
+  "de": "Auswählen",
+  "es": "Elegir",
+  "fr": "Choisir",
+  "it": "Scegli",
+  "ja": "選択",
+  "ko": "선택",
+  "pt-BR": "Escolher",
+  "zh-Hans": "选择"
+ },
+ "Choose a file": {
+  "de": "Datei auswählen",
+  "es": "Elige un archivo",
+  "fr": "Choisir un fichier",
+  "it": "Scegli un file",
+  "ja": "ファイルを選択",
+  "ko": "파일 선택",
+  "pt-BR": "Escolher um arquivo",
+  "zh-Hans": "选择文件"
+ },
+ "Choose a folder to save into.": {
+  "de": "Wähle einen Ordner zum Sichern.",
+  "es": "Elige una carpeta donde guardar.",
+  "fr": "Choisissez un dossier d'enregistrement.",
+  "it": "Scegli una cartella in cui salvare.",
+  "ja": "保存先のフォルダーを選んでください。",
+  "ko": "저장할 폴더를 선택하세요.",
+  "pt-BR": "Escolha uma pasta para salvar.",
+  "zh-Hans": "请选择保存位置的文件夹。"
+ },
+ "Choose the Vosk library and a speech model in Settings first.": {
+  "de": "Wähle zuerst in den Einstellungen die Vosk-Bibliothek und ein Sprachmodell aus.",
+  "es": "Primero elige en Ajustes la biblioteca Vosk y un modelo de voz.",
+  "fr": "Choisissez d'abord la bibliothèque Vosk et un modèle vocal dans les Réglages.",
+  "it": "Prima scegli in Impostazioni la libreria Vosk e un modello vocale.",
+  "ja": "先に設定で Vosk ライブラリと音声モデルを選んでください。",
+  "ko": "먼저 설정에서 Vosk 라이브러리와 음성 모델을 선택하세요.",
+  "pt-BR": "Primeiro escolha a biblioteca Vosk e um modelo de voz em Configurações.",
+  "zh-Hans": "请先在设置中选择 Vosk 库和语音模型。"
+ },
+ "Clean up microphone": {
+  "de": "Mikrofon bereinigen",
+  "es": "Limpiar el micrófono",
+  "fr": "Nettoyer le micro",
+  "it": "Pulisci il microfono",
+  "ja": "マイクをクリーンアップ",
+  "ko": "마이크 정리",
+  "pt-BR": "Limpar o microfone",
+  "zh-Hans": "麦克风降噪"
+ },
+ "Click a box, then press the keys you want. Use Ctrl, Alt or Win with a key, or a function key.": {
+  "de": "Klicke auf ein Feld und drücke die gewünschte Tastenkombination. Verwende Ctrl, Alt oder Win mit einer Taste oder eine Funktionstaste.",
+  "es": "Haz clic en un cuadro y pulsa las teclas que quieras. Usa Ctrl, Alt o Win con una tecla, o una tecla de función.",
+  "fr": "Cliquez dans une case, puis appuyez sur les touches voulues. Utilisez Ctrl, Alt ou Win avec une touche, ou une touche de fonction.",
+  "it": "Fai clic su una casella e premi i tasti che vuoi. Usa Ctrl, Alt o Win insieme a un tasto, oppure un tasto funzione.",
+  "ja": "ボックスをクリックして、使いたいキーを押してください。Ctrl、Alt、Win のいずれかとキーの組み合わせか、ファンクションキーを使えます。",
+  "ko": "상자를 클릭한 다음 원하는 키를 누르세요. Ctrl, Alt 또는 Win 키와 다른 키를 함께 누르거나 기능 키를 사용할 수 있습니다.",
+  "pt-BR": "Clique em uma caixa e pressione as teclas desejadas. Use Ctrl, Alt ou Win com uma tecla, ou uma tecla de função.",
+  "zh-Hans": "点击输入框，然后按下想要的按键。可将 Ctrl、Alt 或 Win 与另一个键组合，也可单独使用功能键。"
+ },
+ "Click a window to capture it": {
+  "de": "Auf ein Fenster klicken, um es zu erfassen",
+  "es": "Haz clic en una ventana para capturarla",
+  "fr": "Cliquez sur une fenêtre pour la capturer",
+  "it": "Fai clic su una finestra per catturarla",
+  "ja": "撮影するウィンドウをクリック",
+  "ko": "캡처할 창을 클릭하세요",
+  "pt-BR": "Clique em uma janela para capturá-la",
+  "zh-Hans": "点击要截取的窗口"
+ },
+ "Clipboard": {
+  "de": "Zwischenablage",
+  "es": "Portapapeles",
+  "fr": "Presse-papiers",
+  "it": "Appunti",
+  "ja": "クリップボード",
+  "ko": "클립보드",
+  "pt-BR": "Área de transferência",
+  "zh-Hans": "剪贴板"
+ },
+ "Close": {
+  "de": "Schließen",
+  "es": "Cerrar",
+  "fr": "Fermer",
+  "it": "Chiudi",
+  "ja": "閉じる",
+  "ko": "닫기",
+  "pt-BR": "Fechar",
+  "zh-Hans": "关闭"
+ },
+ "Close (Esc)": {
+  "de": "Schließen (Esc)",
+  "es": "Cerrar (Esc)",
+  "fr": "Fermer (Échap)",
+  "it": "Chiudi (Esc)",
+  "ja": "閉じる (Esc)",
+  "ko": "닫기 (Esc)",
+  "pt-BR": "Fechar (Esc)",
+  "zh-Hans": "关闭 (Esc)"
+ },
+ "Close without saving (Esc)": {
+  "de": "Ohne Sichern schließen (Esc)",
+  "es": "Cerrar sin guardar (Esc)",
+  "fr": "Fermer sans enregistrer (Échap)",
+  "it": "Chiudi senza salvare (Esc)",
+  "ja": "保存せずに閉じる (Esc)",
+  "ko": "저장하지 않고 닫기 (Esc)",
+  "pt-BR": "Fechar sem salvar (Esc)",
+  "zh-Hans": "不保存并关闭 (Esc)"
+ },
+ "Colour": {
+  "de": "Farbe",
+  "es": "Color",
+  "fr": "Couleur",
+  "it": "Colore",
+  "ja": "色",
+  "ko": "색상",
+  "pt-BR": "Cor",
+  "zh-Hans": "颜色"
+ },
+ "Control SnapEye from a phone": {
+  "de": "SnapEye vom Smartphone aus steuern",
+  "es": "Controlar SnapEye desde un móvil",
+  "fr": "Piloter SnapEye depuis un téléphone",
+  "it": "Controlla SnapEye dal telefono",
+  "ja": "スマートフォンから SnapEye を操作",
+  "ko": "휴대폰으로 SnapEye 제어",
+  "pt-BR": "Controlar o SnapEye pelo celular",
+  "zh-Hans": "用手机控制 SnapEye"
+ },
+ "Copied to the clipboard": {
+  "de": "In die Zwischenablage kopiert",
+  "es": "Copiado al portapapeles",
+  "fr": "Copié dans le presse-papiers",
+  "it": "Copiato negli appunti",
+  "ja": "クリップボードにコピーしました",
+  "ko": "클립보드에 복사했습니다",
+  "pt-BR": "Copiado para a área de transferência",
+  "zh-Hans": "已复制到剪贴板"
+ },
+ "Copy": {
+  "de": "Kopieren",
+  "es": "Copiar",
+  "fr": "Copier",
+  "it": "Copia",
+  "ja": "コピー",
+  "ko": "복사",
+  "pt-BR": "Copiar",
+  "zh-Hans": "复制"
+ },
+ "Copy link": {
+  "de": "Link kopieren",
+  "es": "Copiar enlace",
+  "fr": "Copier le lien",
+  "it": "Copia link",
+  "ja": "リンクをコピー",
+  "ko": "링크 복사",
+  "pt-BR": "Copiar link",
+  "zh-Hans": "复制链接"
+ },
+ "Copy the marked-up picture (Ctrl+C)": {
+  "de": "Markiertes Bild kopieren (Ctrl+C)",
+  "es": "Copiar la imagen anotada (Ctrl+C)",
+  "fr": "Copier l'image annotée (Ctrl+C)",
+  "it": "Copia l'immagine annotata (Ctrl+C)",
+  "ja": "マークアップした画像をコピー (Ctrl+C)",
+  "ko": "마크업한 이미지 복사 (Ctrl+C)",
+  "pt-BR": "Copiar a imagem anotada (Ctrl+C)",
+  "zh-Hans": "复制已标注的图片 (Ctrl+C)"
+ },
+ "Corner": {
+  "de": "Ecke",
+  "es": "Esquina",
+  "fr": "Coin",
+  "it": "Angolo",
+  "ja": "コーナー",
+  "ko": "모서리",
+  "pt-BR": "Canto",
+  "zh-Hans": "角落"
+ },
+ "Costs a running game the least: graphics card encoding, one steady frame rate, no pointer or webcam, one sound track, low priority": {
+  "de": "Belastet ein laufendes Spiel am wenigsten: Kodierung auf der Grafikkarte, eine feste Bildrate, kein Mauszeiger und keine Webcam, eine Tonspur, niedrige Priorität",
+  "es": "Es lo que menos afecta a un juego en marcha: codificación con la tarjeta gráfica, una velocidad de fotogramas constante, sin puntero ni webcam, una sola pista de sonido y prioridad baja",
+  "fr": "Pèse le moins possible sur un jeu en cours : encodage par la carte graphique, une cadence d'images stable, ni pointeur ni webcam, une seule piste son, priorité basse",
+  "it": "Pesa il meno possibile su un gioco in esecuzione: codifica con la scheda grafica, frequenza fotogrammi costante, niente puntatore né webcam, una sola traccia audio, priorità bassa",
+  "ja": "実行中のゲームへの負荷を最小限に抑えます。グラフィックスカードでのエンコード、一定のフレームレート、ポインターと Web カメラなし、音声トラックは 1 本、低い優先度",
+  "ko": "실행 중인 게임에 주는 부담을 최소화합니다. 그래픽 카드 인코딩, 고정 프레임 속도, 포인터와 웹캠 없음, 소리 트랙 하나, 낮은 우선순위",
+  "pt-BR": "Pesa o mínimo possível em um jogo em execução: codificação pela placa de vídeo, taxa de quadros constante, sem ponteiro nem webcam, uma faixa de som, prioridade baixa",
+  "zh-Hans": "对运行中的游戏影响最小：显卡编码、固定帧率、不录鼠标指针和摄像头、单音轨、低优先级"
+ },
+ "Could not open the browser: {1}": {
+  "de": "Der Browser konnte nicht geöffnet werden: {1}",
+  "es": "No se pudo abrir el navegador: {1}",
+  "fr": "Impossible d'ouvrir le navigateur : {1}",
+  "it": "Impossibile aprire il browser: {1}",
+  "ja": "ブラウザーを開けませんでした: {1}",
+  "ko": "브라우저를 열 수 없습니다: {1}",
+  "pt-BR": "Não foi possível abrir o navegador: {1}",
+  "zh-Hans": "无法打开浏览器：{1}"
+ },
+ "Couldn't capture": {
+  "de": "Erfassung fehlgeschlagen",
+  "es": "No se pudo capturar",
+  "fr": "Capture impossible",
+  "it": "Impossibile catturare",
+  "ja": "撮影できませんでした",
+  "ko": "캡처하지 못했습니다",
+  "pt-BR": "Não foi possível capturar",
+  "zh-Hans": "无法截取"
+ },
+ "Couldn't open the picture": {
+  "de": "Das Bild konnte nicht geöffnet werden",
+  "es": "No se pudo abrir la imagen",
+  "fr": "Impossible d'ouvrir l'image",
+  "it": "Impossibile aprire l'immagine",
+  "ja": "画像を開けませんでした",
+  "ko": "이미지를 열지 못했습니다",
+  "pt-BR": "Não foi possível abrir a imagem",
+  "zh-Hans": "无法打开图片"
+ },
+ "Couldn't save": {
+  "de": "Sichern fehlgeschlagen",
+  "es": "No se pudo guardar",
+  "fr": "Enregistrement impossible",
+  "it": "Impossibile salvare",
+  "ja": "保存できませんでした",
+  "ko": "저장하지 못했습니다",
+  "pt-BR": "Não foi possível salvar",
+  "zh-Hans": "无法保存"
+ },
+ "Couldn't save the replay": {
+  "de": "Replay konnte nicht gesichert werden",
+  "es": "No se pudo guardar la repetición",
+  "fr": "Impossible d'enregistrer le replay",
+  "it": "Impossibile salvare il replay",
+  "ja": "リプレイを保存できませんでした",
+  "ko": "리플레이를 저장하지 못했습니다",
+  "pt-BR": "Não foi possível salvar o replay",
+  "zh-Hans": "无法保存回放"
+ },
+ "Couldn't start recording": {
+  "de": "Aufnahme konnte nicht gestartet werden",
+  "es": "No se pudo iniciar la grabación",
+  "fr": "Impossible de démarrer l'enregistrement",
+  "it": "Impossibile avviare la registrazione",
+  "ja": "録画を開始できませんでした",
+  "ko": "녹화를 시작하지 못했습니다",
+  "pt-BR": "Não foi possível iniciar a gravação",
+  "zh-Hans": "无法开始录制"
+ },
+ "Couldn't start the replay buffer": {
+  "de": "Replay-Puffer konnte nicht gestartet werden",
+  "es": "No se pudo iniciar el búfer de repetición",
+  "fr": "Impossible de démarrer le tampon de replay",
+  "it": "Impossibile avviare il buffer di replay",
+  "ja": "リプレイバッファーを開始できませんでした",
+  "ko": "리플레이 버퍼를 시작하지 못했습니다",
+  "pt-BR": "Não foi possível iniciar o buffer de replay",
+  "zh-Hans": "无法启动回放缓冲"
+ },
+ "Countdown before capturing": {
+  "de": "Countdown vor der Aufnahme",
+  "es": "Cuenta atrás antes de capturar",
+  "fr": "Compte à rebours avant la capture",
+  "it": "Conto alla rovescia prima della cattura",
+  "ja": "撮影前のカウントダウン",
+  "ko": "캡처 전 카운트다운",
+  "pt-BR": "Contagem regressiva antes de capturar",
+  "zh-Hans": "截取前倒计时"
+ },
+ "Crop": {
+  "de": "Zuschneiden",
+  "es": "Recortar",
+  "fr": "Recadrer",
+  "it": "Ritaglia",
+  "ja": "切り抜き",
+  "ko": "자르기",
+  "pt-BR": "Recortar",
+  "zh-Hans": "裁剪"
+ },
+ "Crop (C)": {
+  "de": "Zuschneiden (C)",
+  "es": "Recortar (C)",
+  "fr": "Recadrer (C)",
+  "it": "Ritaglia (C)",
+  "ja": "切り抜き (C)",
+  "ko": "자르기 (C)",
+  "pt-BR": "Recortar (C)",
+  "zh-Hans": "裁剪 (C)"
+ },
+ "Crop {1} × {2}": {
+  "de": "Zuschnitt {1} × {2}",
+  "es": "Recorte {1} × {2}",
+  "fr": "Recadrage {1} × {2}",
+  "it": "Ritaglio {1} × {2}",
+  "ja": "切り抜き {1} × {2}",
+  "ko": "자르기 {1} × {2}",
+  "pt-BR": "Recorte {1} × {2}",
+  "zh-Hans": "裁剪 {1} × {2}"
+ },
+ "Desktop": {
+  "de": "Desktop",
+  "es": "Escritorio",
+  "fr": "Bureau",
+  "it": "Desktop",
+  "ja": "デスクトップ",
+  "ko": "바탕 화면",
+  "pt-BR": "Área de Trabalho",
+  "zh-Hans": "桌面"
+ },
+ "Discard": {
+  "de": "Verwerfen",
+  "es": "Descartar",
+  "fr": "Abandonner",
+  "it": "Scarta",
+  "ja": "破棄",
+  "ko": "버리기",
+  "pt-BR": "Descartar",
+  "zh-Hans": "放弃"
+ },
+ "Dismiss": {
+  "de": "Ausblenden",
+  "es": "Cerrar",
+  "fr": "Fermer",
+  "it": "Chiudi",
+  "ja": "閉じる",
+  "ko": "닫기",
+  "pt-BR": "Dispensar",
+  "zh-Hans": "关闭"
+ },
+ "Drag to capture an area": {
+  "de": "Ziehen, um einen Bereich zu erfassen",
+  "es": "Arrastra para capturar un área",
+  "fr": "Faites glisser pour capturer une zone",
+  "it": "Trascina per catturare un'area",
+  "ja": "ドラッグして範囲を撮影",
+  "ko": "드래그하여 영역 캡처",
+  "pt-BR": "Arraste para capturar uma área",
+  "zh-Hans": "拖动以截取区域"
+ },
+ "Drag, or use the arrow keys": {
+  "de": "Ziehen oder Pfeiltasten verwenden",
+  "es": "Arrastra o usa las teclas de flecha",
+  "fr": "Faites glisser ou utilisez les touches fléchées",
+  "it": "Trascina o usa i tasti freccia",
+  "ja": "ドラッグするか、矢印キーを使います",
+  "ko": "드래그하거나 화살표 키를 사용하세요",
+  "pt-BR": "Arraste ou use as teclas de seta",
+  "zh-Hans": "拖动，或使用方向键"
+ },
+ "Ellipse": {
+  "de": "Ellipse",
+  "es": "Elipse",
+  "fr": "Ellipse",
+  "it": "Ellisse",
+  "ja": "楕円",
+  "ko": "타원",
+  "pt-BR": "Elipse",
+  "zh-Hans": "椭圆"
+ },
+ "Ellipse (O)": {
+  "de": "Ellipse (O)",
+  "es": "Elipse (O)",
+  "fr": "Ellipse (O)",
+  "it": "Ellisse (O)",
+  "ja": "楕円 (O)",
+  "ko": "타원 (O)",
+  "pt-BR": "Elipse (O)",
+  "zh-Hans": "椭圆 (O)"
+ },
+ "End": {
+  "de": "Ende",
+  "es": "Fin",
+  "fr": "Fin",
+  "it": "Fine",
+  "ja": "終了",
+  "ko": "끝",
+  "pt-BR": "Fim",
+  "zh-Hans": "结束"
+ },
+ "End here": {
+  "de": "Hier enden",
+  "es": "Terminar aquí",
+  "fr": "Fin ici",
+  "it": "Finisci qui",
+  "ja": "ここで終了",
+  "ko": "여기서 끝내기",
+  "pt-BR": "Terminar aqui",
+  "zh-Hans": "到此结束"
+ },
+ "End of the clip": {
+  "de": "Ende des Clips",
+  "es": "Final del clip",
+  "fr": "Fin du clip",
+  "it": "Fine della clip",
+  "ja": "クリップの終了位置",
+  "ko": "클립 끝",
+  "pt-BR": "Fim do clipe",
+  "zh-Hans": "片段终点"
+ },
+ "End the clip here (O)": {
+  "de": "Clip hier enden lassen (O)",
+  "es": "Hacer que el clip termine aquí (O)",
+  "fr": "Faire finir le clip ici (O)",
+  "it": "Fai finire la clip qui (O)",
+  "ja": "クリップの終了位置をここにする (O)",
+  "ko": "클립 끝 지점을 여기로 (O)",
+  "pt-BR": "Terminar o clipe aqui (O)",
+  "zh-Hans": "将片段终点设在此处 (O)"
+ },
+ "Everything (all sound)": {
+  "de": "Alles (gesamter Ton)",
+  "es": "Todo (todo el sonido)",
+  "fr": "Tout (tout le son)",
+  "it": "Tutto (tutto l'audio)",
+  "ja": "すべて (すべての音)",
+  "ko": "전체 (모든 소리)",
+  "pt-BR": "Tudo (todo o som)",
+  "zh-Hans": "全部（所有声音）"
+ },
+ "Everything you hear": {
+  "de": "Alles, was du hörst",
+  "es": "Todo lo que oyes",
+  "fr": "Tout ce que vous entendez",
+  "it": "Tutto ciò che senti",
+  "ja": "聞こえるすべての音",
+  "ko": "들리는 모든 소리",
+  "pt-BR": "Tudo o que você ouve",
+  "zh-Hans": "你听到的所有声音"
+ },
+ "Faster and lighter on the processor, when available": {
+  "de": "Schneller und schonender für den Prozessor, sofern verfügbar",
+  "es": "Más rápido y con menos carga para el procesador, si está disponible",
+  "fr": "Plus rapide et plus léger pour le processeur, si disponible",
+  "it": "Più veloce e più leggero per il processore, se disponibile",
+  "ja": "利用できる場合は高速で、プロセッサーの負荷も軽くなります",
+  "ko": "사용할 수 있으면 더 빠르고 프로세서 부담이 적습니다",
+  "pt-BR": "Mais rápido e mais leve para o processador, quando disponível",
+  "zh-Hans": "可用时更快，也更省处理器资源"
+ },
+ "Folder": {
+  "de": "Ordner",
+  "es": "Carpeta",
+  "fr": "Dossier",
+  "it": "Cartella",
+  "ja": "フォルダー",
+  "ko": "폴더",
+  "pt-BR": "Pasta",
+  "zh-Hans": "文件夹"
+ },
+ "For editing later. Otherwise they are mixed.": {
+  "de": "Für die spätere Bearbeitung. Sonst werden sie gemischt.",
+  "es": "Para editar más tarde. Si no, se mezclan.",
+  "fr": "Pour le montage ultérieur. Sinon, elles sont mélangées.",
+  "it": "Per il montaggio successivo. Altrimenti vengono mixate.",
+  "ja": "後で編集するときのための設定です。オフの場合はミックスされます。",
+  "ko": "나중에 편집할 때 유용합니다. 끄면 하나로 섞입니다.",
+  "pt-BR": "Para editar depois. Caso contrário, elas são mixadas.",
+  "zh-Hans": "便于后期剪辑。关闭时会混合为一条。"
+ },
+ "Forward one frame": {
+  "de": "Ein Bild vor",
+  "es": "Un fotograma adelante",
+  "fr": "Image suivante",
+  "it": "Un fotogramma avanti",
+  "ja": "1 フレーム進む",
+  "ko": "한 프레임 앞으로",
+  "pt-BR": "Avançar um quadro",
+  "zh-Hans": "前进一帧"
+ },
+ "Forward one frame (Right)": {
+  "de": "Ein Bild vor (Rechts)",
+  "es": "Un fotograma adelante (derecha)",
+  "fr": "Image suivante (Droite)",
+  "it": "Un fotogramma avanti (destra)",
+  "ja": "1 フレーム進む (右)",
+  "ko": "한 프레임 앞으로 (오른쪽)",
+  "pt-BR": "Avançar um quadro (direita)",
+  "zh-Hans": "前进一帧（右）"
+ },
+ "Frame rate": {
+  "de": "Bildrate",
+  "es": "Fotogramas por segundo",
+  "fr": "Fréquence d'images",
+  "it": "Frequenza fotogrammi",
+  "ja": "フレームレート",
+  "ko": "프레임 속도",
+  "pt-BR": "Taxa de quadros",
+  "zh-Hans": "帧率"
+ },
+ "Free and open source (AGPL-3.0-or-later). Nothing leaves your computer.": {
+  "de": "Frei und Open Source (AGPL-3.0-or-later). Nichts verlässt deinen Computer.",
+  "es": "Libre y de código abierto (AGPL-3.0-or-later). Nada sale de tu equipo.",
+  "fr": "Libre et open source (AGPL-3.0-or-later). Rien ne quitte votre ordinateur.",
+  "it": "Libero e open source (AGPL-3.0-or-later). Nulla lascia il tuo computer.",
+  "ja": "無料のオープンソース (AGPL-3.0-or-later)。データがコンピューターの外に出ることはありません。",
+  "ko": "무료 오픈 소스(AGPL-3.0-or-later). 어떤 데이터도 컴퓨터 밖으로 나가지 않습니다.",
+  "pt-BR": "Gratuito e de código aberto (AGPL-3.0-or-later). Nada sai do seu computador.",
+  "zh-Hans": "免费开源（AGPL-3.0-or-later）。任何数据都不会离开你的电脑。"
+ },
+ "Full resolution, in a separate file next to the recording": {
+  "de": "In voller Auflösung, als separate Datei neben der Aufnahme",
+  "es": "En resolución completa, en un archivo aparte junto a la grabación",
+  "fr": "En pleine résolution, dans un fichier séparé à côté de l'enregistrement",
+  "it": "A risoluzione piena, in un file separato accanto alla registrazione",
+  "ja": "フル解像度で、録画の隣に別ファイルとして保存します",
+  "ko": "원본 해상도로 녹화 파일 옆에 별도 파일로 저장합니다",
+  "pt-BR": "Em resolução total, em um arquivo separado ao lado da gravação",
+  "zh-Hans": "以完整分辨率保存为录制文件旁边的单独文件"
+ },
+ "Game mode": {
+  "de": "Spielmodus",
+  "es": "Modo juego",
+  "fr": "Mode jeu",
+  "it": "Modalità gioco",
+  "ja": "ゲームモード",
+  "ko": "게임 모드",
+  "pt-BR": "Modo jogo",
+  "zh-Hans": "游戏模式"
+ },
+ "Game mode frame rate": {
+  "de": "Bildrate im Spielmodus",
+  "es": "Velocidad de fotogramas del modo juego",
+  "fr": "Cadence d'images du mode jeu",
+  "it": "Frequenza fotogrammi della modalità gioco",
+  "ja": "ゲームモードのフレームレート",
+  "ko": "게임 모드 프레임 속도",
+  "pt-BR": "Taxa de quadros do modo jogo",
+  "zh-Hans": "游戏模式帧率"
+ },
+ "Games": {
+  "de": "Spiele",
+  "es": "Juegos",
+  "fr": "Jeux",
+  "it": "Giochi",
+  "ja": "ゲーム",
+  "ko": "게임",
+  "pt-BR": "Jogos",
+  "zh-Hans": "游戏"
+ },
+ "General": {
+  "de": "Allgemein",
+  "es": "General",
+  "fr": "Général",
+  "it": "Generali",
+  "ja": "一般",
+  "ko": "일반",
+  "pt-BR": "Geral",
+  "zh-Hans": "通用"
+ },
+ "Go to the end of the clip": {
+  "de": "Zum Ende des Clips springen",
+  "es": "Ir al final del clip",
+  "fr": "Aller à la fin du clip",
+  "it": "Vai alla fine della clip",
+  "ja": "クリップの末尾へ移動",
+  "ko": "클립 끝으로 이동",
+  "pt-BR": "Ir para o fim do clipe",
+  "zh-Hans": "转到片段结尾"
+ },
+ "Go to the start of the clip": {
+  "de": "Zum Anfang des Clips springen",
+  "es": "Ir al principio del clip",
+  "fr": "Aller au début du clip",
+  "it": "Vai all'inizio della clip",
+  "ja": "クリップの先頭へ移動",
+  "ko": "클립 시작으로 이동",
+  "pt-BR": "Ir para o início do clipe",
+  "zh-Hans": "转到片段开头"
+ },
+ "Highlight": {
+  "de": "Hervorheben",
+  "es": "Resaltar",
+  "fr": "Surligner",
+  "it": "Evidenzia",
+  "ja": "ハイライト",
+  "ko": "강조",
+  "pt-BR": "Realçar",
+  "zh-Hans": "高亮"
+ },
+ "Highlight (H)": {
+  "de": "Hervorheben (H)",
+  "es": "Resaltar (H)",
+  "fr": "Surligner (H)",
+  "it": "Evidenzia (H)",
+  "ja": "ハイライト (H)",
+  "ko": "강조 (H)",
+  "pt-BR": "Realçar (H)",
+  "zh-Hans": "高亮 (H)"
+ },
+ "Include Ctrl, Alt or Win": {
+  "de": "Ctrl, Alt oder Win dazunehmen",
+  "es": "Incluye Ctrl, Alt o Win",
+  "fr": "Ajoutez Ctrl, Alt ou Win",
+  "it": "Includi Ctrl, Alt o Win",
+  "ja": "Ctrl、Alt、Win のいずれかを含めてください",
+  "ko": "Ctrl, Alt 또는 Win 키를 함께 누르세요",
+  "pt-BR": "Inclua Ctrl, Alt ou Win",
+  "zh-Hans": "请包含 Ctrl、Alt 或 Win"
+ },
+ "Indigo": {
+  "de": "Indigo",
+  "es": "Índigo",
+  "fr": "Indigo",
+  "it": "Indaco",
+  "ja": "インディゴ",
+  "ko": "인디고",
+  "pt-BR": "Índigo",
+  "zh-Hans": "靛蓝"
+ },
+ "Install SnapEye to start with Windows": {
+  "de": "SnapEye installieren, um es mit Windows zu starten",
+  "es": "Instala SnapEye para iniciarlo con Windows",
+  "fr": "Installez SnapEye pour le lancer avec Windows",
+  "it": "Installa SnapEye per avviarlo con Windows",
+  "ja": "Windows と同時に起動するには SnapEye をインストールしてください",
+  "ko": "Windows와 함께 시작하려면 SnapEye를 설치하세요",
+  "pt-BR": "Instale o SnapEye para iniciá-lo com o Windows",
+  "zh-Hans": "安装 SnapEye 后才能随 Windows 启动"
+ },
+ "Instant: no re-encode, no quality loss": {
+  "de": "Sofort: keine Neukodierung, kein Qualitätsverlust",
+  "es": "Instantáneo: sin recodificar, sin pérdida de calidad",
+  "fr": "Instantané : pas de réencodage, aucune perte de qualité",
+  "it": "Istantaneo: nessuna ricodifica, nessuna perdita di qualità",
+  "ja": "即時: 再エンコードなし、画質の劣化なし",
+  "ko": "즉시 처리: 재인코딩 없음, 화질 손실 없음",
+  "pt-BR": "Instantâneo: sem recodificar, sem perda de qualidade",
+  "zh-Hans": "即时完成：无需重新编码，画质无损"
+ },
+ "Instead of everything you hear. The list shows programs playing sound now.": {
+  "de": "Statt allem, was du hörst. Die Liste zeigt Anwendungen, die gerade Ton wiedergeben.",
+  "es": "En lugar de todo lo que oyes. La lista muestra las aplicaciones que están reproduciendo sonido ahora.",
+  "fr": "Au lieu de tout ce que vous entendez. La liste montre les applications qui jouent du son en ce moment.",
+  "it": "Invece di tutto ciò che senti. L'elenco mostra le app che riproducono audio in questo momento.",
+  "ja": "聞こえるすべての音の代わりに使います。一覧には、今音を出しているアプリが表示されます。",
+  "ko": "들리는 모든 소리 대신 사용합니다. 목록에는 지금 소리를 재생 중인 앱이 표시됩니다.",
+  "pt-BR": "Em vez de tudo o que você ouve. A lista mostra os aplicativos que estão tocando som agora.",
+  "zh-Hans": "代替所有声音。列表中显示当前正在播放声音的应用程序。"
+ },
+ "It starts with Windows and lives in the notification area. Press Ctrl+Shift+5 for the toolbar.": {
+  "de": "Es startet mit Windows und läuft im Infobereich. Drücke Ctrl+Shift+5 für die Symbolleiste.",
+  "es": "Se inicia con Windows y vive en el área de notificación. Pulsa Ctrl+Shift+5 para abrir la barra de herramientas.",
+  "fr": "Il se lance avec Windows et reste dans la zone de notification. Appuyez sur Ctrl+Shift+5 pour la barre d'outils.",
+  "it": "Si avvia con Windows e resta nell'area di notifica. Premi Ctrl+Shift+5 per la barra degli strumenti.",
+  "ja": "Windows の起動時に開始し、通知領域に常駐します。Ctrl+Shift+5 でツールバーを開けます。",
+  "ko": "Windows와 함께 시작되며 알림 영역에 상주합니다. Ctrl+Shift+5를 누르면 도구 모음이 열립니다.",
+  "pt-BR": "Ele inicia com o Windows e fica na área de notificação. Pressione Ctrl+Shift+5 para abrir a barra de ferramentas.",
+  "zh-Hans": "它会随 Windows 启动并常驻通知区域。按 Ctrl+Shift+5 即可打开工具栏。"
+ },
+ "JPEG": {
+  "de": "JPEG",
+  "es": "JPEG",
+  "fr": "JPEG",
+  "it": "JPEG",
+  "ja": "JPEG",
+  "ko": "JPEG",
+  "pt-BR": "JPEG",
+  "zh-Hans": "JPEG"
+ },
+ "Keep sound on separate tracks": {
+  "de": "Ton auf getrennten Spuren behalten",
+  "es": "Mantener el sonido en pistas separadas",
+  "fr": "Garder le son sur des pistes séparées",
+  "it": "Mantieni l'audio su tracce separate",
+  "ja": "音声を別々のトラックに保存",
+  "ko": "소리를 별도 트랙으로 유지",
+  "pt-BR": "Manter o som em faixas separadas",
+  "zh-Hans": "声音分轨保存"
+ },
+ "Keeps the last seconds of the screen in memory so you can save them after something happens. Uses memory, not disk.": {
+  "de": "Hält die letzten Sekunden des Bildschirms im Arbeitsspeicher, damit du sie sichern kannst, nachdem etwas passiert ist. Belegt Arbeitsspeicher, keinen Festplattenplatz.",
+  "es": "Mantiene en memoria los últimos segundos de la pantalla para que puedas guardarlos cuando ocurra algo. Usa memoria, no disco.",
+  "fr": "Garde en mémoire les dernières secondes de l'écran pour que vous puissiez les enregistrer après coup. Utilise la mémoire, pas le disque.",
+  "it": "Tiene in memoria gli ultimi secondi dello schermo, così puoi salvarli dopo che è successo qualcosa. Usa la memoria, non il disco.",
+  "ja": "画面の直近の数秒間をメモリに保持し、何かが起きた後で保存できます。使うのはメモリで、ディスクではありません。",
+  "ko": "화면의 마지막 몇 초를 메모리에 보관해 두었다가 무슨 일이 생긴 뒤에 저장할 수 있습니다. 디스크가 아닌 메모리를 사용합니다.",
+  "pt-BR": "Mantém na memória os últimos segundos da tela para você salvá-los depois que algo acontecer. Usa memória, não disco.",
+  "zh-Hans": "把屏幕最近几秒保留在内存中，事情发生后即可保存下来。占用内存，不占用磁盘。"
+ },
+ "Left rec": {
+  "de": "Aufn. links",
+  "es": "Grab. izq.",
+  "fr": "Enreg. gauche",
+  "it": "Reg. sin.",
+  "ja": "左を録画",
+  "ko": "왼쪽 녹화",
+  "pt-BR": "Grav. esq.",
+  "zh-Hans": "左眼录制"
+ },
+ "Left shot": {
+  "de": "Foto links",
+  "es": "Foto izq.",
+  "fr": "Photo gauche",
+  "it": "Foto sin.",
+  "ja": "左を撮影",
+  "ko": "왼쪽 캡처",
+  "pt-BR": "Foto esq.",
+  "zh-Hans": "左眼截图"
+ },
+ "Length": {
+  "de": "Länge",
+  "es": "Duración",
+  "fr": "Durée",
+  "it": "Durata",
+  "ja": "長さ",
+  "ko": "길이",
+  "pt-BR": "Duração",
+  "zh-Hans": "时长"
+ },
+ "Link copied.": {
+  "de": "Link kopiert.",
+  "es": "Enlace copiado.",
+  "fr": "Lien copié.",
+  "it": "Link copiato.",
+  "ja": "リンクをコピーしました。",
+  "ko": "링크를 복사했습니다.",
+  "pt-BR": "Link copiado.",
+  "zh-Hans": "链接已复制。"
+ },
+ "Link to open on the phone": {
+  "de": "Link zum Öffnen auf dem Smartphone",
+  "es": "Enlace para abrir en el móvil",
+  "fr": "Lien à ouvrir sur le téléphone",
+  "it": "Link da aprire sul telefono",
+  "ja": "スマートフォンで開くリンク",
+  "ko": "휴대폰에서 열 링크",
+  "pt-BR": "Link para abrir no celular",
+  "zh-Hans": "在手机上打开的链接"
+ },
+ "Live captions": {
+  "de": "Live-Untertitel",
+  "es": "Subtítulos en directo",
+  "fr": "Sous-titres en direct",
+  "it": "Sottotitoli in diretta",
+  "ja": "ライブ字幕",
+  "ko": "실시간 자막",
+  "pt-BR": "Legendas ao vivo",
+  "zh-Hans": "实时字幕"
+ },
+ "Make a new code": {
+  "de": "Neuen Code erzeugen",
+  "es": "Crear un código nuevo",
+  "fr": "Créer un nouveau code",
+  "it": "Crea un nuovo codice",
+  "ja": "新しいコードを作成",
+  "ko": "새 코드 만들기",
+  "pt-BR": "Criar um novo código",
+  "zh-Hans": "生成新代码"
+ },
+ "Mark up": {
+  "de": "Markieren",
+  "es": "Anotar",
+  "fr": "Annoter",
+  "it": "Annota",
+  "ja": "マークアップ",
+  "ko": "마크업",
+  "pt-BR": "Anotar",
+  "zh-Hans": "标注"
+ },
+ "Mark up last screenshot": {
+  "de": "Letzten Screenshot markieren",
+  "es": "Anotar la última captura",
+  "fr": "Annoter la dernière capture",
+  "it": "Annota l'ultimo screenshot",
+  "ja": "直前のスクリーンショットをマークアップ",
+  "ko": "마지막 스크린샷 마크업",
+  "pt-BR": "Anotar a última captura de tela",
+  "zh-Hans": "标注最近一张截图"
+ },
+ "Markup copied": {
+  "de": "Markierung kopiert",
+  "es": "Anotación copiada",
+  "fr": "Annotation copiée",
+  "it": "Annotazione copiata",
+  "ja": "マークアップをコピーしました",
+  "ko": "마크업을 복사했습니다",
+  "pt-BR": "Anotação copiada",
+  "zh-Hans": "标注已复制"
+ },
+ "Markup saved": {
+  "de": "Markierung gesichert",
+  "es": "Anotación guardada",
+  "fr": "Annotation enregistrée",
+  "it": "Annotazione salvata",
+  "ja": "マークアップを保存しました",
+  "ko": "마크업을 저장했습니다",
+  "pt-BR": "Anotação salva",
+  "zh-Hans": "标注已保存"
+ },
+ "Markup tools": {
+  "de": "Markierungswerkzeuge",
+  "es": "Herramientas de anotación",
+  "fr": "Outils d'annotation",
+  "it": "Strumenti di annotazione",
+  "ja": "マークアップツール",
+  "ko": "마크업 도구",
+  "pt-BR": "Ferramentas de anotação",
+  "zh-Hans": "标注工具"
+ },
+ "Medium": {
+  "de": "Mittel",
+  "es": "Medio",
+  "fr": "Moyen",
+  "it": "Medio",
+  "ja": "中",
+  "ko": "보통",
+  "pt-BR": "Médio",
+  "zh-Hans": "中"
+ },
+ "Medium (2)": {
+  "de": "Mittel (2)",
+  "es": "Medio (2)",
+  "fr": "Moyen (2)",
+  "it": "Medio (2)",
+  "ja": "中 (2)",
+  "ko": "보통 (2)",
+  "pt-BR": "Médio (2)",
+  "zh-Hans": "中 (2)"
+ },
+ "Microphone": {
+  "de": "Mikrofon",
+  "es": "Micrófono",
+  "fr": "Micro",
+  "it": "Microfono",
+  "ja": "マイク",
+  "ko": "마이크",
+  "pt-BR": "Microfone",
+  "zh-Hans": "麦克风"
+ },
+ "Monitor {1} ({2}x{3})": {
+  "de": "Monitor {1} ({2}x{3})",
+  "es": "Monitor {1} ({2}x{3})",
+  "fr": "Écran {1} ({2}x{3})",
+  "it": "Monitor {1} ({2}x{3})",
+  "ja": "モニター {1} ({2}x{3})",
+  "ko": "모니터 {1} ({2}x{3})",
+  "pt-BR": "Monitor {1} ({2}x{3})",
+  "zh-Hans": "显示器 {1}（{2}x{3}）"
+ },
+ "Monitor {1} ({2}x{3}), main": {
+  "de": "Monitor {1} ({2}x{3}), Hauptmonitor",
+  "es": "Monitor {1} ({2}x{3}), principal",
+  "fr": "Écran {1} ({2}x{3}), principal",
+  "it": "Monitor {1} ({2}x{3}), principale",
+  "ja": "モニター {1} ({2}x{3}) (メイン)",
+  "ko": "모니터 {1} ({2}x{3}), 주 모니터",
+  "pt-BR": "Monitor {1} ({2}x{3}), principal",
+  "zh-Hans": "显示器 {1}（{2}x{3}），主显示器"
+ },
+ "Move the start to the keyframe before it (K)": {
+  "de": "Anfang zum vorherigen Keyframe verschieben (K)",
+  "es": "Mover el inicio al fotograma clave anterior (K)",
+  "fr": "Déplacer le début sur l'image clé qui précède (K)",
+  "it": "Sposta l'inizio sul keyframe precedente (K)",
+  "ja": "開始位置を直前のキーフレームに移動 (K)",
+  "ko": "시작 지점을 이전 키프레임으로 이동 (K)",
+  "pt-BR": "Mover o início para o quadro-chave anterior (K)",
+  "zh-Hans": "将起点移到之前的关键帧 (K)"
+ },
+ "New code made. Phones paired before can no longer connect.": {
+  "de": "Neuer Code erzeugt. Zuvor gekoppelte Smartphones können sich nicht mehr verbinden.",
+  "es": "Código nuevo creado. Los móviles emparejados antes ya no podrán conectarse.",
+  "fr": "Nouveau code créé. Les téléphones associés auparavant ne peuvent plus se connecter.",
+  "it": "Nuovo codice creato. I telefoni associati in precedenza non potranno più connettersi.",
+  "ja": "新しいコードを作成しました。以前にペアリングしたスマートフォンは接続できなくなります。",
+  "ko": "새 코드를 만들었습니다. 이전에 페어링한 휴대폰은 더 이상 연결할 수 없습니다.",
+  "pt-BR": "Novo código criado. Os celulares pareados antes não poderão mais se conectar.",
+  "zh-Hans": "已生成新代码。之前配对的手机将无法再连接。"
+ },
+ "None": {
+  "de": "Ohne",
+  "es": "Ninguno",
+  "fr": "Aucun",
+  "it": "Nessuno",
+  "ja": "なし",
+  "ko": "없음",
+  "pt-BR": "Nenhum",
+  "zh-Hans": "无"
+ },
+ "Nothing to mark up yet": {
+  "de": "Noch nichts zu markieren",
+  "es": "Aún no hay nada que anotar",
+  "fr": "Rien à annoter pour l'instant",
+  "it": "Ancora niente da annotare",
+  "ja": "マークアップする画像がまだありません",
+  "ko": "아직 마크업할 항목이 없습니다",
+  "pt-BR": "Ainda não há nada para anotar",
+  "zh-Hans": "还没有可标注的内容"
+ },
+ "Nothing to trim yet": {
+  "de": "Noch nichts zu kürzen",
+  "es": "Aún no hay nada que cortar",
+  "fr": "Rien à couper pour l'instant",
+  "it": "Ancora niente da tagliare",
+  "ja": "トリミングする録画がまだありません",
+  "ko": "아직 트리밍할 항목이 없습니다",
+  "pt-BR": "Ainda não há nada para cortar",
+  "zh-Hans": "还没有可剪辑的内容"
+ },
+ "Open Studio": {
+  "de": "Studio öffnen",
+  "es": "Abrir Studio",
+  "fr": "Ouvrir le Studio",
+  "it": "Apri Studio",
+  "ja": "スタジオを開く",
+  "ko": "스튜디오 열기",
+  "pt-BR": "Abrir o Studio",
+  "zh-Hans": "打开演播室"
+ },
+ "Open the toolbar": {
+  "de": "Symbolleiste öffnen",
+  "es": "Abrir la barra de herramientas",
+  "fr": "Ouvrir la barre d'outils",
+  "it": "Apri la barra degli strumenti",
+  "ja": "ツールバーを開く",
+  "ko": "도구 모음 열기",
+  "pt-BR": "Abrir a barra de ferramentas",
+  "zh-Hans": "打开工具栏"
+ },
+ "Opens a page on your home or office network. Off until you turn it on.": {
+  "de": "Öffnet eine Seite in deinem Heim- oder Büronetzwerk. Bleibt aus, bis du es einschaltest.",
+  "es": "Abre una página en tu red doméstica o de oficina. Desactivado hasta que lo actives.",
+  "fr": "Ouvre une page sur votre réseau domestique ou professionnel. Désactivé tant que vous ne l'activez pas.",
+  "it": "Apre una pagina nella tua rete domestica o d'ufficio. Disattivato finché non lo attivi.",
+  "ja": "自宅やオフィスのネットワーク内にページを開きます。オンにするまではオフです。",
+  "ko": "집이나 사무실 네트워크에서 페이지를 엽니다. 켜기 전까지는 꺼져 있습니다.",
+  "pt-BR": "Abre uma página na rede da sua casa ou escritório. Desativado até você ativá-lo.",
+  "zh-Hans": "在家庭或办公室网络中开放一个页面。开启前默认关闭。"
+ },
+ "Options": {
+  "de": "Optionen",
+  "es": "Opciones",
+  "fr": "Options",
+  "it": "Opzioni",
+  "ja": "オプション",
+  "ko": "옵션",
+  "pt-BR": "Opções",
+  "zh-Hans": "选项"
+ },
+ "PNG": {
+  "de": "PNG",
+  "es": "PNG",
+  "fr": "PNG",
+  "it": "PNG",
+  "ja": "PNG",
+  "ko": "PNG",
+  "pt-BR": "PNG",
+  "zh-Hans": "PNG"
+ },
+ "Paste it anywhere": {
+  "de": "Überall einfügbar",
+  "es": "Pégalo donde quieras",
+  "fr": "Collez-la où vous voulez",
+  "it": "Incollalo dove vuoi",
+  "ja": "どこにでも貼り付けられます",
+  "ko": "어디에든 붙여넣을 수 있습니다",
+  "pt-BR": "Cole em qualquer lugar",
+  "zh-Hans": "可粘贴到任何地方"
+ },
+ "Pause": {
+  "de": "Pause",
+  "es": "Pausa",
+  "fr": "Pause",
+  "it": "Pausa",
+  "ja": "一時停止",
+  "ko": "일시정지",
+  "pt-BR": "Pausar",
+  "zh-Hans": "暂停"
+ },
+ "Pause (Space)": {
+  "de": "Pause (Leertaste)",
+  "es": "Pausa (Espacio)",
+  "fr": "Pause (Espace)",
+  "it": "Pausa (Spazio)",
+  "ja": "一時停止 (スペース)",
+  "ko": "일시정지 (스페이스바)",
+  "pt-BR": "Pausar (Espaço)",
+  "zh-Hans": "暂停（空格）"
+ },
+ "Phone remote": {
+  "de": "Fernbedienung per Smartphone",
+  "es": "Control remoto desde el móvil",
+  "fr": "Télécommande par téléphone",
+  "it": "Telecomando dal telefono",
+  "ja": "スマートフォンリモコン",
+  "ko": "휴대폰 리모컨",
+  "pt-BR": "Controle remoto pelo celular",
+  "zh-Hans": "手机遥控"
+ },
+ "Picture format": {
+  "de": "Bildformat",
+  "es": "Formato de imagen",
+  "fr": "Format d'image",
+  "it": "Formato immagine",
+  "ja": "画像形式",
+  "ko": "이미지 형식",
+  "pt-BR": "Formato da imagem",
+  "zh-Hans": "图片格式"
+ },
+ "Pictures (PNG, SVG, WebP)": {
+  "de": "Bilder (PNG, SVG, WebP)",
+  "es": "Imágenes (PNG, SVG, WebP)",
+  "fr": "Images (PNG, SVG, WebP)",
+  "it": "Immagini (PNG, SVG, WebP)",
+  "ja": "画像 (PNG, SVG, WebP)",
+  "ko": "이미지(PNG, SVG, WebP)",
+  "pt-BR": "Imagens (PNG, SVG, WebP)",
+  "zh-Hans": "图片（PNG、SVG、WebP）"
+ },
+ "Pixelate": {
+  "de": "Verpixeln",
+  "es": "Pixelar",
+  "fr": "Pixeliser",
+  "it": "Pixelizza",
+  "ja": "モザイク",
+  "ko": "모자이크",
+  "pt-BR": "Pixelar",
+  "zh-Hans": "马赛克"
+ },
+ "Pixelate to hide (P)": {
+  "de": "Zum Verbergen verpixeln (P)",
+  "es": "Pixelar para ocultar (P)",
+  "fr": "Pixeliser pour masquer (P)",
+  "it": "Pixelizza per nascondere (P)",
+  "ja": "モザイクで隠す (P)",
+  "ko": "모자이크로 가리기 (P)",
+  "pt-BR": "Pixelar para ocultar (P)",
+  "zh-Hans": "打马赛克以遮盖 (P)"
+ },
+ "Play": {
+  "de": "Abspielen",
+  "es": "Reproducir",
+  "fr": "Lire",
+  "it": "Riproduci",
+  "ja": "再生",
+  "ko": "재생",
+  "pt-BR": "Reproduzir",
+  "zh-Hans": "播放"
+ },
+ "Play the clip (Space)": {
+  "de": "Clip abspielen (Leertaste)",
+  "es": "Reproducir el clip (Espacio)",
+  "fr": "Lire le clip (Espace)",
+  "it": "Riproduci la clip (Spazio)",
+  "ja": "クリップを再生 (スペース)",
+  "ko": "클립 재생 (스페이스바)",
+  "pt-BR": "Reproduzir o clipe (Espaço)",
+  "zh-Hans": "播放片段（空格）"
+ },
+ "Playback": {
+  "de": "Wiedergabe",
+  "es": "Reproducción",
+  "fr": "Lecture",
+  "it": "Riproduzione",
+  "ja": "再生",
+  "ko": "재생",
+  "pt-BR": "Reprodução",
+  "zh-Hans": "播放"
+ },
+ "Press Esc again to discard your changes": {
+  "de": "Esc erneut drücken, um die Änderungen zu verwerfen",
+  "es": "Pulsa Esc de nuevo para descartar los cambios",
+  "fr": "Appuyez de nouveau sur Échap pour abandonner vos modifications",
+  "it": "Premi di nuovo Esc per scartare le modifiche",
+  "ja": "変更を破棄するには、もう一度 Esc を押してください",
+  "ko": "변경 내용을 버리려면 Esc를 한 번 더 누르세요",
+  "pt-BR": "Pressione Esc novamente para descartar as alterações",
+  "zh-Hans": "再按一次 Esc 即可放弃所做的更改"
+ },
+ "Press Save to turn the remote on.": {
+  "de": "Klicke auf Sichern, um die Fernbedienung einzuschalten.",
+  "es": "Pulsa Guardar para activar el control remoto.",
+  "fr": "Cliquez sur Enregistrer pour activer la télécommande.",
+  "it": "Premi Salva per attivare il telecomando.",
+  "ja": "リモコンをオンにするには「保存」を押してください。",
+  "ko": "리모컨을 켜려면 저장을 누르세요.",
+  "pt-BR": "Clique em Salvar para ativar o controle remoto.",
+  "zh-Hans": "点击“保存”以开启遥控。"
+ },
+ "Preview of what was captured": {
+  "de": "Vorschau des Aufgenommenen",
+  "es": "Vista previa de lo capturado",
+  "fr": "Aperçu de la capture",
+  "it": "Anteprima di ciò che è stato catturato",
+  "ja": "撮影した内容のプレビュー",
+  "ko": "캡처한 내용 미리보기",
+  "pt-BR": "Prévia do que foi capturado",
+  "zh-Hans": "所截取内容的预览"
+ },
+ "ProgramData is not set": {
+  "de": "ProgramData ist nicht festgelegt",
+  "es": "ProgramData no está definido",
+  "fr": "ProgramData n'est pas défini",
+  "it": "ProgramData non è impostato",
+  "ja": "ProgramData が設定されていません",
+  "ko": "ProgramData가 설정되지 않았습니다",
+  "pt-BR": "ProgramData não está definido",
+  "zh-Hans": "未设置 ProgramData"
+ },
+ "Quick re-encode: the start is between keyframes": {
+  "de": "Schnelle Neukodierung: Der Anfang liegt zwischen Keyframes",
+  "es": "Recodificación rápida: el inicio está entre fotogramas clave",
+  "fr": "Réencodage rapide : le début se situe entre deux images clés",
+  "it": "Ricodifica rapida: l'inizio è tra due keyframe",
+  "ja": "高速な再エンコード: 開始位置がキーフレームの間にあります",
+  "ko": "빠른 재인코딩: 시작 지점이 키프레임 사이에 있습니다",
+  "pt-BR": "Recodificação rápida: o início está entre quadros-chave",
+  "zh-Hans": "快速重新编码：起点位于关键帧之间"
+ },
+ "Quit SnapEye": {
+  "de": "SnapEye beenden",
+  "es": "Salir de SnapEye",
+  "fr": "Quitter SnapEye",
+  "it": "Esci da SnapEye",
+  "ja": "SnapEye を終了",
+  "ko": "SnapEye 종료",
+  "pt-BR": "Encerrar o SnapEye",
+  "zh-Hans": "退出 SnapEye"
+ },
+ "Re-encoding…": {
+  "de": "Wird neu kodiert …",
+  "es": "Recodificando…",
+  "fr": "Réencodage…",
+  "it": "Ricodifica…",
+  "ja": "再エンコード中…",
+  "ko": "재인코딩 중…",
+  "pt-BR": "Recodificando…",
+  "zh-Hans": "正在重新编码…"
+ },
+ "Ready": {
+  "de": "Bereit",
+  "es": "Listo",
+  "fr": "Prêt",
+  "it": "Pronto",
+  "ja": "準備完了",
+  "ko": "준비됨",
+  "pt-BR": "Pronto",
+  "zh-Hans": "就绪"
+ },
+ "Record": {
+  "de": "Aufnahme",
+  "es": "Grabar",
+  "fr": "Enregistrer",
+  "it": "Registra",
+  "ja": "録画",
+  "ko": "녹화",
+  "pt-BR": "Gravar",
+  "zh-Hans": "录制"
+ },
+ "Record something first.": {
+  "de": "Nimm zuerst etwas auf.",
+  "es": "Graba algo primero.",
+  "fr": "Faites d'abord un enregistrement.",
+  "it": "Registra prima qualcosa.",
+  "ja": "先に録画してください。",
+  "ko": "먼저 녹화하세요.",
+  "pt-BR": "Grave algo primeiro.",
+  "zh-Hans": "请先录制一段内容。"
+ },
+ "Record system sound": {
+  "de": "Systemton aufnehmen",
+  "es": "Grabar el sonido del sistema",
+  "fr": "Enregistrer le son du système",
+  "it": "Registra l'audio di sistema",
+  "ja": "システム音を録音",
+  "ko": "시스템 소리 녹음",
+  "pt-BR": "Gravar o som do sistema",
+  "zh-Hans": "录制系统声音"
+ },
+ "Record the microphone": {
+  "de": "Mikrofon aufnehmen",
+  "es": "Grabar el micrófono",
+  "fr": "Enregistrer le micro",
+  "it": "Registra il microfono",
+  "ja": "マイクを録音",
+  "ko": "마이크 녹음",
+  "pt-BR": "Gravar o microfone",
+  "zh-Hans": "录制麦克风"
+ },
+ "Record the screen": {
+  "de": "Bildschirm aufzeichnen",
+  "es": "Grabar la pantalla",
+  "fr": "Enregistrer l'écran",
+  "it": "Registra lo schermo",
+  "ja": "画面を録画",
+  "ko": "화면 녹화",
+  "pt-BR": "Gravar a tela",
+  "zh-Hans": "录制屏幕"
+ },
+ "Record the sound of one program": {
+  "de": "Ton einer einzelnen Anwendung aufnehmen",
+  "es": "Grabar el sonido de una sola aplicación",
+  "fr": "Enregistrer le son d'une seule application",
+  "it": "Registra l'audio di una sola app",
+  "ja": "1 つのアプリの音だけを録音",
+  "ko": "앱 하나의 소리만 녹음",
+  "pt-BR": "Gravar o som de um único aplicativo",
+  "zh-Hans": "只录制某个应用程序的声音"
+ },
+ "Record what the left eye sees": {
+  "de": "Aufzeichnen, was das linke Auge sieht",
+  "es": "Grabar lo que ve el ojo izquierdo",
+  "fr": "Enregistrer ce que voit l'œil gauche",
+  "it": "Registra ciò che vede l'occhio sinistro",
+  "ja": "左目に見える映像を録画",
+  "ko": "왼쪽 눈에 보이는 화면 녹화",
+  "pt-BR": "Gravar o que o olho esquerdo vê",
+  "zh-Hans": "录制左眼看到的画面"
+ },
+ "Record what the right eye sees": {
+  "de": "Aufzeichnen, was das rechte Auge sieht",
+  "es": "Grabar lo que ve el ojo derecho",
+  "fr": "Enregistrer ce que voit l'œil droit",
+  "it": "Registra ciò che vede l'occhio destro",
+  "ja": "右目に見える映像を録画",
+  "ko": "오른쪽 눈에 보이는 화면 녹화",
+  "pt-BR": "Gravar o que o olho direito vê",
+  "zh-Hans": "录制右眼看到的画面"
+ },
+ "Record {1}: left eye": {
+  "de": "{1} aufzeichnen: linkes Auge",
+  "es": "Grabar {1}: ojo izquierdo",
+  "fr": "Enregistrer {1} : œil gauche",
+  "it": "Registra {1}: occhio sinistro",
+  "ja": "{1} を録画: 左目",
+  "ko": "{1} 녹화: 왼쪽 눈",
+  "pt-BR": "Gravar {1}: olho esquerdo",
+  "zh-Hans": "录制 {1}：左眼"
+ },
+ "Record {1}: right eye": {
+  "de": "{1} aufzeichnen: rechtes Auge",
+  "es": "Grabar {1}: ojo derecho",
+  "fr": "Enregistrer {1} : œil droit",
+  "it": "Registra {1}: occhio destro",
+  "ja": "{1} を録画: 右目",
+  "ko": "{1} 녹화: 오른쪽 눈",
+  "pt-BR": "Gravar {1}: olho direito",
+  "zh-Hans": "录制 {1}：右眼"
+ },
+ "Recording": {
+  "de": "Aufnahme",
+  "es": "Grabación",
+  "fr": "Enregistrement",
+  "it": "Registrazione",
+  "ja": "録画",
+  "ko": "녹화",
+  "pt-BR": "Gravação",
+  "zh-Hans": "录制"
+ },
+ "Recording failed": {
+  "de": "Aufnahme fehlgeschlagen",
+  "es": "La grabación falló",
+  "fr": "L'enregistrement a échoué",
+  "it": "Registrazione non riuscita",
+  "ja": "録画に失敗しました",
+  "ko": "녹화에 실패했습니다",
+  "pt-BR": "A gravação falhou",
+  "zh-Hans": "录制失败"
+ },
+ "Recording saved": {
+  "de": "Aufnahme gesichert",
+  "es": "Grabación guardada",
+  "fr": "Enregistrement sauvegardé",
+  "it": "Registrazione salvata",
+  "ja": "録画を保存しました",
+  "ko": "녹화를 저장했습니다",
+  "pt-BR": "Gravação salva",
+  "zh-Hans": "录制已保存"
+ },
+ "Recording without the webcam": {
+  "de": "Aufnahme ohne Webcam",
+  "es": "Grabando sin la webcam",
+  "fr": "Enregistrement sans la webcam",
+  "it": "Registrazione senza webcam",
+  "ja": "Web カメラなしで録画しています",
+  "ko": "웹캠 없이 녹화 중",
+  "pt-BR": "Gravando sem a webcam",
+  "zh-Hans": "不带摄像头录制"
+ },
+ "Recording {1}": {
+  "de": "Aufnahme {1}",
+  "es": "Grabando {1}",
+  "fr": "Enregistrement {1}",
+  "it": "Registrazione {1}",
+  "ja": "録画中 {1}",
+  "ko": "녹화 중 {1}",
+  "pt-BR": "Gravando {1}",
+  "zh-Hans": "正在录制 {1}"
+ },
+ "Rectangle": {
+  "de": "Rechteck",
+  "es": "Rectángulo",
+  "fr": "Rectangle",
+  "it": "Rettangolo",
+  "ja": "四角形",
+  "ko": "사각형",
+  "pt-BR": "Retângulo",
+  "zh-Hans": "矩形"
+ },
+ "Rectangle (R)": {
+  "de": "Rechteck (R)",
+  "es": "Rectángulo (R)",
+  "fr": "Rectangle (R)",
+  "it": "Rettangolo (R)",
+  "ja": "四角形 (R)",
+  "ko": "사각형 (R)",
+  "pt-BR": "Retângulo (R)",
+  "zh-Hans": "矩形 (R)"
+ },
+ "Red": {
+  "de": "Rot",
+  "es": "Rojo",
+  "fr": "Rouge",
+  "it": "Rosso",
+  "ja": "赤",
+  "ko": "빨강",
+  "pt-BR": "Vermelho",
+  "zh-Hans": "红色"
+ },
+ "Redo": {
+  "de": "Wiederholen",
+  "es": "Rehacer",
+  "fr": "Rétablir",
+  "it": "Ripeti",
+  "ja": "やり直し",
+  "ko": "다시 실행",
+  "pt-BR": "Refazer",
+  "zh-Hans": "重做"
+ },
+ "Redo (Ctrl+Shift+Z)": {
+  "de": "Wiederholen (Ctrl+Shift+Z)",
+  "es": "Rehacer (Ctrl+Shift+Z)",
+  "fr": "Rétablir (Ctrl+Shift+Z)",
+  "it": "Ripeti (Ctrl+Shift+Z)",
+  "ja": "やり直し (Ctrl+Shift+Z)",
+  "ko": "다시 실행 (Ctrl+Shift+Z)",
+  "pt-BR": "Refazer (Ctrl+Shift+Z)",
+  "zh-Hans": "重做 (Ctrl+Shift+Z)"
+ },
+ "Refresh": {
+  "de": "Aktualisieren",
+  "es": "Actualizar",
+  "fr": "Actualiser",
+  "it": "Aggiorna",
+  "ja": "更新",
+  "ko": "새로 고침",
+  "pt-BR": "Atualizar",
+  "zh-Hans": "刷新"
+ },
+ "Remove the crop": {
+  "de": "Zuschnitt entfernen",
+  "es": "Quitar el recorte",
+  "fr": "Supprimer le recadrage",
+  "it": "Rimuovi il ritaglio",
+  "ja": "切り抜きを解除",
+  "ko": "자르기 해제",
+  "pt-BR": "Remover o recorte",
+  "zh-Hans": "移除裁剪"
+ },
+ "Replay buffer": {
+  "de": "Replay-Puffer",
+  "es": "Búfer de repetición",
+  "fr": "Tampon de replay",
+  "it": "Buffer di replay",
+  "ja": "リプレイバッファー",
+  "ko": "리플레이 버퍼",
+  "pt-BR": "Buffer de replay",
+  "zh-Hans": "回放缓冲"
+ },
+ "Replay length": {
+  "de": "Replay-Länge",
+  "es": "Duración de la repetición",
+  "fr": "Durée du replay",
+  "it": "Durata del replay",
+  "ja": "リプレイの長さ",
+  "ko": "리플레이 길이",
+  "pt-BR": "Duração do replay",
+  "zh-Hans": "回放时长"
+ },
+ "Replay saved": {
+  "de": "Replay gesichert",
+  "es": "Repetición guardada",
+  "fr": "Replay enregistré",
+  "it": "Replay salvato",
+  "ja": "リプレイを保存しました",
+  "ko": "리플레이를 저장했습니다",
+  "pt-BR": "Replay salvo",
+  "zh-Hans": "回放已保存"
+ },
+ "Reset": {
+  "de": "Zurücksetzen",
+  "es": "Restablecer",
+  "fr": "Réinitialiser",
+  "it": "Ripristina",
+  "ja": "リセット",
+  "ko": "초기화",
+  "pt-BR": "Redefinir",
+  "zh-Hans": "重置"
+ },
+ "Right rec": {
+  "de": "Aufn. rechts",
+  "es": "Grab. der.",
+  "fr": "Enreg. droite",
+  "it": "Reg. des.",
+  "ja": "右を録画",
+  "ko": "오른쪽 녹화",
+  "pt-BR": "Grav. dir.",
+  "zh-Hans": "右眼录制"
+ },
+ "Right shot": {
+  "de": "Foto rechts",
+  "es": "Foto der.",
+  "fr": "Photo droite",
+  "it": "Foto des.",
+  "ja": "右を撮影",
+  "ko": "오른쪽 캡처",
+  "pt-BR": "Foto dir.",
+  "zh-Hans": "右眼截图"
+ },
+ "Save": {
+  "de": "Sichern",
+  "es": "Guardar",
+  "fr": "Enregistrer",
+  "it": "Salva",
+  "ja": "保存",
+  "ko": "저장",
+  "pt-BR": "Salvar",
+  "zh-Hans": "保存"
+ },
+ "Save a copy next to the original (Ctrl+S)": {
+  "de": "Kopie neben dem Original sichern (Ctrl+S)",
+  "es": "Guardar una copia junto al original (Ctrl+S)",
+  "fr": "Enregistrer une copie à côté de l'original (Ctrl+S)",
+  "it": "Salva una copia accanto all'originale (Ctrl+S)",
+  "ja": "オリジナルの隣にコピーを保存 (Ctrl+S)",
+  "ko": "원본 옆에 사본 저장 (Ctrl+S)",
+  "pt-BR": "Salvar uma cópia ao lado do original (Ctrl+S)",
+  "zh-Hans": "在原图旁边保存副本 (Ctrl+S)"
+ },
+ "Save a trimmed copy next to the original (Ctrl+S)": {
+  "de": "Gekürzte Kopie neben dem Original sichern (Ctrl+S)",
+  "es": "Guardar una copia recortada junto al original (Ctrl+S)",
+  "fr": "Enregistrer une copie coupée à côté de l'original (Ctrl+S)",
+  "it": "Salva una copia tagliata accanto all'originale (Ctrl+S)",
+  "ja": "トリミングしたコピーをオリジナルの隣に保存 (Ctrl+S)",
+  "ko": "트리밍한 사본을 원본 옆에 저장 (Ctrl+S)",
+  "pt-BR": "Salvar uma cópia cortada ao lado do original (Ctrl+S)",
+  "zh-Hans": "在原文件旁边保存剪辑后的副本 (Ctrl+S)"
+ },
+ "Save screenshots to": {
+  "de": "Screenshots sichern in",
+  "es": "Guardar capturas en",
+  "fr": "Enregistrer les captures dans",
+  "it": "Salva gli screenshot in",
+  "ja": "スクリーンショットの保存先",
+  "ko": "스크린샷 저장 위치",
+  "pt-BR": "Salvar capturas de tela em",
+  "zh-Hans": "截图保存到"
+ },
+ "Save the last seconds (replay)": {
+  "de": "Letzte Sekunden sichern (Replay)",
+  "es": "Guardar los últimos segundos (repetición)",
+  "fr": "Enregistrer les dernières secondes (replay)",
+  "it": "Salva gli ultimi secondi (replay)",
+  "ja": "直近の数秒を保存 (リプレイ)",
+  "ko": "마지막 몇 초 저장(리플레이)",
+  "pt-BR": "Salvar os últimos segundos (replay)",
+  "zh-Hans": "保存最近几秒（回放）"
+ },
+ "Save the last {1} seconds": {
+  "de": "Letzte {1} Sekunden sichern",
+  "es": "Guardar los últimos {1} segundos",
+  "fr": "Enregistrer les {1} dernières secondes",
+  "it": "Salva gli ultimi {1} secondi",
+  "ja": "直近 {1} 秒を保存",
+  "ko": "마지막 {1}초 저장",
+  "pt-BR": "Salvar os últimos {1} segundos",
+  "zh-Hans": "保存最近 {1} 秒"
+ },
+ "Save the replay": {
+  "de": "Replay sichern",
+  "es": "Guardar la repetición",
+  "fr": "Enregistrer le replay",
+  "it": "Salva il replay",
+  "ja": "リプレイを保存",
+  "ko": "리플레이 저장",
+  "pt-BR": "Salvar o replay",
+  "zh-Hans": "保存回放"
+ },
+ "Save to": {
+  "de": "Sichern in",
+  "es": "Guardar en",
+  "fr": "Enregistrer dans",
+  "it": "Salva in",
+  "ja": "保存先",
+  "ko": "저장 위치",
+  "pt-BR": "Salvar em",
+  "zh-Hans": "保存到"
+ },
+ "Save trimmed copy": {
+  "de": "Gekürzte Kopie sichern",
+  "es": "Guardar copia recortada",
+  "fr": "Enregistrer la copie coupée",
+  "it": "Salva copia tagliata",
+  "ja": "トリミングしたコピーを保存",
+  "ko": "트리밍한 사본 저장",
+  "pt-BR": "Salvar cópia cortada",
+  "zh-Hans": "保存剪辑后的副本"
+ },
+ "Saved {1} ({2}, {3} s)": {
+  "de": "{1} gesichert ({2}, {3} s)",
+  "es": "{1} guardado ({2}, {3} s)",
+  "fr": "{1} enregistré ({2}, {3} s)",
+  "it": "{1} salvato ({2}, {3} s)",
+  "ja": "{1} を保存しました ({2}、{3} 秒)",
+  "ko": "{1} 저장됨 ({2}, {3}초)",
+  "pt-BR": "{1} salvo ({2}, {3} s)",
+  "zh-Hans": "已保存 {1}（{2}，{3} 秒）"
+ },
+ "Saved.": {
+  "de": "Gesichert.",
+  "es": "Guardado.",
+  "fr": "Enregistré.",
+  "it": "Salvato.",
+  "ja": "保存しました。",
+  "ko": "저장했습니다.",
+  "pt-BR": "Salvo.",
+  "zh-Hans": "已保存。"
+ },
+ "Saving": {
+  "de": "Sichern",
+  "es": "Guardado",
+  "fr": "Enregistrement",
+  "it": "Salvataggio",
+  "ja": "保存",
+  "ko": "저장",
+  "pt-BR": "Salvamento",
+  "zh-Hans": "保存"
+ },
+ "Saving…": {
+  "de": "Wird gesichert …",
+  "es": "Guardando…",
+  "fr": "Enregistrement…",
+  "it": "Salvataggio…",
+  "ja": "保存中…",
+  "ko": "저장 중…",
+  "pt-BR": "Salvando…",
+  "zh-Hans": "正在保存…"
+ },
+ "Scan with the phone's camera, or open this link on it. Anyone with the link can start and stop recordings, so keep it to yourself.": {
+  "de": "Mit der Kamera des Smartphones scannen oder diesen Link darauf öffnen. Jeder mit dem Link kann Aufnahmen starten und beenden – gib ihn also nicht weiter.",
+  "es": "Escanea con la cámara del móvil o abre este enlace en él. Cualquiera que tenga el enlace puede iniciar y detener grabaciones, así que no lo compartas.",
+  "fr": "Scannez-le avec l'appareil photo du téléphone, ou ouvrez ce lien dessus. Toute personne disposant du lien peut démarrer et arrêter des enregistrements : gardez-le pour vous.",
+  "it": "Inquadralo con la fotocamera del telefono o apri questo link sul telefono. Chiunque abbia il link può avviare e fermare le registrazioni, quindi non condividerlo.",
+  "ja": "スマートフォンのカメラでスキャンするか、このリンクをスマートフォンで開いてください。リンクを知っている人は誰でも録画を開始・停止できるため、他人に教えないでください。",
+  "ko": "휴대폰 카메라로 스캔하거나 휴대폰에서 이 링크를 여세요. 링크를 아는 사람은 누구나 녹화를 시작하고 중지할 수 있으니 공유하지 마세요.",
+  "pt-BR": "Escaneie com a câmera do celular ou abra este link nele. Qualquer pessoa com o link pode iniciar e parar gravações, então não o compartilhe.",
+  "zh-Hans": "用手机相机扫描，或在手机上打开此链接。任何拿到链接的人都能开始和停止录制，请妥善保管。"
+ },
+ "Screen": {
+  "de": "Bildschirm",
+  "es": "Pantalla",
+  "fr": "Écran",
+  "it": "Schermo",
+  "ja": "画面",
+  "ko": "화면",
+  "pt-BR": "Tela",
+  "zh-Hans": "屏幕"
+ },
+ "Screen, window, area, record, and options": {
+  "de": "Bildschirm, Fenster, Bereich, Aufnahme und Optionen",
+  "es": "Pantalla, ventana, área, grabación y opciones",
+  "fr": "Écran, fenêtre, zone, enregistrement et options",
+  "it": "Schermo, finestra, area, registrazione e opzioni",
+  "ja": "画面、ウィンドウ、範囲、録画、オプション",
+  "ko": "화면, 창, 영역, 녹화, 옵션",
+  "pt-BR": "Tela, janela, área, gravação e opções",
+  "zh-Hans": "屏幕、窗口、区域、录制和选项"
+ },
+ "Screenshot saved": {
+  "de": "Screenshot gesichert",
+  "es": "Captura guardada",
+  "fr": "Capture enregistrée",
+  "it": "Screenshot salvato",
+  "ja": "スクリーンショットを保存しました",
+  "ko": "스크린샷을 저장했습니다",
+  "pt-BR": "Captura de tela salva",
+  "zh-Hans": "截图已保存"
+ },
+ "Settings...": {
+  "de": "Einstellungen…",
+  "es": "Ajustes…",
+  "fr": "Réglages…",
+  "it": "Impostazioni…",
+  "ja": "設定…",
+  "ko": "설정…",
+  "pt-BR": "Configurações…",
+  "zh-Hans": "设置…"
+ },
+ "Shortcut for capturing an area": {
+  "de": "Tastenkürzel für die Bereichsaufnahme",
+  "es": "Atajo para capturar un área",
+  "fr": "Raccourci pour capturer une zone",
+  "it": "Scorciatoia per catturare un'area",
+  "ja": "範囲を撮影するショートカット",
+  "ko": "영역 캡처 단축키",
+  "pt-BR": "Atalho para capturar uma área",
+  "zh-Hans": "截取区域的快捷键"
+ },
+ "Shortcut for capturing the screen": {
+  "de": "Tastenkürzel für die Bildschirmaufnahme",
+  "es": "Atajo para capturar la pantalla",
+  "fr": "Raccourci pour capturer l'écran",
+  "it": "Scorciatoia per catturare lo schermo",
+  "ja": "画面を撮影するショートカット",
+  "ko": "화면 캡처 단축키",
+  "pt-BR": "Atalho para capturar a tela",
+  "zh-Hans": "截取屏幕的快捷键"
+ },
+ "Shortcut for recording": {
+  "de": "Tastenkürzel für die Aufnahme",
+  "es": "Atajo para grabar",
+  "fr": "Raccourci pour l'enregistrement",
+  "it": "Scorciatoia per la registrazione",
+  "ja": "録画のショートカット",
+  "ko": "녹화 단축키",
+  "pt-BR": "Atalho para gravar",
+  "zh-Hans": "录制的快捷键"
+ },
+ "Shortcut for saving the replay": {
+  "de": "Tastenkürzel zum Sichern des Replays",
+  "es": "Atajo para guardar la repetición",
+  "fr": "Raccourci pour enregistrer le replay",
+  "it": "Scorciatoia per salvare il replay",
+  "ja": "リプレイを保存するショートカット",
+  "ko": "리플레이 저장 단축키",
+  "pt-BR": "Atalho para salvar o replay",
+  "zh-Hans": "保存回放的快捷键"
+ },
+ "Shortcut for the toolbar": {
+  "de": "Tastenkürzel für die Symbolleiste",
+  "es": "Atajo para la barra de herramientas",
+  "fr": "Raccourci pour la barre d'outils",
+  "it": "Scorciatoia per la barra degli strumenti",
+  "ja": "ツールバーのショートカット",
+  "ko": "도구 모음 단축키",
+  "pt-BR": "Atalho para a barra de ferramentas",
+  "zh-Hans": "工具栏的快捷键"
+ },
+ "Shortcuts": {
+  "de": "Tastenkürzel",
+  "es": "Atajos",
+  "fr": "Raccourcis",
+  "it": "Scorciatoie",
+  "ja": "ショートカット",
+  "ko": "단축키",
+  "pt-BR": "Atalhos",
+  "zh-Hans": "快捷键"
+ },
+ "Show a preview after each capture": {
+  "de": "Nach jeder Aufnahme eine Vorschau zeigen",
+  "es": "Mostrar una vista previa tras cada captura",
+  "fr": "Afficher un aperçu après chaque capture",
+  "it": "Mostra un'anteprima dopo ogni cattura",
+  "ja": "撮影のたびにプレビューを表示",
+  "ko": "캡처할 때마다 미리보기 표시",
+  "pt-BR": "Mostrar uma prévia após cada captura",
+  "zh-Hans": "每次截取后显示预览"
+ },
+ "Show in folder": {
+  "de": "Im Ordner anzeigen",
+  "es": "Mostrar en la carpeta",
+  "fr": "Afficher dans le dossier",
+  "it": "Mostra nella cartella",
+  "ja": "フォルダーで表示",
+  "ko": "폴더에서 보기",
+  "pt-BR": "Mostrar na pasta",
+  "zh-Hans": "在文件夹中显示"
+ },
+ "Show pointer": {
+  "de": "Mauszeiger anzeigen",
+  "es": "Mostrar puntero",
+  "fr": "Afficher le pointeur",
+  "it": "Mostra puntatore",
+  "ja": "ポインターを表示",
+  "ko": "포인터 표시",
+  "pt-BR": "Mostrar ponteiro",
+  "zh-Hans": "显示指针"
+ },
+ "Show the mouse pointer": {
+  "de": "Mauszeiger anzeigen",
+  "es": "Mostrar el puntero del ratón",
+  "fr": "Afficher le pointeur de la souris",
+  "it": "Mostra il puntatore del mouse",
+  "ja": "マウスポインターを表示",
+  "ko": "마우스 포인터 표시",
+  "pt-BR": "Mostrar o ponteiro do mouse",
+  "zh-Hans": "显示鼠标指针"
+ },
+ "Show the webcam in recordings": {
+  "de": "Webcam in Aufnahmen anzeigen",
+  "es": "Mostrar la webcam en las grabaciones",
+  "fr": "Afficher la webcam dans les enregistrements",
+  "it": "Mostra la webcam nelle registrazioni",
+  "ja": "録画に Web カメラを表示",
+  "ko": "녹화에 웹캠 표시",
+  "pt-BR": "Mostrar a webcam nas gravações",
+  "zh-Hans": "在录制中显示摄像头"
+ },
+ "Show toolbar": {
+  "de": "Symbolleiste anzeigen",
+  "es": "Mostrar la barra de herramientas",
+  "fr": "Afficher la barre d'outils",
+  "it": "Mostra la barra degli strumenti",
+  "ja": "ツールバーを表示",
+  "ko": "도구 모음 표시",
+  "pt-BR": "Mostrar a barra de ferramentas",
+  "zh-Hans": "显示工具栏"
+ },
+ "Size": {
+  "de": "Größe",
+  "es": "Tamaño",
+  "fr": "Taille",
+  "it": "Dimensione",
+  "ja": "サイズ",
+  "ko": "크기",
+  "pt-BR": "Tamanho",
+  "zh-Hans": "大小"
+ },
+ "Slides and songs": {
+  "de": "Folien und Lieder",
+  "es": "Diapositivas y canciones",
+  "fr": "Diapositives et morceaux",
+  "it": "Diapositive e brani",
+  "ja": "スライドと楽曲",
+  "ko": "슬라이드 및 곡",
+  "pt-BR": "Slides e músicas",
+  "zh-Hans": "幻灯片和歌曲"
+ },
+ "Snap to keyframe": {
+  "de": "Am Keyframe einrasten",
+  "es": "Ajustar al fotograma clave",
+  "fr": "Aimanter sur l'image clé",
+  "it": "Aggancia al keyframe",
+  "ja": "キーフレームに合わせる",
+  "ko": "키프레임에 맞추기",
+  "pt-BR": "Encaixar no quadro-chave",
+  "zh-Hans": "对齐到关键帧"
+ },
+ "SnapEye": {
+  "de": "SnapEye",
+  "es": "SnapEye",
+  "fr": "SnapEye",
+  "it": "SnapEye",
+  "ja": "SnapEye",
+  "ko": "SnapEye",
+  "pt-BR": "SnapEye",
+  "zh-Hans": "SnapEye"
+ },
+ "SnapEye Captions": {
+  "de": "SnapEye Untertitel",
+  "es": "Subtítulos de SnapEye",
+  "fr": "Sous-titres SnapEye",
+  "it": "Sottotitoli di SnapEye",
+  "ja": "SnapEye 字幕",
+  "ko": "SnapEye 자막",
+  "pt-BR": "Legendas do SnapEye",
+  "zh-Hans": "SnapEye 字幕"
+ },
+ "SnapEye Markup": {
+  "de": "SnapEye Markierung",
+  "es": "Anotar con SnapEye",
+  "fr": "Annotation SnapEye",
+  "it": "Annotazione SnapEye",
+  "ja": "SnapEye マークアップ",
+  "ko": "SnapEye 마크업",
+  "pt-BR": "Anotação do SnapEye",
+  "zh-Hans": "SnapEye 标注"
+ },
+ "SnapEye Settings": {
+  "de": "SnapEye Einstellungen",
+  "es": "Ajustes de SnapEye",
+  "fr": "Réglages de SnapEye",
+  "it": "Impostazioni di SnapEye",
+  "ja": "SnapEye の設定",
+  "ko": "SnapEye 설정",
+  "pt-BR": "Configurações do SnapEye",
+  "zh-Hans": "SnapEye 设置"
+ },
+ "SnapEye Studio": {
+  "de": "SnapEye Studio",
+  "es": "SnapEye Studio",
+  "fr": "SnapEye Studio",
+  "it": "SnapEye Studio",
+  "ja": "SnapEye Studio",
+  "ko": "SnapEye Studio",
+  "pt-BR": "SnapEye Studio",
+  "zh-Hans": "SnapEye Studio"
+ },
+ "SnapEye Studio: switch cameras, mix sound, stream and record": {
+  "de": "SnapEye Studio: Kameras umschalten, Ton mischen, streamen und aufnehmen",
+  "es": "SnapEye Studio: cambia de cámara, mezcla el sonido, transmite y graba",
+  "fr": "SnapEye Studio : changez de caméra, mixez le son, diffusez et enregistrez",
+  "it": "SnapEye Studio: cambia telecamera, mixa l'audio, trasmetti in streaming e registra",
+  "ja": "SnapEye Studio: カメラの切り替え、音声のミックス、配信、録画",
+  "ko": "SnapEye Studio: 카메라 전환, 소리 믹싱, 스트리밍과 녹화",
+  "pt-BR": "SnapEye Studio: troque de câmera, mixe o som, transmita e grave",
+  "zh-Hans": "SnapEye Studio：切换摄像头、混音、推流与录制"
+ },
+ "SnapEye Toolbar": {
+  "de": "SnapEye Symbolleiste",
+  "es": "Barra de herramientas de SnapEye",
+  "fr": "Barre d'outils SnapEye",
+  "it": "Barra degli strumenti di SnapEye",
+  "ja": "SnapEye ツールバー",
+  "ko": "SnapEye 도구 모음",
+  "pt-BR": "Barra de ferramentas do SnapEye",
+  "zh-Hans": "SnapEye 工具栏"
+ },
+ "SnapEye Trim": {
+  "de": "SnapEye Kürzen",
+  "es": "Recortar con SnapEye",
+  "fr": "Couper avec SnapEye",
+  "it": "Taglio con SnapEye",
+  "ja": "SnapEye トリミング",
+  "ko": "SnapEye 트리밍",
+  "pt-BR": "Cortar no SnapEye",
+  "zh-Hans": "SnapEye 剪辑"
+ },
+ "SnapEye could not be fully removed": {
+  "de": "SnapEye konnte nicht vollständig entfernt werden",
+  "es": "No se pudo desinstalar SnapEye por completo",
+  "fr": "SnapEye n'a pas pu être entièrement supprimé",
+  "it": "Impossibile rimuovere completamente SnapEye",
+  "ja": "SnapEye を完全には削除できませんでした",
+  "ko": "SnapEye를 완전히 제거하지 못했습니다",
+  "pt-BR": "Não foi possível remover o SnapEye por completo",
+  "zh-Hans": "无法完全移除 SnapEye"
+ },
+ "SnapEye could not be installed": {
+  "de": "SnapEye konnte nicht installiert werden",
+  "es": "No se pudo instalar SnapEye",
+  "fr": "SnapEye n'a pas pu être installé",
+  "it": "Impossibile installare SnapEye",
+  "ja": "SnapEye をインストールできませんでした",
+  "ko": "SnapEye를 설치할 수 없습니다",
+  "pt-BR": "Não foi possível instalar o SnapEye",
+  "zh-Hans": "无法安装 SnapEye"
+ },
+ "SnapEye has been removed.": {
+  "de": "SnapEye wurde entfernt.",
+  "es": "SnapEye se ha desinstalado.",
+  "fr": "SnapEye a été supprimé.",
+  "it": "SnapEye è stato rimosso.",
+  "ja": "SnapEye を削除しました。",
+  "ko": "SnapEye를 제거했습니다.",
+  "pt-BR": "O SnapEye foi removido.",
+  "zh-Hans": "SnapEye 已移除。"
+ },
+ "SnapEye is installed in {1}.": {
+  "de": "SnapEye wurde in {1} installiert.",
+  "es": "SnapEye se ha instalado en {1}.",
+  "fr": "SnapEye est installé dans {1}.",
+  "it": "SnapEye è stato installato in {1}.",
+  "ja": "SnapEye を {1} にインストールしました。",
+  "ko": "SnapEye가 {1}에 설치되었습니다.",
+  "pt-BR": "O SnapEye foi instalado em {1}.",
+  "zh-Hans": "SnapEye 已安装到 {1}。"
+ },
+ "SnapEye now lives in the notification area, next to the clock, and stays out of your way. Press {1} any time for the toolbar, or {2} for an instant screenshot. You can close this window.": {
+  "de": "SnapEye läuft jetzt im Infobereich neben der Uhr und bleibt dir aus dem Weg. Drücke jederzeit {1} für die Symbolleiste oder {2} für einen sofortigen Screenshot. Du kannst dieses Fenster schließen.",
+  "es": "SnapEye ya está en el área de notificación, junto al reloj, y no te molesta. Pulsa {1} en cualquier momento para abrir la barra de herramientas, o {2} para una captura instantánea. Puedes cerrar esta ventana.",
+  "fr": "SnapEye vit désormais dans la zone de notification, à côté de l'horloge, et reste discret. Appuyez à tout moment sur {1} pour la barre d'outils, ou sur {2} pour une capture instantanée. Vous pouvez fermer cette fenêtre.",
+  "it": "SnapEye ora vive nell'area di notifica, accanto all'orologio, e non ti dà fastidio. Premi {1} in qualsiasi momento per la barra degli strumenti, oppure {2} per uno screenshot immediato. Puoi chiudere questa finestra.",
+  "ja": "SnapEye は時計の隣の通知領域に常駐し、作業のじゃまをしません。いつでも {1} でツールバー、{2} でスクリーンショットをすぐに撮影できます。このウィンドウは閉じて構いません。",
+  "ko": "SnapEye는 이제 시계 옆 알림 영역에 상주하며 작업을 방해하지 않습니다. 언제든 {1} 키를 누르면 도구 모음이, {2} 키를 누르면 즉시 스크린샷이 실행됩니다. 이 창은 닫아도 됩니다.",
+  "pt-BR": "O SnapEye agora fica na área de notificação, ao lado do relógio, sem atrapalhar. Pressione {1} a qualquer momento para abrir a barra de ferramentas, ou {2} para uma captura de tela instantânea. Você pode fechar esta janela.",
+  "zh-Hans": "SnapEye 现在常驻在时钟旁边的通知区域，不会打扰你。随时按 {1} 打开工具栏，按 {2} 立即截图。你可以关闭此窗口。"
+ },
+ "SnapEye: recording {1}": {
+  "de": "SnapEye: Aufnahme läuft {1}",
+  "es": "SnapEye: grabando {1}",
+  "fr": "SnapEye : enregistrement {1}",
+  "it": "SnapEye: registrazione {1}",
+  "ja": "SnapEye: 録画中 {1}",
+  "ko": "SnapEye: 녹화 중 {1}",
+  "pt-BR": "SnapEye: gravando {1}",
+  "zh-Hans": "SnapEye：正在录制 {1}"
+ },
+ "SnapEye: screenshots and screen recording": {
+  "de": "SnapEye: Screenshots und Bildschirmaufnahme",
+  "es": "SnapEye: capturas y grabación de pantalla",
+  "fr": "SnapEye : captures et enregistrement d'écran",
+  "it": "SnapEye: screenshot e registrazione dello schermo",
+  "ja": "SnapEye: スクリーンショットと画面録画",
+  "ko": "SnapEye: 스크린샷 및 화면 녹화",
+  "pt-BR": "SnapEye: capturas de tela e gravação de tela",
+  "zh-Hans": "SnapEye：截图与屏幕录制"
+ },
+ "Source code": {
+  "de": "Quellcode",
+  "es": "Código fuente",
+  "fr": "Code source",
+  "it": "Codice sorgente",
+  "ja": "ソースコード",
+  "ko": "소스 코드",
+  "pt-BR": "Código-fonte",
+  "zh-Hans": "源代码"
+ },
+ "Speech model folder": {
+  "de": "Ordner des Sprachmodells",
+  "es": "Carpeta del modelo de voz",
+  "fr": "Dossier du modèle vocal",
+  "it": "Cartella del modello vocale",
+  "ja": "音声モデルのフォルダー",
+  "ko": "음성 모델 폴더",
+  "pt-BR": "Pasta do modelo de voz",
+  "zh-Hans": "语音模型文件夹"
+ },
+ "Start": {
+  "de": "Beginn",
+  "es": "Inicio",
+  "fr": "Début",
+  "it": "Inizio",
+  "ja": "開始",
+  "ko": "시작",
+  "pt-BR": "Início",
+  "zh-Hans": "开始"
+ },
+ "Start SnapEye with Windows": {
+  "de": "SnapEye mit Windows starten",
+  "es": "Iniciar SnapEye con Windows",
+  "fr": "Lancer SnapEye avec Windows",
+  "it": "Avvia SnapEye con Windows",
+  "ja": "Windows の起動時に SnapEye を起動",
+  "ko": "Windows 시작 시 SnapEye 실행",
+  "pt-BR": "Iniciar o SnapEye com o Windows",
+  "zh-Hans": "随 Windows 启动 SnapEye"
+ },
+ "Start here": {
+  "de": "Hier beginnen",
+  "es": "Empezar aquí",
+  "fr": "Début ici",
+  "it": "Inizia qui",
+  "ja": "ここから開始",
+  "ko": "여기서 시작",
+  "pt-BR": "Começar aqui",
+  "zh-Hans": "从此开始"
+ },
+ "Start of the clip": {
+  "de": "Anfang des Clips",
+  "es": "Principio del clip",
+  "fr": "Début du clip",
+  "it": "Inizio della clip",
+  "ja": "クリップの開始位置",
+  "ko": "클립 시작",
+  "pt-BR": "Início do clipe",
+  "zh-Hans": "片段起点"
+ },
+ "Start or stop recording": {
+  "de": "Aufnahme starten oder beenden",
+  "es": "Iniciar o detener la grabación",
+  "fr": "Démarrer ou arrêter l'enregistrement",
+  "it": "Avvia o interrompi la registrazione",
+  "ja": "録画を開始または停止",
+  "ko": "녹화 시작 또는 중지",
+  "pt-BR": "Iniciar ou parar a gravação",
+  "zh-Hans": "开始或停止录制"
+ },
+ "Start recording": {
+  "de": "Aufnahme starten",
+  "es": "Iniciar grabación",
+  "fr": "Démarrer l'enregistrement",
+  "it": "Avvia registrazione",
+  "ja": "録画を開始",
+  "ko": "녹화 시작",
+  "pt-BR": "Iniciar gravação",
+  "zh-Hans": "开始录制"
+ },
+ "Start the clip here (I)": {
+  "de": "Clip hier beginnen lassen (I)",
+  "es": "Hacer que el clip empiece aquí (I)",
+  "fr": "Faire commencer le clip ici (I)",
+  "it": "Fai iniziare la clip qui (I)",
+  "ja": "クリップの開始位置をここにする (I)",
+  "ko": "클립 시작 지점을 여기로 (I)",
+  "pt-BR": "Começar o clipe aqui (I)",
+  "zh-Hans": "将片段起点设在此处 (I)"
+ },
+ "Starting Studio at sign-in is not available on this system yet": {
+  "de": "Studio beim Anmelden zu starten ist auf diesem System noch nicht verfügbar",
+  "es": "Iniciar Studio al iniciar sesión aún no está disponible en este sistema",
+  "fr": "Lancer le Studio à l'ouverture de session n'est pas encore possible sur ce système",
+  "it": "L'avvio di Studio all'accesso non è ancora disponibile su questo sistema",
+  "ja": "サインイン時に Studio を起動する機能は、このシステムではまだ利用できません",
+  "ko": "로그인 시 Studio를 시작하는 기능은 아직 이 시스템에서 사용할 수 없습니다",
+  "pt-BR": "Iniciar o Studio no login ainda não está disponível neste sistema",
+  "zh-Hans": "此系统暂不支持登录时自动启动 Studio"
+ },
+ "Stop recording": {
+  "de": "Aufnahme beenden",
+  "es": "Detener grabación",
+  "fr": "Arrêter l'enregistrement",
+  "it": "Interrompi registrazione",
+  "ja": "録画を停止",
+  "ko": "녹화 중지",
+  "pt-BR": "Parar gravação",
+  "zh-Hans": "停止录制"
+ },
+ "System sound": {
+  "de": "Systemton",
+  "es": "Sonido del sistema",
+  "fr": "Son du système",
+  "it": "Audio di sistema",
+  "ja": "システム音",
+  "ko": "시스템 소리",
+  "pt-BR": "Som do sistema",
+  "zh-Hans": "系统声音"
+ },
+ "Take a screenshot": {
+  "de": "Screenshot aufnehmen",
+  "es": "Hacer una captura",
+  "fr": "Prendre une capture",
+  "it": "Fai uno screenshot",
+  "ja": "スクリーンショットを撮影",
+  "ko": "스크린샷 찍기",
+  "pt-BR": "Tirar uma captura de tela",
+  "zh-Hans": "截图"
+ },
+ "Take a screenshot first.": {
+  "de": "Mach zuerst einen Screenshot.",
+  "es": "Haz una captura primero.",
+  "fr": "Faites d'abord une capture.",
+  "it": "Fai prima uno screenshot.",
+  "ja": "先にスクリーンショットを撮影してください。",
+  "ko": "먼저 스크린샷을 찍으세요.",
+  "pt-BR": "Faça uma captura de tela primeiro.",
+  "zh-Hans": "请先截一张图。"
+ },
+ "Teal": {
+  "de": "Petrol",
+  "es": "Verde azulado",
+  "fr": "Sarcelle",
+  "it": "Verde acqua",
+  "ja": "ティール",
+  "ko": "청록",
+  "pt-BR": "Verde-azulado",
+  "zh-Hans": "青绿"
+ },
+ "Text": {
+  "de": "Text",
+  "es": "Texto",
+  "fr": "Texte",
+  "it": "Testo",
+  "ja": "テキスト",
+  "ko": "텍스트",
+  "pt-BR": "Texto",
+  "zh-Hans": "文字"
+ },
+ "Text (T)": {
+  "de": "Text (T)",
+  "es": "Texto (T)",
+  "fr": "Texte (T)",
+  "it": "Testo (T)",
+  "ja": "テキスト (T)",
+  "ko": "텍스트 (T)",
+  "pt-BR": "Texto (T)",
+  "zh-Hans": "文字 (T)"
+ },
+ "Text to add": {
+  "de": "Hinzuzufügender Text",
+  "es": "Texto que añadir",
+  "fr": "Texte à ajouter",
+  "it": "Testo da aggiungere",
+  "ja": "追加するテキスト",
+  "ko": "추가할 텍스트",
+  "pt-BR": "Texto a adicionar",
+  "zh-Hans": "要添加的文字"
+ },
+ "That link is not one this app opens": {
+  "de": "Diesen Link öffnet die App nicht",
+  "es": "Esta aplicación no abre ese enlace",
+  "fr": "Cette application n'ouvre pas ce lien",
+  "it": "Questa app non apre quel link",
+  "ja": "このリンクはアプリでは開けません",
+  "ko": "이 앱에서 열 수 없는 링크입니다",
+  "pt-BR": "O aplicativo não abre esse link",
+  "zh-Hans": "此应用不会打开该链接"
+ },
+ "The camera component (studio_vcam_mf.dll) is not next to SnapEye.": {
+  "de": "Die Kamerakomponente (studio_vcam_mf.dll) liegt nicht neben SnapEye.",
+  "es": "El componente de cámara (studio_vcam_mf.dll) no está junto a SnapEye.",
+  "fr": "Le composant caméra (studio_vcam_mf.dll) n'est pas à côté de SnapEye.",
+  "it": "Il componente della fotocamera (studio_vcam_mf.dll) non si trova accanto a SnapEye.",
+  "ja": "カメラコンポーネント (studio_vcam_mf.dll) が SnapEye と同じ場所にありません。",
+  "ko": "카메라 구성 요소(studio_vcam_mf.dll)가 SnapEye와 같은 위치에 없습니다.",
+  "pt-BR": "O componente da câmera (studio_vcam_mf.dll) não está ao lado do SnapEye.",
+  "zh-Hans": "摄像头组件 (studio_vcam_mf.dll) 不在 SnapEye 旁边。"
+ },
+ "The clip would be only {1} long. Set where it starts and ends first (I and O).": {
+  "de": "Der Clip wäre nur {1} lang. Lege zuerst Anfang und Ende fest (I und O).",
+  "es": "El clip duraría solo {1}. Primero define dónde empieza y dónde termina (I y O).",
+  "fr": "Le clip ne durerait que {1}. Définissez d'abord son début et sa fin (I et O).",
+  "it": "La clip durerebbe solo {1}. Imposta prima dove inizia e dove finisce (I e O).",
+  "ja": "クリップの長さが {1} しかありません。先に開始位置と終了位置を設定してください (I と O)。",
+  "ko": "클립 길이가 {1}밖에 안 됩니다. 먼저 시작과 끝 지점을 지정하세요(I와 O).",
+  "pt-BR": "O clipe teria só {1}. Defina primeiro onde ele começa e termina (I e O).",
+  "zh-Hans": "片段只有 {1} 长。请先设定起点和终点（I 和 O）。"
+ },
+ "The file libvosk.dll from vosk-win64 (Apache-2.0)": {
+  "de": "Die Datei libvosk.dll aus vosk-win64 (Apache-2.0)",
+  "es": "El archivo libvosk.dll de vosk-win64 (Apache-2.0)",
+  "fr": "Le fichier libvosk.dll de vosk-win64 (Apache-2.0)",
+  "it": "Il file libvosk.dll di vosk-win64 (Apache-2.0)",
+  "ja": "vosk-win64 に含まれる libvosk.dll ファイル (Apache-2.0)",
+  "ko": "vosk-win64의 libvosk.dll 파일(Apache-2.0)",
+  "pt-BR": "O arquivo libvosk.dll do vosk-win64 (Apache-2.0)",
+  "zh-Hans": "vosk-win64 中的 libvosk.dll 文件（Apache-2.0）"
+ },
+ "The file window could not open: {1}": {
+  "de": "Das Dateifenster konnte nicht geöffnet werden: {1}",
+  "es": "No se pudo abrir la ventana de archivos: {1}",
+  "fr": "La fenêtre de fichiers n'a pas pu s'ouvrir : {1}",
+  "it": "Impossibile aprire la finestra dei file: {1}",
+  "ja": "ファイルのウィンドウを開けませんでした: {1}",
+  "ko": "파일 창을 열 수 없습니다: {1}",
+  "pt-BR": "Não foi possível abrir a janela de arquivos: {1}",
+  "zh-Hans": "无法打开文件窗口：{1}"
+ },
+ "The last seconds, when the replay buffer is on": {
+  "de": "Die letzten Sekunden, wenn der Replay-Puffer läuft",
+  "es": "Los últimos segundos, cuando el búfer de repetición está activado",
+  "fr": "Les dernières secondes, quand le tampon de replay est activé",
+  "it": "Gli ultimi secondi, quando il buffer di replay è attivo",
+  "ja": "リプレイバッファーがオンのときの、直近の数秒間",
+  "ko": "리플레이 버퍼가 켜져 있을 때의 마지막 몇 초",
+  "pt-BR": "Os últimos segundos, quando o buffer de replay está ativado",
+  "zh-Hans": "开启回放缓冲时，保存最近几秒"
+ },
+ "The phone remote couldn't start on port {1}: {2}": {
+  "de": "Die Smartphone-Fernbedienung konnte auf Port {1} nicht gestartet werden: {2}",
+  "es": "El control remoto móvil no pudo iniciarse en el puerto {1}: {2}",
+  "fr": "La télécommande par téléphone n'a pas pu démarrer sur le port {1} : {2}",
+  "it": "Il telecomando da telefono non è partito sulla porta {1}: {2}",
+  "ja": "スマートフォンリモコンをポート {1} で開始できませんでした: {2}",
+  "ko": "휴대폰 리모컨을 포트 {1}에서 시작하지 못했습니다: {2}",
+  "pt-BR": "O controle remoto pelo celular não pôde iniciar na porta {1}: {2}",
+  "zh-Hans": "手机遥控无法在端口 {1} 上启动：{2}"
+ },
+ "The picture. Drag to draw with the chosen tool.": {
+  "de": "Das Bild. Ziehen, um mit dem gewählten Werkzeug zu zeichnen.",
+  "es": "La imagen. Arrastra para dibujar con la herramienta elegida.",
+  "fr": "L'image. Faites glisser pour dessiner avec l'outil choisi.",
+  "it": "L'immagine. Trascina per disegnare con lo strumento scelto.",
+  "ja": "画像です。ドラッグして、選んだツールで描画します。",
+  "ko": "이미지입니다. 드래그하여 선택한 도구로 그립니다.",
+  "pt-BR": "A imagem. Arraste para desenhar com a ferramenta escolhida.",
+  "zh-Hans": "图片。拖动即可用所选工具绘制。"
+ },
+ "The recording": {
+  "de": "Die Aufnahme",
+  "es": "La grabación",
+  "fr": "L'enregistrement",
+  "it": "La registrazione",
+  "ja": "録画",
+  "ko": "녹화",
+  "pt-BR": "A gravação",
+  "zh-Hans": "录像"
+ },
+ "The replay buffer is off. Turn it on from the tray menu or in Settings.": {
+  "de": "Der Replay-Puffer ist aus. Schalte ihn im Tray-Menü oder in den Einstellungen ein.",
+  "es": "El búfer de repetición está desactivado. Actívalo desde el menú de la bandeja o en Ajustes.",
+  "fr": "Le tampon de replay est désactivé. Activez-le depuis le menu de la zone de notification ou dans les Réglages.",
+  "it": "Il buffer di replay è disattivato. Attivalo dal menu nell'area di notifica o in Impostazioni.",
+  "ja": "リプレイバッファーはオフです。トレイメニューまたは設定からオンにしてください。",
+  "ko": "리플레이 버퍼가 꺼져 있습니다. 트레이 메뉴나 설정에서 켜세요.",
+  "pt-BR": "O buffer de replay está desativado. Ative-o pelo menu da bandeja ou em Configurações.",
+  "zh-Hans": "回放缓冲已关闭。请在托盘菜单或设置中开启。"
+ },
+ "Thick": {
+  "de": "Dick",
+  "es": "Grueso",
+  "fr": "Épais",
+  "it": "Spesso",
+  "ja": "太い",
+  "ko": "굵게",
+  "pt-BR": "Grosso",
+  "zh-Hans": "粗"
+ },
+ "Thick (3)": {
+  "de": "Dick (3)",
+  "es": "Grueso (3)",
+  "fr": "Épais (3)",
+  "it": "Spesso (3)",
+  "ja": "太い (3)",
+  "ko": "굵게 (3)",
+  "pt-BR": "Grosso (3)",
+  "zh-Hans": "粗 (3)"
+ },
+ "Thickness": {
+  "de": "Stärke",
+  "es": "Grosor",
+  "fr": "Épaisseur",
+  "it": "Spessore",
+  "ja": "太さ",
+  "ko": "굵기",
+  "pt-BR": "Espessura",
+  "zh-Hans": "粗细"
+ },
+ "Thin": {
+  "de": "Dünn",
+  "es": "Fino",
+  "fr": "Fin",
+  "it": "Sottile",
+  "ja": "細い",
+  "ko": "얇게",
+  "pt-BR": "Fino",
+  "zh-Hans": "细"
+ },
+ "Thin (1)": {
+  "de": "Dünn (1)",
+  "es": "Fino (1)",
+  "fr": "Fin (1)",
+  "it": "Sottile (1)",
+  "ja": "細い (1)",
+  "ko": "얇게 (1)",
+  "pt-BR": "Fino (1)",
+  "zh-Hans": "细 (1)"
+ },
+ "This computer isn't on a network a phone can reach.": {
+  "de": "Dieser Computer ist in keinem Netzwerk, das ein Smartphone erreichen kann.",
+  "es": "Este equipo no está en una red a la que pueda llegar un móvil.",
+  "fr": "Cet ordinateur n'est pas sur un réseau accessible depuis un téléphone.",
+  "it": "Questo computer non è in una rete raggiungibile da un telefono.",
+  "ja": "このコンピューターは、スマートフォンから到達できるネットワークに接続されていません。",
+  "ko": "이 컴퓨터는 휴대폰이 접근할 수 있는 네트워크에 연결되어 있지 않습니다.",
+  "pt-BR": "Este computador não está em uma rede que um celular consiga alcançar.",
+  "zh-Hans": "这台电脑所在的网络，手机无法访问。"
+ },
+ "Timeline. Click to move the playhead.": {
+  "de": "Zeitleiste. Klicken, um den Abspielkopf zu bewegen.",
+  "es": "Línea de tiempo. Haz clic para mover el cabezal.",
+  "fr": "Ligne de temps. Cliquez pour déplacer la tête de lecture.",
+  "it": "Timeline. Fai clic per spostare la testina.",
+  "ja": "タイムライン。クリックして再生ヘッドを移動します。",
+  "ko": "타임라인. 클릭하여 재생 헤드를 이동합니다.",
+  "pt-BR": "Linha do tempo. Clique para mover a agulha.",
+  "zh-Hans": "时间轴。点击以移动播放头。"
+ },
+ "Timer": {
+  "de": "Timer",
+  "es": "Temporizador",
+  "fr": "Minuterie",
+  "it": "Timer",
+  "ja": "タイマー",
+  "ko": "타이머",
+  "pt-BR": "Temporizador",
+  "zh-Hans": "定时器"
+ },
+ "Tool": {
+  "de": "Werkzeug",
+  "es": "Herramienta",
+  "fr": "Outil",
+  "it": "Strumento",
+  "ja": "ツール",
+  "ko": "도구",
+  "pt-BR": "Ferramenta",
+  "zh-Hans": "工具"
+ },
+ "Top left": {
+  "de": "Oben links",
+  "es": "Arriba a la izquierda",
+  "fr": "En haut à gauche",
+  "it": "In alto a sinistra",
+  "ja": "左上",
+  "ko": "왼쪽 위",
+  "pt-BR": "Superior esquerdo",
+  "zh-Hans": "左上"
+ },
+ "Top right": {
+  "de": "Oben rechts",
+  "es": "Arriba a la derecha",
+  "fr": "En haut à droite",
+  "it": "In alto a destra",
+  "ja": "右上",
+  "ko": "오른쪽 위",
+  "pt-BR": "Superior direito",
+  "zh-Hans": "右上"
+ },
+ "Trim": {
+  "de": "Kürzen",
+  "es": "Cortar",
+  "fr": "Couper",
+  "it": "Taglia",
+  "ja": "トリミング",
+  "ko": "트리밍",
+  "pt-BR": "Cortar",
+  "zh-Hans": "剪辑"
+ },
+ "Trim last recording": {
+  "de": "Letzte Aufnahme kürzen",
+  "es": "Cortar la última grabación",
+  "fr": "Couper le dernier enregistrement",
+  "it": "Taglia l'ultima registrazione",
+  "ja": "直前の録画をトリミング",
+  "ko": "마지막 녹화 트리밍",
+  "pt-BR": "Cortar a última gravação",
+  "zh-Hans": "剪辑最近一次录制"
+ },
+ "Turn off the replay buffer": {
+  "de": "Replay-Puffer ausschalten",
+  "es": "Desactivar el búfer de repetición",
+  "fr": "Désactiver le tampon de replay",
+  "it": "Disattiva il buffer di replay",
+  "ja": "リプレイバッファーをオフにする",
+  "ko": "리플레이 버퍼 끄기",
+  "pt-BR": "Desativar o buffer de replay",
+  "zh-Hans": "关闭回放缓冲"
+ },
+ "Turn off the virtual camera": {
+  "de": "Virtuelle Kamera ausschalten",
+  "es": "Desactivar la cámara virtual",
+  "fr": "Désactiver la caméra virtuelle",
+  "it": "Disattiva la videocamera virtuale",
+  "ja": "仮想カメラをオフにする",
+  "ko": "가상 카메라 끄기",
+  "pt-BR": "Desativar a câmera virtual",
+  "zh-Hans": "关闭虚拟摄像头"
+ },
+ "Turn on the replay buffer": {
+  "de": "Replay-Puffer einschalten",
+  "es": "Activar el búfer de repetición",
+  "fr": "Activer le tampon de replay",
+  "it": "Attiva il buffer di replay",
+  "ja": "リプレイバッファーをオンにする",
+  "ko": "리플레이 버퍼 켜기",
+  "pt-BR": "Ativar o buffer de replay",
+  "zh-Hans": "开启回放缓冲"
+ },
+ "Undo": {
+  "de": "Rückgängig",
+  "es": "Deshacer",
+  "fr": "Annuler",
+  "it": "Annulla",
+  "ja": "取り消し",
+  "ko": "실행 취소",
+  "pt-BR": "Desfazer",
+  "zh-Hans": "撤销"
+ },
+ "Undo (Ctrl+Z)": {
+  "de": "Rückgängig (Ctrl+Z)",
+  "es": "Deshacer (Ctrl+Z)",
+  "fr": "Annuler (Ctrl+Z)",
+  "it": "Annulla (Ctrl+Z)",
+  "ja": "取り消し (Ctrl+Z)",
+  "ko": "실행 취소 (Ctrl+Z)",
+  "pt-BR": "Desfazer (Ctrl+Z)",
+  "zh-Hans": "撤销 (Ctrl+Z)"
+ },
+ "Use the graphics card to encode": {
+  "de": "Grafikkarte zum Kodieren verwenden",
+  "es": "Usar la tarjeta gráfica para codificar",
+  "fr": "Utiliser la carte graphique pour l'encodage",
+  "it": "Usa la scheda grafica per la codifica",
+  "ja": "グラフィックスカードでエンコード",
+  "ko": "그래픽 카드로 인코딩",
+  "pt-BR": "Usar a placa de vídeo para codificar",
+  "zh-Hans": "使用显卡编码"
+ },
+ "VR headset": {
+  "de": "VR-Headset",
+  "es": "Casco VR",
+  "fr": "Casque VR",
+  "it": "Visore VR",
+  "ja": "VR ヘッドセット",
+  "ko": "VR 헤드셋",
+  "pt-BR": "Headset de RV",
+  "zh-Hans": "VR 头显"
+ },
+ "Version {1}": {
+  "de": "Version {1}",
+  "es": "Versión {1}",
+  "fr": "Version {1}",
+  "it": "Versione {1}",
+  "ja": "バージョン {1}",
+  "ko": "버전 {1}",
+  "pt-BR": "Versão {1}",
+  "zh-Hans": "版本 {1}"
+ },
+ "Video and sound": {
+  "de": "Video und Ton",
+  "es": "Vídeo y sonido",
+  "fr": "Vidéo et son",
+  "it": "Video e audio",
+  "ja": "動画と音声",
+  "ko": "비디오 및 소리",
+  "pt-BR": "Vídeo e som",
+  "zh-Hans": "视频和声音"
+ },
+ "Virtual camera": {
+  "de": "Virtuelle Kamera",
+  "es": "Cámara virtual",
+  "fr": "Caméra virtuelle",
+  "it": "Videocamera virtuale",
+  "ja": "仮想カメラ",
+  "ko": "가상 카메라",
+  "pt-BR": "Câmera virtual",
+  "zh-Hans": "虚拟摄像头"
+ },
+ "Virtual camera off": {
+  "de": "Virtuelle Kamera aus",
+  "es": "Cámara virtual desactivada",
+  "fr": "Caméra virtuelle désactivée",
+  "it": "Videocamera virtuale disattivata",
+  "ja": "仮想カメラをオフにしました",
+  "ko": "가상 카메라 꺼짐",
+  "pt-BR": "Câmera virtual desativada",
+  "zh-Hans": "虚拟摄像头已关闭"
+ },
+ "Virtual camera on: pick \"SnapEye Camera\" in your meeting app": {
+  "de": "Virtuelle Kamera an: Wähle „SnapEye Camera“ in deiner Meeting-App",
+  "es": "Cámara virtual activada: elige «SnapEye Camera» en tu aplicación de reuniones",
+  "fr": "Caméra virtuelle activée : choisissez « SnapEye Camera » dans votre application de réunion",
+  "it": "Videocamera virtuale attiva: scegli «SnapEye Camera» nella tua app per riunioni",
+  "ja": "仮想カメラをオンにしました。会議アプリで「SnapEye Camera」を選んでください",
+  "ko": "가상 카메라 켜짐: 화상 회의 앱에서 \"SnapEye Camera\"를 선택하세요",
+  "pt-BR": "Câmera virtual ativada: escolha \"SnapEye Camera\" no seu aplicativo de reunião",
+  "zh-Hans": "虚拟摄像头已开启：请在会议应用中选择“SnapEye Camera”"
+ },
+ "Virtual camera: screen and webcam": {
+  "de": "Virtuelle Kamera: Bildschirm und Webcam",
+  "es": "Cámara virtual: pantalla y webcam",
+  "fr": "Caméra virtuelle : écran et webcam",
+  "it": "Videocamera virtuale: schermo e webcam",
+  "ja": "仮想カメラ: 画面と Web カメラ",
+  "ko": "가상 카메라: 화면과 웹캠",
+  "pt-BR": "Câmera virtual: tela e webcam",
+  "zh-Hans": "虚拟摄像头：屏幕与摄像头"
+ },
+ "Vosk library": {
+  "de": "Vosk-Bibliothek",
+  "es": "Biblioteca Vosk",
+  "fr": "Bibliothèque Vosk",
+  "it": "Libreria Vosk",
+  "ja": "Vosk ライブラリ",
+  "ko": "Vosk 라이브러리",
+  "pt-BR": "Biblioteca Vosk",
+  "zh-Hans": "Vosk 库"
+ },
+ "WebP": {
+  "de": "WebP",
+  "es": "WebP",
+  "fr": "WebP",
+  "it": "WebP",
+  "ja": "WebP",
+  "ko": "WebP",
+  "pt-BR": "WebP",
+  "zh-Hans": "WebP"
+ },
+ "Webcam": {
+  "de": "Webcam",
+  "es": "Webcam",
+  "fr": "Webcam",
+  "it": "Webcam",
+  "ja": "Web カメラ",
+  "ko": "웹캠",
+  "pt-BR": "Webcam",
+  "zh-Hans": "网络摄像头"
+ },
+ "Webcam overlay": {
+  "de": "Webcam-Einblendung",
+  "es": "Superposición de la webcam",
+  "fr": "Incrustation de la webcam",
+  "it": "Sovrapposizione webcam",
+  "ja": "Web カメラのオーバーレイ",
+  "ko": "웹캠 오버레이",
+  "pt-BR": "Sobreposição da webcam",
+  "zh-Hans": "摄像头画中画"
+ },
+ "White": {
+  "de": "Weiß",
+  "es": "Blanco",
+  "fr": "Blanc",
+  "it": "Bianco",
+  "ja": "白",
+  "ko": "흰색",
+  "pt-BR": "Branco",
+  "zh-Hans": "白色"
+ },
+ "Window": {
+  "de": "Fenster",
+  "es": "Ventana",
+  "fr": "Fenêtre",
+  "it": "Finestra",
+  "ja": "ウィンドウ",
+  "ko": "창",
+  "pt-BR": "Janela",
+  "zh-Hans": "窗口"
+ },
+ "Windows error {1}": {
+  "de": "Windows-Fehler {1}",
+  "es": "Error de Windows {1}",
+  "fr": "Erreur Windows {1}",
+  "it": "Errore di Windows {1}",
+  "ja": "Windows エラー {1}",
+  "ko": "Windows 오류 {1}",
+  "pt-BR": "Erro do Windows {1}",
+  "zh-Hans": "Windows 错误 {1}"
+ },
+ "Windows may ask to allow SnapEye on private networks the first time. Allow it there, not on public networks.": {
+  "de": "Windows fragt beim ersten Mal möglicherweise, ob SnapEye in privaten Netzwerken zugelassen werden soll. Erlaube es dort, nicht in öffentlichen Netzwerken.",
+  "es": "Es posible que Windows pida permitir SnapEye en redes privadas la primera vez. Permítelo ahí, no en redes públicas.",
+  "fr": "Windows peut demander la première fois d'autoriser SnapEye sur les réseaux privés. Autorisez-le là, pas sur les réseaux publics.",
+  "it": "La prima volta Windows potrebbe chiedere di consentire SnapEye nelle reti private. Consentilo lì, non nelle reti pubbliche.",
+  "ja": "初回は Windows からプライベートネットワークでの SnapEye の許可を求められることがあります。プライベートネットワークでのみ許可し、パブリックネットワークでは許可しないでください。",
+  "ko": "처음에는 Windows가 비공개 네트워크에서 SnapEye를 허용할지 물을 수 있습니다. 비공개 네트워크에서만 허용하고, 공용 네트워크에서는 허용하지 마세요.",
+  "pt-BR": "Na primeira vez, o Windows pode pedir para permitir o SnapEye em redes privadas. Permita lá, não em redes públicas.",
+  "zh-Hans": "首次使用时，Windows 可能会询问是否允许 SnapEye 使用专用网络。请只在专用网络上允许，不要在公用网络上允许。"
+ },
+ "You're all set.": {
+  "de": "Alles bereit.",
+  "es": "Todo listo.",
+  "fr": "Tout est prêt.",
+  "it": "Tutto pronto.",
+  "ja": "準備が整いました。",
+  "ko": "준비가 끝났습니다.",
+  "pt-BR": "Tudo pronto.",
+  "zh-Hans": "一切就绪。"
+ },
+ "application sound": {
+  "de": "Anwendungston",
+  "es": "sonido de una aplicación",
+  "fr": "son d'une application",
+  "it": "audio di un'app",
+  "ja": "アプリの音",
+  "ko": "앱 소리",
+  "pt-BR": "som de um aplicativo",
+  "zh-Hans": "应用声音"
+ },
+ "arrow": {
+  "de": "Pfeil",
+  "es": "flecha",
+  "fr": "flèche",
+  "it": "freccia",
+  "ja": "矢印",
+  "ko": "화살표",
+  "pt-BR": "seta",
+  "zh-Hans": "箭头"
+ },
+ "box": {
+  "de": "Rahmen",
+  "es": "cuadro",
+  "fr": "cadre",
+  "it": "riquadro",
+  "ja": "四角",
+  "ko": "상자",
+  "pt-BR": "caixa",
+  "zh-Hans": "方框"
+ },
+ "captions not saved: {1}": {
+  "de": "Untertitel nicht gesichert: {1}",
+  "es": "subtítulos no guardados: {1}",
+  "fr": "sous-titres non enregistrés : {1}",
+  "it": "sottotitoli non salvati: {1}",
+  "ja": "字幕は保存されませんでした: {1}",
+  "ko": "자막 저장 안 됨: {1}",
+  "pt-BR": "legendas não salvas: {1}",
+  "zh-Hans": "字幕未保存：{1}"
+ },
+ "could not copy the app: {1}": {
+  "de": "die App konnte nicht kopiert werden: {1}",
+  "es": "no se pudo copiar la aplicación: {1}",
+  "fr": "impossible de copier l'application : {1}",
+  "it": "impossibile copiare l'app: {1}",
+  "ja": "アプリをコピーできませんでした: {1}",
+  "ko": "앱을 복사할 수 없습니다: {1}",
+  "pt-BR": "não foi possível copiar o aplicativo: {1}",
+  "zh-Hans": "无法复制应用：{1}"
+ },
+ "could not copy the command-line tool: {1}": {
+  "de": "das Befehlszeilenprogramm konnte nicht kopiert werden: {1}",
+  "es": "no se pudo copiar la herramienta de línea de comandos: {1}",
+  "fr": "impossible de copier l'outil en ligne de commande : {1}",
+  "it": "impossibile copiare lo strumento da riga di comando: {1}",
+  "ja": "コマンドラインツールをコピーできませんでした: {1}",
+  "ko": "명령줄 도구를 복사할 수 없습니다: {1}",
+  "pt-BR": "não foi possível copiar a ferramenta de linha de comando: {1}",
+  "zh-Hans": "无法复制命令行工具：{1}"
+ },
+ "could not copy to {1}: {2}": {
+  "de": "konnte nicht nach {1} kopiert werden: {2}",
+  "es": "no se pudo copiar a {1}: {2}",
+  "fr": "impossible de copier vers {1} : {2}",
+  "it": "impossibile copiare in {1}: {2}",
+  "ja": "{1} にコピーできませんでした: {2}",
+  "ko": "{1}(으)로 복사할 수 없습니다: {2}",
+  "pt-BR": "não foi possível copiar para {1}: {2}",
+  "zh-Hans": "无法复制到 {1}：{2}"
+ },
+ "could not create {1}: {2}": {
+  "de": "{1} konnte nicht erstellt werden: {2}",
+  "es": "no se pudo crear {1}: {2}",
+  "fr": "impossible de créer {1} : {2}",
+  "it": "impossibile creare {1}: {2}",
+  "ja": "{1} を作成できませんでした: {2}",
+  "ko": "{1}을(를) 만들 수 없습니다: {2}",
+  "pt-BR": "não foi possível criar {1}: {2}",
+  "zh-Hans": "无法创建 {1}：{2}"
+ },
+ "crop": {
+  "de": "Zuschnitt",
+  "es": "recorte",
+  "fr": "recadrage",
+  "it": "ritaglio",
+  "ja": "切り抜き",
+  "ko": "자르기",
+  "pt-BR": "recorte",
+  "zh-Hans": "裁剪"
+ },
+ "frame {1}": {
+  "de": "Bild {1}",
+  "es": "fotograma {1}",
+  "fr": "image {1}",
+  "it": "fotogramma {1}",
+  "ja": "フレーム {1}",
+  "ko": "프레임 {1}",
+  "pt-BR": "quadro {1}",
+  "zh-Hans": "第 {1} 帧"
+ },
+ "hide": {
+  "de": "verbergen",
+  "es": "ocultar",
+  "fr": "masquer",
+  "it": "nascondi",
+  "ja": "隠す",
+  "ko": "가리기",
+  "pt-BR": "ocultar",
+  "zh-Hans": "遮盖"
+ },
+ "instant copy": {
+  "de": "sofortige Kopie",
+  "es": "copia instantánea",
+  "fr": "copie instantanée",
+  "it": "copia istantanea",
+  "ja": "即時コピー",
+  "ko": "즉시 복사",
+  "pt-BR": "cópia instantânea",
+  "zh-Hans": "即时复制"
+ },
+ "microphone": {
+  "de": "Mikrofon",
+  "es": "micrófono",
+  "fr": "micro",
+  "it": "microfono",
+  "ja": "マイク",
+  "ko": "마이크",
+  "pt-BR": "microfone",
+  "zh-Hans": "麦克风"
+ },
+ "re-encoded": {
+  "de": "neu kodiert",
+  "es": "recodificado",
+  "fr": "réencodé",
+  "it": "ricodificato",
+  "ja": "再エンコード済み",
+  "ko": "재인코딩됨",
+  "pt-BR": "recodificado",
+  "zh-Hans": "已重新编码"
+ },
+ "system sound": {
+  "de": "Systemton",
+  "es": "sonido del sistema",
+  "fr": "son du système",
+  "it": "audio di sistema",
+  "ja": "システム音",
+  "ko": "시스템 소리",
+  "pt-BR": "som do sistema",
+  "zh-Hans": "系统声音"
+ },
+ "text": {
+  "de": "Text",
+  "es": "texto",
+  "fr": "texte",
+  "it": "testo",
+  "ja": "テキスト",
+  "ko": "텍스트",
+  "pt-BR": "texto",
+  "zh-Hans": "文字"
+ },
+ "the clip would be only {1} s long; set where it starts and ends first": {
+  "de": "der Clip wäre nur {1} s lang; lege zuerst Anfang und Ende fest",
+  "es": "el clip duraría solo {1} s; define primero dónde empieza y termina",
+  "fr": "le clip ne durerait que {1} s ; définissez d'abord son début et sa fin",
+  "it": "la clip durerebbe solo {1} s; imposta prima inizio e fine",
+  "ja": "クリップの長さが {1} 秒しかありません。先に開始位置と終了位置を設定してください",
+  "ko": "클립 길이가 {1}초밖에 안 됩니다. 먼저 시작과 끝 지점을 지정하세요",
+  "pt-BR": "o clipe teria apenas {1} s; defina primeiro onde começa e termina",
+  "zh-Hans": "片段只有 {1} 秒长；请先设定起点和终点"
+ },
+ "there is no picture to mark up": {
+  "de": "es gibt kein Bild zum Markieren",
+  "es": "no hay ninguna imagen que anotar",
+  "fr": "il n'y a aucune image à annoter",
+  "it": "non c'è nessuna immagine da annotare",
+  "ja": "マークアップする画像がありません",
+  "ko": "마크업할 이미지가 없습니다",
+  "pt-BR": "não há nenhuma imagem para anotar",
+  "zh-Hans": "没有可标注的图片"
+ },
+ "there is no recording to trim": {
+  "de": "es gibt keine Aufnahme zum Kürzen",
+  "es": "no hay ninguna grabación que cortar",
+  "fr": "il n'y a aucun enregistrement à couper",
+  "it": "non c'è nessuna registrazione da tagliare",
+  "ja": "トリミングする録画がありません",
+  "ko": "트리밍할 녹화가 없습니다",
+  "pt-BR": "não há nenhuma gravação para cortar",
+  "zh-Hans": "没有可剪辑的录像"
+ },
+ "with sound": {
+  "de": "mit Ton",
+  "es": "con sonido",
+  "fr": "avec le son",
+  "it": "con audio",
+  "ja": "音声あり",
+  "ko": "소리 포함",
+  "pt-BR": "com som",
+  "zh-Hans": "含声音"
+ },
+ "with {1}": {
+  "de": "mit {1}",
+  "es": "con {1}",
+  "fr": "avec {1}",
+  "it": "con {1}",
+  "ja": "{1}あり",
+  "ko": "{1} 포함",
+  "pt-BR": "com {1}",
+  "zh-Hans": "含{1}"
+ },
+ "{1} (not running)": {
+  "de": "{1} (läuft nicht)",
+  "es": "{1} (no se está ejecutando)",
+  "fr": "{1} (non lancée)",
+  "it": "{1} (non in esecuzione)",
+  "ja": "{1} (実行されていません)",
+  "ko": "{1} (실행 중 아님)",
+  "pt-BR": "{1} (não está em execução)",
+  "zh-Hans": "{1}（未运行）"
+ },
+ "{1} (playing)": {
+  "de": "{1} (spielt Ton)",
+  "es": "{1} (reproduciendo)",
+  "fr": "{1} (en lecture)",
+  "it": "{1} (in riproduzione)",
+  "ja": "{1} (再生中)",
+  "ko": "{1} (재생 중)",
+  "pt-BR": "{1} (reproduzindo)",
+  "zh-Hans": "{1}（播放中）"
+ },
+ "{1} and {2}": {
+  "de": "{1} und {2}",
+  "es": "{1} y {2}",
+  "fr": "{1} et {2}",
+  "it": "{1} e {2}",
+  "ja": "{1}と{2}",
+  "ko": "{1} 및 {2}",
+  "pt-BR": "{1} e {2}",
+  "zh-Hans": "{1}和{2}"
+ },
+ "{1} captions saved beside it": {
+  "de": "{1} Untertitel daneben gesichert",
+  "es": "{1} subtítulos guardados junto al vídeo",
+  "fr": "{1} sous-titres enregistrés à côté",
+  "it": "{1} sottotitoli salvati accanto al video",
+  "ja": "隣に {1} 件の字幕を保存",
+  "ko": "옆에 자막 {1}개 저장됨",
+  "pt-BR": "{1} legendas salvas ao lado",
+  "zh-Hans": "旁边已保存 {1} 条字幕"
+ },
+ "{1} minutes": {
+  "de": "{1} Minuten",
+  "es": "{1} minutos",
+  "fr": "{1} minutes",
+  "it": "{1} minuti",
+  "ja": "{1} 分",
+  "ko": "{1}분",
+  "pt-BR": "{1} minutos",
+  "zh-Hans": "{1} 分钟"
+ },
+ "{1} seconds": {
+  "de": "{1} Sekunden",
+  "es": "{1} segundos",
+  "fr": "{1} secondes",
+  "it": "{1} secondi",
+  "ja": "{1} 秒",
+  "ko": "{1}초",
+  "pt-BR": "{1} segundos",
+  "zh-Hans": "{1} 秒"
+ },
+ "{1}, {2}": {
+  "de": "{1}, {2}",
+  "es": "{1}, {2}",
+  "fr": "{1}, {2}",
+  "it": "{1}, {2}",
+  "ja": "{1}、{2}",
+  "ko": "{1}, {2}",
+  "pt-BR": "{1}, {2}",
+  "zh-Hans": "{1}，{2}"
+ },
+ "{1}. Note: {2}": {
+  "de": "{1}. Hinweis: {2}",
+  "es": "{1}. Nota: {2}",
+  "fr": "{1}. Remarque : {2}",
+  "it": "{1}. Nota: {2}",
+  "ja": "{1}。注: {2}",
+  "ko": "{1}. 참고: {2}",
+  "pt-BR": "{1}. Observação: {2}",
+  "zh-Hans": "{1}。注意：{2}"
+ }
+}

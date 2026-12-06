@@ -32,7 +32,7 @@ s_test()      { nice cargo test --workspace --locked; }
 # Playwright drives the browsers it finds in its cache; Chromium is pointed at the cached Chrome for Testing.
 chromium_path() { ls "$HOME"/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/*.app/Contents/MacOS/* 2>/dev/null | head -1; }
 s_web()       { (cd web-tests && npm ci --silent && export CHROMIUM_PATH="$(chromium_path)" && npm test && for b in chromium webkit; do echo "-- engine $b"; BROWSER=$b npm run browser || exit 1; done); }
-s_studio()    { (cd web-tests && npm ci --silent && export CHROMIUM_PATH="$(chromium_path)" && npm run studio && npm run slides); }
+s_studio()    { (cd web-tests && npm ci --silent && export CHROMIUM_PATH="$(chromium_path)" && npm run studio && npm run i18n && npm run slides); }
 s_apple()     { (cd apple/SnapEyeKit && swift test) && (cd apple/macOS && swift test 2>/dev/null || true); }
 s_android()   { (cd android && ./gradlew --no-daemon testDebugUnitTest); }
 stage() { case "$1" in

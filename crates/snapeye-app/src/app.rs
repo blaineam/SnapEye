@@ -2,6 +2,7 @@
 //! the global shortcuts, the tray menu and the toolbar all end up in `handle_action`. Captures
 //! run on their own threads; the small web pages in `ui/` are only the faces on top.
 
+use crate::i18n::{t, tf};
 use crate::install;
 use serde::Serialize;
 use snapeye_core::{
@@ -53,6 +54,8 @@ pub(crate) struct Toast {
     detail: String,
     path: Option<String>,
     data_url: Option<String>,
+    /// A screenshot the markup window can open (the preview offers "Mark up").
+    markable: bool,
 }
 
 impl Toast {
@@ -68,6 +71,7 @@ impl Toast {
             detail,
             path,
             data_url,
+            markable: false,
         }
     }
 }
@@ -82,6 +86,7 @@ pub(crate) fn toast_with(app: &AppHandle, title: &str, detail: &str, kind: &str)
             detail: detail.into(),
             path: None,
             data_url: None,
+            markable: false,
         },
     );
 }
@@ -160,11 +165,18 @@ pub fn run() {
         match install::install(quiet) {
             Ok(dir) => {
                 if !quiet {
-                    say("SnapEye", &format!("SnapEye is installed in {}.\n\nIt starts with Windows and lives in the notification area. Press Ctrl+Shift+5 for the toolbar.", dir.display()));
+                    say(
+                        "SnapEye",
+                        &format!(
+                            "{}\n\n{}",
+                            tf("SnapEye is installed in {1}.", &[&dir.display().to_string()]),
+                            t("It starts with Windows and lives in the notification area. Press Ctrl+Shift+5 for the toolbar.")
+                        ),
+                    );
                 }
             }
             Err(e) => {
-                say("SnapEye could not be installed", &e);
+                say(&t("SnapEye could not be installed"), &e);
                 std::process::exit(1);
             }
         }
@@ -172,11 +184,11 @@ pub fn run() {
     }
     if has("--uninstall") {
         if let Err(e) = install::uninstall(has("--keep-data")) {
-            say("SnapEye could not be fully removed", &e);
+            say(&t("SnapEye could not be fully removed"), &e);
             std::process::exit(1);
         }
         if !quiet {
-            say("SnapEye", "SnapEye has been removed.");
+            say("SnapEye", &t("SnapEye has been removed."));
         }
         return;
     }
@@ -299,60 +311,62 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
     let record = item(
         "record",
         if state(app).recording.lock().unwrap().is_some() {
-            "Stop recording"
+            t("Stop recording")
         } else {
-            "Start recording"
-        },
+            t("Start recording")
+        }
+        .as_str(),
     )?;
     let mut entries: Vec<Box<dyn tauri::menu::IsMenuItem<Wry>>> = vec![
-        Box::new(item("screen", "Capture screen")?),
-        Box::new(item("area", "Capture area")?),
-        Box::new(item("window", "Capture window")?),
+        Box::new(item("screen", &t("Capture screen"))?),
+        Box::new(item("area", &t("Capture area"))?),
+        Box::new(item("window", &t("Capture window"))?),
         Box::new(record.clone()),
         Box::new(PredefinedMenuItem::separator(app)?),
-        Box::new(item("studio", "Open Studio")?),
+        Box::new(item("studio", &t("Open Studio"))?),
     ];
     if let Some(name) = vr {
         entries.push(Box::new(PredefinedMenuItem::separator(app)?));
         entries.push(Box::new(item(
             "vr_shot_left",
-            &format!("Capture {name}: left eye"),
+            &tf("Capture {1}: left eye", &[name]),
         )?));
         entries.push(Box::new(item(
             "vr_shot_right",
-            &format!("Capture {name}: right eye"),
+            &tf("Capture {1}: right eye", &[name]),
         )?));
         entries.push(Box::new(item(
             "vr_record_left",
-            &format!("Record {name}: left eye"),
+            &tf("Record {1}: left eye", &[name]),
         )?));
         entries.push(Box::new(item(
             "vr_record_right",
-            &format!("Record {name}: right eye"),
+            &tf("Record {1}: right eye", &[name]),
         )?));
         entries.push(Box::new(PredefinedMenuItem::separator(app)?));
     }
     entries.push(Box::new(item(
         "replay_save",
-        "Save the last seconds (replay)",
+        &t("Save the last seconds (replay)"),
     )?));
     let replay_toggle = item(
         "replay_toggle",
         if state(app).replay.try_lock().is_ok_and(|g| g.is_some()) {
-            "Turn off the replay buffer"
+            t("Turn off the replay buffer")
         } else {
-            "Turn on the replay buffer"
-        },
+            t("Turn on the replay buffer")
+        }
+        .as_str(),
     )?;
     entries.push(Box::new(replay_toggle.clone()));
     #[cfg(windows)]
-    entries.push(Box::new(item("vcam", crate::quick_vcam::menu_text())?));
-    entries.push(Box::new(item("toolbar", "Show toolbar")?));
-    entries.push(Box::new(item("markup", "Mark up last screenshot")?));
-    entries.push(Box::new(item("trim", "Trim last recording")?));
+    entries.push(Box::new(item("vcam", &crate::quick_vcam::menu_text())?));
+    entries.push(Box::new(item("toolbar", &t("Show toolbar"))?));
+    entries.push(Box::new(item("markup", &t("Mark up last screenshot"))?));
+    entries.push(Box::new(item("trim", &t("Trim last recording"))?));
     entries.push(Box::new(PredefinedMenuItem::separator(app)?));
-    entries.push(Box::new(item("settings", "Settings...")?));
-    entries.push(Box::new(item("quit", "Quit SnapEye")?));
+    entries.push(Box::new(item("settings", &t("Settings..."))?));
+    entries.push(Box::new(item("quit", &t("Quit SnapEye"))?));
     let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = entries.iter().map(|b| b.as_ref()).collect();
     let menu = Menu::with_items(app, &refs)?;
     *state(app).record_item.lock().unwrap() = Some(record);
@@ -461,8 +475,8 @@ fn handle_action(app: &AppHandle, name: &str) {
             std::thread::spawn(move || {
                 let settings = state(&app).settings.lock().unwrap().clone();
                 match crate::quick_vcam::toggle(&settings) {
-                    Ok(msg) => toast_with(&app, "Virtual camera", &msg, "video"),
-                    Err(e) => toast_with(&app, "Virtual camera", &e, "error"),
+                    Ok(msg) => toast_with(&app, &t("Virtual camera"), &msg, "video"),
+                    Err(e) => toast_with(&app, &t("Virtual camera"), &e, "error"),
                 }
                 if let (Some(tray), Ok(menu)) = (
                     app.tray_by_id("main"),
@@ -519,10 +533,11 @@ fn spawn_capture(app: &AppHandle, kind: Kind) {
                 &app,
                 Toast {
                     kind: "error".into(),
-                    title: "Couldn't capture".into(),
+                    title: t("Couldn't capture"),
                     detail: e,
                     path: None,
                     data_url: None,
+                    markable: false,
                 },
             ),
         }
@@ -578,15 +593,13 @@ fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
             }
             let (title, detail, path) = match &delivered {
                 Delivered::File(p) => (
-                    "Screenshot saved".to_string(),
+                    t("Screenshot saved"),
                     p.display().to_string(),
                     Some(p.display().to_string()),
                 ),
-                Delivered::Clipboard => (
-                    "Copied to the clipboard".to_string(),
-                    "Paste it anywhere".to_string(),
-                    None,
-                ),
+                Delivered::Clipboard => {
+                    (t("Copied to the clipboard"), t("Paste it anywhere"), None)
+                }
             };
             toast(
                 app,
@@ -596,6 +609,7 @@ fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
                     detail,
                     path,
                     data_url: thumbnail(frame),
+                    markable: true,
                 },
             );
         }
@@ -603,10 +617,11 @@ fn deliver(app: &AppHandle, frame: &Frame, settings: &Settings) {
             app,
             Toast {
                 kind: "error".into(),
-                title: "Couldn't save".into(),
+                title: t("Couldn't save"),
                 detail: e.to_string(),
                 path: None,
                 data_url: None,
+                markable: false,
             },
         ),
     }
@@ -702,9 +717,9 @@ fn resume_replay(app: &AppHandle) {
 fn set_replay_item(app: &AppHandle, on: bool) {
     if let Some(item) = state(app).replay_item.lock().unwrap().as_ref() {
         let _ = item.set_text(if on {
-            "Turn off the replay buffer"
+            t("Turn off the replay buffer")
         } else {
-            "Turn on the replay buffer"
+            t("Turn on the replay buffer")
         });
     }
 }
@@ -727,7 +742,7 @@ fn start_replay(app: &AppHandle) {
         }
         Err(e) => toast(
             app,
-            error_toast("Couldn't start the replay buffer", e.to_string()),
+            error_toast(&t("Couldn't start the replay buffer"), e.to_string()),
         ),
     }
 }
@@ -757,32 +772,38 @@ fn save_replay(app: &AppHandle) {
     let settings = state(app).settings.lock().unwrap().clone();
     let path = match snapeye_output::new_file_path(&settings, "mp4") {
         Ok(p) => p,
-        Err(e) => return toast(app, error_toast("Couldn't save the replay", e.to_string())),
+        Err(e) => {
+            return toast(
+                app,
+                error_toast(&t("Couldn't save the replay"), e.to_string()),
+            )
+        }
     };
     let result = match state(app).replay.lock().unwrap().as_ref() {
         Some(buffer) => buffer.save(&path, None).map_err(|e| e.to_string()),
-        None => {
-            Err("The replay buffer is off. Turn it on from the tray menu or in Settings.".into())
-        }
+        None => Err(t(
+            "The replay buffer is off. Turn it on from the tray menu or in Settings.",
+        )),
     };
     match result {
         Ok(s) => {
             let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
             if !s.audio_tracks.is_empty() {
-                detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
+                detail = join_parts(&detail, &with_tracks(&s.audio_tracks));
             }
             toast(
                 app,
                 Toast {
                     kind: "video".into(),
-                    title: "Replay saved".into(),
+                    title: t("Replay saved"),
                     detail,
                     path: Some(s.path.display().to_string()),
                     data_url: None,
+                    markable: false,
                 },
             );
         }
-        Err(e) => toast(app, error_toast("Couldn't save the replay", e)),
+        Err(e) => toast(app, error_toast(&t("Couldn't save the replay"), e)),
     }
 }
 
@@ -805,7 +826,10 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
         Ok(p) => p,
         Err(e) => {
             resume_replay(app);
-            return toast(app, error_toast("Couldn't start recording", e.to_string()));
+            return toast(
+                app,
+                error_toast(&t("Couldn't start recording"), e.to_string()),
+            );
         }
     };
     let mut backend = snapeye_platform::default_backend();
@@ -824,7 +848,7 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
         {
             toast(
                 app,
-                error_toast("Recording without the webcam", e.to_string()),
+                error_toast(&t("Recording without the webcam"), e.to_string()),
             );
             backend.start_recording(&target, &path, &options(false))
         }
@@ -841,14 +865,17 @@ fn toggle_record_target(app: &AppHandle, target: CaptureTarget) {
                 captions,
             });
             if let Some(item) = state(app).record_item.lock().unwrap().as_ref() {
-                let _ = item.set_text("Stop recording");
+                let _ = item.set_text(t("Stop recording"));
             }
             let app2 = app.clone();
             std::thread::spawn(move || tooltip_ticker(&app2));
         }
         Err(e) => {
             resume_replay(app);
-            toast(app, error_toast("Couldn't start recording", e.to_string()))
+            toast(
+                app,
+                error_toast(&t("Couldn't start recording"), e.to_string()),
+            )
         }
     }
 }
@@ -863,8 +890,8 @@ fn start_captions(app: &AppHandle, settings: &Settings) -> Option<snapeye_captio
         toast(
             app,
             error_toast(
-                "Captions are off for this recording",
-                "Choose the Vosk library and a speech model in Settings first.".into(),
+                &t("Captions are off for this recording"),
+                t("Choose the Vosk library and a speech model in Settings first."),
             ),
         );
         return None;
@@ -872,7 +899,10 @@ fn start_captions(app: &AppHandle, settings: &Settings) -> Option<snapeye_captio
     match snapeye_captions::LiveCaptions::from_vosk(lib, model) {
         Ok(c) => Some(c),
         Err(e) => {
-            toast(app, error_toast("Captions are off for this recording", e));
+            toast(
+                app,
+                error_toast(&t("Captions are off for this recording"), e),
+            );
             None
         }
     }
@@ -889,7 +919,7 @@ fn open_captions(app: &AppHandle) {
         "captions",
         WebviewUrl::App("captions.html".into()),
     ))
-    .title("SnapEye Captions")
+    .title(t("SnapEye Captions"))
     .inner_size(w, h)
     .position(ax + (aw - w) / 2.0, ay + ah - h - 70.0)
     .decorations(false)
@@ -919,6 +949,39 @@ fn get_caption(state: tauri::State<'_, AppState>) -> String {
         .unwrap_or_default()
 }
 
+/// Two parts of a one-line detail, joined the way the language joins them.
+fn join_parts(first: &str, second: &str) -> String {
+    tf("{1}, {2}", &[first, second])
+}
+
+/// "with system sound and microphone": what a saved video holds, from the engine's track names
+/// ("system", "microphone", "application", or two joined by " + ").
+fn with_tracks(tracks: &[String]) -> String {
+    let named: Vec<String> = tracks
+        .iter()
+        .map(|track| {
+            track
+                .split(" + ")
+                .map(|kind| match kind {
+                    "system" => t("system sound"),
+                    "microphone" => t("microphone"),
+                    "application" => t("application sound"),
+                    other => other.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(" + ")
+        })
+        .collect();
+    let all = named
+        .split_first()
+        .map(|(first, rest)| {
+            rest.iter()
+                .fold(first.clone(), |acc, next| tf("{1} and {2}", &[&acc, next]))
+        })
+        .unwrap_or_default();
+    tf("with {1}", &[&all])
+}
+
 fn error_toast(title: &str, detail: String) -> Toast {
     Toast {
         kind: "error".into(),
@@ -926,6 +989,7 @@ fn error_toast(title: &str, detail: String) -> Toast {
         detail,
         path: None,
         data_url: None,
+        markable: false,
     }
 }
 
@@ -938,7 +1002,10 @@ fn tooltip_ticker(app: &AppHandle) {
         };
         set_tray_tooltip(
             app,
-            &format!("SnapEye: recording {}:{:02}", secs / 60, secs % 60),
+            &tf(
+                "SnapEye: recording {1}",
+                &[&format!("{}:{:02}", secs / 60, secs % 60)],
+            ),
         );
         std::thread::sleep(Duration::from_secs(1));
     }
@@ -948,7 +1015,7 @@ fn finish_recording(app: &AppHandle) {
     let active = state(app).recording.lock().unwrap().take();
     let Some(active) = active else { return };
     if let Some(item) = state(app).record_item.lock().unwrap().as_ref() {
-        let _ = item.set_text("Start recording");
+        let _ = item.set_text(t("Start recording"));
     }
     set_tray_tooltip(app, "SnapEye");
     close_window(app, "captions");
@@ -958,28 +1025,35 @@ fn finish_recording(app: &AppHandle) {
             let mut detail = format!("{:.0}s, {}x{}", s.duration.as_secs_f64(), s.width, s.height);
             if let Some(c) = &active.captions {
                 match c.finish(&s.path) {
-                    Ok((_, _, n)) => detail.push_str(&format!(", {n} captions saved beside it")),
-                    Err(e) => detail.push_str(&format!(", captions not saved: {e}")),
+                    Ok((_, _, n)) => {
+                        let part = tf("{1} captions saved beside it", &[&n.to_string()]);
+                        detail = join_parts(&detail, &part);
+                    }
+                    Err(e) => {
+                        let part = tf("captions not saved: {1}", &[&e.to_string()]);
+                        detail = join_parts(&detail, &part);
+                    }
                 }
             }
             if !s.audio_tracks.is_empty() {
-                detail.push_str(&format!(", with {}", s.audio_tracks.join(" and ")));
+                detail = join_parts(&detail, &with_tracks(&s.audio_tracks));
             }
             if let Some(w) = s.warnings.first() {
-                detail.push_str(&format!(". Note: {w}"));
+                detail = tf("{1}. Note: {2}", &[&detail, w]);
             }
             toast(
                 app,
                 Toast {
                     kind: "video".into(),
-                    title: "Recording saved".into(),
+                    title: t("Recording saved"),
                     detail,
                     path: Some(s.path.display().to_string()),
                     data_url: None,
+                    markable: false,
                 },
             );
         }
-        Err(e) => toast(app, error_toast("Recording failed", e.to_string())),
+        Err(e) => toast(app, error_toast(&t("Recording failed"), e.to_string())),
     }
     resume_replay(app);
 }
@@ -1012,7 +1086,7 @@ fn start_hotkeys(app: AppHandle) {
                     Ok(l) => listener = Some(l),
                     Err(e) => toast(
                         &app,
-                        error_toast("A shortcut is unavailable", e.to_string()),
+                        error_toast(&t("A shortcut is unavailable"), e.to_string()),
                     ),
                 }
             }
@@ -1069,7 +1143,7 @@ fn open_toolbar(app: &AppHandle) {
         "toolbar",
         WebviewUrl::App("toolbar.html".into()),
     ))
-    .title("SnapEye Toolbar")
+    .title(t("SnapEye Toolbar"))
     .inner_size(TOOLBAR_W, TOOLBAR_H)
     .position(x, y)
     .decorations(false)
@@ -1093,7 +1167,7 @@ fn open_settings(app: &AppHandle) {
         "settings",
         WebviewUrl::App("settings.html".into()),
     ))
-    .title("SnapEye Settings")
+    .title(t("SnapEye Settings"))
     .inner_size(640.0, 760.0)
     .min_inner_size(520.0, 480.0)
     .center()
@@ -1377,9 +1451,9 @@ fn apply_remote(app: &AppHandle) {
     ) {
         Ok(r) => *st.remote.lock().unwrap() = Some(r),
         Err(e) => {
-            let msg = format!(
-                "The phone remote couldn't start on port {}: {e}",
-                settings.remote.port
+            let msg = tf(
+                "The phone remote couldn't start on port {1}: {2}",
+                &[&settings.remote.port.to_string(), &e.to_string()],
             );
             log_line(&msg);
             *st.remote_error.lock().unwrap() = Some(msg);
@@ -1397,7 +1471,7 @@ fn get_remote(app: AppHandle) -> serde_json::Value {
     };
     let token = st.settings.lock().unwrap().remote.token.clone();
     let Some(ip) = snapeye_remote::lan_ip() else {
-        return serde_json::json!({"running": true, "error": "This computer isn't on a network a phone can reach."});
+        return serde_json::json!({"running": true, "error": t("This computer isn't on a network a phone can reach.")});
     };
     let url = snapeye_remote::pairing_url(ip, r.port(), &token);
     serde_json::json!({"running": true, "url": url, "qr": snapeye_remote::qr_svg(&url)})

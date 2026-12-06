@@ -82,7 +82,7 @@ const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
   if (!(await page.locator("#panel").isVisible()) || (await page.locator(`#studio-rail-${g}`).getAttribute("aria-pressed")) !== "true") await page.locator(`#studio-rail-${g}`).click();
-  const t = page.getByRole("tab", { name, exact: true });
+  const t = page.locator(`#subtabs [data-tab="${{ "Auto-director": "director", "Brand mark": "brand", "Record & stream": "stream", Autopilot: "follow" }[name] ?? name.toLowerCase()}"]`); // by key: the label is translated in other languages
   if (await t.count()) await t.click();
 };
 const tid = (page, id) => page.getByTestId(id);

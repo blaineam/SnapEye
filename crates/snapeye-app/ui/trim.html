@@ -7,6 +7,7 @@
   header { display: flex; align-items: baseline; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
   h1 { margin: 0; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #snd::before { content: "\00b7  "; }
   #stage { display: grid; place-items: center; padding: 18px 20px; min-height: 0; background: var(--bg); }
   video { max-width: 100%; max-height: 100%; border-radius: 10px; background: #000; box-shadow: var(--shadow); }
   .transport { display: flex; align-items: center; gap: 4px; padding: 8px 20px 0; background: var(--surface); }
@@ -46,7 +47,7 @@
   kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
 </style></head>
 <body data-esc-closes="no">
-<header><h1 id="name">Recording</h1><span class="meta" id="meta"></span></header>
+<header><h1 id="name">Recording</h1><span class="meta" id="meta"></span><span class="meta" id="snd" hidden>with sound</span></header>
 <div id="stage"><video id="v" preload="auto" aria-label="The recording"></video></div>
 <div class="transport" role="group" aria-label="Playback">
   <button class="ib" id="toStart" title="Go to the start of the clip" aria-label="Go to the start of the clip"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path class="solid" d="M18 6v12L9 12z"/></svg></button>
@@ -77,6 +78,7 @@
   <button class="btn" id="close" title="Close without saving (Esc)">Close</button>
   <button class="btn primary" id="save" title="Save a trimmed copy next to the original (Ctrl+S)">Save trimmed copy</button>
 </footer>
+<script type="module">import("./studio/i18n/i18n.js").then((m) => m.start());</script>
 <script src="app.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -188,7 +190,7 @@ addEventListener("keydown", (e) => {
   try { info = await invoke("trim_state"); } catch (e) { $("result").className = "bad"; $("result").textContent = String(e); return; }
   frameUs = Math.round((1e6 * info.fps_den) / info.fps_num); outUs = snapFrame(info.duration_us);
   $("name").textContent = info.name || "Recording";
-  $("meta").textContent = `${info.width}×${info.height} · ${info.fps_num / info.fps_den} fps · ${fmt(info.duration_us, false)}${info.audio_tracks ? " · with sound" : ""}`;
+  $("meta").textContent = `${info.width}×${info.height} · ${info.fps_num / info.fps_den} fps · ${fmt(info.duration_us, false)}`; $("snd").hidden = !info.audio_tracks;
   $("endlabel").textContent = fmt(info.duration_us, false);
   for (const k of info.keyframes_us) { const d = document.createElement("div"); d.className = "key"; d.style.left = px(k); track.insertBefore(d, $("band")); }
   v.src = T.core.convertFileSrc(info.path);

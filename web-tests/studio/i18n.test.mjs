@@ -1,0 +1,216 @@
+// Localisation of the Studio page and the shell windows (crates/snapeye-app/ui, tables in
+// ui/studio/i18n/<lang>.json). Three things are proven:
+//  1. every table has the same keys and a translation for each, with the same {n} placeholders;
+//  2. rendering every panel and view against the fake engine finds no English text without a table
+//     entry (audit mode), so a new string fails here until all nine languages carry it;
+//  3. the translator leaves a person's own text alone and does not slow the fast-updating parts.
+// `node studio/i18n.test.mjs --harvest out.json` writes the English strings the page shows instead
+// (the starting point for new tables).
+import { chromium } from "playwright-core";
+import http from "node:http";
+import { readFile, writeFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const ui = join(here, "..", "..", "crates", "snapeye-app", "ui");
+const LANGS = ["en", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"];
+const harvest = process.argv.includes("--harvest") ? process.argv[process.argv.indexOf("--harvest") + 1] : null;
+let failures = 0, passes = 0;
+const check = (ok, good, bad) => { console.log(`${ok ? "ok  " : "FAIL"}  ${ok ? good : bad}`); ok ? passes++ : failures++; };
+
+// ---- 1. the tables
+const tables = {};
+for (const l of LANGS) tables[l] = JSON.parse(await readFile(join(ui, "studio", "i18n", `${l}.json`), "utf8"));
+const keys = Object.keys(tables.en);
+const ph = (s) => (String(s).match(/\{\d+\}/g) || []).sort().join(",");
+if (!harvest) {
+  check(keys.length > 0, `the English table lists ${keys.length} strings`, "the English table is empty");
+  check(Object.entries(tables.en).every(([k, v]) => k === v), "en.json maps every key to itself", "en.json has a key that differs from its value");
+  for (const l of LANGS.slice(1)) {
+    const t = tables[l];
+    const lacking = keys.filter((k) => typeof t[k] !== "string" || !t[k].trim());
+    const extra = Object.keys(t).filter((k) => !(k in tables.en));
+    const bad = keys.filter((k) => typeof t[k] === "string" && ph(t[k]) !== ph(k));
+    check(!lacking.length, `${l} translates all ${keys.length} strings`, `${l} lacks ${lacking.length}: ${lacking.slice(0, 8).join(" | ")}`);
+    check(!extra.length, `${l} has no stray keys`, `${l} has keys the English table lacks: ${extra.slice(0, 8).join(" | ")}`);
+    check(!bad.length, `${l} keeps every {n} placeholder`, `${l} changes placeholders in: ${bad.slice(0, 5).join(" | ")}`);
+  }
+}
+
+// ---- 2. render everything, look for English with no entry
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+const server = http.createServer(async (req, res) => {
+  const p = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
+  try { const b = await readFile(join(ui, p === "/" ? "index.html" : p)); res.writeHead(200, { "content-type": types[extname(p)] || "application/octet-stream" }); res.end(b); }
+  catch { res.writeHead(404); res.end(); }
+}).listen(0);
+const port = server.address().port;
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
+const studio = `http://127.0.0.1:${port}/studio/index.html?engine=fake&clock=manual`;
+
+async function newPage(query, viewport = { width: 1400, height: 900 }, locale = "en-US") {
+  const ctx = await browser.newContext({ viewport, locale });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
+  return page;
+}
+async function walkStudio(page) {
+  await page.waitForSelector("#rail .railbtn");
+  const seen = new Set();
+  const snap = async () => { for (const s of await page.evaluate(() => [...window.__i18n.missing])) seen.add(s); };
+  await page.locator("#helpbtn").click().catch(() => {}); await snap(); await page.keyboard.press("Escape");
+  await page.locator("#previewmode").click().catch(() => {}); await snap(); await page.locator("#previewmode").click().catch(() => {});
+  const rail = await page.locator("#rail .railbtn").count();
+  for (let i = 0; i < rail; i++) {
+    await page.locator("#rail .railbtn").nth(i).click(); await snap();
+    const tabs = await page.locator("#subtabs [role=tab]").count();
+    for (let j = 0; j < tabs; j++) { await page.locator("#subtabs [role=tab]").nth(j).click(); await snap();
+      // open every disclosure and press nothing: states that need a press are reached by the studio suite
+      await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true))); await snap(); }
+  }
+  return [...seen].sort();
+}
+const found = new Set();
+for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1&t=x"]) {
+  const page = await newPage(q);
+  await page.goto(`${studio}&i18n=audit&lang=en${q}`);
+  try { for (const s of await walkStudio(page)) found.add(s); } catch (e) { console.log("walk:", e.message.split("\n")[0]); }
+  await page.context().close();
+}
+// The shell windows call window.__TAURI__.core.invoke; a stub answers each command with the reply
+// the Rust side gives (shapes read from the page scripts), so every state and text paints.
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const settingsObj = (over = {}) => ({
+  hotkeys: { screen: "Ctrl+Shift+3", region: "Ctrl+Shift+4", window: "Ctrl+Shift+5", record: "Ctrl+Shift+6", replay: "Ctrl+Shift+7" },
+  destination: "desktop", folder: null, image_format: "png", show_thumbnail: true, capture_delay_seconds: 0, start_at_login: false,
+  remote: { enabled: false }, captions: { enabled: false, library: null, model: null }, replay: { enabled: false, seconds: 30 },
+  video: { fps: 30, show_cursor: true, hardware_encode: true, audio: { system_audio: true, microphone: false, separate_tracks: false, app: null, clean_microphone: false },
+    webcam: { overlay: false, corner: "bottom_right", size_fraction: 0.2, save_separate_full_res: false }, game_mode: { enabled: false, fps: 60 } },
+  ...over,
+});
+// Installed in the page before its scripts: replies[cmd] is the answer, {__seq: [...]} answers one
+// call after another (the last repeats), {__throw: text} rejects; a few commands compute theirs.
+function installStub(replies) {
+  const calls = {}; window.__calls = [];
+  const computed = {
+    trim_plan: (a) => ({ method: a.startUs > 0 ? "reencode" : "copy", start_us: a.startUs, end_us: a.endUs, length_us: a.endUs - a.startUs }),
+    markup_set: (a) => ({ can_undo: true, can_redo: false, doc: JSON.parse(a.doc) }),
+    markup_undo: () => ({ can_undo: false, can_redo: true, doc: { shapes: [], crop: null } }),
+    markup_redo: () => ({ can_undo: true, can_redo: false, doc: { shapes: [], crop: null } }),
+  };
+  window.__TAURI__ = {
+    core: {
+      convertFileSrc: (p) => "about:blank#" + p,
+      invoke: async (cmd, args) => {
+        window.__calls.push(cmd);
+        let r = computed[cmd] ? computed[cmd](args || {}) : replies[cmd];
+        if (r && r.__seq) { const n = calls[cmd] = (calls[cmd] ?? -1) + 1; r = r.__seq[Math.min(n, r.__seq.length - 1)]; }
+        if (r && r.__throw) throw r.__throw;
+        return r === undefined ? null : r;
+      },
+    },
+    window: { getCurrentWindow: () => ({ close() { window.__closed = true; } }) },
+  };
+}
+async function shellPage(name, replies, query = "") {
+  const page = await newPage();
+  await page.addInitScript(`(${installStub.toString()})(${JSON.stringify(replies)})`);
+  await page.goto(`http://127.0.0.1:${port}/${name}.html?i18n=audit&lang=en${query}`);
+  await page.waitForFunction(() => window.__i18n);
+  await page.waitForTimeout(250);
+  const snap = async () => { for (const s of await page.evaluate(() => [...window.__i18n.missing])) found.add(s); };
+  return { page, snap };
+}
+const set = (page, sel, value) => page.evaluate(([s, v]) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, [sel, value]);
+const tick = (page, sel, on) => page.evaluate(([s, v]) => { const e = document.querySelector(s); e.checked = v; e.dispatchEvent(new Event("change", { bubbles: true })); }, [sel, on]);
+
+// settings: not installed, the phone remote on (first without a network, then paired), every message
+{
+  const apps = [{ name: "Spotify", pid: 1, playing: true }, { name: "Chrome", pid: 2, playing: false }];
+  const s = settingsObj({ remote: { enabled: true }, video: { ...settingsObj().video, audio: { ...settingsObj().video.audio, app: "Zoom" } } });
+  const { page, snap } = await shellPage("settings", {
+    get_state: { settings: s, version: "1.4.0", installed: false }, list_audio_apps: apps, save_settings: null, new_remote_token: null,
+    get_remote: { __seq: [{ running: true, error: "This computer isn't on a network a phone can reach." }, { running: false, error: "The phone remote couldn't start on port 8765: address in use" },
+      { running: true, url: "http://192.168.1.20:8765/?t=abc", qr: '<svg viewBox="0 0 2 2"><rect width="1" height="1"/></svg>' }] },
+  });
+  await snap();
+  await page.locator('input[data-hk="screen"]').focus(); await page.keyboard.press("KeyA"); await snap();           // "Include Ctrl, Alt or Win"
+  await page.keyboard.press("Control+KeyK"); await page.locator("#reset-hk").click();
+  await page.locator('#dest button[data-v="folder"]').click(); await page.locator("#save").click(); await snap();    // "Choose a folder to save into."
+  await set(page, "#folder", "C:\\Users\\me\\Pictures"); await page.locator("#save").click(); await page.waitForTimeout(100); await snap(); // "Saved."
+  await page.locator("#remote-new").click(); await page.waitForTimeout(100); await snap();
+  await page.locator("#remote-copy").click(); await snap();
+  await tick(page, "#remote", false); await tick(page, "#remote", true); await snap();                                // "Press Save to turn the remote on."
+  await page.locator("#app-refresh").click(); await page.waitForTimeout(100); await snap();
+  await page.context().close();
+}
+// settings: installed, nothing special
+{
+  const { page, snap } = await shellPage("settings", { get_state: { settings: settingsObj(), version: "1.4.0", installed: true }, list_audio_apps: [] });
+  await snap(); await page.context().close();
+}
+// toolbar: the options panel open, with and without a headset
+for (const vr of [{ ready: true, headset: "Valve Index" }, { ready: false }]) {
+  const { page, snap } = await shellPage("toolbar", { get_state: { settings: settingsObj(), vr, micClean: true }, toolbar_resize: null, set_option: null, action: null });
+  await snap(); await page.locator("#opts").click(); await page.waitForTimeout(100); await snap();
+  await page.locator('[data-opt="destination"] button[data-v="clipboard"]').click(); await snap();
+  await page.locator("#close").click(); await page.context().close();
+}
+// trim: a clip with sound; start moved off a keyframe (quick re-encode), too short, saved, and the playback labels
+{
+  const info = { path: "C:\\Videos\\clip.mp4", name: "clip.mp4", duration_us: 10_000_000, fps_num: 30, fps_den: 1, keyframes_us: [0, 2_000_000, 4_000_000], width: 1920, height: 1080, audio_tracks: 1 };
+  const { page, snap } = await shellPage("trim", { trim_state: info, trim_apply: { method: "reencode", path: "C:\\Videos\\clip trimmed.mp4", seconds: 1.4 }, reveal: null });
+  await page.waitForTimeout(200); await snap();
+  await page.evaluate(() => setPlay(true)); await snap(); await page.evaluate(() => setPlay(false));
+  await page.locator("#setOut").click(); await page.locator("#save").click(); await snap();                // the clip would be only ...
+  await page.evaluate(() => { setOut(9e6); setIn(4.5e6); tick(); }); await page.waitForTimeout(250); await snap();
+  await page.locator("#save").click(); await page.waitForTimeout(200); await snap();                      // Re-encoding... / Saved ...
+  await page.context().close();
+  const copy = await shellPage("trim", { trim_state: { ...info, audio_tracks: 0 }, trim_apply: { method: "copy", path: "C:\\Videos\\clip trimmed.mp4", seconds: 0.2 } });
+  await copy.page.waitForTimeout(200); await copy.snap(); await copy.page.locator("#save").click(); await copy.page.waitForTimeout(200); await copy.snap();
+  await copy.page.context().close();
+}
+// markup: every tool, a crop, text, undo and the discard hint, a failed save
+{
+  const glyphs = Array.from({ length: 96 }, () => [0, 0, 0, 0, 0]);
+  const { page, snap } = await shellPage("markup", { markup_state: { width: 400, height: 300, image: PNG, name: "Screenshot 1.png", glyphs, history: { can_undo: false, can_redo: false, doc: { shapes: [], crop: null } } },
+    markup_finish: { __throw: "no space" } });
+  await page.waitForFunction(() => window.__markupReady); await snap();
+  for (const key of "arotHpbc") await page.keyboard.press(key === "H" ? "h" : key);
+  await page.keyboard.press("2");
+  const box = await page.locator("#view").boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 90); await page.mouse.up();   // crop (tool c)
+  await page.waitForTimeout(150); await snap();
+  await page.keyboard.press("t"); await page.mouse.click(box.x + 30, box.y + 30); await page.keyboard.type("Hi"); await page.keyboard.press("Enter"); await snap();
+  await page.keyboard.press("Escape"); await snap();                                                          // "Press Esc again to discard your changes"
+  await page.keyboard.press("Control+KeyZ"); await page.waitForTimeout(100);
+  await page.locator("#save").click(); await page.waitForTimeout(100); await snap();
+  await page.context().close();
+}
+// captions and the preview card: every kind of toast
+{
+  const { page, snap } = await shellPage("captions", { get_caption: "Welcome to the show" }); await page.waitForTimeout(300); await snap(); await page.context().close();
+}
+for (const toast of [
+  { kind: "image", title: "Screenshot saved", detail: "C:\\Pictures\\Screenshot 1.png", path: "C:\\Pictures\\Screenshot 1.png", data_url: PNG, markable: true },
+  { kind: "image", title: "Copied to the clipboard", detail: "Paste it anywhere", path: null, data_url: PNG, markable: true },
+  { kind: "image", title: "Markup saved", detail: "C:\\Pictures\\Screenshot 1 markup.png", path: "C:\\Pictures\\Screenshot 1 markup.png", data_url: PNG, markable: false },
+  { kind: "video", title: "Recording saved", detail: "12s, 1920x1080, with system sound and microphone", path: "C:\\Videos\\Recording.mp4", data_url: null, markable: false },
+  { kind: "error", title: "Couldn't capture", detail: "nothing to capture", path: null, data_url: null, markable: false },
+]) {
+  const { page, snap } = await shellPage("thumb", { get_toast: toast, reveal: null, markup_open_last: null, trim_open_last: null });
+  await snap(); await page.context().close();
+}
+// File paths and the names the stubs hand out (a headset, an app, a file, a caption) are data, not interface text.
+const DATA = new Set(["Valve Index", "Chrome", "Zoom (not running)", "clip.mp4", "Screenshot 1.png", "Welcome to the show", "no space"]);
+for (const s of [...found]) if (/^[A-Za-z]:\\/.test(s) || DATA.has(s)) found.delete(s);
+if (harvest) { await writeFile(harvest, JSON.stringify([...found].sort(), null, 1)); console.log(`harvested ${found.size} strings to ${harvest}`); }
+else {
+  // The fake engine's sample studio: names of cameras, scenes, sources and devices are data from design/demo-studio, not UI text.
+  const SAMPLE = /^(?:cam\d|camera|content|image|screen|smart:\w+|Host mic|Room mic|Side mic|Desk|Lobby camera|Wide|Close-up|Side shot|Slides(?: .*)?|(?:Show )?Camera \d.*|.*ONVIF|.*Stage left.*)$/;
+  const unknown = [...found].filter((s) => !(s in tables.en) && !SAMPLE.test(s));
+  check(!unknown.length, "every English string the page shows has a table entry", `${unknown.length} English strings have no entry: ${unknown.slice(0, 12).join(" | ")}`);
+}
+await browser.close(); server.close();
+if (!harvest) { console.log(`${passes} passed, ${failures} failed`); process.exit(failures ? 1 : 0); }

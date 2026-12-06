@@ -5,20 +5,21 @@
 //! For tests there is a hook: when `SNAPEYE_PICK_FILE` is set, the command answers with its value
 //! (paths separated by `;`, empty meaning the person cancelled) and opens no window.
 
+use crate::i18n::{t, tf};
 use tauri::{AppHandle, WebviewWindow};
 
 /// Which files a kind of pick offers: (label, extensions without the dot).
-fn filters(kind: &str) -> Result<(&'static str, &'static [&'static str]), String> {
+fn filters(kind: &str) -> Result<(String, &'static [&'static str]), String> {
     Ok(match kind {
-        "image" => ("Pictures (PNG, SVG, WebP)", &["png", "svg", "webp"]),
+        "image" => (t("Pictures (PNG, SVG, WebP)"), &["png", "svg", "webp"]),
         "media" => (
-            "Video and sound",
+            t("Video and sound"),
             &[
                 "mp4", "mov", "m4v", "mkv", "webm", "avi", "mp3", "wav", "m4a", "aac", "flac",
             ],
         ),
         "deck" => (
-            "Slides and songs",
+            t("Slides and songs"),
             &[
                 "pdf",
                 "pptx",
@@ -29,8 +30,8 @@ fn filters(kind: &str) -> Result<(&'static str, &'static [&'static str]), String
                 "proplaylist",
             ],
         ),
-        "plugin" => ("Audio plug-ins (VST3)", &["vst3"]),
-        other => return Err(format!("'{other}' is not something Studio can ask for")),
+        "plugin" => (t("Audio plug-ins (VST3)"), &["vst3"]),
+        other => return Err(tf("'{1}' is not something Studio can ask for", &[other])),
     })
 }
 
@@ -80,7 +81,7 @@ pub async fn studio_pick_file(
 #[cfg(windows)]
 fn windows_dialog(
     hwnd: isize,
-    label: &'static str,
+    label: String,
     exts: &'static [&'static str],
     multiple: bool,
 ) -> Result<Vec<String>, String> {
@@ -95,18 +96,22 @@ fn windows_dialog(
         FileOpenDialog, IFileOpenDialog, FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM,
         FOS_PATHMUSTEXIST, SIGDN_FILESYSPATH,
     };
-    let fail = |e: windows::core::Error| format!("The file window could not open: {e}");
+    let fail =
+        |e: windows::core::Error| tf("The file window could not open: {1}", &[&e.to_string()]);
     // SAFETY: ordinary use of the shell's file dialog on a thread that owns its COM apartment.
     unsafe {
         let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let owns = init.is_ok();
         let result = (|| -> Result<Vec<String>, String> {
             if init.is_err() && init != RPC_E_CHANGED_MODE {
-                return Err(format!("The file window could not open: {init:?}"));
+                return Err(tf(
+                    "The file window could not open: {1}",
+                    &[&format!("{init:?}")],
+                ));
             }
             let dialog: IFileOpenDialog =
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
-            let name = HSTRING::from(label);
+            let name = HSTRING::from(label.as_str());
             let spec = HSTRING::from(
                 exts.iter()
                     .map(|e| format!("*.{e}"))
@@ -147,21 +152,21 @@ fn windows_dialog(
 
 #[cfg(target_os = "linux")]
 fn linux_dialog(
-    label: &'static str,
+    label: String,
     exts: &'static [&'static str],
     multiple: bool,
 ) -> Result<Vec<String>, String> {
     use gtk::prelude::*;
     let dialog = gtk::FileChooserNative::new(
-        Some("Choose a file"),
+        Some(t("Choose a file").as_str()),
         None::<&gtk::Window>,
         gtk::FileChooserAction::Open,
-        Some("Choose"),
-        Some("Cancel"),
+        Some(t("Choose").as_str()),
+        Some(t("Cancel").as_str()),
     );
     dialog.set_select_multiple(multiple);
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(label));
+    filter.set_name(Some(label.as_str()));
     for e in exts {
         filter.add_pattern(&format!("*.{e}"));
         filter.add_pattern(&format!("*.{}", e.to_uppercase()));
@@ -190,7 +195,7 @@ mod tests {
         assert!(filters("media").unwrap().1.contains(&"mp4"));
         assert!(filters("deck").unwrap().1.contains(&"pdf"));
         assert_eq!(filters("plugin").unwrap().1, ["vst3"]);
-        assert!(filters("secrets").unwrap_err().contains("not something"));
+        assert!(filters("secrets").is_err());
     }
 
     #[test]

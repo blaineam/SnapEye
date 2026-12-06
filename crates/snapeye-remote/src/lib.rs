@@ -45,6 +45,56 @@ pub trait Controller: Send + Sync + 'static {
 /// interface the app shows (see `crates/snapeye-app/ui/studio`).
 const STUDIO_FILES: &[(&str, &str, &str)] = &[
     (
+        "i18n/i18n.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/i18n.js"),
+    ),
+    (
+        "i18n/en.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/en.json"),
+    ),
+    (
+        "i18n/de.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/de.json"),
+    ),
+    (
+        "i18n/es.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/es.json"),
+    ),
+    (
+        "i18n/fr.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/fr.json"),
+    ),
+    (
+        "i18n/it.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/it.json"),
+    ),
+    (
+        "i18n/ja.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/ja.json"),
+    ),
+    (
+        "i18n/ko.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/ko.json"),
+    ),
+    (
+        "i18n/pt-BR.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/pt-BR.json"),
+    ),
+    (
+        "i18n/zh-Hans.json",
+        "application/json; charset=utf-8",
+        include_str!("../../snapeye-app/ui/studio/i18n/zh-Hans.json"),
+    ),
+    (
         "index.html",
         "text/html; charset=utf-8",
         include_str!("../../snapeye-app/ui/studio/index.html"),

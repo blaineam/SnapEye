@@ -5,6 +5,7 @@
 //! folder on the user's PATH, and a "start with Windows" entry, then runs the installed copy.
 //! `--uninstall` removes every one of those and finally the folder itself.
 
+use crate::i18n::{t, tf};
 use snapeye_platform::envpath;
 use std::{
     os::windows::process::CommandExt,
@@ -67,7 +68,7 @@ fn ok(code: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
     if code.0 == 0 {
         Ok(())
     } else {
-        Err(format!("Windows error {}", code.0))
+        Err(tf("Windows error {1}", &[&code.0.to_string()]))
     }
 }
 
@@ -238,20 +239,29 @@ fn make_shortcut(link: &Path, target: &Path, args: &str, description: &str) -> R
 pub fn install(quiet: bool) -> Result<PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = install_dir();
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        tf(
+            "could not create {1}: {2}",
+            &[&dir.display().to_string(), &e.to_string()],
+        )
+    })?;
     let target = dir.join("SnapEye.exe");
     if me != target {
         // A running copy can't be overwritten; ask it to quit first (an upgrade).
         stop_other_copies();
         std::thread::sleep(std::time::Duration::from_millis(600));
-        std::fs::copy(&me, &target).map_err(|e| format!("could not copy the app: {e}"))?;
+        std::fs::copy(&me, &target)
+            .map_err(|e| tf("could not copy the app: {1}", &[&e.to_string()]))?;
     }
     // The command-line tool, if it came along.
     let has_cli = match me.parent().map(|p| p.join("snapeye-cli.exe")) {
         Some(cli) if cli.exists() => {
-            std::fs::copy(&cli, dir.join("snapeye-cli.exe"))
-                .map_err(|e| format!("could not copy the command-line tool: {e}"))?;
+            std::fs::copy(&cli, dir.join("snapeye-cli.exe")).map_err(|e| {
+                tf(
+                    "could not copy the command-line tool: {1}",
+                    &[&e.to_string()],
+                )
+            })?;
             true
         }
         _ => dir.join("snapeye-cli.exe").exists(),
@@ -288,13 +298,13 @@ pub fn install(quiet: bool) -> Result<PathBuf, String> {
         &start_menu_link(),
         &target,
         "",
-        "SnapEye: screenshots and screen recording",
+        &t("SnapEye: screenshots and screen recording"),
     )?;
     make_shortcut(
         &studio_link(),
         &target,
         "--studio",
-        "SnapEye Studio: switch cameras, mix sound, stream and record",
+        &t("SnapEye Studio: switch cameras, mix sound, stream and record"),
     )?;
     set_login_start(&target, true)?;
     if has_cli {

@@ -3,6 +3,7 @@
 //! command-line tool on `~/.local/bin`. Distribution packages (deb, rpm, Flatpak, AUR) do not use
 //! this; they put the same files where the package manager wants them.
 
+use crate::i18n::tf;
 use std::path::{Path, PathBuf};
 
 const ICON: &[u8] = include_bytes!("../icons/128x128.png");
@@ -109,8 +110,12 @@ pub fn install(_quiet: bool) -> Result<PathBuf, String> {
     let dest = dir.join("SnapEye");
     if me != dest {
         let _ = std::fs::remove_file(&dest); // a running copy can't be overwritten, but can be unlinked
-        std::fs::copy(&me, &dest)
-            .map_err(|e| format!("could not copy to {}: {e}", dest.display()))?;
+        std::fs::copy(&me, &dest).map_err(|e| {
+            tf(
+                "could not copy to {1}: {2}",
+                &[&dest.display().to_string(), &e.to_string()],
+            )
+        })?;
     }
     if let Some(cli) = me
         .parent()

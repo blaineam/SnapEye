@@ -67,6 +67,18 @@ export function clock(seconds) {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
+/**
+ * Puts a message into a status line. A message of several sentences becomes one element per
+ * sentence, so each sentence is translated on its own (messages are built from parts, e.g. an
+ * error plus "Recording without it."). The words, read as a whole, are unchanged.
+ */
+export function setNote(el, text) {
+  const parts = String(text || "").split(/(?<=[.!?])\s+/).filter(Boolean);
+  if (parts.length < 2) { el.textContent = text || ""; return; }
+  const doc = el.ownerDocument;
+  el.replaceChildren(...parts.flatMap((p, i) => { const s = doc.createElement("span"); s.textContent = p; return i ? [doc.createTextNode(" "), s] : [s]; }));
+}
+
 /** A plain-words message for the errors the browser's capture and camera calls throw. */
 export function friendlyError(e, what) {
   const name = e && e.name;

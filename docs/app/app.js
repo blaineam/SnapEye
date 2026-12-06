@@ -1,7 +1,8 @@
 // The page. It draws whatever the engine's state says and sends presses back; it does not know
 // whether the engine is this browser or SnapEye running on another computer.
 import { createLocalEngine } from "./engine.js";
-import { clock } from "./lib.js";
+import "./i18n/boot.js";   // the person's language, loaded before anything is drawn
+import { clock, setNote } from "./lib.js";
 
 const engine = createLocalEngine(window);
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,7 @@ const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Mat
 let flashTimer = 0, lastMessage = "";
 function flash(text, bad) {
   const n = $("note");
-  n.textContent = text; n.classList.toggle("bad", !!bad);
+  setNote(n, text); n.classList.toggle("bad", !!bad);
   clearTimeout(flashTimer);
   if (text) flashTimer = setTimeout(() => (n.textContent = ""), 5000);
 }
@@ -76,12 +77,12 @@ function idle(s, has) {
     h("span", { class: "badge" }, icon("shot")),
     h("span", { class: "t" }, h("strong", {}, "Take a screenshot"),
       h("span", { class: "d" }, "Capture a screen, window or tab, then crop and save it.")),
-    h("span", { class: "keys" }, "Press ", h("kbd", {}, "S"))));
+    h("span", { class: "keys" }, "Press ", h("kbd", { "data-no-i18n": true }, "S"))));
   if (has("record")) choices.push(h("button", { class: "choice rec", type: "button", onclick: () => run("record") },
     h("span", { class: "badge" }, icon("rec")),
     h("span", { class: "t" }, h("strong", {}, "Start recording"),
       h("span", { class: "d" }, "Record the screen with sound, your microphone and a webcam overlay.")),
-    h("span", { class: "keys" }, "Press ", h("kbd", {}, "R"))));
+    h("span", { class: "keys" }, "Press ", h("kbd", { "data-no-i18n": true }, "R"))));
   return [h("div", { class: "choose" }, ...choices), h("p", { class: "hintline" }, "Your browser will ask which screen, window or tab to share.")];
 }
 
@@ -139,7 +140,7 @@ function recording(s) {
     h("div", { class: "timer", id: "timer", "aria-hidden": "true" }, clock(s.elapsed)),
     h("div", { class: "chips" }, ...chips),
     h("button", { class: "btn2 danger big", type: "button", onclick: () => run("record") }, icon("stop"), "Stop recording"),
-    h("p", { class: "hintline", style: "margin:0" }, "You can also press ", h("kbd", {}, "R"), " or use the browser's own Stop sharing bar."))];
+    h("p", { class: "hintline", style: "margin:0" }, "You can also press ", h("kbd", { "data-no-i18n": true }, "R"), " or use the browser's own Stop sharing bar."))];
 }
 
 function unsupported(s) {
@@ -165,7 +166,7 @@ function renderLibrary(s) {
     h("div", { class: "body" },
       h("div", { class: "name", title: i.name }, i.name),
       h("div", { class: "row" },
-        h("span", { class: "meta" }, `${i.kind === "image" ? "Picture" : "Recording"} · ${size(i.size)}`),
+        h("span", { class: "meta" }, i.kind === "image" ? "Picture" : "Recording", ` · ${size(i.size)}`),
         h("a", { class: "btn2 small", href: i.url, download: i.name, "aria-label": `Download ${i.name}` }, icon("down"), "Download"))))));
 }
 
@@ -197,7 +198,7 @@ function segmented(s, id, label, choices, onPick) {
   const opt = find(s, id);
   if (!opt && !onPick) return null;
   const cur = () => String(onPick ? onPick.get() : find(engine.state(), id).value);
-  const seg = h("div", { class: "seg", role: "group", "aria-label": label },
+  const seg = h("div", { class: "seg", role: "group", "aria-label": label, "data-seg": id },
     ...choices.map(([v, t]) => h("button", { type: "button", "data-v": v, "aria-pressed": String(cur() === v), onclick: () => (onPick ? onPick.set(v) : engine.setOption(id, v)) }, t)));
   return h("div", { class: "setting" }, h("span", { class: "lbl" }, label), seg);
 }
@@ -300,9 +301,9 @@ function syncValues(s) {
     const id = b.closest(".corners") ? "corner" : null;
     if (id) b.setAttribute("aria-pressed", String(s.options.find((x) => x.id === "corner").value === b.dataset.v));
   }
-  const seg = (label, cur) => document.querySelectorAll(`#inspector .seg[aria-label="${label}"] button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(cur))));
+  const seg = (id, cur) => document.querySelectorAll(`#inspector .seg[data-seg="${id}"] button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(cur))));
   const get = (id) => (find(s, id) || {}).value;
-  seg("Picture format", get("format")); seg("Frame rate", get("fps")); seg("Camera", !!get("phone_camera"));
+  seg("format", get("format")); seg("fps", get("fps")); seg("phone_camera", !!get("phone_camera"));
 }
 
 // ---- keys, while the page is in front
@@ -316,6 +317,9 @@ addEventListener("keydown", (e) => {
   else if (k === "escape" && ids.includes("discard")) run("discard");
 });
 
+// The footer lists what this browser can and cannot do. Each phrase is its own element, so each is
+// translated by itself; the words, read in order, are the same English sentence as before.
+let capsSig = "";
 function renderCaps(s) {
   const cap = s.capabilities;
   const can = [cap.screen && "capture the screen", cap.camera && "use the camera and microphone", cap.record && (cap.mp4 ? "record MP4" : "record WebM"), cap.clipboardImage && "copy pictures"].filter(Boolean);
@@ -325,7 +329,12 @@ function renderCaps(s) {
     !cap.camera && "camera and microphone (not offered here)",
     !cap.clipboardImage && "copying pictures",
   ].filter(Boolean);
-  $("caps").textContent = (can.length ? `This browser can ${can.join(", ")}` : "This browser can't capture anything here") + (missing.length ? `. Not available here: ${missing.join("; ")}` : "");
+  const sig = can.join("|") + "#" + missing.join("|");
+  if (sig === capsSig) return;
+  capsSig = sig;
+  const list = (items, sep) => items.flatMap((t, i) => [i ? sep : "", h("span", {}, t)]).filter((x) => x !== "");
+  $("caps").replaceChildren(...(can.length ? [h("span", {}, "This browser can"), " ", ...list(can, ", ")] : [h("span", {}, "This browser can't capture anything here")]),
+    ...(missing.length ? [". ", h("span", {}, "Not available here:"), " ", ...list(missing, "; ")] : []));
 }
 
 function render() {

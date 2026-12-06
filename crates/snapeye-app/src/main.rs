@@ -6,6 +6,8 @@
 mod app;
 #[cfg(any(windows, target_os = "linux"))]
 mod edit;
+#[cfg(any(windows, target_os = "linux", test))]
+mod i18n;
 #[cfg(windows)]
 mod install;
 #[cfg(target_os = "linux")]

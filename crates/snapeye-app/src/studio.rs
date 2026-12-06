@@ -5,6 +5,7 @@
 //! is created by the first request from the Studio window and dropped again when the window closes,
 //! so quick mode pays nothing for it. The page (`ui/studio/`) speaks `design/STUDIO-PROTOCOL.md`.
 
+use crate::i18n::{t, tf};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -52,13 +53,16 @@ pub fn refresh_displays() {
     for m in monitors {
         // The OS's own name for the display keeps the id steady when others come and go.
         let id = format!("display:{}", m.name);
-        let name = format!(
-            "Monitor {} ({}x{}){}",
-            m.index + 1,
-            m.rect.width,
-            m.rect.height,
-            if m.primary { ", main" } else { "" }
+        let (index, width, height) = (
+            (m.index + 1).to_string(),
+            m.rect.width.to_string(),
+            m.rect.height.to_string(),
         );
+        let name = if m.primary {
+            tf("Monitor {1} ({2}x{3}), main", &[&index, &width, &height])
+        } else {
+            tf("Monitor {1} ({2}x{3})", &[&index, &width, &height])
+        };
         let monitor = m.clone();
         studio_host::present::register_screen(
             &id,
@@ -142,7 +146,9 @@ pub fn studio_login_set(on: bool) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = on;
-        Err("Starting Studio at sign-in is not available on this system yet".into())
+        Err(t(
+            "Starting Studio at sign-in is not available on this system yet",
+        ))
     }
 }
 
@@ -169,7 +175,7 @@ pub(crate) fn url_allowed(url: &str) -> bool {
 #[tauri::command]
 pub fn studio_open_url(url: String) -> Result<(), String> {
     if !url_allowed(&url) {
-        return Err("That link is not one this app opens".into());
+        return Err(t("That link is not one this app opens"));
     }
     #[cfg(windows)]
     let mut cmd = {
@@ -187,7 +193,7 @@ pub fn studio_open_url(url: String) -> Result<(), String> {
     };
     cmd.spawn()
         .map(|_| ())
-        .map_err(|e| format!("Could not open the browser: {e}"))
+        .map_err(|e| tf("Could not open the browser: {1}", &[&e.to_string()]))
 }
 
 /// What this build may show on the Support page. `funding`: false in the Microsoft Store package,
@@ -230,7 +236,7 @@ pub fn open_studio(app: &AppHandle) {
         "studio",
         WebviewUrl::App("studio/index.html".into()),
     ))
-    .title("SnapEye Studio")
+    .title(t("SnapEye Studio"))
     .inner_size(1360.0, 860.0)
     .min_inner_size(900.0, 600.0)
     .build();

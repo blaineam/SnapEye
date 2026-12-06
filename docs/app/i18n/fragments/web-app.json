@@ -1,0 +1,2662 @@
+{
+ ",": {
+  "de": ",",
+  "es": ",",
+  "fr": ",",
+  "it": ",",
+  "ja": "、",
+  "ko": ",",
+  "pt-BR": ",",
+  "zh-Hans": "，"
+ },
+ ".": {
+  "de": ".",
+  "es": ".",
+  "fr": ".",
+  "it": ".",
+  "ja": "。",
+  "ko": ".",
+  "pt-BR": ".",
+  "zh-Hans": "。"
+ },
+ "1 file": {
+  "de": "1 Datei",
+  "es": "1 archivo",
+  "fr": "1 fichier",
+  "it": "1 file",
+  "ja": "1 個のファイル",
+  "ko": "파일 1개",
+  "pt-BR": "1 arquivo",
+  "zh-Hans": "1 个文件"
+ },
+ ";": {
+  "de": ";",
+  "es": ";",
+  "fr": ";",
+  "it": ";",
+  "ja": "、",
+  "ko": ";",
+  "pt-BR": ";",
+  "zh-Hans": "；"
+ },
+ "About": {
+  "de": "Info",
+  "es": "Acerca de",
+  "fr": "À propos",
+  "it": "Info",
+  "ja": "SnapEye について",
+  "ko": "정보",
+  "pt-BR": "Sobre",
+  "zh-Hans": "关于"
+ },
+ "About SnapEye": {
+  "de": "Über SnapEye",
+  "es": "Acerca de SnapEye",
+  "fr": "À propos de SnapEye",
+  "it": "Informazioni su SnapEye",
+  "ja": "SnapEye について",
+  "ko": "SnapEye 소개",
+  "pt-BR": "Sobre o SnapEye",
+  "zh-Hans": "关于 SnapEye"
+ },
+ "Add your name, then press Join.": {
+  "de": "Gib deinen Namen ein und drücke dann „Beitreten“.",
+  "es": "Escribe tu nombre y pulsa Unirme.",
+  "fr": "Saisissez votre nom, puis appuyez sur Rejoindre.",
+  "it": "Inserisci il tuo nome, poi premi Partecipa.",
+  "ja": "お名前を入力して、「参加」を押してください。",
+  "ko": "이름을 입력한 다음 '참여'를 누르세요.",
+  "pt-BR": "Adicione seu nome e pressione Entrar.",
+  "zh-Hans": "请填写您的名字，然后点按“加入”。"
+ },
+ "Allow camera and microphone": {
+  "de": "Kamera und Mikrofon erlauben",
+  "es": "Permitir cámara y micrófono",
+  "fr": "Autoriser la caméra et le micro",
+  "it": "Consenti fotocamera e microfono",
+  "ja": "カメラとマイクを許可",
+  "ko": "카메라와 마이크 허용",
+  "pt-BR": "Permitir câmera e microfone",
+  "zh-Hans": "允许使用摄像头和麦克风"
+ },
+ "Allow it and try again.": {
+  "de": "Erlaube den Zugriff und versuche es erneut.",
+  "es": "Permítelo e inténtalo de nuevo.",
+  "fr": "Autorisez-le, puis réessayez.",
+  "it": "Consentilo e riprova.",
+  "ja": "許可してから、もう一度お試しください。",
+  "ko": "허용한 뒤 다시 시도하세요.",
+  "pt-BR": "Permita e tente novamente.",
+  "zh-Hans": "请允许后重试。"
+ },
+ "Allow other networks": {
+  "de": "Andere Netzwerke erlauben",
+  "es": "Permitir otras redes",
+  "fr": "Autoriser d’autres réseaux",
+  "it": "Consenti altre reti",
+  "ja": "他のネットワークを許可",
+  "ko": "다른 네트워크 허용",
+  "pt-BR": "Permitir outras redes",
+  "zh-Hans": "允许其他网络"
+ },
+ "Allow your camera and microphone so you can check how you look and sound.": {
+  "de": "Erlaube Kamera und Mikrofon, damit du prüfen kannst, wie du aussiehst und klingst.",
+  "es": "Permite la cámara y el micrófono para comprobar cómo te ves y cómo suenas.",
+  "fr": "Autorisez la caméra et le micro pour vérifier votre image et votre son.",
+  "it": "Consenti fotocamera e microfono per controllare come ti vedi e come suoni.",
+  "ja": "カメラとマイクを許可すると、映像と音声を確認できます。",
+  "ko": "카메라와 마이크를 허용하면 내 모습과 소리를 확인할 수 있습니다.",
+  "pt-BR": "Permita a câmera e o microfone para conferir como você aparece e soa.",
+  "zh-Hans": "请允许使用摄像头和麦克风，以便检查您的画面和声音。"
+ },
+ "Also save the camera on its own": {
+  "de": "Kamera zusätzlich einzeln sichern",
+  "es": "Guardar también la cámara por separado",
+  "fr": "Enregistrer aussi la caméra à part",
+  "it": "Salva anche la fotocamera a parte",
+  "ja": "カメラ映像も単独で保存",
+  "ko": "카메라도 따로 저장",
+  "pt-BR": "Salvar também a câmera separadamente",
+  "zh-Hans": "同时单独保存摄像头画面"
+ },
+ "Ask the host for a new invite link, or paste the new code here.": {
+  "de": "Bitte den Gastgeber um einen neuen Einladungslink oder füge den neuen Code hier ein.",
+  "es": "Pide al anfitrión un nuevo enlace de invitación o pega aquí el código nuevo.",
+  "fr": "Demandez un nouveau lien d’invitation à l’animateur, ou collez ici le nouveau code.",
+  "it": "Chiedi al conduttore un nuovo link di invito, oppure incolla qui il nuovo codice.",
+  "ja": "ホストに新しい招待リンクを依頼するか、新しいコードをここに貼り付けてください。",
+  "ko": "호스트에게 새 초대 링크를 요청하거나 새 코드를 여기에 붙여넣으세요.",
+  "pt-BR": "Peça ao apresentador um novo link de convite ou cole o novo código aqui.",
+  "zh-Hans": "请向主持人索取新的邀请链接，或在此粘贴新的代码。"
+ },
+ "Asks a public server (Google's) for your address. Leave off to keep everything on your own network.": {
+  "de": "Fragt einen öffentlichen Server (von Google) nach deiner Adresse. Ausgeschaltet bleibt alles in deinem eigenen Netzwerk.",
+  "es": "Pide tu dirección a un servidor público (el de Google). Déjalo desactivado para mantener todo en tu propia red.",
+  "fr": "Demande votre adresse à un serveur public (celui de Google). Laissez désactivé pour que tout reste sur votre propre réseau.",
+  "it": "Chiede il tuo indirizzo a un server pubblico (quello di Google). Lascialo disattivato per mantenere tutto sulla tua rete.",
+  "ja": "公開サーバ(Google のもの)にアドレスを問い合わせます。オフのままにすると、すべて自分のネットワーク内で完結します。",
+  "ko": "공개 서버(Google)에 내 주소를 요청합니다. 끄면 모든 것이 내 네트워크 안에서만 이루어집니다.",
+  "pt-BR": "Pede o seu endereço a um servidor público (o do Google). Deixe desativado para manter tudo na sua própria rede.",
+  "zh-Hans": "会向公共服务器（Google 的）查询您的地址。保持关闭则一切都只在您自己的网络内进行。"
+ },
+ "Both devices must be on the same network.": {
+  "de": "Beide Geräte müssen im selben Netzwerk sein.",
+  "es": "Ambos dispositivos deben estar en la misma red.",
+  "fr": "Les deux appareils doivent être sur le même réseau.",
+  "it": "I due dispositivi devono essere sulla stessa rete.",
+  "ja": "2 台のデバイスが同じネットワークにある必要があります。",
+  "ko": "두 기기가 같은 네트워크에 있어야 합니다.",
+  "pt-BR": "Os dois dispositivos precisam estar na mesma rede.",
+  "zh-Hans": "两台设备必须在同一网络中。"
+ },
+ "Both of you need a working internet or the same network.": {
+  "de": "Ihr braucht beide eine funktionierende Internetverbindung oder dasselbe Netzwerk.",
+  "es": "Ambos necesitáis una conexión a internet que funcione o estar en la misma red.",
+  "fr": "Vous devez tous deux avoir une connexion Internet fonctionnelle ou être sur le même réseau.",
+  "it": "Entrambi avete bisogno di una connessione a internet funzionante oppure della stessa rete.",
+  "ja": "お互いにインターネットに接続できているか、同じネットワークにいる必要があります。",
+  "ko": "두 사람 모두 인터넷에 연결되어 있거나 같은 네트워크에 있어야 합니다.",
+  "pt-BR": "Os dois precisam de uma internet funcionando ou da mesma rede.",
+  "zh-Hans": "双方都需要可用的互联网，或处于同一网络中。"
+ },
+ "Bottom left": {
+  "de": "Unten links",
+  "es": "Abajo a la izquierda",
+  "fr": "En bas à gauche",
+  "it": "In basso a sinistra",
+  "ja": "左下",
+  "ko": "왼쪽 아래",
+  "pt-BR": "Inferior esquerdo",
+  "zh-Hans": "左下"
+ },
+ "Bottom right": {
+  "de": "Unten rechts",
+  "es": "Abajo a la derecha",
+  "fr": "En bas à droite",
+  "it": "In basso a destra",
+  "ja": "右下",
+  "ko": "오른쪽 아래",
+  "pt-BR": "Inferior direito",
+  "zh-Hans": "右下"
+ },
+ "Camera": {
+  "de": "Kamera",
+  "es": "Cámara",
+  "fr": "Caméra",
+  "it": "Fotocamera",
+  "ja": "カメラ",
+  "ko": "카메라",
+  "pt-BR": "Câmera",
+  "zh-Hans": "摄像头"
+ },
+ "Camera and microphone": {
+  "de": "Kamera und Mikrofon",
+  "es": "Cámara y micrófono",
+  "fr": "Caméra et micro",
+  "it": "Fotocamera e microfono",
+  "ja": "カメラとマイク",
+  "ko": "카메라와 마이크",
+  "pt-BR": "Câmera e microfone",
+  "zh-Hans": "摄像头和麦克风"
+ },
+ "Camera on.": {
+  "de": "Kamera ist an.",
+  "es": "Cámara encendida.",
+  "fr": "Caméra activée.",
+  "it": "Fotocamera accesa.",
+  "ja": "カメラがオンです。",
+  "ko": "카메라가 켜졌습니다.",
+  "pt-BR": "Câmera ligada.",
+  "zh-Hans": "摄像头已开启。"
+ },
+ "Cancel": {
+  "de": "Abbrechen",
+  "es": "Cancelar",
+  "fr": "Annuler",
+  "it": "Annulla",
+  "ja": "キャンセル",
+  "ko": "취소",
+  "pt-BR": "Cancelar",
+  "zh-Hans": "取消"
+ },
+ "Capture": {
+  "de": "Aufnahme",
+  "es": "Captura",
+  "fr": "Capture",
+  "it": "Cattura",
+  "ja": "キャプチャ",
+  "ko": "캡처",
+  "pt-BR": "Captura",
+  "zh-Hans": "捕获"
+ },
+ "Capture a screen, window or tab, then crop and save it.": {
+  "de": "Nimm einen Bildschirm, ein Fenster oder einen Tab auf, schneide ihn zu und sichere ihn.",
+  "es": "Captura una pantalla, ventana o pestaña, luego recórtala y guárdala.",
+  "fr": "Capturez un écran, une fenêtre ou un onglet, puis recadrez-le et enregistrez-le.",
+  "it": "Cattura uno schermo, una finestra o una scheda, poi ritagliala e salvala.",
+  "ja": "画面、ウインドウ、タブをキャプチャして、切り抜いて保存できます。",
+  "ko": "화면, 윈도우 또는 탭을 캡처한 뒤 잘라내고 저장하세요.",
+  "pt-BR": "Capture uma tela, janela ou aba, depois corte e salve.",
+  "zh-Hans": "捕获屏幕、窗口或标签页，然后裁剪并保存。"
+ },
+ "Capture isn't available here": {
+  "de": "Aufnahme ist hier nicht verfügbar",
+  "es": "La captura no está disponible aquí",
+  "fr": "La capture n’est pas disponible ici",
+  "it": "La cattura non è disponibile qui",
+  "ja": "ここではキャプチャを利用できません",
+  "ko": "여기서는 캡처를 사용할 수 없습니다",
+  "pt-BR": "A captura não está disponível aqui",
+  "zh-Hans": "此处无法使用捕获功能"
+ },
+ "Capture needs a secure page (https or localhost).": {
+  "de": "Für die Aufnahme ist eine sichere Seite nötig (https oder localhost).",
+  "es": "La captura necesita una página segura (https o localhost).",
+  "fr": "La capture nécessite une page sécurisée (https ou localhost).",
+  "it": "La cattura richiede una pagina sicura (https o localhost).",
+  "ja": "キャプチャには安全なページ(https または localhost)が必要です。",
+  "ko": "캡처하려면 보안 페이지(https 또는 localhost)가 필요합니다.",
+  "pt-BR": "A captura exige uma página segura (https ou localhost).",
+  "zh-Hans": "捕获需要安全页面（https 或 localhost）。"
+ },
+ "Clean up the microphone": {
+  "de": "Mikrofon bereinigen",
+  "es": "Limpiar el micrófono",
+  "fr": "Nettoyer le micro",
+  "it": "Pulisci il microfono",
+  "ja": "マイクをクリーンアップ",
+  "ko": "마이크 정리",
+  "pt-BR": "Limpar o microfone",
+  "zh-Hans": "麦克风降噪"
+ },
+ "Code from the phone": {
+  "de": "Code vom Handy",
+  "es": "Código del teléfono",
+  "fr": "Code du téléphone",
+  "it": "Codice dal telefono",
+  "ja": "スマートフォンのコード",
+  "ko": "휴대폰의 코드",
+  "pt-BR": "Código do celular",
+  "zh-Hans": "来自手机的代码"
+ },
+ "Connect": {
+  "de": "Verbinden",
+  "es": "Conectar",
+  "fr": "Connecter",
+  "it": "Connetti",
+  "ja": "接続",
+  "ko": "연결",
+  "pt-BR": "Conectar",
+  "zh-Hans": "连接"
+ },
+ "Connect a phone": {
+  "de": "Handy verbinden",
+  "es": "Conectar un teléfono",
+  "fr": "Connecter un téléphone",
+  "it": "Collega un telefono",
+  "ja": "スマートフォンを接続",
+  "ko": "휴대폰 연결",
+  "pt-BR": "Conectar um celular",
+  "zh-Hans": "连接手机"
+ },
+ "Connected": {
+  "de": "Verbunden",
+  "es": "Conectado",
+  "fr": "Connecté",
+  "it": "Connesso",
+  "ja": "接続済み",
+  "ko": "연결됨",
+  "pt-BR": "Conectado",
+  "zh-Hans": "已连接"
+ },
+ "Connecting...": {
+  "de": "Verbindung wird hergestellt …",
+  "es": "Conectando...",
+  "fr": "Connexion…",
+  "it": "Connessione in corso...",
+  "ja": "接続中...",
+  "ko": "연결 중...",
+  "pt-BR": "Conectando...",
+  "zh-Hans": "正在连接..."
+ },
+ "Connection interrupted.": {
+  "de": "Verbindung unterbrochen.",
+  "es": "Conexión interrumpida.",
+  "fr": "Connexion interrompue.",
+  "it": "Connessione interrotta.",
+  "ja": "接続が中断されました。",
+  "ko": "연결이 중단되었습니다.",
+  "pt-BR": "Conexão interrompida.",
+  "zh-Hans": "连接已中断。"
+ },
+ "Copied to the clipboard.": {
+  "de": "In die Zwischenablage kopiert.",
+  "es": "Copiado al portapapeles.",
+  "fr": "Copié dans le presse-papiers.",
+  "it": "Copiato negli appunti.",
+  "ja": "クリップボードにコピーしました。",
+  "ko": "클립보드에 복사했습니다.",
+  "pt-BR": "Copiado para a área de transferência.",
+  "zh-Hans": "已拷贝到剪贴板。"
+ },
+ "Copied.": {
+  "de": "Kopiert.",
+  "es": "Copiado.",
+  "fr": "Copié.",
+  "it": "Copiato.",
+  "ja": "コピーしました。",
+  "ko": "복사했습니다.",
+  "pt-BR": "Copiado.",
+  "zh-Hans": "已拷贝。"
+ },
+ "Copy": {
+  "de": "Kopieren",
+  "es": "Copiar",
+  "fr": "Copier",
+  "it": "Copia",
+  "ja": "コピー",
+  "ko": "복사",
+  "pt-BR": "Copiar",
+  "zh-Hans": "拷贝"
+ },
+ "Copy it again in full.": {
+  "de": "Kopiere ihn noch einmal vollständig.",
+  "es": "Cópialo de nuevo completo.",
+  "fr": "Copiez-le à nouveau en entier.",
+  "it": "Copialo di nuovo per intero.",
+  "ja": "もう一度すべてコピーしてください。",
+  "ko": "전체를 다시 복사하세요.",
+  "pt-BR": "Copie-o novamente por inteiro.",
+  "zh-Hans": "请重新完整拷贝。"
+ },
+ "Copy link": {
+  "de": "Link kopieren",
+  "es": "Copiar enlace",
+  "fr": "Copier le lien",
+  "it": "Copia link",
+  "ja": "リンクをコピー",
+  "ko": "링크 복사",
+  "pt-BR": "Copiar link",
+  "zh-Hans": "拷贝链接"
+ },
+ "Copy the code": {
+  "de": "Code kopieren",
+  "es": "Copiar el código",
+  "fr": "Copier le code",
+  "it": "Copia il codice",
+  "ja": "コードをコピー",
+  "ko": "코드 복사",
+  "pt-BR": "Copiar o código",
+  "zh-Hans": "拷贝代码"
+ },
+ "Copy the whole code from SnapEye on your computer.": {
+  "de": "Kopiere den ganzen Code aus SnapEye auf deinem Computer.",
+  "es": "Copia el código completo de SnapEye en tu ordenador.",
+  "fr": "Copiez le code complet depuis SnapEye sur votre ordinateur.",
+  "it": "Copia l’intero codice da SnapEye sul tuo computer.",
+  "ja": "コンピュータの SnapEye に表示されたコードをすべてコピーしてください。",
+  "ko": "컴퓨터의 SnapEye에 표시된 코드를 전부 복사하세요.",
+  "pt-BR": "Copie o código inteiro do SnapEye no seu computador.",
+  "zh-Hans": "请完整拷贝电脑上 SnapEye 中的代码。"
+ },
+ "Copy the whole code from the host.": {
+  "de": "Kopiere den ganzen Code vom Gastgeber.",
+  "es": "Copia el código completo del anfitrión.",
+  "fr": "Copiez le code complet de l’animateur.",
+  "it": "Copia l’intero codice dal conduttore.",
+  "ja": "ホストからのコードをすべてコピーしてください。",
+  "ko": "호스트가 보낸 코드를 전부 복사하세요.",
+  "pt-BR": "Copie o código inteiro do apresentador.",
+  "zh-Hans": "请完整拷贝主持人提供的代码。"
+ },
+ "Copy this code": {
+  "de": "Diesen Code kopieren",
+  "es": "Copia este código",
+  "fr": "Copiez ce code",
+  "it": "Copia questo codice",
+  "ja": "このコードをコピー",
+  "ko": "이 코드 복사",
+  "pt-BR": "Copie este código",
+  "zh-Hans": "拷贝此代码"
+ },
+ "Couldn't connect.": {
+  "de": "Verbindung fehlgeschlagen.",
+  "es": "No se pudo conectar.",
+  "fr": "Connexion impossible.",
+  "it": "Impossibile connettersi.",
+  "ja": "接続できませんでした。",
+  "ko": "연결할 수 없습니다.",
+  "pt-BR": "Não foi possível conectar.",
+  "zh-Hans": "无法连接。"
+ },
+ "Couldn't connect. Both devices need to be on the same network.": {
+  "de": "Verbindung fehlgeschlagen. Beide Geräte müssen im selben Netzwerk sein.",
+  "es": "No se pudo conectar. Ambos dispositivos deben estar en la misma red.",
+  "fr": "Connexion impossible. Les deux appareils doivent être sur le même réseau.",
+  "it": "Impossibile connettersi. I due dispositivi devono essere sulla stessa rete.",
+  "ja": "接続できませんでした。2 台のデバイスが同じネットワークにある必要があります。",
+  "ko": "연결할 수 없습니다. 두 기기가 같은 네트워크에 있어야 합니다.",
+  "pt-BR": "Não foi possível conectar. Os dois dispositivos precisam estar na mesma rede.",
+  "zh-Hans": "无法连接。两台设备必须在同一网络中。"
+ },
+ "Discard": {
+  "de": "Verwerfen",
+  "es": "Descartar",
+  "fr": "Annuler",
+  "it": "Scarta",
+  "ja": "破棄",
+  "ko": "삭제",
+  "pt-BR": "Descartar",
+  "zh-Hans": "放弃"
+ },
+ "Disconnect": {
+  "de": "Trennen",
+  "es": "Desconectar",
+  "fr": "Déconnecter",
+  "it": "Disconnetti",
+  "ja": "接続解除",
+  "ko": "연결 해제",
+  "pt-BR": "Desconectar",
+  "zh-Hans": "断开连接"
+ },
+ "Disconnected.": {
+  "de": "Getrennt.",
+  "es": "Desconectado.",
+  "fr": "Déconnecté.",
+  "it": "Disconnesso.",
+  "ja": "接続を解除しました。",
+  "ko": "연결이 해제되었습니다.",
+  "pt-BR": "Desconectado.",
+  "zh-Hans": "已断开连接。"
+ },
+ "Done": {
+  "de": "Fertig",
+  "es": "Listo",
+  "fr": "Terminé",
+  "it": "Fine",
+  "ja": "完了",
+  "ko": "완료",
+  "pt-BR": "Concluir",
+  "zh-Hans": "完成"
+ },
+ "Download": {
+  "de": "Download",
+  "es": "Descargar",
+  "fr": "Télécharger",
+  "it": "Scarica",
+  "ja": "ダウンロード",
+  "ko": "다운로드",
+  "pt-BR": "Baixar",
+  "zh-Hans": "下载"
+ },
+ "Download {1}": {
+  "de": "{1} herunterladen",
+  "es": "Descargar {1}",
+  "fr": "Télécharger {1}",
+  "it": "Scarica {1}",
+  "ja": "{1} をダウンロード",
+  "ko": "{1} 다운로드",
+  "pt-BR": "Baixar {1}",
+  "zh-Hans": "下载 {1}"
+ },
+ "Frame rate": {
+  "de": "Bildrate",
+  "es": "Fotogramas por segundo",
+  "fr": "Fréquence d’images",
+  "it": "Frequenza fotogrammi",
+  "ja": "フレームレート",
+  "ko": "프레임 속도",
+  "pt-BR": "Taxa de quadros",
+  "zh-Hans": "帧率"
+ },
+ "Full resolution, in a separate file": {
+  "de": "In voller Auflösung, in einer eigenen Datei",
+  "es": "A resolución completa, en un archivo aparte",
+  "fr": "En pleine résolution, dans un fichier séparé",
+  "it": "A piena risoluzione, in un file separato",
+  "ja": "フル解像度で、別ファイルに保存します",
+  "ko": "원본 해상도로 별도 파일에 저장합니다",
+  "pt-BR": "Em resolução total, em um arquivo separado",
+  "zh-Hans": "以完整分辨率保存为单独的文件"
+ },
+ "Get the app": {
+  "de": "App laden",
+  "es": "Obtén la app",
+  "fr": "Obtenir l’app",
+  "it": "Scarica l’app",
+  "ja": "アプリを入手",
+  "ko": "앱 받기",
+  "pt-BR": "Baixar o app",
+  "zh-Hans": "获取应用"
+ },
+ "How the host should show you": {
+  "de": "So soll der Gastgeber dich anzeigen",
+  "es": "Cómo debe mostrarte el anfitrión",
+  "fr": "Comment l’animateur doit vous afficher",
+  "it": "Come deve mostrarti il conduttore",
+  "ja": "ホストに表示される名前",
+  "ko": "호스트에게 표시될 이름",
+  "pt-BR": "Como o apresentador deve exibir você",
+  "zh-Hans": "主持人将如何显示您的名字"
+ },
+ "In the green room": {
+  "de": "Im Green Room",
+  "es": "En la sala de espera",
+  "fr": "En salle d’attente",
+  "it": "Nella green room",
+  "ja": "控え室にいます",
+  "ko": "대기실에 있음",
+  "pt-BR": "Na sala de espera",
+  "zh-Hans": "在候场室"
+ },
+ "JPEG": {
+  "de": "JPEG",
+  "es": "JPEG",
+  "fr": "JPEG",
+  "it": "JPEG",
+  "ja": "JPEG",
+  "ko": "JPEG",
+  "pt-BR": "JPEG",
+  "zh-Hans": "JPEG"
+ },
+ "Join": {
+  "de": "Beitreten",
+  "es": "Unirme",
+  "fr": "Rejoindre",
+  "it": "Partecipa",
+  "ja": "参加",
+  "ko": "참여",
+  "pt-BR": "Entrar",
+  "zh-Hans": "加入"
+ },
+ "Join the call": {
+  "de": "Dem Anruf beitreten",
+  "es": "Unirse a la llamada",
+  "fr": "Rejoindre l’appel",
+  "it": "Partecipa alla chiamata",
+  "ja": "通話に参加",
+  "ko": "통화 참여",
+  "pt-BR": "Entrar na chamada",
+  "zh-Hans": "加入通话"
+ },
+ "Keep this page open and the screen awake while you use the camera.": {
+  "de": "Lass diese Seite geöffnet und den Bildschirm eingeschaltet, solange du die Kamera nutzt.",
+  "es": "Mantén esta página abierta y la pantalla encendida mientras uses la cámara.",
+  "fr": "Gardez cette page ouverte et l’écran allumé pendant que vous utilisez la caméra.",
+  "it": "Tieni aperta questa pagina e lo schermo acceso mentre usi la fotocamera.",
+  "ja": "カメラを使っている間は、このページを開いたまま画面を消灯させないでください。",
+  "ko": "카메라를 쓰는 동안 이 페이지를 열어 두고 화면이 꺼지지 않게 하세요.",
+  "pt-BR": "Mantenha esta página aberta e a tela ligada enquanto usar a câmera.",
+  "zh-Hans": "使用摄像头期间，请保持此页面打开且屏幕常亮。"
+ },
+ "Keep this page open and your screen awake while you are in the call. Works in Chrome, Safari, Firefox and Edge on a phone or laptop.": {
+  "de": "Lass diese Seite geöffnet und den Bildschirm eingeschaltet, solange du im Anruf bist. Funktioniert in Chrome, Safari, Firefox und Edge auf Handy oder Laptop.",
+  "es": "Mantén esta página abierta y la pantalla encendida mientras estés en la llamada. Funciona en Chrome, Safari, Firefox y Edge, en móvil o portátil.",
+  "fr": "Gardez cette page ouverte et l’écran allumé pendant l’appel. Fonctionne avec Chrome, Safari, Firefox et Edge sur téléphone ou ordinateur portable.",
+  "it": "Tieni aperta questa pagina e lo schermo acceso finché sei in chiamata. Funziona con Chrome, Safari, Firefox ed Edge su telefono o portatile.",
+  "ja": "通話中は、このページを開いたまま画面を消灯させないでください。スマートフォンやノートパソコンの Chrome、Safari、Firefox、Edge で動作します。",
+  "ko": "통화 중에는 이 페이지를 열어 두고 화면이 꺼지지 않게 하세요. 휴대폰이나 노트북의 Chrome, Safari, Firefox, Edge에서 작동합니다.",
+  "pt-BR": "Mantenha esta página aberta e a tela ligada enquanto estiver na chamada. Funciona no Chrome, Safari, Firefox e Edge, no celular ou no notebook.",
+  "zh-Hans": "通话期间请保持此页面打开且屏幕常亮。支持手机或笔记本电脑上的 Chrome、Safari、Firefox 和 Edge。"
+ },
+ "Leave": {
+  "de": "Verlassen",
+  "es": "Salir",
+  "fr": "Quitter",
+  "it": "Esci",
+  "ja": "退出",
+  "ko": "나가기",
+  "pt-BR": "Sair",
+  "zh-Hans": "离开"
+ },
+ "Link copied.": {
+  "de": "Link kopiert.",
+  "es": "Enlace copiado.",
+  "fr": "Lien copié.",
+  "it": "Link copiato.",
+  "ja": "リンクをコピーしました。",
+  "ko": "링크를 복사했습니다.",
+  "pt-BR": "Link copiado.",
+  "zh-Hans": "链接已拷贝。"
+ },
+ "Link to open on the phone": {
+  "de": "Link zum Öffnen auf dem Handy",
+  "es": "Enlace para abrir en el teléfono",
+  "fr": "Lien à ouvrir sur le téléphone",
+  "it": "Link da aprire sul telefono",
+  "ja": "スマートフォンで開くリンク",
+  "ko": "휴대폰에서 열 링크",
+  "pt-BR": "Link para abrir no celular",
+  "zh-Hans": "在手机上打开的链接"
+ },
+ "Looking good.": {
+  "de": "Sieht gut aus.",
+  "es": "Se ve bien.",
+  "fr": "Tout est bon.",
+  "it": "Tutto ok.",
+  "ja": "問題なさそうです。",
+  "ko": "좋아 보입니다.",
+  "pt-BR": "Está tudo certo.",
+  "zh-Hans": "状态良好。"
+ },
+ "Microphone": {
+  "de": "Mikrofon",
+  "es": "Micrófono",
+  "fr": "Micro",
+  "it": "Microfono",
+  "ja": "マイク",
+  "ko": "마이크",
+  "pt-BR": "Microfone",
+  "zh-Hans": "麦克风"
+ },
+ "Mirror the picture": {
+  "de": "Bild spiegeln",
+  "es": "Reflejar la imagen",
+  "fr": "Inverser l’image",
+  "it": "Rifletti l’immagine",
+  "ja": "映像を左右反転",
+  "ko": "화면 좌우 반전",
+  "pt-BR": "Espelhar a imagem",
+  "zh-Hans": "镜像画面"
+ },
+ "Mute microphone": {
+  "de": "Mikrofon stummschalten",
+  "es": "Silenciar micrófono",
+  "fr": "Couper le micro",
+  "it": "Silenzia microfono",
+  "ja": "マイクをミュート",
+  "ko": "마이크 음소거",
+  "pt-BR": "Silenciar microfone",
+  "zh-Hans": "麦克风静音"
+ },
+ "Need more?": {
+  "de": "Mehr gewünscht?",
+  "es": "¿Necesitas más?",
+  "fr": "Besoin de plus ?",
+  "it": "Ti serve di più?",
+  "ja": "もっと使いたい場合",
+  "ko": "더 필요하신가요?",
+  "pt-BR": "Precisa de mais?",
+  "zh-Hans": "需要更多功能？"
+ },
+ "No camera and microphone was found on this device.": {
+  "de": "Keine Kamera und kein Mikrofon auf diesem Gerät gefunden.",
+  "es": "No se encontró ninguna cámara ni micrófono en este dispositivo.",
+  "fr": "Aucune caméra ni aucun micro n’a été trouvé sur cet appareil.",
+  "it": "Nessuna fotocamera o microfono trovati su questo dispositivo.",
+  "ja": "このデバイスにカメラとマイクが見つかりません。",
+  "ko": "이 기기에서 카메라 및 마이크를 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma câmera ou microfone foi encontrado neste dispositivo.",
+  "zh-Hans": "在此设备上未找到摄像头和麦克风。"
+ },
+ "No camera was found on this device.": {
+  "de": "Keine Kamera auf diesem Gerät gefunden.",
+  "es": "No se encontró ninguna cámara en este dispositivo.",
+  "fr": "Aucune caméra n’a été trouvée sur cet appareil.",
+  "it": "Nessuna fotocamera trovata su questo dispositivo.",
+  "ja": "このデバイスにカメラが見つかりません。",
+  "ko": "이 기기에서 카메라를 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma câmera foi encontrada neste dispositivo.",
+  "zh-Hans": "在此设备上未找到摄像头。"
+ },
+ "No clipboard was found on this device.": {
+  "de": "Keine Zwischenablage auf diesem Gerät gefunden.",
+  "es": "No se encontró ningún portapapeles en este dispositivo.",
+  "fr": "Aucun presse-papiers n’a été trouvé sur cet appareil.",
+  "it": "Appunti non disponibili su questo dispositivo.",
+  "ja": "このデバイスにクリップボードが見つかりません。",
+  "ko": "이 기기에서 클립보드를 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma área de transferência foi encontrada neste dispositivo.",
+  "zh-Hans": "在此设备上未找到剪贴板。"
+ },
+ "No microphone was found on this device.": {
+  "de": "Kein Mikrofon auf diesem Gerät gefunden.",
+  "es": "No se encontró ningún micrófono en este dispositivo.",
+  "fr": "Aucun micro n’a été trouvé sur cet appareil.",
+  "it": "Nessun microfono trovato su questo dispositivo.",
+  "ja": "このデバイスにマイクが見つかりません。",
+  "ko": "이 기기에서 마이크를 찾을 수 없습니다.",
+  "pt-BR": "Nenhum microfone foi encontrado neste dispositivo.",
+  "zh-Hans": "在此设备上未找到麦克风。"
+ },
+ "No recording was found on this device.": {
+  "de": "Keine Aufnahme auf diesem Gerät gefunden.",
+  "es": "No se encontró ninguna grabación en este dispositivo.",
+  "fr": "Aucun enregistrement n’a été trouvé sur cet appareil.",
+  "it": "Nessuna registrazione disponibile su questo dispositivo.",
+  "ja": "このデバイスに録画が見つかりません。",
+  "ko": "이 기기에서 녹화를 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma gravação foi encontrada neste dispositivo.",
+  "zh-Hans": "在此设备上未找到录制。"
+ },
+ "No screen capture was found on this device.": {
+  "de": "Keine Bildschirmaufnahme auf diesem Gerät gefunden.",
+  "es": "No se encontró ninguna captura de pantalla en este dispositivo.",
+  "fr": "Aucune capture d’écran n’a été trouvée sur cet appareil.",
+  "it": "Nessuna cattura dello schermo disponibile su questo dispositivo.",
+  "ja": "このデバイスに画面キャプチャが見つかりません。",
+  "ko": "이 기기에서 화면 캡처를 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma captura de tela foi encontrada neste dispositivo.",
+  "zh-Hans": "在此设备上未找到屏幕捕获。"
+ },
+ "No webcam was found on this device.": {
+  "de": "Keine Webcam auf diesem Gerät gefunden.",
+  "es": "No se encontró ninguna webcam en este dispositivo.",
+  "fr": "Aucune webcam n’a été trouvée sur cet appareil.",
+  "it": "Nessuna webcam trovata su questo dispositivo.",
+  "ja": "このデバイスにWeb カメラが見つかりません。",
+  "ko": "이 기기에서 웹캠을 찾을 수 없습니다.",
+  "pt-BR": "Nenhuma webcam foi encontrada neste dispositivo.",
+  "zh-Hans": "在此设备上未找到网络摄像头。"
+ },
+ "Noise, echo and level, by the browser": {
+  "de": "Rauschen, Echo und Pegel, durch den Browser",
+  "es": "Ruido, eco y nivel, por el navegador",
+  "fr": "Bruit, écho et niveau, par le navigateur",
+  "it": "Rumore, eco e livello, a cura del browser",
+  "ja": "ノイズ、エコー、音量をブラウザが調整します",
+  "ko": "노이즈, 에코, 음량을 브라우저가 조정합니다",
+  "pt-BR": "Ruído, eco e nível, pelo navegador",
+  "zh-Hans": "由浏览器处理噪声、回声和音量"
+ },
+ "Not available here:": {
+  "de": "Hier nicht verfügbar:",
+  "es": "No disponible aquí:",
+  "fr": "Non disponible ici :",
+  "it": "Non disponibile qui:",
+  "ja": "ここでは利用できないもの:",
+  "ko": "여기서 사용할 수 없는 것:",
+  "pt-BR": "Indisponível aqui:",
+  "zh-Hans": "此处不可用："
+ },
+ "Not joined": {
+  "de": "Nicht beigetreten",
+  "es": "Sin unirse",
+  "fr": "Pas rejoint",
+  "it": "Non partecipi",
+  "ja": "未参加",
+  "ko": "참여 안 함",
+  "pt-BR": "Não entrou",
+  "zh-Hans": "未加入"
+ },
+ "Not started": {
+  "de": "Nicht gestartet",
+  "es": "Sin iniciar",
+  "fr": "Pas démarré",
+  "it": "Non avviato",
+  "ja": "未開始",
+  "ko": "시작 안 됨",
+  "pt-BR": "Não iniciado",
+  "zh-Hans": "未开始"
+ },
+ "Open SnapEye": {
+  "de": "SnapEye öffnen",
+  "es": "Abrir SnapEye",
+  "fr": "Ouvrir SnapEye",
+  "it": "Apri SnapEye",
+  "ja": "SnapEye を開く",
+  "ko": "SnapEye 열기",
+  "pt-BR": "Abrir o SnapEye",
+  "zh-Hans": "打开 SnapEye"
+ },
+ "Open this link on the phone": {
+  "de": "Öffne diesen Link auf dem Handy",
+  "es": "Abre este enlace en el teléfono",
+  "fr": "Ouvrez ce lien sur le téléphone",
+  "it": "Apri questo link sul telefono",
+  "ja": "このリンクをスマートフォンで開く",
+  "ko": "휴대폰에서 이 링크 열기",
+  "pt-BR": "Abra este link no celular",
+  "zh-Hans": "在手机上打开此链接"
+ },
+ "Output": {
+  "de": "Ausgabe",
+  "es": "Salida",
+  "fr": "Sortie",
+  "it": "Uscita",
+  "ja": "出力",
+  "ko": "출력",
+  "pt-BR": "Saída",
+  "zh-Hans": "输出"
+ },
+ "PNG": {
+  "de": "PNG",
+  "es": "PNG",
+  "fr": "PNG",
+  "it": "PNG",
+  "ja": "PNG",
+  "ko": "PNG",
+  "pt-BR": "PNG",
+  "zh-Hans": "PNG"
+ },
+ "Paste it here, or scan it": {
+  "de": "Hier einfügen oder scannen",
+  "es": "Pégalo aquí o escanéalo",
+  "fr": "Collez-le ici ou scannez-le",
+  "it": "Incollalo qui o scansionalo",
+  "ja": "ここに貼り付けるか、スキャンしてください",
+  "ko": "여기에 붙여넣거나 스캔하세요",
+  "pt-BR": "Cole aqui ou escaneie",
+  "zh-Hans": "在此粘贴，或扫描二维码"
+ },
+ "Paste it into SnapEye on your computer": {
+  "de": "Füge ihn in SnapEye auf deinem Computer ein",
+  "es": "Pégalo en SnapEye en tu ordenador",
+  "fr": "Collez-le dans SnapEye sur votre ordinateur",
+  "it": "Incollalo in SnapEye sul tuo computer",
+  "ja": "コンピュータの SnapEye に貼り付ける",
+  "ko": "컴퓨터의 SnapEye에 붙여넣기",
+  "pt-BR": "Cole no SnapEye no seu computador",
+  "zh-Hans": "粘贴到电脑上的 SnapEye 中"
+ },
+ "Paste it into SnapEye on your computer.": {
+  "de": "Füge ihn in SnapEye auf deinem Computer ein.",
+  "es": "Pégalo en SnapEye en tu ordenador.",
+  "fr": "Collez-le dans SnapEye sur votre ordinateur.",
+  "it": "Incollalo in SnapEye sul tuo computer.",
+  "ja": "コンピュータの SnapEye に貼り付けてください。",
+  "ko": "컴퓨터의 SnapEye에 붙여넣으세요.",
+  "pt-BR": "Cole no SnapEye no seu computador.",
+  "zh-Hans": "请粘贴到电脑上的 SnapEye 中。"
+ },
+ "Paste or scan a new code from SnapEye to connect again.": {
+  "de": "Füge einen neuen Code aus SnapEye ein oder scanne ihn, um dich erneut zu verbinden.",
+  "es": "Pega o escanea un código nuevo de SnapEye para volver a conectar.",
+  "fr": "Collez ou scannez un nouveau code depuis SnapEye pour vous reconnecter.",
+  "it": "Incolla o scansiona un nuovo codice da SnapEye per collegarti di nuovo.",
+  "ja": "再接続するには、SnapEye の新しいコードを貼り付けるかスキャンしてください。",
+  "ko": "다시 연결하려면 SnapEye의 새 코드를 붙여넣거나 스캔하세요.",
+  "pt-BR": "Cole ou escaneie um novo código do SnapEye para conectar de novo.",
+  "zh-Hans": "要重新连接，请粘贴或扫描 SnapEye 中的新代码。"
+ },
+ "Paste the code from SnapEye on your computer, or scan it.": {
+  "de": "Füge den Code von SnapEye auf deinem Computer ein oder scanne ihn.",
+  "es": "Pega el código de SnapEye de tu ordenador o escanéalo.",
+  "fr": "Collez le code de SnapEye sur votre ordinateur, ou scannez-le.",
+  "it": "Incolla il codice di SnapEye dal tuo computer, oppure scansionalo.",
+  "ja": "コンピュータの SnapEye に表示されたコードを貼り付けるか、スキャンしてください。",
+  "ko": "컴퓨터의 SnapEye에 표시된 코드를 붙여넣거나 스캔하세요.",
+  "pt-BR": "Cole o código do SnapEye do seu computador ou escaneie-o.",
+  "zh-Hans": "请粘贴电脑上 SnapEye 的代码，或扫描二维码。"
+ },
+ "Paste the code from your invite": {
+  "de": "Füge den Code aus deiner Einladung ein",
+  "es": "Pega el código de tu invitación",
+  "fr": "Collez le code de votre invitation",
+  "it": "Incolla il codice del tuo invito",
+  "ja": "招待状のコードを貼り付け",
+  "ko": "초대장의 코드를 붙여넣기",
+  "pt-BR": "Cole o código do seu convite",
+  "zh-Hans": "粘贴邀请中的代码"
+ },
+ "Paste the code here": {
+  "de": "Code hier einfügen",
+  "es": "Pega aquí el código",
+  "fr": "Collez le code ici",
+  "it": "Incolla qui il codice",
+  "ja": "ここにコードを貼り付け",
+  "ko": "여기에 코드를 붙여넣기",
+  "pt-BR": "Cole o código aqui",
+  "zh-Hans": "在此粘贴代码"
+ },
+ "Paste the code into SnapEye on your computer.": {
+  "de": "Füge den Code in SnapEye auf deinem Computer ein.",
+  "es": "Pega el código en SnapEye en tu ordenador.",
+  "fr": "Collez le code dans SnapEye sur votre ordinateur.",
+  "it": "Incolla il codice in SnapEye sul tuo computer.",
+  "ja": "コードをコンピュータの SnapEye に貼り付けてください。",
+  "ko": "코드를 컴퓨터의 SnapEye에 붙여넣으세요.",
+  "pt-BR": "Cole o código no SnapEye no seu computador.",
+  "zh-Hans": "请将代码粘贴到电脑上的 SnapEye 中。"
+ },
+ "Paste the code it shows": {
+  "de": "Füge den Code ein, den es anzeigt",
+  "es": "Pega el código que muestra",
+  "fr": "Collez le code qu’il affiche",
+  "it": "Incolla il codice che mostra",
+  "ja": "表示されたコードを貼り付ける",
+  "ko": "표시된 코드를 붙여넣기",
+  "pt-BR": "Cole o código que ele mostra",
+  "zh-Hans": "粘贴它显示的代码"
+ },
+ "Paste the invite code from the host.": {
+  "de": "Füge den Einladungscode vom Gastgeber ein.",
+  "es": "Pega el código de invitación del anfitrión.",
+  "fr": "Collez le code d’invitation de l’animateur.",
+  "it": "Incolla il codice di invito del conduttore.",
+  "ja": "ホストからの招待コードを貼り付けてください。",
+  "ko": "호스트가 보낸 초대 코드를 붙여넣으세요.",
+  "pt-BR": "Cole o código de convite do apresentador.",
+  "zh-Hans": "请粘贴主持人给您的邀请码。"
+ },
+ "Paste the one the phone shows.": {
+  "de": "Füge den Code ein, den das Handy anzeigt.",
+  "es": "Pega el que muestra el teléfono.",
+  "fr": "Collez celui qu’affiche le téléphone.",
+  "it": "Incolla quello mostrato dal telefono.",
+  "ja": "スマートフォンに表示されたコードを貼り付けてください。",
+  "ko": "휴대폰에 표시된 코드를 붙여넣으세요.",
+  "pt-BR": "Cole o que o celular mostra.",
+  "zh-Hans": "请粘贴手机上显示的代码。"
+ },
+ "Permission for the camera and microphone was refused.": {
+  "de": "Die Berechtigung für Kamera und Mikrofon wurde verweigert.",
+  "es": "Se denegó el permiso para usar la cámara y el micrófono.",
+  "fr": "L’autorisation d’utiliser la caméra et le micro a été refusée.",
+  "it": "L’autorizzazione a usare la fotocamera e il microfono è stata negata.",
+  "ja": "カメラとマイクの使用が許可されませんでした。",
+  "ko": "카메라 및 마이크 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a câmera e o microfone foi negada.",
+  "zh-Hans": "摄像头和麦克风的权限被拒绝。"
+ },
+ "Permission for the camera was refused.": {
+  "de": "Die Berechtigung für die Kamera wurde verweigert.",
+  "es": "Se denegó el permiso para usar la cámara.",
+  "fr": "L’autorisation d’utiliser la caméra a été refusée.",
+  "it": "L’autorizzazione a usare la fotocamera è stata negata.",
+  "ja": "カメラの使用が許可されませんでした。",
+  "ko": "카메라 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a câmera foi negada.",
+  "zh-Hans": "摄像头的权限被拒绝。"
+ },
+ "Permission for the clipboard was refused.": {
+  "de": "Die Berechtigung für die Zwischenablage wurde verweigert.",
+  "es": "Se denegó el permiso para usar el portapapeles.",
+  "fr": "L’autorisation d’utiliser le presse-papiers a été refusée.",
+  "it": "L’autorizzazione a usare gli appunti è stata negata.",
+  "ja": "クリップボードの使用が許可されませんでした。",
+  "ko": "클립보드 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a área de transferência foi negada.",
+  "zh-Hans": "剪贴板的权限被拒绝。"
+ },
+ "Permission for the microphone was refused.": {
+  "de": "Die Berechtigung für das Mikrofon wurde verweigert.",
+  "es": "Se denegó el permiso para usar el micrófono.",
+  "fr": "L’autorisation d’utiliser le micro a été refusée.",
+  "it": "L’autorizzazione a usare il microfono è stata negata.",
+  "ja": "マイクの使用が許可されませんでした。",
+  "ko": "마이크 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar o microfone foi negada.",
+  "zh-Hans": "麦克风的权限被拒绝。"
+ },
+ "Permission for the recording was refused.": {
+  "de": "Die Berechtigung für die Aufnahme wurde verweigert.",
+  "es": "Se denegó el permiso para usar la grabación.",
+  "fr": "L’autorisation d’utiliser l’enregistrement a été refusée.",
+  "it": "L’autorizzazione a usare la registrazione è stata negata.",
+  "ja": "録画の使用が許可されませんでした。",
+  "ko": "녹화 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a gravação foi negada.",
+  "zh-Hans": "录制的权限被拒绝。"
+ },
+ "Permission for the screen capture was refused.": {
+  "de": "Die Berechtigung für die Bildschirmaufnahme wurde verweigert.",
+  "es": "Se denegó el permiso para usar la captura de pantalla.",
+  "fr": "L’autorisation d’utiliser la capture d’écran a été refusée.",
+  "it": "L’autorizzazione a usare la cattura dello schermo è stata negata.",
+  "ja": "画面キャプチャの使用が許可されませんでした。",
+  "ko": "화면 캡처 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a captura de tela foi negada.",
+  "zh-Hans": "屏幕捕获的权限被拒绝。"
+ },
+ "Permission for the webcam was refused.": {
+  "de": "Die Berechtigung für die Webcam wurde verweigert.",
+  "es": "Se denegó el permiso para usar la webcam.",
+  "fr": "L’autorisation d’utiliser la webcam a été refusée.",
+  "it": "L’autorizzazione a usare la webcam è stata negata.",
+  "ja": "Web カメラの使用が許可されませんでした。",
+  "ko": "웹캠 권한이 거부되었습니다.",
+  "pt-BR": "A permissão para usar a webcam foi negada.",
+  "zh-Hans": "网络摄像头的权限被拒绝。"
+ },
+ "Phone": {
+  "de": "Handy",
+  "es": "Teléfono",
+  "fr": "Téléphone",
+  "it": "Telefono",
+  "ja": "スマートフォン",
+  "ko": "휴대폰",
+  "pt-BR": "Celular",
+  "zh-Hans": "手机"
+ },
+ "Phone camera": {
+  "de": "Handykamera",
+  "es": "Cámara del teléfono",
+  "fr": "Caméra du téléphone",
+  "it": "Fotocamera del telefono",
+  "ja": "スマートフォンのカメラ",
+  "ko": "휴대폰 카메라",
+  "pt-BR": "Câmera do celular",
+  "zh-Hans": "手机摄像头"
+ },
+ "Phone connected": {
+  "de": "Handy verbunden",
+  "es": "Teléfono conectado",
+  "fr": "Téléphone connecté",
+  "it": "Telefono connesso",
+  "ja": "スマートフォンを接続しました",
+  "ko": "휴대폰 연결됨",
+  "pt-BR": "Celular conectado",
+  "zh-Hans": "手机已连接"
+ },
+ "Phone microphone": {
+  "de": "Handy-Mikrofon",
+  "es": "Micrófono del teléfono",
+  "fr": "Micro du téléphone",
+  "it": "Microfono del telefono",
+  "ja": "スマートフォンのマイク",
+  "ko": "휴대폰 마이크",
+  "pt-BR": "Microfone do celular",
+  "zh-Hans": "手机麦克风"
+ },
+ "Phone on another network?": {
+  "de": "Handy in einem anderen Netzwerk?",
+  "es": "¿Teléfono en otra red?",
+  "fr": "Téléphone sur un autre réseau ?",
+  "it": "Telefono su un’altra rete?",
+  "ja": "スマートフォンが別のネットワークにある場合",
+  "ko": "휴대폰이 다른 네트워크에 있나요?",
+  "pt-BR": "Celular em outra rede?",
+  "zh-Hans": "手机在其他网络？"
+ },
+ "Picture": {
+  "de": "Bild",
+  "es": "Imagen",
+  "fr": "Image",
+  "it": "Immagine",
+  "ja": "画像",
+  "ko": "이미지",
+  "pt-BR": "Imagem",
+  "zh-Hans": "图片"
+ },
+ "Picture format": {
+  "de": "Bildformat",
+  "es": "Formato de imagen",
+  "fr": "Format d’image",
+  "it": "Formato immagine",
+  "ja": "画像形式",
+  "ko": "이미지 형식",
+  "pt-BR": "Formato da imagem",
+  "zh-Hans": "图片格式"
+ },
+ "Point the camera at the code on your computer": {
+  "de": "Richte die Kamera auf den Code auf deinem Computer",
+  "es": "Apunta la cámara al código de tu ordenador",
+  "fr": "Dirigez la caméra vers le code affiché sur votre ordinateur",
+  "it": "Inquadra il codice sul tuo computer",
+  "ja": "カメラをコンピュータ上のコードに向けてください",
+  "ko": "카메라를 컴퓨터에 표시된 코드로 향하세요",
+  "pt-BR": "Aponte a câmera para o código no seu computador",
+  "zh-Hans": "将摄像头对准电脑上的代码"
+ },
+ "Point the camera at the code on your computer.": {
+  "de": "Richte die Kamera auf den Code auf deinem Computer.",
+  "es": "Apunta la cámara al código de tu ordenador.",
+  "fr": "Dirigez la caméra vers le code affiché sur votre ordinateur.",
+  "it": "Inquadra il codice sul tuo computer.",
+  "ja": "カメラをコンピュータ上のコードに向けてください。",
+  "ko": "카메라를 컴퓨터에 표시된 코드로 향하세요.",
+  "pt-BR": "Aponte a câmera para o código no seu computador.",
+  "zh-Hans": "请将摄像头对准电脑上的代码。"
+ },
+ "Position": {
+  "de": "Position",
+  "es": "Posición",
+  "fr": "Position",
+  "it": "Posizione",
+  "ja": "位置",
+  "ko": "위치",
+  "pt-BR": "Posição",
+  "zh-Hans": "位置"
+ },
+ "Press": {
+  "de": "Drücke",
+  "es": "Pulsa",
+  "fr": "Appuyez sur",
+  "it": "Premi",
+  "ja": "押す",
+  "ko": "누르기",
+  "pt-BR": "Pressione",
+  "zh-Hans": "按"
+ },
+ "Press Join when you are ready.": {
+  "de": "Drücke „Beitreten“, wenn du bereit bist.",
+  "es": "Pulsa Unirme cuando estés listo.",
+  "fr": "Appuyez sur Rejoindre quand vous êtes prêt.",
+  "it": "Premi Partecipa quando sei pronto.",
+  "ja": "準備ができたら「参加」を押してください。",
+  "ko": "준비되면 '참여'를 누르세요.",
+  "pt-BR": "Pressione Entrar quando estiver pronto.",
+  "zh-Hans": "准备好后，请点按“加入”。"
+ },
+ "Press {1}": {
+  "de": "{1} drücken",
+  "es": "Pulsa {1}",
+  "fr": "Appuyez sur {1}",
+  "it": "Premi {1}",
+  "ja": "{1} キー",
+  "ko": "{1} 키",
+  "pt-BR": "Pressione {1}",
+  "zh-Hans": "按 {1}"
+ },
+ "Privacy": {
+  "de": "Datenschutz",
+  "es": "Privacidad",
+  "fr": "Confidentialité",
+  "it": "Privacy",
+  "ja": "プライバシー",
+  "ko": "개인정보 보호",
+  "pt-BR": "Privacidade",
+  "zh-Hans": "隐私"
+ },
+ "Ready": {
+  "de": "Bereit",
+  "es": "Listo",
+  "fr": "Prêt",
+  "it": "Pronto",
+  "ja": "準備完了",
+  "ko": "준비됨",
+  "pt-BR": "Pronto",
+  "zh-Hans": "就绪"
+ },
+ "Ready.": {
+  "de": "Bereit.",
+  "es": "Listo.",
+  "fr": "Prêt.",
+  "it": "Pronto.",
+  "ja": "準備完了。",
+  "ko": "준비됐습니다.",
+  "pt-BR": "Pronto.",
+  "zh-Hans": "已就绪。"
+ },
+ "Record the screen with sound, your microphone and a webcam overlay.": {
+  "de": "Nimm den Bildschirm mit Ton, Mikrofon und Webcam-Einblendung auf.",
+  "es": "Graba la pantalla con sonido, tu micrófono y la webcam superpuesta.",
+  "fr": "Enregistrez l’écran avec le son, votre micro et une incrustation de webcam.",
+  "it": "Registra lo schermo con l’audio, il microfono e la webcam in sovrimpressione.",
+  "ja": "画面を、音声、マイク、Web カメラの映像と一緒に録画します。",
+  "ko": "소리, 마이크, 웹캠 오버레이와 함께 화면을 녹화하세요.",
+  "pt-BR": "Grave a tela com som, microfone e a webcam sobreposta.",
+  "zh-Hans": "录制屏幕，可同时录入声音、麦克风和叠加的网络摄像头画面。"
+ },
+ "Recording": {
+  "de": "Aufnahme",
+  "es": "Grabación",
+  "fr": "Enregistrement",
+  "it": "Registrazione",
+  "ja": "録画",
+  "ko": "녹화",
+  "pt-BR": "Gravação",
+  "zh-Hans": "录制"
+ },
+ "Recording without it.": {
+  "de": "Die Aufnahme läuft ohne sie weiter.",
+  "es": "Se grabará sin ella.",
+  "fr": "L’enregistrement se fait sans.",
+  "it": "La registrazione prosegue senza.",
+  "ja": "これなしで録画します。",
+  "ko": "이것 없이 녹화합니다.",
+  "pt-BR": "A gravação segue sem ela.",
+  "zh-Hans": "将不带它继续录制。"
+ },
+ "Recording {1}": {
+  "de": "Aufnahme {1}",
+  "es": "Grabando {1}",
+  "fr": "Enregistrement {1}",
+  "it": "Registrazione {1}",
+  "ja": "録画中 {1}",
+  "ko": "녹화 중 {1}",
+  "pt-BR": "Gravando {1}",
+  "zh-Hans": "录制中 {1}"
+ },
+ "Review": {
+  "de": "Prüfen",
+  "es": "Revisar",
+  "fr": "Vérifier",
+  "it": "Controlla",
+  "ja": "確認",
+  "ko": "검토",
+  "pt-BR": "Revisar",
+  "zh-Hans": "查看"
+ },
+ "Save": {
+  "de": "Sichern",
+  "es": "Guardar",
+  "fr": "Enregistrer",
+  "it": "Salva",
+  "ja": "保存",
+  "ko": "저장",
+  "pt-BR": "Salvar",
+  "zh-Hans": "保存"
+ },
+ "Saved in this session": {
+  "de": "In dieser Sitzung gesichert",
+  "es": "Guardado en esta sesión",
+  "fr": "Enregistré dans cette session",
+  "it": "Salvato in questa sessione",
+  "ja": "このセッションで保存したもの",
+  "ko": "이번 세션에 저장됨",
+  "pt-BR": "Salvo nesta sessão",
+  "zh-Hans": "本次会话中已保存"
+ },
+ "Saved.": {
+  "de": "Gesichert.",
+  "es": "Guardado.",
+  "fr": "Enregistré.",
+  "it": "Salvato.",
+  "ja": "保存しました。",
+  "ko": "저장했습니다.",
+  "pt-BR": "Salvo.",
+  "zh-Hans": "已保存。"
+ },
+ "Scan it with the camera": {
+  "de": "Mit der Kamera scannen",
+  "es": "Escanéalo con la cámara",
+  "fr": "Scanner avec la caméra",
+  "it": "Scansiona con la fotocamera",
+  "ja": "カメラでスキャン",
+  "ko": "카메라로 스캔",
+  "pt-BR": "Escanear com a câmera",
+  "zh-Hans": "用摄像头扫描"
+ },
+ "Screen": {
+  "de": "Bildschirm",
+  "es": "Pantalla",
+  "fr": "Écran",
+  "it": "Schermo",
+  "ja": "画面",
+  "ko": "화면",
+  "pt-BR": "Tela",
+  "zh-Hans": "屏幕"
+ },
+ "Screen sound": {
+  "de": "Bildschirmton",
+  "es": "Sonido de la pantalla",
+  "fr": "Son de l’écran",
+  "it": "Audio dello schermo",
+  "ja": "画面の音声",
+  "ko": "화면 소리",
+  "pt-BR": "Som da tela",
+  "zh-Hans": "屏幕声音"
+ },
+ "Screenshots and recordings you make appear here, ready to download. They live only in this tab.": {
+  "de": "Screenshots und Aufnahmen erscheinen hier und können heruntergeladen werden. Sie existieren nur in diesem Tab.",
+  "es": "Las capturas y grabaciones que hagas aparecerán aquí, listas para descargar. Solo existen en esta pestaña.",
+  "fr": "Les captures d’écran et enregistrements que vous réalisez apparaissent ici, prêts à être téléchargés. Ils n’existent que dans cet onglet.",
+  "it": "Gli screenshot e le registrazioni che crei compaiono qui, pronti da scaricare. Esistono solo in questa scheda.",
+  "ja": "撮ったスクリーンショットや録画がここに表示され、ダウンロードできます。このタブの中にだけ保存されます。",
+  "ko": "만든 스크린샷과 녹화가 여기에 표시되며 바로 다운로드할 수 있습니다. 이 탭 안에서만 유지됩니다.",
+  "pt-BR": "Os screenshots e as gravações que você fizer aparecem aqui, prontos para baixar. Eles existem só nesta aba.",
+  "zh-Hans": "您截取的屏幕图片和录制内容会显示在这里，可直接下载。它们只保存在此标签页中。"
+ },
+ "Screenshots and screen recordings, with your microphone and webcam. Nothing is installed or uploaded; it all happens on this device.": {
+  "de": "Screenshots und Bildschirmaufnahmen, mit Mikrofon und Webcam. Es wird nichts installiert oder hochgeladen; alles passiert auf diesem Gerät.",
+  "es": "Capturas y grabaciones de pantalla, con tu micrófono y tu webcam. No se instala ni se sube nada; todo ocurre en este dispositivo.",
+  "fr": "Captures d’écran et enregistrements de l’écran, avec votre micro et votre webcam. Rien n’est installé ni envoyé : tout se passe sur cet appareil.",
+  "it": "Screenshot e registrazioni dello schermo, con microfono e webcam. Non si installa e non si carica nulla: tutto avviene su questo dispositivo.",
+  "ja": "スクリーンショットと画面録画に、マイクと Web カメラも使えます。インストールもアップロードも不要で、すべてこのデバイス上で行われます。",
+  "ko": "스크린샷과 화면 녹화를 마이크, 웹캠과 함께 사용할 수 있습니다. 설치하거나 업로드하는 것은 없으며 모든 작업이 이 기기에서 이루어집니다.",
+  "pt-BR": "Screenshots e gravações de tela, com seu microfone e sua webcam. Nada é instalado nem enviado; tudo acontece neste dispositivo.",
+  "zh-Hans": "屏幕截图与屏幕录制，可搭配麦克风和网络摄像头。无需安装，也不会上传任何内容，一切都在此设备上完成。"
+ },
+ "Sections": {
+  "de": "Bereiche",
+  "es": "Secciones",
+  "fr": "Sections",
+  "it": "Sezioni",
+  "ja": "セクション",
+  "ko": "섹션",
+  "pt-BR": "Seções",
+  "zh-Hans": "栏目"
+ },
+ "Select the code and copy it.": {
+  "de": "Wähle den Code aus und kopiere ihn.",
+  "es": "Selecciona el código y cópialo.",
+  "fr": "Sélectionnez le code et copiez-le.",
+  "it": "Seleziona il codice e copialo.",
+  "ja": "コードを選択してコピーしてください。",
+  "ko": "코드를 선택하고 복사하세요.",
+  "pt-BR": "Selecione o código e copie-o.",
+  "zh-Hans": "请选中代码并拷贝。"
+ },
+ "Send it to the host.": {
+  "de": "Sende ihn an den Gastgeber.",
+  "es": "Envíaselo al anfitrión.",
+  "fr": "Envoyez-le à l’animateur.",
+  "it": "Invialo al conduttore.",
+  "ja": "ホストに送ってください。",
+  "ko": "호스트에게 보내세요.",
+  "pt-BR": "Envie ao apresentador.",
+  "zh-Hans": "请发送给主持人。"
+ },
+ "Send this back to the host": {
+  "de": "Das an den Gastgeber zurücksenden",
+  "es": "Devuelve esto al anfitrión",
+  "fr": "Renvoyer ceci à l’animateur",
+  "it": "Rimanda questo al conduttore",
+  "ja": "これをホストに返送",
+  "ko": "이것을 호스트에게 다시 보내기",
+  "pt-BR": "Envie isto de volta ao apresentador",
+  "zh-Hans": "把这个发回给主持人"
+ },
+ "Send this code back to the host": {
+  "de": "Sende diesen Code an den Gastgeber zurück",
+  "es": "Devuelve este código al anfitrión",
+  "fr": "Renvoyez ce code à l’animateur",
+  "it": "Rimanda questo codice al conduttore",
+  "ja": "このコードをホストに返送してください",
+  "ko": "이 코드를 호스트에게 다시 보내세요",
+  "pt-BR": "Envie este código de volta ao apresentador",
+  "zh-Hans": "把此代码发回给主持人"
+ },
+ "Send this code back to the host.": {
+  "de": "Sende diesen Code an den Gastgeber zurück.",
+  "es": "Devuelve este código al anfitrión.",
+  "fr": "Renvoyez ce code à l’animateur.",
+  "it": "Rimanda questo codice al conduttore.",
+  "ja": "このコードをホストに返送してください。",
+  "ko": "이 코드를 호스트에게 다시 보내세요.",
+  "pt-BR": "Envie este código de volta ao apresentador.",
+  "zh-Hans": "请把此代码发回给主持人。"
+ },
+ "Sent to the host.": {
+  "de": "An den Gastgeber gesendet.",
+  "es": "Enviado al anfitrión.",
+  "fr": "Envoyé à l’animateur.",
+  "it": "Inviato al conduttore.",
+  "ja": "ホストに送信しました。",
+  "ko": "호스트에게 보냈습니다.",
+  "pt-BR": "Enviado ao apresentador.",
+  "zh-Hans": "已发送给主持人。"
+ },
+ "Separate camera file": {
+  "de": "Separate Kameradatei",
+  "es": "Archivo de cámara aparte",
+  "fr": "Fichier caméra séparé",
+  "it": "File fotocamera separato",
+  "ja": "カメラ映像を別ファイルに",
+  "ko": "카메라 별도 파일",
+  "pt-BR": "Arquivo de câmera separado",
+  "zh-Hans": "单独的摄像头文件"
+ },
+ "Settings": {
+  "de": "Einstellungen",
+  "es": "Ajustes",
+  "fr": "Réglages",
+  "it": "Impostazioni",
+  "ja": "設定",
+  "ko": "설정",
+  "pt-BR": "Ajustes",
+  "zh-Hans": "设置"
+ },
+ "Share": {
+  "de": "Teilen",
+  "es": "Compartir",
+  "fr": "Partager",
+  "it": "Condividi",
+  "ja": "共有",
+  "ko": "공유",
+  "pt-BR": "Compartilhar",
+  "zh-Hans": "共享"
+ },
+ "Share it": {
+  "de": "Teilen",
+  "es": "Compartir",
+  "fr": "Partager",
+  "it": "Condividi",
+  "ja": "共有",
+  "ko": "공유",
+  "pt-BR": "Compartilhar",
+  "zh-Hans": "共享"
+ },
+ "Show a webcam in recordings": {
+  "de": "Webcam in Aufnahmen einblenden",
+  "es": "Mostrar una webcam en las grabaciones",
+  "fr": "Afficher une webcam dans les enregistrements",
+  "it": "Mostra una webcam nelle registrazioni",
+  "ja": "録画に Web カメラを表示",
+  "ko": "녹화에 웹캠 표시",
+  "pt-BR": "Mostrar uma webcam nas gravações",
+  "zh-Hans": "在录制中显示网络摄像头"
+ },
+ "Size": {
+  "de": "Größe",
+  "es": "Tamaño",
+  "fr": "Taille",
+  "it": "Dimensione",
+  "ja": "サイズ",
+  "ko": "크기",
+  "pt-BR": "Tamanho",
+  "zh-Hans": "大小"
+ },
+ "SnapEye": {
+  "de": "SnapEye",
+  "es": "SnapEye",
+  "fr": "SnapEye",
+  "it": "SnapEye",
+  "ja": "SnapEye",
+  "ko": "SnapEye",
+  "pt-BR": "SnapEye",
+  "zh-Hans": "SnapEye"
+ },
+ "SnapEye in the browser": {
+  "de": "SnapEye im Browser",
+  "es": "SnapEye en el navegador",
+  "fr": "SnapEye dans le navigateur",
+  "it": "SnapEye nel browser",
+  "ja": "ブラウザで使う SnapEye",
+  "ko": "브라우저에서 쓰는 SnapEye",
+  "pt-BR": "SnapEye no navegador",
+  "zh-Hans": "浏览器中的 SnapEye"
+ },
+ "SnapEye in your browser": {
+  "de": "SnapEye im Browser",
+  "es": "SnapEye en tu navegador",
+  "fr": "SnapEye dans votre navigateur",
+  "it": "SnapEye nel browser",
+  "ja": "ブラウザで使う SnapEye",
+  "ko": "브라우저에서 쓰는 SnapEye",
+  "pt-BR": "SnapEye no navegador",
+  "zh-Hans": "浏览器中的 SnapEye"
+ },
+ "SnapEye phone camera": {
+  "de": "SnapEye Handykamera",
+  "es": "Cámara de teléfono de SnapEye",
+  "fr": "Caméra téléphone SnapEye",
+  "it": "Fotocamera telefono SnapEye",
+  "ja": "SnapEye スマートフォンカメラ",
+  "ko": "SnapEye 휴대폰 카메라",
+  "pt-BR": "Câmera de celular do SnapEye",
+  "zh-Hans": "SnapEye 手机摄像头"
+ },
+ "SnapEye website": {
+  "de": "SnapEye-Website",
+  "es": "Sitio web de SnapEye",
+  "fr": "Site web de SnapEye",
+  "it": "Sito web di SnapEye",
+  "ja": "SnapEye の Web サイト",
+  "ko": "SnapEye 웹사이트",
+  "pt-BR": "Site do SnapEye",
+  "zh-Hans": "SnapEye 网站"
+ },
+ "Sound": {
+  "de": "Ton",
+  "es": "Sonido",
+  "fr": "Son",
+  "it": "Audio",
+  "ja": "サウンド",
+  "ko": "소리",
+  "pt-BR": "Som",
+  "zh-Hans": "声音"
+ },
+ "Sound from the screen": {
+  "de": "Ton vom Bildschirm",
+  "es": "Sonido de la pantalla",
+  "fr": "Son de l’écran",
+  "it": "Audio dello schermo",
+  "ja": "画面の音声",
+  "ko": "화면 소리",
+  "pt-BR": "Som da tela",
+  "zh-Hans": "屏幕声音"
+ },
+ "Start a connection first.": {
+  "de": "Starte zuerst eine Verbindung.",
+  "es": "Inicia primero una conexión.",
+  "fr": "Démarrez d’abord une connexion.",
+  "it": "Avvia prima una connessione.",
+  "ja": "先に接続を開始してください。",
+  "ko": "먼저 연결을 시작하세요.",
+  "pt-BR": "Inicie uma conexão primeiro.",
+  "zh-Hans": "请先开始连接。"
+ },
+ "Start recording": {
+  "de": "Aufnahme starten",
+  "es": "Iniciar grabación",
+  "fr": "Démarrer l’enregistrement",
+  "it": "Avvia registrazione",
+  "ja": "録画を開始",
+  "ko": "녹화 시작",
+  "pt-BR": "Iniciar gravação",
+  "zh-Hans": "开始录制"
+ },
+ "Start the camera": {
+  "de": "Kamera starten",
+  "es": "Iniciar la cámara",
+  "fr": "Démarrer la caméra",
+  "it": "Avvia la fotocamera",
+  "ja": "カメラを開始",
+  "ko": "카메라 시작",
+  "pt-BR": "Iniciar a câmera",
+  "zh-Hans": "启动摄像头"
+ },
+ "Start the camera.": {
+  "de": "Starte die Kamera.",
+  "es": "Inicia la cámara.",
+  "fr": "Démarrez la caméra.",
+  "it": "Avvia la fotocamera.",
+  "ja": "カメラを開始してください。",
+  "ko": "카메라를 시작하세요.",
+  "pt-BR": "Inicie a câmera.",
+  "zh-Hans": "请启动摄像头。"
+ },
+ "Stays on this device": {
+  "de": "Bleibt auf diesem Gerät",
+  "es": "Se queda en este dispositivo",
+  "fr": "Reste sur cet appareil",
+  "it": "Resta su questo dispositivo",
+  "ja": "このデバイスから出ません",
+  "ko": "이 기기 안에만 머뭅니다",
+  "pt-BR": "Fica neste dispositivo",
+  "zh-Hans": "数据保留在此设备上"
+ },
+ "Stop recording": {
+  "de": "Aufnahme beenden",
+  "es": "Detener grabación",
+  "fr": "Arrêter l’enregistrement",
+  "it": "Interrompi registrazione",
+  "ja": "録画を停止",
+  "ko": "녹화 중지",
+  "pt-BR": "Parar gravação",
+  "zh-Hans": "停止录制"
+ },
+ "Stop scanning": {
+  "de": "Scannen beenden",
+  "es": "Dejar de escanear",
+  "fr": "Arrêter le scan",
+  "it": "Interrompi la scansione",
+  "ja": "スキャンを停止",
+  "ko": "스캔 중지",
+  "pt-BR": "Parar de escanear",
+  "zh-Hans": "停止扫描"
+ },
+ "Switch camera": {
+  "de": "Kamera wechseln",
+  "es": "Cambiar de cámara",
+  "fr": "Changer de caméra",
+  "it": "Cambia fotocamera",
+  "ja": "カメラを切り替え",
+  "ko": "카메라 전환",
+  "pt-BR": "Trocar de câmera",
+  "zh-Hans": "切换摄像头"
+ },
+ "Take a screenshot": {
+  "de": "Screenshot aufnehmen",
+  "es": "Hacer una captura",
+  "fr": "Faire une capture d’écran",
+  "it": "Cattura uno screenshot",
+  "ja": "スクリーンショットを撮る",
+  "ko": "스크린샷 찍기",
+  "pt-BR": "Fazer uma captura",
+  "zh-Hans": "截取屏幕"
+ },
+ "That code is damaged or incomplete.": {
+  "de": "Dieser Code ist beschädigt oder unvollständig.",
+  "es": "Ese código está dañado o incompleto.",
+  "fr": "Ce code est endommagé ou incomplet.",
+  "it": "Questo codice è danneggiato o incompleto.",
+  "ja": "このコードは破損しているか、途中までしかありません。",
+  "ko": "이 코드가 손상되었거나 불완전합니다.",
+  "pt-BR": "Esse código está danificado ou incompleto.",
+  "zh-Hans": "此代码已损坏或不完整。"
+ },
+ "That doesn't look like a SnapEye code.": {
+  "de": "Das sieht nicht nach einem SnapEye-Code aus.",
+  "es": "Eso no parece un código de SnapEye.",
+  "fr": "Cela ne ressemble pas à un code SnapEye.",
+  "it": "Non sembra un codice SnapEye.",
+  "ja": "SnapEye のコードではないようです。",
+  "ko": "SnapEye 코드가 아닌 것 같습니다.",
+  "pt-BR": "Isso não parece um código do SnapEye.",
+  "zh-Hans": "这看起来不是 SnapEye 代码。"
+ },
+ "That doesn't look like an invite code.": {
+  "de": "Das sieht nicht nach einem Einladungscode aus.",
+  "es": "Eso no parece un código de invitación.",
+  "fr": "Cela ne ressemble pas à un code d’invitation.",
+  "it": "Non sembra un codice di invito.",
+  "ja": "招待コードではないようです。",
+  "ko": "초대 코드가 아닌 것 같습니다.",
+  "pt-BR": "Isso não parece um código de convite.",
+  "zh-Hans": "这看起来不是邀请码。"
+ },
+ "That is not a connection link from SnapEye.": {
+  "de": "Das ist kein Verbindungslink von SnapEye.",
+  "es": "Ese no es un enlace de conexión de SnapEye.",
+  "fr": "Ce n’est pas un lien de connexion SnapEye.",
+  "it": "Questo non è un link di connessione di SnapEye.",
+  "ja": "SnapEye の接続リンクではありません。",
+  "ko": "SnapEye의 연결 링크가 아닙니다.",
+  "pt-BR": "Esse não é um link de conexão do SnapEye.",
+  "zh-Hans": "这不是 SnapEye 的连接链接。"
+ },
+ "That is the computer's own code.": {
+  "de": "Das ist der eigene Code des Computers.",
+  "es": "Ese es el código del propio ordenador.",
+  "fr": "C’est le code de l’ordinateur lui-même.",
+  "it": "Questo è il codice del computer stesso.",
+  "ja": "これはコンピュータ自身のコードです。",
+  "ko": "이 컴퓨터 자체의 코드입니다.",
+  "pt-BR": "Esse é o código do próprio computador.",
+  "zh-Hans": "这是电脑自己的代码。"
+ },
+ "The SnapEye apps are the full product: shortcuts that work anywhere, instant capture, sound from the whole computer, games. This page is the same idea in a browser.": {
+  "de": "Die SnapEye-Apps sind das vollständige Produkt: Tastenkürzel, die überall funktionieren, sofortige Aufnahme, Ton vom ganzen Computer, Spiele. Diese Seite ist dieselbe Idee im Browser.",
+  "es": "Las apps de SnapEye son el producto completo: atajos que funcionan en cualquier parte, captura instantánea, sonido de todo el ordenador, juegos. Esta página es la misma idea en un navegador.",
+  "fr": "Les apps SnapEye sont le produit complet : des raccourcis qui fonctionnent partout, une capture instantanée, le son de tout l’ordinateur, les jeux. Cette page reprend la même idée dans un navigateur.",
+  "it": "Le app SnapEye sono il prodotto completo: scorciatoie che funzionano ovunque, cattura istantanea, audio di tutto il computer, giochi. Questa pagina è la stessa idea in un browser.",
+  "ja": "SnapEye のアプリが製品の完全版です。どこでも使えるショートカット、すばやいキャプチャ、コンピュータ全体の音声、ゲームに対応しています。このページは、同じ考え方をブラウザで使えるようにしたものです。",
+  "ko": "SnapEye 앱이 전체 기능을 갖춘 제품입니다. 어디서나 작동하는 단축키, 즉시 캡처, 컴퓨터 전체의 소리, 게임을 지원합니다. 이 페이지는 같은 아이디어를 브라우저에서 쓸 수 있게 한 것입니다.",
+  "pt-BR": "Os apps do SnapEye são o produto completo: atalhos que funcionam em qualquer lugar, captura instantânea, som do computador inteiro, jogos. Esta página é a mesma ideia no navegador.",
+  "zh-Hans": "SnapEye 应用才是完整的产品：随处可用的快捷键、即时捕获、整台电脑的声音、游戏。此页面是同样的理念在浏览器中的呈现。"
+ },
+ "The browser asks every time which screen, window or tab to capture. That's a safety feature, and why there is no hidden recording.": {
+  "de": "Der Browser fragt jedes Mal, welcher Bildschirm, welches Fenster oder welcher Tab aufgenommen werden soll. Das ist eine Schutzfunktion und der Grund, warum es keine versteckte Aufnahme gibt.",
+  "es": "El navegador pregunta cada vez qué pantalla, ventana o pestaña capturar. Es una medida de seguridad, y por eso no existe una grabación oculta.",
+  "fr": "Le navigateur demande à chaque fois quel écran, quelle fenêtre ou quel onglet capturer. C’est une protection, et c’est pourquoi aucun enregistrement caché n’est possible.",
+  "it": "Il browser chiede ogni volta quale schermo, finestra o scheda catturare. È una misura di sicurezza, ed è il motivo per cui non esistono registrazioni nascoste.",
+  "ja": "どの画面、ウインドウ、タブをキャプチャするかは、毎回ブラウザが確認します。これは安全のための仕組みで、こっそり録画されることはありません。",
+  "ko": "어떤 화면, 윈도우 또는 탭을 캡처할지 브라우저가 매번 물어봅니다. 이는 안전을 위한 기능이며, 몰래 녹화되는 일이 없는 이유이기도 합니다.",
+  "pt-BR": "O navegador pergunta toda vez qual tela, janela ou aba capturar. É um recurso de segurança e é por isso que não existe gravação escondida.",
+  "zh-Hans": "每次捕获前，浏览器都会询问要捕获哪个屏幕、窗口或标签页。这是一项安全机制，所以不会有任何隐藏的录制。"
+ },
+ "The camera and microphone could not be started.": {
+  "de": "Kamera und Mikrofon konnten nicht gestartet werden.",
+  "es": "No se pudo iniciar la cámara y el micrófono.",
+  "fr": "La caméra et le micro n’ont pas pu démarrer.",
+  "it": "Impossibile avviare la fotocamera e il microfono.",
+  "ja": "カメラとマイクを開始できませんでした。",
+  "ko": "카메라 및 마이크를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a câmera e o microfone.",
+  "zh-Hans": "无法启动摄像头和麦克风。"
+ },
+ "The camera and microphone failed: {1}": {
+  "de": "Fehler bei Kamera und Mikrofon: {1}",
+  "es": "Error en la cámara y el micrófono: {1}",
+  "fr": "Problème avec la caméra et le micro : {1}",
+  "it": "Errore con la fotocamera e il microfono: {1}",
+  "ja": "カメラとマイクでエラーが発生しました: {1}",
+  "ko": "카메라 및 마이크 오류: {1}",
+  "pt-BR": "Erro com a câmera e o microfone: {1}",
+  "zh-Hans": "摄像头和麦克风出错：{1}"
+ },
+ "The camera and microphone is busy in another program.": {
+  "de": "Kamera und Mikrofon werden von einem anderen Programm verwendet.",
+  "es": "La cámara y el micrófono están en uso en otro programa.",
+  "fr": "La caméra et le micro sont utilisés par un autre programme.",
+  "it": "La fotocamera e il microfono sono in uso in un altro programma.",
+  "ja": "カメラとマイクは別のプログラムで使用中です。",
+  "ko": "카메라 및 마이크는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A câmera e o microfone estão em uso em outro programa.",
+  "zh-Hans": "摄像头和麦克风正被其他程序占用。"
+ },
+ "The camera could not be started.": {
+  "de": "Die Kamera konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar la cámara.",
+  "fr": "La caméra n’a pas pu démarrer.",
+  "it": "Impossibile avviare la fotocamera.",
+  "ja": "カメラを開始できませんでした。",
+  "ko": "카메라를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a câmera.",
+  "zh-Hans": "无法启动摄像头。"
+ },
+ "The camera failed: {1}": {
+  "de": "Fehler bei der Kamera: {1}",
+  "es": "Error en la cámara: {1}",
+  "fr": "Problème avec la caméra : {1}",
+  "it": "Errore con la fotocamera: {1}",
+  "ja": "カメラでエラーが発生しました: {1}",
+  "ko": "카메라 오류: {1}",
+  "pt-BR": "Erro com a câmera: {1}",
+  "zh-Hans": "摄像头出错：{1}"
+ },
+ "The camera is busy in another program.": {
+  "de": "Die Kamera wird von einem anderen Programm verwendet.",
+  "es": "La cámara está en uso en otro programa.",
+  "fr": "La caméra est utilisée par un autre programme.",
+  "it": "La fotocamera è in uso in un altro programma.",
+  "ja": "カメラは別のプログラムで使用中です。",
+  "ko": "카메라는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A câmera está em uso em outro programa.",
+  "zh-Hans": "摄像头正被其他程序占用。"
+ },
+ "The clipboard could not be started.": {
+  "de": "Die Zwischenablage konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar el portapapeles.",
+  "fr": "Le presse-papiers n’a pas pu démarrer.",
+  "it": "Impossibile avviare gli appunti.",
+  "ja": "クリップボードを開始できませんでした。",
+  "ko": "클립보드를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a área de transferência.",
+  "zh-Hans": "无法启动剪贴板。"
+ },
+ "The clipboard failed: {1}": {
+  "de": "Fehler bei der Zwischenablage: {1}",
+  "es": "Error en el portapapeles: {1}",
+  "fr": "Problème avec le presse-papiers : {1}",
+  "it": "Errore con gli appunti: {1}",
+  "ja": "クリップボードでエラーが発生しました: {1}",
+  "ko": "클립보드 오류: {1}",
+  "pt-BR": "Erro com a área de transferência: {1}",
+  "zh-Hans": "剪贴板出错：{1}"
+ },
+ "The clipboard is busy in another program.": {
+  "de": "Die Zwischenablage wird von einem anderen Programm verwendet.",
+  "es": "El portapapeles está en uso en otro programa.",
+  "fr": "Le presse-papiers est utilisé par un autre programme.",
+  "it": "Gli appunti sono in uso in un altro programma.",
+  "ja": "クリップボードは別のプログラムで使用中です。",
+  "ko": "클립보드는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A área de transferência está em uso em outro programa.",
+  "zh-Hans": "剪贴板正被其他程序占用。"
+ },
+ "The code from SnapEye": {
+  "de": "Der Code von SnapEye",
+  "es": "El código de SnapEye",
+  "fr": "Le code de SnapEye",
+  "it": "Il codice di SnapEye",
+  "ja": "SnapEye のコード",
+  "ko": "SnapEye의 코드",
+  "pt-BR": "O código do SnapEye",
+  "zh-Hans": "SnapEye 的代码"
+ },
+ "The code from SnapEye on your computer": {
+  "de": "Der Code von SnapEye auf deinem Computer",
+  "es": "El código de SnapEye en tu ordenador",
+  "fr": "Le code de SnapEye sur votre ordinateur",
+  "it": "Il codice di SnapEye sul tuo computer",
+  "ja": "コンピュータの SnapEye に表示されたコード",
+  "ko": "컴퓨터의 SnapEye에 표시된 코드",
+  "pt-BR": "O código do SnapEye no seu computador",
+  "zh-Hans": "电脑上 SnapEye 显示的代码"
+ },
+ "The connection failed.": {
+  "de": "Die Verbindung ist fehlgeschlagen.",
+  "es": "La conexión falló.",
+  "fr": "La connexion a échoué.",
+  "it": "La connessione non è riuscita.",
+  "ja": "接続に失敗しました。",
+  "ko": "연결에 실패했습니다.",
+  "pt-BR": "A conexão falhou.",
+  "zh-Hans": "连接失败。"
+ },
+ "The host can see and hear you. They will bring you into the show when it's time.": {
+  "de": "Der Gastgeber kann dich sehen und hören. Er holt dich in die Show, wenn es so weit ist.",
+  "es": "El anfitrión puede verte y oírte. Te hará entrar en el programa cuando sea el momento.",
+  "fr": "L’animateur peut vous voir et vous entendre. Il vous fera entrer dans l’émission le moment venu.",
+  "it": "Il conduttore può vederti e sentirti. Ti farà entrare nello show al momento giusto.",
+  "ja": "ホストにあなたの映像と音声が届いています。出番になったら、ホストが番組に呼び入れます。",
+  "ko": "호스트가 내 화면과 소리를 보고 들을 수 있습니다. 때가 되면 방송에 입장시켜 줍니다.",
+  "pt-BR": "O apresentador pode ver e ouvir você. Ele vai chamar você para o programa na hora certa.",
+  "zh-Hans": "主持人现在可以看到并听到您。到时候他们会让您进入节目。"
+ },
+ "The host pastes it into SnapEye. Keep this page open.": {
+  "de": "Der Gastgeber fügt ihn in SnapEye ein. Lass diese Seite geöffnet.",
+  "es": "El anfitrión lo pega en SnapEye. Mantén esta página abierta.",
+  "fr": "L’animateur le colle dans SnapEye. Gardez cette page ouverte.",
+  "it": "Il conduttore lo incolla in SnapEye. Tieni aperta questa pagina.",
+  "ja": "ホストがこれを SnapEye に貼り付けます。このページは開いたままにしてください。",
+  "ko": "호스트가 이것을 SnapEye에 붙여넣습니다. 이 페이지를 열어 두세요.",
+  "pt-BR": "O apresentador cola isso no SnapEye. Mantenha esta página aberta.",
+  "zh-Hans": "主持人会把它粘贴到 SnapEye 中。请保持此页面打开。"
+ },
+ "The host will bring you in.": {
+  "de": "Der Gastgeber holt dich gleich dazu.",
+  "es": "El anfitrión te hará pasar.",
+  "fr": "L’animateur va vous faire entrer.",
+  "it": "Il conduttore ti farà entrare.",
+  "ja": "ホストが呼び入れます。",
+  "ko": "호스트가 곧 입장시켜 줍니다.",
+  "pt-BR": "O apresentador vai chamar você.",
+  "zh-Hans": "主持人会让您进入。"
+ },
+ "The invite code from the host": {
+  "de": "Der Einladungscode vom Gastgeber",
+  "es": "El código de invitación del anfitrión",
+  "fr": "Le code d’invitation de l’animateur",
+  "it": "Il codice di invito del conduttore",
+  "ja": "ホストからの招待コード",
+  "ko": "호스트가 보낸 초대 코드",
+  "pt-BR": "O código de convite do apresentador",
+  "zh-Hans": "来自主持人的邀请码"
+ },
+ "The microphone could not be started.": {
+  "de": "Das Mikrofon konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar el micrófono.",
+  "fr": "Le micro n’a pas pu démarrer.",
+  "it": "Impossibile avviare il microfono.",
+  "ja": "マイクを開始できませんでした。",
+  "ko": "마이크를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar o microfone.",
+  "zh-Hans": "无法启动麦克风。"
+ },
+ "The microphone failed: {1}": {
+  "de": "Fehler bei dem Mikrofon: {1}",
+  "es": "Error en el micrófono: {1}",
+  "fr": "Problème avec le micro : {1}",
+  "it": "Errore con il microfono: {1}",
+  "ja": "マイクでエラーが発生しました: {1}",
+  "ko": "마이크 오류: {1}",
+  "pt-BR": "Erro com o microfone: {1}",
+  "zh-Hans": "麦克风出错：{1}"
+ },
+ "The microphone is busy in another program.": {
+  "de": "Das Mikrofon wird von einem anderen Programm verwendet.",
+  "es": "El micrófono está en uso en otro programa.",
+  "fr": "Le micro est utilisé par un autre programme.",
+  "it": "Il microfono è in uso in un altro programma.",
+  "ja": "マイクは別のプログラムで使用中です。",
+  "ko": "마이크는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "O microfone está em uso em outro programa.",
+  "zh-Hans": "麦克风正被其他程序占用。"
+ },
+ "The phone's camera": {
+  "de": "Die Kamera des Handys",
+  "es": "La cámara del teléfono",
+  "fr": "La caméra du téléphone",
+  "it": "La fotocamera del telefono",
+  "ja": "スマートフォンのカメラ",
+  "ko": "휴대폰 카메라",
+  "pt-BR": "A câmera do celular",
+  "zh-Hans": "手机的摄像头"
+ },
+ "The picture and sound go straight to your computer on your network. Nothing is uploaded.": {
+  "de": "Bild und Ton gehen direkt in deinem Netzwerk an deinen Computer. Es wird nichts hochgeladen.",
+  "es": "La imagen y el sonido van directamente a tu ordenador por tu red. No se sube nada.",
+  "fr": "L’image et le son vont directement à votre ordinateur via votre réseau. Rien n’est envoyé sur Internet.",
+  "it": "Immagine e audio arrivano direttamente al tuo computer attraverso la tua rete. Non viene caricato nulla.",
+  "ja": "映像と音声は、お使いのネットワーク経由でコンピュータに直接送られます。アップロードはされません。",
+  "ko": "영상과 소리는 내 네트워크를 통해 컴퓨터로 바로 전달됩니다. 업로드되는 것은 없습니다.",
+  "pt-BR": "A imagem e o som vão direto para o seu computador pela sua rede. Nada é enviado.",
+  "zh-Hans": "画面与声音会通过您的网络直接传到电脑，不会上传任何内容。"
+ },
+ "The recording could not be started.": {
+  "de": "Die Aufnahme konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar la grabación.",
+  "fr": "L’enregistrement n’a pas pu démarrer.",
+  "it": "Impossibile avviare la registrazione.",
+  "ja": "録画を開始できませんでした。",
+  "ko": "녹화를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a gravação.",
+  "zh-Hans": "无法启动录制。"
+ },
+ "The recording failed: {1}": {
+  "de": "Fehler bei der Aufnahme: {1}",
+  "es": "Error en la grabación: {1}",
+  "fr": "Problème avec l’enregistrement : {1}",
+  "it": "Errore con la registrazione: {1}",
+  "ja": "録画でエラーが発生しました: {1}",
+  "ko": "녹화 오류: {1}",
+  "pt-BR": "Erro com a gravação: {1}",
+  "zh-Hans": "录制出错：{1}"
+ },
+ "The recording is busy in another program.": {
+  "de": "Die Aufnahme wird von einem anderen Programm verwendet.",
+  "es": "La grabación está en uso en otro programa.",
+  "fr": "L’enregistrement est utilisé par un autre programme.",
+  "it": "La registrazione è in uso in un altro programma.",
+  "ja": "録画は別のプログラムで使用中です。",
+  "ko": "녹화는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A gravação está em uso em outro programa.",
+  "zh-Hans": "录制正被其他程序占用。"
+ },
+ "The same code as a QR code": {
+  "de": "Derselbe Code als QR-Code",
+  "es": "El mismo código como código QR",
+  "fr": "Le même code sous forme de QR code",
+  "it": "Lo stesso codice come codice QR",
+  "ja": "同じコードの QR コード",
+  "ko": "같은 코드의 QR 코드",
+  "pt-BR": "O mesmo código como QR code",
+  "zh-Hans": "同一代码的二维码"
+ },
+ "The screen capture could not be started.": {
+  "de": "Die Bildschirmaufnahme konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar la captura de pantalla.",
+  "fr": "La capture d’écran n’a pas pu démarrer.",
+  "it": "Impossibile avviare la cattura dello schermo.",
+  "ja": "画面キャプチャを開始できませんでした。",
+  "ko": "화면 캡처를 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a captura de tela.",
+  "zh-Hans": "无法启动屏幕捕获。"
+ },
+ "The screen capture failed: {1}": {
+  "de": "Fehler bei der Bildschirmaufnahme: {1}",
+  "es": "Error en la captura de pantalla: {1}",
+  "fr": "Problème avec la capture d’écran : {1}",
+  "it": "Errore con la cattura dello schermo: {1}",
+  "ja": "画面キャプチャでエラーが発生しました: {1}",
+  "ko": "화면 캡처 오류: {1}",
+  "pt-BR": "Erro com a captura de tela: {1}",
+  "zh-Hans": "屏幕捕获出错：{1}"
+ },
+ "The screen capture is busy in another program.": {
+  "de": "Die Bildschirmaufnahme wird von einem anderen Programm verwendet.",
+  "es": "La captura de pantalla está en uso en otro programa.",
+  "fr": "La capture d’écran est utilisée par un autre programme.",
+  "it": "La cattura dello schermo è in uso in un altro programma.",
+  "ja": "画面キャプチャは別のプログラムで使用中です。",
+  "ko": "화면 캡처는 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A captura de tela está em uso em outro programa.",
+  "zh-Hans": "屏幕捕获正被其他程序占用。"
+ },
+ "The screen didn't produce a picture.": {
+  "de": "Der Bildschirm hat kein Bild geliefert.",
+  "es": "La pantalla no produjo ninguna imagen.",
+  "fr": "L’écran n’a produit aucune image.",
+  "it": "Lo schermo non ha prodotto alcuna immagine.",
+  "ja": "画面の映像が得られませんでした。",
+  "ko": "화면에서 이미지를 가져오지 못했습니다.",
+  "pt-BR": "A tela não gerou nenhuma imagem.",
+  "zh-Hans": "屏幕没有产生画面。"
+ },
+ "The screenshot you just took. Drag on it to crop.": {
+  "de": "Der soeben aufgenommene Screenshot. Zum Zuschneiden darauf ziehen.",
+  "es": "La captura que acabas de hacer. Arrastra sobre ella para recortar.",
+  "fr": "La capture d’écran que vous venez de faire. Faites glisser dessus pour la recadrer.",
+  "it": "Lo screenshot appena catturato. Trascina su di esso per ritagliarlo.",
+  "ja": "撮影したスクリーンショットです。ドラッグして切り抜けます。",
+  "ko": "방금 찍은 스크린샷입니다. 드래그해서 잘라낼 수 있습니다.",
+  "pt-BR": "O screenshot que você acabou de fazer. Arraste sobre ele para cortar.",
+  "zh-Hans": "您刚截取的屏幕图片。在图片上拖动即可裁剪。"
+ },
+ "The webcam could not be started.": {
+  "de": "Die Webcam konnte nicht gestartet werden.",
+  "es": "No se pudo iniciar la webcam.",
+  "fr": "La webcam n’a pas pu démarrer.",
+  "it": "Impossibile avviare la webcam.",
+  "ja": "Web カメラを開始できませんでした。",
+  "ko": "웹캠을 시작할 수 없습니다.",
+  "pt-BR": "Não foi possível iniciar a webcam.",
+  "zh-Hans": "无法启动网络摄像头。"
+ },
+ "The webcam failed: {1}": {
+  "de": "Fehler bei der Webcam: {1}",
+  "es": "Error en la webcam: {1}",
+  "fr": "Problème avec la webcam : {1}",
+  "it": "Errore con la webcam: {1}",
+  "ja": "Web カメラでエラーが発生しました: {1}",
+  "ko": "웹캠 오류: {1}",
+  "pt-BR": "Erro com a webcam: {1}",
+  "zh-Hans": "网络摄像头出错：{1}"
+ },
+ "The webcam is busy in another program.": {
+  "de": "Die Webcam wird von einem anderen Programm verwendet.",
+  "es": "La webcam está en uso en otro programa.",
+  "fr": "La webcam est utilisée par un autre programme.",
+  "it": "La webcam è in uso in un altro programma.",
+  "ja": "Web カメラは別のプログラムで使用中です。",
+  "ko": "웹캠은 다른 프로그램에서 사용 중입니다.",
+  "pt-BR": "A webcam está em uso em outro programa.",
+  "zh-Hans": "网络摄像头正被其他程序占用。"
+ },
+ "This browser can": {
+  "de": "Dieser Browser kann",
+  "es": "Este navegador puede",
+  "fr": "Ce navigateur peut",
+  "it": "Questo browser può",
+  "ja": "このブラウザでできること:",
+  "ko": "이 브라우저에서 할 수 있는 것:",
+  "pt-BR": "Este navegador pode",
+  "zh-Hans": "此浏览器可以"
+ },
+ "This browser can't capture anything here": {
+  "de": "Dieser Browser kann hier nichts aufnehmen",
+  "es": "Este navegador no puede capturar nada aquí",
+  "fr": "Ce navigateur ne peut rien capturer ici",
+  "it": "Questo browser non può catturare nulla qui",
+  "ja": "このブラウザでは何もキャプチャできません",
+  "ko": "이 브라우저에서는 아무것도 캡처할 수 없습니다",
+  "pt-BR": "Este navegador não consegue capturar nada aqui",
+  "zh-Hans": "此浏览器在这里无法捕获任何内容"
+ },
+ "This browser can't capture the screen (most phone browsers can't). Camera features still work.": {
+  "de": "Dieser Browser kann den Bildschirm nicht aufnehmen (die meisten Handy-Browser können das nicht). Die Kamerafunktionen funktionieren weiterhin.",
+  "es": "Este navegador no puede capturar la pantalla (la mayoría de los navegadores de móvil tampoco). Las funciones de cámara siguen disponibles.",
+  "fr": "Ce navigateur ne peut pas capturer l’écran (la plupart des navigateurs de téléphone non plus). Les fonctions de caméra restent disponibles.",
+  "it": "Questo browser non può catturare lo schermo (la maggior parte dei browser dei telefoni non può). Le funzioni della fotocamera restano disponibili.",
+  "ja": "このブラウザでは画面をキャプチャできません(スマートフォンのブラウザの多くは非対応です)。カメラ機能は引き続き使えます。",
+  "ko": "이 브라우저에서는 화면을 캡처할 수 없습니다(대부분의 휴대폰 브라우저도 마찬가지입니다). 카메라 기능은 계속 사용할 수 있습니다.",
+  "pt-BR": "Este navegador não consegue capturar a tela (a maioria dos navegadores de celular também não). Os recursos de câmera continuam funcionando.",
+  "zh-Hans": "此浏览器无法捕获屏幕（大多数手机浏览器都不行），但摄像头功能仍可使用。"
+ },
+ "This browser can't capture the screen or the camera.": {
+  "de": "Dieser Browser kann weder den Bildschirm noch die Kamera aufnehmen.",
+  "es": "Este navegador no puede capturar la pantalla ni la cámara.",
+  "fr": "Ce navigateur ne peut capturer ni l’écran ni la caméra.",
+  "it": "Questo browser non può catturare né lo schermo né la fotocamera.",
+  "ja": "このブラウザでは画面もカメラもキャプチャできません。",
+  "ko": "이 브라우저에서는 화면도 카메라도 캡처할 수 없습니다.",
+  "pt-BR": "Este navegador não consegue capturar a tela nem a câmera.",
+  "zh-Hans": "此浏览器既无法捕获屏幕，也无法使用摄像头。"
+ },
+ "This browser can't capture the screen.": {
+  "de": "Dieser Browser kann den Bildschirm nicht aufnehmen.",
+  "es": "Este navegador no puede capturar la pantalla.",
+  "fr": "Ce navigateur ne peut pas capturer l’écran.",
+  "it": "Questo browser non può catturare lo schermo.",
+  "ja": "このブラウザでは画面をキャプチャできません。",
+  "ko": "이 브라우저에서는 화면을 캡처할 수 없습니다.",
+  "pt-BR": "Este navegador não consegue capturar a tela.",
+  "zh-Hans": "此浏览器无法捕获屏幕。"
+ },
+ "This browser can't connect a phone.": {
+  "de": "Dieser Browser kann kein Handy verbinden.",
+  "es": "Este navegador no puede conectar un teléfono.",
+  "fr": "Ce navigateur ne peut pas connecter de téléphone.",
+  "it": "Questo browser non può collegare un telefono.",
+  "ja": "このブラウザではスマートフォンを接続できません。",
+  "ko": "이 브라우저에서는 휴대폰을 연결할 수 없습니다.",
+  "pt-BR": "Este navegador não consegue conectar um celular.",
+  "zh-Hans": "此浏览器无法连接手机。"
+ },
+ "This browser can't use the camera here.": {
+  "de": "Dieser Browser kann die Kamera hier nicht verwenden.",
+  "es": "Este navegador no puede usar la cámara aquí.",
+  "fr": "Ce navigateur ne peut pas utiliser la caméra ici.",
+  "it": "Questo browser non può usare la fotocamera qui.",
+  "ja": "このブラウザではここでカメラを使えません。",
+  "ko": "이 브라우저에서는 여기서 카메라를 사용할 수 없습니다.",
+  "pt-BR": "Este navegador não consegue usar a câmera aqui.",
+  "zh-Hans": "此浏览器在这里无法使用摄像头。"
+ },
+ "This browser cannot record video.": {
+  "de": "Dieser Browser kann kein Video aufnehmen.",
+  "es": "Este navegador no puede grabar vídeo.",
+  "fr": "Ce navigateur ne peut pas enregistrer de vidéo.",
+  "it": "Questo browser non può registrare video.",
+  "ja": "このブラウザでは動画を録画できません。",
+  "ko": "이 브라우저에서는 비디오를 녹화할 수 없습니다.",
+  "pt-BR": "Este navegador não consegue gravar vídeo.",
+  "zh-Hans": "此浏览器无法录制视频。"
+ },
+ "This browser saves recordings as WebM.": {
+  "de": "Dieser Browser sichert Aufnahmen als WebM.",
+  "es": "Este navegador guarda las grabaciones como WebM.",
+  "fr": "Ce navigateur enregistre les enregistrements au format WebM.",
+  "it": "Questo browser salva le registrazioni in formato WebM.",
+  "ja": "このブラウザは録画を WebM 形式で保存します。",
+  "ko": "이 브라우저는 녹화를 WebM으로 저장합니다.",
+  "pt-BR": "Este navegador salva as gravações como WebM.",
+  "zh-Hans": "此浏览器将录制内容保存为 WebM 格式。"
+ },
+ "This computer": {
+  "de": "Dieser Computer",
+  "es": "Este ordenador",
+  "fr": "Cet ordinateur",
+  "it": "Questo computer",
+  "ja": "このコンピュータ",
+  "ko": "이 컴퓨터",
+  "pt-BR": "Este computador",
+  "zh-Hans": "此电脑"
+ },
+ "This page offers what your browser and device allow, and hides the rest. Desktop browsers can capture a screen, window or tab. Most phone browsers can't capture the screen, but they can be your camera.": {
+  "de": "Diese Seite bietet, was dein Browser und dein Gerät erlauben, und blendet den Rest aus. Desktop-Browser können einen Bildschirm, ein Fenster oder einen Tab aufnehmen. Die meisten Handy-Browser können den Bildschirm nicht aufnehmen, aber als Kamera dienen.",
+  "es": "Esta página ofrece lo que permiten tu navegador y tu dispositivo, y oculta el resto. Los navegadores de escritorio pueden capturar una pantalla, una ventana o una pestaña. La mayoría de los navegadores de móvil no pueden capturar la pantalla, pero sí pueden hacer de cámara.",
+  "fr": "Cette page propose ce que votre navigateur et votre appareil permettent, et masque le reste. Les navigateurs de bureau peuvent capturer un écran, une fenêtre ou un onglet. La plupart des navigateurs de téléphone ne peuvent pas capturer l’écran, mais ils peuvent servir de caméra.",
+  "it": "Questa pagina offre ciò che il tuo browser e il tuo dispositivo consentono e nasconde il resto. I browser per computer possono catturare uno schermo, una finestra o una scheda. La maggior parte dei browser dei telefoni non può catturare lo schermo, ma può fare da fotocamera.",
+  "ja": "このページでは、お使いのブラウザとデバイスで可能な機能だけを表示し、それ以外は非表示にします。パソコンのブラウザでは画面、ウインドウ、タブをキャプチャできます。スマートフォンのブラウザの多くは画面をキャプチャできませんが、カメラとして使えます。",
+  "ko": "이 페이지는 브라우저와 기기에서 가능한 기능만 보여 주고 나머지는 숨깁니다. 데스크톱 브라우저에서는 화면, 윈도우 또는 탭을 캡처할 수 있습니다. 대부분의 휴대폰 브라우저는 화면을 캡처할 수 없지만 카메라로는 사용할 수 있습니다.",
+  "pt-BR": "Esta página oferece o que o seu navegador e o seu dispositivo permitem e oculta o resto. Navegadores de computador capturam uma tela, uma janela ou uma aba. A maioria dos navegadores de celular não captura a tela, mas pode servir de câmera.",
+  "zh-Hans": "此页面只提供您的浏览器和设备所支持的功能，其余的会隐藏。桌面浏览器可以捕获整个屏幕、窗口或标签页。大多数手机浏览器无法捕获屏幕，但可以充当摄像头。"
+ },
+ "This session": {
+  "de": "Diese Sitzung",
+  "es": "Esta sesión",
+  "fr": "Cette session",
+  "it": "Questa sessione",
+  "ja": "このセッション",
+  "ko": "이번 세션",
+  "pt-BR": "Esta sessão",
+  "zh-Hans": "本次会话"
+ },
+ "Top left": {
+  "de": "Oben links",
+  "es": "Arriba a la izquierda",
+  "fr": "En haut à gauche",
+  "it": "In alto a sinistra",
+  "ja": "左上",
+  "ko": "왼쪽 위",
+  "pt-BR": "Superior esquerdo",
+  "zh-Hans": "左上"
+ },
+ "Top right": {
+  "de": "Oben rechts",
+  "es": "Arriba a la derecha",
+  "fr": "En haut à droite",
+  "it": "In alto a destra",
+  "ja": "右上",
+  "ko": "오른쪽 위",
+  "pt-BR": "Superior direito",
+  "zh-Hans": "右上"
+ },
+ "Try Chrome, Safari or Firefox.": {
+  "de": "Probiere Chrome, Safari oder Firefox.",
+  "es": "Prueba con Chrome, Safari o Firefox.",
+  "fr": "Essayez Chrome, Safari ou Firefox.",
+  "it": "Prova Chrome, Safari o Firefox.",
+  "ja": "Chrome、Safari、Firefox をお試しください。",
+  "ko": "Chrome, Safari 또는 Firefox를 사용해 보세요.",
+  "pt-BR": "Experimente o Chrome, o Safari ou o Firefox.",
+  "zh-Hans": "请尝试 Chrome、Safari 或 Firefox。"
+ },
+ "Try again.": {
+  "de": "Versuche es noch einmal.",
+  "es": "Inténtalo de nuevo.",
+  "fr": "Réessayez.",
+  "it": "Riprova.",
+  "ja": "もう一度お試しください。",
+  "ko": "다시 시도하세요.",
+  "pt-BR": "Tente novamente.",
+  "zh-Hans": "请重试。"
+ },
+ "Turn camera off": {
+  "de": "Kamera ausschalten",
+  "es": "Apagar cámara",
+  "fr": "Désactiver la caméra",
+  "it": "Spegni fotocamera",
+  "ja": "カメラをオフ",
+  "ko": "카메라 끄기",
+  "pt-BR": "Desligar câmera",
+  "zh-Hans": "关闭摄像头"
+ },
+ "Turn camera on": {
+  "de": "Kamera einschalten",
+  "es": "Encender cámara",
+  "fr": "Activer la caméra",
+  "it": "Accendi fotocamera",
+  "ja": "カメラをオン",
+  "ko": "카메라 켜기",
+  "pt-BR": "Ligar câmera",
+  "zh-Hans": "开启摄像头"
+ },
+ "Unavailable": {
+  "de": "Nicht verfügbar",
+  "es": "No disponible",
+  "fr": "Indisponible",
+  "it": "Non disponibile",
+  "ja": "利用できません",
+  "ko": "사용할 수 없음",
+  "pt-BR": "Indisponível",
+  "zh-Hans": "不可用"
+ },
+ "Under Camera, choose Phone, then paste the code and press Connect.": {
+  "de": "Wähle unter „Kamera“ die Option „Handy“, füge den Code ein und drücke „Verbinden“.",
+  "es": "En Cámara, elige Teléfono, luego pega el código y pulsa Conectar.",
+  "fr": "Sous Caméra, choisissez Téléphone, puis collez le code et appuyez sur Connecter.",
+  "it": "Sotto Fotocamera scegli Telefono, poi incolla il codice e premi Connetti.",
+  "ja": "「カメラ」の項目で「スマートフォン」を選び、コードを貼り付けて「接続」を押します。",
+  "ko": "카메라에서 휴대폰을 선택한 다음 코드를 붙여넣고 연결을 누르세요.",
+  "pt-BR": "Em Câmera, escolha Celular, depois cole o código e pressione Conectar.",
+  "zh-Hans": "在“摄像头”下选择“手机”，然后粘贴代码并点按“连接”。"
+ },
+ "Unmute microphone": {
+  "de": "Stummschaltung aufheben",
+  "es": "Activar micrófono",
+  "fr": "Réactiver le micro",
+  "it": "Riattiva microfono",
+  "ja": "マイクのミュートを解除",
+  "ko": "마이크 음소거 해제",
+  "pt-BR": "Reativar microfone",
+  "zh-Hans": "取消麦克风静音"
+ },
+ "Until a phone is connected, recordings use this computer's camera.": {
+  "de": "Solange kein Handy verbunden ist, verwenden Aufnahmen die Kamera dieses Computers.",
+  "es": "Hasta que se conecte un teléfono, las grabaciones usan la cámara de este ordenador.",
+  "fr": "Tant qu’aucun téléphone n’est connecté, les enregistrements utilisent la caméra de cet ordinateur.",
+  "it": "Finché non è collegato un telefono, le registrazioni usano la fotocamera di questo computer.",
+  "ja": "スマートフォンを接続するまでは、このコンピュータのカメラで録画します。",
+  "ko": "휴대폰을 연결하기 전에는 이 컴퓨터의 카메라로 녹화합니다.",
+  "pt-BR": "Enquanto nenhum celular estiver conectado, as gravações usam a câmera deste computador.",
+  "zh-Hans": "在连接手机之前，录制会使用这台电脑的摄像头。"
+ },
+ "Use the phone's microphone": {
+  "de": "Mikrofon des Handys verwenden",
+  "es": "Usar el micrófono del teléfono",
+  "fr": "Utiliser le micro du téléphone",
+  "it": "Usa il microfono del telefono",
+  "ja": "スマートフォンのマイクを使う",
+  "ko": "휴대폰 마이크 사용",
+  "pt-BR": "Usar o microfone do celular",
+  "zh-Hans": "使用手机的麦克风"
+ },
+ "Use this code": {
+  "de": "Diesen Code verwenden",
+  "es": "Usar este código",
+  "fr": "Utiliser ce code",
+  "it": "Usa questo codice",
+  "ja": "このコードを使う",
+  "ko": "이 코드 사용",
+  "pt-BR": "Usar este código",
+  "zh-Hans": "使用此代码"
+ },
+ "Use this phone as a camera": {
+  "de": "Dieses Handy als Kamera verwenden",
+  "es": "Usa este teléfono como cámara",
+  "fr": "Utiliser ce téléphone comme caméra",
+  "it": "Usa questo telefono come fotocamera",
+  "ja": "このスマートフォンをカメラとして使う",
+  "ko": "이 휴대폰을 카메라로 사용하기",
+  "pt-BR": "Use este celular como câmera",
+  "zh-Hans": "将此手机用作摄像头"
+ },
+ "Use your phone's camera and microphone. It connects straight to this computer.": {
+  "de": "Verwende Kamera und Mikrofon deines Handys. Es verbindet sich direkt mit diesem Computer.",
+  "es": "Usa la cámara y el micrófono de tu teléfono. Se conecta directamente a este ordenador.",
+  "fr": "Utilisez la caméra et le micro de votre téléphone. Il se connecte directement à cet ordinateur.",
+  "it": "Usa la fotocamera e il microfono del telefono. Si collega direttamente a questo computer.",
+  "ja": "スマートフォンのカメラとマイクを使えます。このコンピュータに直接接続されます。",
+  "ko": "휴대폰의 카메라와 마이크를 사용하세요. 이 컴퓨터에 바로 연결됩니다.",
+  "pt-BR": "Use a câmera e o microfone do celular. Ele se conecta direto a este computador.",
+  "zh-Hans": "使用手机的摄像头和麦克风。手机会直接连接到这台电脑。"
+ },
+ "Waiting": {
+  "de": "Wartet",
+  "es": "Esperando",
+  "fr": "En attente",
+  "it": "In attesa",
+  "ja": "待機中",
+  "ko": "대기 중",
+  "pt-BR": "Aguardando",
+  "zh-Hans": "等待中"
+ },
+ "Waiting to see if it comes back.": {
+  "de": "Es wird abgewartet, ob die Verbindung zurückkommt.",
+  "es": "Esperando a ver si vuelve.",
+  "fr": "En attente de voir si la connexion revient.",
+  "it": "In attesa per vedere se torna.",
+  "ja": "復帰するかどうか待っています。",
+  "ko": "다시 연결되는지 기다리는 중입니다.",
+  "pt-BR": "Aguardando para ver se volta.",
+  "zh-Hans": "正在等待连接是否恢复。"
+ },
+ "WebP": {
+  "de": "WebP",
+  "es": "WebP",
+  "fr": "WebP",
+  "it": "WebP",
+  "ja": "WebP",
+  "ko": "WebP",
+  "pt-BR": "WebP",
+  "zh-Hans": "WebP"
+ },
+ "Webcam": {
+  "de": "Webcam",
+  "es": "Webcam",
+  "fr": "Webcam",
+  "it": "Webcam",
+  "ja": "Web カメラ",
+  "ko": "웹캠",
+  "pt-BR": "Webcam",
+  "zh-Hans": "网络摄像头"
+ },
+ "Webcam corner": {
+  "de": "Webcam-Ecke",
+  "es": "Esquina de la webcam",
+  "fr": "Coin de la webcam",
+  "it": "Angolo della webcam",
+  "ja": "Web カメラの隅",
+  "ko": "웹캠 모서리",
+  "pt-BR": "Canto da webcam",
+  "zh-Hans": "网络摄像头位置"
+ },
+ "What the host will see of you": {
+  "de": "Was der Gastgeber von dir sieht",
+  "es": "Lo que verá el anfitrión de ti",
+  "fr": "Ce que l’animateur verra de vous",
+  "it": "Ciò che il conduttore vedrà di te",
+  "ja": "ホストに映る自分の映像",
+  "ko": "호스트에게 보이는 내 화면",
+  "pt-BR": "O que o apresentador verá de você",
+  "zh-Hans": "主持人将看到的您的画面"
+ },
+ "What your camera sees": {
+  "de": "Was deine Kamera sieht",
+  "es": "Lo que ve tu cámara",
+  "fr": "Ce que voit votre caméra",
+  "it": "Ciò che vede la tua fotocamera",
+  "ja": "カメラに映っているもの",
+  "ko": "카메라에 보이는 화면",
+  "pt-BR": "O que a sua câmera vê",
+  "zh-Hans": "摄像头看到的画面"
+ },
+ "Where the browser offers it, for a tab or the whole screen": {
+  "de": "Wenn der Browser es anbietet, für einen Tab oder den ganzen Bildschirm",
+  "es": "Donde el navegador lo ofrece, para una pestaña o toda la pantalla",
+  "fr": "Là où le navigateur le propose, pour un onglet ou tout l’écran",
+  "it": "Dove il browser lo offre, per una scheda o per l’intero schermo",
+  "ja": "ブラウザが対応している場合のみ、タブまたは画面全体で使えます",
+  "ko": "브라우저가 지원하는 경우에 탭 또는 전체 화면에서 사용할 수 있습니다",
+  "pt-BR": "Onde o navegador oferece, para uma aba ou a tela inteira",
+  "zh-Hans": "浏览器支持时可用，适用于标签页或整个屏幕"
+ },
+ "Works where your browser does": {
+  "de": "Funktioniert, wo dein Browser es kann",
+  "es": "Funciona hasta donde llega tu navegador",
+  "fr": "Fonctionne là où votre navigateur le permet",
+  "it": "Funziona dove arriva il tuo browser",
+  "ja": "お使いのブラウザでできることに対応",
+  "ko": "브라우저가 지원하는 범위에서 작동합니다",
+  "pt-BR": "Funciona onde o seu navegador funcionar",
+  "zh-Hans": "浏览器支持什么，就能用什么"
+ },
+ "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.": {
+  "de": "Du nimmst an einer Live-Show teil. Der Gastgeber sieht und hört dich erst, nachdem du auf „Beitreten“ gedrückt hast. Es wird nichts auf einen Server hochgeladen.",
+  "es": "Te estás uniendo a un programa en directo. El anfitrión te ve y te oye solo después de que pulses Unirme. No se sube nada a ningún servidor.",
+  "fr": "Vous rejoignez une émission en direct. L’animateur ne vous voit et ne vous entend qu’après que vous avez appuyé sur Rejoindre. Rien n’est envoyé à un serveur.",
+  "it": "Stai per partecipare a uno show dal vivo. Il conduttore ti vede e ti sente solo dopo che premi Partecipa. Non viene caricato nulla su un server.",
+  "ja": "ライブ配信に参加しようとしています。ホストに映像と音声が届くのは、「参加」を押した後だけです。サーバにアップロードされることはありません。",
+  "ko": "라이브 방송에 참여하려고 합니다. 호스트는 '참여'를 누른 뒤에만 내 화면과 소리를 보고 들을 수 있습니다. 서버에 업로드되는 것은 없습니다.",
+  "pt-BR": "Você está entrando em um programa ao vivo. O apresentador só vê e ouve você depois que você pressionar Entrar. Nada é enviado a um servidor.",
+  "zh-Hans": "您正在加入一场直播。只有在您点按“加入”之后，主持人才能看到和听到您。不会向任何服务器上传内容。"
+ },
+ "You can also press": {
+  "de": "Du kannst auch",
+  "es": "También puedes pulsar",
+  "fr": "Vous pouvez aussi appuyer sur",
+  "it": "Puoi anche premere",
+  "ja": "次のキーでも操作できます:",
+  "ko": "다음 키로도 할 수 있습니다:",
+  "pt-BR": "Você também pode pressionar",
+  "zh-Hans": "也可以按"
+ },
+ "You can also press {1} or use the browser's own Stop sharing bar.": {
+  "de": "Du kannst auch {1} drücken oder die „Freigabe beenden“-Leiste des Browsers verwenden.",
+  "es": "También puedes pulsar {1} o usar la barra «Dejar de compartir» del propio navegador.",
+  "fr": "Vous pouvez aussi appuyer sur {1} ou utiliser la barre « Arrêter le partage » du navigateur.",
+  "it": "Puoi anche premere {1} o usare la barra «Interrompi condivisione» del browser.",
+  "ja": "{1} キーを押すか、ブラウザの「共有を停止」バーを使っても停止できます。",
+  "ko": "{1} 키를 누르거나 브라우저의 '공유 중지' 막대를 사용해도 됩니다.",
+  "pt-BR": "Você também pode pressionar {1} ou usar a barra «Parar compartilhamento» do próprio navegador.",
+  "zh-Hans": "也可以按 {1}，或使用浏览器自带的“停止共享”栏。"
+ },
+ "You can change this in your browser's site settings, then try again.": {
+  "de": "Du kannst das in den Website-Einstellungen deines Browsers ändern und es dann erneut versuchen.",
+  "es": "Puedes cambiarlo en los ajustes del sitio de tu navegador y volver a intentarlo.",
+  "fr": "Vous pouvez modifier cela dans les réglages de site de votre navigateur, puis réessayer.",
+  "it": "Puoi cambiarlo nelle impostazioni del sito del browser, poi riprovare.",
+  "ja": "ブラウザのサイト設定で変更してから、もう一度お試しください。",
+  "ko": "브라우저의 사이트 설정에서 변경한 뒤 다시 시도하세요.",
+  "pt-BR": "Você pode mudar isso nas configurações de site do navegador e tentar de novo.",
+  "zh-Hans": "您可以在浏览器的网站设置中更改，然后重试。"
+ },
+ "You can still use this device as a camera: open SnapEye on a computer and connect it with the Phone camera link.": {
+  "de": "Du kannst dieses Gerät trotzdem als Kamera verwenden: Öffne SnapEye auf einem Computer und verbinde es über den Link „Handykamera“.",
+  "es": "Aun así puedes usar este dispositivo como cámara: abre SnapEye en un ordenador y conéctalo con el enlace de la cámara del teléfono.",
+  "fr": "Vous pouvez quand même utiliser cet appareil comme caméra : ouvrez SnapEye sur un ordinateur et connectez-le avec le lien de la caméra du téléphone.",
+  "it": "Puoi comunque usare questo dispositivo come fotocamera: apri SnapEye su un computer e collegalo con il link della fotocamera del telefono.",
+  "ja": "このデバイスをカメラとして使うことはできます。コンピュータで SnapEye を開き、スマートフォンのカメラのリンクで接続してください。",
+  "ko": "그래도 이 기기를 카메라로 쓸 수 있습니다. 컴퓨터에서 SnapEye를 열고 휴대폰 카메라 링크로 연결하세요.",
+  "pt-BR": "Você ainda pode usar este dispositivo como câmera: abra o SnapEye em um computador e conecte pelo link da câmera do celular.",
+  "zh-Hans": "您仍可将此设备用作摄像头：在电脑上打开 SnapEye，并通过手机摄像头链接进行连接。"
+ },
+ "You choose what to share": {
+  "de": "Du entscheidest, was geteilt wird",
+  "es": "Tú eliges qué compartir",
+  "fr": "Vous choisissez ce que vous partagez",
+  "it": "Scegli tu cosa condividere",
+  "ja": "共有する内容は自分で選べます",
+  "ko": "공유할 내용은 직접 선택합니다",
+  "pt-BR": "Você escolhe o que compartilhar",
+  "zh-Hans": "由您决定共享什么"
+ },
+ "You left the call.": {
+  "de": "Du hast den Anruf verlassen.",
+  "es": "Has salido de la llamada.",
+  "fr": "Vous avez quitté l’appel.",
+  "it": "Hai lasciato la chiamata.",
+  "ja": "通話から退出しました。",
+  "ko": "통화에서 나갔습니다.",
+  "pt-BR": "Você saiu da chamada.",
+  "zh-Hans": "您已离开通话。"
+ },
+ "You're connected": {
+  "de": "Du bist verbunden",
+  "es": "Estás conectado",
+  "fr": "Vous êtes connecté",
+  "it": "Sei connesso",
+  "ja": "接続されました",
+  "ko": "연결되었습니다",
+  "pt-BR": "Você está conectado",
+  "zh-Hans": "您已连接"
+ },
+ "You're in the green room": {
+  "de": "Du bist im Green Room",
+  "es": "Estás en la sala de espera",
+  "fr": "Vous êtes en salle d’attente",
+  "it": "Sei nella green room",
+  "ja": "控え室にいます",
+  "ko": "대기실에 있습니다",
+  "pt-BR": "Você está na sala de espera",
+  "zh-Hans": "您在候场室中"
+ },
+ "Your browser will ask to use your camera and microphone. They are only used to send your picture and sound to the host while you are in the call.": {
+  "de": "Dein Browser fragt, ob er Kamera und Mikrofon verwenden darf. Sie werden nur genutzt, um dein Bild und deinen Ton an den Gastgeber zu senden, solange du im Anruf bist.",
+  "es": "Tu navegador te pedirá usar la cámara y el micrófono. Solo se usan para enviar tu imagen y tu sonido al anfitrión mientras estés en la llamada.",
+  "fr": "Votre navigateur vous demandera d’utiliser la caméra et le micro. Ils servent uniquement à envoyer votre image et votre son à l’animateur pendant l’appel.",
+  "it": "Il browser chiederà di usare la fotocamera e il microfono. Servono solo a inviare immagine e audio al conduttore mentre sei in chiamata.",
+  "ja": "ブラウザからカメラとマイクの使用許可を求められます。通話中に映像と音声をホストへ送るためだけに使われます。",
+  "ko": "브라우저에서 카메라와 마이크 사용 권한을 요청합니다. 통화 중에 내 화면과 소리를 호스트에게 보내는 용도로만 사용됩니다.",
+  "pt-BR": "O navegador vai pedir para usar a câmera e o microfone. Eles só servem para enviar sua imagem e seu som ao apresentador enquanto você estiver na chamada.",
+  "zh-Hans": "浏览器会请求使用您的摄像头和麦克风，它们仅用于在通话期间把您的画面和声音发送给主持人。"
+ },
+ "Your browser will ask which screen, window or tab to share.": {
+  "de": "Dein Browser fragt, welcher Bildschirm, welches Fenster oder welcher Tab geteilt werden soll.",
+  "es": "Tu navegador te preguntará qué pantalla, ventana o pestaña compartir.",
+  "fr": "Votre navigateur vous demandera quel écran, quelle fenêtre ou quel onglet partager.",
+  "it": "Il tuo browser chiederà quale schermo, finestra o scheda condividere.",
+  "ja": "共有する画面、ウインドウ、タブはブラウザが確認します。",
+  "ko": "공유할 화면, 윈도우 또는 탭을 브라우저가 물어봅니다.",
+  "pt-BR": "O navegador vai perguntar qual tela, janela ou aba compartilhar.",
+  "zh-Hans": "浏览器会询问要共享哪个屏幕、窗口或标签页。"
+ },
+ "Your code": {
+  "de": "Dein Code",
+  "es": "Tu código",
+  "fr": "Votre code",
+  "it": "Il tuo codice",
+  "ja": "あなたのコード",
+  "ko": "내 코드",
+  "pt-BR": "Seu código",
+  "zh-Hans": "您的代码"
+ },
+ "Your computer is receiving the camera.": {
+  "de": "Dein Computer empfängt die Kamera.",
+  "es": "Tu ordenador está recibiendo la cámara.",
+  "fr": "Votre ordinateur reçoit la caméra.",
+  "it": "Il tuo computer sta ricevendo la fotocamera.",
+  "ja": "コンピュータがカメラの映像を受信しています。",
+  "ko": "컴퓨터가 카메라 영상을 받고 있습니다.",
+  "pt-BR": "Seu computador está recebendo a câmera.",
+  "zh-Hans": "您的电脑正在接收摄像头画面。"
+ },
+ "Your name": {
+  "de": "Dein Name",
+  "es": "Tu nombre",
+  "fr": "Votre nom",
+  "it": "Il tuo nome",
+  "ja": "お名前",
+  "ko": "내 이름",
+  "pt-BR": "Seu nome",
+  "zh-Hans": "您的名字"
+ },
+ "camera and microphone (not offered here)": {
+  "de": "Kamera und Mikrofon (hier nicht angeboten)",
+  "es": "cámara y micrófono (no se ofrecen aquí)",
+  "fr": "caméra et micro (non proposés ici)",
+  "it": "fotocamera e microfono (non offerti qui)",
+  "ja": "カメラとマイク(ここでは提供されません)",
+  "ko": "카메라와 마이크(여기서는 제공되지 않음)",
+  "pt-BR": "câmera e microfone (não oferecidos aqui)",
+  "zh-Hans": "摄像头和麦克风（此处不提供）"
+ },
+ "capture the screen": {
+  "de": "den Bildschirm aufnehmen",
+  "es": "capturar la pantalla",
+  "fr": "capturer l’écran",
+  "it": "catturare lo schermo",
+  "ja": "画面のキャプチャ",
+  "ko": "화면 캡처",
+  "pt-BR": "capturar a tela",
+  "zh-Hans": "捕获屏幕"
+ },
+ "copy pictures": {
+  "de": "Bilder kopieren",
+  "es": "copiar imágenes",
+  "fr": "copier des images",
+  "it": "copiare immagini",
+  "ja": "画像のコピー",
+  "ko": "이미지 복사",
+  "pt-BR": "copiar imagens",
+  "zh-Hans": "拷贝图片"
+ },
+ "copying pictures": {
+  "de": "Bilder kopieren",
+  "es": "copiar imágenes",
+  "fr": "copie d’images",
+  "it": "copia delle immagini",
+  "ja": "画像のコピー",
+  "ko": "이미지 복사",
+  "pt-BR": "copiar imagens",
+  "zh-Hans": "拷贝图片"
+ },
+ "could not encode the picture": {
+  "de": "Das Bild konnte nicht kodiert werden",
+  "es": "No se pudo codificar la imagen",
+  "fr": "Impossible d’encoder l’image",
+  "it": "Impossibile codificare l’immagine",
+  "ja": "画像をエンコードできませんでした",
+  "ko": "이미지를 인코딩할 수 없습니다",
+  "pt-BR": "Não foi possível codificar a imagem",
+  "zh-Hans": "无法对图片进行编码"
+ },
+ "discard": {
+  "de": "verwerfen",
+  "es": "descartar",
+  "fr": "annuler",
+  "it": "scarta",
+  "ja": "破棄",
+  "ko": "삭제",
+  "pt-BR": "descartar",
+  "zh-Hans": "放弃"
+ },
+ "or use the browser's own Stop sharing bar.": {
+  "de": "drücken oder die „Freigabe beenden“-Leiste des Browsers verwenden.",
+  "es": "o usar la barra «Dejar de compartir» del propio navegador.",
+  "fr": "ou utiliser la barre « Arrêter le partage » du navigateur.",
+  "it": "o usare la barra «Interrompi condivisione» del browser.",
+  "ja": "を押すか、ブラウザの「共有を停止」バーを使います。",
+  "ko": "를 누르거나 브라우저의 '공유 중지' 막대를 사용하세요.",
+  "pt-BR": "ou usar a barra «Parar compartilhamento» do próprio navegador.",
+  "zh-Hans": "，或使用浏览器自带的“停止共享”栏。"
+ },
+ "record": {
+  "de": "Aufnahme",
+  "es": "grabar",
+  "fr": "enregistrer",
+  "it": "registra",
+  "ja": "録画",
+  "ko": "녹화",
+  "pt-BR": "gravar",
+  "zh-Hans": "录制"
+ },
+ "record MP4": {
+  "de": "als MP4 aufnehmen",
+  "es": "grabar en MP4",
+  "fr": "enregistrer en MP4",
+  "it": "registrare in MP4",
+  "ja": "MP4 での録画",
+  "ko": "MP4 녹화",
+  "pt-BR": "gravar em MP4",
+  "zh-Hans": "录制 MP4"
+ },
+ "record WebM": {
+  "de": "als WebM aufnehmen",
+  "es": "grabar en WebM",
+  "fr": "enregistrer en WebM",
+  "it": "registrare in WebM",
+  "ja": "WebM での録画",
+  "ko": "WebM 녹화",
+  "pt-BR": "gravar em WebM",
+  "zh-Hans": "录制 WebM"
+ },
+ "recording (this browser has no video recorder)": {
+  "de": "Aufnahme (dieser Browser hat keinen Videorekorder)",
+  "es": "grabación (este navegador no tiene grabador de vídeo)",
+  "fr": "enregistrement (ce navigateur n’a pas d’enregistreur vidéo)",
+  "it": "registrazione (questo browser non ha un registratore video)",
+  "ja": "録画(このブラウザには動画レコーダーがありません)",
+  "ko": "녹화(이 브라우저에는 비디오 녹화 기능이 없음)",
+  "pt-BR": "gravação (este navegador não tem gravador de vídeo)",
+  "zh-Hans": "录制（此浏览器没有视频录制功能）"
+ },
+ "save": {
+  "de": "sichern",
+  "es": "guardar",
+  "fr": "enregistrer",
+  "it": "salva",
+  "ja": "保存",
+  "ko": "저장",
+  "pt-BR": "salvar",
+  "zh-Hans": "保存"
+ },
+ "screen capture (this browser has no way to share a screen)": {
+  "de": "Bildschirmaufnahme (dieser Browser kann keinen Bildschirm teilen)",
+  "es": "captura de pantalla (este navegador no puede compartir una pantalla)",
+  "fr": "capture d’écran (ce navigateur ne sait pas partager un écran)",
+  "it": "cattura dello schermo (questo browser non può condividere uno schermo)",
+  "ja": "画面キャプチャ(このブラウザには画面を共有する手段がありません)",
+  "ko": "화면 캡처(이 브라우저는 화면을 공유할 수 없음)",
+  "pt-BR": "captura de tela (este navegador não consegue compartilhar a tela)",
+  "zh-Hans": "屏幕捕获（此浏览器无法共享屏幕）"
+ },
+ "screenshot": {
+  "de": "Screenshot",
+  "es": "captura",
+  "fr": "capture",
+  "it": "screenshot",
+  "ja": "スクリーンショット",
+  "ko": "스크린샷",
+  "pt-BR": "captura",
+  "zh-Hans": "截屏"
+ },
+ "use the camera and microphone": {
+  "de": "Kamera und Mikrofon verwenden",
+  "es": "usar la cámara y el micrófono",
+  "fr": "utiliser la caméra et le micro",
+  "it": "usare fotocamera e microfono",
+  "ja": "カメラとマイクの使用",
+  "ko": "카메라와 마이크 사용",
+  "pt-BR": "usar a câmera e o microfone",
+  "zh-Hans": "使用摄像头和麦克风"
+ },
+ "{1} files": {
+  "de": "{1} Dateien",
+  "es": "{1} archivos",
+  "fr": "{1} fichiers",
+  "it": "{1} file",
+  "ja": "{1} 個のファイル",
+  "ko": "파일 {1}개",
+  "pt-BR": "{1} arquivos",
+  "zh-Hans": "{1} 个文件"
+ },
+ "{1} screenshot {2} record {3} save {4} discard": {
+  "de": "{1} Screenshot {2} Aufnahme {3} Sichern {4} Verwerfen",
+  "es": "{1} captura {2} grabar {3} guardar {4} descartar",
+  "fr": "{1} capture {2} enregistrer {3} valider {4} annuler",
+  "it": "{1} screenshot {2} registra {3} salva {4} scarta",
+  "ja": "{1} スクリーンショット {2} 録画 {3} 保存 {4} 破棄",
+  "ko": "{1} 스크린샷 {2} 녹화 {3} 저장 {4} 삭제",
+  "pt-BR": "{1} captura {2} gravar {3} salvar {4} descartar",
+  "zh-Hans": "{1} 截屏 {2} 录制 {3} 保存 {4} 放弃"
+ },
+ "{1} × {2} px · drag on the picture to crop": {
+  "de": "{1} × {2} px · zum Zuschneiden auf dem Bild ziehen",
+  "es": "{1} × {2} px · arrastra sobre la imagen para recortar",
+  "fr": "{1} × {2} px · faites glisser sur l’image pour recadrer",
+  "it": "{1} × {2} px · trascina sull’immagine per ritagliare",
+  "ja": "{1} × {2} px · 画像上をドラッグして切り抜き",
+  "ko": "{1} × {2} px · 이미지를 드래그해서 자르기",
+  "pt-BR": "{1} × {2} px · arraste sobre a imagem para cortar",
+  "zh-Hans": "{1} × {2} 像素 · 在图片上拖动即可裁剪"
+ }
+}

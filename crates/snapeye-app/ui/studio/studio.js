@@ -6,6 +6,10 @@ import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive } from "./views.js";
 import { esc } from "./ui-lib.js";
 import { chordOf, bound, what } from "./keys.js";
+import { start as startI18n } from "./i18n/i18n.js";
+
+// The person's language before anything is drawn, so English never flashes (tables: ./i18n/<lang>.json).
+await startI18n();
 
 const params = new URLSearchParams(location.search);
 const remote = params.has("remote");
@@ -132,7 +136,7 @@ function renderChrome(s) {
   ].join("");
   $("#previewmode").setAttribute("aria-pressed", String(ui.previewMode));
   $("#outmode").innerHTML = OUT_MODES.map(([k, l]) => `<button role="radio" aria-checked="${ui.outMode === k}" data-outmode="${k}" tabindex="${ui.outMode === k ? 0 : -1}">${l}</button>`).join("");
-  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""} data-no-i18n>${esc(x.name)}</option>`).join("");
   const phase = s.recording.phase, mode = ui.outMode;
   $("#recctl").innerHTML = (mode !== "stream" ? `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` : `<span></span>`) +
     ((live || rec || s.pause?.paused) ? `<button class="btn ${s.pause?.paused ? "primary" : ""}" id="studio-pause" data-act="pause" aria-pressed="${!!s.pause?.paused}" data-testid="pause" title="Pause: put the holding card on air (Ctrl+H)">${s.pause?.paused ? "Resume" : "Pause"}</button>` : "") +
@@ -142,12 +146,12 @@ function renderChrome(s) {
 function renderBanners(s) {
   const sb = s.standby;
   const parts = [];
-  if (sb.pending) parts.push(`<div class="banner warn" data-testid="standby-pending" role="alert"><div class="grow"><b>Heard “${esc(sb.pending.phrase)}” (${Math.round(sb.pending.confidence * 100)}% sure).</b> ${sb.pending.kind === "standby" ? "Going to the standby card" : "Returning to the show"} in <span data-count="pending"></span>.<div class="bar" aria-hidden="true"><i data-bar="pending"></i></div></div><button class="btn small" data-act="standby_confirm">Do it now</button><button class="btn small primary" data-act="standby_cancel">Cancel</button></div>`);
-  if (sb.undoUntil) parts.push(`<div class="banner info" data-testid="standby-undo"><span class="grow">${sb.undoKind === "standby" ? "Standby is on air." : "Back on the show."} You can still undo this for <span data-count="undo"></span>.</span><button class="btn small primary" data-act="standby_undo">Undo</button></div>`);
-  if (s.director.on && s.director.holdMs > 0) parts.push(`<div class="banner info" data-testid="hold-banner"><span class="grow">You took over. The auto-director waits <b data-count="hold"></b> and then resumes.</span><button class="btn small" data-act="director_resume">Resume now</button></div>`);
+  if (sb.pending) parts.push(`<div class="banner warn" data-testid="standby-pending" role="alert"><div class="grow"><b>Heard “${esc(sb.pending.phrase)}” (${Math.round(sb.pending.confidence * 100)}% sure).</b> <span>${sb.pending.kind === "standby" ? "Going to the standby card" : "Returning to the show"} in <span data-count="pending" data-no-i18n></span>.</span><div class="bar" aria-hidden="true"><i data-bar="pending"></i></div></div><button class="btn small" data-act="standby_confirm">Do it now</button><button class="btn small primary" data-act="standby_cancel">Cancel</button></div>`);
+  if (sb.undoUntil) parts.push(`<div class="banner info" data-testid="standby-undo"><span class="grow">${sb.undoKind === "standby" ? "Standby is on air." : "Back on the show."} You can still undo this for <span data-count="undo" data-no-i18n></span>.</span><button class="btn small primary" data-act="standby_undo">Undo</button></div>`);
+  if (s.director.on && s.director.holdMs > 0) parts.push(`<div class="banner info" data-testid="hold-banner"><span class="grow">You took over. The auto-director waits <b data-count="hold" data-no-i18n></b> and then resumes.</span><button class="btn small" data-act="director_resume">Resume now</button></div>`);
   const A = s.presentation?.autopilot;
-  if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. The autopilot resumes in <b data-count="aphold"></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
-  if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Autopilot moved the slides on. Undo for <b data-count="aundo"></b>.</span><button class="btn small primary" data-act="auto_undo">Undo</button></div>`);
+  if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. The autopilot resumes in <b data-count="aphold" data-no-i18n></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
+  if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Autopilot moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small primary" data-act="auto_undo">Undo</button></div>`);
   const key = JSON.stringify(parts);
   if (key !== lastBanner) { lastBanner = key; $("#notices").innerHTML = parts.join("") + s.notices.slice(-1).map((n) => `<div class="banner" data-testid="notice"><span class="grow">${esc(n.text)}</span><button class="btn small quiet" data-act="dismiss_notice" data-arg="${n.id}">OK</button></div>`).join(""); lastNoticeId = s.notices.at(-1)?.id; }
   else if (s.notices.at(-1)?.id !== lastNoticeId) { lastBanner = ""; renderBanners(s); }

@@ -1,6 +1,6 @@
 import { keysCard, mountKeys } from "./keys.js";
 import { TRANSITIONS, CLEANUP_FEATURES } from "./fake-engine.js";
-import { esc, colorOf, srcName, sceneName, fmtTime, fmtSec, fmtBytes, sel, monitor, lyr, lowerThird, originLine } from "./ui-lib.js";
+import { esc, user, colorOf, srcName, sceneName, fmtTime, fmtSec, fmtBytes, sel, monitor, lyr, lowerThird, originLine } from "./ui-lib.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pct = (n) => Math.round(n * 100);
@@ -42,7 +42,7 @@ views.setup = {
       <h2>Set up in minutes ${w.done ? `<span class="pill ok"><i></i>Ready</span>` : ""}</h2>
       <div class="steps"><span class="pill ${picked.size ? "ok" : "info"}"><i></i>1 · Pick sources</span><span class="pill ${w.layout && picked.size ? "ok" : ""}"><i></i>2 · Pick a layout</span><span class="pill ${w.done ? "ok" : ""}"><i></i>3 · Press record</span></div>
       <h3>1. What is plugged in?</h3><p class="muted small">Cameras, capture cards and screens found on this computer. Tick the ones to use.</p>
-      <div class="picks" role="group" aria-label="Sources">${s.sources.map((x) => `<label class="pick"><input type="checkbox" data-pick="${x.id}" ${picked.has(x.id) ? "checked" : ""}><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.kind)}</span></span></label>`).join("")}</div>
+      <div class="picks" role="group" aria-label="Sources">${s.sources.map((x) => `<label class="pick"><input type="checkbox" data-pick="${x.id}" ${picked.has(x.id) ? "checked" : ""}><span><b data-no-i18n>${esc(x.name)}</b><br><span class="muted small">${esc(x.kind)}</span></span></label>`).join("")}</div>
       <h3>2. Pick a layout</h3>
       <div class="layouts">${LAYOUTS.map(([k, t, d]) => `<button class="layout" data-act="wizard_layout" data-arg="${k}" aria-pressed="${w.layout === k}"><b>${t}</b><span class="muted small">${d}</span></button>`).join("")}</div>
       <h3>3. Go</h3>
@@ -79,13 +79,13 @@ views.switcher = {
     const cue = s.cues[s.cueIndex], next = s.cues[s.cueIndex + 1];
     const e = s.log.at(-1);
     return `<div class="livestage"><div class="picbox">
-      <div class="mon-wrap pgmwrap"><div class="mon-head pgm"><span>Program</span><span class="muted small">${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${e ? originLine(s) : ""}</div>
-      <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small">${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
-      <button class="nextchip" data-act="cue_go" data-testid="cue-go" title="Go to the next cue (Space)" ${next ? "" : "disabled"}><span class="muted small">${cue ? `Cue ${s.cueIndex + 1} of ${s.cues.length}` : "Rundown"}</span> <b>${next ? "Next: " + esc(next.name) : cue ? "End of the rundown" : "No cues"}</b> <kbd>Space</kbd><span class="sr-only" data-testid="cue-card">Now: ${esc(cue?.name ?? "not started")}</span></button>
+      <div class="mon-wrap pgmwrap"><div class="mon-head pgm"><span>Program</span><span class="muted small" data-no-i18n>${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${e ? originLine(s) : ""}</div>
+      <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Preview</span><span class="muted small" data-no-i18n>${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
+      <button class="nextchip" data-act="cue_go" data-testid="cue-go" title="Go to the next cue (Space)" ${next ? "" : "disabled"}><span class="muted small">${cue ? `Cue ${s.cueIndex + 1} of ${s.cues.length}` : "Rundown"}</span> <b>${next ? "Next: " + user(next.name) : cue ? "End of the rundown" : "No cues"}</b> <kbd>Space</kbd><span class="sr-only" data-testid="cue-card">Now: ${cue ? user(cue.name) : "not started"}</span></button>
       <div class="floatctl" role="group" aria-label="Switching"><button class="btn primary" data-act="take" data-testid="take">Take <kbd>Enter</kbd></button><button class="btn" data-act="cut" data-testid="cut">Cut <kbd>C</kbd></button>
         <div class="seg" role="radiogroup" aria-label="Transition">${TRANSITIONS.map(([k, l]) => `<button role="radio" aria-checked="${s.transition.kind === k}" data-act="set_transition" data-arg="${k}">${l}</button>`).join("")}</div>
         <label class="row small">Length <input type="number" min="0" max="5000" step="100" value="${s.transition.ms}" data-change="set_duration" style="width:72px" aria-label="Transition length in milliseconds"> ms</label></div>
-      <div class="sourcestrip scenes" role="group" aria-label="Sources" data-testid="studio-strip">${s.scenes.filter((sc) => !sc.hidden).map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}" data-testid="studio-strip-${sc.id}" aria-label="${esc(sc.name)}${sc.id === s.program ? ", on air" : sc.id === s.preview ? ", preview" : ""}">${ctx?.engine.thumb?.(sc.id) ? `<img class="thumb" data-thumb="${esc(sc.id)}" src="${ctx.engine.thumb(sc.id)}" alt="">` : monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span class="nm">${esc(sc.name)}</span><kbd>${i + 1}</kbd></button>`).join("")}</div>
+      <div class="sourcestrip scenes" role="group" aria-label="Sources" data-testid="studio-strip">${s.scenes.filter((sc) => !sc.hidden).map((sc, i) => `<button class="scene ${sc.id === s.program ? "on-pgm" : ""}" aria-pressed="${sc.id === s.preview}" data-act="set_preview" data-arg="${sc.id}" data-scene-id="${sc.id}" data-testid="studio-strip-${sc.id}" aria-label="${esc(sc.name)}${sc.id === s.program ? ", on air" : sc.id === s.preview ? ", preview" : ""}">${ctx?.engine.thumb?.(sc.id) ? `<img class="thumb" data-thumb="${esc(sc.id)}" src="${ctx.engine.thumb(sc.id)}" alt="">` : monitor(s, sc.id, "", false)}${clipTile(s, sc)}<span class="nm" data-no-i18n>${esc(sc.name)}</span><kbd>${i + 1}</kbd></button>`).join("")}</div>
     </div></div>`;
   },
   mount(main, s, ctx) { wire(main, ctx); },
@@ -95,7 +95,7 @@ function autoStrip(s) {
   return `<div class="stack small">
     <div class="row between"><span>Auto-director: <b data-testid="auto-state">${d.on ? "on" : "off"}</b>${d.on ? ` · ${esc(d.lastReason)}` : ""}</span><button class="btn small" data-act="director_on" aria-pressed="${d.on}">${d.on ? "Turn off" : "Turn on"}</button></div>
     <div class="row between"><span>Standby phrases: <b>${sb.enabled ? "listening" : "off"}</b></span><button class="btn small" data-act="standby_now" data-testid="standby-now">${sb.active ? "Standby is on" : "Go to standby"}</button>${sb.active ? `<button class="btn small primary" data-act="standby_resume">Resume</button>` : ""}</div>
-    <div class="row between"><span>Titles on air: <b>${s.titlesOn.length ? esc(s.titlesOn[0].values.name ?? s.titlesOn[0].values.text) : "none"}</b></span>${s.titlesOn.length ? `<button class="btn small" data-act="title_hide">Hide</button>` : ""}</div></div>`;
+    <div class="row between"><span>Titles on air: <b${s.titlesOn.length ? " data-no-i18n" : ""}>${s.titlesOn.length ? esc(s.titlesOn[0].values.name ?? s.titlesOn[0].values.text) : "none"}</b></span>${s.titlesOn.length ? `<button class="btn small" data-act="title_hide">Hide</button>` : ""}</div></div>`;
 }
 
 /* ----------------------------------------------------------------- scenes */
@@ -123,7 +123,7 @@ function chromaPanel(s, L, si) {
 /* Scenes the engine keeps out of the strip until they are used (Paused, Audio only), and the holding card's settings. */
 function moreScenes(s) {
   const hidden = s.scenes.filter((x) => x.hidden); if (!hidden.length) return "";
-  return `<div class="card" data-testid="more-scenes"><h2>More scenes <span class="muted small">kept out of the strip until you use them</span></h2><div class="stack">${hidden.map((x) => `<div class="row between"><span>${esc(x.name)}</span><button class="btn small" data-act="set_preview" data-arg="${esc(x.id)}" aria-label="Put ${esc(x.name)} in preview">Preview</button></div>`).join("")}</div></div>`;
+  return `<div class="card" data-testid="more-scenes"><h2>More scenes <span class="muted small">kept out of the strip until you use them</span></h2><div class="stack">${hidden.map((x) => `<div class="row between"><span data-no-i18n>${esc(x.name)}</span><button class="btn small" data-act="set_preview" data-arg="${esc(x.id)}" aria-label="Put ${esc(x.name)} in preview">Preview</button></div>`).join("")}</div></div>`;
 }
 function pauseCardEditor(s) {
   const p = s.pauseCard; if (!p) return "";
@@ -149,14 +149,14 @@ views.scenes = {
     const li = clamp(ctx.ui.selection.layer ?? 0, 0, Math.max(0, sc.layers.length - 1)); ctx.ui.selection.layer = li;
     const L = sc.layers[li];
     return `<div class="grid split">
-      <div class="card"><h2>${sel("Scene", s.scenes.map((x) => [x.id, x.name]), sc.id, 'data-scenepick style="width:auto"')}<span class="row"><button class="btn small" data-act="scene_add">New scene</button></span></h2>
+      <div class="card"><h2>${sel("Scene", s.scenes.map((x) => [x.id, x.name, 1]), sc.id, 'data-scenepick style="width:auto"')}<span class="row"><button class="btn small" data-act="scene_add">New scene</button></span></h2>
         <div class="canvas" id="canvas" data-testid="canvas">${sc.layers.map((l, i) => lyr(s, l, `data-i="${i}" tabindex="0" role="button" aria-label="${esc(srcName(s, l.source))}, layer ${i + 1}. Arrow keys move, Alt plus arrows resize" ${i === li ? 'data-sel="1"' : ""}`).replace('class="lyr', `class="lyr ${i === li ? "sel" : ""}`)).join("")}${L && L.visible ? "" : ""}</div>
         <p class="muted small">Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move, <kbd>Alt</kbd>+arrows resize, <kbd>Shift</kbd> for bigger steps.</p></div>
       <div class="card"><h2>Layers</h2><div class="stack">
-        ${sc.layers.map((l, i) => `<div class="layerrow" role="option" aria-selected="${i === li}" data-layer="${i}"><span class="swatch" style="background:${colorOf(l.source)}"></span><span class="grow">${esc(srcName(s, l.source))}${l.luma || l.chroma?.on ? " · keyed" : ""}</span>
+        ${sc.layers.map((l, i) => `<div class="layerrow" role="option" aria-selected="${i === li}" data-layer="${i}"><span class="swatch" style="background:${colorOf(l.source)}"></span><span class="grow">${user(srcName(s, l.source))}${l.luma || l.chroma?.on ? " · keyed" : ""}</span>
           <button class="btn small quiet" data-up="${i}" aria-label="Move layer down in the stack">↑</button><button class="btn small quiet" data-down="${i}" aria-label="Move layer up in the stack">↓</button>
           <label class="small"><input type="checkbox" data-vis="${i}" ${l.visible ? "checked" : ""} aria-label="Show ${esc(srcName(s, l.source))}"></label></div>`).join("") || `<div class="empty">No layers yet. Add a source below.</div>`}
-        <div class="row">${sel("Source to add", s.sources.map((x) => [x.id, x.name]), s.sources[0].id, 'id="addsrc"')}<button class="btn small" data-addlayer>Add</button></div></div>
+        <div class="row">${sel("Source to add", s.sources.map((x) => [x.id, x.name, 1]), s.sources[0].id, 'id="addsrc"')}<button class="btn small" data-addlayer>Add</button></div></div>
         ${L ? `<h2 style="margin-top:14px">Selected layer</h2><div class="stack">
           <div class="nums">${["x", "y", "w", "h"].map((k) => `<label class="f">${k.toUpperCase()} %<input type="number" step="1" data-rect="${k}" value="${pct(L.rect[k])}"></label>`).join("")}</div>
           <label class="f">Opacity <input type="range" min="0" max="100" value="${pct(L.opacity)}" data-opacity aria-label="Opacity"></label>
@@ -286,11 +286,11 @@ views.rundown = {
     return `<div class="card" style="max-width:900px;margin:auto"><h2>Rundown <span class="row"><button class="btn small" data-act="cue_back">Back</button><button class="btn small primary" data-act="cue_go" data-testid="rd-go">Go: next cue</button></span></h2>
     <div class="stack" role="list">${s.cues.map((c, i) => `<div class="cue ${i === s.cueIndex ? "cur" : i === s.cueIndex + 1 ? "next" : ""}" role="listitem" data-cue="${i}" ${i === s.cueIndex ? 'aria-current="true"' : ""}>
       <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
-      ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name]), c.scene, `data-cuescene="${i}"`)}
+      ${sel(`Cue ${i + 1} scene`, s.scenes.map((x) => [x.id, x.name, 1]), c.scene, `data-cuescene="${i}"`)}
       ${c.title ? `<span class="pill small"><i></i>title</span>` : ""}
       ${s.bug?.marks.length ? sel(`Cue ${i + 1} brand mark`, [["", "brand mark: no change"], ["on", "mark up"], ["off", "mark down"]], c.bug ? (c.bug.on ? "on" : "off") : "", `data-cuebug="${i}"`) : ""}
-      ${s.media?.clips.length ? `${sel(`Cue ${i + 1} media`, [["", "media: no change"], ["play", "play"], ["pause", "pause"], ["stop", "stop"], ["restart", "restart"]], c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}` : ""}
-      ${s.layouts?.length ? sel(`Cue ${i + 1} layout`, [["", "layout: no change"], ...s.layouts.map((l) => [l.id, l.name])], c.layout ?? "", `data-cuelayout="${i}"`) : ""}
+      ${s.media?.clips.length ? `${sel(`Cue ${i + 1} media`, [["", "media: no change"], ["play", "play"], ["pause", "pause"], ["stop", "stop"], ["restart", "restart"]], c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name, 1]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}` : ""}
+      ${s.layouts?.length ? sel(`Cue ${i + 1} layout`, [["", "layout: no change"], ...s.layouts.map((l) => [l.id, l.name, l.custom])], c.layout ?? "", `data-cuelayout="${i}"`) : ""}
       <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Go to cue ${i + 1}">Go</button>
       <button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="-1" aria-label="Move up">↑</button><button class="btn small quiet hide-remote" data-cuemove="${i}" data-by="1" aria-label="Move down">↓</button>
       <button class="btn small quiet hide-remote" data-act="cue_remove" data-arg="${i}" aria-label="Remove cue ${i + 1}">✕</button></div>`).join("")}</div>
@@ -309,11 +309,11 @@ views.rundown = {
 
 /* ------------------------------------------------------------------ mixer */
 const PLUGINS = ["smart:EQ", "smart:comp", "smart:limit", "De-esser", "Gate"];
-const strip = (c, master) => `<div class="strip ${master ? "master" : ""} ${c.mute ? "muted-ch" : ""}" data-ch="${c.id}" role="group" aria-label="${esc(c.name)}"><h3>${esc(c.name)}</h3>
+const strip = (c, master) => `<div class="strip ${master ? "master" : ""} ${c.mute ? "muted-ch" : ""}" data-ch="${c.id}" role="group" aria-label="${esc(c.name)}"><h3${master ? "" : " data-no-i18n"}>${esc(c.name)}</h3>
   <div class="faderbox"><input class="fader" type="range" min="-60" max="12" step="0.5" value="${c.gain}" orient="vertical" data-gain="${c.id}" data-live-label="[data-db='${c.id}']" data-fmt="db" aria-label="${esc(c.name)} level in dB"><div class="meter" aria-hidden="true"><i data-meter="${c.id}"></i></div></div>
   <div class="db" data-db="${c.id}">${c.gain.toFixed(1)} dB</div>
   <button class="btn small" data-mute="${c.id}" aria-pressed="${c.mute}">${c.mute ? "Muted" : "Mute"}</button>
-  <div class="stack" aria-label="Plugin chain">${c.chain.map((p) => `<div class="plug ${p.bypass ? "byp" : ""}"><span>${esc(p.name)}</span><span class="row"><button class="btn small quiet" data-byp="${c.id}:${p.id}" aria-pressed="${p.bypass}" aria-label="Bypass ${esc(p.name)} on ${esc(c.name)}">${p.bypass ? "Off" : "On"}</button><button class="btn small quiet" data-rmp="${c.id}:${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span></div>`).join("") || `<span class="muted small">No plugins</span>`}
+  <div class="stack" aria-label="Plugin chain">${c.chain.map((p) => `<div class="plug ${p.bypass ? "byp" : ""}"><span data-no-i18n>${esc(p.name)}</span><span class="row"><button class="btn small quiet" data-byp="${c.id}:${p.id}" aria-pressed="${p.bypass}" aria-label="Bypass ${esc(p.name)} on ${esc(c.name)}">${p.bypass ? "Off" : "On"}</button><button class="btn small quiet" data-rmp="${c.id}:${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span></div>`).join("") || `<span class="muted small">No plugins</span>`}
   ${sel("Add plugin to " + c.name, [["", "+ Add plugin"], ...PLUGINS.map((p) => [p, p])], "", `data-addp="${c.id}" class="small"`)}</div></div>`;
 const LOUD = [["broadcast", "Broadcast (-23 LUFS)"], ["web", "Web and streaming (-16 LUFS)"], ["webloud", "Streaming, loud (-14 LUFS)"], ["podcast", "Podcast (-16 LUFS)"]];
 function cleanupCard(s, ctx) {
@@ -322,8 +322,8 @@ function cleanupCard(s, ctx) {
   const id = ids.includes(ctx.ui.selection.cleanup) ? ctx.ui.selection.cleanup : ids[0]; ctx.ui.selection.cleanup = id;
   const c = s.cleanup[id], name = id === "master" ? "Master" : s.mixer.channels.find((x) => x.id === id)?.name ?? id;
   const names = Object.fromEntries(CLEANUP_FEATURES.map(([k, l, d]) => [k, [l, d]])); names.limiter = ["True-peak limiter", "Stops peaks above the ceiling, always last"]; names.loudness = ["Loudness target", "Brings the whole mix to the chosen loudness"]; if (id === "master") names.level = ["Glue", "A gentle compressor that holds the whole mix together"];
-  return `<div class="card" data-testid="cleanup"><h2>Self-tuning clean-up <span class="row">${sel("Feed", ids.map((i) => [i, i === "master" ? "Master" : s.mixer.channels.find((x) => x.id === i)?.name ?? i]), id, "data-cleanuppick")}</span></h2><div class="stack">
-    <p class="muted small" style="margin:0">Tick what you want for <b>${esc(name)}</b>. It tunes itself to the sound it hears; the bar shows how hard each one is working. Heard as: <b data-testid="cleanup-source">${esc(c.source)}</b>.</p>
+  return `<div class="card" data-testid="cleanup"><h2>Self-tuning clean-up <span class="row">${sel("Feed", ids.map((i) => [i, i === "master" ? "Master" : s.mixer.channels.find((x) => x.id === i)?.name ?? i, i !== "master"]), id, "data-cleanuppick")}</span></h2><div class="stack">
+    <p class="muted small" style="margin:0">Tick what you want for <b${id === "master" ? "" : " data-no-i18n"}>${esc(name)}</b>. It tunes itself to the sound it hears; the bar shows how hard each one is working. Heard as: <b data-testid="cleanup-source">${esc(c.source)}</b>.</p>
     <div class="row"><button class="btn small ${c.learn === "learned" ? "" : "primary"}" data-cu="cleanup_learn" data-testid="cleanup-learn">${c.learn === "learned" ? "Learn again" : "Learn"}</button>
       <button class="btn small" data-cu="cleanup_freeze" aria-pressed="${c.frozen}" data-testid="cleanup-freeze">${c.frozen ? "Frozen: settings held" : "Freeze settings"}</button>
       <button class="btn small" data-cu="cleanup_bypass" aria-pressed="${c.bypass}" data-testid="cleanup-bypass">${c.bypass ? "Bypassed (hear the original)" : "Bypass to compare"}</button></div>
@@ -352,16 +352,16 @@ views.mixer = {
 /* --------------------------------------------------------------- director */
 views.director = {
   render(s) {
-    const d = s.director, sb = s.standby, mics = [["cam1", "Close-up"], ["cam2", "Room"], ["cam3", "Side shot"]];
+    const d = s.director, sb = s.standby, mics = [["cam1", "closeup"], ["cam2", "wide"], ["cam3", "side"]].map(([id, sc]) => [id, sceneName(s, sc)]);
     return `<div class="grid cols2"><div class="card"><h2>Right now</h2>${autoStrip(s)}</div><div class="card" data-testid="director"><h2>Auto-director <button class="btn small ${d.on ? "primary" : ""}" data-act="director_on" aria-pressed="${d.on}" data-testid="director-toggle">${d.on ? "On" : "Off"}</button></h2><div class="stack">
       <p class="muted small" style="margin:0">Picks the camera of whoever is speaking. It never cuts faster than the pace allows, goes wide when several people talk or nobody does, and steps aside the moment you cut by hand.</p>
       <label class="f">Pace <span class="row between"><span>Calm</span><span data-testid="pace-val">${d.pace}</span><span>Lively</span></span><input type="range" min="0" max="100" value="${d.pace}" data-change="director_pace" aria-label="Pace, calm to lively"></label>
       <div><div class="muted small">Who is speaking now</div><div class="who" data-testid="who">${mics.map(([id, n]) => `<span class="pill" data-talk="${id}"><i></i>${n}</span>`).join("")}</div></div>
       <div data-testid="why">Why: ${esc(d.lastReason)}</div>
       ${d.on ? `<div class="banner" ${d.holdMs > 0 ? "" : "hidden"} data-testid="hold"><span class="grow">Manual hold. Resumes in <b data-count="hold"></b></span><button class="btn small" data-act="director_resume">Resume now</button></div>` : ""}
-      <div><div class="muted small">Take over (the director waits ${d.holdTotal / 1000} s, then resumes)</div><div class="row">${s.scenes.filter((x) => x.id !== "standby").map((x) => `<button class="btn small" data-act="director_override" data-arg="${x.id}" aria-pressed="${s.program === x.id}">${esc(x.name)}</button>`).join("")}</div></div>
+      <div><div class="muted small">Take over (the director waits ${d.holdTotal / 1000} s, then resumes)</div><div class="row">${s.scenes.filter((x) => x.id !== "standby").map((x) => `<button class="btn small" data-act="director_override" data-arg="${x.id}" aria-pressed="${s.program === x.id}" data-no-i18n>${esc(x.name)}</button>`).join("")}</div></div>
       <hr style="border:0;border-top:1px solid var(--line);width:100%"><div class="row between"><b>Test mode</b><button class="btn small" data-act="director_test" data-testid="director-test">Replay a past service</button></div>
-      ${d.test ? `<div class="tl" data-testid="test-result"><div class="muted small">At pace ${d.test.pace}: ${d.test.cuts.length} cuts in 40 seconds. Nothing went to air.</div>${d.test.cuts.map((c) => `<div class="tlrow"><span class="pill"><i></i>${fmtTime(c.at)}</span> ${esc(sceneName(s, c.scene))}</div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Replays a recorded service against your pace setting so you can tune it without going live.</p>`}</div></div>
+      ${d.test ? `<div class="tl" data-testid="test-result"><div class="muted small">At pace ${d.test.pace}: ${d.test.cuts.length} cuts in 40 seconds. Nothing went to air.</div>${d.test.cuts.map((c) => `<div class="tlrow"><span class="pill"><i></i>${fmtTime(c.at)}</span> ${user(sceneName(s, c.scene))}</div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Replays a recorded service against your pace setting so you can tune it without going live.</p>`}</div></div>
     <div class="card" data-testid="standby-card"><h2>Standby by voice <label class="row small"><input type="checkbox" data-sbenable ${sb.enabled ? "checked" : ""}> Listening</label></h2><div class="stack">
       <p class="muted small" style="margin:0">Say the attention word, then a phrase. Studio shows what it heard and waits ${sb.confirmMs / 1000} s so you can cancel; after it airs you can undo for ${sb.undoMs / 1000} s. Going to standby mutes the microphones and shows the standby card; resuming returns to the show.</p>
       <label class="f">Attention word<input type="text" data-sbatt value="${esc(sb.attention)}"></label>
@@ -391,7 +391,7 @@ function cameraPanel(s, c, ctx) {
   const ctls = CTL_ORDER.filter((k) => c.controls[k]);
   const ptz = c.ptz && `<div class="stack"><h3 class="h3">Move the camera</h3><div class="pad" role="group" aria-label="Pan and tilt" data-testid="ptz-pad">${DIRS.map(([d, g]) => `<button class="btn small pad-btn" data-ptz="${d}" aria-label="${d.replace("-", " ")}">${g}</button>`).join("")}</div>
     <div class="muted small" data-testid="ptz-pos">Pan ${c.ptz.pan}°, tilt ${c.ptz.tilt}°</div>
-    <div class="row">${c.presets.map((p) => `<span class="row" style="gap:2px"><button class="btn small ${c.lastPreset === p.id ? "primary" : ""}" data-preset="${p.id}" data-testid="preset-${p.id}">${esc(p.name)}</button><button class="btn small quiet" data-presetdel="${p.id}" aria-label="Delete preset ${esc(p.name)}">✕</button></span>`).join("")}
+    <div class="row">${c.presets.map((p) => `<span class="row" style="gap:2px"><button class="btn small ${c.lastPreset === p.id ? "primary" : ""}" data-preset="${p.id}" data-testid="preset-${p.id}" data-no-i18n>${esc(p.name)}</button><button class="btn small quiet" data-presetdel="${p.id}" aria-label="Delete preset ${esc(p.name)}">✕</button></span>`).join("")}
       <input type="text" data-presetname placeholder="Name this view" aria-label="Preset name" style="width:140px"><button class="btn small" data-presetsave data-testid="preset-save">Save view</button></div></div>`;
   const sliders = ctls.map((k) => { const x = c.controls[k]; return `<div class="ctl"><label class="f">${esc(x.label)} <span data-testid="ctl-${c.id}-${k}-val">${x.value}${esc(x.unit || "")}</span><input type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${x.value}" data-ctl="${k}" ${x.auto ? "disabled" : ""} aria-label="${esc(x.label)}"></label>${x.auto === null ? "" : `<label class="row small"><input type="checkbox" data-ctlauto="${k}" ${x.auto ? "checked" : ""}> Auto</label>`}</div>`; }).join("");
   const ip = c.ip && `<div class="card" data-testid="ip-card" style="box-shadow:none"><h2>Network camera ${healthPill(c)}</h2><div class="stack small">
@@ -399,7 +399,7 @@ function cameraPanel(s, c, ctx) {
     <div>Login: ${c.ip.credentialsSaved ? "saved (never shown again)" : "none"} · Certificate: ${{ pinned: `trusted and pinned (${esc(c.ip.tls.fingerprint || "")})`, "needs-trust": "self-signed, not trusted yet", none: "not encrypted" }[c.ip.tls.state]}</div>
     <div class="row">${c.ip.tls.state === "needs-trust" ? `<button class="btn small primary" data-iptrust>Trust this camera's certificate</button>` : ""}<button class="btn small" data-dash aria-pressed="${ctx.ui.selection.dash === c.id}" data-testid="dash-toggle">${ctx.ui.selection.dash === c.id ? "Hide the camera's own page" : "Open the camera's own page"}</button><button class="btn small danger" data-ipremove>Remove</button></div>
     ${ctx.ui.selection.dash === c.id ? `<iframe class="dash" data-testid="dash" title="${esc(c.name)} dashboard" sandbox="allow-forms allow-scripts allow-same-origin" ${/^https?:/.test(c.ip.dashboardUrl) ? `src="${esc(c.ip.dashboardUrl)}"` : `srcdoc="&lt;body style='font:14px system-ui;padding:16px'&gt;&lt;h3&gt;${esc(c.name)}&lt;/h3&gt;The camera's own settings page appears here for anything Studio does not control itself.&lt;/body&gt;"`}></iframe>` : ""}</div></div>`;
-  return `<div class="stack" data-testid="cam-panel"><h2 style="margin:0;display:flex;justify-content:space-between;align-items:center"><span>${esc(c.name)}</span>${healthPill(c)}</h2>
+  return `<div class="stack" data-testid="cam-panel"><h2 style="margin:0;display:flex;justify-content:space-between;align-items:center"><span data-no-i18n>${esc(c.name)}</span>${healthPill(c)}</h2>
     ${c.online ? "" : `<div class="banner warn" style="margin:0" role="alert">This camera isn't answering. Studio keeps trying and shows the last picture meanwhile.</div>`}
     ${ptz || (c.kind !== "ip" ? "" : "")}${ctls.length ? `<h3 class="h3">Picture</h3><div class="ctls">${sliders}</div>` : `<p class="muted small">This camera reports no controls Studio can change.</p>`}${ip || ""}</div>`;
 }
@@ -414,7 +414,7 @@ function addCamera(s, ctx) {
   const t = s.ipTest, type = ctx.ui.selection.addtype || "ip";
   if (type !== "ip") return `<div class="card" data-testid="add-camera"><h2>Add a camera</h2><div class="stack">${sel("Kind of camera", ADD_TYPES, type, "data-addtype")}${addOther(s, ctx, type)}</div></div>`;
   return `<div class="card" data-testid="add-camera"><h2>Add a camera ${sel("Kind of camera", ADD_TYPES, type, "data-addtype")}</h2><div class="row between"><span class="muted small">Network cameras are found and tested first</span><button class="btn small" data-act="ip_discover" data-testid="discover" ${s.busy ? "disabled" : ""}>Look on the network</button></div><div class="stack">
-    ${s.discovered.length ? `<div class="stack small">${s.discovered.map((d) => `<div class="row between"><span><b>${esc(d.name)}</b> <span class="muted">${esc(d.address)} · ${esc(d.protocol.toUpperCase())}</span></span><button class="btn small" data-usedisc="${d.id}">Use</button></div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Nothing found yet. Add one by its address.</p>`}
+    ${s.discovered.length ? `<div class="stack small">${s.discovered.map((d) => `<div class="row between"><span><b data-no-i18n>${esc(d.name)}</b> <span class="muted">${esc(d.address)} · ${esc(d.protocol.toUpperCase())}</span></span><button class="btn small" data-usedisc="${d.id}">Use</button></div>`).join("")}</div>` : `<p class="muted small" style="margin:0">Nothing found yet. Add one by its address.</p>`}
     <label class="f">Address<input type="text" data-ipaddr value="${esc(ctx.ui.selection.ipaddr || "")}" placeholder="192.168.1.60 or https://camera.local"></label>
     <div class="row"><label class="f" style="flex:1">User<input type="text" data-ipuser autocomplete="off" value="${esc(ctx.ui.selection.ipuser || "")}"></label><label class="f" style="flex:1">Password<input type="password" data-ippass autocomplete="off" value="${esc(ctx.ui.selection.ippass || "")}"></label></div>
     <label class="f">Name<input type="text" data-ipname placeholder="Camera 4" value="${esc(ctx.ui.selection.ipname || "")}"></label>
@@ -423,13 +423,13 @@ function addCamera(s, ctx) {
 }
 function matchCard(s) {
   const m = s.match, ref = s.cameras.find((c) => c.id === m.reference);
-  const row = (c) => `<div class="match-row" data-testid="match-${c.id}"><span class="swatch" style="background:${colorOf(c.id)}"></span><b>${esc(c.name)}</b> <span class="pill ${c.matchState === "matched" || c.matchState === "reference" ? "ok" : c.matchState === "drifted" ? "onair" : ""}"><i></i>${c.matchState === "reference" ? "reference" : c.matchState}</span><span class="muted small">${c.id === m.reference ? "" : `difference ${c.delta}`}</span>
+  const row = (c) => `<div class="match-row" data-testid="match-${c.id}"><span class="swatch" style="background:${colorOf(c.id)}"></span><b data-no-i18n>${esc(c.name)}</b> <span class="pill ${c.matchState === "matched" || c.matchState === "reference" ? "ok" : c.matchState === "drifted" ? "onair" : ""}"><i></i>${c.matchState === "reference" ? "reference" : c.matchState}</span><span class="muted small">${c.id === m.reference ? "" : `difference ${c.delta}`}</span>
     <div class="scope" role="img" aria-label="Brightness spread of ${esc(c.name)}">${c.scope.luma.map((v) => `<i style="height:${Math.min(100, v)}%"></i>`).join("")}</div>
     <div class="parade" aria-label="Red, green, blue levels">${["r", "g", "b"].map((ch, i) => `<i class="${ch}" style="height:${Math.max(4, Math.min(100, c.scope.rgb[i]))}%"></i>`).join("")}</div>
     <div class="chip-look" style="background:linear-gradient(135deg, hsl(${30 + c.shown.warm * 40}, ${Math.round(c.shown.sat * 70)}%, ${Math.round(c.shown.luma * 100)}%), hsl(${210 + c.shown.warm * 20}, ${Math.round(c.shown.sat * 60)}%, ${Math.round(c.shown.luma * 90)}%))" title="How it looks now"></div></div>`;
   return `<div class="card" data-testid="match-card"><h2>Match the cameras <span class="pill ${m.locked ? "ok" : ""}" data-testid="match-lock-state"><i></i>${m.locked ? "Locked: holding the match" : "Not locked"}</span></h2><div class="stack">
-    <div class="row"><label class="row small muted">Look like ${sel("Reference camera", s.cameras.map((c) => [c.id, c.name]), m.reference, "data-matchref")}</label>
-      <button class="btn primary" data-act="match_run" data-testid="match-run">Match the others to ${esc(ref?.name ?? "it")}</button>
+    <div class="row"><label class="row small muted">Look like ${sel("Reference camera", s.cameras.map((c) => [c.id, c.name, 1]), m.reference, "data-matchref")}</label>
+      <button class="btn primary" data-act="match_run" data-testid="match-run">Match the others to ${ref ? user(ref.name) : "it"}</button>
       <button class="btn" data-act="match_lock" data-arg="${!m.locked}" aria-pressed="${m.locked}" data-testid="match-lock">${m.locked ? "Unlock" : "Lock the match"}</button><button class="btn quiet" data-act="match_clear">Clear</button></div>
     <p class="muted small" style="margin:0">Every other camera is corrected toward the reference. Locked, a change to one camera's picture re-matches it, and a "drifted" tag shows when a camera has moved away since.</p>
     <div class="match-grid">${s.cameras.map(row).join("")}</div></div></div>`;
@@ -440,7 +440,7 @@ views.cameras = {
     const id = s.cameras.some((c) => c.id === ctx.ui.selection.cam) ? ctx.ui.selection.cam : s.cameras[0]?.id; ctx.ui.selection.cam = id;
     const c = s.cameras.find((x) => x.id === id);
     if (!c) return `<div class="grid cols2">${addCamera(s, ctx)}<div class="card"><div class="empty" data-testid="no-cameras">No cameras yet. Add one by its address, or set up cameras in Setup.</div></div></div>`;
-    return `<div class="grid"><div class="grid split"><div class="card"><div class="tabbar" role="group" aria-label="Cameras">${s.cameras.map((x) => `<button class="btn small" data-cam="${x.id}" aria-pressed="${x.id === id}">${esc(x.name)} ${x.online ? "" : "(offline)"}</button>`).join("")}</div>${cameraPanel(s, c, ctx)}</div>
+    return `<div class="grid"><div class="grid split"><div class="card"><div class="tabbar" role="group" aria-label="Cameras">${s.cameras.map((x) => `<button class="btn small" data-cam="${x.id}" aria-pressed="${x.id === id}">${user(x.name)} ${x.online ? "" : "(offline)"}</button>`).join("")}</div>${cameraPanel(s, c, ctx)}</div>
       <div class="stack">${addCamera(s, ctx)}</div></div>${matchCard(s)}</div>`;
   },
   mount(main, s, ctx) {
@@ -514,7 +514,7 @@ function removedTicks(ed, D, left) {
 function renderStatus(ed) {
   const R = ed.rerender; if (!R) return "";
   if (R.state === "running") return `<div class="small" role="status" data-testid="render-progress"><div>Rendering your edit… ${Math.round((R.fraction ?? 0) * 100)}%</div><div class="bar" role="progressbar" aria-valuenow="${Math.round((R.fraction ?? 0) * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((R.fraction ?? 0) * 100)}%"></i></div></div>`;
-  if (R.state === "done") return `<div class="small" role="status" data-testid="render-done">Saved${R.path ? ` to ${esc(R.path)}` : ""}${R.upToDate === false ? " (before your latest edits)" : ""}</div>`;
+  if (R.state === "done") return `<div class="small" role="status" data-testid="render-done"><span>${R.path ? `Saved to <span data-no-i18n>${esc(R.path)}</span>` : "Saved"}</span>${R.upToDate === false ? ` <span>(before your latest edits)</span>` : ""}</div>`;
   if (R.state === "failed") return `<div class="small" role="alert" data-testid="render-failed">The render failed: ${esc(R.error ?? "unknown error")}</div>`;
   if (R.state === "cancelled") return `<div class="small muted" data-testid="render-cancelled">The render was cancelled; nothing was saved.</div>`;
   return "";
@@ -524,7 +524,7 @@ function titlePanel(s, ed, si) {
   const T = (ed.titles ?? [])[si.title];
   const tpl = s.titleTemplates ?? [];
   return `<div class="card" data-testid="title-panel"><h2>Titles</h2><div class="stack">
-    ${T ? `<div class="small"><b>${esc(Object.values(T.values ?? {}).join(" · ") || T.template)}</b> <span class="muted">(${esc(T.template)})</span></div>
+    ${T ? `<div class="small" data-no-i18n><b>${esc(Object.values(T.values ?? {}).join(" · ") || T.template)}</b> <span class="muted">(${esc(T.template)})</span></div>
       <label class="f">Shows from (seconds)<input type="number" step="0.1" min="0" value="${(T.at / 1000).toFixed(1)}" data-tstart></label>
       <label class="f">Until (seconds)<input type="number" step="0.1" min="0" value="${((T.until ?? ed.duration) / 1000).toFixed(1)}" data-tend></label>
       <div class="row"><button class="btn small" data-tdelete data-testid="title-delete">Remove this title</button></div>` : `<div class="muted small">Pick a title on the timeline to move or remove it.</div>`}
@@ -546,16 +546,16 @@ views.edit = {
       ${ed.canRender === false ? "" : ed.rerender?.state === "running" ? `<button class="btn small" data-act="edit_render_cancel" data-testid="render-cancel">Cancel render</button>` : `<button class="btn small primary" data-act="edit_render" data-testid="render">Re-render</button>`}<button class="btn small" data-act="edit_export" data-arg="fcpxml" data-testid="export-fcpxml">Export FCPXML</button><button class="btn small" data-act="edit_export" data-arg="edl" data-testid="export-edl">Export EDL</button></span></h2>
       ${renderStatus(ed)}
       <div class="timeline" id="timeline" data-duration="${D}" data-testid="timeline"><div class="ruler" data-ruler title="Drag here to choose a stretch to cut out">${ticks.map((t) => `<span style="left:${left(t)}">${fmtTime(t)}</span>`).join("")}${removedTicks(ed, D, left)}<div class="selrange" data-selrange hidden></div></div>
-        ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}"><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
-        <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}">${esc(sceneName(s, g.scene))}</div>`).join("")}
+        ${s.recording.isos.concat(s.recording.isos.length ? [] : s.sources.filter((x) => x.kind !== "image").map((x) => x.id)).map((id) => `<div class="track"><b title="${esc(srcName(s, id))}" data-no-i18n><span class="swatch" style="background:${colorOf(id)}"></span>${esc(srcName(s, id))}</b><div class="lane"><div class="seg-bar" style="left:0;right:0;background:${colorOf(id)};opacity:.55;cursor:default">ISO file, untouched</div></div></div>`).join("")}
+        <div class="track"><b>Program</b><div class="lane pgmlane" data-lane>${segs.map((g) => `<div class="seg-bar ${g.origin === "auto" ? "auto-seg" : ""} ${g.i === si.cut ? "sel" : ""}" data-seg="${g.i}" tabindex="0" role="button" aria-label="Shot ${g.i + 1}: ${esc(sceneName(s, g.scene))}, from ${fmtTime(g.at)}" style="left:${left(g.at)};width:${((g.end - g.at) / D) * 100}%;background:${colorOf(s.scenes.find((x) => x.id === g.scene)?.layers[0]?.source)}"><span data-no-i18n>${esc(sceneName(s, g.scene))}</span></div>`).join("")}
           ${segs.slice(1).map((g) => `<button class="cut" data-cut="${g.i}" style="left:${left(g.at)}" role="slider" aria-label="Cut ${g.i} at ${fmtTime(g.at)}" aria-valuemin="0" aria-valuemax="${D}" aria-valuenow="${g.at}" aria-valuetext="${(g.at / 1000).toFixed(1)} seconds"></button>`).join("")}</div></div>
-      ${(ed.titles ?? []).length ? `<div class="track"><b>Titles</b><div class="lane" data-testid="title-lane">${ed.titles.map((t, i) => { const end = t.until ?? D; return `<div class="seg-bar ${si.title === i ? "sel" : ""}" tabindex="0" role="button" data-pick-title="${i}" style="left:${left(t.at)};width:${Math.max(0.5, ((end - t.at) / D) * 100)}%;background:#6b4fd6" data-title="${i}" title="${esc(Object.values(t.values ?? {}).join(" · "))}" aria-label="Title ${esc(t.template)}: ${esc(Object.values(t.values ?? {}).join(", "))}, ${fmtTime(t.at)} to ${fmtTime(end)}">${esc(Object.values(t.values ?? {})[0] ?? t.template)}</div>`; }).join("")}</div></div>` : ""}</div>
+      ${(ed.titles ?? []).length ? `<div class="track"><b>Titles</b><div class="lane" data-testid="title-lane">${ed.titles.map((t, i) => { const end = t.until ?? D; return `<div class="seg-bar ${si.title === i ? "sel" : ""}" tabindex="0" role="button" data-pick-title="${i}" style="left:${left(t.at)};width:${Math.max(0.5, ((end - t.at) / D) * 100)}%;background:#6b4fd6" data-title="${i}" title="${esc(Object.values(t.values ?? {}).join(" · "))}" aria-label="Title ${esc(t.template)}: ${esc(Object.values(t.values ?? {}).join(", "))}, ${fmtTime(t.at)} to ${fmtTime(end)}"><span data-no-i18n>${esc(Object.values(t.values ?? {})[0] ?? t.template)}</span></div>`; }).join("")}</div></div>` : ""}</div>
       <p class="muted small">Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched shots were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.</p></div>
       <div class="grid cols2"><div class="card" data-testid="shot-panel"><h2>Shot ${si.cut + 1}</h2><div class="stack">
-        ${ed.canSetShot === false ? `<div class="muted small" data-testid="shot-scene">Scene: <b>${esc(sceneName(s, cur.scene))}</b></div>` : `<label class="f">Camera or scene ${sel("Shot", s.scenes.filter((x) => x.id !== "standby").map((x) => [x.id, x.name]), cur.scene, "data-shotpick")}</label>`}
+        ${ed.canSetShot === false ? `<div class="muted small" data-testid="shot-scene">Scene: <b data-no-i18n>${esc(sceneName(s, cur.scene))}</b></div>` : `<label class="f">Camera or scene ${sel("Shot", s.scenes.filter((x) => x.id !== "standby").map((x) => [x.id, x.name, 1]), cur.scene, "data-shotpick")}</label>`}
         <label class="f">Starts at (seconds)<input type="number" step="0.1" min="0" value="${(cur.at / 1000).toFixed(1)}" data-cuttime ${cur.i === 0 && !ed.canTrim ? "disabled" : ""}></label>
         ${ed.canTrim && cur.i === segs.length - 1 ? `<label class="f">Program ends at (seconds)<input type="number" step="0.1" min="0" value="${(D / 1000).toFixed(1)}" data-trimout></label>` : ""}
-        <div class="muted small">Made by: ${esc(cur.origin)}${cur.origin === "auto" ? " (the auto-director)" : ""}</div>
+        <div class="muted small"><span>Made by:</span> <span>${esc(cur.origin)}</span>${cur.origin === "auto" ? ` <span>(the auto-director)</span>` : ""}</div>
         <div class="row"><button class="btn small" data-act="edit_remove_cut" data-arg="${cur.i}" ${cur.i === 0 && !ed.canTrim ? "disabled" : ""}>Delete this cut</button><button class="btn small" data-splitshot>Split in the middle</button></div></div></div>
       ${(ed.editable !== false) ? titlePanel(s, ed, si) : `<div class="card"><div class="muted small" data-testid="edit-locked">Stop the recording to edit it here.</div></div>`}
       ${(ed.editable !== false) ? `<div class="card" data-testid="ripple-panel"><h2>Cut out a stretch</h2><div class="stack"><p class="muted small" style="margin:0">Removes the time between two points and closes the gap. Undo brings it back.</p>
@@ -608,11 +608,11 @@ function vcamCard(s) {
   return `<div class="card" data-testid="vcam-card"><h2>Virtual camera <span class="pill ${on ? "onair" : ""}" data-testid="vcam-light"><i></i>${wait ? "Waiting for approval" : on ? "In use" : "Off"}</span></h2><div class="stack">
     <p class="muted small" style="margin:0" data-testid="vcam-status">${esc(V.capabilityText)}</p>
     <label class="row"><input type="checkbox" data-vcamon ${V.enabled ? "checked" : ""} ${V.available ? "" : "disabled"}> <b>Offer SnapEye as a camera</b> <span class="muted small">for Zoom, Teams, Meet, OBS and browsers</span></label>
-    ${V.available ? `<div class="row"><label class="row small muted">Sends ${sel("Source", [["program", "The program"], ["preview", "The preview"], ["layout", "A saved layout"], ["slides", "Slides only"]], V.source, "data-vcamsrc")}</label>${V.source === "layout" ? sel("Layout", s.layouts.map((l) => [l.id, l.name]), V.layout, "data-vcamlayout") : ""}<label class="row small muted">Size ${sel("Size", V.formats, V.format, "data-vcamfmt")}</label></div>
+    ${V.available ? `<div class="row"><label class="row small muted">Sends ${sel("What it sends", [["program", "The program"], ["preview", "The preview"], ["layout", "A saved layout"], ["slides", "Slides only"]], V.source, "data-vcamsrc")}</label>${V.source === "layout" ? sel("Layout", s.layouts.map((l) => [l.id, l.name, l.custom]), V.layout, "data-vcamlayout") : ""}<label class="row small muted">Size ${sel("Size", V.formats, V.format, "data-vcamfmt")}</label></div>
     <div class="row"><label class="row small"><input type="checkbox" data-vcammirror ${V.mirror ? "checked" : ""}> Mirror</label><label class="row small"><input type="checkbox" data-vcamflip ${V.flip ? "checked" : ""}> Flip upside down</label></div>
     ${wait ? `<div class="banner info" style="margin:0" role="status" data-testid="vcam-approval">macOS is waiting for you to approve the SnapEye camera extension in System Settings.</div>` : ""}
     <h3 class="h3">Virtual microphone</h3>
-    ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b></label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
+    ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b></label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b data-no-i18n>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
 }
 views.stream = {
   render(s, ctx) {
@@ -621,12 +621,12 @@ views.stream = {
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
       <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
-      ${r.on ? `<div class="small">Also saving: ${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</div>` : ""}</div></div>
+      ${r.on ? `<div class="small">Also saving: <span data-no-i18n>${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</span></div>` : ""}</div></div>
     ${s.streamOut ? streamCard(s, ctx) : `<div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">
       <label class="f">Service ${sel("Streaming service", [["youtube", "YouTube Live"], ["custom", "Custom RTMP(S) server"]], st.service, 'data-change="stream_service"')}</label>
       <label class="f">Stream key <input type="password" autocomplete="off" data-streamkey placeholder="${st.keySet ? "Saved (never shown again)" : "Paste the key from YouTube Studio"}"></label>
       <button class="btn big ${st.live ? "danger" : "primary"}" data-act="stream" data-testid="go-live">${st.live ? "End stream" : "Go live"}</button>
-      <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small">${esc(b.path)}. Going live always records a copy here too.</span></span></div></div></div>`}</div>`;
+      <div class="banner ${b.on ? "info" : ""}" data-testid="backup" style="margin:0"><span class="grow">Local backup: <b>${b.on ? "recording" : "idle"}</b> ${b.on ? `· <span data-backup></span>` : ""}<br><span class="muted small"><span data-no-i18n>${esc(b.path)}</span>. Going live always records a copy here too.</span></span></div></div></div>`}</div>`;
   },
   mount(main, s, ctx) {
     mountStream(main, s, ctx);

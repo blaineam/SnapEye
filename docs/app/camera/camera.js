@@ -1,9 +1,10 @@
+import "../i18n/boot.js";   // the person's language, loaded before anything is drawn
 import { answerOffer } from "../phone.js";
-import { friendlyError } from "../lib.js";
+import { friendlyError, setNote } from "../lib.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (m, phase) => {
-  $("note").textContent = m;
+  setNote($("note"), m);
   if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", review: "Waiting", connected: "Connected", unsupported: "Unavailable" }[phase]; }
 };
 const fromHash = () => decodeURIComponent((location.hash.match(/[#&]o=([^&]+)/) || [])[1] || "");

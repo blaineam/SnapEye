@@ -71,13 +71,13 @@ const browser = await launch();
   await ctx.setOffline(false);
 
   // An update: the server now has a new worker (a new cache name); the old cache is cleaned out.
-  hooks.sw = (src) => src.replace("snapeye-app-v1", "snapeye-app-v2");
+  hooks.sw = (src) => src.replace("snapeye-app-v2", "snapeye-app-v3");
   await page.goto(base);
   await page.evaluate(async () => { const reg = await navigator.serviceWorker.ready; await reg.update(); });
   const keys = () => page.evaluate(async () => (await caches.keys()).join());
-  for (let i = 0; i < 60 && (await keys()) !== "snapeye-app-v2"; i++) await page.waitForTimeout(250);
+  for (let i = 0; i < 60 && (await keys()) !== "snapeye-app-v3"; i++) await page.waitForTimeout(250);
   const after = await keys();
-  check(after === "snapeye-app-v2", "an updated worker takes over and removes the old cache", `caches after update: ${after}`);
+  check(after === "snapeye-app-v3", "an updated worker takes over and removes the old cache", `caches after update: ${after}`);
   await page.reload();
   await page.waitForSelector("#controls", { state: "attached" });
   check(await page.locator("#controls .choice, #controls .empty-state").count() > 0, "and the app still works after the update", "the app broke after the update");

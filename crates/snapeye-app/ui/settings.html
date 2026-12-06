@@ -28,8 +28,8 @@
 <body data-esc-closes="no">
 <main>
   <header><img src="icon.png" alt=""><div><h1>SnapEye</h1><div class="sub" id="ver"></div></div></header>
-  <div id="welcome"><b>You're all set.</b> SnapEye now lives in the notification area, next to the clock, and stays out of your way.
-    Press <b id="w-key">Ctrl+Shift+5</b> any time for the toolbar, or <b>Ctrl+Shift+3</b> for an instant screenshot. You can close this window.</div>
+  <div id="welcome"><b>You're all set.</b> <span id="w-text">SnapEye now lives in the notification area, next to the clock, and stays out of your way.
+    Press {1} any time for the toolbar, or {2} for an instant screenshot. You can close this window.</span></div>
 
   <h2>Shortcuts</h2>
   <section>
@@ -100,10 +100,11 @@
   <h2>General</h2>
   <section>
     <div class="row"><span>Start SnapEye with Windows<small id="login-note"></small></span><label class="switch"><input type="checkbox" id="login"><i></i></label></div>
-    <div class="row"><small>Free and open source (AGPL-3.0-or-later). Nothing leaves your computer. <a href="https://github.com/blaineam/SnapEye" target="_blank" rel="noopener">Source</a></small></div>
+    <div class="row"><small>Free and open source (AGPL-3.0-or-later). Nothing leaves your computer. <a href="https://github.com/blaineam/SnapEye" target="_blank" rel="noopener">Source code</a></small></div>
   </section>
 </main>
 <footer><span id="status" role="status"></span><button class="btn primary" id="save">Save</button></footer>
+<script type="module">import("./studio/i18n/i18n.js").then((m) => m.start());</script>
 <script src="app.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -200,7 +201,8 @@
   (async () => {
     info = await invoke("get_state"); S = info.settings; fill(); fillApps();
     $("ver").textContent = "Version " + info.version;
-    $("w-key").textContent = S.hotkeys.window;
+    // The shortcut chords go into the sentence as it is written, so a translation can place them.
+    $("w-text").textContent = $("w-text").textContent.replace("{1}", S.hotkeys.window).replace("{2}", S.hotkeys.screen);
     if (new URLSearchParams(location.search).has("welcome") || !info.installed) { /* first-run text is shown below */ }
     showRemote();
     $("login-note").textContent = info.installed ? "" : "Install SnapEye to start with Windows";

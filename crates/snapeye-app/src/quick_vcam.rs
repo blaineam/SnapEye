@@ -2,6 +2,7 @@
 //! virtual camera so Zoom, Teams, Meet or OBS can pick it as a camera. Turned on and off from the
 //! tray menu. The camera itself, its registration and the no-signal card are `studio-vcam`.
 
+use crate::i18n::t;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,11 +28,11 @@ pub fn is_on() -> bool {
 }
 
 /// The tray menu line for the current state.
-pub fn menu_text() -> &'static str {
+pub fn menu_text() -> String {
     if is_on() {
-        "Turn off the virtual camera"
+        t("Turn off the virtual camera")
     } else {
-        "Virtual camera: screen and webcam"
+        t("Virtual camera: screen and webcam")
     }
 }
 
@@ -59,7 +60,7 @@ pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, Str
         if let Some(t) = r.thread.take() {
             let _ = t.join();
         }
-        return Ok("Virtual camera off".into());
+        return Ok(t("Virtual camera off"));
     }
     if !studio_vcam::platform::windows::supported() {
         return Err(
@@ -67,11 +68,11 @@ pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, Str
                 .camera_text,
         );
     }
-    let dll =
-        camera_dll().ok_or("The camera component (studio_vcam_mf.dll) is not next to SnapEye.")?;
+    let dll = camera_dll()
+        .ok_or_else(|| t("The camera component (studio_vcam_mf.dll) is not next to SnapEye."))?;
     let pd = std::env::var_os("ProgramData")
         .map(PathBuf::from)
-        .ok_or("ProgramData is not set")?;
+        .ok_or_else(|| t("ProgramData is not set"))?;
     let ring_file = ring_path(&pd, "camera");
     studio_vcam::platform::windows::prepare_ring_dir(&ring_file).map_err(|e| e.to_string())?;
     let fmt = VcamFormat::DEFAULT;
@@ -105,7 +106,9 @@ pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, Str
         stop,
         thread: Some(thread),
     });
-    Ok("Virtual camera on: pick \"SnapEye Camera\" in your meeting app".into())
+    Ok(t(
+        "Virtual camera on: pick \"SnapEye Camera\" in your meeting app",
+    ))
 }
 
 /// Stop it if it is running (on quit).

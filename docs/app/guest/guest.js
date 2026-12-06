@@ -1,11 +1,12 @@
+import "../i18n/boot.js";   // the person's language, loaded before anything is drawn
 import { answerOffer } from "../phone.js";
-import { friendlyError } from "../lib.js";
+import { friendlyError, setNote } from "../lib.js";
 
 const $ = (id) => document.getElementById(id);
 const hashParam = (k) => decodeURIComponent((location.hash.match(new RegExp(`[#&]${k}=([^&]+)`)) || [])[1] || "");
 const PILL = { idle: "Not joined", review: "Waiting", connected: "In the green room", unsupported: "Unavailable" };
 const say = (m, phase) => {
-  $("note").textContent = m;
+  setNote($("note"), m);
   if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = PILL[phase]; }
 };
 
@@ -45,7 +46,8 @@ async function fillPickers() {
   const fill = (sel, kind, current) => {
     const el = $(sel); el.textContent = "";
     for (const d of list.filter((x) => x.kind === kind)) {
-      const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || (kind === "videoinput" ? "Camera" : "Microphone"); el.appendChild(o);
+      const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || (kind === "videoinput" ? "Camera" : "Microphone");
+      if (d.label) o.setAttribute("data-no-i18n", "");   // the device's own name el.appendChild(o);
     }
     if (current) el.value = current;
   };

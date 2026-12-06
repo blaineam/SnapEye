@@ -12,6 +12,9 @@ build = "build.rs"
 name = "SnapEye"
 path = "src/main.rs"
 
+[dependencies]
+serde_json.workspace = true
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -35,7 +38,6 @@ studio-pilot = { path = "../studio-pilot" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "custom-protocol", "protocol-asset"] }
 tauri-plugin-single-instance = "2"
 serde.workspace = true
-serde_json.workspace = true
 base64 = "0.23"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -51,6 +53,7 @@ studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 windows = { version = "0.101", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Registry",

@@ -3,6 +3,7 @@
 //! in `snapeye-core` and `snapeye-platform`; this file hands them to the two web pages.
 
 use crate::app::{close_window, primary_area, thumbnail, toast, toast_with, AppState, Toast};
+use crate::i18n::{t, tf};
 use serde::Serialize;
 use snapeye_core::{
     annotate::{Document, Editor},
@@ -71,8 +72,8 @@ pub fn open_markup_last(app: &AppHandle) {
     let Some((frame, path)) = st(app).shot.lock().unwrap().clone() else {
         toast_with(
             app,
-            "Nothing to mark up yet",
-            "Take a screenshot first.",
+            &t("Nothing to mark up yet"),
+            &t("Take a screenshot first."),
             "error",
         );
         return;
@@ -95,7 +96,7 @@ fn open_markup(app: &AppHandle, base: Frame, path: Option<PathBuf>) {
         app,
         "markup",
         "markup.html",
-        "SnapEye Markup",
+        &t("SnapEye Markup"),
         1180.0,
         800.0,
     );
@@ -106,8 +107,8 @@ pub fn open_trim_last(app: &AppHandle) {
     let Some(path) = st(app).video.lock().unwrap().clone() else {
         toast_with(
             app,
-            "Nothing to trim yet",
-            "Record something first.",
+            &t("Nothing to trim yet"),
+            &t("Record something first."),
             "error",
         );
         return;
@@ -119,7 +120,7 @@ fn open_trim(app: &AppHandle, path: PathBuf) {
     *st(app).trimming.lock().unwrap() = Some(path);
     close_window(app, "thumb");
     close_window(app, "trim");
-    window(app, "trim", "trim.html", "SnapEye Trim", 1040.0, 760.0);
+    window(app, "trim", "trim.html", &t("SnapEye Trim"), 1040.0, 760.0);
 }
 
 /// `--markup FILE` and `--trim FILE` on the command line (also what a second launch passes on).
@@ -134,7 +135,12 @@ pub fn handle_args(app: &AppHandle, args: &[String]) -> bool {
     if let Some(p) = value("--markup") {
         match snapeye_output::load_image(&p) {
             Ok(frame) => open_markup(app, frame, Some(p)),
-            Err(e) => toast_with(app, "Couldn't open the picture", &e.to_string(), "error"),
+            Err(e) => toast_with(
+                app,
+                &t("Couldn't open the picture"),
+                &e.to_string(),
+                "error",
+            ),
         }
         return true;
     }
@@ -175,7 +181,9 @@ fn history(m: &Markup) -> History {
 pub fn markup_state(app: AppHandle) -> Result<serde_json::Value, String> {
     let es = st(&app);
     let guard = es.markup.lock().unwrap();
-    let m = guard.as_ref().ok_or("there is no picture to mark up")?;
+    let m = guard
+        .as_ref()
+        .ok_or_else(|| t("there is no picture to mark up"))?;
     Ok(serde_json::json!({
         "width": m.base.width,
         "height": m.base.height,
@@ -192,7 +200,9 @@ pub fn markup_set(app: AppHandle, doc: String) -> Result<History, String> {
     let doc = Document::from_json(&doc)?;
     let es = st(&app);
     let mut guard = es.markup.lock().unwrap();
-    let m = guard.as_mut().ok_or("there is no picture to mark up")?;
+    let m = guard
+        .as_mut()
+        .ok_or_else(|| t("there is no picture to mark up"))?;
     m.editor.replace(doc);
     Ok(history(m))
 }
@@ -201,7 +211,9 @@ pub fn markup_set(app: AppHandle, doc: String) -> Result<History, String> {
 pub fn markup_undo(app: AppHandle) -> Result<History, String> {
     let es = st(&app);
     let mut guard = es.markup.lock().unwrap();
-    let m = guard.as_mut().ok_or("there is no picture to mark up")?;
+    let m = guard
+        .as_mut()
+        .ok_or_else(|| t("there is no picture to mark up"))?;
     m.editor.undo();
     Ok(history(m))
 }
@@ -210,7 +222,9 @@ pub fn markup_undo(app: AppHandle) -> Result<History, String> {
 pub fn markup_redo(app: AppHandle) -> Result<History, String> {
     let es = st(&app);
     let mut guard = es.markup.lock().unwrap();
-    let m = guard.as_mut().ok_or("there is no picture to mark up")?;
+    let m = guard
+        .as_mut()
+        .ok_or_else(|| t("there is no picture to mark up"))?;
     m.editor.redo();
     Ok(history(m))
 }
@@ -225,14 +239,16 @@ pub async fn markup_finish(
     let (rendered, path) = {
         let es = st(&app);
         let guard = es.markup.lock().unwrap();
-        let m = guard.as_ref().ok_or("there is no picture to mark up")?;
+        let m = guard
+            .as_ref()
+            .ok_or_else(|| t("there is no picture to mark up"))?;
         (m.editor.document().render(&m.base), m.path.clone())
     };
     let settings = state.settings_clone();
     match action.as_str() {
         "copy" => {
             snapeye_output::copy_to_clipboard(&rendered).map_err(|e| e.to_string())?;
-            toast_with(&app, "Markup copied", "Paste it anywhere", "image");
+            toast_with(&app, &t("Markup copied"), &t("Paste it anywhere"), "image");
         }
         "save" => {
             let dir = snapeye_output::target_dir(&settings).map_err(|e| e.to_string())?;
@@ -247,7 +263,7 @@ pub async fn markup_finish(
             toast(
                 &app,
                 Toast::image(
-                    "Markup saved",
+                    &t("Markup saved"),
                     saved.display().to_string(),
                     Some(saved.display().to_string()),
                     thumbnail(&rendered),
@@ -270,7 +286,7 @@ pub fn trim_state(app: AppHandle) -> Result<serde_json::Value, String> {
         .lock()
         .unwrap()
         .clone()
-        .ok_or("there is no recording to trim")?;
+        .ok_or_else(|| t("there is no recording to trim"))?;
     // The page plays the file through the asset protocol, which may serve only what we allow.
     app.asset_protocol_scope()
         .allow_file(&path)
@@ -304,7 +320,7 @@ pub fn trim_plan(app: AppHandle, start_us: u64, end_us: u64) -> Result<serde_jso
         .lock()
         .unwrap()
         .clone()
-        .ok_or("there is no recording to trim")?;
+        .ok_or_else(|| t("there is no recording to trim"))?;
     let info = cached_info(&path)?;
     let p = plan(&info, TrimRequest { start_us, end_us }).map_err(|e| e.to_string())?;
     crate::app::log_line(&format!(
@@ -348,14 +364,14 @@ pub async fn trim_apply(
         .lock()
         .unwrap()
         .clone()
-        .ok_or("there is no recording to trim")?;
+        .ok_or_else(|| t("there is no recording to trim"))?;
     let job = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value, String> {
         let info = cached_info(&path)?;
         let p = plan(&info, TrimRequest { start_us, end_us }).map_err(|e| e.to_string())?;
         if p.duration_us() < 250_000.min(info.duration_us) {
-            return Err(format!(
-                "the clip would be only {:.2} s long; set where it starts and ends first",
-                p.duration_us() as f64 / 1e6
+            return Err(tf(
+                "the clip would be only {1} s long; set where it starts and ends first",
+                &[&format!("{:.2}", p.duration_us() as f64 / 1e6)],
             ));
         }
         crate::app::log_line(&format!(

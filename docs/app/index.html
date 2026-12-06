@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>if (!/^en/i.test(new URLSearchParams(location.search).get("lang") || navigator.language || "en")) { document.documentElement.style.visibility = "hidden"; setTimeout(function () { document.documentElement.style.visibility = ""; }, 3000); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SnapEye in your browser</title>
 <meta name="description" content="Take screenshots and record your screen, microphone and webcam right in your browser. Nothing is installed and nothing is uploaded.">
@@ -72,7 +73,7 @@
 <footer class="statusbar">
   <span id="caps"></span>
   <span class="grow"></span>
-  <span class="keys tb-hide"><kbd>S</kbd> screenshot <kbd>R</kbd> record <kbd>Enter</kbd> save <kbd>Esc</kbd> discard</span>
+  <span class="keys tb-hide"><kbd data-no-i18n>S</kbd> screenshot <kbd data-no-i18n>R</kbd> record <kbd data-no-i18n>Enter</kbd> save <kbd data-no-i18n>Esc</kbd> discard</span>
 </footer>
 
 <nav class="tabbar" aria-label="Sections">
