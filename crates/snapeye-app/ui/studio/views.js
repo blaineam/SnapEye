@@ -26,6 +26,7 @@ import { brandCard, mountBrand } from "./bug.js";
 import { streamCard, mountStream, liveStats } from "./stream.js";
 import { layoutsView } from "./layouts.js";
 import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./support.js";
+import { designerView } from "./designer.js";
 export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
@@ -274,6 +275,8 @@ views.titles = {
     main.querySelector("[data-showtitle]").addEventListener("click", () => ctx.send("title_show", { template: ctx.ui.selection.tpl, values: Object.fromEntries([...main.querySelectorAll("[data-field]")].map((e) => [e.dataset.field, e.value])) }));
   },
 };
+
+views.designer = designerView;
 
 /* ---------------------------------------------------------------- rundown */
 // A clip's scene shows how far the clip has played.

@@ -20,7 +20,7 @@ document.body.classList.toggle("remote", remote);
 // views shows them as small tabs at the top of the panel. [key, label, may the phone remote use it]
 const GROUPS = [
   { id: "scenes", short: "Scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
-  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["brand", "Brand mark", false]] },
+  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["designer", "Designer", false], ["brand", "Brand mark", false]] },
   { id: "audio", short: "Audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
   { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["captions", "Captions", true]] },
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
@@ -40,7 +40,7 @@ const ICONS = {
 };
 let panel = null; // the open group's id, or null: the picture alone
 let tab = null; // the open view inside the panel
-const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media));
+const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media) && (k !== "designer" || s.designer));
 const groupsOf = (s) => GROUPS.map((g) => ({ ...g, subs: subsOf(g, s) })).filter((g) => g.subs.length);
 const groupOfTab = (k) => GROUPS.find((g) => g.subs.some(([x]) => x === k));
 { const t0 = params.get("tab"), g0 = t0 && groupOfTab(t0); if (g0) { panel = g0.id; tab = t0; } }

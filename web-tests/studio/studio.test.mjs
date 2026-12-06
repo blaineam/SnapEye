@@ -77,7 +77,7 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -1247,6 +1247,41 @@ if (want("slide-autopilot")) {
   await tab(ph, "Autopilot");
   check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "the phone shows the switch and the slider, not the loader", "remote");
   await ph.context().close();
+}
+
+// ---- the title designer: preset, words, parts, drag with snapping, entrance, save, on air
+if (want("title-designer")) {
+  const page = await open("&designer=1"); await tab(page, "Designer");
+  const st = () => page.evaluate(() => window.studioTest.engine.state().designer);
+  check(await tid(page, "design-none").count() === 1, "with no titles it says to choose a preset", "no hint");
+  await page.locator('[data-dadd="lower-third-bar"]').click();
+  await tid(page, "design-canvas").waitFor();
+  await page.locator('[data-dword="name"]').fill("Sam"); await page.locator('[data-dword="name"]').press("Tab");
+  check((await st()).designs[0].fields.name === "Sam", "the named fields are edited", JSON.stringify((await st()).designs[0].fields));
+  await page.locator('[data-dlayer="name"]').click();
+  await page.locator('[data-dpatch="family"]').selectOption("Lora");
+  await page.locator('[data-dpatch="bold"]').check();
+  const L = (await st()).designs[0].design.layers.find((l) => l.id === "name");
+  check(L.family === "Lora" && L.bold, "font and weight of a part change", JSON.stringify(L));
+  await page.locator('[data-dnew="shape"]').click();
+  await page.locator("[data-dfill]").selectOption("gradient");
+  check((await st()).designs[0].design.layers.at(-1).fill.kind === "gradient", "a background shape takes two colours", "solid");
+  // drag the whole title to the top right: it snaps to that place
+  await tid(page, "design-canvas").scrollIntoViewIfNeeded();
+  const c = await tid(page, "design-canvas").boundingBox(), b = await tid(page, "design-box").boundingBox(), g = await tid(page, "design-grip").boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width - b.width, c.y + 12, { steps: 6 }); await page.mouse.up();
+  check((await st()).designs[0].anchor === "top_right", "dragging the title snaps it to the nearest place", (await st()).designs[0].anchor);
+  await page.locator('[data-danim="anim_in"][data-k="kind"]').selectOption("slide_left");
+  check((await st()).designs[0].design.anim_in.kind === "slide_left", "the entrance is picked", "fade");
+  await page.locator("[data-dsavename]").fill("My strap"); await page.locator("[data-dsave]").click();
+  check((await st()).presets.some((p) => p.own && p.name === "My strap"), "it saves as my preset", "no preset");
+  await tid(page, "design-show").click();
+  check((await st()).designs[0].on === true, "and goes on air", "off");
+  await page.context().close();
+  const sn = await open();
+  const snapped = await sn.evaluate(async () => { const m = await import("./designer.js"); return [m.snapRect({ x: 0.012, y: 0.3, w: 0.5, h: 0.4 }), m.boxRect({ anchor: "bottom_left", margin_pct: 0, size_pct: 50, design: { aspect: 0.2 } })]; });
+  check(snapped[0].x === 0 && snapped[0].y === 0.3 && Math.abs(snapped[1].y + snapped[1].h - 1) < 1e-9, "a part snaps to the box edge, and the box follows the engine's placement rule", JSON.stringify(snapped));
+  await sn.context().close();
 }
 
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove

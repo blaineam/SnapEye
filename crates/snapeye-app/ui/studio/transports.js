@@ -59,6 +59,8 @@ function remoteLike(call, raw) {
   const poll = () => call({ op: "state" }).then((sv) => { lastError = ""; const r = take(sv); watch(); fetchThumbs(sv); return r; }, (e) => { lastError = (e && e.message) || String(e); if (snap) { snap = { ...snap, offline: true }; subs.forEach((f) => f()); } });
   const send = async (id, arg) => { const req = toRequest(id, arg, snap); return req ? take(await call(req)) : snap; };
   return {
+    // a picture of a title draft, drawn by the engine (no show needed)
+    preview: (r) => raw({ ...r, op: "design_preview" }).then((x) => { if (!x.ok) throw new Error(x.error); return x.png; }),
     state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, lastError: () => lastError,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -69,10 +71,11 @@ function remoteLike(call, raw) {
 
 /** The fake engine; with ?clock=manual the test advances time, otherwise it runs in real time. */
 export function fakeEngine(params) {
-  const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs") });
+  const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs"), designer: params.has("designer") });
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
+  eng.preview = async () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)
   // ?builtin=1: the engine's own "Paused" scene, which stays out of the strip until it is used
   if (params.has("builtin")) { const base = eng.state; eng.state = () => { const s = base(); return s && { ...s, scenes: [...s.scenes, { id: "pause-card", name: "Paused", hidden: true, layers: [] }] }; }; }

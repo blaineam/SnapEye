@@ -346,3 +346,15 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .chedit summary { cursor: pointer; padding: 4px 0; }
 .chedit input[type=text], .chedit select { width: 100%; }
 .chmissing { color: var(--danger, #c62b4a); font-weight: 650; }
+.dgallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 8px; }
+.dpreset { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line, #ccd2e0); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font-size: 12px; text-align: left; }
+.dpreset img { width: 100%; aspect-ratio: 16 / 9; background: #2b2f3a; border-radius: 5px; }
+.dcanvas { position: relative; width: 100%; aspect-ratio: 16 / 9; background: linear-gradient(160deg, #2b2f3a, #12141c); border-radius: 8px; overflow: hidden; margin: 8px 0; touch-action: none; }
+.dcanvas img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dsafe { position: absolute; border: 1px dashed rgba(255,255,255,.28); pointer-events: none; }
+.dbox, .dsub { position: absolute; cursor: move; border: 2px solid #1eaaaa; }
+.dsub { border-color: #d65096; }
+.dbox i, .dsub i { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; background: #fff; border: 2px solid currentColor; color: #1eaaaa; cursor: nwse-resize; }
+.dsub i { color: #d65096; }
+.danim { border: 1px solid var(--line, #ccd2e0); border-radius: 8px; flex: 1 1 14rem; }
+.dgrip { position: absolute; left: 0; top: 0; z-index: 2; width: 18px; height: 18px; display: grid; place-items: center; background: #1eaaaa; color: #fff; font-size: 12px; border-radius: 0 0 6px 0; cursor: move; }

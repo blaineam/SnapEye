@@ -243,6 +243,9 @@ export function createFakeEngine(opts = {}) {
   const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   if (opts.inputs) { Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned" })); }
+  s.designer = opts.designer ? { designs: [], safe: { current: "off", options: [{ id: "off", inset_pct: 0 }, { id: "action", inset_pct: 3.5 }, { id: "title", inset_pct: 5 }] },
+    presets: [{ id: "lower-third-bar", name: "Lower third", group: "lower_third", own: false }, { id: "headline", name: "Headline", group: "headline", own: false }],
+    fonts: ["Inter", "Montserrat", "Lora"].map((family) => ({ family })), anims: [{ id: "fade", label: "Fade" }, { id: "slide_left", label: "Slide from left" }, { id: "wipe_left", label: "Wipe from left" }], easings: [{ id: "ease_in_out", label: "Ease in and out" }, { id: "linear", label: "Linear" }] } : null;
   s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
@@ -484,6 +487,19 @@ export function createFakeEngine(opts = {}) {
         case "title_show": { s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; s.edit.titles.push({ at, until: null, template: arg.template, values: { ...arg.values } }); } break; }
         case "title_hide": { s.titlesOn = []; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; } break; }
         case "mixer_gain": ch(arg.id).gain = clamp(arg.db, -60, 12); break;
+        case "design_add": s.designer.designs.push({ id: arg.id, name: s.designer.presets.find((p) => p.id === arg.preset).name, on: false, fields: {}, anchor: "bottom_left", margin_pct: 3, size_pct: 40,
+          design: { aspect: 0.2, fields: [{ id: "name", label: "Name", default: "Alex" }, { id: "role", label: "Role", default: "Host" }], anim_in: { kind: "fade", easing: "ease_in_out", duration_ms: 400, stagger_ms: 80 }, anim_out: { kind: "fade", easing: "ease_in_out", duration_ms: 300, stagger_ms: 0 },
+            layers: [{ id: "bar", type: "shape", rect: { x: 0, y: 0, w: 1, h: 1 }, fill: { kind: "solid", color: "#0e142e" }, radius: 0.1 }, { id: "name", type: "text", field: "name", text: "", rect: { x: 0.05, y: 0.1, w: 0.9, h: 0.5 }, family: "Inter", size: 0.4, color: "#ffffff" }] } }); break;
+        case "design_edit": { const o = design(arg.id); for (const k of ["anchor", "size_pct", "margin_pct", "name"]) if (arg[k] !== undefined) o[k] = arg[k]; if (arg.fields) Object.assign(o.fields, arg.fields); if (arg.anim_in) o.design.anim_in = arg.anim_in; if (arg.anim_out) o.design.anim_out = arg.anim_out; break; }
+        case "design_layer_add": design(arg.id).design.layers.push(arg.layer); break;
+        case "design_layer_edit": Object.assign(design(arg.id).design.layers.find((l) => l.id === arg.layer), arg.patch); break;
+        case "design_layer_delete": { const o = design(arg.id); o.design.layers = o.design.layers.filter((l) => l.id !== arg.layer); break; }
+        case "design_layer_move": { const L = design(arg.id).design.layers, i = L.findIndex((l) => l.id === arg.layer); L.splice(arg.to, 0, ...L.splice(i, 1)); break; }
+        case "design_save_preset": s.designer.presets.push({ id: "own-" + s.designer.presets.length, name: arg.name, group: "own", own: true }); break;
+        case "design_delete_preset": s.designer.presets = s.designer.presets.filter((p) => p.id !== arg.preset); break;
+        case "design_delete": s.designer.designs = s.designer.designs.filter((o) => o.id !== arg.id); break;
+        case "design_show": design(arg.id).on = true; break;
+        case "design_hide": design(arg.id).on = false; break;
         case "mixer_solo": ch(arg.id).solo = !ch(arg.id).solo; break;
         case "mixer_pan": ch(arg.id).pan = clamp(arg.pan, -100, 100); break;
         case "mixer_monitor": ch(arg.id).monitor = !!arg.on; break;
@@ -718,6 +734,7 @@ export function createFakeEngine(opts = {}) {
   function resolveMatch() { if (!s.match.locked) return; const ref = s.cameras.find((c) => c.id === s.match.reference); for (const c of s.cameras) if (c.id !== ref.id && s.match.corr[c.id]) { const a = lookOf(c), b = lookOf(ref); s.match.corr[c.id] = { luma: b.luma - a.luma, warm: b.warm - a.warm, sat: b.sat - a.sat }; } }
   function cl(a) { const c = s.cleanup[a.id]; if (!c) throw new Error(`no channel '${a.id}'`); return c; }
   function layerOf(a) { const L = sceneOf(a.scene)?.layers[a.index]; if (!L) throw new Error("no such layer"); return L; }
+  function design(id) { const o = s.designer.designs.find((x) => x.id === id); if (!o) throw new Error(`no title '${id}'`); return o; }
   function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }
   function doStandby(kind) {
     const sb = s.standby;

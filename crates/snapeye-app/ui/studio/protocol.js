@@ -6,6 +6,12 @@
 const FULL = { x: 0, y: 0, w: 1, h: 1 };
 const NOT_YET = "The Studio engine doesn't have this yet";
 
+// Animations are in microseconds in state and milliseconds in presses: the page keeps milliseconds.
+const wireAnim = (a = {}) => ({ kind: a.kind ?? "fade", easing: a.easing ?? "ease_in_out", duration_ms: a.duration_ms ?? Math.round((a.duration_us ?? 0) / 1000), stagger_ms: a.stagger_ms ?? Math.round((a.stagger_us ?? 0) / 1000) });
+
+// The preview takes the overlay "as in the state item", but reads its fade times in microseconds.
+const previewDraft = (o) => ({ ...o, kind: o.overlay_kind, anim_in: { ...o.anim_in, duration_us: (o.anim_in?.duration_ms ?? 0) * 1000 }, anim_out: { ...o.anim_out, duration_us: (o.anim_out?.duration_ms ?? 0) * 1000 } });
+
 export function toSnapshot(sv, ctx = {}) {
   const items = sv.items || [], controls = sv.controls || [], opts = Object.fromEntries((sv.options || []).map((o) => [o.id, o]));
   const pv = sv.preview || {};
@@ -35,9 +41,16 @@ export function toSnapshot(sv, ctx = {}) {
   const devices = items.filter((i) => i.kind === "input_device"), catalog = items.find((i) => i.kind === "plugin_catalog")?.plugins;
   const bus = items.find((i) => i.kind === "bus" && i.id !== "monitor");
   const master = bus ? { id: "master", bus: bus.id, name: bus.name, gain: opts["busgain:" + bus.id]?.value ?? 0, mute: !!bus.mute, level: lvl(bus.peak_db), chain: [] } : { id: "master", name: "Master", gain: 0, mute: false, level: -90, chain: [] };
+  const presets = items.filter((i) => i.kind === "design_preset");
+  const designer = presets.length ? {
+    presets, designs: items.filter((i) => i.kind === "overlay" && i.overlay_kind === "design" && i.design).map((o) => ({ ...o, raw: previewDraft(o), design: { ...o.design, anim_in: wireAnim(o.design.anim_in), anim_out: wireAnim(o.design.anim_out) } })),
+    fonts: items.filter((i) => i.kind === "design_font"), anims: items.find((i) => i.kind === "design_anim")?.anims ?? [], easings: items.find((i) => i.kind === "design_anim")?.easings ?? [],
+    safe: items.find((i) => i.kind === "design_safe_area") ?? { current: "off", options: [] },
+  } : null;
   const now = ctx.now ?? 0;
   return {
     clock: now,
+    designer,
     media: (() => {
       const pool = items.filter((i) => i.kind === "media_item");
       // the simple fake engine reports clips directly; the real one a pool of files and a clip over each
@@ -139,6 +152,7 @@ export function toRequest(id, arg, snap) {
     case "channel_add": case "channel_remove": case "channel_rename": case "channel_input": return press(id, arg);
     case "plugin_add": return press(id, { channel: arg.id, plugin: arg.name });
     case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
+    case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);
     case "dismiss_notice": return null;
     case "vcam_on": case "vcam_source": case "vcam_format": case "vcam_mirror": case "vcam_flip": case "vmic_on": return press(id, arg);
     case "layout_clear": case "layout_save": case "layout_delete": case "layout_assign": case "auto_layout": case "auto_layout_resume": case "cue_layout": return press(id, arg);

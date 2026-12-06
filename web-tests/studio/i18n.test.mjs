@@ -72,7 +72,7 @@ async function walkStudio(page) {
   return [...seen].sort();
 }
 const found = new Set();
-for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1&t=x"]) {
+for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1&t=x", "&wizard=done&designer=1&inputs=1&samples=1"]) {
   const page = await newPage(q);
   await page.goto(`${studio}&i18n=audit&lang=en${q}`);
   try { for (const s of await walkStudio(page)) found.add(s); } catch (e) { console.log("walk:", e.message.split("\n")[0]); }
