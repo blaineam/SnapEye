@@ -19,9 +19,10 @@ use windows::{
             IMFMediaType, IMFSample, IMFSourceReader, MFCreateAttributes, MFCreateMediaType,
             MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Audio,
             MFMediaType_Video, MFSampleExtension_CleanPoint, MFShutdown, MFStartup,
-            MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFSTARTUP_FULL,
-            MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
-            MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+            MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoFormat_RGB32,
+            MFVideoInterlace_Progressive, MFSTARTUP_FULL, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE,
+            MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
+            MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
             MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_DISABLE_THROTTLING,
             MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_VERSION,
         },
@@ -347,4 +348,92 @@ fn run(src: &Path, dst: &Path, plan: &TrimPlan) -> Result<()> {
         writer.Finalize().map_err(be)?;
     }
     Ok(())
+}
+
+/// The picture shown at `time_us` (the frame at or just before it), at full size.
+pub fn extract_frame(path: &Path, time_us: u64) -> Result<snapeye_core::Frame> {
+    let _mf = Mf::start()?;
+    const FIRST_VIDEO: u32 = 0xFFFF_FFFC;
+    let reader = open(path, true)?;
+    // SAFETY: Media Foundation calls on objects created here; out-parameters are valid, and the
+    // locked buffer is only read within the length it reports.
+    unsafe {
+        reader.SetStreamSelection(ALL_STREAMS, false).map_err(be)?;
+        reader.SetStreamSelection(FIRST_VIDEO, true).map_err(be)?;
+        let raw: IMFMediaType = MFCreateMediaType().map_err(be)?;
+        raw.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
+            .map_err(be)?;
+        raw.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)
+            .map_err(be)?;
+        reader
+            .SetCurrentMediaType(FIRST_VIDEO, None, &raw)
+            .map_err(|e| Error::Backend(format!("this video can't be decoded: {e}")))?;
+        let cur = reader.GetCurrentMediaType(FIRST_VIDEO).map_err(be)?;
+        let (w, h) = unpack(cur.GetUINT64(&MF_MT_FRAME_SIZE).map_err(be)?);
+        let stride = cur
+            .GetUINT32(&MF_MT_DEFAULT_STRIDE)
+            .map_or(w as i32 * 4, |v| v as i32);
+        let target = time_us as i64 * HNS_PER_US;
+        if target > 0 {
+            seek(&reader, target)?;
+        }
+        // Decoding starts at the keyframe before the moment: keep the last picture at or before it.
+        let mut best: Option<IMFSample> = None;
+        loop {
+            let (mut flags, mut ts) = (0u32, 0i64);
+            let mut sample = None;
+            reader
+                .ReadSample(
+                    FIRST_VIDEO,
+                    0,
+                    None,
+                    Some(&mut flags),
+                    Some(&mut ts),
+                    Some(&mut sample),
+                )
+                .map_err(be)?;
+            if let Some(s) = sample {
+                best = Some(s);
+                if ts + 10_000 >= target {
+                    break;
+                }
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                break;
+            }
+        }
+        let sample =
+            best.ok_or_else(|| Error::Backend("there is no picture at that moment".into()))?;
+        let buffer = sample.ConvertToContiguousBuffer().map_err(be)?;
+        let (mut ptr, mut len) = (std::ptr::null_mut(), 0u32);
+        buffer.Lock(&mut ptr, None, Some(&mut len)).map_err(be)?;
+        let row = stride.unsigned_abs() as usize;
+        let (wu, hu) = (w as usize, h as usize);
+        let result = if row < wu * 4 || (len as usize) < row * hu {
+            Err(Error::Backend(
+                "the decoded picture is smaller than expected".into(),
+            ))
+        } else {
+            // SAFETY: `ptr` is valid for `len` bytes while the buffer is locked.
+            let src = std::slice::from_raw_parts(ptr, len as usize);
+            let mut data = Vec::with_capacity(wu * hu * 4);
+            for y in 0..hu {
+                // A negative stride means the rows are stored bottom first.
+                let r = if stride < 0 { hu - 1 - y } else { y };
+                for px in src[r * row..r * row + wu * 4].as_chunks::<4>().0 {
+                    data.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                }
+            }
+            Ok(snapeye_core::Frame {
+                width: w,
+                height: h,
+                format: snapeye_core::PixelFormat::Bgra8,
+                stride: wu * 4,
+                data,
+                pts_us: time_us,
+            })
+        };
+        let _ = buffer.Unlock();
+        result
+    }
 }

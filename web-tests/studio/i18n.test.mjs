@@ -171,6 +171,17 @@ for (const vr of [{ ready: true, headset: "Valve Index" }, { ready: false }]) {
   await copy.page.waitForTimeout(200); await copy.snap(); await copy.page.locator("#save").click(); await copy.page.waitForTimeout(200); await copy.snap();
   await copy.page.context().close();
 }
+// trim: marking moments, saving them and one frame, removing a mark
+{
+  const info = { path: "C:\\Videos\\clip.mp4", name: "clip.mp4", duration_us: 10_000_000, fps_num: 30, fps_den: 1, keyframes_us: [0], width: 1920, height: 1080, audio_tracks: 0 };
+  const { page, snap } = await shellPage("trim", { trim_state: info, frames_save: { paths: ["C:\\Videos\\clip frame 01.png", "C:\\Videos\\clip frame 02.png"] }, still_markup: null });
+  await page.waitForTimeout(200);
+  await page.locator("#markBtn").click(); await page.evaluate(() => step(60)); await page.locator("#markBtn").click(); await snap();
+  await page.locator("#saveMarks").click(); await page.waitForTimeout(200); await snap();                    // Saved 2 pictures, Mark up
+  await page.locator("#frameBtn").click(); await page.waitForTimeout(200); await snap();
+  await page.locator("#chips [aria-label]").first().click(); await snap();
+  await page.context().close();
+}
 // markup: every tool, a crop, text, undo and the discard hint, a failed save
 {
   const glyphs = Array.from({ length: 96 }, () => [0, 0, 0, 0, 0]);

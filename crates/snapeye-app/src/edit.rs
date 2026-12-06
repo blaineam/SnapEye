@@ -406,6 +406,72 @@ pub async fn trim_apply(
     Ok(result)
 }
 
+/// Save the pictures at these moments of the recording being trimmed as full-size stills next to it,
+/// numbered in order (`Clip frame 01.png`, ...). Returns where each went.
+#[tauri::command]
+pub async fn frames_save(app: AppHandle, times_us: Vec<u64>) -> Result<serde_json::Value, String> {
+    let path = st(&app)
+        .trimming
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("there is no recording to take pictures from")?;
+    if times_us.is_empty() {
+        return Err("mark at least one moment first".into());
+    }
+    let job = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, String> {
+        let info = cached_info(&path)?;
+        let dir = path.parent().map(PathBuf::from).unwrap_or_default();
+        let stem = path
+            .file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut times: Vec<u64> = times_us
+            .iter()
+            .map(|t| snapeye_core::trim::still_frame(&info, *t).1)
+            .collect();
+        times.sort_unstable();
+        times.dedup();
+        let names = snapeye_core::trim::still_names(&stem, times.len(), |n| dir.join(n).exists());
+        let mut saved = Vec::new();
+        for (t, name) in times.iter().zip(names) {
+            let frame = snapeye_platform::extract_frame(&path, *t).map_err(|e| e.to_string())?;
+            let png = snapeye_output::encode(&frame, snapeye_core::settings::ImageFormat::Png)
+                .map_err(|e| e.to_string())?;
+            let out = dir.join(name);
+            std::fs::write(&out, png).map_err(|e| e.to_string())?;
+            crate::app::log_line(&format!(
+                "trim still: {} at {t} us ({}x{})",
+                out.display(),
+                frame.width,
+                frame.height
+            ));
+            saved.push(out.display().to_string());
+        }
+        Ok(saved)
+    });
+    let saved = job.await.map_err(|e| e.to_string())??;
+    Ok(serde_json::json!({ "paths": saved }))
+}
+
+/// Open the markup window on a still saved next to the recording being trimmed.
+#[tauri::command]
+pub fn still_markup(app: AppHandle, path: String) -> Result<(), String> {
+    let video = st(&app)
+        .trimming
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("there is no recording")?;
+    let p = PathBuf::from(&path);
+    if p.parent() != video.parent() || p.extension().is_none_or(|e| e != "png") || !p.is_file() {
+        return Err("that is not a picture saved from this recording".into());
+    }
+    let frame = snapeye_output::load_image(&p).map_err(|e| e.to_string())?;
+    open_markup(&app, frame, Some(p));
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn markup_open_last(app: AppHandle) {
     open_markup_last(&app);

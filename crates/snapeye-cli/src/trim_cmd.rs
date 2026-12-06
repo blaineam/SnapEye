@@ -21,6 +21,10 @@ pub struct TrimArgs {
     /// Only describe the video and the cut; write nothing.
     #[arg(long)]
     info: bool,
+    /// Save the picture at this moment (seconds) as a full-size PNG next to the recording; repeat
+    /// for several. Nothing is trimmed when this is used.
+    #[arg(long)]
+    still: Vec<f64>,
 }
 
 fn us(seconds: f64) -> u64 {
@@ -38,6 +42,31 @@ pub fn trim(a: TrimArgs) -> Result<(), Box<dyn std::error::Error>> {
         info.duration_us as f64 / 1e6,
         info.audio_tracks
     );
+    if !a.still.is_empty() {
+        let dir = a.file.parent().map(PathBuf::from).unwrap_or_default();
+        let stem = a
+            .file
+            .file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut times: Vec<u64> = a.still.iter().map(|s| us(*s)).collect();
+        times.sort_unstable();
+        let names = snapeye_core::trim::still_names(&stem, times.len(), |n| dir.join(n).exists());
+        for (t, name) in times.iter().zip(names) {
+            let (n, at) = snapeye_core::trim::still_frame(&info, *t);
+            let frame = snapeye_platform::extract_frame(&a.file, at)?;
+            let png = snapeye_output::encode(&frame, snapeye_core::settings::ImageFormat::Png)?;
+            std::fs::write(dir.join(&name), png)?;
+            println!(
+                "still: {} (frame {n} at {:.3}s, {}x{})",
+                dir.join(&name).display(),
+                at as f64 / 1e6,
+                frame.width,
+                frame.height
+            );
+        }
+        return Ok(());
+    }
     let list: Vec<String> = info
         .keyframes_us
         .iter()

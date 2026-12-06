@@ -128,6 +128,31 @@ pub fn plan(info: &VideoInfo, req: TrimRequest) -> Result<TrimPlan> {
     })
 }
 
+/// The picture a moment lands on: the frame whose time is nearest, never past the last frame.
+/// Returns its number and its time in microseconds, so a still is always a whole frame.
+pub fn still_frame(info: &VideoInfo, t_us: u64) -> (u64, u64) {
+    let last = info.frame_count().saturating_sub(1);
+    let n = (t_us.min(info.duration_us) * u64::from(info.fps_num) + info.fps_den as u64 * 500_000)
+        / (info.fps_den as u64 * 1_000_000);
+    let n = n.min(last);
+    (n, info.frame_time(n))
+}
+
+/// The names of `count` stills for a recording called `stem`, numbered in order from the first
+/// free number: `Clip frame 01.png`, `Clip frame 02.png`, ... Never a name that is taken.
+pub fn still_names(stem: &str, count: usize, exists: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut n = 1;
+    while out.len() < count {
+        let name = format!("{stem} frame {n:02}.png");
+        if !exists(&name) {
+            out.push(name);
+        }
+        n += 1;
+    }
+    out
+}
+
 /// `Clip.mp4` becomes `Clip trimmed.mp4` (then `Clip trimmed 2.mp4` when that is taken).
 pub fn trimmed_name(file_name: &str, exists: impl Fn(&str) -> bool) -> String {
     crate::naming::suffixed_name(file_name, " trimmed", exists)
@@ -313,5 +338,37 @@ mod tests {
         // are a valid one-frame clip to the plan; the app refuses to save one that short.
         let f = plan(&long, req(0, 33_333)).unwrap();
         assert!(f.duration_us() < 250_000);
+    }
+
+    #[test]
+    fn a_moment_lands_on_the_nearest_whole_frame() {
+        let i = info(); // 30 fps, 10 s
+        assert_eq!(still_frame(&i, 0), (0, 0));
+        assert_eq!(still_frame(&i, 3_500_000), (105, 3_500_000));
+        // Just under and over a frame boundary go to the nearest frame.
+        assert_eq!(still_frame(&i, 3_500_000 + 10_000).0, 105);
+        assert_eq!(still_frame(&i, 3_500_000 + 20_000).0, 106);
+        // Past the end it is the last picture, not one that is not there.
+        let (n, t) = still_frame(&i, 99_000_000);
+        assert_eq!(n, 299);
+        assert_eq!(t, i.frame_time(299));
+    }
+
+    #[test]
+    fn stills_are_numbered_in_order_and_never_take_a_used_name() {
+        let none = |_: &str| false;
+        assert_eq!(
+            still_names("Clip", 3, none),
+            [
+                "Clip frame 01.png",
+                "Clip frame 02.png",
+                "Clip frame 03.png"
+            ]
+        );
+        let taken = |n: &str| n == "Clip frame 01.png" || n == "Clip frame 03.png";
+        assert_eq!(
+            still_names("Clip", 2, taken),
+            ["Clip frame 02.png", "Clip frame 04.png"]
+        );
     }
 }

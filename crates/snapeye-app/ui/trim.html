@@ -44,6 +44,11 @@
   @keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
   @media (prefers-reduced-motion: reduce) { #bar { animation: none; background: var(--accent); } }
   .btn[disabled] { opacity: .55; cursor: default; }
+  .mk { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--accent); border-radius: 1px; pointer-events: none; }
+  .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 20px; }
+  .marks .lbl { color: var(--muted); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 8px; border: 1px solid var(--line); border-radius: 999px; font: 12px ui-monospace, monospace; }
+  .chip .link { padding: 0 4px; }
   kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
 </style></head>
 <body data-esc-closes="no">
@@ -59,6 +64,8 @@
   <span class="grow"></span>
   <button class="btn mark" id="setIn" title="Start the clip here (I)">Start here <kbd>I</kbd></button>
   <button class="btn mark" id="setOut" title="End the clip here (O)">End here <kbd>O</kbd></button>
+  <button class="btn mark" id="markBtn" title="Mark this moment to save it as a picture (M)">Mark moment <kbd>M</kbd></button>
+  <button class="btn mark" id="frameBtn" title="Save this frame as a picture now (S)">Save frame <kbd>S</kbd></button>
 </div>
 <div id="timeline">
   <div id="track" aria-label="Timeline. Click to move the playhead.">
@@ -73,6 +80,8 @@
   <span>Start <b id="sIn"></b></span><span>End <b id="sOut"></b></span><span>Length <b id="sLen"></b></span>
   <span class="pill" id="hint"></span><button class="link" id="snap" hidden title="Move the start to the keyframe before it (K)">Snap to keyframe</button>
 </div>
+<div class="marks" id="marksRow" hidden><span class="lbl">Marked moments</span><span id="chips"></span><button class="btn" id="saveMarks" title="Save every marked moment as a picture next to the recording">Save marked frames</button></div>
+<div class="marks" id="stillsRow" hidden><span class="lbl">Pictures</span><span id="stills"></span></div>
 <div id="bar"></div>
 <footer><span id="result" role="status"></span>
   <button class="btn" id="close" title="Close without saving (Esc)">Close</button>
@@ -163,6 +172,50 @@ for (const [id, set, get] of [["hIn", setIn, () => inUs], ["hOut", setOut, () =>
 }
 
 const MIN_CLIP_US = 250000;
+// Marked moments: any number, shown on the timeline and as chips, each removable; saved as full-size
+// pictures next to the recording, numbered in order. "Save frame" saves just the frame on screen.
+const marks = []; let stillBusy = false;
+function renderMarks() {
+  track.querySelectorAll(".mk").forEach((n) => n.remove());
+  for (const m of marks) { const d = document.createElement("div"); d.className = "mk"; d.title = "Marked moment"; d.style.left = px(m); track.insertBefore(d, $("band")); }
+  const chips = $("chips"); chips.replaceChildren();
+  for (const m of marks) {
+    const c = document.createElement("span"); c.className = "chip";
+    const go = document.createElement("button"); go.className = "link"; go.setAttribute("data-no-i18n", ""); go.textContent = fmt(m); go.title = "Go to this moment"; go.onclick = () => { v.pause(); seek(m); };
+    const rm = document.createElement("button"); rm.className = "link"; rm.textContent = "×"; rm.title = "Remove this moment"; rm.setAttribute("aria-label", "Remove this moment");
+    rm.onclick = () => { marks.splice(marks.indexOf(m), 1); renderMarks(); };
+    c.append(go, rm); chips.append(c);
+  }
+  $("marksRow").hidden = !marks.length;
+}
+function toggleMark() {
+  const t = nowFrameUs(), i = marks.indexOf(t);
+  if (i >= 0) marks.splice(i, 1); else { marks.push(t); marks.sort((a, b) => a - b); }
+  renderMarks();
+}
+async function saveFrames(times) {
+  if (stillBusy) return;
+  if (!times.length) { $("result").className = "bad"; $("result").textContent = "Mark at least one moment first."; return; }
+  stillBusy = true; document.body.classList.add("busy");
+  try {
+    const r = await invoke("frames_save", { timesUs: times });
+    $("result").className = "ok"; $("result").textContent = r.paths.length === 1 ? "Saved 1 picture next to the recording" : `Saved ${r.paths.length} pictures next to the recording`;
+    const box = $("stills");
+    for (const p of r.paths) {
+      const c = document.createElement("span"); c.className = "chip";
+      const nm = document.createElement("span"); nm.setAttribute("data-no-i18n", ""); nm.textContent = p.split(/[\\/]/).pop();
+      const mk = document.createElement("button"); mk.className = "link"; mk.textContent = "Mark up"; mk.title = "Open this picture in the markup window";
+      mk.onclick = () => invoke("still_markup", { path: p }).catch((e) => { $("result").className = "bad"; $("result").textContent = String(e); });
+      c.append(nm, mk); box.append(c);
+    }
+    $("stillsRow").hidden = false;
+  } catch (e) { $("result").className = "bad"; $("result").textContent = String(e); }
+  stillBusy = false; document.body.classList.remove("busy");
+}
+$("markBtn").onclick = toggleMark;
+$("frameBtn").onclick = () => saveFrames([nowFrameUs()]);
+$("saveMarks").onclick = () => saveFrames(marks.slice());
+
 async function save() {
   if (busy) return;
   if (outUs - inUs < Math.min(MIN_CLIP_US, info.duration_us)) { $("result").className = "bad"; $("result").textContent = `The clip would be only ${fmt(outUs - inUs)} long. Set where it starts and ends first (I and O).`; return; } busy = true; document.body.classList.add("busy"); $("save").disabled = true; v.pause();
@@ -183,6 +236,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -Math.round(info.fps_num / info.fps_den) : -1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? Math.round(info.fps_num / info.fps_den) : 1); }
+  else if (!mod && key === "m") toggleMark(); else if (!mod && key === "s") saveFrames(e.shiftKey ? marks.slice() : [nowFrameUs()]);
   else if (!mod && key === "i") setIn(nowFrameUs()); else if (!mod && key === "o") setOut(nowFrameUs()); else if (!mod && key === "k" && !$("snap").hidden) snapToKey();
 });
 

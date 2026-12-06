@@ -297,8 +297,64 @@ if ($vid) {
         }
         Get-Content $applog -ErrorAction SilentlyContinue | Where-Object { $_ -like 'trim *' } | Select-Object -Last 6 | ForEach-Object { Write-Host "    log: $_" }
         Snap $tw 'app-trim-saved'
+        # Pictures from the recording: mark two moments, save them together (Shift+S), then the frame on screen (S).
+        Get-ChildItem $OutDir -Filter 'app-recording frame*' -ErrorAction SilentlyContinue | Remove-Item -Force
+        1..9 | ForEach-Object { & $synth key shift+left; Start-Sleep -Milliseconds 150 }
+        & $synth key shift+right; Start-Sleep -Milliseconds 600; & $synth key m; Start-Sleep -Milliseconds 400
+        & $synth key shift+right; Start-Sleep -Milliseconds 600; & $synth key shift+right; Start-Sleep -Milliseconds 600; & $synth key m; Start-Sleep -Milliseconds 600
+        Snap $tw 'app-trim-marked'
+        & $synth key shift+s
+        $f1 = Join-Path $OutDir 'app-recording frame 01.png'; $f2 = Join-Path $OutDir 'app-recording frame 02.png'; $f3 = Join-Path $OutDir 'app-recording frame 03.png'
+        for ($i = 0; $i -lt 120 -and -not (Test-Path $f2); $i++) { Start-Sleep -Milliseconds 250 }
+        Start-Sleep -Seconds 1
+        Check ((Test-Path $f1) -and (Test-Path $f2)) 'Shift+S saves every marked moment, numbered in order, next to the recording' 'the marked pictures were not saved'
+        & $synth key s
+        for ($i = 0; $i -lt 120 -and -not (Test-Path $f3); $i++) { Start-Sleep -Milliseconds 250 }
+        Start-Sleep -Seconds 1
+        Check (Test-Path $f3) 'S saves just the frame on screen' 'the frame on screen was not saved'
+        if ((Test-Path $f1) -and (Test-Path $f2)) {
+            Add-Type -AssemblyName System.Windows.Forms; $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $img = [System.Drawing.Bitmap]::new((Resolve-Path $f1).Path); $dim = "$($img.Width)x$($img.Height)"; $img.Dispose()
+            Check ($dim -eq "$($screen.Width)x$($screen.Height)") "the pictures are full size ($dim)" "the picture is $dim, the screen is $($screen.Width)x$($screen.Height)"
+            Check ((Get-FileHash $f1).Hash -ne (Get-FileHash $f2).Hash) 'two different moments give two different pictures' 'the two marked pictures are the same'
+        }
+        Get-Content $applog -ErrorAction SilentlyContinue | Where-Object { $_ -like 'trim still:*' } | Select-Object -Last 4 | ForEach-Object { Write-Host "    log: $_" }
         Close-Window $tw
     }
+}
+
+# ---- a picture taken from a video is the right way up and the right colour: compare it with a screenshot
+# of the same still screen (the test game's patches are not symmetric).
+$cli = Join-Path $Dir 'snapeye-cli.exe'
+$still = Start-Process (Join-Path $Dir 'testgame.exe') -ArgumentList '--mode', 'borderless', '--seconds', '40' -PassThru
+try {
+    Start-Sleep -Seconds 4
+    $sv = Join-Path $OutDir 'still-source.mp4'; $shotPng = Join-Path $OutDir 'still-screen.png'
+    Remove-Item $sv, $shotPng, (Join-Path $OutDir 'still-source frame*') -ErrorAction SilentlyContinue
+    $said = (& $cli record --display 0 --seconds 3 --fps 30 --no-cursor --audio none -o $sv 2>&1 | Out-String)
+    $said += (& $cli shot --display 0 -o $shotPng 2>&1 | Out-String)
+    $said += (& $cli trim $sv --still 1.5 2>&1 | Out-String)
+    Write-Host ($said -replace '\r?\n', ' | ')
+    $sf = Join-Path $OutDir 'still-source frame 01.png'
+    if ((Test-Path $sf) -and (Test-Path $shotPng)) {
+        $a = [System.Drawing.Bitmap]::new((Resolve-Path $sf).Path); $b = [System.Drawing.Bitmap]::new((Resolve-Path $shotPng).Path)
+        $worst = 0; $n = 0
+        if (($a.Width -eq $b.Width) -and ($a.Height -eq $b.Height)) {
+            foreach ($gx in 1..19) { foreach ($gy in 1..19) {
+                $x = [int]($a.Width * $gx / 20); $y = [int]($a.Height * $gy / 20)
+                # Only flat places: a point on an edge differs by a pixel of compression, not by being wrong.
+                $c = $b.GetPixel($x, $y); $flat = $true
+                foreach ($d in @(@(-6, 0), @(6, 0), @(0, -6), @(0, 6))) { $o = $b.GetPixel($x + $d[0], $y + $d[1]); if ([math]::Abs($o.R - $c.R) + [math]::Abs($o.G - $c.G) + [math]::Abs($o.B - $c.B) -gt 6) { $flat = $false } }
+                if (-not $flat) { continue }
+                $e = $a.GetPixel($x, $y); $n++
+                $worst = [math]::Max($worst, [math]::Max([math]::Abs($e.R - $c.R), [math]::Max([math]::Abs($e.G - $c.G), [math]::Abs($e.B - $c.B))))
+            } }
+        }
+        $dims = "$($a.Width)x$($a.Height) against $($b.Width)x$($b.Height)"; $a.Dispose(); $b.Dispose()
+        Check (($n -gt 100) -and ($worst -le 24)) "a still from the video matches the screen (worst difference $worst of 255 over $n points, $dims)" "a still from the video does not match the screen (worst difference $worst over $n points, $dims)"
+    } else { Fail "no still or screenshot was written: $said" }
+} finally {
+    if (-not $still.HasExited) { Stop-Process -Id $still.Id -Force }
 }
 
 # ---- starting it again does not start a second copy; it brings up the settings instead

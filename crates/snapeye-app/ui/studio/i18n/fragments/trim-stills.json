@@ -1,0 +1,172 @@
+{
+ "Mark moment": {
+  "de": "Moment markieren",
+  "es": "Marcar momento",
+  "fr": "Marquer l'instant",
+  "it": "Segna momento",
+  "ja": "瞬間をマーク",
+  "ko": "순간 표시",
+  "pt-BR": "Marcar momento",
+  "zh-Hans": "标记此刻"
+ },
+ "Mark this moment to save it as a picture (M)": {
+  "de": "Diesen Moment markieren, um ihn als Bild zu sichern (M)",
+  "es": "Marca este momento para guardarlo como imagen (M)",
+  "fr": "Marquer cet instant pour l'enregistrer comme image (M)",
+  "it": "Segna questo momento per salvarlo come immagine (M)",
+  "ja": "この瞬間をマークして画像として保存 (M)",
+  "ko": "이 순간을 표시해 사진으로 저장 (M)",
+  "pt-BR": "Marque este momento para salvá-lo como imagem (M)",
+  "zh-Hans": "标记此刻，以便保存为图片 (M)"
+ },
+ "Save frame": {
+  "de": "Bild sichern",
+  "es": "Guardar fotograma",
+  "fr": "Enregistrer l'image",
+  "it": "Salva fotogramma",
+  "ja": "フレームを保存",
+  "ko": "프레임 저장",
+  "pt-BR": "Salvar quadro",
+  "zh-Hans": "保存此帧"
+ },
+ "Save this frame as a picture now (S)": {
+  "de": "Dieses Bild jetzt als Bilddatei sichern (S)",
+  "es": "Guardar este fotograma ahora como imagen (S)",
+  "fr": "Enregistrer cette image maintenant (S)",
+  "it": "Salva ora questo fotogramma come immagine (S)",
+  "ja": "このフレームを今すぐ画像として保存 (S)",
+  "ko": "이 프레임을 지금 사진으로 저장 (S)",
+  "pt-BR": "Salvar este quadro agora como imagem (S)",
+  "zh-Hans": "立即将此帧保存为图片 (S)"
+ },
+ "Marked moments": {
+  "de": "Markierte Momente",
+  "es": "Momentos marcados",
+  "fr": "Instants marqués",
+  "it": "Momenti segnati",
+  "ja": "マークした瞬間",
+  "ko": "표시한 순간",
+  "pt-BR": "Momentos marcados",
+  "zh-Hans": "已标记的时刻"
+ },
+ "Save marked frames": {
+  "de": "Markierte Bilder sichern",
+  "es": "Guardar fotogramas marcados",
+  "fr": "Enregistrer les images marquées",
+  "it": "Salva i fotogrammi segnati",
+  "ja": "マークしたフレームを保存",
+  "ko": "표시한 프레임 저장",
+  "pt-BR": "Salvar quadros marcados",
+  "zh-Hans": "保存已标记的帧"
+ },
+ "Save every marked moment as a picture next to the recording": {
+  "de": "Jeden markierten Moment als Bild neben der Aufnahme sichern",
+  "es": "Guarda cada momento marcado como imagen junto a la grabación",
+  "fr": "Enregistrer chaque instant marqué comme image à côté de l'enregistrement",
+  "it": "Salva ogni momento segnato come immagine accanto alla registrazione",
+  "ja": "マークした瞬間をすべて録画の横に画像として保存",
+  "ko": "표시한 모든 순간을 녹화 옆에 사진으로 저장",
+  "pt-BR": "Salva cada momento marcado como imagem ao lado da gravação",
+  "zh-Hans": "将每个已标记的时刻保存为录制旁边的图片"
+ },
+ "Remove this moment": {
+  "de": "Diesen Moment entfernen",
+  "es": "Quitar este momento",
+  "fr": "Retirer cet instant",
+  "it": "Rimuovi questo momento",
+  "ja": "この瞬間を削除",
+  "ko": "이 순간 제거",
+  "pt-BR": "Remover este momento",
+  "zh-Hans": "移除此时刻"
+ },
+ "Marked moment": {
+  "de": "Markierter Moment",
+  "es": "Momento marcado",
+  "fr": "Instant marqué",
+  "it": "Momento segnato",
+  "ja": "マークした瞬間",
+  "ko": "표시한 순간",
+  "pt-BR": "Momento marcado",
+  "zh-Hans": "已标记的时刻"
+ },
+ "Go to this moment": {
+  "de": "Zu diesem Moment springen",
+  "es": "Ir a este momento",
+  "fr": "Aller à cet instant",
+  "it": "Vai a questo momento",
+  "ja": "この瞬間へ移動",
+  "ko": "이 순간으로 이동",
+  "pt-BR": "Ir para este momento",
+  "zh-Hans": "跳到此时刻"
+ },
+ "Pictures": {
+  "de": "Bilder",
+  "es": "Imágenes",
+  "fr": "Images",
+  "it": "Immagini",
+  "ja": "画像",
+  "ko": "사진",
+  "pt-BR": "Imagens",
+  "zh-Hans": "图片"
+ },
+ "Mark up": {
+  "de": "Markieren",
+  "es": "Anotar",
+  "fr": "Annoter",
+  "it": "Annota",
+  "ja": "マークアップ",
+  "ko": "표시하기",
+  "pt-BR": "Anotar",
+  "zh-Hans": "标注"
+ },
+ "Open this picture in the markup window": {
+  "de": "Dieses Bild im Markierungsfenster öffnen",
+  "es": "Abre esta imagen en la ventana de anotación",
+  "fr": "Ouvrir cette image dans la fenêtre d'annotation",
+  "it": "Apri questa immagine nella finestra di annotazione",
+  "ja": "この画像をマークアップ画面で開く",
+  "ko": "이 사진을 표시 창에서 열기",
+  "pt-BR": "Abrir esta imagem na janela de anotação",
+  "zh-Hans": "在标注窗口中打开此图片"
+ },
+ "Saved 1 picture next to the recording": {
+  "de": "1 Bild neben der Aufnahme gesichert",
+  "es": "1 imagen guardada junto a la grabación",
+  "fr": "1 image enregistrée à côté de l'enregistrement",
+  "it": "1 immagine salvata accanto alla registrazione",
+  "ja": "画像 1 枚を録画の横に保存しました",
+  "ko": "사진 1장을 녹화 옆에 저장했습니다",
+  "pt-BR": "1 imagem salva ao lado da gravação",
+  "zh-Hans": "已在录制旁保存 1 张图片"
+ },
+ "Saved {1} pictures next to the recording": {
+  "de": "{1} Bilder neben der Aufnahme gesichert",
+  "es": "{1} imágenes guardadas junto a la grabación",
+  "fr": "{1} images enregistrées à côté de l'enregistrement",
+  "it": "{1} immagini salvate accanto alla registrazione",
+  "ja": "画像 {1} 枚を録画の横に保存しました",
+  "ko": "사진 {1}장을 녹화 옆에 저장했습니다",
+  "pt-BR": "{1} imagens salvas ao lado da gravação",
+  "zh-Hans": "已在录制旁保存 {1} 张图片"
+ },
+ "Mark at least one moment first.": {
+  "de": "Markiere zuerst mindestens einen Moment.",
+  "es": "Marca primero al menos un momento.",
+  "fr": "Marquez d'abord au moins un instant.",
+  "it": "Segna prima almeno un momento.",
+  "ja": "先に少なくとも 1 つの瞬間をマークしてください。",
+  "ko": "먼저 순간을 하나 이상 표시하세요.",
+  "pt-BR": "Marque primeiro pelo menos um momento.",
+  "zh-Hans": "请先至少标记一个时刻。"
+ },
+ "The clip would be only {1} long. Set where it starts and ends first (I and O).": {
+  "de": "Der Clip wäre nur {1} lang. Lege zuerst Anfang und Ende fest (I und O).",
+  "es": "El clip duraría solo {1}. Primero define dónde empieza y termina (I y O).",
+  "fr": "Le clip ne durerait que {1}. Définissez d'abord son début et sa fin (I et O).",
+  "it": "La clip durerebbe solo {1}. Prima imposta dove inizia e finisce (I e O).",
+  "ja": "クリップの長さは {1} しかありません。先に開始位置と終了位置を設定してください (I と O)。",
+  "ko": "클립이 {1}밖에 되지 않습니다. 먼저 시작과 끝을 지정하세요 (I와 O).",
+  "pt-BR": "O clipe teria apenas {1}. Defina primeiro onde começa e termina (I e O).",
+  "zh-Hans": "剪辑只有 {1} 长。请先设置起点和终点（I 和 O）。"
+ }
+}

@@ -261,6 +261,8 @@ pub fn run() {
             crate::edit::trim_state,
             crate::edit::trim_plan,
             crate::edit::trim_apply,
+            crate::edit::frames_save,
+            crate::edit::still_markup,
             crate::edit::trim_open_last,
             reveal,
             list_cameras,

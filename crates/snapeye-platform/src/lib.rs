@@ -191,6 +191,21 @@ pub fn inspect_video(path: &std::path::Path) -> Result<snapeye_core::trim::Video
     }
 }
 
+/// The picture shown at `time_us` in a recorded video, at full size.
+pub fn extract_frame(path: &std::path::Path, time_us: u64) -> Result<snapeye_core::Frame> {
+    #[cfg(windows)]
+    {
+        win::trim::extract_frame(path, time_us)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, time_us);
+        Err(Error::Unsupported(
+            "taking a picture from a video is not implemented on this platform yet",
+        ))
+    }
+}
+
 /// Write the part of `src` that `plan` selects to `dst`. Copies without re-encoding when the plan says so.
 pub fn trim_video(
     src: &std::path::Path,
