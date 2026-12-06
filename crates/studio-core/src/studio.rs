@@ -4260,15 +4260,18 @@ impl Studio {
         }
         let mut gallery: Vec<Value> = Vec::new();
         let place = |a: crate::bug::Anchor, m: f32, s: f32, aspect: f32| json!({"anchor": a, "margin_pct": m, "size_pct": s, "aspect": aspect});
+        // A request the page sends as it is to get this design's picture (op design_preview).
+        let thumb = |id: &str| json!({"op": "design_preview", "preset": id, "width": 320, "moment": "hold"});
         for sp in crate::design_presets::presets() {
             let d = (sp.design)();
             out.push(json!({
                 "kind": "design_preset", "id": sp.id, "name": sp.name, "group": sp.group, "own": false,
                 "place": place(sp.anchor, sp.margin_pct, sp.size_pct, d.aspect),
-                "fields": d.fields,
+                "fields": d.fields, "thumbnail": thumb(sp.id),
             }));
             gallery.push(json!({
                 "source": "design_preset", "type": sp.group, "id": sp.id, "name": sp.name, "own": false,
+                "thumbnail": thumb(sp.id),
                 "add": {"press": "design_add", "arg": {"preset": sp.id}},
             }));
         }
@@ -4276,14 +4279,19 @@ impl Studio {
             out.push(json!({
                 "kind": "design_preset", "id": sd.id, "name": sd.name, "group": sd.group, "own": true,
                 "place": place(sd.anchor, sd.margin_pct, sd.size_pct, sd.design.aspect),
-                "fields": sd.design.fields,
+                "fields": sd.design.fields, "thumbnail": thumb(&sd.id),
             }));
             gallery.push(json!({
                 "source": "design_preset", "type": sd.group, "id": sd.id, "name": sd.name, "own": true,
+                "thumbnail": thumb(&sd.id),
                 "add": {"press": "design_add", "arg": {"preset": sd.id}},
                 "delete": {"press": "design_delete_preset", "arg": {"preset": sd.id}},
             }));
         }
+        let area =
+            |id: &str, a: crate::bug::SafeArea| json!({"id": id, "inset_pct": a.inset() * 100.0});
+        out.push(json!({"kind": "design_safe_area", "current": serde_json::to_value(p.bug.safe_area).unwrap_or(Value::Null),
+            "options": [area("off", crate::bug::SafeArea::Off), area("action", crate::bug::SafeArea::Action), area("title", crate::bug::SafeArea::Title)]}));
         for (name, style, bold) in BUNDLED_FONTS {
             out.push(json!({"kind": "design_font", "family": name, "style": style, "bold": bold, "weights": if bold { vec![400, 700] } else { vec![400] }, "source": "bundled"}));
         }

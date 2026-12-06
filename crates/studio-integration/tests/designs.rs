@@ -69,6 +69,28 @@ fn the_state_lists_designs_fonts_and_animations() {
         assert!(ids.contains(&want), "{want} in {ids:?}");
     }
     assert!(anim["easings"].as_array().unwrap().len() >= 5);
+    // The editor needs no constants: safe-area margins (percent) and a thumbnail request per design.
+    let safe = items
+        .iter()
+        .find(|i| i["kind"] == "design_safe_area")
+        .unwrap();
+    let inset = |id: &str| {
+        safe["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == id)
+            .unwrap()["inset_pct"]
+            .as_f64()
+            .unwrap()
+    };
+    assert_eq!(
+        (inset("off"), inset("action"), inset("title")),
+        (0.0, 3.5, 5.0)
+    );
+    let first = items.iter().find(|i| i["kind"] == "design_preset").unwrap();
+    assert_eq!(first["thumbnail"]["op"], "design_preview");
+    assert_eq!(first["thumbnail"]["preset"], first["id"]);
 }
 
 #[test]

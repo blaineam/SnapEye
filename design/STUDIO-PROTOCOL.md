@@ -347,7 +347,7 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
     text can follow one another. Total time in is the duration plus one stagger per step after the first.
   - **State items.** `{"kind":"design_preset", id, name, group (lower_third, strap, headline, bug,
     card, quote, or own), own, place: {anchor, margin_pct, size_pct, aspect}, fields}` for every shipped
-    and saved design; `{"kind":"design_font", family, style, bold, weights: [400, 700], source:"bundled"}` (the real weights: regular, and bold where the family has a bold file; a text layer takes `bold`, and other weights wait for more font files) (eight open-licence
+    and saved design; `{"kind":"design_safe_area", current, options:[{id, inset_pct}]}` (the margins in percent, so an editor snaps without constants); every `design_preset` item and its gallery entry carries `thumbnail`, a ready `design_preview` request (send it as is for the picture); `{"kind":"design_font", family, style, bold, weights: [400, 700], source:"bundled"}` (the real weights: regular, and bold where the family has a bold file; a text layer takes `bold`, and other weights wait for more font files) (eight open-licence
     families, listed in `studio-video/assets/fonts/README.md`; any other family name draws in Noto
     Sans, and any letter a family lacks comes from the next font that has it, including the platform's
     CJK font); `{"kind":"design_anim", anims: [{id, label}], easings: [{id, label}]}`; and
