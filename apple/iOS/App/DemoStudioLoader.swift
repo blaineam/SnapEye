@@ -10,6 +10,8 @@ import SnapEyeKit
 @MainActor
 final class DemoStudioLoader {
     static let loadedKey = "studio.demo.loaded", clearedKey = "studio.demo.cleared"
+    /// A phone draws the samples at 1280x720 (several photographs ten times a second; 1920x1080 costs memory and battery for little).
+    nonisolated static let pushWidth = 1280, pushHeight = 720
     let host: StudioHost
     let defaults: UserDefaults
     private(set) var manifest: DemoStudioManifest?
@@ -38,11 +40,13 @@ final class DemoStudioLoader {
     /// The engine starts fresh each launch, so the samples load every launch until the person clears them (which is remembered).
     var shouldLoad: Bool { available && !defaults.bool(forKey: Self.clearedKey) && !upgradedFromAnOwnSetup }
 
-    static let addedKey = "studio.demo.added", removedKey = "studio.demo.removed", usedBeforeKey = "NSWindow Frame SnapEyeStudio"
-    /// A person who already used Studio before samples existed (the window remembers its frame) keeps what they have: no samples.
+    static let addedKey = "studio.demo.added", removedKey = "studio.demo.removed"
     /// On iOS the engine starts fresh every launch and nothing of a person's own is saved by it, so there is no set-up to protect here.
     var upgradedFromAnOwnSetup: Bool { false }
-    var removedByHand: Set<String> { Set(defaults.stringArray(forKey: Self.removedKey) ?? []) }
+    var removedByHand: Set<String> {
+        // picture sources can never have been deleted by hand (they are not listed); an earlier build remembered them as deleted
+        Set(defaults.stringArray(forKey: Self.removedKey) ?? []).subtracting(manifest?.pictureSources().map(\.id) ?? [])
+    }
     private var added: Set<String> { Set(defaults.stringArray(forKey: Self.addedKey) ?? []) }
 
     /// Remember samples the person deleted by hand (they were added and are no longer there), so they do not come back.
@@ -69,14 +73,26 @@ final class DemoStudioLoader {
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }
-        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID))), forKey: Self.addedKey)
+        dropStarterPlaceholders()
+
         if let st = m.start {          // the opening state: the program scene on air, the next one in preview
             _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
         }
         for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
+        // Only what the engine lists as items can later be found missing: picture sources are never listed, and must not
+        // be mistaken for samples the person deleted.
+        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID)).intersection(presentIDs())), forKey: Self.addedKey)
         defaults.set(true, forKey: Self.loadedKey)
         startFeeding()
         return true
+    }
+
+    /// A new set-up starts with flat colour placeholder scenes, an unused rundown and two empty microphones; with the sample
+    /// studio on screen they only get in the way. (This runs after the samples are in, so the program is already a sample.)
+    private func dropStarterPlaceholders() {
+        for cue in ["welcome", "message", "close"] { _ = host.dispatch(["op": "press", "id": "cue_remove", "arg": ["id": cue]]) }
+        for source in ["cam1", "cam2", "standby"] { _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": source]]) }   // takes wide, close-up and stand by with them
+        for mic in ["mic1", "mic2"] { _ = host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": mic]]) }
     }
 
     private func press(_ id: String, _ arg: [String: Any]) -> [String: Any]? {
@@ -99,7 +115,8 @@ final class DemoStudioLoader {
         case .layers(let scene, let tiles):
             let wire = tiles.map { t -> [String: Any] in
                 ["slot": t.slot, "rect": ["x": t.rect[0], "y": t.rect[1], "w": t.rect[2], "h": t.rect[3]], "z": 0,
-                 "style": t.frame ? ["border": ["width": 4, "color": [1.0, 1.0, 1.0]], "corner_radius": 12] : [:]]
+                 // border width is a fraction of the canvas width, colour 0-255, corner radius a fraction of the tile's shorter side
+                 "style": t.frame ? ["border": ["width": 0.003, "color": [255, 255, 255]], "corner_radius": 0.06, "shadow": true] : [:]]
             }
             _ = press("layout_save", ["name": "Sample \(scene)", "tiles": wire])
             let layouts = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]])?.filter { $0["kind"] as? String == "layout" && $0["custom"] as? Bool == true }
@@ -139,30 +156,29 @@ final class DemoStudioLoader {
             guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return }
             let w = Double(width) * tr.scale, h = Double(height) * tr.scale
-            ctx.interpolationQuality = .medium
+            ctx.interpolationQuality = .high
             ctx.draw(image, in: CGRect(x: (Double(width) - w) / 2 + tr.dx * Double(width), y: (Double(height) - h) / 2 + tr.dy * Double(height), width: w, height: h))
         }
         return px
     }
 
-    func startFeeding() {
+    private func startFeeding() {
         task?.cancel()
         let pics = pictures, mo = motions, scenePic = scenePicture, host = host
         task = Task.detached(priority: .utility) {
             let t0 = Date(); var tick = 0
             while !Task.isCancelled {
                 let t = Date().timeIntervalSince(t0)
-                for (id, img) in pics {
-                    let px = Self.frame(img, motion: mo[id], at: t)
-                    _ = host.pushFrame(source: id, width: 1280, height: 720, rgba: Data(px))
-                }
+                // one rendering per picture and tick, at the canvas's size; a single-picture scene gets the same bytes
+                var rendered: [String: [UInt8]] = [:]
+                for (id, img) in pics { rendered[id] = Self.frame(img, motion: mo[id], at: t, width: Self.pushWidth, height: Self.pushHeight) }
+                for (id, px) in rendered { _ = host.pushFrame(source: id, width: Self.pushWidth, height: Self.pushHeight, rgba: Data(px)) }
                 for (sceneID, picID) in scenePic {
-                    guard let img = pics[picID] else { continue }
-                    let px = Self.frame(img, motion: mo[picID], at: t)
-                    _ = host.pushFrame(source: sceneID, width: 1280, height: 720, rgba: Data(px))
+                    guard let px = rendered[picID] else { continue }
+                    _ = host.pushFrame(source: sceneID, width: Self.pushWidth, height: Self.pushHeight, rgba: Data(px))
                 }
                 tick += 1
-                try? await Task.sleep(nanoseconds: 66_000_000)
+                try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
     }
@@ -174,8 +190,15 @@ final class DemoStudioLoader {
         stop()
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         func ids(_ kind: String) -> [String] { items.filter { $0["kind"] as? String == kind }.compactMap { $0["id"] as? String } }
-        // Samples cannot be removed while on air: cut to one of the person's own scenes first.
-        if let own = ids("scene").first(where: { !DemoStudioManifest.isSample($0) }) { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
+        // Samples cannot be removed while on air: cut to one of the person's own scenes first; with none left, one empty scene
+        // is made (never the colour placeholders again).
+        let builtins: Set<String> = ["pause-card", "audio-only"]
+        var own = ids("scene").first { !DemoStudioManifest.isSample($0) && !builtins.contains($0) }
+        if own == nil {
+            _ = press("source_add", ["id": "scene-1", "name": tr("Scene 1"), "scene": true, "kind": ["type": "phone", "peer": "scene-1"]])
+            own = "scene-1"
+        }
+        if let own { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
         for sc in ids("scene") where DemoStudioManifest.isSample(sc) { _ = press("layout_clear", ["scene": sc]) }
         let steps = DemoStudioPlan.clearSteps(sceneIDs: ids("scene"), overlayIDs: ids("overlay"), cueIDs: ids("cue"), channelIDs: ids("channel"), mediaIDs: ids("media_item"), sourceIDs: pictures.keys.map { $0 })
         lastRefusals = []
