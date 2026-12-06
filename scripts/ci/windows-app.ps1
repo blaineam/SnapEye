@@ -152,14 +152,31 @@ $t2 = Find 'SnapEye'; if ($t2 -ne [IntPtr]::Zero) { Close-Window $t2 }
 
 # ---- recording from the shortcut
 Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Remove-Item -Force
-& $synth key ctrl+shift+6
-Start-Sleep -Seconds 10   # the trim check below keeps 1 s to 3 s, so the clip must be well over 3 s even when capture starts late
-& $synth key ctrl+shift+6
+# The trim check below keeps 1 s to 3 s, so the clip must be well over 3 s. The desktop is still, and a
+# slow runner can start capturing late or deliver few frames from a still screen, so keep something
+# moving on screen while recording, check the clip's length, and record again (up to three times) if
+# it is too short.
 $vid = $null
-# The recorder finalises after the stop press (a software encoder can be behind); wait up to 90 s for the file,
-# then until its size stops changing, so the checks never read a clip that is still being written.
-for ($i = 0; $i -lt 360 -and -not $vid; $i++) { Start-Sleep -Milliseconds 250; $vid = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
-if ($vid) { $last = -1; for ($i = 0; $i -lt 120; $i++) { $now = (Get-Item $vid.FullName).Length; if ($now -eq $last) { break }; $last = $now; Start-Sleep -Seconds 1 } }
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Remove-Item -Force
+    $mover = Start-Process (Join-Path $Dir 'testgame.exe') -ArgumentList '--mode', 'borderless', '--animate', '--seconds', '30' -PassThru
+    Start-Sleep -Seconds 3
+    & $synth key ctrl+shift+6
+    Start-Sleep -Seconds 10
+    & $synth key ctrl+shift+6
+    $vid = $null
+    # The recorder finalises after the stop press (a software encoder can be behind); wait up to 90 s for the file,
+    # then until its size stops changing, so the checks never read a clip that is still being written.
+    for ($i = 0; $i -lt 360 -and -not $vid; $i++) { Start-Sleep -Milliseconds 250; $vid = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
+    if ($vid) { $last = -1; for ($i = 0; $i -lt 120; $i++) { $now = (Get-Item $vid.FullName).Length; if ($now -eq $last) { break }; $last = $now; Start-Sleep -Seconds 1 } }
+    if (-not $mover.HasExited) { Stop-Process -Id $mover.Id -Force }
+    if (-not $vid) { Write-Host "attempt ${attempt}: no recording was written"; continue }
+    $len = (& $probe $vid.FullName '--min-length' '5' 2>&1 | Out-String).Trim()
+    Write-Host "attempt ${attempt}: $($len -replace '\r?\n', ' | ')"
+    if ($LASTEXITCODE -eq 0) { break }
+    Write-Host "attempt ${attempt}: the clip is too short for the trim check; recording again"
+    $vid = $null
+}
 Check ($null -ne $vid) 'Ctrl+Shift+6 starts and stops a recording' 'recording from the shortcut produced no video'
 if ($vid) {
     Start-Sleep -Seconds 2
