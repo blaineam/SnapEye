@@ -70,13 +70,18 @@ final class StudioController: ObservableObject {
         let host = host
         pump = Task { [weak self] in
             var tick = 0
+            var thumbs: [String: CGImage] = [:]
             while !Task.isCancelled {
+                if let me = self, tick % 150 == 10 || (tick < 150 && tick % 30 == 10) { me.watchThumbnails() }
+                if let me = self, tick % 6 == 0 {
+                    for sc in me.model.state.scenes { if let t = host.thumbnail(sc.itemID), let img = Self.image((t.width, t.height, t.rgba)) { thumbs[sc.itemID] = img } }
+                }
                 let pics = await Task.detached { (host.frame(preview: false), host.frame(preview: tick % 3 == 0), host.pilotListening) }.value
                 guard let self else { return }
                 if tick % 30 == 29 { self.demo.noteRemovals(presentIDs: self.demo.presentIDs()) }
                 if let p = pics.0 { self.frames.push(.main, width: p.width, height: p.height, rgba: p.rgba) }
                 if tick % 3 == 0 {
-                    self.pictures = StudioPictures(program: pics.0.flatMap(Self.image), preview: pics.1.flatMap(Self.image))
+                    self.pictures = StudioPictures(program: pics.0.flatMap(Self.image), preview: pics.1.flatMap(Self.image), thumbs: thumbs)
                 }
                 // The engine reports `listening` when it wants sound; with Apple's recogniser it only says armed.
                 let wantsMic = pics.2 || (self.externalSpeech && self.model.state.follow?.raw["state"]?.string == "armed")
@@ -88,6 +93,13 @@ final class StudioController: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
+    }
+
+    /// Ask the engine for the strip's small pictures of every scene (renewed every few seconds while the window is open).
+    func watchThumbnails() {
+        let ids = model.state.scenes.map(\.itemID)
+        guard !ids.isEmpty else { return }
+        host.dispatch(["op": "press", "id": "thumbnails_watch", "arg": ["client": "mac-strip", "scenes": ids, "max_w": 320, "fps": 5]])
     }
 
     func stop() {
