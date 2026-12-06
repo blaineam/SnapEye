@@ -341,10 +341,12 @@ impl Program {
         fx: &SceneFx,
     ) -> (Frame, Vec<String>) {
         let slots = &self.slots;
+        let mut fx = fx.clone();
+        fx.whole.extend(shown_whole(project));
         let missing = match project.scene(scene) {
             Some(s) => {
                 self.comp
-                    .render_scene(s, &|id| slots.get(id).map(Slot::shown), fx, &self.out)
+                    .render_scene(s, &|id| slots.get(id).map(Slot::shown), &fx, &self.out)
             }
             None => {
                 self.comp.clear(&self.out);
@@ -367,6 +369,7 @@ impl Program {
         // Scenes that use a layout are drawn from their resolved tiles.
         let mut over: HashMap<String, Scene> = HashMap::new();
         let mut fx = fx.clone();
+        fx.whole.extend(shown_whole(project));
         for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
             if let Some(tiles) = self.scene_tiles.get(id).cloned() {
                 let (sc, f2) = self.tiles_scene(project, id, &tiles, &fx);
@@ -442,6 +445,26 @@ impl Program {
         }
         self.comp.read(&self.out, pts)
     }
+}
+
+/// The sources whose picture is never trimmed to fill a rectangle: screens, windows, text,
+/// slides' own layer and the cards the engine draws. Cameras, phones, clips and images cover.
+pub fn shown_whole(project: &Project) -> impl Iterator<Item = String> + '_ {
+    use studio_core::scene::SourceKind as K;
+    project
+        .sources
+        .iter()
+        .filter(|s| {
+            matches!(
+                s.kind,
+                K::Screen { .. }
+                    | K::Window { .. }
+                    | K::Text { .. }
+                    | K::Generated { .. }
+                    | K::PresentationOverlay
+            )
+        })
+        .map(|s| s.id.clone())
 }
 
 /// The name plate on a tile: white text on a translucent dark bar, sized to the canvas height.

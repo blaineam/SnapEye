@@ -7,10 +7,12 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use studio_core::edit::Origin;
+use studio_core::layout::{presets, LayoutUse, TileLayer};
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Rect, Scene, Source, SourceKind};
 use studio_core::studio::Studio;
 use studio_core::time::Fps;
+use studio_video::compositor::fit;
 use studio_video::engine::Engine;
 use studio_video::program::Program;
 use studio_video::record::{MemoryFactory, MemoryStore};
@@ -40,6 +42,18 @@ fn project(w: u32, h: u32, n: usize) -> Project {
         });
     }
     p
+}
+
+/// The tiles of a scene without a layout.
+fn plain(p: &Project) -> impl Fn(&str) -> Vec<TileLayer> + '_ {
+    |id| {
+        let layers = &p.scene(id).unwrap().layers;
+        layers
+            .iter()
+            .enumerate()
+            .map(|(i, l)| TileLayer::plain(l, i as i32))
+            .collect()
+    }
 }
 
 fn solid(w: u32, h: u32, c: [u8; 4]) -> Frame {
@@ -84,7 +98,7 @@ fn shrink_keeps_the_picture_and_scenes_place_their_layers() {
         max_w: 160,
         fps: 10,
     }));
-    let made = t.update(0, &frames, &p, false);
+    let made = t.update(0, &frames, &p, &plain(&p), false);
     assert_eq!(made.len(), 4);
     let s0 = t.get("s0").unwrap();
     assert_eq!((s0.width, s0.height), (160, 90));
@@ -123,28 +137,40 @@ fn thumbnails_come_at_the_asked_rate_and_not_while_behind() {
     }));
     // A tick every 40 ms for 2 s: 5 a second is 10 thumbnails.
     let made = (0..50u64)
-        .filter(|n| !t.update(n * 40_000, &frames, &p, false).is_empty())
+        .filter(|n| {
+            !t.update(n * 40_000, &frames, &p, &plain(&p), false)
+                .is_empty()
+        })
         .count();
     assert!((9..=11).contains(&made), "{made} thumbnails in 2 s");
     // Behind: none made for a while, but not for ever (a machine that is always behind still
     // gets its strip), and one is made as soon as it catches up.
     assert!(
-        !t.update(10_000_000, &frames, &p, true).is_empty(),
+        !t.update(10_000_000, &frames, &p, &plain(&p), true)
+            .is_empty(),
         "the first after a quiet spell"
     );
     assert!(
-        t.update(10_300_000, &frames, &p, true).is_empty(),
+        t.update(10_300_000, &frames, &p, &plain(&p), true)
+            .is_empty(),
         "held off while behind"
     );
-    assert!(t.update(10_900_000, &frames, &p, true).is_empty());
+    assert!(t
+        .update(10_900_000, &frames, &p, &plain(&p), true)
+        .is_empty());
     assert!(
-        !t.update(11_100_000, &frames, &p, true).is_empty(),
+        !t.update(11_100_000, &frames, &p, &plain(&p), true)
+            .is_empty(),
         "but not beyond a second"
     );
-    assert!(!t.update(11_400_000, &frames, &p, false).is_empty());
+    assert!(!t
+        .update(11_400_000, &frames, &p, &plain(&p), false)
+        .is_empty());
     // Switched off: nothing, and nothing kept.
     t.set_request(None);
-    assert!(t.update(20_000_000, &frames, &p, false).is_empty());
+    assert!(t
+        .update(20_000_000, &frames, &p, &plain(&p), false)
+        .is_empty());
     assert!(t.get("s0").is_none());
 }
 
@@ -165,11 +191,11 @@ fn six_sources_cost_little_per_tick_at_1080p() {
         max_w: 160,
         fps: 30,
     }));
-    t.update(0, &frames, &p, false);
+    t.update(0, &frames, &p, &plain(&p), false);
     let n = 30u64;
     let began = Instant::now();
     for k in 1..=n {
-        t.update(k * 40_000, &frames, &p, false);
+        t.update(k * 40_000, &frames, &p, &plain(&p), false);
     }
     let each = began.elapsed() / n as u32;
     eprintln!("thumbnails of 6 sources and 6 scenes at 1080p: {each:?} per tick");
@@ -236,4 +262,107 @@ fn the_engine_makes_them_on_its_tick_during_a_recording_and_skips_them_when_behi
     e.set_render_delay_for_tests(None);
     e.tick(700_000).unwrap(); // catches up
     assert!(!e.tick(740_000).unwrap().thumbnails.is_empty());
+}
+
+/// Red on the left half, green on the right: shows which part of a picture ended up where.
+fn two_tone(w: u32, h: u32, left: [u8; 4], right: [u8; 4]) -> Frame {
+    let mut f = solid(w, h, left);
+    for y in 0..h as usize {
+        for x in w as usize / 2..w as usize {
+            let i = (y * w as usize + x) * 4;
+            f.rgba[i..i + 4].copy_from_slice(&right);
+        }
+    }
+    f
+}
+
+#[test]
+fn a_two_up_made_with_a_layout_shows_both_tiles_in_its_thumbnail() {
+    // The sample studio's shape: the scene keeps one plain layer and its layout places two.
+    let mut p = project(1920, 1080, 2);
+    let layout = presets::side_by_side();
+    p.scene_layouts.insert(
+        "sc0".into(),
+        LayoutUse {
+            layout: layout.id.clone(),
+            slots: [("content", "s0"), ("cam1", "s1")]
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .into(),
+        },
+    );
+    p.layouts = presets::all();
+    let studio = Studio::new(p);
+    let p = studio.project();
+    let mut frames = BTreeMap::new();
+    frames.insert("s0".to_string(), solid(1920, 1080, RED));
+    frames.insert("s1".to_string(), solid(1920, 1080, BLUE));
+    let mut t = Thumbnails::default();
+    t.set_request(Some(ThumbRequest {
+        sources: vec!["s0".into()],
+        scenes: vec!["sc0".into()],
+        max_w: 160,
+        fps: 10,
+    }));
+    t.update(0, &frames, p, &|id| studio.scene_tiles(id, 0), false);
+    let (scene, alone) = (t.get("sc0").unwrap(), t.get("s0").unwrap());
+    assert_ne!(scene.rgba, alone.rgba);
+    assert_eq!(px(scene, 40, 45), [255, 0, 0], "the first tile");
+    assert_eq!(px(scene, 120, 45), [0, 0, 255], "the second tile");
+}
+
+#[test]
+fn a_narrow_tile_shows_the_middle_of_a_wide_picture_not_a_squeezed_one() {
+    let mut p = project(1920, 1080, 1);
+    p.scenes[0].layers[0].transform.rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 0.25,
+        h: 1.0,
+    };
+    // A red band down the left eighth of the picture: trimmed away by a centred cover crop,
+    // visible if the whole picture were squeezed into the tile.
+    let mut f = solid(1920, 1080, BLUE);
+    for y in 0..1080usize {
+        for x in 0..240usize {
+            f.rgba[(y * 1920 + x) * 4..][..4].copy_from_slice(&RED);
+        }
+    }
+    let mut frames = BTreeMap::new();
+    frames.insert("s0".to_string(), f);
+    let mut t = Thumbnails::default();
+    t.set_request(Some(ThumbRequest {
+        sources: vec![],
+        scenes: vec!["sc0".into()],
+        max_w: 160,
+        fps: 10,
+    }));
+    t.update(0, &frames, &p, &plain(&p), false);
+    assert_eq!(px(t.get("sc0").unwrap(), 1, 45), [0, 0, 255]);
+
+    // A screen is never trimmed: all of it sits in the middle of the tile, black around.
+    p.sources[0].kind = SourceKind::Screen { display: 0 };
+    frames.insert("s0".to_string(), two_tone(1920, 1080, RED, BLUE));
+    t.update(1_000_000, &frames, &p, &plain(&p), false);
+    let s = t.get("sc0").unwrap();
+    assert_eq!(px(s, 20, 5), [0, 0, 0], "above the letterboxed screen");
+    assert_eq!(px(s, 5, 45), [255, 0, 0], "its left edge is kept");
+    assert_eq!(px(s, 35, 45), [0, 0, 255], "and its right edge");
+}
+
+#[test]
+fn fit_trims_to_cover_and_shrinks_to_show_whole() {
+    // 16:9 into a half-width tile: the sides go, equally.
+    let (crop, size) = fit([0.0; 4], (1920, 1080), [960.0, 1080.0], false);
+    assert_eq!((crop, size), ([0.25, 0.0, 0.25, 0.0], [960.0, 1080.0]));
+    // A tall phone picture into a wide frame: top and bottom go.
+    let (crop, _) = fit([0.0; 4], (1080, 1920), [1920.0, 1080.0], false);
+    assert!(crop[0] == 0.0 && (crop[1] - 0.3418).abs() < 0.001 && crop[1] == crop[3]);
+    // The same shape is left exactly alone.
+    assert_eq!(
+        fit([0.0; 4], (640, 360), [1920.0, 1080.0], false).0,
+        [0.0; 4]
+    );
+    // Whole: the rectangle gives way instead.
+    let (crop, size) = fit([0.0; 4], (1920, 1080), [960.0, 1080.0], true);
+    assert_eq!((crop, size), ([0.0; 4], [960.0, 540.0]));
 }

@@ -94,6 +94,37 @@ pub struct SceneFx {
     pub by_scene: HashMap<(String, usize), ChromaKey>,
     /// Tile styling for one layer of one scene (rounded corners, border, shadow, name label).
     pub tiles: HashMap<(String, usize), TileFx>,
+    /// Sources always shown whole inside their rectangle (screens, windows, cards): see [`fit`].
+    pub whole: std::collections::HashSet<String>,
+}
+
+/// How a picture goes into a rectangle without being stretched. `crop` is what the layer asks
+/// for (left, top, right, bottom as fractions of the picture), `src` the picture's size and `dst`
+/// the rectangle's size in pixels. Returns the crop to sample and the size to draw, centred on
+/// the rectangle. By default the picture covers the rectangle and the overflow is trimmed
+/// equally from both sides; with `whole` all of it is shown and the rectangle is not filled.
+pub fn fit(crop: [f32; 4], src: (u32, u32), dst: [f32; 2], whole: bool) -> ([f32; 4], [f32; 2]) {
+    let [l, t, r, b] = crop;
+    let (w, h) = (1.0 - l - r, 1.0 - t - b);
+    let (pw, ph) = (w * src.0 as f32, h * src.1 as f32);
+    if pw <= 0.0 || ph <= 0.0 || dst[0] <= 0.0 || dst[1] <= 0.0 {
+        return (crop, dst);
+    }
+    // How much wider the picture is than the rectangle.
+    let wider = (pw / ph) / (dst[0] / dst[1]);
+    if (wider - 1.0).abs() < 0.005 {
+        (crop, dst)
+    } else if whole && wider > 1.0 {
+        (crop, [dst[0], dst[1] / wider])
+    } else if whole {
+        (crop, [dst[0] * wider, dst[1]])
+    } else if wider > 1.0 {
+        let cut = w * (1.0 - 1.0 / wider) / 2.0;
+        ([l + cut, t, r + cut, b], dst)
+    } else {
+        let cut = h * (1.0 - wider) / 2.0;
+        ([l, t + cut, r, b + cut], dst)
+    }
 }
 
 /// How a tile is dressed, in canvas pixels and colours.
@@ -622,6 +653,12 @@ impl Compositor {
                 Keying::None
             };
             let mut place = self.layer_place(l);
+            (place.crop, place.size) = fit(
+                place.crop,
+                (img.width, img.height),
+                place.size,
+                fx.whole.contains(&l.source),
+            );
             if let Some(t) = fx.tiles.get(&(scene.id.clone(), i)) {
                 if t.shadow {
                     let blur = (self.height as f32 * 0.03).max(4.0);

@@ -908,9 +908,14 @@ impl Engine {
             self.fail_recording(now, &e);
         }
         self.aim_windows();
-        let made_thumbs = self
-            .thumbs
-            .update(now, &self.last, self.studio.project(), self.behind);
+        let studio = &self.studio;
+        let made_thumbs = self.thumbs.update(
+            now,
+            &self.last,
+            studio.project(),
+            &|id| studio.scene_tiles(id, now),
+            self.behind,
+        );
         let plan = Plan::from_studio(&mut self.studio, now);
         let mut tiles = std::collections::HashMap::new();
         for id in plan.outgoing.iter().chain(plan.incoming.iter()) {

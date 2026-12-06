@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Android app: a Quick Settings tile starts or stops a screen recording, and the Remote tab uses two columns on tablets and phones held sideways.
+
+- Studio: a picture is no longer stretched to the shape of its tile or layer. Cameras, phones, clips and images fill it with the overflow trimmed evenly from the centre (a two-up showed people squeezed to half their width); screens, windows and cards are shown whole.
+- Studio: the scene strip's small picture of a layered scene (two-up, picture in picture, screen and camera) shows every tile, not only the first source.
+
 - Opening a show or applying a preset no longer goes on air. It selects the show's destinations for the next Go Live, starts nothing and leaves a running stream alone; the destinations screens say when the choice is narrower than everything or waits for the next Go Live, and offer "Use all of them" (nine languages). Before, opening a show with destinations started streaming to them and stopped any other stream.
 
 - Android app: the Remote tab is a control surface for the computer's Studio (on air and preview marks, a strip of scenes, a mixer with moving meters, mute and faders, titles with show and hide), reads the computer only while it is in front, and can be tried with no computer against a clearly marked sample studio. The Camera tab can be tried on the phone alone, with nothing sent.

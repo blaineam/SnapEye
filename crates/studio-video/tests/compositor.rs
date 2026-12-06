@@ -545,3 +545,32 @@ fn parallel_callers_share_one_device() {
         assert_eq!(t.join().unwrap(), i as u8 * 40);
     }
 }
+
+#[test]
+fn a_tile_of_another_shape_is_cover_cropped_not_stretched() {
+    let Some(mut r) = rig() else { return };
+    // Red down the left eighth, blue elsewhere.
+    let mut f = Frame::solid(W, H, [0, 0, 255, 255], 0);
+    for y in 0..H as usize {
+        for x in 0..W as usize / 8 {
+            f.rgba[(y * W as usize + x) * 4..][..4].copy_from_slice(&RED);
+        }
+    }
+    r.add("a", &f);
+    let mut l = Layer::full("a");
+    l.transform.rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 0.5,
+        h: 1.0,
+    };
+    let s = scene(vec![l]);
+    // Half the width: the middle half of the picture fills it, so the red band is trimmed.
+    expect_px(&r.render(&s), 2, 45, [0, 0, 255, 255], 2);
+    // Shown whole instead: the band is there, and the tile is letterboxed on black.
+    let mut fx = SceneFx::default();
+    fx.whole.insert("a".into());
+    let out = r.scene(&s, &fx);
+    expect_px(&out, 2, 45, RED, 2);
+    expect_px(&out, 40, 5, [0, 0, 0, 255], 2);
+}

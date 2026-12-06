@@ -272,6 +272,16 @@ cleanup_loudness
   and the state item `{"kind":"thumbnails", sources, scenes, max_w, fps, versions: {id: n}}` lets a
   shell see which changed: it then fetches just those through the host's picture channel (a
   `thumbnail` request returning a JPEG or PNG for an id), never a picture per tick in JSON.
+  A scene's thumbnail is what it would put on the program: its layout's tiles (or plain layers) in
+  drawing order with their rectangles, fit, crops, mirroring and borders, without titles or
+  overlays. It is drawn on the processor from the shrunk source pictures, never on the program's
+  GPU path, and is skipped while the show is behind.
+- **How a picture fits a rectangle** (layers and layout tiles alike): never stretched. The layer's
+  own crop and zoom are applied first. Cameras, phones, NDI, clips and images then **cover** the
+  rectangle, with the overflow trimmed equally from both sides (anchored at the centre). Screens,
+  windows, text, the pause card, the visualizer and the presentation layer are shown **whole**,
+  centred, with the rest of the rectangle left as what is behind it. To move what survives a
+  cover, use the tile's `crop` or `zoom` with `zoom_at`.
 
 ## Host extras (preview guides, pause card, audio-only, thumbnail pictures)
 

@@ -1,15 +1,19 @@
 //! Live thumbnails for the operator's strip: a small picture of every source and every scene at a
 //! few frames a second, made from the newest source pictures with a strided box sample (a few
 //! thousand pixel reads each, no GPU round trip, no copy of the big picture). A scene's thumbnail
-//! is its visible layers placed from their rectangles over black (cropping and mirroring are
-//! followed; rotation, keys, titles and overlays are not: it is a strip, not a monitor).
+//! is what it would put on the program: its layout's tiles (or its plain layers) in drawing
+//! order, fitted as the compositor fits them, with crops, mirroring, opacity and tile borders;
+//! rotation, keys, titles and overlays are left out (it is a strip, not a monitor).
 
 use std::collections::BTreeMap;
 
+use studio_core::layout::TileLayer;
 use studio_core::project::Project;
 use studio_core::time::Micros;
 
+use crate::compositor::fit;
 use crate::frame::Frame;
+use crate::program::shown_whole;
 
 /// What to make thumbnails of, and how often.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +91,7 @@ impl Thumbnails {
         now: Micros,
         sources: &BTreeMap<String, Frame>,
         project: &Project,
+        scene_tiles: &dyn Fn(&str) -> Vec<TileLayer>,
         behind: bool,
     ) -> Vec<String> {
         let Some(req) = self.req.clone() else {
@@ -104,10 +109,18 @@ impl Thumbnails {
         let mut small: BTreeMap<&str, Frame> = BTreeMap::new();
         // Every source any asked-for scene needs, as well as the ones asked for themselves.
         let mut want: Vec<&str> = req.sources.iter().map(String::as_str).collect();
-        for sc in req.scenes.iter().filter_map(|id| project.scene(id)) {
-            for l in &sc.layers {
-                want.push(l.source.as_str());
-            }
+        let scenes: Vec<(&String, Vec<TileLayer>)> = req
+            .scenes
+            .iter()
+            .filter(|id| project.scene(id).is_some())
+            .map(|id| {
+                let mut tiles = scene_tiles(id);
+                tiles.sort_by_key(|t| t.z);
+                (id, tiles)
+            })
+            .collect();
+        for (_, tiles) in &scenes {
+            want.extend(tiles.iter().map(|t| t.layer.source.as_str()));
         }
         want.sort_unstable();
         want.dedup();
@@ -131,43 +144,54 @@ impl Thumbnails {
             ((req.max_w as f32 * canvas.height as f32 / canvas.width.max(1) as f32).round() as u32)
                 .max(1),
         );
-        for id in &req.scenes {
-            let Some(sc) = project.scene(id) else {
-                continue;
-            };
+        let whole: Vec<String> = shown_whole(project).collect();
+        for (id, tiles) in &scenes {
             let mut px = [0u8, 0, 0, 255].repeat(tw as usize * th as usize);
-            for l in sc.layers.iter().filter(|l| l.visible) {
-                if let Some(src) = small.get(l.source.as_str()) {
-                    place(&mut px, (tw, th), src, l);
+            for tile in tiles.iter().filter(|t| t.layer.visible) {
+                if let Some(src) = small.get(tile.layer.source.as_str()) {
+                    place(
+                        &mut px,
+                        (tw, th),
+                        src,
+                        tile,
+                        whole.contains(&tile.layer.source),
+                    );
                 }
             }
-            self.newest.insert(id.clone(), Frame::new(tw, th, px, now));
-            made.push(id.clone());
+            self.newest
+                .insert((*id).clone(), Frame::new(tw, th, px, now));
+            made.push((*id).clone());
         }
         made
     }
 }
 
-/// Draw one layer's thumbnail into the scene thumbnail: its rectangle, its crop and mirror, its
-/// opacity.
-fn place(px: &mut [u8], size: (u32, u32), src: &Frame, l: &studio_core::scene::Layer) {
+/// Draw one tile into the scene thumbnail: its rectangle, its fit, crop and mirror, its opacity
+/// and its border.
+fn place(px: &mut [u8], size: (u32, u32), src: &Frame, tile: &TileLayer, whole: bool) {
     let (tw, th) = (size.0 as f32, size.1 as f32);
+    let l = &tile.layer;
     let r = l.transform.rect;
-    let (x0, y0) = ((r.x * tw).round() as i32, (r.y * th).round() as i32);
-    let (w, h) = (
-        ((r.w * tw).round() as i32).max(1),
-        ((r.h * th).round() as i32).max(1),
-    );
     let c = l.transform.crop;
-    let (sw, sh) = (src.width as f32, src.height as f32);
-    // The part of the picture that is shown.
-    let (cl, ct) = (c.left.clamp(0.0, 0.95), c.top.clamp(0.0, 0.95));
-    let (cr, cb) = (c.right.clamp(0.0, 0.95), c.bottom.clamp(0.0, 0.95));
-    let (vx, vy) = (cl * sw, ct * sh);
-    let (vw, vh) = (
-        ((1.0 - cl - cr) * sw).max(1.0),
-        ((1.0 - ct - cb) * sh).max(1.0),
+    let crop = [c.left, c.top, c.right, c.bottom].map(|v| v.clamp(0.0, 0.95));
+    let (crop, draw) = fit(crop, (src.width, src.height), [r.w * tw, r.h * th], whole);
+    let x0 = (r.x * tw + (r.w * tw - draw[0]) / 2.0).round() as i32;
+    let y0 = (r.y * th + (r.h * th - draw[1]) / 2.0).round() as i32;
+    let (w, h) = (
+        (draw[0].round() as i32).max(1),
+        (draw[1].round() as i32).max(1),
     );
+    // The part of the picture that is shown.
+    let (sw, sh) = (src.width as f32, src.height as f32);
+    let (vx, vy) = (crop[0] * sw, crop[1] * sh);
+    let (vw, vh) = (
+        ((1.0 - crop[0] - crop[2]) * sw).max(1.0),
+        ((1.0 - crop[1] - crop[3]) * sh).max(1.0),
+    );
+    let border = tile.style.border.map(|b| {
+        let width = ((b.width * tw).round() as i32).max(1);
+        (width, b.color)
+    });
     let a = l.opacity.clamp(0.0, 1.0);
     for y in 0..h {
         let ty = y0 + y;
@@ -189,10 +213,16 @@ fn place(px: &mut [u8], size: (u32, u32), src: &Frame, l: &studio_core::scene::L
             let sy = ((vy + v * vh) as usize).min(src.height as usize - 1);
             let si = (sy * src.width as usize + sx) * 4;
             let di = (ty as usize * size.0 as usize + tx as usize) * 4;
-            let sa = f32::from(src.rgba[si + 3]) / 255.0 * a;
+            let edge = border.filter(|(b, _)| x < *b || y < *b || x >= w - *b || y >= h - *b);
+            let (rgb, sa) = match edge {
+                Some((_, color)) => (color, a),
+                None => (
+                    [src.rgba[si], src.rgba[si + 1], src.rgba[si + 2]],
+                    f32::from(src.rgba[si + 3]) / 255.0 * a,
+                ),
+            };
             for k in 0..3 {
-                px[di + k] =
-                    (f32::from(src.rgba[si + k]) * sa + f32::from(px[di + k]) * (1.0 - sa)) as u8;
+                px[di + k] = (f32::from(rgb[k]) * sa + f32::from(px[di + k]) * (1.0 - sa)) as u8;
             }
         }
     }
