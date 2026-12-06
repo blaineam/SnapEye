@@ -87,7 +87,7 @@ export const designerView = {
     const d = s.designer; const ui = ctx.ui.selection;
     if (!d) return `<div class="card"><div class="empty">This engine has no title designer.</div></div>`;
     const o = d.designs.find((x) => x.id === ui.design) ?? d.designs[0]; ui.design = o?.id;
-    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dadd="${esc(p.id)}" title="${esc(p.name)}"><img data-dthumb="${esc(p.id)}" alt=""><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>`;
+    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dadd="${esc(p.id)}"${p.own ? "" : ` title="${esc(p.name)}"`}><img data-dthumb="${esc(p.id)}" alt=""><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>`;
     if (!o) return `<div class="grid">${gallery}<div class="card"><div class="empty" data-testid="design-none">Choose a preset to make your first title.</div></div></div>`;
     const L = o.design.layers.find((l) => l.id === ui.layer) ?? null;
     const inset = (d.safe.options.find((x) => x.id === d.safe.current)?.inset_pct ?? 0) / 100;

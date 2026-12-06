@@ -99,16 +99,6 @@
   "pt-BR": "Centro",
   "zh-Hans": "居中"
  },
- "Channel name": {
-  "de": "Kanalname",
-  "es": "Nombre del canal",
-  "fr": "Nom de la voie",
-  "it": "Nome del canale",
-  "ja": "チャンネル名",
-  "ko": "채널 이름",
-  "pt-BR": "Nome do canal",
-  "zh-Hans": "通道名称"
- },
  "Channel name {1}": {
   "de": "Kanalname {1}",
   "es": "Nombre del canal {1}",

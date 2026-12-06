@@ -13,7 +13,7 @@
     "guest": "node guest.mjs",
     "interop": "node interop.mjs && node interop-studio.mjs && node interop-guest.mjs",
     "studio": "node studio/studio.test.mjs",
-    "i18n": "node studio/i18n-user-content.test.mjs && node studio/i18n-guards.test.mjs && node studio/i18n.test.mjs && node i18n-app.test.mjs",
+    "i18n": "python3 ../scripts/i18n.py check && python3 ../scripts/i18n.py check --dir ../docs/app/i18n && python3 ../apple/scripts/l10n.py check && node studio/i18n-user-content.test.mjs && node studio/i18n-guards.test.mjs && node studio/i18n.test.mjs && node i18n-app.test.mjs",
     "i18n-app": "node i18n-app.test.mjs",
     "browser": "node e2e.mjs && node pwa.mjs && node a11y.mjs && node mobile.mjs && node visual.mjs",
     "slides": "node --test slides/slides.test.mjs"

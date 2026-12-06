@@ -9,16 +9,6 @@
   "pt-BR": "Adicionar canal",
   "zh-Hans": "添加声道"
  },
- "Channel name": {
-  "de": "Kanalname",
-  "es": "Nombre del canal",
-  "fr": "Nom du canal",
-  "it": "Nome del canale",
-  "ja": "チャンネル名",
-  "ko": "채널 이름",
-  "pt-BR": "Nome do canal",
-  "zh-Hans": "声道名称"
- },
  "Channel name {1}": {
   "de": "Kanalname {1}",
   "es": "Nombre del canal {1}",
@@ -198,5 +188,15 @@
   "ko": "솔로",
   "pt-BR": "Solo",
   "zh-Hans": "独听"
+ },
+ "Words {1}": {
+  "de": "Wörter {1}",
+  "es": "Texto {1}",
+  "fr": "Texte {1}",
+  "it": "Testo {1}",
+  "ja": "文字 {1}",
+  "ko": "문구 {1}",
+  "pt-BR": "Texto {1}",
+  "zh-Hans": "文字 {1}"
  }
 }

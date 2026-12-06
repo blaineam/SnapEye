@@ -55,10 +55,17 @@ async function newPage(query, viewport = { width: 1400, height: 900 }, locale = 
   page.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
   return page;
 }
+const used = new Set();
+// What the page could not translate, noting on the way which entries it did use.
+async function drain(page) {
+  const got = await page.evaluate(() => ({ missing: [...window.__i18n.missing], used: [...window.__i18n.used] }));
+  got.used.forEach((k) => used.add(k));
+  return got.missing;
+}
 async function walkStudio(page) {
   await page.waitForSelector("#rail .railbtn");
   const seen = new Set();
-  const snap = async () => { for (const s of await page.evaluate(() => [...window.__i18n.missing])) seen.add(s); };
+  const snap = async () => { for (const s of await drain(page)) seen.add(s); };
   await page.locator("#helpbtn").click().catch(() => {}); await snap(); await page.keyboard.press("Escape");
   await page.locator("#previewmode").click().catch(() => {}); await snap(); await page.locator("#previewmode").click().catch(() => {});
   const rail = await page.locator("#rail .railbtn").count();
@@ -78,6 +85,48 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   try { for (const s of await walkStudio(page)) found.add(s); } catch (e) { console.log("walk:", e.message.split("\n")[0]); }
   await page.context().close();
 }
+// Screens a walk through the tabs does not reach: they need a title made, a channel opened, a button pressed.
+{
+  const page = await newPage("");
+  await page.goto(`${studio}&i18n=audit&lang=en&wizard=done&designer=1&inputs=1&samples=1`);
+  await page.waitForSelector("#rail .railbtn");
+  const snap = async () => { await page.waitForTimeout(60); for (const s of await drain(page)) found.add(s); };
+  const press = async (sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await snap(); };
+  const area = async (panel, sub) => { await press(`#studio-rail-${panel}`); if (await page.locator(`#subtabs [role=tab]:has-text("${sub}")`).count()) await press(`#subtabs [role=tab]:has-text("${sub}")`); };
+  await snap();                                                                     // the sample banner
+  // a channel carrying sample sound, which the pretend engine never makes by itself
+  await page.evaluate(() => { const e = window.studioTest.engine, base = e.state; e.state = () => { const s = base(); return s && { ...s, mixer: { ...s.mixer, channels: s.mixer.channels.map((c, i) => (i === 2 ? { ...c, deviceState: "demo" } : c)) } }; }; });
+  await area("audio", "Mixer");
+  await press('[data-testid="ch-add"]');
+  for (const d of await page.locator("[data-chedit] > summary").all()) await d.click();
+  await snap();
+  await area("titles", "Designer");
+  await press('[data-dadd="lower-third-bar"]');
+  await page.locator('[data-testid="design-canvas"]').waitFor();
+  for (const kind of ["shape", "text"]) {
+    await press(`[data-dnew="${kind}"]`);
+    if (kind === "shape") { await page.locator("[data-dfill]").selectOption("gradient"); await snap(); }
+  }
+  await page.evaluate(() => { window.studioPickFile = async () => ["C:\\Brand\\logo.png"]; });
+  await press('[data-dnew="image"]');
+  for (const id of await page.locator("[data-dlayer]").evaluateAll((l) => l.map((e) => e.dataset.dlayer))) await press(`[data-dlayer="${id}"]`);
+  await press('[data-testid="design-show"]');
+  const g = await page.locator('[data-testid="design-grip"]').boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 90, g.y - 40, { steps: 4 }); await page.mouse.up();
+  await snap();
+  await page.locator("[data-dsavename]").fill("Mine"); await press("[data-dsave]");
+  await press('[data-testid="demo-clear"]');
+  await page.context().close();
+}
+// The screens whose translations once vanished unnoticed must stay in this audit's reach: every
+// entry of these fragments has to be shown by something above (short words are not recorded).
+// Unreachable with the pretend engine: an engine without a designer, and a video this computer can't read.
+const mustSee = async () => {
+  const never = new Set(["This engine has no title designer.", "This computer can't read this video yet: {1}"]);
+  const keys = [];
+  for (const f of ["studio-desktop", "desktop-12-06", "trim-stills"]) keys.push(...Object.keys(JSON.parse(await readFile(join(ui, "studio", "i18n", "fragments", `${f}.json`), "utf8"))));
+  return keys.filter((k) => !used.has(k) && !never.has(k) && /[A-Za-z]{3,}/.test(k));
+};
 // The shell windows call window.__TAURI__.core.invoke; a stub answers each command with the reply
 // the Rust side gives (shapes read from the page scripts), so every state and text paints.
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -119,7 +168,7 @@ async function shellPage(name, replies, query = "") {
   await page.goto(`http://127.0.0.1:${port}/${name}.html?i18n=audit&lang=en${query}`);
   await page.waitForFunction(() => window.__i18n);
   await page.waitForTimeout(250);
-  const snap = async () => { for (const s of await page.evaluate(() => [...window.__i18n.missing])) found.add(s); };
+  const snap = async () => { for (const s of await drain(page)) found.add(s); };
   return { page, snap };
 }
 const set = (page, sel, value) => page.evaluate(([s, v]) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, [sel, value]);
@@ -182,6 +231,15 @@ for (const vr of [{ ready: true, headset: "Valve Index" }, { ready: false }]) {
   await page.locator("#chips [aria-label]").first().click(); await snap();
   await page.context().close();
 }
+// trim: one saved picture, and asking to save with nothing marked
+{
+  const info = { path: "C:\\Videos\\clip.mp4", name: "clip.mp4", duration_us: 10_000_000, fps_num: 30, fps_den: 1, keyframes_us: [0], width: 1920, height: 1080, audio_tracks: 0 };
+  const { page, snap } = await shellPage("trim", { trim_state: info, frames_save: { paths: ["C:\\Videos\\clip frame 01.png"] } });
+  await page.waitForTimeout(200);
+  await page.locator("#frameBtn").click(); await page.waitForTimeout(200); await snap();
+  await page.evaluate(() => saveFrames([])); await snap();
+  await page.context().close();
+}
 // markup: every tool, a crop, text, undo and the discard hint, a failed save
 {
   const glyphs = Array.from({ length: 96 }, () => [0, 0, 0, 0, 0]);
@@ -219,9 +277,11 @@ for (const s of [...found]) if (/^[A-Za-z]:\\/.test(s) || DATA.has(s)) found.del
 if (harvest) { await writeFile(harvest, JSON.stringify([...found].sort(), null, 1)); console.log(`harvested ${found.size} strings to ${harvest}`); }
 else {
   // The fake engine's sample studio: names of cameras, scenes, sources and devices are data from design/demo-studio, not UI text.
-  const SAMPLE = /^(?:cam\d|camera|content|image|screen|smart:\w+|Host mic|Room mic|Side mic|Desk|Lobby camera|Wide|Close-up|Side shot|Two-up|Slides(?: .*)?|(?:Show )?Camera \d.*|.*ONVIF|.*Stage left.*)$/;
+  const SAMPLE = /^(?:cam\d|camera|content|image|screen|smart:\w+|Host mic|Room mic|Side mic|Desk|Lobby camera|Wide|Close-up|Side shot|Two-up|Mic \d+|Slides(?: .*)?|(?:Show )?Camera \d.*|.*ONVIF|.*Stage left.*)$/;
   const unknown = [...found].filter((s) => !(s in tables.en) && !SAMPLE.test(s));
-  check(!unknown.length, "every English string the page shows has a table entry", `${unknown.length} English strings have no entry: ${unknown.slice(0, 12).join(" | ")}`);
+  const unshown = await mustSee();
+  check(!unshown.length, "the mixer, title designer, sample marks and stills screens are all rendered by this audit", `${unshown.length} never shown: ${unshown.join(" | ")}`);
+  check(!unknown.length, "every English string the page shows has a table entry", `${unknown.length} English strings have no entry: ${unknown.slice(0, Number(process.env.I18N_SHOW || 12)).join(" | ")}`);
 }
 await browser.close(); server.close();
 if (!harvest) { console.log(`${passes} passed, ${failures} failed`); process.exit(failures ? 1 : 0); }

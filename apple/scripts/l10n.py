@@ -5,11 +5,14 @@ One shared catalog, apple/Localization/Localizable.xcstrings, is shipped by both
 literals resolve against the main bundle, so the kit's strings live there too). Permission strings are in
 apple/{iOS,macOS}/.../InfoPlist.xcstrings.
 
-  l10n.py check     exit 1 when a key lacks one of the nine languages, or is empty
+  l10n.py check     exit 1 when a key lacks one of the nine languages or is empty, when a catalog differs
+                    from what the fragments make (a hand-edited catalog), or when the source has a string
+                    the catalog lacks
   l10n.py report    list untranslated keys, keys the source no longer uses (stale) and source strings
                     missing from the catalog (new)
   l10n.py merge     fold Localization/fragments/*.json ({"English key": {"de": "...", ..., "manual": true}}) into the catalog
   l10n.py sync      add missing keys (English only, state "new") and mark stale ones
+The fragments are the only source: never edit a catalog by hand. `merge` never removes a key.
 Every key needs all nine: en de es fr it ja ko pt-BR zh-Hans.
 """
 import json, os, re, sys
@@ -55,7 +58,8 @@ def interp(s):
 
 
 # Strings the scan sees that are not UI text: declarations, developer-only test-clip diagnostics.
-IGNORE = {", layers = ", "The test clip's sound stopped at block %@: %@", "The test clip's pictures stopped at picture %@: %@"}
+IGNORE = {"SnapEye Studio", "SnapEye ",  # the product's name, drawn into store art
+          ", layers = ", "The test clip's sound stopped at block %@: %@", "The test clip's pictures stopped at picture %@: %@"}
 
 
 def source_keys():
@@ -95,6 +99,33 @@ def missing(cat):
     return bad
 
 
+def fragment_entries():
+    """{catalog path: {key: (values by language, manual)}} as the fragments say it."""
+    import glob
+    out = {p: {} for p in [CATALOG] + INFOPLIST}
+    plist = {"infoplist-ios.json": INFOPLIST[0], "infoplist-mac.json": INFOPLIST[1]}
+    for fp in sorted(glob.glob(os.path.join(APPLE, "Localization/fragments/*.json"))):
+        target = plist.get(os.path.basename(fp), CATALOG)
+        for k, v in json.load(open(fp, encoding="utf-8")).items():
+            values = {l: v[l] for l in LANGS if l in v}
+            if target == CATALOG: values["en"] = k
+            out[target][k] = (values, bool(v.get("manual")))
+    return out
+
+
+def drift():
+    bad = []
+    for path, want in fragment_entries().items():
+        name = os.path.basename(path)
+        have = {k: ({l: u.get("stringUnit", {}).get("value") for l, u in v.get("localizations", {}).items()},
+                    v.get("extractionState") == "manual") for k, v in load(path)["strings"].items()}
+        for k in sorted(have.keys() | want.keys()):
+            if k not in want: bad.append(f"{name}: {k!r} is in no fragment (add it to one)")
+            elif k not in have: bad.append(f"{name}: {k!r} is in a fragment but not the catalog (run l10n.py merge)")
+            elif have[k] != want[k]: bad.append(f"{name}: {k!r} differs from its fragment")
+    return bad
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "report"
     cats = [CATALOG] + INFOPLIST
@@ -103,6 +134,10 @@ def main():
         for p in cats:
             if not os.path.exists(p): print("MISSING", p); rc = 1; continue
             for k, l in missing(load(p)): print(f"{os.path.basename(p)}: {k!r} lacks {l}"); rc = 1
+        for line in drift(): print(line); rc = 1
+        have = load(CATALOG)["strings"]
+        for k, where in source_keys().items():
+            if k not in have: print(f"new string with no translations: {k!r} ({where})"); rc = 1
         sys.exit(rc)
     cat = load(CATALOG); src = source_keys()
     new = [k for k in src if k not in cat["strings"]]
