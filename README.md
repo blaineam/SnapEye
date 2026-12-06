@@ -39,7 +39,7 @@ in a rail of panels.
 - Video clips on a cue, titles and lower thirds, a corner brand mark, slides and lyrics, captions.
 - Green screen and background removal; camera control and colour matching; IP cameras.
 - Audio mixer with self-tuning noise clean-up, VST3 and Audio Unit plug-ins, and per-source meters.
-- NDI in and out, custom RTMP and SRT, local recording with separate (ISO) tracks.
+- NDI in and out (on computers: it needs the free NDI runtime, which a phone or tablet cannot load), custom RTMP and SRT, local recording with separate (ISO) tracks.
 - Virtual camera and virtual microphone, so Studio can feed a video call.
 - Stream Deck and MIDI control, autopilot, and a remote control from a phone or browser.
 

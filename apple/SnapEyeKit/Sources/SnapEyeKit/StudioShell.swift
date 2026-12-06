@@ -495,9 +495,11 @@ extension StudioView {
             Text("Also").font(.headline)
             Toggle("Keep a local copy while streaming", isOn: Binding(get: { streamItem?["backup"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_backup", arg: ["on": v]) } }))
                 .accessibilityIdentifier("studio-stream-backup")
-            Toggle("Send the picture out as NDI", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
-                .accessibilityIdentifier("studio-stream-ndi")
-            if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(note).font(.caption).foregroundStyle(SE.muted) }
+            if model.state.ndiShown {
+                Toggle("Send the picture out as NDI", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
+                    .accessibilityIdentifier("studio-stream-ndi")
+                if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(note).font(.caption).foregroundStyle(SE.muted) }
+            }
         }
     }
 
@@ -526,25 +528,90 @@ extension StudioView {
     }
 }
 
-/// Add a destination: a name, the kind, the address and the key (the key goes to the keychain and never comes back).
+/// Add a destination. It starts by choosing a service (or Custom): a service fills the name, kind, address and the
+/// recommended picture and sound settings, so only the key is left to paste. The key goes to the keychain and never comes
+/// back. The services, addresses and their sources come from the engine's one shared table (`stream.presets`).
 struct DestinationForm: View {
     @ObservedObject var model: StudioModel
     @State private var name = ""
     @State private var url = ""
     @State private var key = ""
     @State private var kind = "rtmp"
+    @State private var chosen: String?
+    @State private var region = ""
+
+    private var presets: [JSONValue] { model.state.items("stream").first?.raw["presets"]?.array ?? [] }
+    private var preset: JSONValue? { presets.first { $0["id"]?.string == chosen } }
+    private var isService: Bool { !(preset?["sources"]?.array ?? []).isEmpty }
+    private var regions: [JSONValue] { preset?["regions"]?.array ?? [] }
+
+    /// The sentence for the person's language from a `{en, de, …, "pt-BR", "zh-Hans"}` object.
+    static func localised(_ v: JSONValue?, languages: [String] = Locale.preferredLanguages) -> String {
+        guard let o = v?.object else { return v?.string ?? "" }
+        let tag = (languages.first ?? "en").replacingOccurrences(of: "_", with: "-").lowercased()
+        let key = tag.hasPrefix("pt") ? "pt-BR" : tag.hasPrefix("zh") ? "zh-Hans" : String(tag.split(separator: "-").first ?? "en")
+        return o[key]?.string ?? o["en"]?.string ?? ""
+    }
+
     var body: some View {
         SECard {
-            Text("Add a destination").font(.headline)
+            if presets.isEmpty || chosen != nil { form } else { picker }
+        }
+    }
+
+    private var picker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Where do you want to stream?").font(.headline)
+            ForEach(Array(presets.enumerated()), id: \.offset) { _, p in
+                if !(p["sources"]?.array ?? []).isEmpty { pickButton(p) }
+            }
+            ForEach(Array(presets.enumerated()), id: \.offset) { _, p in
+                if (p["sources"]?.array ?? []).isEmpty { pickButton(p) }
+            }
+        }
+    }
+
+    private func pickButton(_ p: JSONValue) -> some View {
+        let id = p["id"]?.string ?? ""
+        return Button {
+            chosen = id; key = ""
+            name = (p["sources"]?.array ?? []).isEmpty ? "" : (p["name"]?.string ?? "")
+            kind = p["kind"]?.string ?? "rtmp"
+            url = p["url"]?.string ?? ""
+            region = p["regions"]?.array?.first?["id"]?.string ?? ""
+        } label: { Text(p["name"]?.string ?? id).frame(maxWidth: .infinity, alignment: .leading) }
+            .buttonStyle(.bordered).accessibilityIdentifier("studio-preset-" + id)
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(isService ? (preset?["name"]?.string ?? "") : "Add a destination").font(.headline)
+                Spacer()
+                if !presets.isEmpty { Button("Back") { chosen = nil }.buttonStyle(.borderless).accessibilityIdentifier("studio-preset-back") }
+            }
+            if let p = preset {
+                Text(Self.localised(p["where_to_find"]) + ((p["url"]?.string ?? "").isEmpty && isService ? " " + Self.localised(model.state.items("stream").first?.raw["pasteAddress"]) : ""))
+                    .font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-preset-where")
+            }
+            if regions.count > 1 {
+                Picker("Server", selection: $region) {
+                    ForEach(Array(regions.enumerated()), id: \.offset) { _, r in Text(Self.localised(r["name"])).tag(r["id"]?.string ?? "") }
+                }.accessibilityIdentifier("studio-preset-region")
+                .onChange(of: region) { _, new in if let u = regions.first(where: { $0["id"]?.string == new })?["url"]?.string { url = u } }
+            }
             TextField("Name", text: $name).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-name")
-            Picker("Kind", selection: $kind) { Text("RTMP").tag("rtmp"); Text("SRT").tag("srt"); Text("WHIP").tag("whip") }
-                .pickerStyle(.segmented).accessibilityIdentifier("studio-dest-kind")
+            if !isService {
+                Picker("Kind", selection: $kind) { Text("RTMP").tag("rtmp"); Text("SRT").tag("srt"); Text("WHIP").tag("whip") }
+                    .pickerStyle(.segmented).accessibilityIdentifier("studio-dest-kind")
+            }
             TextField("Address (rtmp://…)", text: $url).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-url")
             SecureField("Key", text: $key).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-key")
             Button("Add destination") {
                 var arg: [String: Any] = ["name": name, "kind": kind, "url": url]
+                if isService, let id = chosen { arg["preset"] = id; if !region.isEmpty { arg["region"] = region } }
                 if !key.isEmpty { arg["key"] = key }
-                Task { await model.press("stream_dest_save", arg: arg); if model.message == nil { name = ""; url = ""; key = "" } }
+                Task { await model.press("stream_dest_save", arg: arg); if model.message == nil { name = ""; url = ""; key = ""; chosen = nil } }
             }.buttonStyle(SEPrimaryButtonStyle()).disabled(name.isEmpty || url.isEmpty).accessibilityIdentifier("studio-dest-add")
         }
     }

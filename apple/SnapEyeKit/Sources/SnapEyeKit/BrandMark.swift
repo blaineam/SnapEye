@@ -100,7 +100,7 @@ public struct BrandMarkCard: View {
         slider("Fade out", value: m.fadeOutMs / 1000, range: 0...5, unit: " s", key: "fade_out_ms", id: "fadeout", scale: 1000, decimals: 1)
         VStack(alignment: .leading, spacing: 2) {
             Text("Shown on").font(.caption).foregroundStyle(SE.muted)
-            ForEach(BugMark.outputNames, id: \.id) { o in
+            ForEach(BugMark.outputNames.filter { $0.id != "ndi" || model.state.ndiShown }, id: \.id) { o in
                 Toggle(o.label, isOn: Binding(get: { m.outputs[o.id] ?? true }, set: { v in Task { await model.setBugOutput(o.id, v) } }))
                     .accessibilityIdentifier("studio-bug-output-" + o.id)
             }

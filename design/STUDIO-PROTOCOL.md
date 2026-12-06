@@ -910,7 +910,11 @@ Presses (arguments in the usual object):
   supervisor that reconnects with backoff and resumes on a keyframe. A refused key is not retried
   (`state:"error"`).
 - `stream_backup {on}` (applies to the next start), `stream_ndi {on, name?}` (NDI out of the program;
-  refused in words when the NDI runtime is not installed).
+  refused in words when the NDI runtime is not installed). The state's `ndi` is `{available, on, name,
+  note}`: `available` is false where NDI cannot exist at all (iOS, iPadOS, tvOS, visionOS, watchOS, Android: the
+  app cannot load the runtime), which is different from "not installed" (a computer, where the note says so and
+  where to get it). Every UI hides NDI when `available` is false: no toggle, no note, no sources, no brand-mark
+  output choice, and the slides NDI output is not offered.
 
 The picture sent is the program at the canvas size scaled to each destination; the sound is the
 program mix at 48 kHz stereo. Encoders: Media Foundation on Windows; Linux and Mac have none in the
@@ -920,12 +924,18 @@ product yet (a start is refused with a plain message); tests use the `ffmpeg-too
 bitrates match share **one encode** (the picture is encoded once and sent to each); destinations that
 differ get an encoder each. A local MP4 backup is written once per encode. Each destination can be
 started or stopped while others are live (a destination joining a running encode starts from the
-next keyframe, within 2 seconds). `stream_dest_save` also takes `preset` (a platform id from the
-state's `presets` list: youtube, twitch, facebook, linkedin, x, instagram, rtmp, srt, whip) which
-fills kind, address (empty where the service gives one per event), size, rate and bitrates; other
-fields override it. A preset is `{id, name, kind, url, where_to_find, width, height, fps, video_kbps,
-audio_kbps, note}`. The numbers are the services' public guidance as understood at the time and are
-not verified against live accounts. Each destination also reports `targetKbps` and `health`
+next keyframe, within 2 seconds). `stream_dest_save` also takes `preset` (a service id from the
+state's `presets` list) and, for a service with server choices, `region`; the preset fills kind, address, size,
+rate and bitrates, and other fields override it. The state's `presets` is the one table every UI shows
+(`studio_io::presets`): `{id, name, kind, url, regions:[{id, name, url}], where_to_find, width, height, fps,
+video_kbps, audio_kbps, keyframe_secs, sources:[{url, read, how}]}`, where `where_to_find` and region `name` are
+objects with the nine languages (`en, de, es, fr, it, ja, ko, pt-BR, zh-Hans`), `pasteAddress` is the same kind of
+sentence for services whose address is not filled in, and `sources` names the pages and the date each service's
+facts were read (empty only for the three Custom entries: `rtmp`, `srt`, `whip`). Services: youtube, twitch,
+facebook, linkedin, kick, vimeo, restream, cloudflare, mux. `url` is filled only where a read page gave one fixed
+address for everybody (Twitch, Cloudflare, Mux with regions); for the others the person pastes the address with the
+key. Left out: X, Instagram, TikTok, Dailymotion, Rumble (no readable official page with a fixed address). A UI starts
+adding a destination by choosing a service or Custom. Each destination also reports `targetKbps` and `health`
 (`idle|good|poor|bad`, from dropped pictures and the bitrate against the target); network round-trip
 time and latency are not measured yet.
 

@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [1.0.0] - 2026-12-06
 
+- Studio streaming presets: adding a destination starts by choosing a service (YouTube Live, Twitch, Facebook Live, LinkedIn Live, Kick, Vimeo, Restream, Cloudflare Stream, Mux) or Custom RTMP, SRT or WHIP. A service fills the name, protocol, recommended size, frame rate and bitrates, says in the person's language (nine) where to find the key, and fills the server address (with a region choice for Mux) where its documentation gives one fixed address; otherwise the person pastes the address with the key. One table in the engine (`studio_io::presets`) feeds the web UI and the Swift apps, and each entry records the pages its facts came from and the day they were read. X, Instagram, TikTok, Dailymotion and Rumble are left out until a readable official page gives their settings or address; they work as Custom. Tests: every preset parses and makes a valid destination, every text is in nine languages, every service names its sources.
+- NDI on phones and tablets: the engine now reports NDI as "not available on this platform" (iOS, iPadOS, tvOS, visionOS, watchOS, Android: an app cannot load the runtime), distinct from "not installed" on a computer. Where it is not available no UI mentions NDI at all: no toggle, no install hint, no brand-mark output choice, no slides NDI output. The site and README say NDI is for computers.
+
 - Studio media: the `gst-launch-1.0` clip and source decoders no longer outlive SnapEye. Each live decoder is recorded and killed by an exit hook when the process exits, and on Linux it also dies with its parent. (A decoder left behind after a hard kill on macOS still ends only when its pipe closes.)
 
 - Release day runbook (`design/RELEASE-RUNBOOK.md`) and per-store release notes (`design/store-notes/`, tested); Play's beta notes now come from the Play text, not the first 500 characters of the changelog.

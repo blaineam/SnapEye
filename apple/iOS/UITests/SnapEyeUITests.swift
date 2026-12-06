@@ -296,6 +296,23 @@ final class SnapEyeUITests: XCTestCase {
         }
     }
 
+    /// NDI needs a runtime a phone or tablet cannot load, so the Destinations sheet (and the brand mark card in the scenes
+    /// panel) never mention it: no toggle, no note, no install hint. The sheet starts with the service picker.
+    func testDestinationsSheetNeverMentionsNDI() {
+        openTab("Studio")
+        openPanel("destinations")
+        XCTAssertTrue(app.buttons["studio-preset-rtmp"].waitForExistence(timeout: 8), "the service picker offers Custom")
+        XCTAssertFalse(app.switches["studio-stream-ndi"].exists, "no NDI toggle on iPhone or iPad")
+        let mentions = NSPredicate(format: "label CONTAINS[c] 'NDI' OR identifier CONTAINS[c] 'ndi' OR value CONTAINS[c] 'NDI'")
+        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nothing in the Destinations sheet says NDI")
+        app.buttons["studio-preset-rtmp"].tap()
+        XCTAssertTrue(app.textFields["studio-dest-url"].waitForExistence(timeout: 5), "Custom is the address and key form")
+        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the form")
+        closePanel()
+        openPanel("scenes")
+        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the scenes panel (brand mark outputs)")
+    }
+
     /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
     func testAClipPlaysWithTransportControls() {
         app.terminate()
