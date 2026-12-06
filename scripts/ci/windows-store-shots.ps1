@@ -95,10 +95,26 @@ function New-Scene([int]$w, [int]$h, [string]$path, [bool]$card) {
     }
     $g.Dispose(); $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
 }
-$wall = Join-Path $OutDir 'demo-wallpaper.png'; New-Scene 1920 1080 $wall $false
+$wall = Join-Path $OutDir 'demo-wallpaper.png'; New-Scene 1920 1080 $wall $true
 $mkSrc = Join-Path $OutDir 'demo-markup.png'; New-Scene 1100 700 $mkSrc $true
 [void][Win]::SystemParametersInfoW(20, 0, $wall, 3)   # SPI_SETDESKWALLPAPER, saved and broadcast
-Start-Sleep -Seconds 2
+# A borderless full-screen window with the same picture covers the runner's own desktop (its icons, taskbar,
+# terminal windows and "Test Mode" mark) for the shots of the whole screen; the app's own windows open above it.
+$coverScript = Join-Path $env:RUNNER_TEMP 'store-cover.ps1'
+@'
+param($img)
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$f = New-Object System.Windows.Forms.Form
+$f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.ShowInTaskbar = $false; $f.TopMost = $true
+$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$f.BackgroundImage = [System.Drawing.Image]::FromFile($img); $f.BackgroundImageLayout = 'Stretch'
+[System.Windows.Forms.Application]::Run($f)
+'@ | Set-Content $coverScript
+$script:cover = $null
+function Show-Cover { $script:cover = Start-Process (Join-Path $PSHOME 'pwsh.exe') -ArgumentList '-NoProfile', '-File', $coverScript, $wall -PassThru; Start-Sleep -Seconds 4 }
+function Hide-Cover { if ($script:cover -and -not $script:cover.HasExited) { $script:cover | Stop-Process -Force }; Start-Sleep -Milliseconds 800 }
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep -Seconds 1
 
 # ---- first run: Settings
 $p = Start-Process $app -PassThru
@@ -112,11 +128,12 @@ if ($settings -ne [IntPtr]::Zero) {
 Start-Sleep -Seconds 2
 
 # ---- the area picker, mid-drag, with its size readout
+Show-Cover
 Remove-Item $ready -ErrorAction SilentlyContinue
 & $synth key ctrl+shift+4
 for ($i = 0; $i -lt 120 -and -not (Test-Path $ready); $i++) { Start-Sleep -Milliseconds 250 }
 Start-Sleep -Milliseconds 600
-& $synth drag 380 220 1260 760 hold
+& $synth drag 100 96 900 570 hold
 Start-Sleep -Milliseconds 900
 Shot 'region' { Screen 'region' }
 & $synth up
@@ -130,6 +147,7 @@ Shot 'recording' { Screen 'recording' }
 & $synth key ctrl+shift+6
 Start-Sleep -Seconds 8
 $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+Hide-Cover
 Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 # ---- markup: an arrow, a box and a hidden patch on the picture
@@ -138,16 +156,13 @@ $mk = Wait-Window 'SnapEye Markup' 30
 Check ($mk -ne [IntPtr]::Zero) 'the markup editor opens' 'the markup editor did not open'
 if ($mk -ne [IntPtr]::Zero) {
     Start-Sleep -Seconds 3
-    $b = [WinList]::Bounds([int64]$mk) -split ' '; $l = [int]$b[0]; $tp = [int]$b[1]; $r = [int]$b[2]; $bt = [int]$b[3]
-    $cx = [int](($l + $r) / 2); $cy = [int](($tp + $bt) / 2)
-    & $synth click $cx $cy; Start-Sleep -Milliseconds 400
-    $u = [int](($r - $l) / 1100 * 100)   # a hundred picture pixels in screen pixels
-    & $synth key r; Start-Sleep -Milliseconds 250
-    & $synth drag ($cx - 5 * $u) ($cy - 3 * $u) ($cx - 0 * $u) ($cy - 1 * $u); Start-Sleep -Milliseconds 400
-    & $synth key a; Start-Sleep -Milliseconds 250
-    & $synth drag ($cx + 3 * $u) ($cy - 4 * $u) ($cx - 0 * $u) ($cy - 1 * $u); Start-Sleep -Milliseconds 400
-    & $synth key p; Start-Sleep -Milliseconds 250
-    & $synth drag ($cx - 4 * $u) ($cy + 0 * $u) ($cx - 1 * $u) ($cy + 1 * $u); Start-Sleep -Milliseconds 700
+    $b = [WinList]::Bounds([int64]$mk) -split ' '; $L = [int]$b[0]; $T = [int]$b[1]
+    & $synth click ($L + 600) ($T + 450); Start-Sleep -Milliseconds 400
+    # Tool buttons by their place in the window (arrow, box, hide), the picture by where it sits in the window.
+    function Tool([int]$x) { & $synth click ($L + $x) ($T + 61); Start-Sleep -Milliseconds 300 }
+    Tool 82;  & $synth drag ($L + 765) ($T + 235) ($L + 915) ($T + 385); Start-Sleep -Milliseconds 400
+    Tool 41;  & $synth drag ($L + 1010) ($T + 470) ($L + 925) ($T + 395); Start-Sleep -Milliseconds 400
+    Tool 242; & $synth drag ($L + 250) ($T + 218) ($L + 485) ($T + 372); Start-Sleep -Milliseconds 700
     Shot 'markup' { Snap $mk 'markup' }
     & $synth key ctrl+s; [void](Wait-NoWindow 'SnapEye Markup' 15)
     $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
@@ -192,15 +207,16 @@ function Snap-Studio([string]$name) {
 if ($studio -ne [IntPtr]::Zero) {
     try {
         Start-Sleep -Seconds 8
-        # Demo show content: a rundown, and a lower third to put on air.
-        foreach ($c in 'Welcome', 'Interview', 'Product demo', 'Questions', 'Wrap up') { Studio-Press 'cue_add' @{ name = $c } }
-        Studio-Press 'overlay_add' @{ preset = 'lower-third-classic'; id = 'guest'; name = 'Guest'; fields = @{ title = 'Maya Chen'; subtitle = 'Director of Photography' } }
+        # Demo show content: two more cameras on the wall, and a lower third.
+        Studio-Press 'source_add' @{ id = 'host'; name = 'Host'; scene = $false; kind = @{ type = 'color'; rgba = @(23, 128, 130, 255) } }
+        Studio-Press 'source_add' @{ id = 'guest'; name = 'Guest'; scene = $false; kind = @{ type = 'color'; rgba = @(110, 86, 207, 255) } }
         Shot 'studio-program' { Snap-Studio 'studio-program' }
+        foreach ($pair in @(@('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'host'), @('cam4', 'guest'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
         Studio-Press 'layout:gallery-4'
-        Studio-Press 'overlay_show' @{ id = 'guest' }
+        Studio-Press 'title:lower-third' @{ name = 'Maya Chen'; role = 'Director of Photography' }
         Start-Sleep -Seconds 3
         Shot 'studio-layout' { Snap-Studio 'studio-layout' }
-        Studio-Press 'overlay_hide'
+        Studio-Press 'title_off'
         Panel 'audio'
         Shot 'studio-audio' { Snap-Studio 'studio-audio' }
         Close-Panel

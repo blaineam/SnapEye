@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import render as base  # noqa: E402
 
 HERE = Path(__file__).parent
-CAPTIONS = {**base.CAPTIONS, **json.loads((HERE / "windows-captions.json").read_text())}
+CAPTIONS = {**base.CAPTIONS, **json.loads((HERE / "windows-captions.json").read_text(encoding="utf-8"))}
 LOCALES = base.LOCALES
 # file name, capture, caption key, how the capture is shown (screen: the whole desktop; window: one window)
 SHOTS = [

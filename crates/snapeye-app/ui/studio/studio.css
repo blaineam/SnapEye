@@ -88,7 +88,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; 
 .cue { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; }
 .cue.cur { background: var(--rec-soft); border-color: var(--rec); } .cue.next { border-color: var(--ok); }
 .cue .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; font-size: 12px; flex: none; }
-.cue input[type=text] { min-height: 32px; padding: 4px 8px; }
+.cue { flex-wrap: wrap; }
+.cue input[type=text] { min-height: 32px; padding: 4px 8px; flex: 1 1 9rem; min-width: 9rem; }
 .cue select { width: auto; min-height: 32px; padding: 4px 8px; }
 
 /* banners */
