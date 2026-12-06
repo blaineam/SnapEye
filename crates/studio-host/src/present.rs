@@ -1639,6 +1639,8 @@ impl PresentationSurface {
                     .collect()
             })
             .unwrap_or_default();
+        // Slide words no font here can draw stay blank: the page says so.
+        let no_cjk_font = cues.iter().any(|c| studio_video::fonts::lacks_cjk(&c.2));
         let playlist: Vec<Value> = self
             .items
             .iter()
@@ -1697,6 +1699,7 @@ impl PresentationSurface {
             "available": true,
             "enabled": self.enabled,
             "playlist": playlist,
+            "noCjkFont": no_cjk_font,
             "live": live_json,
             "looks": self.looks.iter().map(|l| json!({"id": l.id, "name": l.name, "font": l.font, "bg": l.bg, "color": l.color})).collect::<Vec<_>>(),
             "look": self.look,

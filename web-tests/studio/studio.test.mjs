@@ -509,6 +509,10 @@ if (want("stage")) {
   await page.locator("[data-presenable]").check();
   check((await page.locator("#studio-rail-media").count()) === 1, "turning it on in Setup adds the Presentation tab", "no tab");
   await tab(page, "Presentation");
+  check(await tid(page, "pres-no-font").count() === 0, "no font warning on slides that can be drawn", "warned");
+  await page.evaluate(() => { const e = window.studioTest.engine, base = e.state; window.__fontState = base; e.state = () => { const s = base(); return s && { ...s, presentation: { ...s.presentation, noCjkFont: true } }; }; window.studioTest.render(); });
+  check((await tid(page, "pres-no-font").textContent().catch(() => "")).includes("Noto Sans CJK"), "slides with letters no font here draws say so", "silent");
+  await page.evaluate(() => { window.studioTest.engine.state = window.__fontState; window.studioTest.render(); });
   const P = async () => (await state(page)).presentation;
   check(await page.locator(".slidecell").count() === 3 && await page.locator('[data-testid="trigger-bar"] button').count() === 3, "the slide grid, playlist and quick trigger bar are shown", "run view");
   await page.locator('[data-pitem="i2"]').click();

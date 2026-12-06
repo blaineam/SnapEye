@@ -38,6 +38,8 @@ pub struct RenderReport {
     pub overflowed: usize,
     /// The scale autofit chose for each text box, in drawing order.
     pub fit_scales: Vec<f32>,
+    /// Some Chinese, Japanese or Korean letters stayed blank: this computer has no font for them.
+    pub no_cjk_font: bool,
 }
 
 #[derive(Clone)]
@@ -494,6 +496,11 @@ fn draw_text_box(frame: &mut Frame, tb: &TextBox, report: &mut RenderReport) {
     );
 
     let paras = normalise(tb);
+    report.no_cjk_font |= tb
+        .paragraphs
+        .iter()
+        .flat_map(|p| &p.runs)
+        .any(|r| studio_sysfont::lacks_cjk(&r.text));
     let mut run_store: Vec<Run> = Vec::new();
     let mut pw: Vec<ParaLayout> = Vec::new();
     for p in &paras {

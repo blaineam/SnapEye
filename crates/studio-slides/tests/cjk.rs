@@ -48,3 +48,13 @@ fn a_long_unspaced_line_wraps_instead_of_running_off_the_slide() {
     // One line of 36 px letters inks under 45 rows; wrapped text inks several lines.
     assert!(inked_rows > 80, "{inked_rows} rows");
 }
+
+#[test]
+fn letters_left_blank_are_reported() {
+    let text = "欢迎";
+    assert_eq!(
+        render_slide(&slide(text), 640, 360).1.no_cjk_font,
+        studio_sysfont::lacks_cjk(text)
+    );
+    assert!(!render_slide(&slide("Welcome"), 640, 360).1.no_cjk_font);
+}

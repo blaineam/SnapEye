@@ -137,7 +137,8 @@ export const presentationView = {
     const P = s.presentation; if (!P?.enabled) return `<div class="card"><div class="empty">Presentations are off. Turn them on in Setup.</div></div>`;
     const sub = ctx.remote ? "run" : (ctx.ui.selection.psub || "run");
     const nav = ctx.remote ? "" : `<div class="seg" role="radiogroup" aria-label="Presentation sections" style="margin-bottom:14px">${SUBS.map(([k, l]) => `<button role="radio" aria-checked="${sub === k}" data-psub="${k}">${l}</button>`).join("")}</div>`;
-    return nav + { run: runView, autopilot: autopilotView, songs: songsView, outputs: outputsView, stage: stageView, looks: looksView }[sub](s, ctx);
+    const font = P.noCjkFont ? `<div class="banner warn" role="status" data-testid="pres-no-font">This computer has no Chinese, Japanese or Korean font, so those letters stay blank. Install Noto Sans CJK, then restart SnapEye.</div>` : "";
+    return font + nav + { run: runView, autopilot: autopilotView, songs: songsView, outputs: outputsView, stage: stageView, looks: looksView }[sub](s, ctx);
   },
   mount(main, s, ctx) {
     const P = s.presentation, si = ctx.ui.selection, send = ctx.send; if (!P?.enabled) return;
