@@ -174,3 +174,32 @@ fn an_overlay_with_a_design_round_trips_through_the_project_file() {
     let old: Overlay = serde_json::from_value(v).unwrap();
     assert!(old.design.is_none());
 }
+
+#[test]
+fn names_in_any_script_draw_in_a_preset() {
+    let held = |name: &str| {
+        let mut p = Project::new("t");
+        let mut o = Overlay::from_design_preset("lower-third-bar", "d", "d").unwrap();
+        o.fields.insert("name".into(), name.into());
+        p.overlays.push(o);
+        let mut s = Studio::new(p);
+        s.overlay_show(0, "d").unwrap();
+        draw(&mut s, 2_000_000)
+    };
+    let plain = held("Jose Nandu");
+    for name in [
+        "José Ñandú",
+        "Александр Петров",
+        "Σωκράτης",
+        "Nguyễn Văn An",
+    ] {
+        let f = held(name);
+        assert_ne!(f.rgba, plain.rgba, "{name} is drawn");
+    }
+    // CJK needs a system font; where the machine has none the line keeps its width and is blank.
+    if studio_video::fonts::system_glyph_font('中').is_some() {
+        let f = held("王小明 田中太郎 김민수");
+        assert_ne!(f.rgba, plain.rgba);
+        assert!(changed(&f) > changed(&plain) / 2);
+    }
+}

@@ -2408,16 +2408,47 @@ fn font_of(s: &Style) -> &'static Font {
             return f;
         }
     }
-    if s.bold {
+    base_font(s.bold)
+}
+
+fn base_font(bold: bool) -> &'static Font {
+    if bold {
         &fonts().bold
     } else {
         &fonts().regular
     }
 }
 
+/// The font that draws `ch` in this style: the title's own families (a bundled family tries its
+/// Latin, Latin Extended and Cyrillic subsets in turn), then the bundled Noto Sans (Latin, Greek,
+/// Cyrillic, Vietnamese), then a platform font that has the letter; a letter nobody has is drawn
+/// from the first font so the line keeps its width.
+fn font_for(s: &Style, ch: char) -> &'static Font {
+    let first = font_of(s);
+    if first.lookup_glyph_index(ch) != 0 || ch.is_whitespace() || ch.is_control() {
+        return first;
+    }
+    for fam in &s.families {
+        let faced = FACES.with(|c| c.borrow().contains_key(fam));
+        if faced {
+            continue;
+        }
+        if let Some(stack) = crate::fonts::stack_for(fam, s.bold) {
+            if let Some(f) = stack.iter().find(|f| f.lookup_glyph_index(ch) != 0) {
+                return f;
+            }
+        }
+    }
+    let noto = base_font(s.bold);
+    if noto.lookup_glyph_index(ch) != 0 {
+        return noto;
+    }
+    crate::fonts::system_glyph_font(ch).unwrap_or(first)
+}
+
 fn text_w(text: &str, s: &Style) -> f32 {
     text.chars()
-        .map(|ch| font_of(s).metrics(ch, s.size).advance_width + s.spacing)
+        .map(|ch| font_for(s, ch).metrics(ch, s.size).advance_width + s.spacing)
         .sum()
 }
 
@@ -3859,9 +3890,9 @@ fn paint_plain(c: &mut Canvas, b: &LBox, ctx: &Ctx) {
 
 fn draw_word(c: &mut Canvas, w: &Word, x: f32, baseline: f32) {
     let s = &w.style;
-    let font = font_of(s);
     let mut pen = x;
     for ch in w.text.chars() {
+        let font = font_for(s, ch);
         let (m, bmp) = font.rasterize(ch, s.size);
         let gx = pen + m.xmin as f32;
         let gy = baseline - m.height as f32 - m.ymin as f32;

@@ -2,10 +2,15 @@
 
 The fonts that designed titles can use on every platform, so a title looks the same everywhere and in
 recordings. All are under the SIL Open Font License 1.1 (OFL); each family's licence text, with its
-copyright line, is the `*-OFL.txt` file beside the fonts. The fonts are the **Latin** subsets
-(letters, digits, punctuation and Western European accents) of the
+copyright line, is the `*-OFL.txt` file beside the fonts. Each family is a stack of subsets of the
 [Fontsource](https://fontsource.org) packages (version 5.3.1, from the npm packages named below), kept
-as WOFF; other scripts draw in Noto Sans (`crates/studio-slides/assets`, also OFL).
+as WOFF: **Latin**, **Latin Extended** (Central and Eastern European, Turkish, Vietnamese-adjacent
+accents) and, where the family has one, **Cyrillic**. A letter a family lacks is drawn letter by
+letter from the next font that has it: the family's other subsets, then Noto Sans (Latin, Greek,
+Cyrillic, Vietnamese; `crates/studio-slides/assets`, also OFL), then a font the platform has
+(PingFang or Hiragino on macOS, Microsoft YaHei or Yu Gothic on Windows, Noto Sans CJK on Linux, for
+Chinese, Japanese and Korean). Scripts that need shaping (Arabic, the Indic scripts, Thai) are not
+shaped yet.
 
 | Family | Style | Files | Package | Upstream project |
 | --- | --- | --- | --- | --- |
