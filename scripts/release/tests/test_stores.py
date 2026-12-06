@@ -210,12 +210,27 @@ class Asc(unittest.TestCase):
         rec = self.server()
         asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
         patch = [b for m, u, b in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u][0]
-        self.assertEqual(patch["data"]["attributes"], {"demoAccountRequired": False})
+        self.assertIs(patch["data"]["attributes"]["demoAccountRequired"], False)
+
+    def test_the_review_notes_in_git_are_sent_with_the_submission(self):
+        rec = self.server()
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        patch = [b for m, u, b in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u][0]
+        notes = patch["data"]["attributes"]["notes"]
+        self.assertEqual(notes, asc.NOTES.read_text(encoding="utf-8").strip())
+        self.assertLessEqual(len(notes), 4000)
+
+    def test_notes_already_on_the_version_are_not_sent_again(self):
+        same = asc.NOTES.read_text(encoding="utf-8").strip()
+        rec = self.server({("GET", "appStoreReviewDetail"): (200, {"data": {"id": "RD1", "attributes": {"demoAccountRequired": False, "notes": same}}})})
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
+        self.assertFalse([1 for m, u, _ in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u])
 
     def test_a_demo_account_that_is_configured_is_left_alone(self):
         rec = self.server({("GET", "appStoreReviewDetail"): (200, {"data": {"id": "RD1", "attributes": {"demoAccountName": "demo", "demoAccountRequired": True}}})})
         asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
-        self.assertFalse([1 for m, u, _ in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u])
+        sent = [b["data"]["attributes"] for m, u, b in rec.seen if m == "PATCH" and "appStoreReviewDetails" in u]
+        self.assertFalse([a for a in sent if "demoAccountRequired" in a])
 
     def test_an_open_empty_submission_is_reused_not_duplicated(self):
         rec = self.server({("GET", "/v1/reviewSubmissions?"): (200, {"data": [{"id": "S9"}]}),

@@ -1,0 +1,35 @@
+SnapEye Studio is free. It has no sign-in, no accounts, no user-generated content shared between people, and no in-app purchases, so there is no demo account.
+
+PURPOSE AND AUDIENCE
+SnapEye Studio is a small production studio for people who present, teach, record or live-stream: teachers, trainers, presenters, small teams, creators. It brings a camera app, screen recorder, slide presenter and stream switcher into one app. The free SnapEye app for Mac and PC from https://wemiller.com/tools/snapeye/ is the companion for people who also want to use their phone as a wireless camera or remote.
+
+WHAT WORKS ON THIS DEVICE ALONE (no computer needed)
+1. Studio tab, "Studio": a live switcher. It opens with a sample production. Tap a scene to put it on air, add this device's own camera, watch the microphone levels, show a title, press Record. Recordings are kept inside the app.
+2. Studio tab, "Slides": a three-slide sample deck. Tap Present, then Next and Previous.
+3. Capture tab: record the screen with sound and the microphone, take a screenshot, trim a recording. Results go to Photos.
+
+WHAT NEEDS THE FREE COMPANION APP ON A COMPUTER
+The Camera tab (use this phone as a wireless camera for SnapEye on a computer) and the Remote tab (control a recording on that computer) only show a pairing screen until a computer is paired. That is expected. To see them:
+Camera: 1) On the computer, open SnapEye and choose Phone camera; it shows a link and a QR code. 2) On the phone, open Camera, tap Scan code, allow the camera. 3) The phone shows an answer code; paste it into the computer, or let the computer scan the QR code. The status turns to Streaming.
+Remote: 1) On the computer, open SnapEye's settings and turn on the phone remote; it shows a QR code. 2) On the phone, open Remote, tap Scan code, allow Local Network. The computer's buttons (start, stop, screenshot) appear.
+Both devices must be on the same network. A screen recording of both flows is attached to our reply in Resolution Center.
+
+EXTERNAL SERVICES AND NETWORK
+SnapEye has no server of its own and no analytics. It contacts only:
+- The user's own computer on the local network (the Camera and Remote tabs).
+- stun.l.google.com:19302 (Google's public STUN server), only while pairing a phone camera with a computer that asked for it, to learn the phone's public address. No video, sound or account data is sent.
+- A streaming service the user chooses and types in: an address and key for RTMP, RTMPS, SRT or WHIP (presets for well-known services fill in the address or explain where to find it). Nothing is sent until the user presses Go live.
+- Links the user taps open in Safari or Mail: wemiller.com (privacy policy, support) and the App Store review page.
+The app downloads no code or models.
+
+PERMISSIONS (each asked only when the feature is first used)
+Camera: phone camera for the computer, scanning pairing codes, the camera in Studio, the camera bubble in screen recordings. Microphone: sound for the computer, recordings, Studio levels. Local Network: reaching the computer on the same network. Photos (add only): saving screenshots and recordings. Speech Recognition: optional; on-device only, so the slide autopilot can follow what is said. Screen Broadcast: the system sheet to record the whole screen.
+
+REGIONS
+The app works the same in every country where it is offered. There is no regional content or feature difference.
+
+REGULATED INDUSTRIES AND THIRD-PARTY MATERIAL
+Not for a regulated industry. Bundled title fonts (Inter, Montserrat, Oswald, Bebas Neue, Playfair Display, Lora, JetBrains Mono, Pacifico, Noto Sans) use the SIL Open Font License 1.1. Sample studio pictures and sound are original, made for this app. The app is open source (AGPL-3.0, https://github.com/blaineam/SnapEye) and uses MillerKit (MIT) and WebRTC (BSD-3-Clause). People stream and record only their own material.
+
+IN-APP PURCHASE
+None. The app is free.

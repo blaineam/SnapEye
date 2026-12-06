@@ -6,6 +6,7 @@ Localized listings for the nine languages (en-US and the owner's Big 8: zh-Hans,
 
 - `play/<locale>/{title,short,full,whats-new}.txt`: Google Play (limits 30, 80, 4000, 500).
 - `msstore/<locale>/{description,short,features,keywords,release-notes}.txt`: Microsoft Store (features and keywords one per line).
+- `apple-review-notes.txt`: the Notes field of App Review Information (English, 4000 characters at most); `asc.py review` sends it with each submission. `apple-review/` holds the Resolution Center reply, the review recording shot list and what each answer rests on (not sent).
 - Apple copy lives in the owner's `appstore-metadata.<locale>.md` files (rocket and Levi format, not in git).
 - Flathub: `packaging/linux/io.github.blaineam.SnapEye.metainfo.xml` carries `xml:lang` summary and description.
 

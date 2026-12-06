@@ -22,6 +22,7 @@ BUNDLE_ID = "com.blainemiller.snapeye"
 APP_ID = "6842521947"  # SnapEye Studio, universal iOS + macOS record
 BASE = "https://api.appstoreconnect.apple.com"
 PLATFORM = {"ios": "IOS", "macos": "MAC_OS"}
+NOTES = Path(__file__).resolve().parents[2] / "design" / "store-notes" / "apple-review-notes.txt"
 
 
 def auth(client):
@@ -110,9 +111,18 @@ def review(client, a, wait=2400):
     rd = client.call("GET", f"{BASE}/v1/appStoreVersions/{vid}/appStoreReviewDetail", h, placeholder={"data": {"id": "RD", "attributes": {}}}).get("data")
     if not rd:
         die(f"{plat} {a.version} has no review details (contact name, phone, email): run `rocket meta SnapEye` first")
+    attrs = {}
     if not rd.get("attributes", {}).get("demoAccountName") and rd.get("attributes", {}).get("demoAccountRequired") is not False:
+        attrs["demoAccountRequired"] = False
+    # The notes for App Review (what the app is for, how to reach each feature, every network host) live in git.
+    notes = NOTES.read_text(encoding="utf-8").strip() if NOTES.exists() else ""
+    if len(notes) > 4000:
+        die(f"{NOTES.name} is {len(notes)} characters; App Store Connect keeps 4000")
+    if notes and rd.get("attributes", {}).get("notes") != notes:
+        attrs["notes"] = notes
+    if attrs:
         client.call("PATCH", f"{BASE}/v1/appStoreReviewDetails/{rd['id']}", h,
-                    {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": {"demoAccountRequired": False}}})
+                    {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": attrs}})
     client.call("PATCH", f"{BASE}/v1/appStoreVersions/{vid}/relationships/build", h, {"data": {"type": "builds", "id": build}}, ok=(200, 204))
     # An open submission with nothing in it (left by an earlier try) is reused; a second one cannot be opened.
     open_subs = get(client, h, f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]={plat}&filter[state]=READY_FOR_REVIEW")["data"]
