@@ -196,7 +196,16 @@ function Studio-Press([string]$id, $arg = $null) {
     $r = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_dispatch', { request: $json }).then((x) => JSON.stringify({ ok: x.ok, error: x.error }))"
     Write-Host "    press $id -> $r"
 }
-function Panel([string]$id) { [void](Invoke-StudioPage "(document.getElementById('studio-rail-$id') || document.querySelector('[data-panel=$id]')).click(); 'ok'"); Start-Sleep -Milliseconds 1200 }
+function Panel([string]$id) {
+    # Click the rail button until the panel is really open (a click during a re-draw can be lost).
+    for ($try = 0; $try -lt 4; $try++) {
+        $open = Invoke-StudioPage "(() => { const b = document.getElementById('studio-rail-$id'); if (!b) return 'missing'; if (b.getAttribute('aria-pressed') !== 'true') b.click(); return b.getAttribute('aria-pressed'); })()"
+        Start-Sleep -Milliseconds 1200
+        $now = Invoke-StudioPage "document.getElementById('studio-rail-$id').getAttribute('aria-pressed')"
+        Write-Host "    panel $id -> $now"
+        if ($now -eq 'true') { return }
+    }
+}
 function Close-Panel { try { [void](Invoke-StudioPage "(document.getElementById('panel-close') || {click(){}}).click(); 'ok'") } catch {}; Start-Sleep -Milliseconds 600 }
 # The window paints a moment after it opens; wait until it has an interface, not a blank page.
 function Snap-Studio([string]$name) {
@@ -209,7 +218,7 @@ if ($studio -ne [IntPtr]::Zero) {
         # Demo show content: two more cameras, and a program that shows several of them at once.
         Studio-Press 'source_add' @{ id = 'cam3'; name = 'Guest'; scene = $false; kind = @{ type = 'color'; rgba = @(138, 79, 214, 255) } }
         Studio-Press 'source_add' @{ id = 'slides'; name = 'Slides'; scene = $false; kind = @{ type = 'color'; rgba = @(214, 90, 138, 255) } }
-        foreach ($pair in @(@('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'cam3'), @('cam4', 'slides'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
+        foreach ($pair in @(@('content', 'slides'), @('cam1', 'cam1'), @('cam2', 'cam2'), @('cam3', 'cam3'), @('cam4', 'slides'))) { Studio-Press 'layout_assign' @{ scene = 'wide'; slot = $pair[0]; source = $pair[1] } }
         Studio-Press 'layout:side-by-side'
         Start-Sleep -Seconds 3
         Shot 'studio-program' { Snap-Studio 'studio-program' }
