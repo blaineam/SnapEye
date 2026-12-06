@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-06
+
+
+
+### Commits in this release
+### Changed
+- iOS: latest-wins ordered clip seeks; UI tests re-tap a lost Stop or pause tap only while the state is unchanged; diary keeps media_ ops and clip state
+- StudioHostTests: the clip test waits for the third colour to reach the program, not just for the clip's clock to end (a decoder slower than real time shows it later)
+- clip: no wall-clock rule: a forward seek only for a jump over 20 s unless seeks are known to land close (a decoder is never rewound on a guess); slow-clip tests decode forward; gst_slow_start ignores GStreamer's reported end-of-file loss; looped-clip test logs where it waits
+- clip: forward-seek patience 10 s (a loaded runner's decoder tripped 3 s and seeked); a late picture is never shown twice
+- clip: a playing clip's decoder is never seeked backward: no forward seek until decoding forward would take over 3 s (plus the last landing's cost), and no older picture is shown while the position moves forward; begin_timing takes the best of three recordings
+- Tray-app CI: the shortcut recording keeps something moving on screen, is checked for length (5 s) and re-recorded up to three times before the trim check uses it
+
 ## [1.0.0] - 2026-12-06
 
 - Studio media: the `gst-launch-1.0` clip and source decoders no longer outlive SnapEye. Each live decoder is recorded and killed by an exit hook when the process exits, and on Linux it also dies with its parent. (A decoder left behind after a hard kill on macOS still ends only when its pipe closes.)

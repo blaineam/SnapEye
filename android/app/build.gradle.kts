@@ -12,8 +12,8 @@ android {
         applicationId = "com.blainemiller.snapeye"
         minSdk = 30
         targetSdk = 36
-        versionCode = providers.gradleProperty("snapeyeVersionCode").orNull?.toInt() ?: 1000099
-        versionName = providers.gradleProperty("snapeyeVersionName").orNull ?: "1.0.0"
+        versionCode = providers.gradleProperty("snapeyeVersionCode").orNull?.toInt() ?: 1000199
+        versionName = providers.gradleProperty("snapeyeVersionName").orNull ?: "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
