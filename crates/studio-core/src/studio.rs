@@ -4285,7 +4285,7 @@ impl Studio {
             }));
         }
         for (name, style, bold) in BUNDLED_FONTS {
-            out.push(json!({"kind": "design_font", "family": name, "style": style, "bold": bold, "source": "bundled"}));
+            out.push(json!({"kind": "design_font", "family": name, "style": style, "bold": bold, "weights": if bold { vec![400, 700] } else { vec![400] }, "source": "bundled"}));
         }
         out.push(json!({
             "kind": "design_anim",

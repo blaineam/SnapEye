@@ -347,7 +347,7 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
     text can follow one another. Total time in is the duration plus one stagger per step after the first.
   - **State items.** `{"kind":"design_preset", id, name, group (lower_third, strap, headline, bug,
     card, quote, or own), own, place: {anchor, margin_pct, size_pct, aspect}, fields}` for every shipped
-    and saved design; `{"kind":"design_font", family, style, bold, source:"bundled"}` (eight open-licence
+    and saved design; `{"kind":"design_font", family, style, bold, weights: [400, 700], source:"bundled"}` (the real weights: regular, and bold where the family has a bold file; a text layer takes `bold`, and other weights wait for more font files) (eight open-licence
     families, listed in `studio-video/assets/fonts/README.md`; any other family name draws in Noto
     Sans, and any letter a family lacks comes from the next font that has it, including the platform's
     CJK font); `{"kind":"design_anim", anims: [{id, label}], easings: [{id, label}]}`; and
@@ -376,8 +376,8 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   - **Live preview.** While the person edits, the editor asks for a picture of its draft on every
     change: the wire request `{"op":"design_preview", "overlay": <the draft overlay, as in the state item>
     | "preset": "<design id>", "fields"?: {...}, "width"?: 640, "moment"?: "in"|"hold"|"out", "at_ms"?,
-    "bg"?: "#rrggbb"}` answers `{"ok":true, "width", "height", "png": "data:image/png;base64,..."}` (16:9,
-    over the `bg` colour, 43 47 58 by default), and the C function
+    "bg"?: "#rrggbb" | "none", "safe_area"?: "off"|"action"|"title"}` answers `{"ok":true, "width", "height", "png": "data:image/png;base64,..."}` (16:9,
+    over the `bg` colour, 43 47 58 by default; `bg` `none` (or any colour with alpha 0) returns straight RGBA with the title's own alpha to draw over anything; `safe_area` places it as the project's safe area will on air), and the C function
     `snapeye_studio_design_preview(request_json, &w, &h, out, len)` writes the RGBA. It needs no engine
     (it never starts it) and no saved title, so the draft can be unsaved. `moment` `in` and `out` draw
     `at_ms` into the entrance or exit, which is how an editor scrubs an animation.

@@ -2522,10 +2522,11 @@ fn start(config: &HostConfig) -> Running {
 
 /// The live preview of a designed title: `{"overlay": <the overlay as the editor has it>}` or
 /// `{"preset": "<design id>", "fields": {...}}`, with `width` (default 640), `moment` (`in`, `hold`
-/// or `out`, default `hold`), `at_ms` (into the entrance or exit) and `bg` (`#rrggbb`). The picture
-/// is straight RGBA at 16:9; see design/STUDIO-PROTOCOL.md.
+/// or `out`, default `hold`), `at_ms` (into the entrance or exit), `bg` (`#rrggbb`, or `none` for a
+/// picture with its own alpha) and `safe_area` (`off`, `action`, `title`). The picture is straight
+/// RGBA at 16:9; see design/STUDIO-PROTOCOL.md.
 pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, String> {
-    use studio_video::designrender::{render_preview, Moment};
+    use studio_video::designrender::{render_preview, Backdrop, Moment};
     let mut overlay: studio_core::overlay::Overlay = match request.get("overlay") {
         Some(o) => serde_json::from_value(o.clone()).map_err(|e| format!("the overlay: {e}"))?,
         None => {
@@ -2555,18 +2556,23 @@ pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, Str
         "out" => Moment::Out,
         other => return Err(format!("moment is in, hold or out, not '{other}'")),
     };
-    let bg = request["bg"]
-        .as_str()
-        .map(|c| {
-            studio_core::design::parse_color(c)
-                .map(|[r, g, b, _]| [r, g, b])
-                .ok_or_else(|| format!("'{c}' is not a colour like #1a2b3c"))
-        })
-        .transpose()?
-        .unwrap_or([43, 47, 58]);
+    let bg = match request["bg"].as_str() {
+        None => Backdrop::Color([43, 47, 58]),
+        Some("none" | "transparent") => Backdrop::Transparent,
+        Some(c) => match studio_core::design::parse_color(c) {
+            Some([_, _, _, 0]) => Backdrop::Transparent,
+            Some([r, g, b, _]) => Backdrop::Color([r, g, b]),
+            None => return Err(format!("'{c}' is not a colour like #1a2b3c (or none)")),
+        },
+    };
+    let safe: studio_core::bug::SafeArea = match request.get("safe_area") {
+        None | Some(Value::Null) => studio_core::bug::SafeArea::Off,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "safe_area is off, action or title".to_string())?,
+    };
     let at_us = (request["at_ms"].as_f64().unwrap_or(0.0).max(0.0) * 1000.0) as u64;
     let width = request["width"].as_u64().unwrap_or(640) as u32;
-    render_preview(&overlay, width, moment, at_us, bg).ok_or_else(|| "nothing to draw".into())
+    render_preview(&overlay, width, moment, at_us, bg, safe).ok_or_else(|| "nothing to draw".into())
 }
 
 /// Run one request of the wire format against the engine, starting it if this is the first.

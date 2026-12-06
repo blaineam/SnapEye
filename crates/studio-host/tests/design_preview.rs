@@ -71,3 +71,48 @@ fn an_unsaved_draft_is_drawn_and_mistakes_are_said_in_words() {
         assert!(r["error"].as_str().unwrap().contains(want), "{r}");
     }
 }
+
+#[test]
+fn a_transparent_preview_has_the_titles_own_alpha_and_safe_area_moves_it() {
+    let draw = |v: serde_json::Value| design_preview(&v).unwrap();
+    let t = draw(json!({"preset": "lower-third-bar", "width": 640, "bg": "none"}));
+    let px = t.rgba.as_chunks::<4>().0;
+    let opaque = px.iter().filter(|p| p[3] == 255).count();
+    let clear = px.iter().filter(|p| p[3] == 0).count();
+    assert!(
+        opaque > 2_000 && clear > px.len() / 2,
+        "{opaque} opaque, {clear} clear"
+    );
+    // Over a colour it is the same picture the title makes there: blend the alpha one back.
+    let on = draw(json!({"preset": "lower-third-bar", "width": 640, "bg": "#2b2f3a"}));
+    for (a, b) in px.iter().zip(on.rgba.as_chunks::<4>().0) {
+        let al = f32::from(a[3]) / 255.0;
+        for k in 0..3 {
+            let want = f32::from(a[k]) * al + [43.0, 47.0, 58.0][k] * (1.0 - al);
+            assert!((want - f32::from(b[k])).abs() <= 6.0, "{want} vs {}", b[k]);
+        }
+    }
+    assert_eq!(
+        draw(json!({"preset": "corner-bug", "width": 320, "bg": "#00000000"})).rgba[3],
+        0
+    );
+    // The project's safe area pulls the title in from the edge, as it is on air.
+    let first_col = |f: &studio_video::frame::Frame| {
+        (0..f.width)
+            .find(|&x| (0..f.height).any(|y| f.rgba[((y * f.width + x) * 4 + 3) as usize] > 0))
+            .unwrap()
+    };
+    let off =
+        draw(json!({"preset": "lower-third-bar", "width": 640, "bg": "none", "safe_area": "off"}));
+    let title = draw(
+        json!({"preset": "lower-third-bar", "width": 640, "bg": "none", "safe_area": "title"}),
+    );
+    assert!(
+        first_col(&title) > first_col(&off),
+        "{} vs {}",
+        first_col(&title),
+        first_col(&off)
+    );
+    let r = design_preview(&json!({"preset": "title-card", "safe_area": "wide"}));
+    assert!(r.unwrap_err().contains("off, action or title"));
+}

@@ -347,35 +347,33 @@ pub enum Moment {
     Out,
 }
 
-/// A designed title drawn on its own over a plain background, for an editor's live preview: a
-/// `width` by `width * 9 / 16` picture of `overlay` at `moment`. `fields` (if any) replace the
-/// overlay's words. Nothing here needs the engine, so an editor can send its unsaved draft on every
+/// The background of a preview: a colour, or none (the picture comes back with its own alpha).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backdrop {
+    Color([u8; 3]),
+    Transparent,
+}
+
+/// A designed title drawn on its own for an editor's live preview: a `width` by `width * 9 / 16`
+/// picture of `overlay` at `moment`, placed with the project's `safe` area as it will be on air. Over
+/// a colour the picture is opaque; over [`Backdrop::Transparent`] it is straight RGBA (draw it over
+/// anything). Nothing here needs the engine, so an editor can send its unsaved draft on every
 /// keystroke.
 pub fn render_preview(
     overlay: &studio_core::overlay::Overlay,
     width: u32,
     moment: Moment,
     at_us: studio_core::time::Micros,
-    bg: [u8; 3],
+    backdrop: Backdrop,
+    safe: studio_core::bug::SafeArea,
 ) -> Option<Frame> {
-    use studio_core::bug::SafeArea;
     use studio_core::overlay::OverlayRt;
     let design = overlay.design.as_ref()?;
     let w = width.clamp(64, 3840);
     let h = (w * 9 / 16).max(36);
-    let mut frame = Frame::new(
-        w,
-        h,
-        [bg[0], bg[1], bg[2], 255].repeat(w as usize * h as usize),
-        0,
-    );
     let tin = design.total(Dir::In);
     let rt = match moment {
-        Moment::In => OverlayRt {
-            shown_at: 0,
-            hiding_at: None,
-        },
-        Moment::Hold => OverlayRt {
+        Moment::In | Moment::Hold => OverlayRt {
             shown_at: 0,
             hiding_at: None,
         },
@@ -389,7 +387,68 @@ pub fn render_preview(
         Moment::Hold => tin + 500_000,
         Moment::Out => tin + 1_000_000 + at_us.min(design.total(Dir::Out).saturating_sub(1)),
     };
-    let draw = rt.draw(overlay, now, None, SafeArea::Off)?;
-    DesignPainter::default().paint(&mut frame, &draw);
-    Some(frame)
+    let draw = rt.draw(overlay, now, None, safe)?;
+    let paint = |bg: [u8; 3]| {
+        let mut frame = Frame::new(
+            w,
+            h,
+            [bg[0], bg[1], bg[2], 255].repeat(w as usize * h as usize),
+            0,
+        );
+        DesignPainter::default().paint(&mut frame, &draw);
+        frame
+    };
+    match backdrop {
+        Backdrop::Color(c) => Some(paint(c)),
+        Backdrop::Transparent => {
+            // Over black and over white the same title differs only by what shows through, which
+            // gives each pixel's alpha (1 - the difference) and its own colour (the black one over alpha).
+            let (black, white) = (paint([0, 0, 0]), paint([255, 255, 255]));
+            // The blend is done in linear light, so the maths is too.
+            let lin = |v: u8| {
+                let c = f32::from(v) / 255.0;
+                if c <= 0.04045 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            let enc = |l: f32| {
+                let l = l.clamp(0.0, 1.0);
+                let c = if l <= 0.003_130_8 {
+                    l * 12.92
+                } else {
+                    1.055 * l.powf(1.0 / 2.4) - 0.055
+                };
+                (c * 255.0).round() as u8
+            };
+            let mut out = black.clone();
+            for (o, (b, wh)) in out.rgba.as_chunks_mut::<4>().0.iter_mut().zip(
+                black
+                    .rgba
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(white.rgba.as_chunks::<4>().0.iter()),
+            ) {
+                if b[..3] == wh[..3] {
+                    // Unchanged by the background: fully drawn or untouched by the title (alpha 0 or 1).
+                    // Untouched is black over black and white over white, so these differ; equal means opaque.
+                    o[3] = 255;
+                    continue;
+                }
+                let diff = (0..3).map(|k| lin(wh[k]) - lin(b[k])).sum::<f32>() / 3.0;
+                let alpha = (1.0 - diff).clamp(0.0, 1.0);
+                for k in 0..3 {
+                    o[k] = if alpha > 0.001 {
+                        enc(lin(b[k]) / alpha)
+                    } else {
+                        0
+                    };
+                }
+                o[3] = (alpha * 255.0).round() as u8;
+            }
+            Some(out)
+        }
+    }
 }
