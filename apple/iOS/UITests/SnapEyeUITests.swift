@@ -230,7 +230,13 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("scenes")
         let cam = app.switches["studio-camera-cam-test"]
         XCTAssertTrue(cam.waitForExistence(timeout: 30), "the test pattern camera is offered")
-        cam.tap()
+        // A Toggle's element spans its whole row and a tap at the middle lands on the label, which does not flip it: press the
+        // switch itself at the trailing edge, and look at its value to be sure.
+        for offset in [0.93, 0.85, 0.5] where (cam.value as? String) != "1" {
+            XCTAssertTrue(cam.isHittable || cam.waitForExistence(timeout: 5))
+            cam.coordinate(withNormalizedOffset: CGVector(dx: offset, dy: 0.5)).tap()
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "settle")], timeout: 1.5)
+        }
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'camera'")).firstMatch
         let appeared = scene.waitForExistence(timeout: 45)

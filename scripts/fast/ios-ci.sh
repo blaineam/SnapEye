@@ -48,5 +48,5 @@ for s in $schemes; do
   g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl boot $udid 2>/dev/null; xcodebuild test-without-building -xctestrun '$xr' -destination 'id=$udid' ${extra[*]} 2>&1 | grep -E 'RECDIAG|CLIPDIAG|UITREE|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)' | cut -c1-400 | tail -300"
   g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl shutdown all"
 done
-g "cat /tmp/snapeye-diag.log 2>/dev/null | grep -E "WATCHDOG|launch|clip state" | tail -40"
+g 'cat /tmp/snapeye-diag.log 2>/dev/null | grep -E "WATCHDOG|launch|clip state|toggleCamera|source_add" | tail -40'
 exit $rc
