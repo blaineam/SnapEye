@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 pub const NAMES: [&str; 3] = ["layouts", "titles", "static"];
 
 /// The largest a slim poll of a new project is allowed to be. A test holds the engine to it.
-pub const SLIM_STATE_MAX_BYTES: usize = 20 * 1024;
+pub const SLIM_STATE_MAX_BYTES: usize = 16 * 1024;
 
 const TITLE_KINDS: [&str; 4] = [
     "design_preset",
@@ -23,10 +23,13 @@ const TITLE_KINDS: [&str; 4] = [
 ];
 /// Fields that are the same until someone changes a setting, on items there is one of:
 /// `(item kind, field)`. They travel in the `static` catalog as `kind.field`.
-const FIXED_FIELDS: [(&str, &str); 3] = [
+const FIXED_FIELDS: [(&str, &str); 6] = [
     ("presentation", "roles"),
     ("presentation", "looks"),
+    ("presentation", "stage"),
     ("keys", "bindings"),
+    ("keys", "offered"),
+    ("stream", "pasteAddress"),
 ];
 const PRESET_SOURCES: [&str; 2] = ["design_preset", "overlay_preset"];
 
