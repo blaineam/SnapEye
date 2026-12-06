@@ -162,7 +162,7 @@ final class DemoStudioLoader {
         return px
     }
 
-    private func startFeeding() {
+    func startFeeding() {
         task?.cancel()
         let pics = pictures, mo = motions, scenePic = scenePicture, host = host
         task = Task.detached(priority: .utility) {
