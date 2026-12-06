@@ -32,6 +32,7 @@ public struct StudioView: View {
     var audioInputs: (any StudioAudioInputHost)?
     /// Removes the sample production (items whose id starts `demo-`); nil where a host has no samples.
     var clearSamples: (() -> Void)?
+    var editingTitle: String?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     var wide: Bool { sizeClass == .regular }
@@ -52,7 +53,8 @@ public struct StudioView: View {
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil) {
+        self.editingTitle = editingTitle
         _previewMode = State(initialValue: previewMode)
         self.clearSamples = clearSamples
         self.audioInputs = audioInputs
@@ -319,7 +321,7 @@ public struct StudioView: View {
     static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
 
     var titles: some View {
-        TitlesPanel(model: model, chooseImage: chooseLogo, backdrop: pictures.program ?? pictures.preview, quick: AnyView(quickTitles))
+        TitlesPanel(model: model, chooseImage: chooseLogo, backdrop: pictures.program ?? pictures.preview, quick: AnyView(quickTitles), initialEditing: editingTitle)
             .accessibilityIdentifier("studio-titles")
     }
 

@@ -41,7 +41,10 @@ final class DemoStudioLoader {
     static let addedKey = "studio.demo.added", removedKey = "studio.demo.removed", usedBeforeKey = "NSWindow Frame SnapEyeStudio"
     /// A person who already used Studio before samples existed (the window remembers its frame) keeps what they have: no samples.
     var upgradedFromAnOwnSetup: Bool { defaults.object(forKey: Self.usedBeforeKey) != nil && defaults.object(forKey: Self.loadedKey) == nil }
-    var removedByHand: Set<String> { Set(defaults.stringArray(forKey: Self.removedKey) ?? []) }
+    var removedByHand: Set<String> {
+        // picture sources can never have been deleted by hand (they are not listed); an earlier build remembered them as deleted
+        Set(defaults.stringArray(forKey: Self.removedKey) ?? []).subtracting(manifest?.pictureSources().map(\.id) ?? [])
+    }
     private var added: Set<String> { Set(defaults.stringArray(forKey: Self.addedKey) ?? []) }
 
     /// Remember samples the person deleted by hand (they were added and are no longer there), so they do not come back.
@@ -68,11 +71,14 @@ final class DemoStudioLoader {
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }
-        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID))), forKey: Self.addedKey)
+
         if let st = m.start {          // the opening state: the program scene on air, the next one in preview
             _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
         }
         for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
+        // Only what the engine lists as items can later be found missing: picture sources are never listed, and must not
+        // be mistaken for samples the person deleted.
+        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID)).intersection(presentIDs())), forKey: Self.addedKey)
         defaults.set(true, forKey: Self.loadedKey)
         startFeeding()
         return true

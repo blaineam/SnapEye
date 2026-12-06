@@ -11,19 +11,99 @@ import SnapEyeMacCore
 enum StoreArt {
     static let size = CGSize(width: 1440, height: 900)   // x2 = 2880 x 1800
 
+    /// The localised pictures (this run's language) plus, in English, the two drawn desktop pictures.
+    /// Run once per language:  SnapEye --store-art <folder> -AppleLanguages "(de)"
     static func run(into dir: URL) async {
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let shots: [(String, NSImage?)] = [
-            ("mac-1-quick-capture", render(AnyView(quickCapture))),
-            ("mac-2-recording-camera", render(AnyView(recording))),
-            ("mac-3-studio", await studio()),
-        ]
+        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        let out = dir.appendingPathComponent(lang, isDirectory: true)
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        var shots: [(String, NSImage?)] = []
+        if lang == "en" { shots += [("mac-1-quick-capture", render(AnyView(quickCapture))), ("mac-2-recording-camera", render(AnyView(recording)))] }
+        shots += await studioShots(language: lang)
+        shots.append(("mac-6-presenter", await presenter(language: lang)))
+        shots.append(("mac-7-recording-review", await review()))
         for (name, img) in shots {
             guard let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
-                  let png = rep.representation(using: .png, properties: [:]) else { print("store-art: \(name) failed"); continue }
-            try? png.write(to: dir.appendingPathComponent("\(name).png"))
-            print("store-art: \(name) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+                  let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else { print("store-art: \(name) failed"); continue }
+            try? jpg.write(to: out.appendingPathComponent("\(name).jpg"))
+            print("store-art: \(lang)/\(name) \(rep.pixelsWide)x\(rep.pixelsHigh)")
         }
+        StudioController.shared.stop()
+    }
+
+    /// Studio with the sample production on air, a title on, then the mixer and the title designer.
+    static func studioShots(language: String) async -> [(String, NSImage?)] {
+        let c = StudioController.shared
+        c.start()
+        try? await Task.sleep(for: .seconds(1))
+        // The starter's empty microphones are removed and its flat colour placeholder scenes left out of the strip (the sample studio is what shows).
+        for id in ["mic1", "mic2"] { _ = c.host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": id]]) }
+        let names = DemoStudioNames.host()
+        // Raised above the floating controls so the whole strap is seen.
+        _ = c.host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": names.name, "role": names.role], "anchor": "bottom_left", "margin_pct": 14, "size_pct": 30]])
+        await c.model.refresh()
+        let title = c.model.state.items("overlay").first { $0.raw["overlay_kind"]?.string == "design" }?.itemID
+        if let title { _ = c.host.dispatch(["op": "press", "id": "design_show", "arg": ["id": title]]) }
+        try? await Task.sleep(for: .seconds(5))     // entrance done, pictures and meters moving
+        let shown = StudioModel(transport: WithoutPlaceholders(c.host))
+        await shown.refresh()
+        func studio(_ panel: StudioPanel?, editing: String? = nil) async -> NSImage? {
+            await shown.refresh()
+            let view = StudioView(model: shown, pictures: c.pictures, mediaImport: nil, chooseLogo: { nil }, layout: .wide, initialPanel: panel, editingTitle: editing)
+            return await shot(AnyView(view), wait: 2.5)
+        }
+        let plain = await studio(nil)
+        let mixer = await studio(.audio)
+        let designer = await studio(.titles, editing: title)
+        return [("mac-3-studio", plain), ("mac-4-mixer", mixer), ("mac-5-title-designer", designer)]
+    }
+
+    static func presenter(language: String) async -> NSImage? {
+        let t: [String: [String]] = [
+            "de": ["Willkommen", "Unser Programm heute", "Neues aus der Redaktion", "Fragen und Antworten", "Danke"],
+            "es": ["Bienvenidos", "Programa de hoy", "Novedades del equipo", "Preguntas y respuestas", "Gracias"],
+            "fr": ["Bienvenue", "Au programme", "Nouvelles de l’équipe", "Questions et réponses", "Merci"],
+            "it": ["Benvenuti", "Il programma di oggi", "Novità dalla redazione", "Domande e risposte", "Grazie"],
+            "ja": ["ようこそ", "本日の内容", "チームからのお知らせ", "質疑応答", "ありがとうございました"],
+            "ko": ["환영합니다", "오늘의 순서", "팀 소식", "질의응답", "감사합니다"],
+            "pt-BR": ["Boas-vindas", "Programa de hoje", "Novidades da equipe", "Perguntas e respostas", "Obrigado"],
+            "zh-Hans": ["欢迎", "今日议程", "团队动态", "问答环节", "谢谢"]]
+        let titles = t[language] ?? ["Welcome", "On today’s show", "News from the team", "Questions and answers", "Thank you"]
+        guard let deck = try? SlideDeck(titles: titles, notes: titles.map { _ in "" }) else { return nil }
+        let model = PresentationModel(source: SlideDeckSource(deck: deck))
+        model.start(); model.go(to: 1)
+        return await shot(AnyView(PresenterView(model: model).background(SE.bg)), wait: 2.5)
+    }
+
+    /// The review window over the sample clip (the demo studio's own video), with two moments marked.
+    static func review() async -> NSImage? {
+        guard let clip = Bundle.main.url(forResource: "demo-studio", withExtension: nil)?.appendingPathComponent("media/clip.mp4"),
+              let poster = try? await RecordingTools.still(from: clip, at: 2.4) else { return nil }
+        let m = ReviewModel(url: clip); await m.load()
+        m.seek(1.2); m.mark(); m.seek(4.6); m.mark(); m.seek(2.4)
+        m.trimStart = 1.0; m.trimEnd = max(m.duration - 1.0, 2)
+        let view = ReviewView(model: m, stillsFolder: FileManager.default.temporaryDirectory, poster: poster)
+        return await shot(AnyView(view.background(Color(nsColor: .windowBackgroundColor))), wait: 1.5)
+    }
+
+    /// Draw a view in a window that is on (but far off) the screen, so its tasks run, at 2880 x 1800.
+    static func shot(_ view: AnyView, wait seconds: Double) async -> NSImage? {
+        let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let win = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.appearance = NSAppearance(named: .darkAqua)
+        win.contentView = hosting
+        win.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
+        win.orderFrontRegardless()
+        try? await Task.sleep(for: .seconds(seconds))
+        hosting.layoutSubtreeIfNeeded()
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        win.orderOut(nil)
+        let image = NSImage(size: size); image.addRepresentation(rep)
+        return image
     }
 
     // MARK: pictures
@@ -116,18 +196,6 @@ enum StoreArt {
         })
     }
 
-    static func studio() async -> NSImage? {
-        let model = StudioModel(transport: StudioDemoTransport())
-        await model.refresh()
-        var thumbs: [String: CGImage] = [:]
-        for (i, id) in ["wide", "cam1", "closeup", "guest", "slides"].enumerated() { thumbs[id] = StudioDemoTransport.testPicture(i, size: CGSize(width: 320, height: 180)) }
-        let pictures = StudioPictures(program: StudioDemoTransport.testPicture(0, size: CGSize(width: 1920, height: 1080)),
-                                      preview: StudioDemoTransport.testPicture(1), thumbs: thumbs)
-        let view = StudioView(model: model, pictures: pictures, cameras: [StudioCamera(id: "c", name: "Built-in camera", on: true)],
-                              mediaImport: AnyView(Text("Add video…")), chooseLogo: { nil }, layout: .wide, initialPanel: nil)
-        return render(AnyView(view.frame(width: size.width, height: size.height)))
-    }
-
     // MARK: rendering
 
     static func render(_ view: AnyView) -> NSImage? {
@@ -142,5 +210,22 @@ enum StoreArt {
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         let image = NSImage(size: size); image.addRepresentation(rep)
         return image
+    }
+}
+
+/// The engine as it is, except that the flat colour placeholder scenes of a fresh set-up are not listed.
+final class WithoutPlaceholders: StudioTransport, @unchecked Sendable {
+    static let hidden: Set<String> = ["wide", "closeup", "standby", "pause-card", "audio-only"]
+    private let base: StudioHost
+    init(_ base: StudioHost) { self.base = base }
+    func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? { base.designPreview(request) }
+    func send(_ request: String) -> String? {
+        let reply = base.send(request)
+        guard let reply,
+              var top = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any],
+              var state = top["state"] as? [String: Any], let items = state["items"] as? [[String: Any]] else { return reply }
+        state["items"] = items.filter { !($0["kind"] as? String == "scene" && Self.hidden.contains($0["id"] as? String ?? "")) }
+        top["state"] = state
+        return (try? JSONSerialization.data(withJSONObject: top)).map { String(decoding: $0, as: UTF8.self) } ?? reply
     }
 }

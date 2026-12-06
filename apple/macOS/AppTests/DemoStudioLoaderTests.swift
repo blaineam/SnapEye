@@ -60,6 +60,25 @@ final class DemoStudioLoaderTests: XCTestCase {
         XCTAssertTrue(scenes.contains("demo-two-up") && scenes.contains("demo-single"), "the others are back")
     }
 
+    /// Noting removals right after a load must not "delete" anything: picture sources are never listed as items, and a second
+    /// launch has to bring every camera back.
+    func testNothingIsTakenForDeletedWhenNothingWas() throws {
+        let defaults = freshDefaults()
+        let h1 = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let l1 = DemoStudioLoader(host: h1, folder: Self.pack, defaults: defaults)
+        XCTAssertTrue(l1.load()); defer { l1.stop() }
+        l1.noteRemovals(presentIDs: l1.presentIDs())
+        XCTAssertEqual(l1.removedByHand, [], "nothing was deleted")
+        let h2 = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let l2 = DemoStudioLoader(host: h2, folder: Self.pack, defaults: defaults)
+        XCTAssertTrue(l2.load()); defer { l2.stop() }
+        XCTAssertEqual(l2.lastRefusals, [], "every camera is back, so every layer can be placed")
+        // a defaults file poisoned by an earlier build heals itself
+        let poisoned = freshDefaults(); poisoned.set(["demo-guest", "demo-host"], forKey: DemoStudioLoader.removedKey)
+        let l3 = DemoStudioLoader(host: StudioHost(recordingsDirectory: nil, keysFile: nil), folder: Self.pack, defaults: poisoned)
+        XCTAssertEqual(l3.removedByHand, [])
+    }
+
     func testAPersonWithTheirOwnSetUpGetsNoSamples() throws {
         // a scene of their own in the engine
         let defaults = freshDefaults()

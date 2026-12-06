@@ -6,6 +6,8 @@ struct TitlesPanel: View {
     var chooseImage: (() async -> URL?)?
     var backdrop: CGImage?
     var quick: AnyView
+    /// A title to open in the designer straight away (screenshots; a deep link).
+    var initialEditing: String? = nil
     @State private var editing: String?
     @State private var presetName = ""
     var s: StudioState { model.state }
@@ -13,6 +15,10 @@ struct TitlesPanel: View {
     private func entries(_ source: String) -> [JSONValue] { gallery.filter { $0["source"]?.string == source } }
 
     var body: some View {
+        content.onAppear { if editing == nil, let initialEditing { editing = initialEditing } }
+    }
+
+    @ViewBuilder private var content: some View {
         if let id = editing, let item = s.items("overlay").first(where: { $0.itemID == id }), TitleOverlay(item) != nil {
             TitleEditor(model: model, overlayID: id, chooseImage: chooseImage, done: { editing = nil }, open: { editing = $0 }, backdrop: backdrop)
         } else {

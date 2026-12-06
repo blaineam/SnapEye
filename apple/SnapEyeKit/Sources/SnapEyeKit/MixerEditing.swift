@@ -61,8 +61,10 @@ struct ChannelEditor: View {
                             Spacer()
                             Toggle("On", isOn: Binding(get: { !bypass }, set: { on in Task { await model.press("plugin_bypass", arg: ["channel": ch.itemID, "slot": n, "on": !on]) } }))
                                 .labelsHidden().accessibilityIdentifier("studio-plugin-on-\(ch.itemID)-\(n)")
-                            Button { Task { await model.press("plugin_remove", arg: ["channel": ch.itemID, "slot": n]) } } label: { Image(systemName: "xmark") }
-                                .buttonStyle(.borderless).accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
+                            if slot["builtin"]?.bool != true {      // the built-in clean-up stays; its switch is the bypass
+                                Button { Task { await model.press("plugin_remove", arg: ["channel": ch.itemID, "slot": n]) } } label: { Image(systemName: "xmark") }
+                                    .buttonStyle(.borderless).accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
+                            }
                         }
                     }
                 }

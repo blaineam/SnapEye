@@ -62,11 +62,15 @@ final class ReviewModel: ObservableObject {
 struct ReviewView: View {
     @StateObject var model: ReviewModel
     var stillsFolder: URL
+    /// A picture in place of the player (store pictures: an offscreen player draws nothing).
+    var poster: CGImage? = nil
     @State private var player = AVPlayer()
 
     var body: some View {
         VStack(spacing: 10) {
-            VideoPlayer(player: player).frame(minHeight: 280).accessibilityIdentifier("review-video")
+            Group {
+                if let poster { Image(decorative: poster, scale: 1).resizable().scaledToFit() } else { VideoPlayer(player: player) }
+            }.frame(minHeight: 280).accessibilityIdentifier("review-video")
             Slider(value: Binding(get: { model.position }, set: { move($0) }), in: 0...max(model.duration, 0.1)).accessibilityIdentifier("review-scrub").accessibilityLabel("Position")
             HStack {
                 Text(ReviewModel.time(model.position)).monospacedDigit(); Spacer(); Text(ReviewModel.time(model.duration)).monospacedDigit()

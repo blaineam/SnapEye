@@ -46,8 +46,11 @@ final class StudioController: ObservableObject {
         NDIPlatform.hostAllows = BuildFlavour.current.capabilities.ndi     // the Mac App Store build shows no NDI
         snapeye_studio_set_ndi_allowed(BuildFlavour.current.capabilities.ndi ? 1 : 0)   // and the engine agrees (before the host starts)
         let fm = FileManager.default
-        let movies = fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
-        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
+        // Store pictures use their own temporary folders: nothing of the owner's is read or written.
+        let capturing = ProcessInfo.processInfo.arguments.contains("--store-art")
+        let scratch = fm.temporaryDirectory.appendingPathComponent("snapeye-store-art", isDirectory: true)
+        let movies = capturing ? scratch.appendingPathComponent("movies") : fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
+        let support = capturing ? scratch.appendingPathComponent("support") : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"))
         model = StudioModel(transport: host)
@@ -63,8 +66,10 @@ final class StudioController: ObservableObject {
         model.startPolling()
         if demo.shouldLoad, !ProcessInfo.processInfo.arguments.contains("--no-samples") { demo.load(); Task { await model.refresh() } }
         speech.clockStart = Date()
-        Task { @MainActor in
-            if await speech.requestAccess(), speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
+        if !ProcessInfo.processInfo.arguments.contains("--store-art") {     // no permission prompts while taking pictures
+            Task { @MainActor in
+                if await speech.requestAccess(), speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
+            }
         }
         AppModel.shared.presentation.source = deckSource ?? frames
         let host = host
