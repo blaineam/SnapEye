@@ -185,6 +185,8 @@ struct Outputs {
     /// (no lock), finish_tick itself, and the whole locked part after the render. For the log line
     /// of a slow press.
     phase_us: [std::sync::atomic::AtomicU64; 4],
+    /// Pictures the tick thread has finished (the program picture is stored with it).
+    ticks: std::sync::atomic::AtomicU64,
 }
 
 impl Default for HostConfig {
@@ -1786,6 +1788,13 @@ impl StudioState {
     }
 
     /// The newest program picture, `None` before the first tick or without a graphics adapter.
+    pub fn ticks_done(&self) -> u64 {
+        let g = self.running.lock().unwrap();
+        g.as_ref()
+            .map_or(0, |r| r.outputs.ticks.load(Ordering::SeqCst))
+    }
+
+    /// The newest program picture.
     pub fn program_frame(&self) -> Option<Frame> {
         let g = self.running.lock().unwrap();
         let o = g.as_ref()?.outputs.clone();
@@ -2449,6 +2458,7 @@ fn start(config: &HostConfig) -> Running {
                     if let Ok(mut p) = outputs_tick.program.lock() {
                         *p = Some(frame);
                     }
+                    outputs_tick.ticks.fetch_add(1, Ordering::SeqCst);
                 } else if let Some(f) = &on_tick {
                     f(now, None);
                 }
@@ -4401,14 +4411,21 @@ mod tests {
             let i = (y * f.width as usize + x) * 4;
             f.rgba[i] > 200 && f.rgba[i + 1] < 60 && f.rgba[i + 2] < 60
         };
+        // A press shows in the next picture finished after it: the picture in flight is dressed
+        // when it comes back, with the newest state. So the judge is pictures, not seconds: a
+        // starved runner's picture can take two seconds. The wall-clock bound only catches a hang.
         let settle = |want: bool| -> bool {
-            for _ in 0..60 {
-                std::thread::sleep(Duration::from_millis(50));
+            let from = s.ticks_done();
+            let started = Instant::now();
+            loop {
                 if red_corner() == want {
                     return true;
                 }
+                if s.ticks_done() >= from + 4 || started.elapsed() > Duration::from_secs(120) {
+                    return red_corner() == want;
+                }
+                std::thread::sleep(Duration::from_millis(20));
             }
-            false
         };
         for _ in 0..100 {
             if s.program_frame().is_some() {
