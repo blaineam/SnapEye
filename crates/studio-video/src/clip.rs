@@ -83,7 +83,7 @@ const LONG_GOP_REACH_US: Micros = 20_000_000;
 /// How long (wall time) a decoder may be left to decode forward to a position ahead of it before
 /// a seek is worth its risk: a seek can land on an earlier keyframe than the decoder has reached
 /// (a long group of pictures), rewinding it, so a decoder that can get there soon is left alone.
-const FORWARD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+const FORWARD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Whether a position `gap_us` past the newest decoded picture is worth a seek: decoding forward
 /// to it would take longer than [`FORWARD_PATIENCE`] plus what the last seek's landing cost
@@ -576,7 +576,7 @@ impl ClipVideo {
             self.last_pts = None;
             cv.notify_all();
             drop(st);
-            let late = late.filter(|f| self.shown_max.is_none_or(|m| f.pts >= m));
+            let late = late.filter(|f| self.shown_max.is_none_or(|m| f.pts > m));
             if let Some(f) = &late {
                 self.shown_max = Some(f.pts);
             }
