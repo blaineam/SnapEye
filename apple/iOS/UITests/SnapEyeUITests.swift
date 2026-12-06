@@ -116,6 +116,35 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.textFields["camera-input"].waitForExistence(timeout: 5))
     }
 
+    /// A reviewer or a new person with only a phone: the Camera tab shows the phone's own picture and says what a computer would get.
+    func testCameraCanBeTriedWithoutAComputer() {
+        let tryIt = app.buttons["try-camera"]
+        XCTAssertTrue(tryIt.waitForExistence(timeout: 10), "a way to try the camera without a computer")
+        tryIt.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["try-camera-picture"].waitForExistence(timeout: 20), "the local picture")
+        XCTAssertTrue(app.descendants(matching: .any)["try-camera-badge"].exists, "labelled as a sample")
+        XCTAssertTrue(app.buttons["try-camera-flip"].exists && app.switches["try-camera-mic"].exists, "the real controls")
+        app.buttons["try-camera-back"].tap()
+        XCTAssertTrue(app.buttons["scan-camera"].waitForExistence(timeout: 5), "one tap back to the pairing card")
+    }
+
+    /// The Remote tab without a computer: a sample show whose buttons change what the sample says is on air.
+    func testRemoteSampleShowRespondsToTheButtons() {
+        openTab("Remote")
+        let tryIt = app.buttons["try-remote"]
+        XCTAssertTrue(tryIt.waitForExistence(timeout: 10), "a way to try the remote without a computer")
+        tryIt.tap()
+        XCTAssertTrue(app.staticTexts["remote-subtitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["remote-subtitle"].label, "Sample: nothing is connected")
+        XCTAssertEqual(app.staticTexts["status"].label, "Preview: Wide shot")
+        app.buttons["btn-scene:close"].tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Preview: Close-up'"), evaluatedWith: app.staticTexts["status"])], timeout: 5), .completed)
+        app.buttons["btn-live"].tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'On air: Close-up'"), evaluatedWith: app.staticTexts["status"])], timeout: 5), .completed)
+        app.buttons["end-sample"].tap()
+        XCTAssertTrue(app.buttons["scan-remote"].waitForExistence(timeout: 5), "one tap back to pairing")
+    }
+
     func testCameraRejectsGarbage() {
         let field = app.textFields["camera-input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -163,6 +192,38 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any)["audience-fullscreen"].label, "How SnapEye presents")
         app.descendants(matching: .any)["audience-fullscreen"].doubleTap()
         XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5))
+    }
+
+    /// Presenting on the phone itself: the edges and swipes step through the deck, a middle tap shows a control strip, and the
+    /// double tap is no longer the only way out.
+    func testPresentingOnThisDeviceCanMoveThroughTheSlides() {
+        openTab("Studio")
+        app.buttons["pane-slides"].tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 1, "one About button on the Slides page, not two")
+        app.buttons["present-start"].tap()
+        let full = app.descendants(matching: .any)["audience-fullscreen"]
+        XCTAssertTrue(full.waitForExistence(timeout: 10))
+        func shows(_ title: String) -> Bool {
+            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == %@", title), evaluatedWith: app.descendants(matching: .any)["audience-fullscreen"])], timeout: 5) == .completed
+        }
+        XCTAssertTrue(shows("Welcome"))
+        full.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()          // right edge: next
+        XCTAssertTrue(shows("How SnapEye presents"))
+        full.swipeLeft()                                                                    // swipe left: next
+        XCTAssertTrue(shows("Thank you"))
+        full.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()          // left edge: previous
+        XCTAssertTrue(shows("How SnapEye presents"))
+        full.swipeRight()                                                                   // swipe right: previous
+        XCTAssertTrue(shows("Welcome"))
+        full.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()          // middle: the control strip
+        XCTAssertTrue(app.buttons["overlay-next"].waitForExistence(timeout: 5), "the control strip appears")
+        app.buttons["overlay-next"].tap()
+        XCTAssertTrue(shows("How SnapEye presents"))
+        app.buttons["overlay-end"].tap()
+        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5), "ending the show returns to the Slides page")
+        // The slides are small pictures to jump around by.
+        app.buttons["slide-thumb-2"].tap()
+        XCTAssertEqual(app.staticTexts["stage-title"].label, "Thank you")
     }
 
     private func decksDir() -> URL {
@@ -330,16 +391,16 @@ final class SnapEyeUITests: XCTestCase {
         let id = String(toggle.identifier.dropFirst("studio-clip-toggle-".count))
         XCTAssertTrue(app.staticTexts["studio-clip-state-" + id].exists)
         // A slow runner prepares the clip (opens it, decodes the first pictures) for a while: wait for Ready, however long that takes.
-        let ready = expectation(for: NSPredicate(format: "label == 'Ready'"), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
-        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 120), .completed, "the clip becomes ready: \(app.staticTexts["studio-clip-state-" + id].label)")
+        let ready = expectation(for: NSPredicate(format: "exists == true AND label == 'Ready'"), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 120), .completed, "the clip becomes ready: \(app.staticTexts["studio-clip-state-" + id].exists ? app.staticTexts["studio-clip-state-" + id].label : "(the clip row is gone)")")
         // Take its scene from the strip: it starts playing. (The panel is closed for that and reopened for the controls.)
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'Test clip'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 5)); scene.tap()
         openPanel("media")
-        func state() -> String { app.staticTexts["studio-clip-state-" + id].label }
+        func state() -> String { let e = app.staticTexts["studio-clip-state-" + id]; return e.exists ? e.label : "(the clip row is gone)" }
         func waitFor(_ s: String) -> Bool {
-            let e = expectation(for: NSPredicate(format: "label == %@", s), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
+            let e = expectation(for: NSPredicate(format: "exists == true AND label == %@", s), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
             return XCTWaiter().wait(for: [e], timeout: 10) == .completed
         }
         XCTAssertTrue(waitFor("Playing"), "taking the scene plays the clip: \(state())")
@@ -357,10 +418,21 @@ final class SnapEyeUITests: XCTestCase {
         seek.adjust(toNormalizedSliderPosition: 0.8)
         let progress = app.progressIndicators["studio-clip-progress-" + id]
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
-        let p = expectation(for: NSPredicate(format: "value BEGINSWITH '7' OR value BEGINSWITH '8'"), evaluatedWith: progress)
-        let sought = XCTWaiter().wait(for: [p], timeout: 10) == .completed
-        if !sought { dumpDiag("seek: progress \(String(describing: progress.value)), state \(state())") }
-        XCTAssertTrue(sought, "seeking moves the progress: \(String(describing: progress.value))")
+        // XCUI's slider adjust lands near the asked position, not on it (0.8 asked gave 87% and 90% on different runs), so ask
+        // what the slider itself settled on and expect the progress to follow it.
+        func percent(_ v: Any?) -> Int? { (v as? String).flatMap { Int($0.replacingOccurrences(of: "%", with: "")) } }
+        var last = "nothing yet"
+        let deadline = Date().addingTimeInterval(10)
+        var sought = false
+        while Date() < deadline && !sought {
+            if progress.exists, let got = percent(progress.value), let asked = percent(seek.value) {
+                last = "progress \(got)%, slider \(asked)%"
+                sought = got >= 60 && abs(got - asked) <= 6
+            }
+            if !sought { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        if !sought { dumpDiag("seek: \(last), state \(state())") }
+        XCTAssertTrue(sought, "seeking moves the progress to where the slider is: \(last)")
         app.buttons["studio-clip-stop-" + id].tap()
         XCTAssertTrue(waitFor("Ready"), "stop returns to ready: \(state())")
     }

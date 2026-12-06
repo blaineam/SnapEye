@@ -66,7 +66,8 @@ targets:
           UIApplicationSupportsMultipleScenes: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true   # recordings in Documents/SnapEye Studio show under On My iPhone > SnapEye in Files
+        LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "SnapEye uses the camera to send your phone's picture to your computer, to scan pairing codes, and to show your face over a screen recording. Nothing is uploaded."
         NSMicrophoneUsageDescription: "SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded."

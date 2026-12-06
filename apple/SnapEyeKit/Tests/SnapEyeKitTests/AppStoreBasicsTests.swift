@@ -23,7 +23,11 @@ final class AppStoreBasicsTests: XCTestCase {
             XCTAssertTrue(s.hasPrefix("SnapEye"), key)
         }
         XCTAssertEqual(info["ITSAppUsesNonExemptEncryption"] as? Bool, false)
-        XCTAssertEqual(info["UIBackgroundModes"] as? [String], ["audio"])
+        // No background mode: nothing in the app continues work with the screen locked, so none is declared (a background mode
+        // without a feature behind it is a review finding). Recordings in Documents show in the Files app.
+        XCTAssertNil(info["UIBackgroundModes"])
+        XCTAssertEqual(info["UIFileSharingEnabled"] as? Bool, true)
+        XCTAssertEqual(info["LSSupportsOpeningDocumentsInPlace"] as? Bool, true)
         XCTAssertNotNil(info["CFBundleShortVersionString"]); XCTAssertNotNil(info["CFBundleVersion"])
     }
 

@@ -20,7 +20,9 @@ struct RootView: View {
 struct Screen<Content: View>: View {
     let title: LocalizedStringKey
     let content: Content
-    init(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) { self.title = title; self.content = content() }
+    /// `settings: false` for a screen shown inside another that already has the About button (Slides inside Studio): one per page.
+    let settings: Bool
+    init(_ title: LocalizedStringKey, settings: Bool = true, @ViewBuilder _ content: () -> Content) { self.title = title; self.settings = settings; self.content = content() }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -31,17 +33,17 @@ struct Screen<Content: View>: View {
             }
             .background(SE.bg)
             .navigationTitle(title)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }
+            .toolbar { if settings { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } } }
         }
     }
 }
 
-/// The settings gear: opens Settings (support, feedback, version, privacy) as a sheet, which is a form-sheet panel on iPad.
+/// The About button (support, feedback, version, privacy; there are no settings to set, so it is not a gear) as a sheet, which is a form-sheet panel on iPad.
 struct SettingsButton: View {
     @State private var open = false
     var body: some View {
-        Button { open = true } label: { Image(systemName: "gearshape").frame(minWidth: 44, minHeight: 44) }
-            .accessibilityLabel("Settings").accessibilityIdentifier("open-settings")
+        Button { open = true } label: { Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44) }
+            .accessibilityLabel("About and support").accessibilityIdentifier("open-settings")
             .sheet(isPresented: $open) { SettingsView() }
     }
 }
@@ -52,7 +54,7 @@ struct SettingsView: View {
         NavigationStack {
             Form { SnapEyeAboutSections() }
                 .accessibilityIdentifier("settings-form")
-                .navigationTitle("Settings")
+                .navigationTitle("About")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") } }
         }

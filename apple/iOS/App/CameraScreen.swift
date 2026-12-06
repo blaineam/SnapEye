@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import WebRTC
 import SnapEyeKit
 
@@ -13,6 +14,76 @@ struct RTCPreview: UIViewRepresentable {
     func updateUIView(_ v: RTCMTLVideoView, context: Context) {}
 }
 
+/// The phone's own camera, shown on this screen only ("Try without a computer"): the real picture, nothing sent anywhere.
+@MainActor
+final class LocalCameraPreview: ObservableObject {
+    let session = AVCaptureSession()
+    @Published var position: AVCaptureDevice.Position = .back
+    @Published var available = true
+    @Published var denied = false
+    private var input: AVCaptureDeviceInput?
+
+    func start() async {
+        guard await AVCaptureDevice.requestAccess(for: .video) else { denied = true; return }
+        configure(position)
+        let s = session
+        DispatchQueue.global(qos: .userInitiated).async { s.startRunning() }
+    }
+    func stop() { let s = session; DispatchQueue.global(qos: .userInitiated).async { s.stopRunning() } }
+    func flip() { configure(position == .back ? .front : .back) }
+
+    private func configure(_ p: AVCaptureDevice.Position) {
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: p) ?? AVCaptureDevice.default(for: .video),
+              let new = try? AVCaptureDeviceInput(device: device) else { available = false; return }   // the simulator has no camera
+        session.beginConfiguration()
+        if let input { session.removeInput(input) }
+        if session.canAddInput(new) { session.addInput(new); input = new }
+        session.commitConfiguration()
+        position = p; available = true
+    }
+}
+
+struct LocalPreviewView: UIViewRepresentable {
+    let session: AVCaptureSession
+    final class V: UIView { override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self } }
+    func makeUIView(context: Context) -> V {
+        let v = V(); (v.layer as! AVCaptureVideoPreviewLayer).session = session; (v.layer as! AVCaptureVideoPreviewLayer).videoGravity = .resizeAspectFill; return v
+    }
+    func updateUIView(_ v: V, context: Context) {}
+}
+
+struct LocalTrySession: View {
+    @StateObject private var camera = LocalCameraPreview()
+    @State private var microphone = true
+    let back: () -> Void
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack {
+                StatusPill(text: "Sample: not sent anywhere", tone: .idle).accessibilityIdentifier("try-camera-badge")
+                Spacer()
+            }
+            Group {
+                if camera.available && !camera.denied { LocalPreviewView(session: camera.session) }
+                else { DemoPicture().overlay(alignment: .bottom) { Text(camera.denied ? "Allow the camera in Settings to see yourself here." : "This device has no camera, so a sample picture is shown.").font(.footnote).padding(8).foregroundStyle(.white) } }
+            }
+            .aspectRatio(3 / 4, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
+            .accessibilityIdentifier("try-camera-picture")
+            Text("A paired computer receives this picture and your sound, and can put it on the program.")
+                .font(.subheadline).foregroundStyle(SE.muted)
+            SECard {
+                Toggle("Microphone", isOn: $microphone).accessibilityIdentifier("try-camera-mic")
+                Button { camera.flip() } label: { Label("Flip camera", systemImage: "camera.rotate") }
+                    .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("try-camera-flip")
+            }
+            Button("Back to pairing", action: back).accessibilityIdentifier("try-camera-back")
+        }
+        .task { await camera.start() }
+        .onDisappear { camera.stop() }
+    }
+}
+
 struct CameraScreen: View {
     @EnvironmentObject var env: AppEnvironment
     @State private var session: CameraSession?
@@ -21,10 +92,12 @@ struct CameraScreen: View {
     @State private var scanning = false
     @State private var dim = false
     @State private var copied = false
+    @State private var trying = false
 
     var body: some View {
         Screen("Phone camera") {
-            if let session { SessionView(session: session, link: link, demo: env.demo, dim: $dim, copied: $copied, stop: stop) }
+            if trying { LocalTrySession { trying = false } }
+            else if let session { SessionView(session: session, link: link, demo: env.demo, dim: $dim, copied: $copied, stop: stop) }
             else { startCard }
         }
         .overlay { if dim { dimOverlay } }
@@ -47,6 +120,8 @@ struct CameraScreen: View {
             Button("Start camera") { begin(input) }
                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("start-camera")
                 .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button { trying = true } label: { Label("Try without a computer", systemImage: "play.rectangle") }
+                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("try-camera")
         }
     }
 

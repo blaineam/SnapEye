@@ -7,6 +7,8 @@ final class RemoteModel: ObservableObject {
     @Published var state: RemoteState?
     @Published var error: String?
     @Published var pressing: String?
+    /// "Try without a computer": a pretend studio answering the same buttons, so a person (or a reviewer) with only a phone sees them work.
+    @Published var sample: SampleRemote?
     private var poll: Task<Void, Never>?
     var session: URLSession = .shared
 
@@ -38,7 +40,11 @@ final class RemoteModel: ObservableObject {
         }
     }
 
+    func startSample() { sample = SampleRemote(); state = sample?.state; error = nil }
+    func endSample() { sample = nil; state = nil }
+
     func press(_ id: String) async {
+        if sample != nil { sample?.press(id); state = sample?.state; return }
         guard let p = pairing else { return }
         pressing = id
         defer { pressing = nil }
@@ -56,7 +62,7 @@ struct RemoteScreen: View {
 
     var body: some View {
         Screen("Remote") {
-            if model.pairing == nil { pairCard } else { remoteCard }
+            if model.pairing == nil && model.sample == nil { pairCard } else { remoteCard }
             if let e = model.error {
                 Text(e).font(.footnote).foregroundStyle(SE.rec).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("remote-error")
@@ -81,6 +87,10 @@ struct RemoteScreen: View {
             Button("Pair") { model.pair(link: link) }
                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("pair")
                 .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button { model.startSample() } label: { Label("Try without a computer", systemImage: "play.rectangle") }
+                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("try-remote")
+            Text("Pairing: open SnapEye on your computer, show the phone-remote code, and scan it here. The buttons then run your real show.")
+                .font(.footnote).foregroundStyle(SE.muted)
         }
     }
 
@@ -90,7 +100,8 @@ struct RemoteScreen: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.state?.title ?? tr("Connecting…")).font(.headline).accessibilityIdentifier("remote-title")
-                        Text(model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
+                        Text(model.sample != nil ? tr("Sample: nothing is connected") : model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
+                            .accessibilityIdentifier("remote-subtitle")
                     }
                     Spacer()
                     StatusPill(text: model.state?.status.isEmpty == false ? model.state!.status : "…",
@@ -110,7 +121,11 @@ struct RemoteScreen: View {
                     }
                 }
             }
-            Button("Unpair", role: .destructive) { model.unpair() }.accessibilityIdentifier("unpair")
+            if model.sample != nil {
+                Button("Back to pairing") { model.endSample() }.accessibilityIdentifier("end-sample")
+            } else {
+                Button("Unpair", role: .destructive) { model.unpair() }.accessibilityIdentifier("unpair")
+            }
         }
     }
 }
