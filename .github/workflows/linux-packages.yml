@@ -4,6 +4,7 @@ name: Linux packages
 # tool and the tray app there. Also builds the Arch package, the Nix flake and the Flatpak.
 on:
   workflow_call:
+  workflow_dispatch: # to try a packaging change alone (scripts/ci/try.sh linux-packages.yml)
   pull_request:
     paths:
       - "packaging/linux/**"
