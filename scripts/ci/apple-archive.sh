@@ -51,7 +51,7 @@ PLIST
     case "$authority" in "Apple Distribution:"*) continue ;; esac
     if [ -n "$dist_id" ]; then
       codesign --force --sign "$dist_id" --timestamp=none "$nested"
-    elif [ -z "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$nested/Info.plist" "$nested/Contents/Info.plist" 2>/dev/null)" ]; then
+    elif ! find "$nested" -type f -exec file {} + | grep -q 'Mach-O'; then
       # Cloud signing (CI) holds no distribution certificate on the runner. A resource-only bundle (no executable) needs no
       # signature of its own: the app's seal covers it as a resource. Remove the development one.
       codesign --remove-signature "$nested"
