@@ -1970,7 +1970,9 @@ fn view_size(w: u32, h: u32) -> (u32, u32) {
         return SIZE;
     }
     let (mw, mh) = ((v >> 32) as u32, v as u32);
-    let width = mw.min(w).min((u64::from(mh) * u64::from(w) / u64::from(h)) as u32);
+    let width = mw
+        .min(w)
+        .min((u64::from(mh) * u64::from(w) / u64::from(h)) as u32);
     let height = (u64::from(width) * u64::from(h) / u64::from(w)) as u32;
     ((width & !1).max(2), (height & !1).max(2))
 }
@@ -3581,10 +3583,18 @@ mod tests {
 
     #[test]
     fn a_shell_can_ask_for_full_size_pictures_and_the_shape_is_kept() {
-        assert_eq!(view_size(1920, 1080), SIZE, "the page's small copy by default");
+        assert_eq!(
+            view_size(1920, 1080),
+            SIZE,
+            "the page's small copy by default"
+        );
         set_view_size(1920, 1080);
         assert_eq!(view_size(1920, 1080), (1920, 1080));
-        assert_eq!(view_size(1280, 720), (1280, 720), "never larger than the picture");
+        assert_eq!(
+            view_size(1280, 720),
+            (1280, 720),
+            "never larger than the picture"
+        );
         set_view_size(1000, 1000);
         assert_eq!(view_size(1920, 1080), (1000, 562));
         set_view_size(0, 0);
