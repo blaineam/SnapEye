@@ -20,7 +20,7 @@
         in {
           default = pkgs.rustPlatform.buildRustPackage {
             pname = "snapeye";
-            version = "0.1.0";
+            version = "1.0.0";
             src = self;
             cargoLock.lockFile = ./Cargo.lock;
             cargoBuildFlags = [ "-p" "snapeye-app" "-p" "snapeye-cli" "-p" "snapeye-gst-record" ];
