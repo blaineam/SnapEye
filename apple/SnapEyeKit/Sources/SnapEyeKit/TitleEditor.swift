@@ -171,11 +171,10 @@ struct TitleEditor: View {
                         }
                     }
                     SECard {
-                        HStack {
-                            Button("Save as preset") { presetName = ov.name; savingPreset = true }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-save-preset")
-                            Button("Duplicate") { Task { await duplicate(ov) } }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-duplicate")
-                            Button("Delete", role: .destructive) { Task { await model.press("design_delete", arg: ["id": ov.id]); done() } }
-                                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-title-delete")
+                        // One row when the words fit, one under another when a language needs more room (never cut short).
+                        ViewThatFits(in: .horizontal) {
+                            HStack { footerButtons(ov) }
+                            VStack(alignment: .leading) { footerButtons(ov) }
                         }.lineLimit(1).minimumScaleFactor(0.8)
                         if savingPreset {
                             HStack {
@@ -210,6 +209,13 @@ struct TitleEditor: View {
     }
 
     // MARK: preview and canvas
+
+    @ViewBuilder private func footerButtons(_ ov: TitleOverlay) -> some View {
+        Button("Save as preset") { presetName = ov.name; savingPreset = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-save-preset")
+        Button("Duplicate") { Task { await duplicate(ov) } }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-duplicate")
+        Button("Delete", role: .destructive) { Task { await model.press("design_delete", arg: ["id": ov.id]); done() } }
+            .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-delete")
+    }
 
     private func previewKey(_ ov: TitleOverlay) -> String {
         let (m, at) = momentNow(ov)

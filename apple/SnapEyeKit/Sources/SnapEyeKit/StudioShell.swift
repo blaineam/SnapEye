@@ -431,11 +431,11 @@ extension StudioView {
     var takeCut: some View {
         HStack(spacing: 0) {
             Button("Cut") { Task { await model.press("cut") } }.accessibilityIdentifier("studio-cut")
-                .frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
+                .padding(.horizontal, 14).frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
             if previewMode {
                 Divider().frame(height: 20).overlay(.white.opacity(0.3))
                 Button("Take") { Task { await model.press("take") } }.disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
-                    .frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
+                    .padding(.horizontal, 14).frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.white)

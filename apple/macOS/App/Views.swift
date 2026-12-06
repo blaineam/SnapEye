@@ -6,9 +6,9 @@ struct MenuContent: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button("Capture Entire Screen  (\(m.settings.hotkeys.screen))") { m.captureScreen() }
-        Button("Capture Selected Area  (\(m.settings.hotkeys.region))") { m.captureRegion() }
-        Button("Capture Window  (\(m.settings.hotkeys.window))") { m.captureWindow() }
+        Button("Capture Entire Screen  (\(m.settings.hotkeys.screen.description))") { m.captureScreen() }
+        Button("Capture Selected Area  (\(m.settings.hotkeys.region.description))") { m.captureRegion() }
+        Button("Capture Window  (\(m.settings.hotkeys.window.description))") { m.captureWindow() }
         Divider()
         Button(m.isRecording ? tr("Stop Recording") : trf("Record Screen  (%@)", "\(m.settings.hotkeys.record)")) { m.toggleRecording() }
         Divider()
