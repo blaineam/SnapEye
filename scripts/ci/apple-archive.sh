@@ -40,8 +40,35 @@ if [ -n "${ASC_KEY_FILE:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_
   <key>destination</key><string>export</string>
 </dict></plist>
 PLIST
+  # Swift package resource bundles (MillerKit_MillerKit.bundle) come out of the archive signed with the
+  # development identity and the export leaves them alone, which App Store Connect rejects (ITMS-90284:
+  # "must be signed with the certificate that is contained in the provisioning profile"). Sign every
+  # nested bundle that is not already Apple Distribution with the app's own distribution identity first.
+  dist_id=$(security find-identity -v -p codesigning | awk -F'"' '/Apple Distribution: .*\('"$APPLE_TEAM_ID"'\)/ {if(!d){print $2; d=1}}')
+  app_in_archive=$(ls -d "$archive"/Products/Applications/*.app)
+  while IFS= read -r nested; do
+    authority=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
+    case "$authority" in "Apple Distribution:"*) continue ;; esac
+    [ -n "$dist_id" ] || { echo "::error::$nested is signed by '$authority' and no Apple Distribution identity for team $APPLE_TEAM_ID is in the keychain"; exit 1; }
+    codesign --force --sign "$dist_id" --timestamp=none "$nested"
+  done < <(find "$app_in_archive" -name '*.bundle' -type d)
   xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export-$platform" -exportOptionsPlist "$plist" "${auth[@]}"
   src=$(ls "$out/export-$platform"/*."$ext")
+  # Every piece of nested code must carry the same Apple Distribution authority and team as the app, or fail
+  # before anything is uploaded.
+  check=$(mktemp -d)
+  if [ "$ext" = ipa ]; then unzip -q "$src" -d "$check"; root=$(ls -d "$check"/Payload/*.app)
+  else pkgutil --expand-full "$src" "$check/pkg"; root=$(find "$check/pkg" -name '*.app' -maxdepth 4 | head -1); fi
+  want=$(codesign -dvv "$root" 2>&1 | awk -F= '/^Authority=Apple Distribution/ {if(!d){print $2; d=1}}')
+  [ -n "$want" ] || { echo "::error::the exported app is not signed by an Apple Distribution identity"; exit 1; }
+  bad=0
+  while IFS= read -r nested; do
+    got=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^Authority=/ {if(!d){print $2; d=1}}')
+    team=$(codesign -dvv "$nested" 2>&1 | awk -F= '/^TeamIdentifier=/ {if(!d){print $2; d=1}}')
+    if [ "$got" != "$want" ] || [ "$team" != "$APPLE_TEAM_ID" ]; then echo "::error::$nested is signed by '$got' (team $team), expected '$want' ($APPLE_TEAM_ID)"; bad=1; fi
+  done < <(find "$root" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.systemextension' -o -name '*.xpc' -o -name '*.app' -o -name '*.dylib' \) -not -path "$root")
+  rm -rf "$check"
+  [ "$bad" = 0 ] || exit 1
   cp "$src" "$out/SnapEye-$version-$platform-appstore.$ext"
   echo "signed: $out/SnapEye-$version-$platform-appstore.$ext (build $build)"
 else
