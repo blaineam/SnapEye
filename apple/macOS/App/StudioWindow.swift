@@ -44,6 +44,7 @@ final class StudioController: ObservableObject {
 
     init() {
         NDIPlatform.hostAllows = BuildFlavour.current.capabilities.ndi     // the Mac App Store build shows no NDI
+        snapeye_studio_set_ndi_allowed(BuildFlavour.current.capabilities.ndi ? 1 : 0)   // and the engine agrees (before the host starts)
         let fm = FileManager.default
         let movies = fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
