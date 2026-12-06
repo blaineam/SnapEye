@@ -371,7 +371,7 @@ extension StudioView {
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
                 .overlay { tileClipBadge(sc) }
                 .overlay(alignment: .topLeading) {
-                    if sc.itemID.hasPrefix("demo-") {
+                    if sc.itemID.hasPrefix("demo-") && !SampleMarks.hidden() {
                         Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
                             .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
                             .accessibilityHidden(true)      // the tile's own value says "sample"; a child id would be hidden by the button's anyway

@@ -136,6 +136,14 @@ public enum DemoStudioPlan {
     }
 }
 
+/// For store pictures only: the SAMPLE tags and the "sample studio" card are left out when the app is run with
+/// SNAPEYE_HIDE_SAMPLE_MARKS=1 (an environment variable or a launch argument). A person never sees this switch.
+public enum SampleMarks {
+    public static func hidden(environment: [String: String] = ProcessInfo.processInfo.environment, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        environment["SNAPEYE_HIDE_SAMPLE_MARKS"] == "1" || arguments.contains("SNAPEYE_HIDE_SAMPLE_MARKS") || arguments.contains("SNAPEYE_HIDE_SAMPLE_MARKS=1")
+    }
+}
+
 /// The slow drift on a camera still: zoom and pan as a smooth function of time.
 public enum DemoMotion {
     public static func transform(_ m: DemoStudioManifest.Motion?, at t: Double) -> (scale: Double, dx: Double, dy: Double) {

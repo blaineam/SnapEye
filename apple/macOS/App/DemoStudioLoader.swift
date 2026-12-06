@@ -113,7 +113,8 @@ final class DemoStudioLoader {
         case .layers(let scene, let tiles):
             let wire = tiles.map { t -> [String: Any] in
                 ["slot": t.slot, "rect": ["x": t.rect[0], "y": t.rect[1], "w": t.rect[2], "h": t.rect[3]], "z": 0,
-                 "style": t.frame ? ["border": ["width": 4, "color": [1.0, 1.0, 1.0]], "corner_radius": 12] : [:]]
+                 // border width is a fraction of the canvas width, colour 0-255, corner radius a fraction of the tile's shorter side
+                 "style": t.frame ? ["border": ["width": 0.003, "color": [255, 255, 255]], "corner_radius": 0.06, "shadow": true] : [:]]
             }
             _ = press("layout_save", ["name": "Sample \(scene)", "tiles": wire])
             let layouts = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]])?.filter { $0["kind"] as? String == "layout" && $0["custom"] as? Bool == true }

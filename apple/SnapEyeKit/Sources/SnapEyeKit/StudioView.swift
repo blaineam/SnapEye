@@ -118,7 +118,7 @@ public struct StudioView: View {
     // MARK: scenes
     var scenes: some View {
         VStack(spacing: SE.s2) {
-            if let clearSamples, s.scenes.contains(where: { $0.itemID.hasPrefix("demo-") }) {
+            if let clearSamples, !SampleMarks.hidden(), s.scenes.contains(where: { $0.itemID.hasPrefix("demo-") }) {
                 SECard {
                     Text("Sample studio").font(.headline)
                     Text("These scenes, graphics and sounds are samples so you can look around. Nothing of yours is changed.").font(.caption).foregroundStyle(SE.muted)

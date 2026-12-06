@@ -38,3 +38,12 @@ final class DemoStudioTests: XCTestCase {
         XCTAssertEqual(DemoMotion.transform(nil, at: 3).scale, 1)
     }
 }
+
+final class SampleMarksTests: XCTestCase {
+    func testMarksAreOnlyHiddenWhenAskedForExplicitly() {
+        XCTAssertFalse(SampleMarks.hidden(environment: [:], arguments: ["SnapEye"]))
+        XCTAssertFalse(SampleMarks.hidden(environment: ["SNAPEYE_HIDE_SAMPLE_MARKS": "0"], arguments: []))
+        XCTAssertTrue(SampleMarks.hidden(environment: ["SNAPEYE_HIDE_SAMPLE_MARKS": "1"], arguments: []))
+        XCTAssertTrue(SampleMarks.hidden(environment: [:], arguments: ["SnapEye", "SNAPEYE_HIDE_SAMPLE_MARKS"]))
+    }
+}
