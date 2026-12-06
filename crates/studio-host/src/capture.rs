@@ -173,7 +173,7 @@ impl<B: Backend> Feeder<B> {
 
     /// List the devices (reporting them), close what is gone or not wanted, open what is.
     pub fn sync(&mut self) {
-        if self.syncs % self.list_every == 0 {
+        if self.syncs.is_multiple_of(self.list_every) {
             self.devices = self.backend.list();
         }
         self.syncs = self.syncs.wrapping_add(1);
