@@ -29,7 +29,7 @@ final class StudioHost: @unchecked Sendable {
         let started = Date()
         defer {
             let took = Date().timeIntervalSince(started) * 1000
-            if took > 200 || waited > 200 || label.contains("record") || label.contains("source_") {
+            if took > 200 || waited > 200 || label.contains("record") || label.contains("source_") || label.contains("media_") {
                 ReaderTrace.note("dispatch \(label) main=\(onMain) waited \(Int(waited)) ms for the lock, engine took \(Int(took)) ms")
             }
         }

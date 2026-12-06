@@ -105,7 +105,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO 2>&1 | grep -E "RECDIAG|UITREE-ON-FAILURE|ids found|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)|^\s+SnapEyeUITests" | cut -c1-1500 | tail -200
       - name: The app's own diary (dispatch timings, main-thread watchdog, file writers)
         if: always()
-        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|dispatch .*record|toggleCamera|source_add|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-600 | tail -250; else echo "APPDIAG no diary file"; fi
+        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|dispatch .*record|toggleCamera|source_add|media_|clip state|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-600 | tail -250; else echo "APPDIAG no diary file"; fi
       - name: Shut the simulator down
         if: always()
         run: xcrun simctl shutdown all

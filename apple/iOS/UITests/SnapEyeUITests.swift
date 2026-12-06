@@ -225,7 +225,15 @@ final class SnapEyeUITests: XCTestCase {
         if !recording { dumpDiag("recording never started") }
         XCTAssertTrue(recording, "recording started: \(String(describing: recordButton.value))")
         let stopTapped = Date()
-        recordButton.tap()
+        // The button swaps from Record to Stop as the phase changes, and a tap in the middle of that swap can be lost (the 14:58
+        // run: one "record" press in the app diary, never a second): tap again only while the phase is still "recording".
+        for attempt in 1...3 {
+            _ = recordButton.waitForExistence(timeout: 5)
+            recordButton.tap()
+            let left = expectation(for: NSPredicate(format: "value != 'recording'"), evaluatedWith: recordButton)
+            if XCTWaiter().wait(for: [left], timeout: 15) == .completed { break }
+            print("RECDIAG UI stop tap \(attempt) left the phase at recording")
+        }
         let stopped = waitForPhase("idle", 90)
         print("RECDIAG UI stop took \(String(format: "%.1f", Date().timeIntervalSince(stopTapped))) s, phase \(String(describing: recordButton.value))")
         dumpDiag("after Stop, phase \(String(describing: recordButton.value))")
@@ -314,15 +322,24 @@ final class SnapEyeUITests: XCTestCase {
             return XCTWaiter().wait(for: [e], timeout: 10) == .completed
         }
         XCTAssertTrue(waitFor("Playing"), "taking the scene plays the clip: \(state())")
-        app.buttons["studio-clip-toggle-" + id].tap()
-        XCTAssertTrue(waitFor("Paused"), "pause: \(state())")
+        // The panel has just opened and may still be settling: a lost tap leaves the clip playing, so tap again only while it is.
+        var paused = false
+        for attempt in 1...3 where !paused {
+            let t = app.buttons["studio-clip-toggle-" + id]; _ = t.waitForExistence(timeout: 5)
+            t.tap()
+            paused = waitFor("Paused")
+            if !paused { dumpDiag("pause tap \(attempt): state \(state())") }
+        }
+        XCTAssertTrue(paused, "pause: \(state())")
         let seek = app.sliders["studio-clip-seek-" + id]
         XCTAssertTrue(seek.exists)
         seek.adjust(toNormalizedSliderPosition: 0.8)
         let progress = app.progressIndicators["studio-clip-progress-" + id]
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
         let p = expectation(for: NSPredicate(format: "value BEGINSWITH '7' OR value BEGINSWITH '8'"), evaluatedWith: progress)
-        XCTAssertEqual(XCTWaiter().wait(for: [p], timeout: 10), .completed, "seeking moves the progress: \(String(describing: progress.value))")
+        let sought = XCTWaiter().wait(for: [p], timeout: 10) == .completed
+        if !sought { dumpDiag("seek: progress \(String(describing: progress.value)), state \(state())") }
+        XCTAssertTrue(sought, "seeking moves the progress: \(String(describing: progress.value))")
         app.buttons["studio-clip-stop-" + id].tap()
         XCTAssertTrue(waitFor("Ready"), "stop returns to ready: \(state())")
     }

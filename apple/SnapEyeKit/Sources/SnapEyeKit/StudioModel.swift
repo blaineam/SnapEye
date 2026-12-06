@@ -57,9 +57,17 @@ public final class StudioModel: ObservableObject {
         }
         if loop, let c = state.clips.first(where: { !before.contains($0.id) }) { await press("media_set", arg: ["id": c.id, "loop": true]) }
     }
+    /// The latest seek wanted per clip while one is in flight: a slider drag fires many seeks, and unordered tasks could land the
+    /// engine on an earlier position than the one the finger ended on.
+    private var pendingSeek: [String: [String: Any]] = [:]
+    private var seeking: Set<String> = []
     public func transport(_ command: String, clip: String, _ extra: [String: Any] = [:]) async {
         var arg: [String: Any] = ["clip": clip]; for (k, v) in extra { arg[k] = v }
-        await press(command, arg: arg)
+        guard command == "media_seek" else { await press(command, arg: arg); return }
+        pendingSeek[clip] = arg   // latest wins, in the order the finger moved
+        guard !seeking.contains(clip) else { return }
+        seeking.insert(clip); defer { seeking.remove(clip) }
+        while let next = pendingSeek.removeValue(forKey: clip) { await press(command, arg: next) }
     }
 
     // MARK: rundown authoring (design/STUDIO-PROTOCOL.md "Authoring the rundown")
