@@ -618,3 +618,101 @@ fn a_slow_decoder_behind_a_fast_clock_still_shows_newer_pictures() {
     );
     drop(v);
 }
+
+/// A decoder with pictures at 25 fps for `frames` pictures, each seek and picture taking its time;
+/// a seek past the last picture answers with nothing, as a real reader's does.
+struct SlowClip {
+    at: u64,
+    frames: u64,
+}
+impl studio_video::clip::VideoDecoder for SlowClip {
+    fn seek(&mut self, to_us: u64) {
+        std::thread::sleep(Duration::from_millis(300));
+        self.at = to_us / 40_000;
+    }
+    fn next(&mut self) -> Option<Frame> {
+        std::thread::sleep(Duration::from_millis(120));
+        if self.at >= self.frames {
+            return None;
+        }
+        let f = Frame::new(4, 4, vec![0; 64], self.at * 40_000);
+        self.at += 1;
+        Some(f)
+    }
+}
+
+fn slow_clip(frames: u64) -> ClipVideo {
+    let info = studio_video::clip::ClipInfo {
+        duration_us: frames * 40_000,
+        width: 4,
+        height: 4,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    ClipVideo::new(Box::new(SlowClip { at: 0, frames }), info, None)
+}
+
+/// A clip that has ended on "hold" shows its last picture, and keeps it: what is shown never goes
+/// back to an earlier picture on the way there.
+#[test]
+fn a_clip_held_at_its_end_converges_to_the_last_picture_and_never_steps_back() {
+    let mut v = slow_clip(100); // 4 s
+    let mut shown: Vec<u64> = Vec::new();
+    // Play a little, then the clock is at the end for good.
+    for tick in 0..5u64 {
+        std::thread::sleep(Duration::from_millis(60));
+        if let Some(f) = v.frame_at(tick * 40_000) {
+            shown.push(f.pts);
+        }
+    }
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(10) && shown.last() != Some(&3_960_000) {
+        std::thread::sleep(Duration::from_millis(20));
+        if let Some(f) = v.frame_at(4_000_000) {
+            shown.push(f.pts);
+        }
+    }
+    assert_eq!(
+        shown.last(),
+        Some(&3_960_000),
+        "the last picture: {shown:?}"
+    );
+    assert!(
+        shown.windows(2).all(|w| w[0] <= w[1]),
+        "an earlier picture was shown after a later one: {shown:?}"
+    );
+    drop(v);
+}
+
+/// A clock that runs across the whole clip faster than the decoder can follow still ends on the
+/// clip's last picture.
+#[test]
+fn a_clock_far_ahead_across_the_whole_clip_ends_on_the_last_picture() {
+    let mut v = slow_clip(100);
+    let mut shown: Vec<u64> = Vec::new();
+    for tick in 0..8u64 {
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(f) = v.frame_at(tick * 600_000) {
+            shown.push(f.pts);
+        }
+    }
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(10) && shown.last() != Some(&3_960_000) {
+        std::thread::sleep(Duration::from_millis(20));
+        if let Some(f) = v.frame_at(4_000_000) {
+            shown.push(f.pts);
+        }
+    }
+    assert_eq!(
+        shown.last(),
+        Some(&3_960_000),
+        "the last picture: {shown:?}"
+    );
+    assert!(
+        shown.windows(2).all(|w| w[0] <= w[1]),
+        "an earlier picture was shown after a later one: {shown:?}"
+    );
+    drop(v);
+}

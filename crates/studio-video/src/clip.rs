@@ -461,6 +461,14 @@ impl ClipVideo {
     /// The picture for clip position `pos_us`, or `None` if that picture has already been
     /// returned or none is ready (the caller keeps showing the last one). Never waits.
     pub fn frame_at(&mut self, pos_us: Micros) -> Option<Frame> {
+        // At and past the end the picture wanted is the clip's last: ask the decoder for that one
+        // (a seek to the very end, or beyond it, answers with nothing).
+        let frame_us = if self.info.fps > 0.0 {
+            (1_000_000.0 / self.info.fps) as Micros
+        } else {
+            40_000
+        };
+        let pos_us = pos_us.min(self.info.duration_us.saturating_sub(frame_us / 2));
         let (lock, cv) = &*self.shared;
         let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         st.want = pos_us;
