@@ -111,6 +111,16 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'My Other Apps'")).firstMatch.exists, "other-apps row from MillerKit")
     }
 
+    /// The phone camera can be tried with no phone: a marked sample picture, then closed.
+    func testPhoneCameraCanBeTriedWithoutAPhone() throws {
+        XCTAssertTrue(app.buttons["capture-screen"].waitForExistence(timeout: 15))
+        let tryIt = app.buttons["phone-try"]
+        XCTAssertTrue(tryIt.waitForExistence(timeout: 10)); tryIt.click()
+        XCTAssertTrue(app.descendants(matching: .any)["phone-try-picture"].waitForExistence(timeout: 10), "a sample picture")
+        app.buttons["phone-try-close"].click()
+        XCTAssertFalse(app.descendants(matching: .any)["phone-try-picture"].waitForExistence(timeout: 3))
+    }
+
     func testTwoCapturesNeverOverwrite() throws {
         let b = app.buttons["capture-screen"]
         XCTAssertTrue(b.waitForExistence(timeout: 15))

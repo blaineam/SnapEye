@@ -116,13 +116,25 @@ struct SettingsView: View {
 struct PhoneCameraSection: View {
     @EnvironmentObject var phone: PhoneCameraReceiver
     @State private var answer = ""
+    @State private var trying = false
     var body: some View {
         GroupBox("Phone camera") {
             VStack(alignment: .leading, spacing: 8) {
                 switch phone.state {
                 case .idle:
                     Text("Use your phone as the camera. Open SnapEye on the phone, then paste this Mac's code there.").foregroundStyle(.secondary).font(.callout)
-                    Button("Make a code") { Task { await phone.start() } }.accessibilityIdentifier("phone-start")
+                    HStack {
+                        Button("Make a code") { Task { await phone.start() } }.accessibilityIdentifier("phone-start")
+                        Button("Try without a phone") { trying = true }.accessibilityIdentifier("phone-try")
+                    }
+                    if trying {
+                        if let img = StudioDemoTransport.testPicture(1, size: CGSize(width: 640, height: 360)) {
+                            Image(decorative: img, scale: 1).resizable().scaledToFit().frame(maxWidth: 320)
+                                .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityIdentifier("phone-try-picture")
+                        }
+                        Text("Sample picture: nothing is recorded or sent. A real phone camera appears here after pairing.").font(.footnote).foregroundStyle(.secondary)
+                        Button("Close the sample") { trying = false }.accessibilityIdentifier("phone-try-close")
+                    }
                 case .waitingForPhone, .connecting:
                     Text("1. Paste this code into SnapEye on your phone.").font(.callout)
                     HStack {

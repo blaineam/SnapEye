@@ -23,7 +23,11 @@ final class SlideDeck: @unchecked Sendable {
         deck = data.withUnsafeBytes { raw in
             se_deck_load(raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
         }
-        guard deck != nil else { throw DeckError.failed(Self.lastError() ?? tr("That file could not be opened as a deck.")) }
+        guard deck != nil else {
+            // the engine's own sentence is English for logs; the person gets plain words
+            NSLog("SnapEye: deck load failed: %@", Self.lastError() ?? "unknown")
+            throw DeckError.failed(tr("That file could not be opened as a deck."))
+        }
     }
     convenience init(url: URL) throws { try self.init(data: try Data(contentsOf: url)) }
     /// The synthetic deck the tests and the demo use: one slide per title.
