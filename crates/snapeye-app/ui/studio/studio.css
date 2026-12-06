@@ -342,3 +342,7 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .srow .stext { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .scene .sample { position: absolute; top: 4px; left: 4px; z-index: 1; padding: 1px 6px; border-radius: 6px; background: rgba(14,20,46,.82); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .sourcestrip .scene { position: relative; }
+.chedit { text-align: left; width: 100%; min-width: 10rem; }
+.chedit summary { cursor: pointer; padding: 4px 0; }
+.chedit input[type=text], .chedit select { width: 100%; }
+.chmissing { color: var(--danger, #c62b4a); font-weight: 650; }

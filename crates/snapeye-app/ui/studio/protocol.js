@@ -27,8 +27,13 @@ export function toSnapshot(sv, ctx = {}) {
   const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: "", note: "", media: i.media ?? null, bug: i.bug ?? null }));
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
-  const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db), chain: [] }));
-  const bus = items.find((i) => i.kind === "bus");
+  const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db),
+    // "Inputs and channels" (design/STUDIO-PROTOCOL.md): absent on an engine without it
+    ...(i.device_state ? { solo: !!controls.find((c) => c.id === "solo:" + i.id)?.active, pan: opts["pan:" + i.id]?.value ?? 0, monitor: opts["monitor:" + i.id] ? !!i.monitor : null,
+      input: i.input ?? null, deviceState: i.device_state, removable: !!i.removable } : {}),
+    chain: (i.slots ?? []).filter((x) => !x.builtin).map((x) => ({ id: String(x.slot), name: x.name, bypass: !!x.bypass })) }));
+  const devices = items.filter((i) => i.kind === "input_device"), catalog = items.find((i) => i.kind === "plugin_catalog")?.plugins;
+  const bus = items.find((i) => i.kind === "bus" && i.id !== "monitor");
   const master = bus ? { id: "master", bus: bus.id, name: bus.name, gain: opts["busgain:" + bus.id]?.value ?? 0, mute: !!bus.mute, level: lvl(bus.peak_db), chain: [] } : { id: "master", name: "Master", gain: 0, mute: false, level: -90, chain: [] };
   const now = ctx.now ?? 0;
   return {
@@ -80,7 +85,7 @@ export function toSnapshot(sv, ctx = {}) {
     cues, cueIndex: items.findIndex((i) => i.kind === "cue" && i.current) < 0 ? -1 : cues.findIndex((c) => c.id === items.find((i) => i.kind === "cue" && i.current).id),
     titleTemplates: controls.filter((c) => c.id.startsWith("title:") && c.id !== "title_off").map((c) => ({ id: c.id.slice(6), name: c.label, fields: [{ id: "name", label: "Name", default: "" }, { id: "role", label: "Role", default: "" }, { id: "text", label: "Text", default: "" }] })),
     titlesOn: ctx.titlesOn ?? [],
-    mixer: { channels, master },
+    mixer: { channels, master, ...(channels.some((c) => c.deviceState) ? { editable: true, devices, plugins: catalog ?? [] } : {}) },
     director: { on: !!pv.auto?.on, pace: opts.pace?.value ?? 50, speaking: {}, holdMs: 0, holdTotal: 15000, lastShot: 0, lastReason: pv.auto?.on ? "Auto-director is on" : "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: !!sv.live, phase: items.find((i) => i.kind === "recording")?.phase ?? (sv.live ? "recording" : "idle"), startedAt: ctx.recStart ?? now, isos: [] },
@@ -128,6 +133,12 @@ export function toRequest(id, arg, snap) {
     case "standby_cancel": return press("voice_cancel");
     case "mixer_mute": return arg.id === "master" ? press("mutebus:" + (snap.mixer.master.bus ?? "master")) : press("mute:" + arg.id);
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
+    case "mixer_solo": return press("solo:" + arg.id);
+    case "mixer_pan": return { op: "set_option", id: "pan:" + arg.id, value: +arg.pan };
+    case "mixer_monitor": return { op: "set_option", id: "monitor:" + arg.id, value: !!arg.on };
+    case "channel_add": case "channel_remove": case "channel_rename": case "channel_input": return press(id, arg);
+    case "plugin_add": return press(id, { channel: arg.id, plugin: arg.name });
+    case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
     case "dismiss_notice": return null;
     case "vcam_on": case "vcam_source": case "vcam_format": case "vcam_mirror": case "vcam_flip": case "vmic_on": return press(id, arg);
     case "layout_clear": case "layout_save": case "layout_delete": case "layout_assign": case "auto_layout": case "auto_layout_resume": case "cue_layout": return press(id, arg);

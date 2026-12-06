@@ -1249,6 +1249,30 @@ if (want("slide-autopilot")) {
   await ph.context().close();
 }
 
+// ---- mixer channels: add, name, input and channel number, pan, solo, remove
+if (want("mixer-channels")) {
+  const page = await open("&inputs=1"); await tab(page, "Mixer");
+  const st = () => page.evaluate(() => window.studioTest.engine.state().mixer.channels);
+  check(/Input missing/.test(await tid(page, "ch-state-mic2").textContent()), "a channel whose input is unplugged says so", "no badge");
+  const n = (await st()).length;
+  await tid(page, "ch-add").click();
+  const added = (await st()).at(-1);
+  check((await st()).length === n + 1 && added.deviceState === "unassigned", "a channel is added with no input yet", JSON.stringify(added));
+  const box = page.locator(`[data-chedit="${added.id}"]`);
+  await box.locator("[data-chdev]").selectOption("usb");
+  await box.locator("[data-chnum]").selectOption("3");
+  check(JSON.stringify((await st()).at(-1).input) === JSON.stringify({ device: "usb", channels: [3] }), "one input channel of a multi-channel interface can be chosen", JSON.stringify((await st()).at(-1).input));
+  await box.locator("[data-chname]").fill("Guest mic"); await box.locator("[data-chname]").press("Tab");
+  await box.locator("[data-chsolo]").click();
+  await box.locator("[data-chpan]").evaluate((e) => { e.value = "-50"; e.dispatchEvent(new Event("change", { bubbles: true })); });
+  await box.locator("[data-chmon]").check();
+  const c = (await st()).at(-1);
+  check(c.name === "Guest mic" && c.solo && c.pan === -50 && c.monitor, "name, solo, pan and monitor are edited", JSON.stringify(c));
+  await box.locator("[data-chrm]").click();
+  check((await st()).length === n, "and the channel can be removed", String((await st()).length));
+  await page.context().close();
+}
+
 // ---- the sample studio is marked and cleared in one action
 if (want("sample-studio-marks")) {
   const page = await open("&samples=1");

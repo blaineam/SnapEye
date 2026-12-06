@@ -242,6 +242,7 @@ export function createFakeEngine(opts = {}) {
   const editRestore = (j) => { const o = JSON.parse(j); s.edit.events = o.e; s.edit.titles = o.t; s.edit.duration = o.d; s.edit.removed = o.r ?? []; s.edit.rendered = false; };
   const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
+  if (opts.inputs) { Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned" })); }
   s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
@@ -483,6 +484,13 @@ export function createFakeEngine(opts = {}) {
         case "title_show": { s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; s.edit.titles.push({ at, until: null, template: arg.template, values: { ...arg.values } }); } break; }
         case "title_hide": { s.titlesOn = []; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; } break; }
         case "mixer_gain": ch(arg.id).gain = clamp(arg.db, -60, 12); break;
+        case "mixer_solo": ch(arg.id).solo = !ch(arg.id).solo; break;
+        case "mixer_pan": ch(arg.id).pan = clamp(arg.pan, -100, 100); break;
+        case "mixer_monitor": ch(arg.id).monitor = !!arg.on; break;
+        case "channel_add": s.mixer.channels.push({ id: arg.id, name: arg.name, gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, input: null, deviceState: "unassigned", removable: true }); break;
+        case "channel_remove": ch(arg.id); s.mixer.channels = s.mixer.channels.filter((c) => c.id !== arg.id); break;
+        case "channel_rename": ch(arg.id).name = String(arg.name).slice(0, 40); break;
+        case "channel_input": { const c = ch(arg.id); c.input = arg.device ? { device: arg.device, channels: arg.channels ?? [1] } : null; c.deviceState = c.input ? (s.mixer.devices.some((d) => d.id === arg.device) ? "ok" : "missing") : "unassigned"; break; }
         case "mixer_mute": ch(arg.id).mute = arg.mute ?? !ch(arg.id).mute; break;
         case "plugin_bypass": { const p = ch(arg.id).chain.find((x) => x.id === arg.plugin); if (!p) throw new Error("no such plugin"); p.bypass = arg.bypass ?? !p.bypass; break; }
         case "plugin_add": ch(arg.id).chain.push({ id: "p" + (++seq), name: arg.name, bypass: false }); break;
