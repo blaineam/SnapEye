@@ -1,0 +1,822 @@
+{
+ "Add channel": {
+  "de": "Kanal hinzufügen",
+  "es": "Añadir canal",
+  "fr": "Ajouter une voie",
+  "it": "Aggiungi canale",
+  "ja": "チャンネルを追加",
+  "ko": "채널 추가",
+  "pt-BR": "Adicionar canal",
+  "zh-Hans": "添加通道"
+ },
+ "Add picture": {
+  "de": "Bild hinzufügen",
+  "es": "Añadir imagen",
+  "fr": "Ajouter une image",
+  "it": "Aggiungi immagine",
+  "ja": "画像を追加",
+  "ko": "그림 추가",
+  "pt-BR": "Adicionar imagem",
+  "zh-Hans": "添加图片"
+ },
+ "Add shape": {
+  "de": "Form hinzufügen",
+  "es": "Añadir forma",
+  "fr": "Ajouter une forme",
+  "it": "Aggiungi forma",
+  "ja": "図形を追加",
+  "ko": "도형 추가",
+  "pt-BR": "Adicionar forma",
+  "zh-Hans": "添加形状"
+ },
+ "Add text": {
+  "de": "Text hinzufügen",
+  "es": "Añadir texto",
+  "fr": "Ajouter du texte",
+  "it": "Aggiungi testo",
+  "ja": "テキストを追加",
+  "ko": "텍스트 추가",
+  "pt-BR": "Adicionar texto",
+  "zh-Hans": "添加文本"
+ },
+ "Alignment": {
+  "de": "Ausrichtung",
+  "es": "Alineación",
+  "fr": "Alignement",
+  "it": "Allineamento",
+  "ja": "配置",
+  "ko": "정렬",
+  "pt-BR": "Alinhamento",
+  "zh-Hans": "对齐"
+ },
+ "Background shape": {
+  "de": "Hintergrundform",
+  "es": "Forma de fondo",
+  "fr": "Forme d’arrière-plan",
+  "it": "Forma di sfondo",
+  "ja": "背景図形",
+  "ko": "배경 도형",
+  "pt-BR": "Forma de fundo",
+  "zh-Hans": "背景形状"
+ },
+ "Bold": {
+  "de": "Fett",
+  "es": "Negrita",
+  "fr": "Gras",
+  "it": "Grassetto",
+  "ja": "太字",
+  "ko": "굵게",
+  "pt-BR": "Negrito",
+  "zh-Hans": "粗体"
+ },
+ "Bring forward": {
+  "de": "Nach vorne",
+  "es": "Traer adelante",
+  "fr": "Avancer",
+  "it": "Porta avanti",
+  "ja": "前面へ",
+  "ko": "앞으로",
+  "pt-BR": "Trazer para a frente",
+  "zh-Hans": "上移一层"
+ },
+ "Capitals": {
+  "de": "Großbuchstaben",
+  "es": "Mayúsculas",
+  "fr": "Majuscules",
+  "it": "Maiuscole",
+  "ja": "大文字",
+  "ko": "대문자",
+  "pt-BR": "Maiúsculas",
+  "zh-Hans": "大写"
+ },
+ "Centre": {
+  "de": "Mitte",
+  "es": "Centro",
+  "fr": "Centre",
+  "it": "Centro",
+  "ja": "中央",
+  "ko": "가운데",
+  "pt-BR": "Centro",
+  "zh-Hans": "居中"
+ },
+ "Channel name": {
+  "de": "Kanalname",
+  "es": "Nombre del canal",
+  "fr": "Nom de la voie",
+  "it": "Nome del canale",
+  "ja": "チャンネル名",
+  "ko": "채널 이름",
+  "pt-BR": "Nome do canal",
+  "zh-Hans": "通道名称"
+ },
+ "Channel name {1}": {
+  "de": "Kanalname {1}",
+  "es": "Nombre del canal {1}",
+  "fr": "Nom de la voie {1}",
+  "it": "Nome del canale {1}",
+  "ja": "チャンネル名 {1}",
+  "ko": "채널 이름 {1}",
+  "pt-BR": "Nome do canal {1}",
+  "zh-Hans": "通道名称 {1}"
+ },
+ "Choose a part to change it.": {
+  "de": "Wähle ein Element, um es zu ändern.",
+  "es": "Elige un elemento para cambiarlo.",
+  "fr": "Choisissez un élément à modifier.",
+  "it": "Scegli un elemento da modificare.",
+  "ja": "変更するパーツを選んでください。",
+  "ko": "바꿀 요소를 선택하세요.",
+  "pt-BR": "Escolha um elemento para alterar.",
+  "zh-Hans": "选择要修改的部分。"
+ },
+ "Choose a picture": {
+  "de": "Bild wählen",
+  "es": "Elegir imagen",
+  "fr": "Choisir une image",
+  "it": "Scegli immagine",
+  "ja": "画像を選ぶ",
+  "ko": "그림 선택",
+  "pt-BR": "Escolher imagem",
+  "zh-Hans": "选择图片"
+ },
+ "Choose a preset to make your first title.": {
+  "de": "Wähle eine Vorlage für deinen ersten Titel.",
+  "es": "Elige un preajuste para crear tu primer rótulo.",
+  "fr": "Choisissez un préréglage pour créer votre premier titre.",
+  "it": "Scegli una preimpostazione per creare il primo titolo.",
+  "ja": "プリセットを選んで最初のタイトルを作りましょう。",
+  "ko": "프리셋을 골라 첫 자막을 만드세요.",
+  "pt-BR": "Escolha uma predefinição para criar seu primeiro título.",
+  "zh-Hans": "选择一个预设来制作第一个标题。"
+ },
+ "Clear samples": {
+  "de": "Beispiele entfernen",
+  "es": "Quitar ejemplos",
+  "fr": "Supprimer les exemples",
+  "it": "Rimuovi gli esempi",
+  "ja": "サンプルを消去",
+  "ko": "샘플 지우기",
+  "pt-BR": "Remover exemplos",
+  "zh-Hans": "清除示例"
+ },
+ "Delete title": {
+  "de": "Titel löschen",
+  "es": "Eliminar rótulo",
+  "fr": "Supprimer le titre",
+  "it": "Elimina titolo",
+  "ja": "タイトルを削除",
+  "ko": "자막 삭제",
+  "pt-BR": "Excluir título",
+  "zh-Hans": "删除标题"
+ },
+ "Designer": {
+  "de": "Gestaltung",
+  "es": "Diseñador",
+  "fr": "Concepteur",
+  "it": "Progettazione",
+  "ja": "デザイナー",
+  "ko": "디자이너",
+  "pt-BR": "Designer",
+  "zh-Hans": "设计器"
+ },
+ "Ease in": {
+  "de": "Sanfter Start",
+  "es": "Inicio suave",
+  "fr": "Départ en douceur",
+  "it": "Avvio graduale",
+  "ja": "イーズイン",
+  "ko": "천천히 시작",
+  "pt-BR": "Início suave",
+  "zh-Hans": "缓入"
+ },
+ "Edit channel": {
+  "de": "Kanal bearbeiten",
+  "es": "Editar canal",
+  "fr": "Modifier la voie",
+  "it": "Modifica canale",
+  "ja": "チャンネルを編集",
+  "ko": "채널 편집",
+  "pt-BR": "Editar canal",
+  "zh-Hans": "编辑通道"
+ },
+ "Entrance": {
+  "de": "Einblendung",
+  "es": "Entrada",
+  "fr": "Entrée",
+  "it": "Entrata",
+  "ja": "登場",
+  "ko": "등장",
+  "pt-BR": "Entrada",
+  "zh-Hans": "入场"
+ },
+ "Entrance and exit": {
+  "de": "Ein- und Ausblendung",
+  "es": "Entrada y salida",
+  "fr": "Entrée et sortie",
+  "it": "Entrata e uscita",
+  "ja": "登場と退場",
+  "ko": "등장과 퇴장",
+  "pt-BR": "Entrada e saída",
+  "zh-Hans": "入场与退场"
+ },
+ "Exit": {
+  "de": "Ausblendung",
+  "es": "Salida",
+  "fr": "Sortie",
+  "it": "Uscita",
+  "ja": "退場",
+  "ko": "퇴장",
+  "pt-BR": "Saída",
+  "zh-Hans": "退场"
+ },
+ "Fill": {
+  "de": "Füllung",
+  "es": "Relleno",
+  "fr": "Remplissage",
+  "it": "Riempimento",
+  "ja": "塗り",
+  "ko": "채우기",
+  "pt-BR": "Preenchimento",
+  "zh-Hans": "填充"
+ },
+ "Fill the space": {
+  "de": "Fläche füllen",
+  "es": "Llenar el espacio",
+  "fr": "Remplir l’espace",
+  "it": "Riempi lo spazio",
+  "ja": "領域を埋める",
+  "ko": "영역 채우기",
+  "pt-BR": "Preencher o espaço",
+  "zh-Hans": "填满区域"
+ },
+ "Headline": {
+  "de": "Schlagzeile",
+  "es": "Titular",
+  "fr": "Gros titre",
+  "it": "Titolone",
+  "ja": "見出し",
+  "ko": "헤드라인",
+  "pt-BR": "Manchete",
+  "zh-Hans": "大标题"
+ },
+ "Input": {
+  "de": "Eingang",
+  "es": "Entrada",
+  "fr": "Entrée",
+  "it": "Ingresso",
+  "ja": "入力",
+  "ko": "입력",
+  "pt-BR": "Entrada",
+  "zh-Hans": "输入"
+ },
+ "Input channel": {
+  "de": "Eingangskanal",
+  "es": "Canal de entrada",
+  "fr": "Canal d’entrée",
+  "it": "Canale di ingresso",
+  "ja": "入力チャンネル",
+  "ko": "입력 채널",
+  "pt-BR": "Canal de entrada",
+  "zh-Hans": "输入声道"
+ },
+ "Input channel of {1}": {
+  "de": "Eingangskanal von {1}",
+  "es": "Canal de entrada de {1}",
+  "fr": "Canal d’entrée de {1}",
+  "it": "Canale di ingresso di {1}",
+  "ja": "{1}の入力チャンネル",
+  "ko": "{1} 입력 채널",
+  "pt-BR": "Canal de entrada de {1}",
+  "zh-Hans": "{1}的输入声道"
+ },
+ "Input missing": {
+  "de": "Eingang fehlt",
+  "es": "Falta la entrada",
+  "fr": "Entrée absente",
+  "it": "Ingresso mancante",
+  "ja": "入力が見つかりません",
+  "ko": "입력 없음(분리됨)",
+  "pt-BR": "Entrada ausente",
+  "zh-Hans": "输入缺失"
+ },
+ "Input of {1}": {
+  "de": "Eingang von {1}",
+  "es": "Entrada de {1}",
+  "fr": "Entrée de {1}",
+  "it": "Ingresso di {1}",
+  "ja": "{1}の入力",
+  "ko": "{1} 입력",
+  "pt-BR": "Entrada de {1}",
+  "zh-Hans": "{1}的输入"
+ },
+ "Italic": {
+  "de": "Kursiv",
+  "es": "Cursiva",
+  "fr": "Italique",
+  "it": "Corsivo",
+  "ja": "斜体",
+  "ko": "기울임",
+  "pt-BR": "Itálico",
+  "zh-Hans": "斜体"
+ },
+ "Left": {
+  "de": "Links",
+  "es": "Izquierda",
+  "fr": "Gauche",
+  "it": "Sinistra",
+  "ja": "左",
+  "ko": "왼쪽",
+  "pt-BR": "Esquerda",
+  "zh-Hans": "左"
+ },
+ "Length in milliseconds": {
+  "de": "Dauer in Millisekunden",
+  "es": "Duración en milisegundos",
+  "fr": "Durée en millisecondes",
+  "it": "Durata in millisecondi",
+  "ja": "長さ（ミリ秒）",
+  "ko": "길이(밀리초)",
+  "pt-BR": "Duração em milissegundos",
+  "zh-Hans": "时长（毫秒）"
+ },
+ "Listen on the monitor output": {
+  "de": "Auf dem Monitorausgang mithören",
+  "es": "Escuchar por la salida de monitor",
+  "fr": "Écouter sur la sortie moniteur",
+  "it": "Ascolta sull’uscita monitor",
+  "ja": "モニター出力で聞く",
+  "ko": "모니터 출력으로 듣기",
+  "pt-BR": "Ouvir na saída de monitor",
+  "zh-Hans": "在监听输出收听"
+ },
+ "Move the title": {
+  "de": "Titel verschieben",
+  "es": "Mover el rótulo",
+  "fr": "Déplacer le titre",
+  "it": "Sposta il titolo",
+  "ja": "タイトルを移動",
+  "ko": "자막 이동",
+  "pt-BR": "Mover o título",
+  "zh-Hans": "移动标题"
+ },
+ "Movement": {
+  "de": "Bewegung",
+  "es": "Movimiento",
+  "fr": "Mouvement",
+  "it": "Movimento",
+  "ja": "動き",
+  "ko": "움직임",
+  "pt-BR": "Movimento",
+  "zh-Hans": "动作"
+ },
+ "My titles": {
+  "de": "Meine Titel",
+  "es": "Mis rótulos",
+  "fr": "Mes titres",
+  "it": "I miei titoli",
+  "ja": "マイタイトル",
+  "ko": "내 자막",
+  "pt-BR": "Meus títulos",
+  "zh-Hans": "我的标题"
+ },
+ "No input": {
+  "de": "Kein Eingang",
+  "es": "Sin entrada",
+  "fr": "Aucune entrée",
+  "it": "Nessun ingresso",
+  "ja": "入力なし",
+  "ko": "입력 없음",
+  "pt-BR": "Sem entrada",
+  "zh-Hans": "无输入"
+ },
+ "No input chosen": {
+  "de": "Kein Eingang gewählt",
+  "es": "Sin entrada elegida",
+  "fr": "Aucune entrée choisie",
+  "it": "Nessun ingresso scelto",
+  "ja": "入力が未選択",
+  "ko": "선택한 입력 없음",
+  "pt-BR": "Nenhuma entrada escolhida",
+  "zh-Hans": "未选择输入"
+ },
+ "One colour": {
+  "de": "Eine Farbe",
+  "es": "Un color",
+  "fr": "Une couleur",
+  "it": "Un colore",
+  "ja": "単色",
+  "ko": "단색",
+  "pt-BR": "Uma cor",
+  "zh-Hans": "单色"
+ },
+ "Overshoot": {
+  "de": "Überschwingen",
+  "es": "Con rebote",
+  "fr": "Léger dépassement",
+  "it": "Con rimbalzo",
+  "ja": "行き過ぎて戻る",
+  "ko": "살짝 넘침",
+  "pt-BR": "Com ressalto",
+  "zh-Hans": "回弹"
+ },
+ "Pan of {1}": {
+  "de": "Panorama von {1}",
+  "es": "Panorámica de {1}",
+  "fr": "Panoramique de {1}",
+  "it": "Bilanciamento di {1}",
+  "ja": "{1}のパン",
+  "ko": "{1} 팬",
+  "pt-BR": "Pan de {1}",
+  "zh-Hans": "{1}的声像"
+ },
+ "Parts": {
+  "de": "Elemente",
+  "es": "Elementos",
+  "fr": "Éléments",
+  "it": "Elementi",
+  "ja": "パーツ",
+  "ko": "구성 요소",
+  "pt-BR": "Elementos",
+  "zh-Hans": "组成部分"
+ },
+ "Picture fit": {
+  "de": "Bildanpassung",
+  "es": "Ajuste de imagen",
+  "fr": "Ajustement de l’image",
+  "it": "Adattamento immagine",
+  "ja": "画像の合わせ方",
+  "ko": "그림 맞춤",
+  "pt-BR": "Ajuste da imagem",
+  "zh-Hans": "图片适配"
+ },
+ "Place": {
+  "de": "Position",
+  "es": "Posición",
+  "fr": "Position",
+  "it": "Posizione",
+  "ja": "位置",
+  "ko": "위치",
+  "pt-BR": "Posição",
+  "zh-Hans": "位置"
+ },
+ "Presets": {
+  "de": "Vorlagen",
+  "es": "Preajustes",
+  "fr": "Préréglages",
+  "it": "Preimpostazioni",
+  "ja": "プリセット",
+  "ko": "프리셋",
+  "pt-BR": "Predefinições",
+  "zh-Hans": "预设"
+ },
+ "Remove channel": {
+  "de": "Kanal entfernen",
+  "es": "Quitar canal",
+  "fr": "Supprimer la voie",
+  "it": "Rimuovi canale",
+  "ja": "チャンネルを削除",
+  "ko": "채널 제거",
+  "pt-BR": "Remover canal",
+  "zh-Hans": "移除通道"
+ },
+ "Remove part": {
+  "de": "Element entfernen",
+  "es": "Quitar elemento",
+  "fr": "Supprimer l’élément",
+  "it": "Rimuovi elemento",
+  "ja": "パーツを削除",
+  "ko": "요소 제거",
+  "pt-BR": "Remover elemento",
+  "zh-Hans": "移除部分"
+ },
+ "Right": {
+  "de": "Rechts",
+  "es": "Derecha",
+  "fr": "Droite",
+  "it": "Destra",
+  "ja": "右",
+  "ko": "오른쪽",
+  "pt-BR": "Direita",
+  "zh-Hans": "右"
+ },
+ "Sample": {
+  "de": "Beispiel",
+  "es": "Ejemplo",
+  "fr": "Exemple",
+  "it": "Esempio",
+  "ja": "サンプル",
+  "ko": "샘플",
+  "pt-BR": "Exemplo",
+  "zh-Hans": "示例"
+ },
+ "Sample set-up: these cameras, titles and sounds are examples.": {
+  "de": "Beispielaufbau: Diese Kameras, Titel und Töne sind Beispiele.",
+  "es": "Montaje de ejemplo: estas cámaras, rótulos y sonidos son de muestra.",
+  "fr": "Configuration d’exemple : ces caméras, titres et sons sont des exemples.",
+  "it": "Allestimento di esempio: queste videocamere, titoli e suoni sono esempi.",
+  "ja": "サンプル構成です。カメラ、タイトル、音声はすべて見本です。",
+  "ko": "샘플 구성입니다. 카메라, 자막, 소리는 모두 예시입니다.",
+  "pt-BR": "Configuração de exemplo: estas câmeras, títulos e sons são exemplos.",
+  "zh-Hans": "示例场景：这些摄像机、标题和声音仅供演示。"
+ },
+ "Sample sound": {
+  "de": "Beispielton",
+  "es": "Sonido de ejemplo",
+  "fr": "Son d’exemple",
+  "it": "Suono di esempio",
+  "ja": "サンプル音声",
+  "ko": "샘플 소리",
+  "pt-BR": "Som de exemplo",
+  "zh-Hans": "示例声音"
+ },
+ "Save as my preset": {
+  "de": "Als meine Vorlage speichern",
+  "es": "Guardar como mi preajuste",
+  "fr": "Enregistrer comme préréglage",
+  "it": "Salva come mia preimpostazione",
+  "ja": "マイプリセットとして保存",
+  "ko": "내 프리셋으로 저장",
+  "pt-BR": "Salvar como minha predefinição",
+  "zh-Hans": "存为我的预设"
+ },
+ "Save preset": {
+  "de": "Vorlage speichern",
+  "es": "Guardar preajuste",
+  "fr": "Enregistrer le préréglage",
+  "it": "Salva preimpostazione",
+  "ja": "プリセットを保存",
+  "ko": "프리셋 저장",
+  "pt-BR": "Salvar predefinição",
+  "zh-Hans": "保存预设"
+ },
+ "Scale up": {
+  "de": "Vergrößern",
+  "es": "Ampliar",
+  "fr": "Agrandir",
+  "it": "Ingrandisci",
+  "ja": "拡大",
+  "ko": "확대",
+  "pt-BR": "Ampliar",
+  "zh-Hans": "放大"
+ },
+ "Second colour": {
+  "de": "Zweite Farbe",
+  "es": "Segundo color",
+  "fr": "Deuxième couleur",
+  "it": "Secondo colore",
+  "ja": "2色目",
+  "ko": "두 번째 색",
+  "pt-BR": "Segunda cor",
+  "zh-Hans": "第二颜色"
+ },
+ "Send back": {
+  "de": "Nach hinten",
+  "es": "Enviar atrás",
+  "fr": "Reculer",
+  "it": "Porta indietro",
+  "ja": "背面へ",
+  "ko": "뒤로",
+  "pt-BR": "Enviar para trás",
+  "zh-Hans": "下移一层"
+ },
+ "Show all of it": {
+  "de": "Ganz zeigen",
+  "es": "Mostrar entera",
+  "fr": "Afficher en entier",
+  "it": "Mostra tutta",
+  "ja": "全体を表示",
+  "ko": "전체 보이기",
+  "pt-BR": "Mostrar inteira",
+  "zh-Hans": "完整显示"
+ },
+ "Slide from bottom": {
+  "de": "Von unten einschieben",
+  "es": "Deslizar desde abajo",
+  "fr": "Glisser depuis le bas",
+  "it": "Scorri dal basso",
+  "ja": "下からスライド",
+  "ko": "아래에서 밀기",
+  "pt-BR": "Deslizar de baixo",
+  "zh-Hans": "从下滑入"
+ },
+ "Slide from left": {
+  "de": "Von links einschieben",
+  "es": "Deslizar desde la izquierda",
+  "fr": "Glisser depuis la gauche",
+  "it": "Scorri da sinistra",
+  "ja": "左からスライド",
+  "ko": "왼쪽에서 밀기",
+  "pt-BR": "Deslizar da esquerda",
+  "zh-Hans": "从左滑入"
+ },
+ "Slide from right": {
+  "de": "Von rechts einschieben",
+  "es": "Deslizar desde la derecha",
+  "fr": "Glisser depuis la droite",
+  "it": "Scorri da destra",
+  "ja": "右からスライド",
+  "ko": "오른쪽에서 밀기",
+  "pt-BR": "Deslizar da direita",
+  "zh-Hans": "从右滑入"
+ },
+ "Slide from top": {
+  "de": "Von oben einschieben",
+  "es": "Deslizar desde arriba",
+  "fr": "Glisser depuis le haut",
+  "it": "Scorri dall’alto",
+  "ja": "上からスライド",
+  "ko": "위에서 밀기",
+  "pt-BR": "Deslizar de cima",
+  "zh-Hans": "从上滑入"
+ },
+ "Solo": {
+  "de": "Solo",
+  "es": "Solo",
+  "fr": "Solo",
+  "it": "Solo",
+  "ja": "ソロ",
+  "ko": "솔로",
+  "pt-BR": "Solo",
+  "zh-Hans": "独奏"
+ },
+ "Speed curve": {
+  "de": "Tempokurve",
+  "es": "Curva de velocidad",
+  "fr": "Courbe de vitesse",
+  "it": "Curva di velocità",
+  "ja": "速度カーブ",
+  "ko": "속도 곡선",
+  "pt-BR": "Curva de velocidade",
+  "zh-Hans": "速度曲线"
+ },
+ "Take off air": {
+  "de": "Aus der Sendung nehmen",
+  "es": "Quitar del aire",
+  "fr": "Retirer de l’antenne",
+  "it": "Togli dall’onda",
+  "ja": "放送から外す",
+  "ko": "방송에서 내리기",
+  "pt-BR": "Tirar do ar",
+  "zh-Hans": "撤下"
+ },
+ "Text colour": {
+  "de": "Textfarbe",
+  "es": "Color del texto",
+  "fr": "Couleur du texte",
+  "it": "Colore del testo",
+  "ja": "文字色",
+  "ko": "글자색",
+  "pt-BR": "Cor do texto",
+  "zh-Hans": "文字颜色"
+ },
+ "Text size": {
+  "de": "Textgröße",
+  "es": "Tamaño del texto",
+  "fr": "Taille du texte",
+  "it": "Dimensione testo",
+  "ja": "文字サイズ",
+  "ko": "글자 크기",
+  "pt-BR": "Tamanho do texto",
+  "zh-Hans": "文字大小"
+ },
+ "This computer can't read this video yet: {1}": {
+  "de": "Dieser Computer kann dieses Video noch nicht lesen: {1}",
+  "es": "Este equipo aún no puede leer este vídeo: {1}",
+  "fr": "Cet ordinateur ne peut pas encore lire cette vidéo : {1}",
+  "it": "Questo computer non riesce ancora a leggere questo video: {1}",
+  "ja": "このコンピュータはまだこの動画を読み込めません: {1}",
+  "ko": "이 컴퓨터는 아직 이 비디오를 읽을 수 없습니다: {1}",
+  "pt-BR": "Este computador ainda não consegue ler este vídeo: {1}",
+  "zh-Hans": "这台电脑暂时无法读取此视频：{1}"
+ },
+ "This engine has no title designer.": {
+  "de": "Diese Engine hat keine Titelgestaltung.",
+  "es": "Este motor no tiene diseñador de rótulos.",
+  "fr": "Ce moteur n’a pas de concepteur de titres.",
+  "it": "Questo motore non ha un progettista di titoli.",
+  "ja": "このエンジンにはタイトルデザイナーがありません。",
+  "ko": "이 엔진에는 자막 디자이너가 없습니다.",
+  "pt-BR": "Este mecanismo não tem designer de títulos.",
+  "zh-Hans": "此引擎没有标题设计器。"
+ },
+ "Two colours": {
+  "de": "Zwei Farben",
+  "es": "Dos colores",
+  "fr": "Deux couleurs",
+  "it": "Due colori",
+  "ja": "2色",
+  "ko": "두 가지 색",
+  "pt-BR": "Duas cores",
+  "zh-Hans": "双色"
+ },
+ "Two-up": {
+  "de": "Zwei Bilder",
+  "es": "Dos en pantalla",
+  "fr": "Deux à l’écran",
+  "it": "Due riquadri",
+  "ja": "2画面",
+  "ko": "2분할",
+  "pt-BR": "Dois em tela",
+  "zh-Hans": "双画面"
+ },
+ "Typed here": {
+  "de": "Hier eingegeben",
+  "es": "Escrito aquí",
+  "fr": "Saisi ici",
+  "it": "Scritto qui",
+  "ja": "ここに入力",
+  "ko": "여기에 입력",
+  "pt-BR": "Digitado aqui",
+  "zh-Hans": "在此输入"
+ },
+ "Where you put it": {
+  "de": "Wo du ihn abgelegt hast",
+  "es": "Donde lo dejaste",
+  "fr": "Là où vous l’avez posé",
+  "it": "Dove l’hai messo",
+  "ja": "配置した場所",
+  "ko": "놓은 위치",
+  "pt-BR": "Onde você colocou",
+  "zh-Hans": "放置的位置"
+ },
+ "Wipe from bottom": {
+  "de": "Von unten wischen",
+  "es": "Barrido desde abajo",
+  "fr": "Volet depuis le bas",
+  "it": "Tendina dal basso",
+  "ja": "下からワイプ",
+  "ko": "아래에서 와이프",
+  "pt-BR": "Cortina de baixo",
+  "zh-Hans": "从下擦除"
+ },
+ "Wipe from left": {
+  "de": "Von links wischen",
+  "es": "Barrido desde la izquierda",
+  "fr": "Volet depuis la gauche",
+  "it": "Tendina da sinistra",
+  "ja": "左からワイプ",
+  "ko": "왼쪽에서 와이프",
+  "pt-BR": "Cortina da esquerda",
+  "zh-Hans": "从左擦除"
+ },
+ "Wipe from right": {
+  "de": "Von rechts wischen",
+  "es": "Barrido desde la derecha",
+  "fr": "Volet depuis la droite",
+  "it": "Tendina da destra",
+  "ja": "右からワイプ",
+  "ko": "오른쪽에서 와이프",
+  "pt-BR": "Cortina da direita",
+  "zh-Hans": "从右擦除"
+ },
+ "Wipe from top": {
+  "de": "Von oben wischen",
+  "es": "Barrido desde arriba",
+  "fr": "Volet depuis le haut",
+  "it": "Tendina dall’alto",
+  "ja": "上からワイプ",
+  "ko": "위에서 와이프",
+  "pt-BR": "Cortina de cima",
+  "zh-Hans": "从上擦除"
+ },
+ "Words": {
+  "de": "Wörter",
+  "es": "Texto",
+  "fr": "Texte",
+  "it": "Testi",
+  "ja": "文言",
+  "ko": "문구",
+  "pt-BR": "Textos",
+  "zh-Hans": "文字内容"
+ },
+ "Words come from": {
+  "de": "Text stammt aus",
+  "es": "El texto viene de",
+  "fr": "Le texte vient de",
+  "it": "Il testo viene da",
+  "ja": "文言の元",
+  "ko": "문구 출처",
+  "pt-BR": "O texto vem de",
+  "zh-Hans": "文字来源"
+ },
+ "{1} movement": {
+  "de": "{1}: Bewegung",
+  "es": "{1}: movimiento",
+  "fr": "{1} : mouvement",
+  "it": "{1}: movimento",
+  "ja": "{1}の動き",
+  "ko": "{1} 움직임",
+  "pt-BR": "{1}: movimento",
+  "zh-Hans": "{1}动作"
+ },
+ "{1} speed curve": {
+  "de": "{1}: Tempokurve",
+  "es": "{1}: curva de velocidad",
+  "fr": "{1} : courbe de vitesse",
+  "it": "{1}: curva di velocità",
+  "ja": "{1}の速度カーブ",
+  "ko": "{1} 속도 곡선",
+  "pt-BR": "{1}: curva de velocidade",
+  "zh-Hans": "{1}速度曲线"
+ }
+}
