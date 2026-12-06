@@ -1269,8 +1269,13 @@ if (want("title-designer")) {
   // drag the whole title to the top right: it snaps to that place
   await tid(page, "design-canvas").scrollIntoViewIfNeeded();
   const c = await tid(page, "design-canvas").boundingBox(), b = await tid(page, "design-box").boundingBox(), g = await tid(page, "design-grip").boundingBox();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width - b.width, c.y + 12, { steps: 6 }); await page.mouse.up();
-  check((await st()).designs[0].anchor === "top_right", "dragging the title snaps it to the nearest place", (await st()).designs[0].anchor);
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width * 0.97 - b.width + (g.x + g.width / 2 - b.x), c.y + c.height * 0.0533 + (g.y + g.height / 2 - b.y), { steps: 6 }); await page.mouse.up();
+  check((await st()).designs[0].anchor === "top_right", "dragging the title near a place snaps to it", (await st()).designs[0].anchor);
+  await tid(page, "design-canvas").scrollIntoViewIfNeeded();
+  const c2 = await tid(page, "design-canvas").boundingBox(), g2 = await tid(page, "design-grip").boundingBox();
+  await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2); await page.mouse.down(); await page.mouse.move(c2.x + c2.width * 0.22, c2.y + c2.height * 0.4, { steps: 6 }); await page.mouse.up();
+  const free = (await st()).designs[0];
+  check(free.x > 0.1 && free.x < 0.35 && free.y > 0.25 && free.y < 0.55, "and anywhere else it stays where it is dropped", JSON.stringify([free.x, free.y]));
   await page.locator('[data-danim="anim_in"][data-k="kind"]').selectOption("slide_left");
   check((await st()).designs[0].design.anim_in.kind === "slide_left", "the entrance is picked", "fade");
   await page.locator("[data-dsavename]").fill("My strap"); await page.locator("[data-dsave]").click();

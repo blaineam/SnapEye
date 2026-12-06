@@ -13,20 +13,23 @@ export function boxRect(o, inset = 0) {
   const w = clamp(o.size_pct / 100, 0.01, 1), h = clamp((w * W * (o.design.aspect || 0.2)) / H, 0.01, 1);
   const mx = o.margin_pct / 100, my = (mx * W) / H;
   const left = inset + mx, top = inset + my, right = 1 - inset - mx - w, bottom = 1 - inset - my - h;
+  if (o.x != null && o.y != null) return { x: clamp(o.x, 0, 1 - w), y: clamp(o.y, 0, 1 - h), w, h };   // placed freely
   const a = o.anchor || "bottom_left";
   const x = a.endsWith("left") ? left : a.endsWith("right") ? right : (1 - w) / 2;
   const y = a.startsWith("top") ? top : a.startsWith("bottom") ? bottom : (1 - h) / 2;
   return { x: clamp(x, 0, 1 - w), y: clamp(y, 0, 1 - h), w, h };
 }
 
-/** The anchor whose place is nearest a box whose centre was dropped at (cx, cy). */
-export function nearestAnchor(o, inset, cx, cy) {
-  let best = o.anchor, d = Infinity;
-  for (const [a] of ANCHORS) {
-    const r = boxRect({ ...o, anchor: a }, inset), dist = (r.x + r.w / 2 - cx) ** 2 + (r.y + r.h / 2 - cy) ** 2;
-    if (dist < d) { d = dist; best = a; }
-  }
-  return best;
+/** Where a title dropped with its top left at (x, y) goes: an anchor when it is close to that anchor's
+ *  place, else freely there, caught on the safe margins (and kept inside the frame). */
+export function snapPlace(o, inset, guide, x, y) {
+  const r = boxRect(o, inset);
+  const anchors = o.place_box?.anchors ?? ANCHORS.map(([anchor]) => ({ anchor, ...boxRect({ ...o, x: null, y: null, anchor }, inset) }));
+  const near = anchors.find((a) => Math.abs(a.x - x) < 0.025 && Math.abs(a.y - y) < 0.035);
+  if (near) return { anchor: near.anchor };
+  const catchOn = (v, len) => { for (const edge of [guide, 1 - guide - len, (1 - len) / 2]) if (Math.abs(v - edge) < 0.015) return edge; return clamp(v, 0, 1 - len); };
+  const round = (v) => Math.round(v * 1000) / 1000;
+  return { x: round(catchOn(x, r.w)), y: round(catchOn(y, r.h)) };
 }
 
 /** A part's edges and centre snap to the box's edges and centre. */
@@ -97,7 +100,7 @@ export const designerView = {
           <div class="dbox" data-testid="design-box" data-ddrag="box" style="${box(r)}"><b class="dgrip" data-testid="design-grip" title="Move the title">✥</b><i data-dsize="box" aria-hidden="true"></i></div>
           ${sub ? `<div class="dsub" data-testid="design-layer-box" data-ddrag="layer" style="${box(sub)}"><i data-dsize="layer" aria-hidden="true"></i></div>` : ""}</div>
         <div class="row wrap"><button class="btn primary" data-dshow data-testid="design-show">${o.on ? "Take off air" : "Show on air"}</button>
-          <label class="f">Place ${sel("Place", ANCHORS, o.anchor, "data-dplace")}</label>
+          <label class="f">Place ${sel("Place", o.x != null ? [["", "Where you put it"], ...ANCHORS] : ANCHORS, o.x != null ? "" : o.anchor, "data-dplace")}</label>
           <label class="f">Width <input type="range" min="10" max="100" step="1" value="${o.size_pct}" data-dwidth></label>
           <button class="btn small quiet" data-ddelete>Delete title</button></div></div>
       <div class="card"><h2>Words</h2><div class="stack">${o.design.fields.map((f) => `<label class="f"><span data-no-i18n>${esc(f.label)}</span> <input type="text" data-dword="${esc(f.id)}" value="${esc(o.fields?.[f.id] ?? f.default)}" data-no-i18n></label>`).join("")}</div></div>
@@ -123,7 +126,7 @@ export const designerView = {
     all("[data-dlayer]").forEach((b) => (b.onclick = () => { ui.layer = b.dataset.dlayer; ctx.rerender(); }));
     $("[data-dshow]").onclick = () => send(o.on ? "design_hide" : "design_show", { id: o.id });
     $("[data-ddelete]").onclick = () => { ui.design = null; send("design_delete", { id: o.id }); };
-    $("[data-dplace]").onchange = (e) => send("design_edit", { id: o.id, anchor: e.target.value });
+    $("[data-dplace]").onchange = (e) => e.target.value && send("design_edit", { id: o.id, anchor: e.target.value });
     $("[data-dwidth]").onchange = (e) => send("design_edit", { id: o.id, size_pct: +e.target.value });
     all("[data-dword]").forEach((i) => (i.onchange = () => send("design_edit", { id: o.id, fields: { [i.dataset.dword]: i.value } })));
     const layer = () => o.design.layers.find((l) => l.id === ui.layer);
@@ -153,6 +156,7 @@ export const designerView = {
     // Drag to move, the corner to resize. The title snaps to the nearest place; a part snaps to the box.
     const canvas = $(".dcanvas");
     const inset = (d.safe.options.find((x) => x.id === d.safe.current)?.inset_pct ?? 0) / 100;
+    const guide = (d.safe.options.find((x) => x.id === "title")?.inset_pct ?? 5) / 100;
     all("[data-ddrag]").forEach((el) => (el.onpointerdown = (ev) => {
       ev.preventDefault();
       const what = el.dataset.ddrag, resizing = !!ev.target.dataset.dsize, size = canvas.getBoundingClientRect();
@@ -170,7 +174,7 @@ export const designerView = {
         if (now === start) return;
         if (what === "box") {
           if (resizing) send("design_edit", { id: o.id, size_pct: Math.round(clamp(now.w * 100, 10, 100)) });
-          else send("design_edit", { id: o.id, anchor: nearestAnchor(o, inset, now.left + now.w / 2, now.top + now.h / 2) });
+          else send("design_edit", { id: o.id, ...snapPlace(o, inset, guide, now.left, now.top) });
         } else {
           const r = boxRect(o, inset);
           patch({ rect: snapRect({ x: (now.left - r.x) / r.w, y: (now.top - r.y) / r.h, w: now.w / r.w, h: now.h / r.h }) });

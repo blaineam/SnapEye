@@ -36,6 +36,7 @@ fn the_engine_takes_what_the_title_editor_sends() {
         "design_edit",
         json!({"id": "title-1", "fields": {"name": "Sam"}}),
     );
+    press("design_edit", json!({"id": "title-1", "x": 0.2, "y": 0.4}));
     press(
         "design_edit",
         json!({"id": "title-1", "anchor": "top_right"}),
