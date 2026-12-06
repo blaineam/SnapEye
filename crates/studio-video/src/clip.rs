@@ -487,13 +487,29 @@ impl ClipVideo {
             self.last_pts = None;
             cv.notify_all();
         } else if outside {
+            // Too far past what was decoded (a slow decoder or very slow ticks): show the newest
+            // picture there is, late, before restarting the decoder at the position. Throwing it
+            // away unseen would let a clock that runs ahead of a slow decoder re-seek at every
+            // look and never show anything after the first picture.
+            let late = match (st.frames.back(), first) {
+                (Some(b), Some(a))
+                    if pos_us >= a && b.pts <= pos_us && self.last_pts != Some(b.pts) =>
+                {
+                    Some(b.clone())
+                }
+                _ => None,
+            };
             st.frames.clear();
             st.seek_to = Some(pos_us);
             st.epoch += 1;
             st.eof = false;
             self.last_pts = None;
             cv.notify_all();
-            return None;
+            drop(st);
+            return late.map(|f| match self.fit {
+                Some((w, h)) if (f.width, f.height) != (w, h) => fit_into(&f, w, h),
+                _ => f,
+            });
         }
         // Everything older than the newest picture at or before the position goes.
         let mut take = None;

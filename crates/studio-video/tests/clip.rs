@@ -571,3 +571,50 @@ fn dropping_a_clip_cuts_short_a_decoder_that_is_waiting_and_ends_its_threads() {
     }
     assert_eq!(GONE.load(Ordering::SeqCst), 2, "the decoder threads ended");
 }
+
+/// A decoder that answers slowly (a starved machine, a software GPU's ticks) while the clip's
+/// clock runs far ahead of it: the clip must still show newer pictures, late, and not throw each
+/// one away to restart the decoder at the position again.
+#[test]
+fn a_slow_decoder_behind_a_fast_clock_still_shows_newer_pictures() {
+    use studio_video::clip::{ClipInfo, VideoDecoder};
+    struct Slow {
+        at: u64,
+    }
+    impl VideoDecoder for Slow {
+        fn seek(&mut self, to_us: u64) {
+            std::thread::sleep(Duration::from_millis(250));
+            self.at = to_us / 40_000 * 40_000;
+        }
+        fn next(&mut self) -> Option<Frame> {
+            std::thread::sleep(Duration::from_millis(150));
+            let f = Frame::new(4, 4, vec![0; 64], self.at);
+            self.at += 40_000;
+            Some(f)
+        }
+    }
+    let info = ClipInfo {
+        duration_us: 60_000_000,
+        width: 4,
+        height: 4,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    let mut v = ClipVideo::new(Box::new(Slow { at: 0 }), info, None);
+    let mut shown = Vec::new();
+    // The clock moves 3 s per look, a look every 100 ms; the decoder needs 150-250 ms a picture.
+    for tick in 0..20u64 {
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(f) = v.frame_at(tick * 3_000_000) {
+            shown.push(f.pts);
+        }
+    }
+    let late = shown.iter().filter(|p| **p >= 10_000_000).count();
+    assert!(
+        late >= 2,
+        "pictures newer than 10 s shown while the clock ran: {shown:?}"
+    );
+    drop(v);
+}
