@@ -77,6 +77,9 @@ pub trait AudioDecoder: Send {
 const VIDEO_AHEAD: usize = 12;
 /// A seek is made when the position is further than this beyond what has been decoded.
 const VIDEO_REACH_US: Micros = 1_500_000;
+/// As [`VIDEO_REACH_US`], for a clip whose seeks land far before their target (long groups of
+/// pictures): a forward seek is only worth making when the target is this far past the decoder.
+const LONG_GOP_REACH_US: Micros = 20_000_000;
 /// Pictures the spare decoder keeps ready at the head (loop start / cue point).
 const VIDEO_HEAD: usize = 8;
 /// A jump this far past the newest head picture still counts as a hit.
@@ -205,6 +208,12 @@ struct VState {
     swap: bool,
     /// A picture has been decoded at least once.
     had: bool,
+    /// The target of a seek whose first picture has not arrived yet.
+    landing: Option<Micros>,
+    /// How far before its target the last seek landed (the decoder restarts at a keyframe and
+    /// decodes forward from there): a long distance means a long group of pictures, where a
+    /// second seek to a later target would land on the same keyframe and start over.
+    land_gap: Option<Micros>,
     born: std::time::Instant,
     timeout: std::time::Duration,
     logged: bool,
@@ -268,6 +277,8 @@ impl ClipVideo {
                 head_epoch: 0,
                 swap: false,
                 had: false,
+                landing: None,
+                land_gap: None,
                 born: std::time::Instant::now(),
                 timeout: PREP_TIMEOUT,
                 logged: false,
@@ -330,6 +341,9 @@ impl ClipVideo {
                     match f {
                         Some(f) => {
                             st.had = true;
+                            if let Some(t) = st.landing.take() {
+                                st.land_gap = Some(t.saturating_sub(f.pts));
+                            }
                             st.frames.push_back(f);
                         }
                         None => st.eof = true,
@@ -475,8 +489,18 @@ impl ClipVideo {
         let first = st.frames.front().map(|f| f.pts);
         let last = st.frames.back().map(|f| f.pts);
         // Outside what has been decoded (before it, or too far past it): decode from here.
+        // A seek that landed far before its target (a long group of pictures, keyframes seldom)
+        // shows that another seek forward would land on the same keyframe and start the decoder
+        // over from there, never catching up with a clock that runs ahead. So the decoder is left
+        // to decode forward (the newest picture is shown late) unless the target is far beyond.
+        let reach = match st.land_gap {
+            // Nothing sought yet: the first seek is made to find out how far back keyframes are.
+            None => VIDEO_REACH_US,
+            Some(g) if g > VIDEO_REACH_US => LONG_GOP_REACH_US,
+            Some(_) => VIDEO_REACH_US,
+        };
         let outside = match (first, last) {
-            (Some(a), Some(b)) => pos_us < a || (pos_us > b + VIDEO_REACH_US && !st.eof),
+            (Some(a), Some(b)) => pos_us < a || (pos_us > b + reach && !st.eof),
             _ => false,
         };
         let head_hit = outside
@@ -509,6 +533,7 @@ impl ClipVideo {
             };
             st.frames.clear();
             st.seek_to = Some(pos_us);
+            st.landing = Some(pos_us);
             st.epoch += 1;
             st.eof = false;
             self.last_pts = None;

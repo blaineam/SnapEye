@@ -719,3 +719,82 @@ fn a_clock_far_ahead_across_the_whole_clip_ends_on_the_last_picture() {
     );
     drop(v);
 }
+
+/// A clip with ONE keyframe (at 0): every seek lands there and the decoder must decode forward
+/// from the start, however far the seek asked for. With a clock that runs ahead of such a decoder,
+/// seeking again and again starts it over each time, so it shows only its first pictures for ever;
+/// the clip must instead keep decoding forward, show the newest picture late, and end on the last.
+#[test]
+fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_running_ahead() {
+    use studio_video::clip::{ClipInfo, VideoDecoder};
+    struct OneKey {
+        at: u64,
+    }
+    impl VideoDecoder for OneKey {
+        fn seek(&mut self, _to_us: u64) {
+            std::thread::sleep(Duration::from_millis(40));
+            self.at = 0; // the only keyframe
+        }
+        fn next(&mut self) -> Option<Frame> {
+            std::thread::sleep(Duration::from_millis(30));
+            if self.at >= 100 {
+                return None;
+            }
+            // Pictures change colour by thirds: red, green, blue.
+            let c = match self.at {
+                0..=32 => [255, 0, 0, 255],
+                33..=65 => [0, 255, 0, 255],
+                _ => [0, 0, 255, 255],
+            };
+            let f = Frame::new(4, 4, c.repeat(16), self.at * 40_000);
+            self.at += 1;
+            Some(f)
+        }
+    }
+    let info = ClipInfo {
+        duration_us: 4_000_000,
+        width: 4,
+        height: 4,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    let mut v = ClipVideo::new(Box::new(OneKey { at: 0 }), info, None);
+    let mut shown: Vec<(u64, char)> = Vec::new();
+    let began = Instant::now();
+    // The clock runs three clip-seconds per second; the decoder makes 1.3 clip-seconds a second.
+    while began.elapsed() < Duration::from_secs(15) {
+        std::thread::sleep(Duration::from_millis(100));
+        let pos = (began.elapsed().as_millis() as u64 * 3000).min(5_000_000);
+        if let Some(f) = v.frame_at(pos) {
+            let c = match f.rgba[..3] {
+                [255, 0, 0] => 'r',
+                [0, 255, 0] => 'g',
+                _ => 'b',
+            };
+            shown.push((f.pts, c));
+            if f.pts == 3_960_000 {
+                break;
+            }
+        }
+    }
+    let colours: String = shown.iter().map(|s| s.1).collect();
+    assert_eq!(
+        shown.last().map(|s| s.0),
+        Some(3_960_000),
+        "the last picture was never shown: {shown:?}"
+    );
+    // The first seek is how the clip learns its keyframes are far apart (it lands on the start);
+    // after that the decoder is never started over again.
+    let restarts = shown.windows(2).filter(|w| w[0].0 >= w[1].0).count();
+    assert!(
+        restarts <= 1,
+        "the decoder was restarted {restarts} times (an earlier picture came after a later one): {shown:?}"
+    );
+    assert!(
+        colours.contains('r') && colours.contains('g') && colours.ends_with('b'),
+        "red, green, then blue: {colours}"
+    );
+    drop(v);
+}
