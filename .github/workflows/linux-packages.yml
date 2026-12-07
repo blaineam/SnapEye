@@ -205,7 +205,7 @@ jobs:
       - name: Install flatpak-builder and the generator's dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder python3-aiohttp python3-tomlkit python3-yaml elfutils xvfb xauth dbus-x11 file
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder python3-aiohttp python3-tomlkit python3-yaml elfutils xvfb xauth dbus-x11 file fonts-noto-cjk
           # Ubuntu 24.04 blocks the user namespaces bubblewrap needs; this is a throwaway runner.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -221,8 +221,9 @@ jobs:
           # A 2 s recording inside the sandbox (H.264 MP4, or WebM when the runtime has no H.264 encoder).
           flatpak run --command=snapeye-cli io.github.blaineam.SnapEye record --seconds 2 --audio none -o /tmp/flatpak-rec.mp4 || echo "flatpak recording failed"
           ls -l /tmp/flatpak-rec* || true
-          # Chinese, Japanese and Korean titles need no extra package here: the runtime has the font.
-          flatpak run --command=sh io.github.blaineam.SnapEye -c 'ls -l /usr/share/fonts/noto/NotoSansCJK-Regular.ttc'
+          # Chinese, Japanese and Korean titles: the sandbox must see a font for them, the runtime's own or
+          # the computer's (/run/host/fonts, installed on this runner below). Print which.
+          flatpak run --command=sh io.github.blaineam.SnapEye -c 'fc-list :lang=ja file; fc-list :lang=ko file; find /usr/share/fonts /run/host/fonts -name "NotoSansCJK*Regular*" -o -name "DroidSansFallback*" | tee /tmp/cjk; test -s /tmp/cjk'
           INNER
           xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- sh inner.sh
       - name: Export the Flatpak as a single-file bundle (the release pipeline attaches it)
