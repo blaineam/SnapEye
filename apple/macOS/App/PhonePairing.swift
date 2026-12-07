@@ -10,13 +10,16 @@ struct PendingPhone: Equatable { var name: String; var number: String }
 struct PairedPhone: Equatable, Identifiable { var id: String; var name: String; var pairedAt: Date?; var lastUsed: Date? }
 
 protocol PhonePairingServer: AnyObject {
-    func newCode() -> PairingCode?
+    func newCode() throws -> PairingCode
     func cancelCode()
     func pending() -> PendingPhone?
     func answer(allow: Bool)
     func devices() -> [PairedPhone]
     func revoke(_ id: String)
+    func removeAll()
     func reset()
+    /// True once if a code that had been used was tried again.
+    func reused() -> Bool
 }
 
 @MainActor
@@ -24,22 +27,35 @@ final class PhonePairingModel: ObservableObject {
     @Published private(set) var code: PairingCode?
     @Published private(set) var secondsLeft = 0
     @Published private(set) var phones: [PairedPhone] = []
-    private(set) var server: PhonePairingServer?
+    /// Why the remote isn't running or couldn't make a code, in the person's language.
+    @Published private(set) var problem: String?
+    @Published private(set) var codeReused = false
+    @Published private(set) var server: PhonePairingServer?
+    /// "Reset pairing" while the remote can't start: forget what is saved and start again.
+    var recover: () -> Void = {}
     /// Asks the person; true only when they chose Allow. Deny is the default (see `askWithAlert`).
     var ask: (PendingPhone) -> Bool = PhonePairingModel.askWithAlert
     private var timer: Timer?
     private var asking = false
 
-    func use(_ server: PhonePairingServer?) {
+    func use(_ server: PhonePairingServer?, problem: String? = nil) {
         stopShowingCode()
         self.server = server
+        self.problem = problem.map { tr($0) }
+        codeReused = false
         refresh()
     }
 
-    func refresh() { phones = server?.devices() ?? [] }
+    func refresh() {
+        phones = server?.devices() ?? []
+        if server?.reused() == true { codeReused = true }
+    }
 
     func pairAPhone() {
-        guard let c = server?.newCode() else { return }
+        guard let server else { return }
+        let c: PairingCode
+        do { c = try server.newCode() } catch { problem = tr(error.localizedDescription); return }
+        problem = nil; codeReused = false
         code = c; secondsLeft = c.expiresIn
         timer?.invalidate()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
@@ -70,8 +86,11 @@ final class PhonePairingModel: ObservableObject {
     }
 
     func remove(_ phone: PairedPhone) { server?.revoke(phone.id); refresh() }
-    func removeAll() { for p in phones { server?.revoke(p.id) }; refresh() }
-    func resetPairing() { stopShowingCode(); server?.reset(); refresh() }
+    func removeAll() { server?.removeAll(); refresh() }
+    func resetPairing() {
+        stopShowingCode()
+        if let server { server.reset(); refresh() } else { recover() }
+    }
 
     /// "Allow this phone?" with Deny as the button the Return key presses.
     static func askWithAlert(_ phone: PendingPhone) -> Bool {
@@ -81,6 +100,9 @@ final class PhonePairingModel: ObservableObject {
         a.addButton(withTitle: tr("Deny"))
         a.addButton(withTitle: tr("Allow"))
         NSApp.activate(ignoringOtherApps: true)
+        let giveUp = Timer(timeInterval: 60, repeats: false) { _ in NSApp.abortModal() }   // no answer is Deny
+        RunLoop.main.add(giveUp, forMode: .common)
+        defer { giveUp.invalidate() }
         return a.runModal() == .alertSecondButtonReturn
     }
 
@@ -100,14 +122,19 @@ struct PhonePairingSection: View {
     @State private var confirmingReset = false
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Pair a phone or tablet that runs the SnapEye app, on your home or office network. Off until you turn it on.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let problem = model.problem {
+                Text(problem).font(.callout).foregroundStyle(.red).accessibilityIdentifier("pair-problem")
+            }
             if let code = model.code {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Scan this with SnapEye on your phone, or paste the link.").font(.callout)
+                    Text("Scan this with the SnapEye app. It works once, for two minutes.").font(.callout)
                     if let img = PhonePairingModel.qr(code.link) {
-                        Image(nsImage: img).interpolation(.none).background(Color.white).accessibilityLabel(Text("Pairing code")).accessibilityIdentifier("pair-qr")
+                        Image(nsImage: img).interpolation(.none).padding(8).background(Color.white).accessibilityLabel(Text("Pairing code")).accessibilityIdentifier("pair-qr")
                     }
-                    Text(code.link).font(.caption.monospaced()).textSelection(.enabled).lineLimit(3).accessibilityIdentifier("pair-link")
+                    Text(code.link).font(.caption.monospaced()).textSelection(.enabled).lineLimit(4).accessibilityIdentifier("pair-link")
                     HStack {
                         Text(trf("The code expires in %@", PhonePairingModel.countdown(model.secondsLeft))).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("pair-countdown")
                         Spacer()
@@ -115,10 +142,13 @@ struct PhonePairingSection: View {
                     }
                 }
             } else {
-                Button("Pair a phone") { model.pairAPhone() }.accessibilityIdentifier("pair-phone")
+                Button("Pair a phone") { model.pairAPhone() }.disabled(model.server == nil).accessibilityIdentifier("pair-phone")
+            }
+            if model.codeReused {
+                Text("Someone tried a code that had already been used. Check the list of phones.").font(.callout).foregroundStyle(.red)
             }
             if model.phones.isEmpty {
-                Text("No phones are paired.").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("paired-none")
+                Text("No phone is paired.").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("paired-none")
             } else {
                 ForEach(model.phones) { phone in
                     HStack {
@@ -140,5 +170,6 @@ struct PhonePairingSection: View {
         }
         .onAppear { model.refresh() }
         .onDisappear { model.stopShowingCode() }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in model.refresh() }
     }
 }

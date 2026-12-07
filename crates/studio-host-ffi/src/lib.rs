@@ -133,45 +133,6 @@ pub unsafe extern "C" fn snapeye_studio_dispatch(
     CString::new(reply.to_string()).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
-/// Whether a paired phone may make this request (`studio_core::remote_policy`). NULL when it may;
-/// otherwise the refusal as a reply (JSON text to free with `snapeye_studio_string_free`). A request
-/// that is not text or JSON is refused. Ask before `snapeye_studio_dispatch` at any phone door.
-///
-/// # Safety
-/// `request` must be NULL or NUL-terminated.
-#[no_mangle]
-pub unsafe extern "C" fn snapeye_studio_phone_refusal(request: *const c_char) -> *mut c_char {
-    let request = (!request.is_null())
-        // SAFETY: caller contract above.
-        .then(|| unsafe { CStr::from_ptr(request) })
-        .and_then(|t| t.to_str().ok())
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
-        .unwrap_or(serde_json::Value::Null);
-    studio_core::remote_policy::refusal(&request)
-        .map(studio_core::remote_policy::reply)
-        .and_then(|r| CString::new(r.to_string()).ok())
-        .map_or(std::ptr::null_mut(), CString::into_raw)
-}
-
-/// A reply made fit for a phone: no invitation codes, no paths on the computer. Returns the new JSON
-/// text (free with `snapeye_studio_string_free`), or NULL when `reply` is not text or JSON.
-///
-/// # Safety
-/// `reply` must be NULL or NUL-terminated.
-#[no_mangle]
-pub unsafe extern "C" fn snapeye_studio_phone_scrub(reply: *const c_char) -> *mut c_char {
-    (!reply.is_null())
-        // SAFETY: caller contract above.
-        .then(|| unsafe { CStr::from_ptr(reply) })
-        .and_then(|t| t.to_str().ok())
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
-        .and_then(|mut v| {
-            studio_core::remote_policy::scrub(&mut v);
-            CString::new(v.to_string()).ok()
-        })
-        .map_or(std::ptr::null_mut(), CString::into_raw)
-}
-
 /// Free a reply from `snapeye_studio_dispatch`.
 ///
 /// # Safety

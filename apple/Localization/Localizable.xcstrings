@@ -18098,7 +18098,7 @@
         }
       }
     },
-    "No phones are paired.": {
+    "No phone is paired.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -18110,43 +18110,43 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No phones are paired."
+            "value": "No phone is paired."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay teléfonos vinculados."
+            "value": "No hay ningún teléfono vinculado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun téléphone associé."
+            "value": "Aucun téléphone n’est associé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessun telefono abbinato."
+            "value": "Nessun telefono è abbinato."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペアリング済みのスマートフォンはありません。"
+            "value": "ペアリングされたスマートフォンはありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "페어링된 휴대폰이 없습니다."
+            "value": "연결된 휴대전화가 없습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum telefone pareado."
+            "value": "Nenhum telefone emparelhado."
           }
         },
         "zh-Hans": {
@@ -20896,6 +20896,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "配对手机"
+          }
+        }
+      }
+    },
+    "Pair a phone or tablet that runs the SnapEye app, on your home or office network. Off until you turn it on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppeln Sie ein Telefon oder Tablet mit der SnapEye-App in Ihrem Heim- oder Büronetzwerk. Aus, bis Sie es einschalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair a phone or tablet that runs the SnapEye app, on your home or office network. Off until you turn it on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincula un teléfono o tableta con la app SnapEye en la red de casa o de la oficina. Desactivado hasta que lo actives."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associez un téléphone ou une tablette avec l’app SnapEye sur votre réseau domestique ou de bureau. Désactivé tant que vous ne l’activez pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbina un telefono o un tablet con l’app SnapEye sulla rete di casa o dell’ufficio. Disattivato finché non lo attivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自宅やオフィスのネットワークで、SnapEye アプリを入れたスマートフォンやタブレットをペアリングします。オンにするまで無効です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "집이나 사무실 네트워크에서 SnapEye 앱이 있는 휴대전화나 태블릿을 연결합니다. 켜기 전까지는 꺼져 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emparelhe um telefone ou tablet com o app SnapEye na rede de casa ou do escritório. Fica desligado até você ligar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在家庭或办公网络中配对装有 SnapEye 应用的手机或平板。开启前处于关闭状态。"
           }
         }
       }
@@ -28738,61 +28797,61 @@
         }
       }
     },
-    "Scan this with SnapEye on your phone, or paste the link.": {
+    "Scan this with the SnapEye app. It works once, for two minutes.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scanne dies mit SnapEye auf deinem Telefon oder füge den Link ein."
+            "value": "Mit der SnapEye-App scannen. Der Code gilt einmal und zwei Minuten lang."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan this with SnapEye on your phone, or paste the link."
+            "value": "Scan this with the SnapEye app. It works once, for two minutes."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escanéalo con SnapEye en tu teléfono o pega el enlace."
+            "value": "Escanéalo con la app SnapEye. Sirve una sola vez, durante dos minutos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scannez-le avec SnapEye sur votre téléphone ou collez le lien."
+            "value": "Scannez ce code avec l’app SnapEye. Il fonctionne une seule fois, pendant deux minutes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inquadralo con SnapEye sul telefono o incolla il link."
+            "value": "Scansiona con l’app SnapEye. Vale una sola volta, per due minuti."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スマートフォンの SnapEye で読み取るか、リンクを貼り付けてください。"
+            "value": "SnapEye アプリで読み取ってください。1 回だけ、2 分間有効です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "휴대폰의 SnapEye로 스캔하거나 링크를 붙여 넣으세요."
+            "value": "SnapEye 앱으로 스캔하세요. 한 번만, 2분 동안 사용할 수 있습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leia com o SnapEye no telefone ou cole o link."
+            "value": "Escaneie com o app SnapEye. Vale uma única vez, por dois minutos."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用手机上的 SnapEye 扫描,或粘贴链接。"
+            "value": "用 SnapEye 应用扫描。仅可使用一次，两分钟内有效。"
           }
         }
       }
@@ -32065,6 +32124,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "独奏"
+          }
+        }
+      }
+    },
+    "Someone tried a code that had already been used. Check the list of phones.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jemand hat einen bereits verwendeten Code ausprobiert. Prüfen Sie die Liste der Telefone."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone tried a code that had already been used. Check the list of phones."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien ha probado un código ya usado. Revisa la lista de teléfonos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelqu’un a essayé un code déjà utilisé. Vérifiez la liste des téléphones."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualcuno ha provato un codice già usato. Controlla l’elenco dei telefoni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用済みのコードが再び試されました。スマートフォンの一覧を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 사용한 코드를 누군가 다시 시도했습니다. 휴대전화 목록을 확인하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguém tentou um código já usado. Confira a lista de telefones."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有人尝试了已使用过的代码。请检查手机列表。"
           }
         }
       }
@@ -35751,6 +35869,65 @@
         }
       }
     },
+    "The list of paired phones is damaged. Reset pairing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liste der gekoppelten Telefone ist beschädigt. Setzen Sie die Kopplung zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list of paired phones is damaged. Reset pairing."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lista de teléfonos vinculados está dañada. Restablece la vinculación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liste des téléphones associés est endommagée. Réinitialisez l’association."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’elenco dei telefoni abbinati è danneggiato. Reimposta l’abbinamento."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリング済みスマートフォンの一覧が壊れています。ペアリングをリセットしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 휴대전화 목록이 손상되었습니다. 연결을 초기화하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lista de telefones emparelhados está danificada. Redefina o emparelhamento."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已配对手机列表已损坏。请重置配对。"
+          }
+        }
+      }
+    },
     "The recording could not be trimmed.": {
       "extractionState": "manual",
       "localizations": {
@@ -35806,6 +35983,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法裁剪该录制。"
+          }
+        }
+      }
+    },
+    "The remote's saved identity could not be read. Reset pairing to make a new one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die gespeicherte Identität der Fernsteuerung konnte nicht gelesen werden. Setzen Sie die Kopplung zurück, um eine neue zu erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remote's saved identity could not be read. Reset pairing to make a new one."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer la identidad guardada del control remoto. Restablece la vinculación para crear una nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’identité enregistrée de la télécommande est illisible. Réinitialisez l’association pour en créer une nouvelle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere l’identità salvata del telecomando. Reimposta l’abbinamento per crearne una nuova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存されたリモコンの識別情報を読み取れません。ペアリングをリセットして新しく作成してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 리모컨 식별 정보를 읽을 수 없습니다. 연결을 초기화해 새로 만드세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler a identidade salva do controle remoto. Redefina o emparelhamento para criar outra."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取已保存的遥控身份。请重置配对以重新生成。"
           }
         }
       }
@@ -36511,6 +36747,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "这些场景、图文和声音只是示例,方便你随意看看,不会更改你的任何内容。"
+          }
+        }
+      }
+    },
+    "This computer isn't on a network a phone can reach.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Computer ist in keinem Netzwerk, das ein Telefon erreichen kann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This computer isn't on a network a phone can reach."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este equipo no está en una red a la que pueda llegar un teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet ordinateur n’est sur aucun réseau accessible à un téléphone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo computer non è su una rete raggiungibile da un telefono."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコンピュータは、スマートフォンから接続できるネットワークにありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 컴퓨터는 휴대폰이 접속할 수 있는 네트워크에 있지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este computador não está em uma rede que um telefone alcance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台电脑不在手机能访问的网络中。"
           }
         }
       }

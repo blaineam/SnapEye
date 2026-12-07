@@ -28,7 +28,9 @@ final class AppModel: ObservableObject {
     let phone = PhoneCameraReceiver()
     let presentation = PresentationController()
     private let hotkeys = HotKeyCenter()
-    private var remote: RemoteServer?
+    let pairing = PhonePairingModel()
+    private var remote: PhoneRemote?
+    private var remoteRunning: (Bool, UInt16)?
     private let settingsURL: URL
     private let outputDir: URL
 
@@ -174,23 +176,26 @@ final class AppModel: ObservableObject {
         applyRemote()
     }
 
-    private func applyRemote() {
-        remote?.stop(); remote = nil
+    /// Starts or stops the remote when its settings change (not on every other change: a restart drops the phones).
+    private func applyRemote(again: Bool = false) {
+        if !settings.remote.token.isEmpty { settings.remote.token = ""; return }   // the one shared secret of earlier builds is gone; re-enters via didSet
+        let wanted = (settings.remote.enabled, settings.remote.port)
+        if !again, let running = remoteRunning, running == wanted { return }
+        remoteRunning = wanted
+        pairing.use(nil); remote = nil   // stops the old one and frees its port
+        pairing.recover = { [weak self] in PhoneRemote.forget(); self?.applyRemote(again: true) }
         guard settings.remote.enabled, !fake else { return }
-        if settings.remote.token.isEmpty { settings.remote.token = RemoteRouter.newToken(); return }   // re-enters via didSet
-        let server = RemoteServer(router: RemoteRouter(token: settings.remote.token, controller: RemoteBridge(model: self)))
-        remote = server
-        Task { try? await server.start(port: settings.remote.port) }
-    }
-
-    var pairingURL: String? {
-        guard settings.remote.enabled, !settings.remote.token.isEmpty else { return nil }
-        let host = Host.current().localizedName.map { $0.replacingOccurrences(of: " ", with: "-") + ".local" } ?? "localhost"
-        return RemoteRouter.pairingURL(host: host, port: settings.remote.port, token: settings.remote.token)
+        do {
+            let server = try PhoneRemote(controller: RemoteBridge(model: self), port: settings.remote.port)
+            remote = server
+            pairing.use(server)
+        } catch {
+            pairing.use(nil, problem: error.localizedDescription)
+        }
     }
 }
 
-/// Bridges HTTP threads to the main-actor model.
+/// Bridges the remote server's threads to the main-actor model.
 final class RemoteBridge: RemoteController, @unchecked Sendable {
     weak var model: AppModel?
     /// The Studio engine while Studio is open on this Mac, else nil. Asking never opens Studio or starts the engine.
@@ -203,15 +208,14 @@ final class RemoteBridge: RemoteController, @unchecked Sendable {
     }
 
     func studio(_ request: [String: Any]) -> [String: Any] {
-        if let refused = StudioHost.phoneRefusal(request) { return refused }   // the same list every platform uses
         guard let host = studioHost() else { return ["ok": false, "error": tr("Studio isn't open on the computer. Open it from the SnapEye menu.")] }
-        return host.dispatch(request).map(StudioHost.phoneScrub) ?? ["ok": false, "error": "expected a JSON request"]
+        return host.dispatch(request) ?? ["ok": false, "error": "expected a JSON request"]
     }
     func state() -> [String: Any] {
         let (rec, status) = DispatchQueue.main.sync { (model?.isRecording ?? false, model?.status ?? "") }
-        return StudioHost.phoneScrub(["title": "SnapEye", "status": status, "controls": [   // the status can name a saved file
+        return ["title": "SnapEye", "status": status, "controls": [
             ["id": "screen", "label": tr("Capture screen"), "active": false], ["id": "region", "label": tr("Capture area"), "active": false],
-            ["id": "window", "label": tr("Capture window"), "active": false], ["id": "record", "label": rec ? tr("Stop recording") : tr("Record screen"), "active": rec]]])
+            ["id": "window", "label": tr("Capture window"), "active": false], ["id": "record", "label": rec ? tr("Stop recording") : tr("Record screen"), "active": rec]]]
     }
     func press(_ id: String) -> String? {
         let known: [String: @MainActor (AppModel) -> Void] = ["screen": { $0.captureScreen() }, "region": { $0.captureRegion() }, "window": { $0.captureWindow() }, "record": { $0.toggleRecording() }]

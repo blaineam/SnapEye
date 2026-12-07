@@ -77,7 +77,7 @@ capture buttons, and `POST /api/studio` for these requests.
 ### What a paired phone may call
 
 One list, `studio_core::remote_policy`, asked by every phone door (Windows and Linux in
-`snapeye-remote`; the Mac through `snapeye_studio_phone_refusal`). The Studio page on the computer
+`snapeye-remote`; the Mac through its `snapeye_remote_*` server). The Studio page on the computer
 is not asked. Without the remote's token nothing is answered; guests never get the token.
 
 - A phone **runs the show and edits its words**: switching, cues and rundowns, titles and overlays,

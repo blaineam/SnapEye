@@ -5,8 +5,12 @@ final class FakePairingServer: PhonePairingServer {
     var asked: PendingPhone?
     var answers: [Bool] = []
     var cancelled = 0, resets = 0
+    var refusal: String?
+    var tried = false
+    func reused() -> Bool { defer { tried = false }; return tried }
+    func removeAll() { list = [] }
     var list: [PairedPhone] = []
-    func newCode() -> PairingCode? { PairingCode(link: "snapeye://pair?v=2&h=mac.local&p=8723&k=abc&c=0123", expiresIn: 3) }
+    func newCode() throws -> PairingCode { if let refusal { throw PairingProblem(message: refusal) }; return PairingCode(link: "snapeye://pair?v=2&h=mac.local&p=8723&k=abc&c=0123", expiresIn: 3) }
     func cancelCode() { cancelled += 1 }
     func pending() -> PendingPhone? { asked }
     func answer(allow: Bool) {
@@ -53,6 +57,18 @@ final class PhonePairingTests: XCTestCase {
         m.remove(m.phones[0]); XCTAssertEqual(m.phones.map(\.id), ["b"])
         m.removeAll(); XCTAssertTrue(m.phones.isEmpty)
         m.pairAPhone(); m.resetPairing(); XCTAssertEqual(s.resets, 1); XCTAssertNil(m.code)
+    }
+
+    func testAProblemIsSaidAndResetStillWorksWithoutAServer() {
+        let s = FakePairingServer(), m = model(s)
+        s.refusal = "This computer isn't on a network a phone can reach."
+        m.pairAPhone(); XCTAssertNil(m.code); XCTAssertNotNil(m.problem)
+        s.tried = true; m.refresh(); XCTAssertTrue(m.codeReused)
+        var recovered = false
+        m.recover = { recovered = true }
+        m.use(nil, problem: "The list of paired phones is damaged. Reset pairing.")
+        XCTAssertNotNil(m.problem)
+        m.resetPairing(); XCTAssertTrue(recovered)
     }
 
     func testTheQRCodeHoldsTheLink() throws {
