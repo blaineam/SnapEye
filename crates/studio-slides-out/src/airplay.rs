@@ -11,7 +11,7 @@ pub enum Availability {
     Unavailable { reason: &'static str },
 }
 
-pub const ALTERNATIVES: &str = "Use the browser output on a smart TV, Fire TV or tablet, Chromecast, NDI to a PC that drives the screen, a Miracast wireless display (it appears as a monitor), or an HDMI cable. Apple TV has no web browser; to reach one, use SnapEye on a Mac, iPhone or iPad with AirPlay.";
+pub const ALTERNATIVES: &str = "Use Chromecast, NDI to a PC that drives the screen, a Miracast wireless display (it appears as a monitor), or an HDMI cable. To reach an Apple TV, use SnapEye on a Mac, iPhone or iPad with AirPlay.";
 
 pub fn availability_for(os: &str) -> Availability {
     match os {
