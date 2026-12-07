@@ -552,7 +552,8 @@ struct StudioLayoutChoice: Identifiable {
         }
     }
     static let all: [StudioLayoutChoice] = [
-        .init(id: "full", name: "Full", rects: [CGRect(x: 0, y: 0, width: 1, height: 1)]),
+        .init(id: "full-content", name: "Full",   // the engine's id; "full" was refused as no such layout
+               rects: [CGRect(x: 0, y: 0, width: 1, height: 1)]),
         .init(id: "pip-br", name: "Picture in picture", rects: [CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 0.66, y: 0.62, width: 0.3, height: 0.32)]),
         .init(id: "side-by-side", name: "Side by side", rects: [CGRect(x: 0, y: 0.1, width: 0.49, height: 0.8), CGRect(x: 0.51, y: 0.1, width: 0.49, height: 0.8)]),
         .init(id: "gallery-4", name: "Four across", rects: [CGRect(x: 0, y: 0, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0, width: 0.49, height: 0.49), CGRect(x: 0, y: 0.51, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0.51, width: 0.49, height: 0.49)]),

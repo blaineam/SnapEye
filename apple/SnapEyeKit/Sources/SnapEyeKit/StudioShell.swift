@@ -116,12 +116,20 @@ extension StudioView {
 
     // MARK: compact: iPhone
     var compactShell: some View {
+        GeometryReader { geo in compactColumn(tall: geo.size.height > geo.size.width * 1.4) }
+    }
+
+    func compactColumn(tall: Bool) -> some View {
         VStack(spacing: 8) {
             topBar
-            programPicture(fill: false).aspectRatio(16.0 / 9.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous)).frame(maxWidth: .infinity)
+            // A tall phone has room for the next picture under the program (the lower third of the screen was empty); the two
+            // share the height and shrink together. A short window or a landscape phone keeps the program alone.
+            if tall && !previewMode {
+                VStack(spacing: 8) { compactProgram; nextPicture }.frame(maxHeight: .infinity, alignment: .top).layoutPriority(1)
+            } else { compactProgram }
             sourceStrip
             controls
-            Spacer(minLength: 0)
+            if !tall || previewMode { Spacer(minLength: 0) }
             compactRail
         }
         .padding(.horizontal, 10)
@@ -141,6 +149,25 @@ extension StudioView {
             }
         }
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
+    }
+
+    var compactProgram: some View {
+        programPicture(fill: false).aspectRatio(16.0 / 9.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous)).frame(maxWidth: .infinity)
+    }
+
+    /// The scene that Take or Cut would put on air, shown under the program on a tall phone.
+    var nextPicture: some View {
+        ZStack {
+            Color.black
+            if let image = pictures.preview { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+        }
+        .aspectRatio(16.0 / 9.0, contentMode: .fit).frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
+                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(SE.s1)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Preview picture").accessibilityIdentifier("studio-next-picture")
     }
 
     /// iPhone: the rail as a row of one-tap icons; each opens its panel as a sheet.

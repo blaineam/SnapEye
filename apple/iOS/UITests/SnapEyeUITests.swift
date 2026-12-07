@@ -503,7 +503,7 @@ final class SnapEyeUITests: XCTestCase {
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {
         func applyAll(_ what: String) {
             openTab("Studio")
-            for layout in ["pip-br", "side-by-side", "gallery-4", "full"] {
+            for layout in ["pip-br", "side-by-side", "gallery-4", "full-content"] {
                 openPanel("scenes")
                 let b = app.buttons["studio-layout-" + layout]
                 XCTAssertTrue(b.waitForExistence(timeout: 15), "\(layout) is offered (\(what))")
@@ -532,7 +532,7 @@ final class SnapEyeUITests: XCTestCase {
         use.tap()
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the editor's preview")
         XCTAssertTrue(app.buttons["studio-title-play"].exists, "entrance and exit can be previewed")
-        app.buttons["Words"].tap()
+        app.buttons["studio-title-tab-text"].tap()
         let name = app.textFields["studio-title-word-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "the named fields")
         enterText("Alex", in: name)
@@ -557,6 +557,17 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["remote-studio-done"].tap()
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         app.buttons["unpair"].tap()
+    }
+
+    /// A tall phone shows the next picture under the program instead of an empty lower third.
+    func testATallPhoneShowsThePreviewUnderTheProgram() throws {
+        try XCTSkipUnless(app.windows.firstMatch.frame.width < 600, "phones only: the iPad has the wide layout")
+        openTab("Studio")
+        let program = app.descendants(matching: .any)["studio-program-picture"]
+        let next = app.descendants(matching: .any)["studio-next-picture"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "the preview picture is there")
+        XCTAssertGreaterThan(next.frame.minY, program.frame.maxY - 1, "under the program")
+        XCTAssertLessThan(next.frame.maxY, app.buttons["studio-record"].frame.minY + 1, "and above the controls")
     }
 
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
