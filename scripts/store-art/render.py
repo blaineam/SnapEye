@@ -3,10 +3,10 @@
 
   scripts/store-art/render.py [--out DIR] [--locales en-US,ja] [--targets apple-iphone,...]
 
-Inputs: design/screens/store-capture/mac-*.png (real Mac views) and design/screens/studio-<device>-<scene>-dark.png (device = iphone, ipad, mac). A target without its capture is
-skipped and said so: Android, Windows and Linux art need real captures of those apps (design/store-art/README.md).
+Inputs: design/screens/store-capture/<lang>/{iphone,ipad,mac}-*.jpg (real captures per language) and design/screens/android/store/*.png. A target without
+its capture is skipped and said so (design/store-art/README.md).
 Output: DIR/<target>/<locale>/NN-<scene>.png at the store's exact size, plus a Play feature graphic. Never yellow,
-gold or amber. The window controls on the Mac frame are neutral grey on purpose.
+gold or amber.
 """
 import argparse
 import json
@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SCREENS = ROOT / "design/screens"
 CAPTIONS = json.loads((Path(__file__).parent / "captions.json").read_text(encoding="utf-8"))
 LOCALES = ["en-US", "zh-Hans", "ja", "de-DE", "fr-FR", "es-ES", "ko", "pt-BR", "it"]
-SCENES = ["scenes", "titles", "audio", "rundown", "destinations"]
 FONTS = {
     "ja": ("/System/Library/Fonts/ヒラギノ角ゴシック W7.ttc", 0),
     "zh-Hans": ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
@@ -33,7 +32,7 @@ TARGETS = {
     # 13-inch iPad, landscape (developer.apple.com/help/app-store-connect/reference/screenshot-specifications, read 2026-12-06:
     # 2752x2064 or 2732x2048). Same capture names as portrait; a target only takes captures of its own orientation.
     "apple-ipad-landscape": ("ipad", 2752, 2064, "tablet", 0.034),
-    "apple-mac": ("mac", 2880, 1800, "window", 0.034),
+    "apple-mac": ("mac", 2880, 1800, "window", 0.030),
     # Google Play: phone 9:16 (Play allows at most 2:1, the 1080x2400 captures are scaled into it), 7 and 10 inch tablets
     "play-phone": ("1080x2400", 1080, 1920, "phone", 0.074),
     "play-tablet7": ("1200x1920", 1200, 1920, "tablet", 0.066),
@@ -93,27 +92,25 @@ def rounded_mask(size, radius):
 
 def frame(shot, kind, box_w, real=False):
     """Return an RGBA image of the framed capture, box_w wide."""
-    bezel = {"phone": 0.034, "tablet": 0.026, "window": 0.0}[kind] * box_w
+    if kind == "window":  # a Mac capture already holds the real window: only round its corners again
+        shot = shot.resize((box_w, round(shot.height * box_w / shot.width)), Image.LANCZOS).convert("RGBA")
+        out = Image.new("RGBA", shot.size, (0, 0, 0, 0))
+        out.paste(shot, (0, 0), rounded_mask(shot.size, round(MAC_RADIUS * box_w / (MAC_WINDOW[2] - MAC_WINDOW[0]))))
+        return out
+    bezel = {"phone": 0.034, "tablet": 0.026}[kind] * box_w
     bezel = int(bezel)
     inner_w = box_w - 2 * bezel
     scale = inner_w / shot.width
     shot = shot.resize((inner_w, round(shot.height * scale)), Image.LANCZOS).convert("RGBA")
-    title_h = int(0.034 * box_w) if kind == "window" else int(0.07 * box_w) if kind == "phone" and not real else 0
+    title_h = int(0.07 * box_w) if kind == "phone" and not real else 0
     out_w, out_h = box_w, shot.height + 2 * bezel + title_h
     out = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(out)
-    r_out = {"phone": 0.115, "tablet": 0.05, "window": 0.012}[kind] * box_w
+    r_out = {"phone": 0.115, "tablet": 0.05}[kind] * box_w
     r_in = max(4, r_out - bezel)
-    d.rounded_rectangle([0, 0, out_w - 1, out_h - 1], radius=r_out, fill=(8, 10, 16, 255) if kind != "window" else (34, 38, 50, 255),
+    d.rounded_rectangle([0, 0, out_w - 1, out_h - 1], radius=r_out, fill=(8, 10, 16, 255),
                         outline=(70, 78, 98, 255), width=max(2, box_w // 400))
-    if kind == "window":
-        for i in range(3):
-            cx = int(0.014 * box_w) + i * int(0.0125 * box_w)
-            rr = int(0.0042 * box_w)
-            d.ellipse([cx - rr, title_h // 2 - rr, cx + rr, title_h // 2 + rr], fill=(112, 118, 134, 255))
-    mask = rounded_mask(shot.size, 0 if kind == "window" else r_in)
-    if kind == "window":
-        mask = Image.new("L", shot.size, 255)
+    mask = rounded_mask(shot.size, r_in)
     if title_h and kind == "phone":
         ImageDraw.Draw(out).rectangle([bezel, bezel, out_w - bezel, bezel + title_h], fill=shot.getpixel((shot.width // 2, 2)))
     out.paste(shot, (bezel, bezel + title_h), mask)
@@ -133,28 +130,23 @@ def shadow(img, blur):
     return sh.filter(ImageFilter.GaussianBlur(blur)), pad
 
 
-# real full-window captures from the apps (store-capture/), used first where a target has them
-IOS_REAL = {"phone-camera-running": "{d}-phone-camera-running.png", "phone-camera-pairing": "{d}-phone-camera-pairing.png",
-            "remote-control": "{d}-remote-control.png", "studio": "{d}-studio.png"}
-REAL = {"apple-iphone": {k: "../store-raw/" + v.format(d="iphone") for k, v in IOS_REAL.items()},
-        "apple-ipad": {k: "../store-raw/" + v.format(d="ipad") for k, v in IOS_REAL.items()},
-        "apple-mac": {"quick-capture": "mac-1-quick-capture.png", "recording-camera": "mac-2-recording-camera.png", "studio": "mac-3-studio.png"}}
-EXTRA_SCENES = {"apple-iphone": list(IOS_REAL), "apple-ipad": list(IOS_REAL), "apple-mac": ["quick-capture", "recording-camera", "studio"]}
-
-
 # iPhone and iPad: real captures of the app with the sample studio, per language (apple/iOS StoreCaptureTests.testStudioStoreSet).
 IOS_SCENES = ["studio", "titles", "audio", "stills", "remote-control"]
 IOS_TARGETS = ("apple-iphone", "apple-ipad", "apple-ipad-landscape")
+# Mac: the app's own store pictures (SnapEye --store-art), 2880x1800 with the real window on a backdrop. The window is cut
+# out (its rectangle and corner radius in pixels are those of apple/macOS/App/StoreArt.swift) and put under the caption.
+MAC_SCENES = {"studio": "mac-3-studio", "mixer": "mac-4-mixer", "title-designer": "mac-5-title-designer", "presenter": "mac-6-presenter",
+              "recording-review": "mac-7-recording-review"}
+MAC_CAPTIONS = {"mixer": "audio", "title-designer": "titles", "recording-review": "stills"}
+MAC_WINDOW, MAC_RADIUS = (80, 46, 2800, 1754), 24
 CAPTURE_LANG = {"en-US": "en", "de-DE": "de", "es-ES": "es", "fr-FR": "fr"}
 
 
 def source(target, dev, scene, locale="en-US"):
-    if target in IOS_TARGETS:
-        return SCREENS / "store-capture" / CAPTURE_LANG.get(locale, locale) / f"{dev}-{scene}.jpg"
     if target.startswith("play-"):
         return SCREENS / "android/store" / f"{scene}-{dev}.png"
-    real = REAL.get(target, {}).get(scene)
-    return (SCREENS / "store-capture" / real).resolve() if real else SCREENS / f"studio-{dev}-{scene}-dark.png"
+    name = MAC_SCENES[scene] if target == "apple-mac" else f"{dev}-{scene}"
+    return SCREENS / "store-capture" / CAPTURE_LANG.get(locale, locale) / f"{name}.jpg"
 
 
 def render(target, locale, scene, index):
@@ -169,6 +161,8 @@ def render(target, locale, scene, index):
     canvas = gradient(w, h).convert("RGBA")
     d = ImageDraw.Draw(canvas)
     key = PLAY_SCENES.get(scene, scene) if target.startswith("play-") else scene
+    if target == "apple-mac":
+        key = MAC_CAPTIONS.get(scene, scene)
     if dev == "ipad":  # a caption that names the phone has an "-ipad" twin
         key = f"{key}-ipad" if f"{key}-ipad" in CAPTIONS else key
     text = CAPTIONS[key][locale]
@@ -181,13 +175,15 @@ def render(target, locale, scene, index):
         d.text(((w - d.textlength(ln, font=fnt)) / 2, y), ln, font=fnt, fill=(255, 255, 255, 255))
         y += line_h
     top = y + int(0.03 * h)
-    box_w = int(w * (0.80 if kind == "window" else (0.70 if w > h else 0.72) if kind == "tablet" else 0.80))
+    box_w = int(w * ((0.70 if w > h else 0.72) if kind == "tablet" else 0.80))
     shot = Image.open(src)
-    if target == "apple-ipad-landscape":  # the whole device stays in the picture: as wide as the height under the caption allows
-        bezel_share = 2 * 0.026
+    if target == "apple-mac":
+        shot = shot.crop(MAC_WINDOW)
+    if target in ("apple-ipad-landscape", "apple-mac"):  # the whole of it stays in the picture: as wide as the height under the caption allows
+        bezel_share = 0 if kind == "window" else 2 * 0.026
         room = h - top - int(0.04 * h)
         box_w = min(int(w * 0.90), int(room / ((1 - bezel_share) * shot.height / shot.width + bezel_share)))
-    fr = frame(shot, kind, box_w, real="store-raw" in str(src) or "android/store" in str(src) or target in IOS_TARGETS)
+    fr = frame(shot, kind, box_w, real=True)
     avail = h - top
     if fr.height > avail:  # let the device run off the bottom edge, as store art usually does
         pass
@@ -214,7 +210,7 @@ def feature_graphic(locale):
 def gallery(folder, targets, locales):
     targets = [t for t in TARGETS if (folder / t).is_dir()]  # everything already rendered, not just this run
     html = ["<!doctype html><meta charset=utf-8><title>SnapEye store art</title><style>body{font:15px system-ui;background:#0b0f1a;color:#e8eef4;margin:24px}h2{margin-top:40px}h3{margin:18px 0 6px;color:#9fb4c4}.row{display:flex;gap:12px;flex-wrap:wrap}img{border-radius:6px;max-height:420px}p{max-width:70ch;color:#9fb4c4}</style>",
-            "<h1>SnapEye store art preview</h1><p>Provisional: the screens are the current Studio renders in <code>design/screens</code> (English interface), framed with localized captions. Real captures of the quick-capture flow, the phone camera and the Android, Windows and Linux apps are still needed. Previews are 25% size; full-size PNGs at the exact store sizes are made by <code>scripts/store-art/render.py</code>.</p>"]
+            "<h1>SnapEye store art preview</h1><p>Real captures of each app, framed with localized captions. Previews are 25% size; full-size PNGs at the exact store sizes are made by <code>scripts/store-art/render.py</code>.</p>"]
     for t in targets:
         html.append(f"<h2>{t}</h2>")
         for l in locales:
@@ -239,7 +235,7 @@ def main():
     made = 0
     for target in a.targets.split(","):
         for locale in a.locales.split(","):
-            plan = list(PLAY_SCENES) if target.startswith("play-") else IOS_SCENES if target in IOS_TARGETS else EXTRA_SCENES.get(target, []) + SCENES
+            plan = list(PLAY_SCENES) if target.startswith("play-") else IOS_SCENES if target in IOS_TARGETS else list(MAC_SCENES)
             for i, scene in enumerate(plan, 1):
                 img = render(target, locale, scene, i)
                 if img is None:

@@ -185,5 +185,16 @@
   "ko": "iPad로 방송을 진행하세요",
   "pt-BR": "Comande seu programa pelo iPad",
   "it": "Gestisci il tuo programma dall’iPad"
+ },
+ "presenter": {
+  "en-US": "See what’s next while you present",
+  "zh-Hans": "演示时随时看到下一页",
+  "ja": "次のスライドを見ながら発表",
+  "de-DE": "Beim Präsentieren sehen, was als Nächstes kommt",
+  "fr-FR": "Voyez la suite pendant que vous présentez",
+  "es-ES": "Mira lo que viene mientras presentas",
+  "ko": "발표하면서 다음 슬라이드를 확인하세요",
+  "pt-BR": "Veja o que vem a seguir enquanto apresenta",
+  "it": "Vedi cosa viene dopo mentre presenti"
  }
 }
