@@ -216,11 +216,17 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Starting SnapEye again (from the Start menu, say) brings up its settings, unless it
             // was asked to open a picture or a recording.
-            if args.iter().any(|a| a == "--studio") {
-                crate::studio::open_studio(app);
-            } else if !crate::edit::handle_args(app, &args) {
-                open_settings(app);
-            }
+            // The window is opened from another thread: on Windows this runs inside the second
+            // copy's blocking message, where a web view cannot be set up reliably (the window
+            // sometimes stayed white, its page never loaded).
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if args.iter().any(|a| a == "--studio") {
+                    crate::studio::open_studio(&app);
+                } else if !crate::edit::handle_args(&app, &args) {
+                    open_settings(&app);
+                }
+            });
         }))
         .manage(crate::edit::EditState::default())
         .manage(crate::studio::new_state())

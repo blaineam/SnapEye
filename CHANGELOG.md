@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Windows: opening Studio (or settings, a picture or a recording) by starting SnapEye again while it is running no longer sometimes gives a blank white window.
 - Windows replay buffer: a saved replay could be missing about two seconds from the middle when the save landed just after the buffer started a new piece. Fixed.
 
 - Studio: jumping to another point in a clip no longer waits for a decoder that is stuck, so the sound and picture come back within about half a second.

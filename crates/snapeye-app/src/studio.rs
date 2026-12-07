@@ -316,6 +316,8 @@ pub fn open_studio(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    // Both lines are for a window that stays white: they say whether building it ever finished.
+    crate::app::log_line("studio window: opening");
     let built = crate::studio::debug_args(WebviewWindowBuilder::new(
         app,
         "studio",
@@ -327,6 +329,7 @@ pub fn open_studio(app: &AppHandle) {
     .build();
     match built {
         Ok(w) => {
+            crate::app::log_line("studio window: built");
             let app = app.clone();
             w.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
