@@ -340,10 +340,19 @@ impl Program {
         scene: &str,
         fx: &SceneFx,
     ) -> (Frame, Vec<String>) {
+        // A scene that uses a layout is drawn from its resolved tiles, as on air.
+        let tiled = self
+            .scene_tiles
+            .get(scene)
+            .cloned()
+            .map(|tiles| self.tiles_scene(project, scene, &tiles, fx));
+        let (tiled, mut fx) = match tiled {
+            Some((s, f)) => (Some(s), f),
+            None => (None, fx.clone()),
+        };
         let slots = &self.slots;
-        let mut fx = fx.clone();
         fx.whole.extend(shown_whole(project));
-        let missing = match project.scene(scene) {
+        let missing = match tiled.as_ref().or_else(|| project.scene(scene)) {
             Some(s) => {
                 self.comp
                     .render_scene(s, &|id| slots.get(id).map(Slot::shown), &fx, &self.out)

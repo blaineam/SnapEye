@@ -339,3 +339,44 @@ fn a_transition_between_two_layout_scenes_re_renders_identically() {
     }
     assert_ne!(live[5].rgba, live[20].rgba);
 }
+
+#[test]
+fn a_layout_scene_looks_the_same_as_preview_as_it_does_on_air() {
+    let Some(gpu) = gpu_for_tests() else { return };
+    let mut p = project();
+    // As in a real project: what the scene shows comes from its layout, not from plain layers.
+    for sc in &mut p.scenes {
+        sc.layers.clear();
+    }
+    p.scenes.push(Scene {
+        id: "other".into(),
+        name: "other".into(),
+        layers: Vec::new(),
+    });
+    let mut e = Engine::new(Studio::new(p), Program::new(gpu, W, H));
+    e.add_source(
+        "slides",
+        Box::new(ScriptedSource::new(vec![picture([230, 230, 240])])),
+    );
+    e.studio.switch(0, "show", None, Origin::Manual).unwrap();
+    let on_air = e.tick(0).unwrap().live;
+    // Take something else to air, so "show" is only in preview.
+    e.studio
+        .switch(40_000, "other", None, Origin::Manual)
+        .unwrap();
+    e.studio.set_preview("show").unwrap();
+    e.set_aux_renders(studio_video::engine::AuxRenders {
+        preview: true,
+        monitor: false,
+        scenes: vec!["show".into()],
+    });
+    let out = e.tick(80_000).unwrap();
+    let preview = out.preview.expect("a preview");
+    assert_eq!(preview.pixel(160, 90), on_air.pixel(160, 90));
+    assert_eq!(
+        out.scene_frames["show"].pixel(160, 90),
+        on_air.pixel(160, 90)
+    );
+    let once = e.render_preview().expect("a preview");
+    assert_eq!(once.pixel(160, 90), on_air.pixel(160, 90));
+}

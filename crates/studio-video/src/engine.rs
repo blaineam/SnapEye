@@ -239,6 +239,8 @@ pub struct Engine {
     centers: Vec<(f32, f32)>,
     /// The last render took longer than the tick allows: skip optional work this time.
     behind: bool,
+    /// The show time of the last tick begun.
+    last_tick: Micros,
 }
 
 impl Engine {
@@ -270,6 +272,7 @@ impl Engine {
             follows: Vec::new(),
             centers: Vec::new(),
             behind: false,
+            last_tick: 0,
             grades: BTreeMap::new(),
             stinger: None,
             monitor_scene: None,
@@ -496,12 +499,23 @@ impl Engine {
         self.aux = aux;
     }
 
+    /// One scene drawn outside a tick, with its layout's tiles as they were last on the clock.
+    fn draw_scene(&mut self, id: &str) -> Option<Frame> {
+        let fx = self.effective_fx();
+        let mut tiles = std::collections::HashMap::new();
+        if self.studio.project().scene_layouts.contains_key(id) {
+            let now = self.last_tick;
+            tiles.insert(id.to_string(), self.studio.scene_tiles(id, now));
+        }
+        let program = self.program.as_mut()?;
+        program.set_scene_tiles(tiles);
+        Some(program.render_scene(self.studio.project(), id, &fx).0)
+    }
+
     /// The preview (what the next take will put on air) as a picture.
     pub fn render_preview(&mut self) -> Option<Frame> {
         let id = self.studio.preview()?.clone();
-        let fx = self.effective_fx();
-        let project = self.studio.project();
-        Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
+        self.draw_scene(&id)
     }
 
     /// One scene drawn on its own, found by id or by name (the virtual camera's layout and
@@ -515,9 +529,7 @@ impl Engine {
             .or_else(|| project.scenes.iter().find(|s| s.name == key))?
             .id
             .clone();
-        let fx = self.effective_fx();
-        let project = self.studio.project();
-        Some(self.program.as_mut()?.render_scene(project, &id, &fx).0)
+        self.draw_scene(&id)
     }
 
     /// Show this tick on the open outputs: program, preview and the monitor screens.
@@ -539,9 +551,7 @@ impl Engine {
             match (&out.monitor, self.monitor_scene.clone()) {
                 (Some(f), _) => outputs.present(OutputRole::Monitor, f),
                 (None, Some(id)) => {
-                    let fx = self.effective_fx();
-                    if let Some(p) = self.program.as_mut() {
-                        let f = p.render_scene(self.studio.project(), &id, &fx).0;
+                    if let Some(f) = self.draw_scene(&id) {
                         outputs.present(OutputRole::Monitor, &f);
                     }
                 }
@@ -868,6 +878,7 @@ impl Engine {
             ));
         }
         self.apply_queued();
+        self.last_tick = now;
         self.studio
             .tick(now)
             .map_err(|e| EngineError::Studio(e.to_string()))?;
@@ -917,12 +928,6 @@ impl Engine {
             self.behind,
         );
         let plan = Plan::from_studio(&mut self.studio, now);
-        let mut tiles = std::collections::HashMap::new();
-        for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
-            if self.studio.project().scene_layouts.contains_key(id) {
-                tiles.insert(id.clone(), self.studio.scene_tiles(id, now));
-            }
-        }
         if let Some(iso) = &mut self.iso {
             iso.title_frame(now, &plan.titles);
         }
@@ -953,6 +958,13 @@ impl Engine {
                 .or_else(|| project.scenes.iter().find(|s| &s.name == key));
             if let Some(sc) = found {
                 aux.push((AuxKind::Scene(key.clone()), sc.id.clone()));
+            }
+        }
+        let mut tiles = std::collections::HashMap::new();
+        let drawn = plan.outgoing.iter().chain(plan.incoming.iter());
+        for id in drawn.chain(aux.iter().map(|(_, id)| id)) {
+            if self.studio.project().scene_layouts.contains_key(id) {
+                tiles.insert(id.clone(), self.studio.scene_tiles(id, now));
             }
         }
         Ok(TickJob {
