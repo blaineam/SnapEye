@@ -123,19 +123,18 @@ final class StudioHostTests: XCTestCase {
         VideoFileBridge.resetFailure(); VideoFileBridge.failFromPicture = 4
         var s = try c.press("record")
         let t0 = Date()
-        // It starts, then the writer fails at its fourth picture: the phase must leave "recording" without anyone pressing Stop.
-        var sawRecording = false
+        // It starts, then the writer fails at its fourth picture, and the engine stops it with no one pressing Stop. The whole
+        // "recording" phase can pass between two reads on a slow runner (iPad CI: never seen, status already "Recording
+        // stopped"), so the outcome is what is waited for; four pictures reaching the writer proves it had started.
         while Date().timeIntervalSince(t0) < 90 {
             s = try c.state()
-            if s.recording { sawRecording = true }
-            if sawRecording && s.recordingPhase != "recording" { break }
+            if s.status.hasPrefix("Recording stopped: ") && s.recordingPhase != "recording" { break }
             Thread.sleep(forTimeInterval: 0.1)
         }
-        XCTAssertTrue(sawRecording, "recording started")
+        XCTAssertGreaterThanOrEqual(VideoFileBridge.picturesGiven, 4, "recording started: pictures reached the writer")
         XCTAssertNotEqual(s.recordingPhase, "recording", "the failed recording stopped by itself")
-        let note = s.status
-        print("RECDIAG failed-writer status: \(note)")
-        XCTAssertTrue(note.hasPrefix("Recording stopped: "), "the person is told: \(note)")
+        print("RECDIAG failed-writer status: \(s.status)")
+        XCTAssertTrue(s.status.hasPrefix("Recording stopped: "), "the person is told: \(s.status)")
     }
 
     /// The pictures handed to the screen are sized to the device: full width on a 3x phone, capped, smaller on little memory.

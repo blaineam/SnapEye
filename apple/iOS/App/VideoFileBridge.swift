@@ -146,6 +146,7 @@ enum VideoFileBridge {
     nonisolated(unsafe) static var failFromPicture: Int?
     nonisolated(unsafe) fileprivate static var pictures = 0
     static func resetFailure() { failFromPicture = nil; pictures = 0 }
+    static var picturesGiven: Int { pictures }
 
     static func register() {
         guard !registered else { return }
