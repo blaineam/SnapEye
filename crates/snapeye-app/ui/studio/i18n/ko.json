@@ -448,7 +448,7 @@
  "Found {1} cameras on the network": "네트워크에서 카메라 {1}대를 찾았습니다",
  "Frame rate": "프레임 속도",
  "Frames/s": "프레임/초",
- "Free and open source (AGPL-3.0-or-later). Nothing leaves your computer.": "무료 오픈 소스(AGPL-3.0-or-later). 어떤 데이터도 컴퓨터 밖으로 나가지 않습니다.",
+ "Free and open source (AGPL-3.0-or-later). Nothing is sent to us. Picture and sound go only to devices you pair, guests you invite and streaming destinations you add.": "무료 오픈 소스(AGPL-3.0-or-later). 저희에게는 아무것도 전송되지 않습니다. 화면과 소리는 페어링한 기기, 초대한 게스트, 추가한 스트리밍 대상에만 전달됩니다.",
  "Free, no ads — help fund what comes next": "무료, 광고 없음 — 다음 개발을 후원해 주세요",
  "Freeze settings": "설정 고정",
  "From (s)": "시작(초)",

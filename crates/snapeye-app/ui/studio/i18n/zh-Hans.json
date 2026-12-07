@@ -448,7 +448,7 @@
  "Found {1} cameras on the network": "在网络上找到 {1} 台摄像头",
  "Frame rate": "帧率",
  "Frames/s": "帧/秒",
- "Free and open source (AGPL-3.0-or-later). Nothing leaves your computer.": "免费开源（AGPL-3.0-or-later）。任何数据都不会离开你的电脑。",
+ "Free and open source (AGPL-3.0-or-later). Nothing is sent to us. Picture and sound go only to devices you pair, guests you invite and streaming destinations you add.": "免费开源（AGPL-3.0-or-later）。不会向我们发送任何内容。画面和声音只会发送到你配对的设备、你邀请的嘉宾以及你添加的推流目标。",
  "Free, no ads — help fund what comes next": "免费、无广告——帮助资助接下来的开发",
  "Freeze settings": "锁定设置",
  "From (s)": "从(秒)",
