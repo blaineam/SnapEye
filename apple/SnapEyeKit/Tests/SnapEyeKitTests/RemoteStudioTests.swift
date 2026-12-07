@@ -2,20 +2,32 @@ import XCTest
 @testable import SnapEyeKit
 
 /// Against a real headless computer when one is running:
-///   cargo run -p studio-host --example remote_host -- tok design/demo-studio      (prints PORT=n)
-///   SNAPEYE_REMOTE_HOST=http://127.0.0.1:n/?t=tok swift test --filter RemoteStudioTests
+///   cargo run -p studio-host --example remote_host -- design/demo-studio      (prints PORT= and LINK=; it allows at once)
+///   SNAPEYE_REMOTE_HOST='<the LINK>' swift test --filter RemoteStudioTests
+/// This is the only test that does the real TLS handshake and pin check; the fake server in RemoteTests cannot.
 final class RemoteStudioTests: XCTestCase {
-    func testTheSharedStudioClientDrivesAPairedComputer() throws {
+    func testThePhoneRemoteAgainstARealComputer() async throws {
         guard let link = ProcessInfo.processInfo.environment["SNAPEYE_REMOTE_HOST"] else { throw XCTSkip("no headless computer running (set SNAPEYE_REMOTE_HOST)") }
-        // Pair as the phone does; someone (or the headless host) chooses Allow on the computer.
-        let pairer = RemotePairer(invite: try RemoteInvite(link: link))
+        let invite = try RemoteInvite(link: link)
+
+        // Another key than the computer's is refused in the handshake, before the code is sent.
+        var impostor = invite; impostor.pin = String(invite.pin.reversed())
+        XCTAssertThrowsError(try RemotePairer(invite: impostor).ask(name: "wrong pin")) { XCTAssertEqual($0 as? RemoteError, .wrongComputer) }
+
+        let pairer = RemotePairer(invite: invite)
         let waiting = try pairer.ask(name: "swift test")
+        XCTAssertEqual(waiting.number.count, 4)
         var paired: RemotePairing?
         for _ in 0..<60 where paired == nil {
-            if case .allowed(let p) = try pairer.answer(waiting.ticket) { paired = p } else { Thread.sleep(forTimeInterval: 1) }
+            if case .allowed(let p) = try pairer.answer(waiting.ticket) { paired = p } else { try await Task.sleep(for: .seconds(1)) }
         }
-        let t = RemoteStudioTransport(pairing: try XCTUnwrap(paired, "the computer allowed the pairing"))
-        let client = StudioClient(transport: t)
+        let p = try XCTUnwrap(paired, "the computer allowed the pairing")
+        XCTAssertThrowsError(try pairer.ask(name: "again"), "a code works once") { XCTAssertEqual($0 as? RemoteError, .expired) }
+
+        let remote = RemoteClient(pairing: p)
+        _ = try await remote.state()
+        let transport = RemoteStudioTransport(pairing: p)
+        let client = StudioClient(transport: transport)
         let s = try client.state()
         XCTAssertGreaterThan(s.scenes.count, 2, "the computer's demo scenes")
         let other = try XCTUnwrap(s.scenes.first { !$0.program })
@@ -23,5 +35,20 @@ final class RemoteStudioTests: XCTestCase {
         let after = try client.press("cut")
         XCTAssertEqual(after.programScene, other.itemID, "the scene is on air on the computer")
         XCTAssertFalse(after.channels.isEmpty, "the mixer")
+        // Pictures, over the same kept-alive connection.
+        StudioPictureRequests.watchThumbnails(transport, scenes: after.scenes.map(\.itemID))
+        _ = StudioPictureRequests.picture(transport, which: "preview")
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertNotNil(StudioPictureRequests.picture(transport, which: "program"), "the program picture")
+        XCTAssertNotNil(StudioPictureRequests.picture(transport, which: "preview"), "the preview picture")
+        XCTAssertNotNil(StudioPictureRequests.thumbnail(transport, id: other.itemID), "a strip picture")
+        // Setting up stays on the computer.
+        XCTAssertThrowsError(try client.press("source_add", arg: ["id": "x", "name": "x", "kind": "external"])) {
+            XCTAssertEqual(($0 as? StudioError)?.message, StudioRefusal.words(code: "computer_only"))
+        }
+        // Forgotten means forgotten: the same credential is refused at once.
+        await remote.forget()
+        do { _ = try await remote.state(); XCTFail("still accepted after forget") }
+        catch { XCTAssertEqual(error as? RemoteError, .unauthorized) }
     }
 }
