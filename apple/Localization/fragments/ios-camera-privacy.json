@@ -1,0 +1,14 @@
+{
+ "On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them.": {
+  "en": "On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them.",
+  "de": "Öffne auf deinem Computer die Telefonkamera von SnapEye und zeige ihren Link oder QR-Code. Scanne ihn hier oder füge den Link ein. Bild und Ton gehen nur an den Computer, den du koppelst; dieser kann sie aufnehmen oder streamen.",
+  "es": "En tu ordenador, abre la cámara del teléfono de SnapEye y muestra su enlace o código QR. Escanéalo aquí o pega el enlace. La imagen y el sonido van solo al ordenador que vincules, que puede grabarlos o transmitirlos.",
+  "fr": "Sur votre ordinateur, ouvrez la caméra du téléphone dans SnapEye et affichez son lien ou son code QR. Scannez-le ici ou collez le lien. L'image et le son ne vont qu'à l'ordinateur que vous associez, qui peut les enregistrer ou les diffuser.",
+  "it": "Sul computer, apri la fotocamera del telefono di SnapEye e mostra il link o il codice QR. Inquadralo qui o incolla il link. Immagine e audio vanno solo al computer che abbini, che può registrarli o trasmetterli.",
+  "ja": "コンピュータでSnapEyeのスマホカメラを開き、リンクまたはQRコードを表示します。ここでスキャンするかリンクを貼り付けてください。映像と音声はペアリングしたコンピュータだけに送られます。そのコンピュータで録画や配信が行われる場合があります。",
+  "ko": "컴퓨터에서 SnapEye의 휴대전화 카메라를 열고 링크나 QR 코드를 표시하세요. 여기에서 스캔하거나 링크를 붙여넣으세요. 화면과 소리는 페어링한 컴퓨터로만 전송되며, 해당 컴퓨터에서 녹화하거나 방송할 수 있습니다.",
+  "pt-BR": "No computador, abra a câmera do telefone no SnapEye e mostre o link ou o código QR. Escaneie aqui ou cole o link. A imagem e o som vão apenas para o computador que você parear, que pode gravá-los ou transmiti-los.",
+  "zh-Hans": "在电脑上打开 SnapEye 的手机摄像头功能，显示链接或二维码。在此扫描或粘贴链接。画面和声音只会发送到你配对的电脑，该电脑可能会录制或直播它们。",
+  "manual": true
+ }
+}

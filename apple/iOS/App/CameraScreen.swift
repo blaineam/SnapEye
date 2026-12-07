@@ -108,7 +108,7 @@ struct CameraScreen: View {
     var startCard: some View {
         SECard {
             Label("Use this phone as a camera", systemImage: "iphone.rear.camera").font(.headline)
-            Text("On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. Everything stays between your phone and your computer.")
+            Text("On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them.")
                 .font(.subheadline).foregroundStyle(SE.muted)
             Button { scanning = true } label: { Label("Scan code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("scan-camera")
