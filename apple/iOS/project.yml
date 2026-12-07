@@ -72,11 +72,11 @@ targets:
         UIFileSharingEnabled: true   # recordings in Documents/SnapEye Studio show under On My iPhone > SnapEye in Files
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: "SnapEye uses the camera to send your phone's picture to your computer, to scan pairing codes, and to show your face over a screen recording. Nothing is uploaded."
-        NSMicrophoneUsageDescription: "SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded."
+        NSCameraUsageDescription: "SnapEye uses the camera as a camera for your computer, as a picture source in Studio, and to scan pairing codes. Nothing is sent anywhere unless you pair a computer or go live."
+        NSMicrophoneUsageDescription: "SnapEye uses the microphone to send your phone's sound to your computer, to feed the Studio mixer, to let the autopilot follow your voice, and to record your voice with a screen recording. Nothing is sent anywhere unless you pair a computer or go live."
         NSSpeechRecognitionUsageDescription: "SnapEye turns what you say into words on this device, so the autopilot can follow your slides. Nothing is uploaded."
-        NSPhotoLibraryAddUsageDescription: "SnapEye saves your screenshots and screen recordings to Photos."
-        NSLocalNetworkUsageDescription: "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and to press the remote's buttons."
+        NSPhotoLibraryAddUsageDescription: "SnapEye saves your screen recordings, and the still pictures you take from them, to Photos."
+        NSLocalNetworkUsageDescription: "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and sound and to control the computer's buttons and Studio."
         NSBonjourServices: []
     entitlements:
       path: Resources/SnapEye.entitlements

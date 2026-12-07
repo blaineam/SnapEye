@@ -1,25 +1,25 @@
 {
  "NSCameraUsageDescription": {
-  "en": "SnapEye uses the camera to send your phone's picture to your computer, to scan pairing codes, and to show your face over a screen recording. Nothing is uploaded.",
-  "de": "SnapEye verwendet die Kamera, um das Bild deines Telefons an deinen Computer zu senden, Kopplungscodes zu scannen und dein Gesicht über einer Bildschirmaufnahme einzublenden. Es wird nichts hochgeladen.",
-  "es": "SnapEye usa la cámara para enviar la imagen de tu teléfono a tu ordenador, escanear códigos de vinculación y mostrar tu cara sobre una grabación de pantalla. No se sube nada.",
-  "fr": "SnapEye utilise la caméra pour envoyer l'image de votre téléphone à votre ordinateur, scanner les codes d'association et afficher votre visage sur un enregistrement d'écran. Rien n'est envoyé en ligne.",
-  "it": "SnapEye usa la fotocamera per inviare l'immagine del telefono al computer, inquadrare i codici di associazione e mostrare il tuo viso sopra una registrazione dello schermo. Non viene caricato nulla.",
-  "ja": "SnapEyeはカメラを使って、スマートフォンの映像をコンピュータへ送信し、ペアリングコードをスキャンし、画面収録に自分の顔を重ねて表示します。何もアップロードされません。",
-  "ko": "SnapEye는 카메라를 사용해 휴대폰 화면을 컴퓨터로 보내고, 페어링 코드를 스캔하며, 화면 녹화 위에 내 얼굴을 표시합니다. 아무것도 업로드되지 않습니다.",
-  "pt-BR": "O SnapEye usa a câmera para enviar a imagem do seu celular ao computador, escanear códigos de pareamento e mostrar seu rosto sobre uma gravação de tela. Nada é enviado para a internet.",
-  "zh-Hans": "SnapEye 使用摄像头将手机画面发送到电脑、扫描配对二维码，并在屏幕录制上叠加显示你的面部。不会上传任何内容。"
+  "en": "SnapEye uses the camera as a camera for your computer, as a picture source in Studio, and to scan pairing codes. Nothing is sent anywhere unless you pair a computer or go live.",
+  "de": "SnapEye verwendet die Kamera als Kamera für deinen Computer, als Bildquelle in Studio und zum Scannen von Kopplungscodes. Nichts wird gesendet, solange du keinen Computer koppelst oder live gehst.",
+  "es": "SnapEye usa la cámara como cámara para tu ordenador, como fuente de imagen en Studio y para escanear códigos de vinculación. No se envía nada a ningún sitio salvo que vincules un ordenador o salgas en directo.",
+  "fr": "SnapEye utilise la caméra comme caméra pour votre ordinateur, comme source d'image dans Studio et pour scanner les codes d'association. Rien n'est envoyé tant que vous n'associez pas d'ordinateur ou ne passez pas en direct.",
+  "it": "SnapEye usa la fotocamera come videocamera per il computer, come sorgente video in Studio e per inquadrare i codici di abbinamento. Nulla viene inviato se non abbini un computer o vai in diretta.",
+  "ja": "SnapEyeはカメラを、コンピュータ用のカメラ、Studioの映像ソース、ペアリングコードの読み取りに使用します。コンピュータとペアリングするか配信を始めない限り、どこにも送信されません。",
+  "ko": "SnapEye는 카메라를 컴퓨터용 카메라, Studio의 영상 소스, 페어링 코드 스캔에 사용합니다. 컴퓨터를 페어링하거나 라이브를 시작하지 않으면 어디에도 전송되지 않습니다.",
+  "pt-BR": "O SnapEye usa a câmera como câmera para o seu computador, como fonte de imagem no Studio e para escanear códigos de pareamento. Nada é enviado a lugar nenhum, a menos que você pareie um computador ou entre ao vivo.",
+  "zh-Hans": "SnapEye 使用相机作为电脑的摄像头、Studio 中的画面来源，以及扫描配对码。除非你配对电脑或开始直播，否则不会发送到任何地方。"
  },
  "NSMicrophoneUsageDescription": {
-  "en": "SnapEye uses the microphone to send your phone's sound to your computer and to record your voice over a screen recording. Nothing is uploaded.",
-  "de": "SnapEye verwendet das Mikrofon, um den Ton deines Telefons an deinen Computer zu senden und deine Stimme zu einer Bildschirmaufnahme aufzunehmen. Es wird nichts hochgeladen.",
-  "es": "SnapEye usa el micrófono para enviar el sonido de tu teléfono a tu ordenador y grabar tu voz sobre una grabación de pantalla. No se sube nada.",
-  "fr": "SnapEye utilise le micro pour envoyer le son de votre téléphone à votre ordinateur et enregistrer votre voix sur un enregistrement d'écran. Rien n'est envoyé en ligne.",
-  "it": "SnapEye usa il microfono per inviare l'audio del telefono al computer e registrare la tua voce sopra una registrazione dello schermo. Non viene caricato nulla.",
-  "ja": "SnapEyeはマイクを使って、スマートフォンの音声をコンピュータへ送信し、画面収録に自分の声を録音します。何もアップロードされません。",
-  "ko": "SnapEye는 마이크를 사용해 휴대폰 소리를 컴퓨터로 보내고, 화면 녹화에 내 목소리를 함께 녹음합니다. 아무것도 업로드되지 않습니다.",
-  "pt-BR": "O SnapEye usa o microfone para enviar o som do seu celular ao computador e gravar sua voz sobre uma gravação de tela. Nada é enviado para a internet.",
-  "zh-Hans": "SnapEye 使用麦克风将手机声音发送到电脑，并在屏幕录制中录入你的声音。不会上传任何内容。"
+  "en": "SnapEye uses the microphone to send your phone's sound to your computer, to feed the Studio mixer, to let the autopilot follow your voice, and to record your voice with a screen recording. Nothing is sent anywhere unless you pair a computer or go live.",
+  "de": "SnapEye verwendet das Mikrofon, um den Ton deines Telefons an deinen Computer zu senden, den Studio-Mixer zu speisen, den Autopiloten deiner Stimme folgen zu lassen und deine Stimme bei einer Bildschirmaufnahme aufzuzeichnen. Nichts wird gesendet, solange du keinen Computer koppelst oder live gehst.",
+  "es": "SnapEye usa el micrófono para enviar el sonido de tu teléfono a tu ordenador, alimentar el mezclador de Studio, que el piloto automático siga tu voz y grabar tu voz en una grabación de pantalla. No se envía nada a ningún sitio salvo que vincules un ordenador o salgas en directo.",
+  "fr": "SnapEye utilise le microphone pour envoyer le son de votre téléphone à votre ordinateur, alimenter la table de mixage de Studio, laisser le pilotage automatique suivre votre voix et enregistrer votre voix avec un enregistrement d'écran. Rien n'est envoyé tant que vous n'associez pas d'ordinateur ou ne passez pas en direct.",
+  "it": "SnapEye usa il microfono per inviare l'audio del telefono al computer, alimentare il mixer di Studio, permettere al pilota automatico di seguire la tua voce e registrare la tua voce in una registrazione dello schermo. Nulla viene inviato se non abbini un computer o vai in diretta.",
+  "ja": "SnapEyeはマイクを、電話の音声をコンピュータへ送る、Studioのミキサーに入力する、オートパイロットがあなたの声を追う、画面収録に声を録音する、ために使用します。コンピュータとペアリングするか配信を始めない限り、どこにも送信されません。",
+  "ko": "SnapEye는 마이크를 휴대전화의 소리를 컴퓨터로 보내고, Studio 믹서에 입력하고, 오토파일럿이 목소리를 따라가게 하고, 화면 녹화에 목소리를 담는 데 사용합니다. 컴퓨터를 페어링하거나 라이브를 시작하지 않으면 어디에도 전송되지 않습니다.",
+  "pt-BR": "O SnapEye usa o microfone para enviar o som do seu telefone ao computador, alimentar o mixer do Studio, deixar o piloto automático acompanhar sua voz e gravar sua voz em uma gravação de tela. Nada é enviado a lugar nenhum, a menos que você pareie um computador ou entre ao vivo.",
+  "zh-Hans": "SnapEye 使用麦克风将手机声音发送到电脑、为 Studio 调音台提供输入、让自动导播跟随你的声音，以及在屏幕录制中录下你的声音。除非你配对电脑或开始直播，否则不会发送到任何地方。"
  },
  "NSSpeechRecognitionUsageDescription": {
   "en": "SnapEye turns what you say into words on this device, so the autopilot can follow your slides. Nothing is uploaded.",
@@ -33,25 +33,25 @@
   "zh-Hans": "SnapEye 在本设备上将你的语音转为文字，让自动导播能跟随你的幻灯片。不会上传任何内容。"
  },
  "NSPhotoLibraryAddUsageDescription": {
-  "en": "SnapEye saves your screenshots and screen recordings to Photos.",
-  "de": "SnapEye sichert deine Screenshots und Bildschirmaufnahmen in Fotos.",
-  "es": "SnapEye guarda tus capturas y grabaciones de pantalla en Fotos.",
-  "fr": "SnapEye ajoute vos captures d'écran et enregistrements d'écran à Photos.",
-  "it": "SnapEye salva i tuoi screenshot e le registrazioni dello schermo in Foto.",
-  "ja": "SnapEyeは、スクリーンショットと画面収録を写真に保存します。",
-  "ko": "SnapEye는 스크린샷과 화면 녹화를 사진에 저장합니다.",
-  "pt-BR": "O SnapEye salva suas capturas de tela e gravações de tela em Fotos.",
-  "zh-Hans": "SnapEye 会将你的截屏和屏幕录制存入“照片”。"
+  "en": "SnapEye saves your screen recordings, and the still pictures you take from them, to Photos.",
+  "de": "SnapEye sichert deine Bildschirmaufnahmen und die daraus entnommenen Standbilder in Fotos.",
+  "es": "SnapEye guarda en Fotos tus grabaciones de pantalla y las imágenes fijas que sacas de ellas.",
+  "fr": "SnapEye enregistre dans Photos vos enregistrements d'écran et les images fixes que vous en tirez.",
+  "it": "SnapEye salva in Foto le registrazioni dello schermo e i fermo immagine che ne ricavi.",
+  "ja": "SnapEyeは画面収録と、そこから切り出した静止画を写真に保存します。",
+  "ko": "SnapEye는 화면 녹화와 거기에서 추출한 정지 이미지를 사진에 저장합니다.",
+  "pt-BR": "O SnapEye salva em Fotos as suas gravações de tela e as imagens que você tira delas.",
+  "zh-Hans": "SnapEye 会将你的屏幕录制内容以及从中截取的静态图片存入照片。"
  },
  "NSLocalNetworkUsageDescription": {
-  "en": "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and to press the remote's buttons.",
-  "de": "SnapEye kommuniziert in deinem eigenen Netzwerk direkt mit SnapEye auf deinem Computer, um die Kamera zu senden und die Tasten der Fernbedienung zu drücken.",
-  "es": "SnapEye se comunica directamente con SnapEye en tu ordenador, dentro de tu propia red, para enviar la cámara y pulsar los botones del mando.",
-  "fr": "SnapEye communique directement avec SnapEye sur votre ordinateur, sur votre propre réseau, pour envoyer la caméra et actionner les boutons de la télécommande.",
-  "it": "SnapEye comunica direttamente con SnapEye sul tuo computer, nella tua rete, per inviare la fotocamera e premere i pulsanti del telecomando.",
-  "ja": "SnapEyeは、お使いのネットワーク内でコンピュータのSnapEyeと直接通信し、カメラ映像の送信やリモコンのボタン操作を行います。",
-  "ko": "SnapEye는 내 네트워크 안에서 컴퓨터의 SnapEye와 직접 통신하여 카메라를 전송하고 리모컨 버튼을 누릅니다.",
-  "pt-BR": "O SnapEye se comunica diretamente com o SnapEye no seu computador, na sua própria rede, para enviar a câmera e acionar os botões do controle remoto.",
-  "zh-Hans": "SnapEye 在你自己的网络内直接与电脑上的 SnapEye 通信，用于发送摄像头画面和按下遥控器按钮。"
+  "en": "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and sound and to control the computer's buttons and Studio.",
+  "de": "SnapEye kommuniziert in deinem eigenen Netzwerk direkt mit SnapEye auf deinem Computer, um Kamera und Ton zu senden und dessen Tasten und Studio zu steuern.",
+  "es": "SnapEye se comunica directamente con SnapEye en tu ordenador, en tu propia red, para enviar la cámara y el sonido y controlar sus botones y su Studio.",
+  "fr": "SnapEye communique directement avec SnapEye sur votre ordinateur, sur votre propre réseau, pour envoyer la caméra et le son et piloter ses boutons et son Studio.",
+  "it": "SnapEye comunica direttamente con SnapEye sul computer, nella tua rete, per inviare fotocamera e audio e controllarne i pulsanti e lo Studio.",
+  "ja": "SnapEyeは、お使いのネットワーク内でコンピュータのSnapEyeと直接通信し、カメラと音声を送り、コンピュータのボタンとStudioを操作します。",
+  "ko": "SnapEye는 사용자의 네트워크에서 컴퓨터의 SnapEye와 직접 통신하여 카메라와 소리를 보내고 컴퓨터의 버튼과 Studio를 제어합니다.",
+  "pt-BR": "O SnapEye se comunica diretamente com o SnapEye no seu computador, na sua própria rede, para enviar a câmera e o som e controlar os botões e o Studio dele.",
+  "zh-Hans": "SnapEye 在你自己的网络中直接与电脑上的 SnapEye 通信，用于发送摄像头画面和声音，并控制电脑的按钮和 Studio。"
  }
 }
