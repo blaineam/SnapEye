@@ -131,7 +131,7 @@ fn shadowed(mut l: Layer) -> Layer {
 fn lower_third_bar() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![
@@ -169,7 +169,7 @@ fn lower_third_bar() -> Design {
 fn lower_third_glass() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![
@@ -207,7 +207,7 @@ fn lower_third_glass() -> Design {
 fn lower_third_split() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![
@@ -249,7 +249,7 @@ fn lower_third_split() -> Design {
 fn lower_third_gradient() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![
@@ -292,7 +292,7 @@ fn lower_third_gradient() -> Design {
 fn lower_third_minimal() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![
@@ -329,7 +329,7 @@ fn lower_third_minimal() -> Design {
 fn name_strap() -> Design {
     Design {
         fields: vec![
-            field("name", "Name", "Alex Morgan"),
+            field("name", "Name", "Alex"),
             field("role", "Role", "Host"),
         ],
         layers: vec![

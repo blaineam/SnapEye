@@ -105,7 +105,7 @@ fn a_design_is_added_edited_shown_hidden_and_deleted() {
     assert!(ok(&r), "{r}");
     let it = item(&s, "overlay", "host");
     assert_eq!(it["overlay_kind"], "design");
-    assert_eq!(it["fields"]["name"], "Alex Morgan");
+    assert_eq!(it["fields"]["name"], "Alex");
     assert_eq!(it["design"]["layers"].as_array().unwrap().len(), 4);
     // Type new words, move it, switch it off for recordings.
     let r = press(
