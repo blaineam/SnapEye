@@ -155,9 +155,11 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Remote")
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
+        enterText("snapeye://pair?v=2&h=192.168.1.5&p=7878&k=uitest&c=0123456789abcdef0123456789abcdef", in: field)
         app.buttons["pair"].tap()
-        XCTAssertTrue(app.staticTexts["remote-title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["pair-number"].waitForExistence(timeout: 10), "the number the computer shows")
+        XCTAssertTrue(app.staticTexts["pair-number"].label.contains("4821"))
+        XCTAssertTrue(app.staticTexts["remote-title"].waitForExistence(timeout: 20), "paired once the computer allows")
         let record = app.buttons["btn-record"]
         XCTAssertTrue(record.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["btn-shot"].exists)
@@ -548,7 +550,7 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Remote")
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
+        enterText("snapeye://pair?v=2&h=192.168.1.5&p=7878&k=uitest&c=0123456789abcdef0123456789abcdef", in: field)
         app.buttons["pair"].tap()
         let open = app.buttons["remote-open-studio"]
         XCTAssertTrue(open.waitForExistence(timeout: 20), "the computer's Studio is offered")
@@ -568,6 +570,20 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 20), "the preview picture is there")
         XCTAssertGreaterThan(next.frame.minY, program.frame.maxY - 1, "under the program")
         XCTAssertLessThan(next.frame.maxY, app.buttons["studio-record"].frame.minY + 1, "and above the controls")
+    }
+
+    /// A link from before the secure remote is not accepted, and says what to do.
+    func testAnOldRemoteLinkAsksForTheNewCode() {
+        openTab("Remote")
+        let unpair = app.buttons["unpair"]
+        if unpair.waitForExistence(timeout: 3) { unpair.tap() }
+        let field = app.textFields["remote-link"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        enterText("http://192.168.1.5:7878/?t=old", in: field)
+        app.buttons["pair"].tap()
+        let error = app.staticTexts["remote-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertEqual(error.label, "Update SnapEye on the computer and scan the new code.")
     }
 
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {

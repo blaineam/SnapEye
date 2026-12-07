@@ -1,0 +1,122 @@
+{
+ "Update SnapEye on the computer and scan the new code.": {
+  "en": "Update SnapEye on the computer and scan the new code.",
+  "de": "Aktualisiere SnapEye auf dem Computer und scanne den neuen Code.",
+  "es": "Actualiza SnapEye en el ordenador y escanea el código nuevo.",
+  "fr": "Mettez à jour SnapEye sur l'ordinateur et scannez le nouveau code.",
+  "it": "Aggiorna SnapEye sul computer e inquadra il nuovo codice.",
+  "ja": "コンピュータのSnapEyeをアップデートして、新しいコードをスキャンしてください。",
+  "ko": "컴퓨터의 SnapEye를 업데이트한 뒤 새 코드를 스캔하세요.",
+  "pt-BR": "Atualize o SnapEye no computador e escaneie o novo código.",
+  "zh-Hans": "请更新电脑上的 SnapEye，然后扫描新代码。",
+  "manual": true
+ },
+ "That code has expired. Show a new one on the computer.": {
+  "en": "That code has expired. Show a new one on the computer.",
+  "de": "Dieser Code ist abgelaufen. Zeige auf dem Computer einen neuen an.",
+  "es": "Ese código ha caducado. Muestra uno nuevo en el ordenador.",
+  "fr": "Ce code a expiré. Affichez-en un nouveau sur l'ordinateur.",
+  "it": "Il codice è scaduto. Mostrane uno nuovo sul computer.",
+  "ja": "このコードは期限切れです。コンピュータで新しいコードを表示してください。",
+  "ko": "코드가 만료되었습니다. 컴퓨터에서 새 코드를 표시하세요.",
+  "pt-BR": "Esse código expirou. Mostre um novo no computador.",
+  "zh-Hans": "该代码已过期。请在电脑上显示新代码。",
+  "manual": true
+ },
+ "Another phone is waiting on the computer. Answer it there, then try again.": {
+  "en": "Another phone is waiting on the computer. Answer it there, then try again.",
+  "de": "Ein anderes Telefon wartet am Computer. Beantworte es dort und versuche es dann erneut.",
+  "es": "Otro teléfono está esperando en el ordenador. Respóndele allí y vuelve a intentarlo.",
+  "fr": "Un autre téléphone attend sur l'ordinateur. Répondez-lui là-bas, puis réessayez.",
+  "it": "Un altro telefono è in attesa sul computer. Rispondi lì, poi riprova.",
+  "ja": "別の電話がコンピュータで承認を待っています。そちらで応答してから、もう一度お試しください。",
+  "ko": "다른 휴대전화가 컴퓨터에서 대기 중입니다. 컴퓨터에서 응답한 후 다시 시도하세요.",
+  "pt-BR": "Outro telefone está esperando no computador. Responda lá e tente novamente.",
+  "zh-Hans": "另一部手机正在电脑上等待确认。请先在电脑上处理，然后重试。",
+  "manual": true
+ },
+ "Too many tries. Wait a moment, then try again.": {
+  "en": "Too many tries. Wait a moment, then try again.",
+  "de": "Zu viele Versuche. Warte kurz und versuche es dann erneut.",
+  "es": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+  "fr": "Trop d'essais. Patientez un instant, puis réessayez.",
+  "it": "Troppi tentativi. Attendi un momento, poi riprova.",
+  "ja": "試行回数が多すぎます。しばらく待ってから、もう一度お試しください。",
+  "ko": "시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "pt-BR": "Muitas tentativas. Espere um momento e tente novamente.",
+  "zh-Hans": "尝试次数过多。请稍候再试。",
+  "manual": true
+ },
+ "The computer did not allow this phone.": {
+  "en": "The computer did not allow this phone.",
+  "de": "Der Computer hat dieses Telefon nicht zugelassen.",
+  "es": "El ordenador no ha permitido este teléfono.",
+  "fr": "L'ordinateur n'a pas autorisé ce téléphone.",
+  "it": "Il computer non ha consentito questo telefono.",
+  "ja": "コンピュータがこの電話を許可しませんでした。",
+  "ko": "컴퓨터에서 이 휴대전화를 허용하지 않았습니다.",
+  "pt-BR": "O computador não permitiu este telefone.",
+  "zh-Hans": "电脑未允许此手机。",
+  "manual": true
+ },
+ "This is not the computer you paired with. Scan its code again.": {
+  "en": "This is not the computer you paired with. Scan its code again.",
+  "de": "Das ist nicht der Computer, mit dem du gekoppelt hast. Scanne seinen Code erneut.",
+  "es": "Este no es el ordenador con el que te vinculaste. Vuelve a escanear su código.",
+  "fr": "Ce n'est pas l'ordinateur auquel vous étiez associé. Scannez à nouveau son code.",
+  "it": "Questo non è il computer abbinato. Inquadra di nuovo il suo codice.",
+  "ja": "ペアリングしたコンピュータではありません。もう一度コードをスキャンしてください。",
+  "ko": "페어링한 컴퓨터가 아닙니다. 코드를 다시 스캔하세요.",
+  "pt-BR": "Este não é o computador pareado. Escaneie o código dele novamente.",
+  "zh-Hans": "这不是你配对过的电脑。请重新扫描它的代码。",
+  "manual": true
+ },
+ "This phone was removed on the computer. Pair it again.": {
+  "en": "This phone was removed on the computer. Pair it again.",
+  "de": "Dieses Telefon wurde am Computer entfernt. Kopple es erneut.",
+  "es": "Este teléfono se ha eliminado en el ordenador. Vuelve a vincularlo.",
+  "fr": "Ce téléphone a été retiré sur l'ordinateur. Associez-le à nouveau.",
+  "it": "Questo telefono è stato rimosso dal computer. Abbinalo di nuovo.",
+  "ja": "この電話はコンピュータ側で削除されました。もう一度ペアリングしてください。",
+  "ko": "이 휴대전화가 컴퓨터에서 삭제되었습니다. 다시 페어링하세요.",
+  "pt-BR": "Este telefone foi removido no computador. Pareie-o novamente.",
+  "zh-Hans": "此手机已在电脑上被移除。请重新配对。",
+  "manual": true
+ },
+ "no address answered": {
+  "en": "no address answered",
+  "de": "keine Adresse hat geantwortet",
+  "es": "ninguna dirección respondió",
+  "fr": "aucune adresse n'a répondu",
+  "it": "nessun indirizzo ha risposto",
+  "ja": "どのアドレスからも応答がありません",
+  "ko": "응답하는 주소가 없습니다",
+  "pt-BR": "nenhum endereço respondeu",
+  "zh-Hans": "没有地址响应",
+  "manual": true
+ },
+ "Paste the pairing link": {
+  "en": "Paste the pairing link",
+  "de": "Kopplungslink einfügen",
+  "es": "Pega el enlace de vinculación",
+  "fr": "Collez le lien d'association",
+  "it": "Incolla il link di abbinamento",
+  "ja": "ペアリングリンクを貼り付け",
+  "ko": "페어링 링크 붙여넣기",
+  "pt-BR": "Cole o link de pareamento",
+  "zh-Hans": "粘贴配对链接",
+  "manual": true
+ },
+ "On the computer, choose Allow. It shows %@.": {
+  "en": "On the computer, choose Allow. It shows %@.",
+  "de": "Wähle am Computer „Erlauben“. Er zeigt %@.",
+  "es": "En el ordenador, elige Permitir. Muestra %@.",
+  "fr": "Sur l'ordinateur, choisissez Autoriser. Il affiche %@.",
+  "it": "Sul computer scegli Consenti. Mostra %@.",
+  "ja": "コンピュータで「許可」を選んでください。表示される番号は %@ です。",
+  "ko": "컴퓨터에서 허용을 선택하세요. %@이(가) 표시됩니다.",
+  "pt-BR": "No computador, escolha Permitir. Ele mostra %@.",
+  "zh-Hans": "请在电脑上选择“允许”。它显示 %@。",
+  "manual": true
+ }
+}

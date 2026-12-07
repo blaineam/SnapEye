@@ -73,6 +73,8 @@ final class AppEnvironment: ObservableObject {
     func makeCameraLink() -> CameraLink {
         uiTest ? FakeCameraLink() : WebRTCCameraLink()
     }
+    /// The phone remote makes its own pinned sessions; UI tests stand a fake computer in them.
+    var remoteProtocols: [AnyClass]? { uiTest ? [UITestRemote.self] : nil }
     var urlSession: URLSession {
         if uiTest {
             let c = URLSessionConfiguration.ephemeral

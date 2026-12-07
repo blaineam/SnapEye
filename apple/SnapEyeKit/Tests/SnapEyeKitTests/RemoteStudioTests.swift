@@ -7,7 +7,14 @@ import XCTest
 final class RemoteStudioTests: XCTestCase {
     func testTheSharedStudioClientDrivesAPairedComputer() throws {
         guard let link = ProcessInfo.processInfo.environment["SNAPEYE_REMOTE_HOST"] else { throw XCTSkip("no headless computer running (set SNAPEYE_REMOTE_HOST)") }
-        let t = RemoteStudioTransport(pairing: try RemotePairing(link: link))
+        // Pair as the phone does; someone (or the headless host) chooses Allow on the computer.
+        let pairer = RemotePairer(invite: try RemoteInvite(link: link))
+        let waiting = try pairer.ask(name: "swift test")
+        var paired: RemotePairing?
+        for _ in 0..<60 where paired == nil {
+            if case .allowed(let p) = try pairer.answer(waiting.ticket) { paired = p } else { Thread.sleep(forTimeInterval: 1) }
+        }
+        let t = RemoteStudioTransport(pairing: try XCTUnwrap(paired, "the computer allowed the pairing"))
         let client = StudioClient(transport: t)
         let s = try client.state()
         XCTAssertGreaterThan(s.scenes.count, 2, "the computer's demo scenes")

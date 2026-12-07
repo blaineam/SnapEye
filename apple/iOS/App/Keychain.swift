@@ -2,7 +2,8 @@ import Foundation
 import Security
 import SnapEyeKit
 
-/// The remote's pairing token is a credential, so it lives in the Keychain, not UserDefaults.
+/// The remote's device secret is a credential: Keychain, this device only (so it is not in a backup), never UserDefaults.
+/// A pairing from before the secure remote does not decode and is forgotten.
 enum PairingStore {
     private static let service = "com.blainemiller.snapeye.pairing"
     static func save(_ p: RemotePairing) {
@@ -19,7 +20,8 @@ enum PairingStore {
                                 kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return try? JSONDecoder().decode(RemotePairing.self, from: d)
+        guard let p = try? JSONDecoder().decode(RemotePairing.self, from: d) else { clear(); return nil }
+        return p
     }
     static func clear() {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)

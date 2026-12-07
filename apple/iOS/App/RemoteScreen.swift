@@ -10,32 +10,60 @@ final class RemoteModel: ObservableObject {
     /// True once the paired computer answers Studio requests: the whole mixer-and-scenes surface is offered then.
     @Published var studioAvailable = false
     private var poll: Task<Void, Never>?
-    var session: URLSession = .shared
+
+    /// While the computer decides: the number it shows beside "Allow".
+    @Published var waitingNumber: String?
+    private var pairing_: Task<Void, Never>?
+    /// UI tests stand in a fake computer.
+    var protocols: [AnyClass]?
 
     func restore() { if pairing == nil { pairing = PairingStore.load(); if pairing != nil { startPolling() } } }
 
     func pair(link: String) {
-        do {
-            let p = try RemotePairing(link: link)
-            pairing = p; PairingStore.save(p); error = nil
-            startPolling()
-        } catch { self.error = error.localizedDescription }
+        error = nil
+        let invite: RemoteInvite
+        do { invite = try RemoteInvite(link: link) } catch { self.error = error.localizedDescription; return }
+        pairing_?.cancel()
+        let pairer = RemotePairer(invite: invite, protocols: protocols), name = UIDevice.current.name
+        pairing_ = Task { [weak self] in
+            do {
+                let waiting = try await Task.detached { try pairer.ask(name: name) }.value
+                self?.waitingNumber = waiting.number
+                for _ in 0..<60 {
+                    try await Task.sleep(for: .seconds(1))
+                    switch try await Task.detached(operation: { try pairer.answer(waiting.ticket) }).value {
+                    case .pending: continue
+                    case .denied: throw RemoteError.denied
+                    case .allowed(let p):
+                        self?.waitingNumber = nil; self?.pairing = p; PairingStore.save(p); self?.startPolling(); return
+                    }
+                }
+                throw RemoteError.expired
+            } catch is CancellationError {
+            } catch { self?.waitingNumber = nil; self?.error = error.localizedDescription }
+        }
     }
 
+    func cancelPairing() { pairing_?.cancel(); waitingNumber = nil }
+
+    /// "Forget this computer": tell it, then erase our copy.
     func unpair() {
-        poll?.cancel(); pairing = nil; state = nil; PairingStore.clear()
+        if let p = pairing { let client = RemoteClient(pairing: p, protocols: protocols); Task { await client.forget() } }
+        erase()
     }
+
+    private func erase() { poll?.cancel(); pairing = nil; state = nil; studioAvailable = false; PairingStore.clear() }
 
     func startPolling() {
         poll?.cancel()
         guard let p = pairing else { return }
-        let client = RemoteClient(pairing: p, session: session)
-        let studio = RemoteStudioTransport(pairing: p, session: session)
+        let client = RemoteClient(pairing: p, protocols: protocols)
+        let studio = RemoteStudioTransport(pairing: p, protocols: protocols)
         poll = Task { [weak self] in
             self?.studioAvailable = await studio.studioIsThere()
             while !Task.isCancelled {
                 do { let s = try await client.state(); self?.state = s; self?.error = nil }
-                catch RemoteError.unauthorized { self?.error = RemoteError.unauthorized.localizedDescription; self?.state = nil }
+                catch RemoteError.unauthorized { self?.erase(); self?.error = RemoteError.unauthorized.localizedDescription; return }
                 catch { self?.error = error.localizedDescription }
                 try? await Task.sleep(for: .seconds(1.5))
             }
@@ -46,13 +74,13 @@ final class RemoteModel: ObservableObject {
         guard let p = pairing else { return }
         pressing = id
         defer { pressing = nil }
-        do { try await RemoteClient(pairing: p, session: session).press(id); error = nil }
+        do { try await RemoteClient(pairing: p, protocols: protocols).press(id); error = nil }
         catch { self.error = error.localizedDescription }
     }
     func stop() { poll?.cancel() }
 }
 
-extension RemotePairing: Identifiable { public var id: String { base.absoluteString + token } }
+extension RemotePairing: Identifiable { public var id: String { device + pin } }
 
 /// A Studio somewhere else, in the shared Studio view: program and preview pictures, scene strip with thumbnails, mixer, titles.
 /// Everything, pictures included, comes through the Studio protocol, so the sample ("Try without a computer", an engine on this
@@ -136,15 +164,15 @@ struct RemoteScreen: View {
 
     var body: some View {
         Screen("Remote") {
-            if model.pairing == nil { pairCard } else { remoteCard }
+            if let n = model.waitingNumber { waitingCard(n) } else if model.pairing == nil { pairCard } else { remoteCard }
             if let e = model.error {
                 Text(e).font(.footnote).foregroundStyle(SE.rec).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("remote-error")
             }
         }
-        .onAppear { model.session = env.urlSession; model.restore() }
+        .onAppear { model.protocols = env.remoteProtocols; model.restore() }
         .onDisappear { model.stop() }
-        .fullScreenCover(item: $studio) { p in RemoteStudioView(transport: RemoteStudioTransport(pairing: p, session: env.urlSession), sample: false) { studio = nil } }
+        .fullScreenCover(item: $studio) { p in RemoteStudioView(transport: RemoteStudioTransport(pairing: p, protocols: env.remoteProtocols), sample: false) { studio = nil } }
         .fullScreenCover(isPresented: $trying) { SampleRemoteStudio { trying = false } }
         .sheet(isPresented: $scanning) { ScanSheet(title: "Scan the remote's code") { model.pair(link: $0) } }
     }
@@ -156,7 +184,7 @@ struct RemoteScreen: View {
                 .font(.subheadline).foregroundStyle(SE.muted)
             Button { scanning = true } label: { Label("Scan code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("scan-remote")
-            TextField("Paste the remote link", text: $link)
+            TextField("Paste the pairing link", text: $link)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                 .padding(12).background(SE.surface2, in: RoundedRectangle(cornerRadius: SE.rSm))
                 .accessibilityIdentifier("remote-link")
@@ -170,13 +198,21 @@ struct RemoteScreen: View {
         }
     }
 
+    func waitingCard(_ number: String) -> some View {
+        SECard {
+            Label("Waiting for the computer", systemImage: "hourglass").font(.headline)
+            Text(trf("On the computer, choose Allow. It shows %@.", number)).font(.subheadline).accessibilityIdentifier("pair-number")
+            Button("Cancel") { model.cancelPairing() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("pair-cancel")
+        }
+    }
+
     var remoteCard: some View {
         VStack(spacing: 16) {
             SECard {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.state?.title ?? tr("Connecting…")).font(.headline).accessibilityIdentifier("remote-title")
-                        Text(model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
+                        Text(model.pairing.map { $0.computer.isEmpty ? $0.hosts.first ?? "" : $0.computer } ?? "").font(.footnote).foregroundStyle(SE.muted)
                     }
                     Spacer()
                     StatusPill(text: model.state?.status.isEmpty == false ? model.state!.status : "…",

@@ -53,7 +53,7 @@ final class StoreCaptureTests: XCTestCase {
         if unpair.waitForExistence(timeout: 3) { unpair.tap() }
         let field = app.textFields["remote-link"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
+        enterText("snapeye://pair?v=2&h=192.168.1.5&p=7878&k=uitest&c=0123456789abcdef0123456789abcdef", in: field)
         app.buttons["pair"].tap()
         XCTAssertTrue(app.buttons["btn-record"].waitForExistence(timeout: 10))
         try shot("remote-control")
