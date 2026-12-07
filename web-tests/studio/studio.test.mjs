@@ -1387,6 +1387,14 @@ if (want("mixer-channels")) {
   await page.context().close();
 }
 
+// ---- the level meters can be seen
+if (want("meters-visible")) {
+  const page = await open("&inputs=1", { viewport: { width: 1362, height: 860 } }); await tab(page, "Mixer");
+  const widths = await page.locator(".strips .meter").evaluateAll((m) => m.map((e) => e.getBoundingClientRect().width));
+  check(widths.length > 1 && widths.every((w) => w >= 10), "every channel's level meter has room to be seen", JSON.stringify(widths));
+  await page.context().close();
+}
+
 // ---- the sample studio is marked and cleared in one action
 if (want("sample-studio-marks")) {
   const page = await open("&samples=1");

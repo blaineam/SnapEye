@@ -376,3 +376,11 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .dgallery .dpreset { flex: 0 0 9.5rem; }
 .card h2 { flex-wrap: wrap; }
 .meter { box-shadow: inset 0 0 0 1px var(--line); }
+/* seen in the Windows captures: the level meters were squeezed to nothing, the picture's name showed
+   twice, the next-cue chip covered the logo corner, and a whole sentence in the heading was in capitals */
+.faderbox .fader { flex: 0 0 34px; } .faderbox .meter { flex: 0 0 14px; }
+.card h2 > .muted { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; }
+.pgmwrap > .mon > .tag { display: none; }
+@media (min-width: 761px) {
+  body:not(.preview-mode) .nextchip { top: 44px; right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+}
