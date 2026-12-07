@@ -123,10 +123,10 @@ final class StoreCaptureTests: XCTestCase {
         tryIt.tap()
         XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
         // The remote picture should not look like the Studio one: another scene is put on air from the phone, and on an iPad
-        // the rundown is open beside it (a phone's panels are sheets that would hide the "nothing is connected" header).
+        // the titles are open beside it (a phone's panels are sheets that would hide the "nothing is connected" header).
         Thread.sleep(forTimeInterval: 4)
         app.buttons["studio-strip-demo-screen"].tap()
-        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["studio-rail-rundown"].tap() }
+        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["studio-rail-titles"].tap() }
         try picture("remote-control", wait: 10)
     }
 
