@@ -384,7 +384,7 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 @media (min-width: 761px) {
   /* its own row between the picture and the strip: on the picture it always covered something */
   body:not(.preview-mode) .nextchip { position: static; margin: 8px auto 0; width: fit-content; white-space: nowrap; }
-  body:not(.preview-mode) .livestage { width: min(100%, calc((100cqh - 156px) * 16 / 9)); }
+  body:not(.preview-mode) .livestage { width: min(100%, calc((100cqh - 178px) * 16 / 9)); }
 }
 /* a store capture review: the panel sits beside the picture instead of over it, mixer strips wrap
    instead of scrolling inside a scroller, the strip uses the whole width and names take two lines */
@@ -402,3 +402,6 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .sourcestrip .scene { flex-basis: 124px; }
 .sourcestrip .scene .cliptile { bottom: auto; top: 50px; }
 .notices .banner { padding-block: 8px; }
+/* no scrollbar under a panel or beside the stage when everything fits */
+.panel .panel-body { overflow-x: hidden; }
+.panel .grid > *, .panel .card { min-width: 0; }
