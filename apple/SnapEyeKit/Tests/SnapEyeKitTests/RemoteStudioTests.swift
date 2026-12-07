@@ -51,4 +51,34 @@ final class RemoteStudioTests: XCTestCase {
         do { _ = try await remote.state(); XCTFail("still accepted after forget") }
         catch { XCTAssertEqual(error as? RemoteError, .unauthorized) }
     }
+
+    /// Removal on the computer's side, with someone driving it: SNAPEYE_REMOTE_CONTROL names a folder. The test pairs with the
+    /// link in SNAPEYE_REMOTE_HOST, writes its device id to <folder>/device, then waits for <folder>/revoked (the driver typed
+    /// `revoke <id>`) and <folder>/reset (it typed `reset`) before checking what the phone is told.
+    func testRemovalAndResetOnTheComputer() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let link = env["SNAPEYE_REMOTE_HOST"], let control = env["SNAPEYE_REMOTE_CONTROL"] else { throw XCTSkip("needs a driven headless computer") }
+        let folder = URL(fileURLWithPath: control)
+        func wait(_ name: String) async throws {
+            for _ in 0..<120 where !FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path) { try await Task.sleep(for: .milliseconds(500)) }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path), "the driver did \(name)")
+        }
+        let pairer = RemotePairer(invite: try RemoteInvite(link: link))
+        let waiting = try pairer.ask(name: "removal test")
+        var paired: RemotePairing?
+        for _ in 0..<60 where paired == nil {
+            if case .allowed(let p) = try pairer.answer(waiting.ticket) { paired = p } else { try await Task.sleep(for: .seconds(1)) }
+        }
+        let p = try XCTUnwrap(paired)
+        let remote = RemoteClient(pairing: p)
+        _ = try await remote.state()                       // in use, connection kept alive
+        try Data(p.device.utf8).write(to: folder.appendingPathComponent("device"))
+        try await wait("revoked")
+        do { _ = try await remote.state(); XCTFail("still accepted after revoke") }
+        catch { XCTAssertEqual(error as? RemoteError, .unauthorized) }
+        try await wait("reset")
+        // A new identity on the computer: the old pin no longer matches, so the phone says it is not the same computer.
+        do { _ = try await RemoteClient(pairing: p).state(); XCTFail("still accepted after reset") }
+        catch { XCTAssertEqual(error as? RemoteError, .wrongComputer) }
+    }
 }
