@@ -120,7 +120,14 @@ struct SettingsView: View {
             Section("General") {
                 Toggle("Open at login", isOn: $m.settings.startAtLogin)
                 Toggle("Phone remote (your local network)", isOn: $m.settings.remote.enabled)
-                if let u = m.pairingURL { Text(u).font(.caption.monospaced()).textSelection(.enabled) }
+                if let u = m.pairingURL {
+                    Text(u).font(.caption.monospaced()).textSelection(.enabled)
+                    HStack {
+                        // A new secret: the server restarts with it, so a phone paired before is refused.
+                        Button("New code") { m.settings.remote.token = RemoteRouter.newToken() }.accessibilityIdentifier("remote-new-code")
+                        Text("Phones paired before can no longer connect.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
             SnapEyeAboutSections()
         }

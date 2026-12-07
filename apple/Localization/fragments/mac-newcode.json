@@ -1,0 +1,26 @@
+{
+ "New code": {
+  "en": "New code",
+  "de": "Neuer Code",
+  "es": "Nuevo código",
+  "fr": "Nouveau code",
+  "it": "Nuovo codice",
+  "ja": "新しいコード",
+  "ko": "새 코드",
+  "pt-BR": "Novo código",
+  "zh-Hans": "新代码",
+  "manual": true
+ },
+ "Phones paired before can no longer connect.": {
+  "en": "Phones paired before can no longer connect.",
+  "de": "Zuvor gekoppelte Telefone können sich nicht mehr verbinden.",
+  "es": "Los teléfonos vinculados antes ya no pueden conectarse.",
+  "fr": "Les téléphones associés auparavant ne peuvent plus se connecter.",
+  "it": "I telefoni abbinati in precedenza non possono più connettersi.",
+  "ja": "以前にペアリングしたスマートフォンは接続できなくなります。",
+  "ko": "이전에 페어링한 휴대폰은 더 이상 연결할 수 없습니다.",
+  "pt-BR": "Os telefones pareados antes não conseguem mais se conectar.",
+  "zh-Hans": "之前配对的手机将无法再连接。",
+  "manual": true
+ }
+}

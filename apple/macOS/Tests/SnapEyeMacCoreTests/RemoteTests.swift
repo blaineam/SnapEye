@@ -18,6 +18,21 @@ final class RemoteTests: XCTestCase {
 
     func testTokenShape() { XCTAssertEqual(token.count, 32); XCTAssertNotEqual(token, RemoteRouter.newToken()) }
 
+    /// "New code": the server is restarted with a new secret, and a phone that holds the old one is refused everywhere.
+    func testAfterANewCodeTheOldCookieIsRefused() {
+        let c = FakeController()
+        let old = token, new = RemoteRouter.newToken()
+        let before = RemoteRouter(token: old, controller: c)
+        XCTAssertEqual(before.handle(req("GET", "/api/state", cookie: old)).status, 200)
+        let after = RemoteRouter(token: new, controller: c)
+        XCTAssertEqual(after.handle(req("GET", "/api/state", cookie: old)).status, 401)
+        XCTAssertEqual(after.handle(req("POST", "/api/press", cookie: old, marked: true, body: "{\"id\":\"go\"}")).status, 401)
+        XCTAssertEqual(after.handle(req("POST", "/api/studio", cookie: old, marked: true, body: "{\"op\":\"state\"}")).status, 401)
+        XCTAssertEqual(after.handle(req("GET", "/?t=\(old)")).status, 401, "the old link no longer pairs")
+        XCTAssertEqual(after.handle(req("GET", "/api/state", cookie: new)).status, 200)
+        XCTAssertTrue(c.pressed.isEmpty)
+    }
+
     func testNothingWithoutTheCookie() {
         let c = FakeController(); let r = RemoteRouter(token: token, controller: c)
         for p in ["/", "/api/state"] { XCTAssertEqual(r.handle(req("GET", p)).status, 401) }
