@@ -53,6 +53,24 @@ class StoreShotsTest {
 
     private fun grant(vararg p: String) = p.forEach { runCatching { inst.uiAutomation.grantRuntimePermission(context.packageName, it) } }
 
+    /** Waits until the camera preview has a picture in it (not black); a slow tablet emulator takes a while. */
+    private fun awaitPicture() {
+        val end = System.currentTimeMillis() + 60_000
+        var seen = 0
+        while (System.currentTimeMillis() < end) {
+            val b = compose.onNodeWithTag("camera-preview").fetchSemanticsNode().boundsInWindow
+            val screen = inst.uiAutomation.takeScreenshot()
+            // Several points across the middle: part of the staged angle is a dark wall.
+            val bright = (1..9).count { i ->
+                seen = screen.getPixel((b.left + b.width * i / 10).toInt(), b.center.y.toInt())
+                android.graphics.Color.red(seen) + android.graphics.Color.green(seen) + android.graphics.Color.blue(seen) > 60
+            }
+            if (bright >= 3) return
+            Thread.sleep(1000)
+        }
+        throw AssertionError("the camera preview stayed black (#" + Integer.toHexString(seen) + ")")
+    }
+
     @Test fun pairingScreen() {
         PrefsPairingStore(context).clear()
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -106,6 +124,7 @@ class StoreShotsTest {
             compose.onNodeWithTag("start-camera").performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("stop-camera") > 0 }
             compose.waitForIdle()
+            awaitPicture()
             save("camera")
             compose.onNodeWithTag("stop-camera").performClick()
         }

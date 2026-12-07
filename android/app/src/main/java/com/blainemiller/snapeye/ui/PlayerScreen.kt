@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -105,7 +105,7 @@ fun PlayerScreen(recording: Recording, onBack: () -> Unit) {
                                 player = this
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(320.dp),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                         onRelease = { it.stopPlayback() },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
