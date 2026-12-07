@@ -63,6 +63,8 @@ final class StoreCaptureTests: XCTestCase {
     /// Files: <out>/<lang>/<device>-<scene>.png
     func testStudioStoreSet() throws {
         let lang = (ProcessInfo.processInfo.environment["SNAPEYE_LANG"] ?? "en").trimmingCharacters(in: .whitespaces)
+        // The iPad set is landscape: Studio fills the screen there (portrait leaves the program in a band).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let folder = dir.appendingPathComponent(lang)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func launch(_ tab: String) {
@@ -74,7 +76,21 @@ final class StoreCaptureTests: XCTestCase {
         }
         func picture(_ name: String, wait: TimeInterval = 2) throws {
             Thread.sleep(forTimeInterval: wait)
-            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
+            var shot = XCUIScreen.main.screenshot().image
+            // A rotated device's picture comes in the panel's portrait pixels with a rotation mark: draw it upright.
+            if shot.imageOrientation != .up || (device == "ipad" && shot.size.width < shot.size.height) {
+                let size = CGSize(width: max(shot.size.width, shot.size.height), height: min(shot.size.width, shot.size.height))
+                let format = UIGraphicsImageRendererFormat(); format.scale = shot.scale
+                let upright = shot
+                shot = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                    if upright.size.width > upright.size.height { upright.draw(in: CGRect(origin: .zero, size: size)) }
+                    else {
+                        ctx.cgContext.translateBy(x: 0, y: size.height); ctx.cgContext.rotate(by: -.pi / 2)
+                        upright.draw(in: CGRect(x: 0, y: 0, width: size.height, height: size.width))
+                    }
+                }
+            }
+            try shot.pngData()!.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
         }
         launch("studio")
         XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90), "the sample production is in")
@@ -105,8 +121,8 @@ final class StoreCaptureTests: XCTestCase {
         let tryIt = app.buttons["try-remote"]
         XCTAssertTrue(tryIt.waitForExistence(timeout: 20))
         tryIt.tap()
-        app.buttons["btn-live"].tap()
-        try picture("remote-control")
+        XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
+        try picture("remote-control", wait: 12)
     }
 
     func testStudioWithACamera() throws {

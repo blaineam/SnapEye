@@ -11,6 +11,7 @@ struct RootView: View {
             SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioHub() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .defaultAdaptableTabBarPlacement(.tabBar)   // an iPad opens with the bar, not the sidebar: Studio needs the width (the sidebar is one tap away)
         .background(SE.bg)
         .overlay { ThisScreenOverlay(model: env.presentation) }
     }

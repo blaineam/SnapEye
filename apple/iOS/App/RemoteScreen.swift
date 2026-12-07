@@ -7,8 +7,6 @@ final class RemoteModel: ObservableObject {
     @Published var state: RemoteState?
     @Published var error: String?
     @Published var pressing: String?
-    /// "Try without a computer": a pretend studio answering the same buttons, so a person (or a reviewer) with only a phone sees them work.
-    @Published var sample: SampleRemote?
     /// True once the paired computer answers Studio requests: the whole mixer-and-scenes surface is offered then.
     @Published var studioAvailable = false
     private var poll: Task<Void, Never>?
@@ -44,11 +42,7 @@ final class RemoteModel: ObservableObject {
         }
     }
 
-    func startSample() { sample = SampleRemote(); state = sample?.state; error = nil }
-    func endSample() { sample = nil; state = nil }
-
     func press(_ id: String) async {
-        if sample != nil { sample?.press(id); state = sample?.state; return }
         guard let p = pairing else { return }
         pressing = id
         defer { pressing = nil }
@@ -60,27 +54,75 @@ final class RemoteModel: ObservableObject {
 
 extension RemotePairing: Identifiable { public var id: String { base.absoluteString + token } }
 
-/// The paired computer's Studio in the shared Studio view: scene strip with on air and preview, mixer with meters, mutes, faders,
-/// titles. Pictures stay on the computer; this is the control surface.
+/// A Studio somewhere else, in the shared Studio view: program and preview pictures, scene strip with thumbnails, mixer, titles.
+/// Everything, pictures included, comes through the Studio protocol, so the sample ("Try without a computer", an engine on this
+/// device with the sample production) is exactly what a paired computer gets.
 struct RemoteStudioView: View {
     @StateObject private var model: StudioModel
+    @State private var pictures = StudioPictures()
+    let transport: any StudioTransport
+    let sample: Bool
     let close: () -> Void
-    init(pairing: RemotePairing, session: URLSession, close: @escaping () -> Void) {
-        _model = StateObject(wrappedValue: StudioModel(transport: RemoteStudioTransport(pairing: pairing, session: session)))
-        self.close = close
+    init(transport: any StudioTransport, sample: Bool, close: @escaping () -> Void) {
+        _model = StateObject(wrappedValue: StudioModel(transport: transport))
+        self.transport = transport; self.sample = sample; self.close = close
     }
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("The computer's Studio").font(.headline)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("The computer's Studio").font(.headline)
+                    if sample { Text("Sample: nothing is connected").font(.caption).foregroundStyle(SE.muted).accessibilityIdentifier("remote-subtitle") }
+                }
                 Spacer()
                 Button("Done", action: close).accessibilityIdentifier("remote-studio-done")
             }.padding(.horizontal, 16).padding(.vertical, 8)
-            StudioView(model: model)
+            StudioView(model: model, pictures: pictures)
         }
         .background(SE.bg).preferredColorScheme(.dark)
         .onAppear { model.startPolling() }
         .onDisappear { model.stopPolling() }
+        .task {
+            let t = transport
+            var turn = 0
+            var thumbs: [String: CGImage] = [:]
+            while !Task.isCancelled {
+                let ids = model.state.scenes.map(\.itemID)
+                let watch = turn % 5 == 0, fetch = turn % 2 == 1
+                let got = await Task.detached { () -> (CGImage?, CGImage?, [(String, CGImage)]) in
+                    if watch && !ids.isEmpty { StudioPictureRequests.watchThumbnails(t, scenes: ids) }
+                    let small = fetch ? ids.compactMap { id in StudioPictureRequests.thumbnail(t, id: id).map { (id, $0) } } : []
+                    return (StudioPictureRequests.picture(t, which: "program"), StudioPictureRequests.picture(t, which: "preview"), small)
+                }.value
+                for (id, image) in got.2 { thumbs[id] = image }
+                pictures = StudioPictures(program: got.0 ?? pictures.program, preview: got.1 ?? pictures.preview, thumbs: thumbs)
+                turn += 1
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+}
+
+/// "Try without a computer": the sample production in an engine on this device, behind the same remote surface.
+struct SampleRemoteStudio: View {
+    @StateObject private var show = SampleShow()
+    let close: () -> Void
+    var body: some View {
+        RemoteStudioView(transport: show.host, sample: true, close: close)
+            .onDisappear { show.demo.stop() }
+    }
+}
+
+@MainActor
+final class SampleShow: ObservableObject {
+    let host = StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil)
+    let demo: DemoStudioLoader
+    init() {
+        // Its own defaults, so trying the remote never marks the Studio tab's samples as cleared or removed.
+        let defaults = UserDefaults(suiteName: "snapeye.remote-sample") ?? .standard
+        defaults.removePersistentDomain(forName: "snapeye.remote-sample")
+        demo = DemoStudioLoader(host: host, defaults: defaults)
+        demo.load()
     }
 }
 
@@ -90,10 +132,11 @@ struct RemoteScreen: View {
     @State private var link = ""
     @State private var scanning = false
     @State private var studio: RemotePairing?
+    @State private var trying = false
 
     var body: some View {
         Screen("Remote") {
-            if model.pairing == nil && model.sample == nil { pairCard } else { remoteCard }
+            if model.pairing == nil { pairCard } else { remoteCard }
             if let e = model.error {
                 Text(e).font(.footnote).foregroundStyle(SE.rec).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("remote-error")
@@ -101,7 +144,8 @@ struct RemoteScreen: View {
         }
         .onAppear { model.session = env.urlSession; model.restore() }
         .onDisappear { model.stop() }
-        .fullScreenCover(item: $studio) { p in RemoteStudioView(pairing: p, session: env.urlSession) { studio = nil } }
+        .fullScreenCover(item: $studio) { p in RemoteStudioView(transport: RemoteStudioTransport(pairing: p, session: env.urlSession), sample: false) { studio = nil } }
+        .fullScreenCover(isPresented: $trying) { SampleRemoteStudio { trying = false } }
         .sheet(isPresented: $scanning) { ScanSheet(title: "Scan the remote's code") { model.pair(link: $0) } }
     }
 
@@ -119,7 +163,7 @@ struct RemoteScreen: View {
             Button("Pair") { model.pair(link: link) }
                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("pair")
                 .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
-            Button { model.startSample() } label: { Label("Try without a computer", systemImage: "play.rectangle") }
+            Button { trying = true } label: { Label("Try without a computer", systemImage: "play.rectangle") }
                 .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("try-remote")
             Text("Pairing: open SnapEye on your computer, show the phone-remote code, and scan it here. The buttons then run your real show.")
                 .font(.footnote).foregroundStyle(SE.muted)
@@ -132,8 +176,7 @@ struct RemoteScreen: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.state?.title ?? tr("Connecting…")).font(.headline).accessibilityIdentifier("remote-title")
-                        Text(model.sample != nil ? tr("Sample: nothing is connected") : model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
-                            .accessibilityIdentifier("remote-subtitle")
+                        Text(model.pairing?.base.host() ?? "").font(.footnote).foregroundStyle(SE.muted)
                     }
                     Spacer()
                     StatusPill(text: model.state?.status.isEmpty == false ? model.state!.status : "…",
@@ -157,11 +200,7 @@ struct RemoteScreen: View {
                     }
                 }
             }
-            if model.sample != nil {
-                Button("Back to pairing") { model.endSample() }.accessibilityIdentifier("end-sample")
-            } else {
-                Button("Unpair", role: .destructive) { model.unpair() }.accessibilityIdentifier("unpair")
-            }
+            Button("Unpair", role: .destructive) { model.unpair() }.accessibilityIdentifier("unpair")
         }
     }
 }

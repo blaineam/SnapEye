@@ -128,21 +128,19 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["scan-camera"].waitForExistence(timeout: 5), "one tap back to the pairing card")
     }
 
-    /// The Remote tab without a computer: a sample show whose buttons change what the sample says is on air.
+    /// The Remote tab without a computer: the same surface a paired computer gets, on a sample show on this device.
     func testRemoteSampleShowRespondsToTheButtons() {
         openTab("Remote")
         let tryIt = app.buttons["try-remote"]
         XCTAssertTrue(tryIt.waitForExistence(timeout: 10), "a way to try the remote without a computer")
         tryIt.tap()
-        XCTAssertTrue(app.staticTexts["remote-subtitle"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["remote-subtitle"].label, "Sample: nothing is connected")
-        XCTAssertEqual(app.staticTexts["status"].label, "Preview: Wide shot")
-        app.buttons["btn-scene:close"].tap()
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Preview: Close-up'"), evaluatedWith: app.staticTexts["status"])], timeout: 5), .completed)
-        app.buttons["btn-live"].tap()
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'On air: Close-up'"), evaluatedWith: app.staticTexts["status"])], timeout: 5), .completed)
-        app.buttons["end-sample"].tap()
-        XCTAssertTrue(app.buttons["scan-remote"].waitForExistence(timeout: 5), "one tap back to pairing")
+        XCTAssertTrue(app.staticTexts["remote-subtitle"].waitForExistence(timeout: 30), "labelled as a sample")
+        let single = app.buttons["studio-strip-demo-single"]
+        XCTAssertTrue(single.waitForExistence(timeout: 60), "the sample scenes are in the strip")
+        single.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: app.buttons["studio-strip-demo-single"])], timeout: 20), .completed, "tapping a scene puts it on air")
+        app.buttons["remote-studio-done"].tap()
+        XCTAssertTrue(app.buttons["scan-remote"].waitForExistence(timeout: 10), "one tap back to pairing")
     }
 
     func testCameraRejectsGarbage() {

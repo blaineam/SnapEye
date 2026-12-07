@@ -25,29 +25,19 @@ struct RecordingPlayer: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    VideoPlayer(player: player).aspectRatio(shape, contentMode: .fit).frame(maxHeight: 420)
-                        .clipShape(RoundedRectangle(cornerRadius: SE.rMd, style: .continuous)).accessibilityIdentifier("player-video")
-                    timeline
-                    SECard {
-                        HStack {
-                            Button { step(-1) } label: { Image(systemName: "backward.frame.fill") }.accessibilityLabel("Back one frame").accessibilityIdentifier("player-frame-back")
-                            Spacer()
-                            Button { toggle() } label: { Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill") }.accessibilityLabel("Play or pause").accessibilityIdentifier("player-play")
-                            Spacer()
-                            Button { step(1) } label: { Image(systemName: "forward.frame.fill") }.accessibilityLabel("Forward one frame").accessibilityIdentifier("player-frame-forward")
-                        }.font(.title2).frame(minHeight: 44)
-                        Button { mark() } label: { Label("Mark this moment", systemImage: "mappin.and.ellipse") }
-                            .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-mark")
-                        Button { Task { await saveStills([position]) } } label: { Label("Save this frame", systemImage: "photo") }
-                            .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-save-frame").disabled(busy)
+            GeometryReader { geo in
+                if geo.size.width > geo.size.height && geo.size.width >= 800 {
+                    // A wide screen: the recording large on the left, what to do with it in a column on the right.
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 14) { video(maxHeight: .infinity); timeline }
+                        ScrollView { VStack(spacing: 14) { tools } }.frame(width: 380)
+                    }.padding(16)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 14) { video(maxHeight: 420); timeline; tools }
+                            .padding(16).frame(maxWidth: 640).frame(maxWidth: .infinity)
                     }
-                    if !marks.isEmpty { marksCard }
-                    trimCard
-                    if let note { Text(note).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("player-note") }
                 }
-                .padding(16).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .background(SE.bg)
             .navigationTitle(recording.name).navigationBarTitleDisplayMode(.inline)
@@ -72,6 +62,30 @@ struct RecordingPlayer: View {
             }
         }
         .onDisappear { player.pause(); if let observer { player.removeTimeObserver(observer) }; observer = nil }
+    }
+
+    func video(maxHeight: CGFloat) -> some View {
+        VideoPlayer(player: player).aspectRatio(shape, contentMode: .fit).frame(maxHeight: maxHeight)
+            .clipShape(RoundedRectangle(cornerRadius: SE.rMd, style: .continuous)).accessibilityIdentifier("player-video")
+    }
+
+    @ViewBuilder var tools: some View {
+        SECard {
+            HStack {
+                Button { step(-1) } label: { Image(systemName: "backward.frame.fill") }.accessibilityLabel("Back one frame").accessibilityIdentifier("player-frame-back")
+                Spacer()
+                Button { toggle() } label: { Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill") }.accessibilityLabel("Play or pause").accessibilityIdentifier("player-play")
+                Spacer()
+                Button { step(1) } label: { Image(systemName: "forward.frame.fill") }.accessibilityLabel("Forward one frame").accessibilityIdentifier("player-frame-forward")
+            }.font(.title2).frame(minHeight: 44)
+            Button { mark() } label: { Label("Mark this moment", systemImage: "mappin.and.ellipse") }
+                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-mark")
+            Button { Task { await saveStills([position]) } } label: { Label("Save this frame", systemImage: "photo") }
+                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-save-frame").disabled(busy)
+        }
+        if !marks.isEmpty { marksCard }
+        trimCard
+        if let note { Text(note).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("player-note") }
     }
 
     var timeline: some View {

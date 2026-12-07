@@ -1,4 +1,6 @@
 import Foundation
+import CoreGraphics
+import ImageIO
 
 /// The Studio of a paired computer, behind the same `StudioTransport` the on-device engine answers, so the shared StudioView
 /// can drive it. `send` blocks until the computer answers (StudioModel calls it off the main thread).
@@ -35,4 +37,26 @@ public final class RemoteStudioTransport: StudioTransport, @unchecked Sendable {
     }
 
     private final class Box: @unchecked Sendable { var value: String? }
+}
+
+/// Program, preview and strip pictures through the Studio protocol itself (`picture`, `thumbnails_watch`, `thumbnail`), so a
+/// paired computer and an engine on this device are asked the same way. Calls block; run them off the main thread.
+public enum StudioPictureRequests {
+    static func image(_ reply: String?, key: String) -> CGImage? {
+        guard let reply, let o = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any], let uri = o[key] as? String,
+              let comma = uri.range(of: "base64,"), let data = Data(base64Encoded: String(uri[comma.upperBound...])),
+              let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    }
+    private static func json(_ o: [String: Any]) -> String { String(decoding: (try? JSONSerialization.data(withJSONObject: o)) ?? Data(), as: UTF8.self) }
+
+    public static func picture(_ t: StudioTransport, which: String, width: Int = 640) -> CGImage? {
+        image(t.send(json(["op": "picture", "which": which, "w": width])), key: "picture")
+    }
+    public static func watchThumbnails(_ t: StudioTransport, scenes: [String]) {
+        _ = t.send(json(["op": "press", "id": "thumbnails_watch", "arg": ["client": "ios-remote", "scenes": scenes, "max_w": 320, "fps": 1], "slim": true]))
+    }
+    public static func thumbnail(_ t: StudioTransport, id: String) -> CGImage? {
+        image(t.send(json(["op": "thumbnail", "id": id, "format": "jpeg", "w": 320])), key: "thumbnail")
+    }
 }

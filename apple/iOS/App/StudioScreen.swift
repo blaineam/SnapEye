@@ -99,7 +99,13 @@ final class StudioController: ObservableObject {
     }()
 
     /// The sample production (design/demo-studio), loaded on a new start-up and cleared in one action.
-    lazy var demo = DemoStudioLoader(host: host)
+    lazy var demo: DemoStudioLoader = {
+        // A test or capture that asks for the samples gets them, whatever an earlier run on this simulator cleared or removed.
+        if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DEMO_STUDIO") {
+            for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        return DemoStudioLoader(host: host)
+    }()
     private var demoLoaded = false
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
     /// UI tests start from the plain engine (their scenes are the engine's own) unless they ask for the samples.
