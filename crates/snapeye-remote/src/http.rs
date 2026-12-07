@@ -72,15 +72,22 @@ impl Conns {
         self.open.retain(|c| c.id != id);
     }
 
-    /// Cut the connections of one device, or of every one.
-    pub fn cut(&mut self, device: Option<&str>) {
-        self.open.retain(|c| {
-            let hit = device.is_none_or(|d| c.device.as_deref() == Some(d));
-            if hit {
-                let _ = c.tcp.shutdown(Shutdown::Both);
+    /// A removed phone's connections (or every phone's) lose their standing: they are put out first
+    /// when room is needed. They are not cut, so that the phone's next request is answered 401 and it
+    /// knows it was removed, rather than seeing a dropped network.
+    pub fn release(&mut self, device: Option<&str>) {
+        for c in &mut self.open {
+            if device.is_none_or(|d| c.device.as_deref() == Some(d)) {
+                c.device = None;
             }
-            !hit
-        });
+        }
+    }
+
+    /// Cut every connection: the server is stopping.
+    pub fn cut_all(&mut self) {
+        for c in self.open.drain(..) {
+            let _ = c.tcp.shutdown(Shutdown::Both);
+        }
     }
 }
 
@@ -346,11 +353,11 @@ fn request(
     let mut body = buf.split_off(head.size);
 
     // The credential is looked at before the body is read.
-    let device = head
+    let credential = head
         .authorization
         .as_deref()
-        .and_then(|a| a.strip_prefix("SnapEye "))
-        .and_then(|c| shared.lock_book().check(c));
+        .and_then(|a| a.strip_prefix("SnapEye "));
+    let device = credential.and_then(|c| shared.lock_book().check(c));
     let pairing = head.path == "/pair" || head.path.starts_with("/pair/");
     let cap = match &device {
         Some(d) => {
@@ -379,7 +386,15 @@ fn request(
         body.extend_from_slice(&chunk[..n]);
     }
     let answer = match device {
-        Some(d) => paired(shared, &head, &body, &d),
+        // Looked at again: the phone may have been removed while its body was still arriving.
+        Some(d)
+            if credential
+                .and_then(|c| shared.lock_book().check(c))
+                .is_some() =>
+        {
+            paired(shared, &head, &body, &d)
+        }
+        Some(_) => refused(None),
         None => unpaired(shared, &head, &body, ip),
     };
     let close = answer.close || head.close;

@@ -239,12 +239,9 @@ fn removing_a_phone_is_at_once_and_only_that_phone() {
     let devices = pc.remote.devices();
     assert_eq!(devices.len(), 2);
     pc.remote.revoke(&devices[0].id).unwrap();
-    // The kept-open connection is cut; a new one is refused.
-    let again = first
-        .request("GET", "/api/state", "")
-        .or_else(|_| first.request("GET", "/api/state", ""))
-        .unwrap();
-    assert_eq!(again.status, 401);
+    // The kept-open connection is told so (not just dropped), and so is a new one.
+    assert_eq!(first.request("GET", "/api/state", "").unwrap().status, 401);
+    assert_eq!(first.request("GET", "/api/state", "").unwrap().status, 401);
     assert_eq!(second.request("GET", "/api/state", "").unwrap().status, 200);
     // A phone can also remove itself.
     assert_eq!(

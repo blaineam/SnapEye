@@ -223,16 +223,16 @@ impl Remote {
         self.shared.lock_book().devices()
     }
 
-    /// Remove one phone: its next request is refused and its connections are cut.
+    /// Remove one phone: every request it makes from now on is refused.
     pub fn revoke(&self, id: &str) -> Result<(), String> {
         let saved = self.shared.lock_book().remove(id);
-        self.shared.lock_conns().cut(Some(id));
+        self.shared.lock_conns().release(Some(id));
         saved
     }
 
     pub fn remove_all(&self) -> Result<(), String> {
         let saved = self.shared.lock_book().clear();
-        self.shared.lock_conns().cut(None);
+        self.shared.lock_conns().release(None);
         saved
     }
 
@@ -260,7 +260,7 @@ impl Drop for Remote {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        self.shared.lock_conns().cut(None);
+        self.shared.lock_conns().cut_all();
     }
 }
 
