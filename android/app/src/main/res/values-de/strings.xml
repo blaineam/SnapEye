@@ -189,4 +189,5 @@
     <string name="remote_recording">Aufnahme läuft</string>
     <string name="remote_not_recording">Keine Aufnahme</string>
     <string name="camera_sending">● Wird an deinen Computer gesendet</string>
+    <string name="remote_cue_not_started">Noch nicht gestartet</string>
 </resources>

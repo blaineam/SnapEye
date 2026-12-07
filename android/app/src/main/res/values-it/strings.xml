@@ -191,4 +191,5 @@
     <string name="remote_recording">Registrazione in corso</string>
     <string name="remote_not_recording">Non in registrazione</string>
     <string name="camera_sending">● Invio al computer</string>
+    <string name="remote_cue_not_started">Non ancora iniziata</string>
 </resources>

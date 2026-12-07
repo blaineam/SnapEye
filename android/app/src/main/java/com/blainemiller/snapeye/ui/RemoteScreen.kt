@@ -243,7 +243,8 @@ private fun Rundown(u: RemoteUi.Connected, s: RemoteState, onPress: (String) -> 
     if (s.cues.isEmpty() || (go == null && back == null)) return
     Card(Modifier.testTag("rundown")) {
         Text(stringResource(R.string.remote_rundown), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.remote_cue_now, s.cues.firstOrNull { it.current }?.name ?: "–"), Modifier.testTag("cue-now"))
+        val now = s.cues.firstOrNull { it.current }?.name
+        Text(if (now != null) stringResource(R.string.remote_cue_now, now) else stringResource(R.string.remote_cue_not_started), Modifier.testTag("cue-now"))
         Text(
             stringResource(R.string.remote_cue_next, s.cues.firstOrNull { it.next }?.name ?: "–"), Modifier.testTag("cue-next"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -190,4 +190,5 @@
     <string name="remote_recording">Recording</string>
     <string name="remote_not_recording">Not recording</string>
     <string name="camera_sending">● Sending to your computer</string>
+    <string name="remote_cue_not_started">Not started</string>
 </resources>

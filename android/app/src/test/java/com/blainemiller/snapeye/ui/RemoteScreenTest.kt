@@ -124,6 +124,24 @@ class RemoteScreenTest {
         assertEquals(0, compose.onAllNodesWithTagCount("control-solo:mic"))
     }
 
+    @Test fun `a rundown that has not begun says so`() {
+        val api = object : com.blainemiller.snapeye.remote.RemoteApi {
+            override suspend fun pair() {}
+            override suspend fun press(id: String) {}
+            override suspend fun offer(id: String) = ""
+            override suspend fun sendAnswer(id: String, code: String) {}
+            override suspend fun state() = com.blainemiller.snapeye.remote.RemoteState(
+                "Show", "", false, listOf(com.blainemiller.snapeye.remote.Control("go", "Next cue", false, false)),
+                listOf(com.blainemiller.snapeye.remote.Item("scene", "w", "Wide"), com.blainemiller.snapeye.remote.Item("cue", "c", "Open", next = true)),
+            )
+        }
+        val model = RemoteModel(MemoryPairingStore(com.blainemiller.snapeye.remote.PairingLink("http://127.0.0.1", "t")), { api }, pollMs = 100_000, meterMs = 100_000, pictureMs = 100_000)
+        compose.setContent { SnapEyeTheme { RemoteScreen(model) } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagCount("rundown") > 0 }
+        compose.onNodeWithText("Not started").assertExists()
+        compose.onNodeWithText("Next: Open").assertExists()
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String) =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
 }
