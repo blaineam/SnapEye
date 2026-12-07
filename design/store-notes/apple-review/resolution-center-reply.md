@@ -18,14 +18,16 @@ Thank you for the review. Here is what you asked for.
    live-stream: teachers, trainers, presenters, small teams and creators. It brings a camera app, a screen recorder,
    a slide presenter and a stream switcher into one app, so they do not need several tools. Free, open source.
 
-3. How to reach the main features. No sign-in and no sample files are needed.
-   - Studio tab > Studio: a live switcher that opens with a sample production. Tap a scene to put it on air, add this
-     device's camera, press Record.
+3. How to reach the main features. No sign-in and no sample files are needed, and no computer for the first five.
+   - Studio tab > Studio: a live switcher that opens with a sample studio. Tap a scene to put it on air, switch on
+     this device's camera under Scenes, press Record.
    - Studio tab > Slides: a built-in three-slide sample deck. Tap Present, then Next.
-   - Capture tab: record the screen with sound, take a screenshot, trim a recording. Results go to Photos.
-   - Camera and Remote tabs work with the free SnapEye app for Mac and PC from https://wemiller.com/tools/snapeye/.
-     Without a computer they show the pairing screen only. Pairing: on the computer open Phone camera (or the phone
-     remote in settings); on the phone tap Scan code and scan the QR code. The attached recording shows both.
+   - Capture tab: Record screen (system broadcast), then open the recording to trim it or save still frames.
+   - Camera tab > Try without a computer: this device's camera on screen, sent nowhere.
+   - Remote tab > Try without a computer: a sample remote whose buttons respond.
+   - To use Camera and Remote with a computer, install the free SnapEye app for Mac and PC from
+     https://wemiller.com/tools/snapeye/. On the computer open Phone camera (or show the phone remote code in
+     settings); on the phone tap Scan code. The attached recording shows both.
 
 4. External services. None of ours: there is no server and no analytics. The app talks to (a) the user's own computer
    on the local network, (b) Google's public STUN server stun.l.google.com:19302 only while pairing a phone camera,

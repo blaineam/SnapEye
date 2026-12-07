@@ -1,6 +1,6 @@
 # What each answer rests on (internal, not sent to Apple)
 
-Checked against origin/main bc6cdd7 on 2026-12-06 unless noted.
+First checked against bc6cdd7, re-checked against main on 2026-12-06 after the iOS rework (0c87d6f4 .. 4114288a).
 
 ## Verified in code
 - No accounts or sign-in: no auth code in `apple/iOS/App`; only credential is the remote pairing token in the Keychain (`Keychain.swift`).
@@ -13,17 +13,15 @@ Checked against origin/main bc6cdd7 on 2026-12-06 unless noted.
 - Fonts: eight OFL families with licence files (`crates/studio-video/assets/fonts`), Noto Sans OFL (`crates/studio-slides/assets`). Sample studio graphics and sound are original (AGPL); the four camera pictures are Pexels photos by cottonbro studio, not AGPL, and Pexels shows no model release (`design/demo-studio/SOURCES.md`).
 - App licence AGPL-3.0 (`LICENSE`); WebRTC from stasel/WebRTC 158.0.0 (BSD-3-Clause, check before sending); MillerKit 1.5.0 (MIT per `Package.swift` comment).
 
-## Depends on work not on main (the notes assume it lands)
-- Sample production on iOS ("Open Desk"): the loader is macOS only (`apple/macOS/App/DemoStudioLoader.swift`); the iOS project does not bundle `design/demo-studio`.
-- Capture tab rebuilt around screen recording with trim: main still has the old Capture tab (record this app, system broadcast, screenshot of SnapEye's own window), no trim.
-- Real sample pictures landed (stock photos of identifiable people). Pexels forbids implying they endorse a product; they now appear in the Play screenshots too.
-- Notes line "Recordings are kept inside the app": true today (`Documents/SnapEye Studio`); `UIFileSharingEnabled` is not set, so they are not visible in Files. Add the key if they should be.
+## Landed since the first draft (checked in code)
+- Try without a computer on Camera and Remote (0c87d6f4); Remote opens the paired computer's Studio (4114288a).
+- Sample studio on iOS (`DemoStudioLoader.swift`, `design/demo-studio` bundled), with Clear samples.
+- Capture: system broadcast, recordings list, player with marked stills and trim to a copy (6d0f0302). The in-app recorder and camera bubble are gone.
+- Files visibility (`UIFileSharingEnabled`), no background mode, stream keys in the app's Keychain (`studio-io/src/secrets.rs`).
+- Sample camera pictures are Pexels photographs the owner approved, without model releases, under generic Host / Guest straps.
 
-## Could not verify / needs an owner or coordinator answer
-1. **Camera and Remote are empty without a computer.** There is no in-app demo: the "demo picture" in `CameraScreen.swift` is store-capture-only (`-SNAPEYE_DEMO` with `-SNAPEYE_UITEST`). A reviewer with only an iPhone sees a pairing card on both. This is a rejection risk. Cheapest fix: a "Try without a computer" button on Camera (local preview of the phone camera, no pairing) and on Remote (a demo remote with sample buttons).
-2. **Stream key storage on iOS.** The Destinations panel says the key stays in the system's keychain, but the engine's secret store has Keychain only on macOS (`studio-io/src/secrets.rs`), and the iOS app passes a `studio-keys.json` path. Not verified whether a key can be saved on iPhone. The notes say nothing about it.
-3. **Regions.** The notes say "works the same everywhere it is offered". The listing excludes mainland China (`appstore-metadata.md`), I did not mention it, per the quiet-legal-notes rule. App UI languages: not checked beyond MillerKit's nine.
-4. **Background audio mode.** `UIBackgroundModes audio` is declared; I did not verify what keeps it justified (phone camera sound with the screen dimmed or locked is the likely use). Apple may ask.
-5. **Local Network prompt** appears on first connection to the computer; I did not run it on a device. `NSBonjourServices` is empty, so nothing is discovered by Bonjour: pairing is link-only.
-6. WebRTC licence (BSD-3-Clause) and MillerKit's MIT licence taken from package metadata, not from the licence files.
-7. Feature claims for title designer, audio inputs, streaming presets: engine code is on main; the iOS panel wording and flow were not tried on a device.
+## Still to fix or confirm
+1. **Camera usage string is stale.** `NSCameraUsageDescription` still says the camera shows "your face over a screen recording"; no iOS feature does that now. `NSMicrophoneUsageDescription` mentions voice over a screen recording (still true through the broadcast sheet). The camera string also does not mention the Studio. Apple rejects inaccurate purpose strings: fix in `apple/iOS/project.yml` before the next build.
+2. Nothing here was tried on a physical device, including the Local Network prompt and whether the system screen recorder keeps running while the SnapEye broadcast starts (shot list 1:15).
+3. Regions: the notes say it works the same everywhere it is offered; the listing excludes mainland China and the notes do not mention it.
+4. WebRTC (BSD-3-Clause) and MillerKit (MIT) licences taken from package metadata, not the licence files.
