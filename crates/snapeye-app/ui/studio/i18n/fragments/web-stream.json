@@ -2399,16 +2399,6 @@
   "pt-BR": "Tela",
   "zh-Hans": "屏幕"
  },
- "Any browser or TV": {
-  "de": "Beliebiger Browser oder Fernseher",
-  "es": "Cualquier navegador o televisor",
-  "fr": "N'importe quel navigateur ou téléviseur",
-  "it": "Qualsiasi browser o TV",
-  "ja": "任意のブラウザまたはテレビ",
-  "ko": "모든 브라우저 또는 TV",
-  "pt-BR": "Qualquer navegador ou TV",
-  "zh-Hans": "任意浏览器或电视"
- },
  "NDI": {
   "de": "NDI",
   "es": "NDI",
@@ -8148,5 +8138,15 @@
   "ko": "브라우저: 슬라이드(이 컴퓨터)",
   "pt-BR": "Navegador: slides (este computador)",
   "zh-Hans": "浏览器：幻灯片（本机）"
+ },
+ "Browser on this computer": {
+  "de": "Browser auf diesem Computer",
+  "es": "Navegador de este equipo",
+  "fr": "Navigateur de cet ordinateur",
+  "it": "Browser di questo computer",
+  "ja": "このコンピューターのブラウザー",
+  "ko": "이 컴퓨터의 브라우저",
+  "pt-BR": "Navegador deste computador",
+  "zh-Hans": "本机浏览器"
  }
 }
