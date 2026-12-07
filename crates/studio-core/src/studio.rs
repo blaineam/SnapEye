@@ -463,6 +463,10 @@ impl Studio {
     pub fn recording(&self) -> bool {
         self.recording.is_some()
     }
+    /// How long the recording in progress is at show time `now`, paused time left out.
+    pub fn recording_elapsed(&self, now: Micros) -> Option<Micros> {
+        self.recording.as_ref().map(|r| r.at(now))
+    }
     /// The edit list of the recording in progress, or the one that just ended.
     pub fn edit_list(&self) -> Option<&EditList> {
         self.recording

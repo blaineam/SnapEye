@@ -1672,11 +1672,18 @@ impl Surface for RigSurface {
                 it["thumb"] = Value::String(uri);
             }
         }
-        s.items.push(serde_json::json!({"kind": "recording", "id": "recording", "phase": match g.video.as_ref().map(|v| v.recording_phase()) {
+        let now = g.clock.elapsed().as_micros() as u64;
+        // `elapsed_us` is the recording's own length (paused time left out); absent when idle.
+        let elapsed = g.studio().recording_elapsed(now);
+        let mut recording = serde_json::json!({"kind": "recording", "id": "recording", "phase": match g.video.as_ref().map(|v| v.recording_phase()) {
             Some(studio_video::engine::RecordingPhase::Preparing) | Some(studio_video::engine::RecordingPhase::Ready) => "preparing",
             Some(studio_video::engine::RecordingPhase::Recording) => "recording",
             _ => "idle",
-        }}));
+        }});
+        if let Some(us) = elapsed {
+            recording["elapsed_us"] = us.into();
+        }
+        s.items.push(recording);
         let editing = g
             .editor
             .lock()
@@ -1968,16 +1975,37 @@ pub fn set_view_size(width: u32, height: u32) {
     VIEW.store(v, Ordering::Relaxed);
 }
 
-/// A page asked for pictures `width` wide. The engine makes them at the largest width asked for
-/// lately, so a small second screen (a phone) does not soften the computer's own view.
+/// The widest picture a page asked for lately (see `want_view_width`).
+static ASKED: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
+
+/// A page asked for pictures `width` wide. The engine remembers the largest width asked for lately.
+/// It can only make the pictures larger than the shell's own size, never smaller: a second screen
+/// (a phone) must not soften the computer's view.
 fn want_view_width(width: u32) {
-    static HELD: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
-    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    let mut held = ASKED.lock().unwrap_or_else(|e| e.into_inner());
     let keep = held.is_some_and(|(w, at)| w > width && at.elapsed() < Duration::from_secs(2));
     if !keep {
         *held = Some((width, Instant::now()));
-        set_view_size(width, width * 9 / 16);
     }
+}
+
+/// The largest width and height to hand out: the shell's own size (`VIEW`, 0 = `SIZE`), made larger
+/// when a page is asking for a wider picture.
+fn view_bounds(shell: u64, asked: Option<u32>) -> (u32, u32) {
+    let base = if shell == 0 {
+        SIZE
+    } else {
+        ((shell >> 32) as u32, shell as u32)
+    };
+    match asked {
+        Some(w) if w > base.0 => (w, w * 9 / 16),
+        _ => base,
+    }
+}
+
+/// The widest thumbnail a request wants (`w`), or as made.
+fn thumbnail_width(request: &Value) -> u32 {
+    request["w"].as_u64().unwrap_or(1920).clamp(32, 1920) as u32
 }
 
 /// `frame` no wider than `width`, as a JPEG data URI.
@@ -1998,11 +2026,19 @@ fn jpeg_uri(frame: Frame, width: u32) -> Option<String> {
 /// The size to scale a `w` by `h` picture to for the shell: within what was asked, never larger than
 /// the picture, the picture's own shape kept, both sides even.
 fn view_size(w: u32, h: u32) -> (u32, u32) {
-    let v = VIEW.load(Ordering::Relaxed);
-    if v == 0 || w == 0 || h == 0 {
+    let asked = ASKED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .filter(|(_, at)| at.elapsed() < Duration::from_secs(2))
+        .map(|(w, _)| w);
+    let shell = VIEW.load(Ordering::Relaxed);
+    scale_within(view_bounds(shell, asked), w, h)
+}
+
+fn scale_within((mw, mh): (u32, u32), w: u32, h: u32) -> (u32, u32) {
+    if w == 0 || h == 0 {
         return SIZE;
     }
-    let (mw, mh) = ((v >> 32) as u32, v as u32);
     let width = mw
         .min(w)
         .min((u64::from(mh) * u64::from(w) / u64::from(h)) as u32);
@@ -2745,9 +2781,16 @@ fn typed_words(request: &Value) -> impl Iterator<Item = &str> {
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
     // A picture, not a press: the newest thumbnail of a source or scene (see `thumbnails_watch`),
-    // as a PNG data URI, or null when there is none yet. It never starts the engine.
+    // as a PNG data URI (JPEG with `"format": "jpeg"`, much smaller for a phone), or null when
+    // there is none yet. It never starts the engine.
     if request["op"] == "thumbnail" {
         let id = request["id"].as_str().unwrap_or_default();
+        if request["format"] == "jpeg" {
+            let jpeg = state
+                .thumbnail_frame(id)
+                .and_then(|f| jpeg_uri(f, thumbnail_width(request)));
+            return serde_json::json!({"ok": true, "thumbnail": jpeg});
+        }
         let png = state.thumbnail_frame(id).map(|f| {
             let png = studio_video::sources::encode_png(&studio_video::frame::Frame {
                 width: f.width,
@@ -3273,8 +3316,12 @@ mod tests {
                 .unwrap()
                 .iter()
                 .find(|i| i["kind"] == "recording")
-                .map(|i| i["phase"].clone());
-            if phase == Some(json!("recording")) {
+                .cloned();
+            if phase.as_ref().is_some_and(|i| i["phase"] == "recording") {
+                assert!(
+                    phase.unwrap()["elapsed_us"].is_u64(),
+                    "the recording says how long it is"
+                );
                 return t.elapsed();
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -3656,6 +3703,15 @@ mod tests {
         assert_eq!(view_size(1920, 1080), (1000, 562));
         set_view_size(0, 0);
         assert_eq!(view_size(1920, 1080), SIZE);
+    }
+
+    #[test]
+    fn a_phone_asking_for_small_pictures_does_not_shrink_the_computers_view() {
+        let window = (1920u64 << 32) | 1080;
+        assert_eq!(view_bounds(window, Some(320)), (1920, 1080));
+        assert_eq!(view_bounds(0, Some(320)), SIZE);
+        assert_eq!(view_bounds(0, Some(1280)), (1280, 720));
+        assert_eq!(view_bounds(window, None), (1920, 1080));
     }
 
     #[test]

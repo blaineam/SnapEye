@@ -280,6 +280,11 @@ cleanup_loudness
   drawing order with their rectangles, fit, crops, mirroring and borders, without titles or
   overlays. It is drawn on the processor from the shrunk source pictures, never on the program's
   GPU path, and is skipped while the show is behind.
+- **Pictures over the web request.** `{"op":"thumbnail","id"}` answers a PNG data URI; add
+  `"format":"jpeg"` (and optionally `"w"`) for a far smaller JPEG. `{"op":"picture","which":"program"|"preview","w"}`
+  answers a JPEG no wider than `w`; asking never makes the computer's own view smaller.
+- **Recording time.** The `recording` item carries `elapsed_us` while a recording runs (paused time
+  left out); read it again with each poll rather than keeping a clock of your own.
 - **How a picture fits a rectangle** (layers and layout tiles alike): never stretched. The layer's
   own crop and zoom are applied first. Cameras, phones, NDI, clips and images then **cover** the
   rectangle, with the overflow trimmed equally from both sides (anchored at the centre). Screens,
