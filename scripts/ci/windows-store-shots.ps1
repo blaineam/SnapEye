@@ -220,22 +220,34 @@ function Wait-Studio {
     }
     return $false
 }
+# A redraw makes new picture elements: wait until every one on screen has its picture again.
+function Wait-Picture {
+    for ($i = 0; $i -lt 40; $i++) {
+        if ((Invoke-StudioPage "String([...document.querySelectorAll('#stage img[data-live=program]')].every((i) => i.complete && i.naturalWidth > 0))") -eq 'true') { Start-Sleep -Milliseconds 800; return }
+        Start-Sleep -Milliseconds 250
+    }
+    Fail 'the program picture did not come back'
+}
 function Take-StudioShots([string]$suffix) {
     Check (Wait-Studio) "the sample studio is on screen with the program picture$suffix" "the sample studio did not appear$suffix"
     # The two-up with its name strap on air, the single camera waiting in preview.
     Studio-Press 'preview:demo-two-up'; Studio-Press 'cut'; Studio-Press 'overlay_show' @{ id = 'demo-name-strap' }
     Studio-Press 'preview:demo-single'
     Start-Sleep -Seconds 4
+    Wait-Picture
     Shot "studio-program$suffix" { Snap-Studio "studio-program$suffix" }
     Studio-Press 'overlay_hide' @{ id = 'demo-name-strap' }
     Studio-Press 'preview:demo-screen'; Studio-Press 'cut'; Studio-Press 'preview:demo-pip'
     Start-Sleep -Seconds 4
+    Wait-Picture
     Shot "studio-layout$suffix" { Snap-Studio "studio-layout$suffix" }
     Studio-Press 'preview:demo-two-up'; Studio-Press 'cut'
     Panel 'audio'
+    Wait-Picture
     Shot "studio-audio$suffix" { Snap-Studio "studio-audio$suffix" }
     Close-Panel
     Panel 'rundown'
+    Wait-Picture
     Shot "studio-rundown$suffix" { Snap-Studio "studio-rundown$suffix" }
     Close-Panel
 }

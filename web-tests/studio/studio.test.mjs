@@ -1357,8 +1357,8 @@ if (want("program-uncovered")) {
   for (const [w, h] of [[1362, 860], [1000, 640], [1920, 1080]]) {
     const page = await open("&samples=1&live=1", { viewport: { width: w, height: h } });
     await page.waitForTimeout(300);
-    const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const m = r("#stage .pgmwrap > .mon"), s = r("#stage .sourcestrip"), st = r("#stage"); return { picture: Math.round(m.bottom), strip: Math.round(s.top), stripEnd: Math.round(s.bottom), stage: Math.round(st.bottom), width: Math.round(m.width) }; });
-    check(g.picture <= g.strip + 1 && g.stripEnd <= g.stage + 1 && g.width > 300, `the whole program and the strip fit at ${w}x${h}`, JSON.stringify(g));
+    const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const m = r("#stage .pgmwrap > .mon"), s = r("#stage .sourcestrip"), st = r("#stage"), n = r("#stage .nextchip"); return { next: Math.round(n.top), picture: Math.round(m.bottom), strip: Math.round(s.top), stripEnd: Math.round(s.bottom), stage: Math.round(st.bottom), width: Math.round(m.width) }; });
+    check(g.next >= g.picture - 1 && g.picture <= g.strip + 1 && g.stripEnd <= g.stage + 1 && g.width > 300, `the whole program and the strip fit at ${w}x${h}`, JSON.stringify(g));
     await page.context().close();
   }
 }

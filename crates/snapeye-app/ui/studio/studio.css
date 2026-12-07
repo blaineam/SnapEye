@@ -382,5 +382,7 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .card h2 > .muted { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; }
 .pgmwrap > .mon > .tag { display: none; }
 @media (min-width: 761px) {
-  body:not(.preview-mode) .nextchip { top: 44px; right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  /* its own row between the picture and the strip: on the picture it always covered something */
+  body:not(.preview-mode) .nextchip { position: static; margin: 8px auto 0; width: fit-content; white-space: nowrap; }
+  body:not(.preview-mode) .livestage { width: min(100%, calc((100cqh - 156px) * 16 / 9)); }
 }

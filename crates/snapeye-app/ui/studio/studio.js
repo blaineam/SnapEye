@@ -192,6 +192,7 @@ function render(force) {
   }
   lastBanner = lastBanner; renderBanners(s);
   patchLive(document, s);
+  queueMicrotask(paintLive);   // a redraw makes new picture elements: give them the picture at once
 }
 
 $("#mainsrc").addEventListener("change", (e) => { send("set_preview", e.target.value); send("cut"); });
