@@ -69,11 +69,18 @@ impl<T> SegmentRing<T> {
         }
     }
 
-    /// Add the newest piece and forget what is no longer needed.
+    /// Add a finished piece and forget what is no longer needed. Pieces are finished on their own
+    /// threads, so a short one can arrive before the longer one recorded ahead of it: each goes in
+    /// by the time it starts, not by when it arrives.
     pub fn push(&mut self, segment: Segment<T>) {
         self.total += segment.duration;
         self.total_bytes += segment.bytes;
-        self.segments.push_back(segment);
+        let at = self
+            .segments
+            .iter()
+            .rposition(|s| s.origin <= segment.origin)
+            .map_or(0, |i| i + 1);
+        self.segments.insert(at, segment);
         // Drop the oldest while the rest still covers the wanted length.
         while self.segments.len() > 1
             && self
@@ -291,6 +298,26 @@ mod tests {
         let r = ring_of(30, 5);
         assert_eq!(r.buffered().as_secs(), 10);
         assert_eq!(r.len(), 5, "nothing is thrown away before it is old enough");
+    }
+
+    #[test]
+    fn a_short_piece_that_finishes_first_does_not_displace_the_one_before_it() {
+        // A save just after a regular cut: the one-frame piece is encoded before the full one.
+        let mut r = ring_of(6, 2);
+        r.push(Segment {
+            origin: 6 * S,
+            duration: S / 60,
+            bytes: 1,
+            data: 6,
+        });
+        r.push(seg(4, 2, 100));
+        let picked = r.select(6);
+        let origins: Vec<u32> = picked.iter().map(|s| s.data).collect();
+        assert_eq!(origins, [0, 2, 4, 6]);
+        assert!(
+            picked.windows(2).all(|w| w[0].end() == w[1].origin),
+            "the saved pieces follow each other with no gap"
+        );
     }
 
     #[test]
