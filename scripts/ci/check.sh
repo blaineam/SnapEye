@@ -11,4 +11,4 @@ for _ in 1 2 3 4 5 6; do sleep 8
   id=$(gh run list --workflow compile-check.yml --event workflow_dispatch --limit 5 --json databaseId,createdAt --jq "[.[]|select(.createdAt >= \"$now\")][0].databaseId")
   [ -n "$id" ] && [ "$id" != null ] && break; done
 echo "compile check run $id"
-gh run watch "$id" --exit-status --interval 30 >/dev/null 2>&1 && echo "compile check: PASS" || { echo "compile check: FAIL"; gh run view "$id" --json jobs --jq '.jobs[]|select(.conclusion=="failure")|"  failed: \(.name) \(.databaseId)"'; exit 1; }
+gh run watch "$id" --exit-status --interval 90 >/dev/null 2>&1 && echo "compile check: PASS" || { echo "compile check: FAIL"; gh run view "$id" --json jobs --jq '.jobs[]|select(.conclusion=="failure")|"  failed: \(.name) \(.databaseId)"'; exit 1; }

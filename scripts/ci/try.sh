@@ -15,7 +15,7 @@ id=""; for _ in 1 2 3 4 5 6 7 8; do sleep 8
   [ -n "$id" ] && [ "$id" != null ] && break; done
 [ -n "$id" ] && [ "$id" != null ] || { echo "no run started for $wf on $br"; exit 1; }
 echo "run $id ($wf on $br); waiting"
-gh run watch "$id" --interval 30 >/dev/null 2>&1 || true
+gh run watch "$id" --interval 180 >/dev/null 2>&1 || true
 gh run view "$id" --json conclusion,jobs --jq '"conclusion: " + (.conclusion//"?"), (.jobs[]|select(.conclusion=="failure")|"  FAILED " + (.databaseId|tostring) + "\t" + .name)'
 ok=$(gh run view "$id" --json conclusion --jq .conclusion)
 git push -q origin ":refs/heads/$br" || true
