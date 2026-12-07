@@ -41,7 +41,11 @@ final class StudioHost: @unchecked Sendable {
         let label = String(json.prefix(90))
         let asked = Date()
         let onMain = Thread.isMainThread
+        // A press that never returns must still show in the diary (a Stop that left the phase at "recording" on CI).
+        let record = label.contains("\"record\"")
+        if record { ReaderTrace.note("dispatch record asked, " + FFIFlight.snapshot()) }
         lock.lock(); defer { lock.unlock() }
+        if record { ReaderTrace.note("dispatch record has the lock") }
         let waited = Date().timeIntervalSince(asked) * 1000
         let started = Date()
         defer {

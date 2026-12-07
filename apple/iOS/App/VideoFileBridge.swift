@@ -166,6 +166,7 @@ enum VideoFileBridge {
             guard let handle else { return -1 }
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeRetainedValue()
             let started = Date()
+            ReaderTrace.note("writer finish begin")
             let n = Int64((try? writer.finish()) ?? -1)
             ReaderTrace.note("writer finish \(n) pictures in \(String(format: "%.0f", Date().timeIntervalSince(started) * 1000)) ms")
             return n
