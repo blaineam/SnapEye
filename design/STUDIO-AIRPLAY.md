@@ -10,13 +10,13 @@ has been tried against an Apple TV yet; that is on the manual list in `RELEASE-G
 |---|---|---|
 | iPhone, iPad (native app) | Yes | System route picker (`AVRoutePickerView`). Slides go to the TV as an **external display scene** (a second screen, not mirroring) so the audience sees slides while the operator keeps controls. |
 | Mac (native app) | Yes, as a monitor | An AirPlay display chosen in System Settings > Displays appears to macOS as an ordinary monitor, so the normal "window on a selected monitor" output works with no AirPlay code in SnapEye. Mirroring also works but shows the operator screen. |
-| Windows | **No** | No legitimate sender path (below). Use: browser output on a smart TV or streaming stick, Chromecast, NDI to a PC that drives the screen, Miracast (shows up as a monitor), or HDMI. |
-| Linux | **No** | Same as Windows. Miracast is not reliable on Linux; use HDMI, the browser output or Chromecast. |
-| Android | No AirPlay. Cast, browser output and the OS's own "Smart View/Cast screen" (shows up as a display). |
-| Browser (SnapEye web app) | No from the page itself. Safari has a native AirPlay button on `<video>` elements, so a user can AirPlay a Safari tab to an Apple TV from Safari's own menu (the browser output page works for this). |
+| Windows | **No** | No legitimate sender path (below). Use: Chromecast, NDI to a PC that drives the screen, Miracast (shows up as a monitor), or HDMI. |
+| Linux | **No** | Same as Windows. Miracast is not reliable on Linux; use HDMI or Chromecast. |
+| Android | No AirPlay. Cast and the OS's own "Smart View/Cast screen" (shows up as a display). |
+| Browser (SnapEye web app) | No from the page itself. Safari has a native AirPlay button on `<video>` elements, so a user can AirPlay a Safari tab to an Apple TV from Safari's own menu. |
 
-Apple TV has **no web browser**, so "open the browser output on the Apple TV" is not an option; the
-browser output works on smart TVs (Samsung, LG, Sony, Google TV), Fire TV and any tablet or laptop.
+The browser slides output is for the computer that runs Studio only: over the network it could not be
+made safe. To reach a TV use a cable, Chromecast, AirPlay (Apple) or NDI.
 
 ## Why not Windows and Linux
 
@@ -64,7 +64,7 @@ Windows) need nothing from SnapEye.
 
 1. iPhone/iPad app to an Apple TV: external display scene shows the slide while the phone shows controls.
 2. Mac with an AirPlay display added in System Settings: output picker lists it, identify flashes there.
-3. Safari on a Mac sending the browser output page to an Apple TV through Safari's AirPlay menu.
+3. Safari on the Mac itself showing the browser output, sent to an Apple TV through Safari's AirPlay menu.
 
 ## Sources
 

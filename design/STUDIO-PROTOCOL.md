@@ -1150,8 +1150,7 @@ guest after the link dropped). When a guest is really there the host presses the
 (a source and scene named for them, a mixer input) and pushes their picture; their sound is heard only
 while admitted and not muted. Host cues for target `guests` (`admit`, `hold`, `mute`, `remove`) drive
 the transport; `remove` hangs up. Reaching a guest outside the local network needs a route for the
-media (a VPN or an open port); no relay server is built, and the signalling mailbox is not wired to
-guests yet (the answer is pasted).
+media (a VPN or an open port); no relay server is built, and the answer code is carried back by hand (there is no mailbox).
 
 **Host work the engine asks for.** The tick drains `Studio::take_host_cues` into a bus read by
 target: `guests` as above; `destinations` `{type:"enable", only:[ids]}` turns on exactly those

@@ -234,9 +234,8 @@ only wants the cameras never sees it.
 - **Outputs**, each chosen per output and hidden when the platform cannot do it: **physical displays**
   (a borderless full-screen window on each selected monitor, with a live preview and identify), **stage
   or confidence display** (current and next slide, notes, timer) on its own output, **alpha/key output**
-  for lower thirds over camera, **NDI** out, **any browser or smart TV** at a local address (a web page
-  that follows the show over WebSocket: the universal fallback and the easiest way to reach tablets,
-  smart TVs and streaming sticks), **Chromecast** (Google Cast CASTV2 protocol, sending the slides as
+  for lower thirds over camera, **NDI** out, **a web browser on this computer** (a page that follows the show over
+  WebSocket; not offered across the network, where it could not be made safe), **Chromecast** (Google Cast CASTV2 protocol, sending the slides as
   images or a local low-latency HLS stream to the default media receiver), **AirPlay** (native system
   APIs on Apple platforms; on Windows and Linux only where a receiver and an open protocol path exist,
   to be researched and reported honestly), and **Miracast/wireless displays** where the OS presents them
@@ -367,8 +366,8 @@ New crates beside the existing ones, so the capture app and Studio share what th
   ingest. YouTube also accepts captions POSTed to a signed ingestion URL, whose layout YouTube
   gives only to caption vendors; the POST client is built to deliver without loss or repeats but
   its body format is unverified. Neither has been tried against YouTube.
-- **Phone sources and remote control.** A mailbox on the remote server lets a phone's answer return
-  by itself; `POST /api/studio` carries cues, the switcher, faders and standby; MIDI and Stream Deck
+- **Phone sources and remote control.** A phone camera's answer code is carried back by hand; the paired
+  apps' `POST /api/studio` carries cues, the switcher, faders and standby; MIDI and Stream Deck
   map to the same presses and options. All of them go through one `SurfaceController`.
 
 ## The browser is a second client
