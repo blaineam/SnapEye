@@ -211,6 +211,10 @@ struct VState {
     /// A head picture was being decoded when its head became the window: (the head's epoch
     /// then, the window's epoch since). That picture is the window's next one.
     carry: Option<(u64, u64)>,
+    /// When the seek still waiting in `seek_to` was asked for.
+    asked: std::time::Instant,
+    /// Which threads are waiting for work with a decoder in hand.
+    idle: [bool; 2],
     /// A picture has been decoded at least once.
     had: bool,
     /// The target of a seek whose first picture has not arrived yet.
@@ -224,6 +228,10 @@ struct VState {
     logged: bool,
     aborts: Vec<AbortFn>,
 }
+
+/// How long a seek may wait for the window's thread to finish the read it is in before the
+/// other thread, if it is free, takes the window over and makes the seek on its own decoder.
+const TAKE_OVER: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// What a decoder thread is about to do: feed the window or the head.
 enum Job {
@@ -273,7 +281,9 @@ fn video_worker(
                     st.head_seek = false;
                     break (Job::Head(st.head_epoch), jump);
                 }
+                st.idle[me] = dec.is_some();
                 st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
+                st.idle[me] = false;
             }
         };
         let d = dec
@@ -368,6 +378,8 @@ impl ClipVideo {
                 head_epoch: 0,
                 main: 0,
                 carry: None,
+                asked: std::time::Instant::now(),
+                idle: [false; 2],
                 had: false,
                 landing: None,
                 land_gap: None,
@@ -449,6 +461,17 @@ impl ClipVideo {
         let (lock, cv) = &*self.shared;
         let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
         st.want = pos_us;
+        if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && st.idle[1 - st.main] {
+            // The window's decoder has not come back to make the seek: the other one makes it.
+            st.main = 1 - st.main;
+            st.epoch += 1;
+            st.carry = None;
+            st.head.clear(); // its decoder is leaving; the one left behind decodes it again
+            st.head_seek = true;
+            st.head_eof = false;
+            st.head_epoch += 1;
+            cv.notify_all();
+        }
         let first = st.frames.front().map(|f| f.pts);
         let last = st.frames.back().map(|f| f.pts);
         // Outside what has been decoded (before it, or too far past it): decode from here.
@@ -498,6 +521,9 @@ impl ClipVideo {
                 _ => None,
             };
             st.frames.clear();
+            if st.seek_to.is_none() {
+                st.asked = std::time::Instant::now();
+            }
             st.seek_to = Some(pos_us);
             st.landing = Some(pos_us);
             st.epoch += 1;
@@ -660,6 +686,10 @@ struct AState {
     /// As in the picture's state: which thread feeds the window, and the head chunk in flight.
     main: usize,
     carry: Option<(u64, u64)>,
+    /// When the seek still waiting in `seek_to` was asked for.
+    asked: std::time::Instant,
+    /// Which threads are waiting for work with a decoder in hand.
+    idle: [bool; 2],
     /// The last of the window before a head swap, so a read just behind the new position (a
     /// crossfade tail at a loop wrap) is still served.
     prev: Vec<f32>,
@@ -709,7 +739,9 @@ fn audio_worker(
                     st.head_seek = false;
                     break (Job::Head(st.head_epoch), jump);
                 }
+                st.idle[me] = dec.is_some();
                 st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
+                st.idle[me] = false;
             }
         };
         let d = dec
@@ -791,6 +823,8 @@ impl ClipAudio {
                 head_epoch: 0,
                 main: 0,
                 carry: None,
+                asked: std::time::Instant::now(),
+                idle: [false; 2],
                 prev: Vec::new(),
                 prev_base: 0,
                 had: false,
@@ -899,6 +933,17 @@ impl ClipAudioSource for ClipAudio {
         let Ok(mut st) = lock.try_lock() else {
             return 0; // the decoder holds the lock for an instant: a short read, not a wait
         };
+        if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && st.idle[1 - st.main] {
+            // As for the pictures: a decoder stuck in a read must not hold up a seek.
+            st.main = 1 - st.main;
+            st.epoch += 1;
+            st.carry = None;
+            st.head.clear();
+            st.head_seek = true;
+            st.head_eof = false;
+            st.head_epoch += 1;
+            cv.notify_all();
+        }
         let have_from = st.base;
         let have_to = st.base + (st.samples.len() / 2) as u64;
         let head_to = st.head_at + (st.head.len() / 2) as u64;
@@ -938,6 +983,9 @@ impl ClipAudioSource for ClipAudio {
             st.samples.clear();
             st.base = start_frame;
             st.end = start_frame;
+            if st.seek_to.is_none() {
+                st.asked = std::time::Instant::now();
+            }
             st.seek_to = Some(start_frame);
             st.epoch += 1;
             st.eof = false;

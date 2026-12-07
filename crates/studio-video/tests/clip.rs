@@ -1000,6 +1000,73 @@ fn a_loop_wrap_shows_every_picture_while_the_other_decoder_is_busy() {
     drop((let_main_go, let_spare_go));
 }
 
+#[test]
+fn a_seek_does_not_wait_for_sound_decoder_that_is_stuck() {
+    use studio_core::audio_track::ClipAudioSource;
+    // The window's decoder hangs at frame 80 000; the other one goes on to 200 000.
+    let (main, let_main_go) = hanging(80_000);
+    let (spare, let_spare_go) = hanging(200_000);
+    let mut audio = studio_video::clip::ClipAudio::with_spare(main, Some(spare), 200_000);
+    assert!(audio.wait_ready(72_000, 30_000));
+    let began = Instant::now();
+    while !audio.head_ready() {
+        assert!(began.elapsed() < Duration::from_secs(30), "no head");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let mut buf = vec![0f32; 960];
+    while audio.read(20_000, &mut buf) < 480 {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    std::thread::sleep(Duration::from_millis(100)); // it reads on, into the hang
+    let jumped = Instant::now();
+    while audio.read(150_000, &mut buf) < 480 {
+        assert!(
+            jumped.elapsed() < Duration::from_secs(5),
+            "no sound after the seek"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(buf[0], 150_000.0, "sound from the wrong place");
+    drop((let_main_go, let_spare_go));
+}
+
+#[test]
+fn a_seek_does_not_wait_for_picture_decoder_that_is_stuck() {
+    let (main, let_main_go) = hanging(20);
+    let (spare, let_spare_go) = hanging(2_000);
+    let info = studio_video::clip::ClipInfo {
+        duration_us: 2_000 * 40_000,
+        width: 2,
+        height: 2,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    let mut video = studio_video::clip::ClipVideo::with_spare(main, Some(spare), info, None);
+    let began = Instant::now();
+    while !video.head_ready() {
+        assert!(began.elapsed() < Duration::from_secs(30), "no head");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    video.frame_at(9 * 40_000);
+    std::thread::sleep(Duration::from_millis(100)); // it reads on, into the hang
+    let jumped = Instant::now();
+    loop {
+        if let Some(f) = video.frame_at(1_000 * 40_000) {
+            if f.pts == 1_000 * 40_000 {
+                break;
+            }
+        }
+        assert!(
+            jumped.elapsed() < Duration::from_secs(5),
+            "no picture after the seek"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop((let_main_go, let_spare_go));
+}
+
 #[cfg(not(windows))]
 #[test]
 fn a_decoder_process_that_stops_answering_is_noticed() {

@@ -181,6 +181,8 @@ struct Pipe {
     out: ChildStdout,
     /// Something has come out of it (the first answer is allowed longer: starting takes a while).
     fed: bool,
+    /// How long the first answer may take.
+    start_patience: std::time::Duration,
 }
 
 /// Where a decoder's current process can be reached from another thread, to stop a read that is
@@ -225,6 +227,7 @@ impl Pipe {
             child,
             out,
             fed: false,
+            start_patience: crate::clip::PREP_TIMEOUT,
         })
     }
 }
@@ -232,6 +235,10 @@ impl Pipe {
 /// A decoder process that has given nothing for this long while being read is hung (a local
 /// file decodes far faster; `gst-launch-1.0` has been seen never to end): it is restarted.
 const STALLED: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How long a decoder process just started may stay silent before it is started once more (the
+/// second one is given [`crate::clip::PREP_TIMEOUT`], for a computer that is merely slow).
+const FIRST_ANSWER: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Read from a decoder's pipe, giving up with `TimedOut` when nothing arrives for `patience`.
 pub fn read_or_stall(
@@ -271,7 +278,7 @@ impl Pipe {
             let patience = if self.fed {
                 STALLED
             } else {
-                crate::clip::PREP_TIMEOUT
+                self.start_patience
             };
             match read_or_stall(&mut self.out, &mut buf[got..], patience) {
                 Ok(0) => break,
@@ -351,7 +358,7 @@ impl VideoDecoder for GstVideo {
 
     fn next(&mut self) -> Option<Frame> {
         for attempt in 0..2 {
-            match self.try_next() {
+            match self.try_next(attempt) {
                 Ok(f) => return f,
                 Err(Stalled) => {
                     eprintln!(
@@ -369,12 +376,15 @@ impl VideoDecoder for GstVideo {
 }
 
 impl GstVideo {
-    fn try_next(&mut self) -> Result<Option<Frame>, Stalled> {
+    fn try_next(&mut self, attempt: u32) -> Result<Option<Frame>, Stalled> {
         if self.pipe.is_none() {
             let spawned = Pipe::spawn(&video_pipeline(&self.path, self.fps), &self.killer);
-            let Some(spawned) = spawned else {
+            let Some(mut spawned) = spawned else {
                 return Ok(None);
             };
+            if attempt == 0 {
+                spawned.start_patience = FIRST_ANSWER;
+            }
             self.pipe = Some(spawned);
             self.next_index = 0;
         }
@@ -443,7 +453,7 @@ impl AudioDecoder for GstAudio {
 
     fn next(&mut self) -> Option<Vec<f32>> {
         for attempt in 0..2 {
-            match self.try_next() {
+            match self.try_next(attempt) {
                 Ok(c) => return c,
                 Err(Stalled) => {
                     eprintln!("studio: the clip's sound decoder stopped answering (try {attempt})");
@@ -458,11 +468,14 @@ impl AudioDecoder for GstAudio {
 }
 
 impl GstAudio {
-    fn try_next(&mut self) -> Result<Option<Vec<f32>>, Stalled> {
+    fn try_next(&mut self, attempt: u32) -> Result<Option<Vec<f32>>, Stalled> {
         if self.pipe.is_none() {
-            let Some(spawned) = Pipe::spawn(&audio_pipeline(&self.path), &self.killer) else {
+            let Some(mut spawned) = Pipe::spawn(&audio_pipeline(&self.path), &self.killer) else {
                 return Ok(None);
             };
+            if attempt == 0 {
+                spawned.start_patience = FIRST_ANSWER;
+            }
             self.pipe = Some(spawned);
             self.next_frame = 0;
         }
