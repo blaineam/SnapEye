@@ -78,6 +78,11 @@ final class SnapEyeUITests: XCTestCase {
         let scenesRail = studio.descendants(matching: .any)["studio-rail-scenes"]
         XCTAssertTrue(scenesRail.waitForExistence(timeout: 20))
         scenesRail.click()
+        // The layouts panel: every choice is there and one can be pressed.
+        for layout in ["full-content", "pip-br", "side-by-side", "gallery-4"] {
+            XCTAssertTrue(studio.descendants(matching: .any)["studio-layout-" + layout].waitForExistence(timeout: 10), "layout choice \(layout)")
+        }
+        studio.descendants(matching: .any)["studio-layout-side-by-side"].click()
         let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-' AND label CONTAINS[c] 'sample'")).firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 20), "a SAMPLE badge on a sample scene")
         let clear = studio.buttons["studio-clear-samples"]
