@@ -1,7 +1,7 @@
 SnapEye Studio is free. It has no sign-in, no accounts, no user-generated content shared between people, and no in-app purchases, so there is no demo account.
 
 PURPOSE AND AUDIENCE
-SnapEye Studio is a small production studio for people who present, teach, record or live-stream: teachers, trainers, presenters, small teams, creators. It puts a camera app, screen recorder, slide presenter and stream switcher in one app. The free SnapEye app for Mac and PC from https://wemiller.com/tools/snapeye/ is the companion for people who also want to use their phone as a wireless camera or remote.
+A small production studio for people who present, teach, record or live-stream. It puts a camera app, screen recorder, slide presenter and stream switcher in one app. The free SnapEye app for Mac and PC from https://wemiller.com/tools/snapeye/ is the companion for people who also want to use their phone as a wireless camera or remote.
 
 WHAT WORKS ON THIS DEVICE ALONE (no computer needed)
 1. Studio tab, "Studio": a live switcher. It opens with a sample studio. Tap a scene to put it on air; under Scenes, switch on this device's camera; open Titles and Audio; press Record. Recordings are in the SnapEye folder in Files. "Clear samples" removes them.
@@ -13,8 +13,8 @@ WHAT WORKS ON THIS DEVICE ALONE (no computer needed)
 WHAT USES THE FREE COMPANION APP ON A COMPUTER
 Camera (this phone as a wireless camera for the computer) and Remote (run the computer's recording and Studio). To pair:
 Camera: 1) On the computer, open SnapEye and choose Phone camera; it shows a link and a QR code. 2) On the phone, open Camera, tap Scan code, allow the camera. 3) The phone shows an answer code; paste it into the computer, or let the computer scan it. The status turns to Streaming.
-Remote: 1) On the computer, open SnapEye's settings and show the phone remote code. 2) On the phone, open Remote, tap Scan code, allow Local Network. The computer's buttons appear, and "Open the computer's Studio".
-Both devices must be on the same network. A screen recording of both is attached to our reply in Resolution Center.
+Remote: 1) On the computer, in SnapEye's Settings turn on Phone remote and choose Pair a phone: a QR code, good once, for 2 minutes. 2) On the phone, open Remote, tap Scan code, allow Local Network. 3) The phone shows a number; on the computer check it and choose Allow. The computer's buttons appear, and "Open the computer's Studio". Encrypted (TLS 1.3, pinned to that computer).
+Both on the same network. A recording of both is attached in Resolution Center.
 
 EXTERNAL SERVICES AND NETWORK
 SnapEye has no server of its own and no analytics. It contacts only:
@@ -28,7 +28,7 @@ PERMISSIONS (each asked only when the feature is first used)
 Camera: phone camera for the computer, scanning pairing codes, the camera in Studio. Microphone: sound for the computer, recordings, Studio levels. Local Network: reaching the computer on the same network. Photos (add only): saving screenshots and recordings. Speech Recognition: optional; on-device only, so the slide autopilot can follow what is said. Screen Broadcast: the system sheet, for screen recording.
 
 REGIONS
-The app works the same in every country where it is offered. No regional content or feature differences.
+No regional content or feature differences.
 
 REGULATED INDUSTRIES AND THIRD-PARTY MATERIAL
 Not for a regulated industry. Bundled title fonts (Inter, Montserrat, Oswald, Bebas Neue, Playfair Display, Lora, JetBrains Mono, Pacifico, Noto Sans) use the SIL Open Font License 1.1. Sample studio camera pictures are Pexels stock photos (Pexels licence); its graphics and sound are original. The app is open source (AGPL-3.0, https://github.com/blaineam/SnapEye) and uses MillerKit (MIT) and WebRTC (BSD-3-Clause). 

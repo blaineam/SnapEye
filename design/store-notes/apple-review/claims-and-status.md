@@ -3,10 +3,10 @@
 First checked against bc6cdd7, re-checked against main on 2026-12-06 after the iOS rework (0c87d6f4 .. 4114288a).
 
 ## Verified in code
-- No accounts or sign-in: no auth code in `apple/iOS/App`; only credential is the remote pairing token in the Keychain (`Keychain.swift`).
+- No accounts or sign-in: no auth code in `apple/iOS/App`; only credential is this phone's pairing key for the user's own computer, in the Keychain (`Keychain.swift`).
 - No purchases: no StoreKit use in `apple/iOS` or `SnapEyeKit`. MillerKit hides its donation row in App Store builds (`Distribution.allowsExternalFundingLinks`).
 - No user-generated content shared between users: nothing in the iOS app sends content to other users. Not reachable from the iOS UI: guests, chat comments, phone pairing from the Studio tab (engine features exist in `crates/studio-host`, iOS views do not show them).
-- Network hosts: no hard-coded hosts in the iOS Swift code except `stun:stun.l.google.com:19302` (`WebRTCCameraLink.swift:47`, only when the computer's offer contains a `srflx` address). Remote uses `http(s)://<computer>/?t=token` from the pairing link (`Remote.swift`). MillerKit: `mailto:` feedback, `wemiller.com` pages, App Store review link (the ElevenLabs client in MillerKit is a separate product the app does not link).
+- Network hosts: no hard-coded hosts in the iOS Swift code except `stun:stun.l.google.com:19302` (`WebRTCCameraLink.swift:47`, only when the computer's offer contains a `srflx` address). Remote uses TLS 1.3 to the computer, accepting only the key named in its `snapeye://pair` code, after the computer allows the phone (`Remote.swift`). MillerKit: `mailto:` feedback, `wemiller.com` pages, App Store review link (the ElevenLabs client in MillerKit is a separate product the app does not link).
 - Streaming: RTMP/RTMPS/SRT/WHIP, address typed by the user, service presets in `crates/studio-io/src/presets.rs` (Mux, Twitch, Cloudflare have addresses; the rest ask the user). NDI is hidden on iOS (`StudioNDI.swift`, b16b752).
 - No download of code or models: the only downloader (`studio-video/src/neural.rs`, curl) has no caller in `studio-host` or `studio-host-ffi`.
 - Permissions: `Info.plist` strings: camera, microphone, local network, Photos add-only, speech recognition (`requiresOnDeviceRecognition = true`). Background mode `audio`.

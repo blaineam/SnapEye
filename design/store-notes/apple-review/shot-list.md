@@ -7,7 +7,7 @@ so the first-launch state shows. Every step below is on main (checked in code, n
 | --- | --- | --- |
 | 0:00 | Tap the SnapEye icon. | Launch; the Camera tab with Scan code and Try without a computer. |
 | 0:05 | Camera: Try without a computer, allow Camera, Flip camera, Back to pairing. | The phone's own picture, "Sample: not sent anywhere". |
-| 0:14 | Remote: Try without a computer, tap two buttons, Back to pairing. | A sample remote responding. |
+| 0:14 | Remote: Try without a computer, tap two scenes, Done. | A sample remote responding. |
 | 0:22 | Studio tab. Tap a scene; the program changes. | The sample studio on first launch. |
 | 0:30 | Open Scenes, switch on a camera under "Cameras on this device", cut to it. | The phone as a source in its own studio. |
 | 0:40 | Open Titles, pick a design, show it, hide it. | Title designer. |
@@ -18,7 +18,7 @@ so the first-launch state shows. Every step below is on main (checked in code, n
 | 1:15 | Capture tab: Record screen, pick SnapEye Broadcast, Start. Go to the Home Screen, wait 5 s, stop from the red status indicator, return. | The system broadcast sheet and the recording in the list. |
 | 1:30 | Open it: trim and Save trimmed copy; Mark this moment, Save all marked frames (allow Photos). | Trim and stills. |
 | 1:40 | Camera tab (computer in view or cut to it): computer shows Phone camera QR; phone Scan code; show the answer code to the computer; phone says Streaming. Stop. | Companion pairing. |
-| 1:55 | Remote tab: scan the computer's remote code, allow Local Network, Start recording; Open the computer's Studio; Done. | Remote and the computer's Studio. |
+| 1:55 | Computer: Settings, Phone remote on, Pair a phone. Phone, Remote tab: Scan code, allow Local Network; show the number; computer: Allow. Start recording; Open the computer's Studio; Done. | Pairing the computer confirms, then Remote and the computer's Studio. |
 | 2:10 | About button (top right): Version and Privacy Policy. | No account, nothing to buy. |
 
 The system's own screen recording and SnapEye's broadcast cannot run at once on every iOS version: if 1:15 stops the

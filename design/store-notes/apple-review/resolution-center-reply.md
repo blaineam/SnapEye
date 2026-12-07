@@ -26,8 +26,10 @@ Thank you for the review. Here is what you asked for.
    - Camera tab > Try without a computer: this device's camera on screen, sent nowhere.
    - Remote tab > Try without a computer: a sample remote whose buttons respond.
    - To use Camera and Remote with a computer, install the free SnapEye app for Mac and PC from
-     https://wemiller.com/tools/snapeye/. On the computer open Phone camera (or show the phone remote code in
-     settings); on the phone tap Scan code. The attached recording shows both.
+     https://wemiller.com/tools/snapeye/. For Camera, open Phone camera on the computer and tap Scan code on the
+     phone. For Remote, turn on Phone remote in the computer's Settings, choose Pair a phone, scan the code on the
+     phone, then choose Allow on the computer after checking the number matches. The connection is encrypted and only
+     phones you allow can use it. The attached recording shows both.
 
 4. External services. None of ours: there is no server and no analytics. The app talks to (a) the user's own computer
    on the local network, (b) Google's public STUN server stun.l.google.com:19302 only while pairing a phone camera,
