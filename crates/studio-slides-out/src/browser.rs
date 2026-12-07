@@ -1,9 +1,9 @@
-//! The browser and smart-TV output: a tiny web server on the local network. A page at
-//! `http://<ip>:<port>/?t=<token>&view=main` opens a WebSocket and shows each new slide as a
-//! picture (PNG). Any browser that can open a web page works: smart TVs, streaming sticks,
-//! tablets, laptops. Views are `main`, `stage`, `key` or any name the app registers. The pairing
-//! token is required for the page, the socket and the frame URLs. Slow viewers always get the
-//! newest picture, never a backlog.
+//! The browser output, and the pictures a Chromecast fetches: a tiny web server. A page at
+//! `http://127.0.0.1:<port>/?t=<token>&view=main` opens a WebSocket and shows each new slide as a
+//! picture (PNG), **for a browser on this computer only** ([`BrowserServer::start`]); for casting,
+//! pictures alone are served on the network ([`BrowserServer::start_for_cast`]). Views are `main`,
+//! `stage`, `key` or any name the app registers. The token is required for the page, the socket and
+//! the frame URLs. Slow viewers always get the newest picture, never a backlog.
 
 use std::collections::HashMap;
 use std::io::Write;

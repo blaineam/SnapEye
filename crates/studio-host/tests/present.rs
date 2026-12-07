@@ -367,7 +367,7 @@ fn outputs_browser_registered_and_stage_layouts_through_the_real_host() {
         json!({"elements": [{"id": "x", "kind": "current", "rect": [0.0, 0.0, 1.0, 1.0]}]}),
     );
 
-    // the built-in browser output serves the picture to any TV or tablet
+    // the built-in browser output serves the picture to a browser on this computer
     let s = ok(
         &mut r,
         "pres_output",
@@ -674,10 +674,7 @@ fn ndi_and_airplay_are_listed_honestly() {
     }
     // AirPlay: on Windows and Linux it is listed as unavailable with the reason and the alternatives
     if let Some(a) = outs.iter().find(|o| o["id"] == "airplay") {
-        assert!(
-            a["problem"].as_str().unwrap().contains("browser output"),
-            "{a}"
-        );
+        assert!(a["problem"].as_str().unwrap().contains("Chromecast"), "{a}");
         assert_eq!(
             press(&mut r, "pres_output", json!({"id": "airplay", "on": true}))["ok"],
             false
