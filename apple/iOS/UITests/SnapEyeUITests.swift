@@ -498,6 +498,51 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "no sample scene is left")
     }
 
+    /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
+    /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
+    func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {
+        func applyAll(_ what: String) {
+            openTab("Studio")
+            for layout in ["pip-br", "side-by-side", "gallery-4", "full"] {
+                openPanel("scenes")
+                let b = app.buttons["studio-layout-" + layout]
+                XCTAssertTrue(b.waitForExistence(timeout: 15), "\(layout) is offered (\(what))")
+                b.tap()
+                closePanel()
+                XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 3), "\(layout) on \(what): \(app.staticTexts["studio-message"].exists ? app.staticTexts["studio-message"].label : "")")
+            }
+        }
+        applyAll("the starting scene")
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_DEMO_STUDIO"]
+        app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"; app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"
+        app.launch()
+        openTab("Studio")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).firstMatch.waitForExistence(timeout: 60))
+        applyAll("a sample scene")
+    }
+
+    /// The title designer on this device: start from a preset, see the engine's own preview, type a name, save, show it on air.
+    func testATitleCanBeMadeFromAPresetEditedAndShown() {
+        openTab("Studio")
+        openPanel("titles")
+        let use = app.buttons["studio-title-use-lower-third-bar"]
+        XCTAssertTrue(use.waitForExistence(timeout: 30), "the preset gallery")
+        use.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the editor's preview")
+        XCTAssertTrue(app.buttons["studio-title-play"].exists, "entrance and exit can be previewed")
+        app.buttons["Words"].tap()
+        let name = app.textFields["studio-title-word-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "the named fields")
+        enterText("Alex", in: name)
+        app.buttons["studio-title-done"].tap()
+        let show = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-show-'")).firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 20), "the new title is in the gallery")
+        show.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: show)], timeout: 20), .completed, "the title is on air")
+    }
+
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
         openTab("Studio")
         openPanel("rundown")
