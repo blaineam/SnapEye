@@ -111,6 +111,10 @@ public enum DemoStudioPlan {
             out.append(.press("channel_add", a))
             out.append(.set("gain:" + ch.id, .number(ch.gain_db)))
             out.append(.set("pan:" + ch.id, .number(ch.pan * 100)))          // the pack says -1...1, the fader -100...100
+            // the two voices start with clean-up really working
+            if let bed = ch.bed, !bed.contains("music") {
+                for feature in ["noise", "level", "tone"] { out.append(.press("cleanup_feature", ["id": .string(ch.id), "feature": .string(feature), "on": .bool(true)])) }
+            }
         }
         for s in m.scenes {
             if s.layers.count == 1, let only = s.layers.first, m.media.contains(where: { $0.id == only.source }) {

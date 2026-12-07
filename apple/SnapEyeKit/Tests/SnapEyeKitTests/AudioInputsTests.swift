@@ -64,3 +64,21 @@ final class RefusalWordsTests: XCTestCase {
         }
     }
 }
+
+final class CleanupSwitchTests: XCTestCase {
+    func item(bypass: Bool, on: Bool) throws -> StudioItem {
+        let features = ["noise", "level", "tone"].map { "\"\($0)\":{\"on\":\(on)}" }.joined(separator: ",")
+        let json = "{\"kind\":\"cleanup\",\"channel\":\"a\",\"bypass\":\(bypass),\"features\":{\(features)}}"
+        return try JSONDecoder().decode(StudioItem.self, from: Data(json.utf8))
+    }
+    func testOnMeansNotBypassedAndSomethingWorking() throws {
+        XCTAssertTrue(CleanupSwitch.isOn(try item(bypass: false, on: true)))
+        XCTAssertFalse(CleanupSwitch.isOn(try item(bypass: true, on: true)), "bypassed is off, whatever is set")
+        XCTAssertFalse(CleanupSwitch.isOn(try item(bypass: false, on: false)), "nothing set to work is off")
+    }
+    func testSwitchingKeepsSettingsAndTurnsSomethingOnWhenNothingWas() throws {
+        XCTAssertEqual(CleanupSwitch.presses(on: false, channel: "a", cleanup: try item(bypass: false, on: true)).map(\.id), ["cleanup_bypass"])
+        XCTAssertEqual(CleanupSwitch.presses(on: true, channel: "a", cleanup: try item(bypass: true, on: true)).map(\.id), ["cleanup_bypass"])
+        XCTAssertEqual(CleanupSwitch.presses(on: true, channel: "a", cleanup: try item(bypass: false, on: false)).map(\.id), ["cleanup_bypass", "cleanup_feature", "cleanup_feature", "cleanup_feature"])
+    }
+}

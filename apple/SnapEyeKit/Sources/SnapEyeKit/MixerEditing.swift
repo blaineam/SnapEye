@@ -50,7 +50,8 @@ struct ChannelEditor: View {
                         .accessibilityIdentifier("studio-pan-" + ch.itemID).accessibilityLabel("Pan")
                 }
             }
-            if let slots = ch.raw["slots"]?.array, !slots.isEmpty {
+            // The built-in clean-up (slot 0) is the "Clean up this microphone" switch above, not a second control here.
+            if let slots = ch.raw["slots"]?.array?.filter({ $0["builtin"]?.bool != true }), !slots.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Plug-ins").font(.footnote).foregroundStyle(SE.muted)
                     ForEach(Array(slots.enumerated()), id: \.offset) { i, slot in
@@ -61,10 +62,8 @@ struct ChannelEditor: View {
                             Spacer()
                             Toggle("On", isOn: Binding(get: { !bypass }, set: { on in Task { await model.press("plugin_bypass", arg: ["channel": ch.itemID, "slot": n, "on": !on]) } }))
                                 .labelsHidden().accessibilityIdentifier("studio-plugin-on-\(ch.itemID)-\(n)")
-                            if slot["builtin"]?.bool != true {      // the built-in clean-up stays; its switch is the bypass
-                                Button { Task { await model.press("plugin_remove", arg: ["channel": ch.itemID, "slot": n]) } } label: { Image(systemName: "xmark") }
-                                    .buttonStyle(.borderless).accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
-                            }
+                            Button { Task { await model.press("plugin_remove", arg: ["channel": ch.itemID, "slot": n]) } } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.borderless).accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
                         }
                     }
                 }
@@ -85,6 +84,23 @@ struct ChannelEditor: View {
     }
 
     static func panText(_ v: Double) -> String { v == 0 ? tr("Centre") : v < 0 ? trf("L %lld", Int(-v)) : trf("R %lld", Int(v)) }
+}
+
+/// Whether a channel's clean-up is working, and what switching it asks the engine. It is working when it is not bypassed and
+/// at least one of the everyday treatments is on.
+enum CleanupSwitch {
+    static let features = ["noise", "level", "tone"]
+    static func isOn(_ cleanup: StudioItem) -> Bool {
+        cleanup.raw["bypass"]?.bool != true && features.contains { cleanup.raw["features"]?[$0]?["on"]?.bool == true }
+    }
+    static func presses(on: Bool, channel: String, cleanup: StudioItem) -> [(id: String, arg: [String: Any])] {
+        if !on { return [("cleanup_bypass", ["id": channel, "on": true])] }      // keeps what each treatment was set to
+        var out: [(String, [String: Any])] = [("cleanup_bypass", ["id": channel, "on": false])]
+        if !features.contains(where: { cleanup.raw["features"]?[$0]?["on"]?.bool == true }) {
+            out += features.map { ("cleanup_feature", ["id": channel, "feature": $0, "on": true]) }
+        }
+        return out
+    }
 }
 
 /// The clean-up block in detail: the A/B switch and each feature's strength.

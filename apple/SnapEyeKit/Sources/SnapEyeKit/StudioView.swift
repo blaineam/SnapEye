@@ -386,7 +386,6 @@ public struct StudioView: View {
         }
     }
 
-    static let cleanFeatures = ["noise", "level", "tone"]
 
     private func channelStrip(_ ch: StudioItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -400,8 +399,9 @@ public struct StudioView: View {
             meter(ch.peakDB)
             if let g = s.option("gain:" + ch.itemID) { slider(g, id: "studio-fader-" + ch.itemID, format: { String(format: "%.1f dB", $0) }) }
             if let c = s.cleanup(for: ch.itemID) {
-                let on = Self.cleanFeatures.allSatisfy { c.raw["features"]?[$0]?["on"]?.bool ?? false }
-                Toggle("Clean up this microphone", isOn: Binding(get: { on }, set: { v in Task { for f in Self.cleanFeatures { await model.press("cleanup_feature", arg: ["id": ch.itemID, "feature": f, "on": v]) } } }))
+                // The one switch for clean-up (the engine's built-in first slot): on means it is really working on the sound.
+                let on = CleanupSwitch.isOn(c)
+                Toggle("Clean up this microphone", isOn: Binding(get: { on }, set: { v in Task { for p in CleanupSwitch.presses(on: v, channel: ch.itemID, cleanup: c) { await model.press(p.id, arg: p.arg) } } }))
                     .accessibilityIdentifier("studio-cleanup-" + ch.itemID)
                 if on {
                     HStack {
