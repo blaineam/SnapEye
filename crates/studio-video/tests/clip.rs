@@ -827,6 +827,8 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
     drop(v);
 }
 
+// The GStreamer reader is not built on Windows (Media Foundation reads files there).
+#[cfg(not(windows))]
 #[test]
 fn a_decoder_the_computer_lacks_is_named_not_swallowed() {
     use studio_video::clip_gst::missing_decoder;
