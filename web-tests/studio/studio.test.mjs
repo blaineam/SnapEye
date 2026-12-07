@@ -999,7 +999,8 @@ if (want("panels-three-widths")) {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       const pw = await page.locator("#panel").boundingBox(), sw = await page.locator("#stage").boundingBox();
       check(over <= 0 && pw && pw.width <= w, `${scheme} ${label}: the ${id} panel fits (${Math.round(pw?.width ?? 0)}px)`, `${label} ${id}: overflow ${over}, panel ${JSON.stringify(pw)}`);
-      if (w >= 1200) check(sw.width - pw.width > w * 0.4, `${scheme} ${label}: the picture keeps most of the window beside the ${id} panel`, `picture only ${Math.round(sw.width)}px`);
+      // the panel sits beside the picture, not over it, and the picture still has most of the window
+      if (w >= 1200) check(pw.x >= sw.x + sw.width - 1 && sw.width > w * 0.55, `${scheme} ${label}: the picture keeps most of the window beside the ${id} panel`, `picture ${Math.round(sw.x)}+${Math.round(sw.width)}px, panel at ${Math.round(pw.x)}px`);
       await page.screenshot({ path: join(outDir, `${scheme}-${label}-${id}.png`) });
       await page.keyboard.press("Escape");
     }
