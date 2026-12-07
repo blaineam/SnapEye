@@ -111,9 +111,8 @@ enum StoreArt {
         win.appearance = NSAppearance(named: .darkAqua)
         win.contentView = hosting
         win.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
-        NSApp.setActivationPolicy(.regular)
-        win.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // Never activated: every language gets the same quiet (grey) traffic lights, and the person at the Mac keeps their focus.
+        win.orderFrontRegardless()
         try? await Task.sleep(for: .seconds(seconds))
         guard let frameView = hosting.superview else { return nil }
         frameView.layoutSubtreeIfNeeded()
