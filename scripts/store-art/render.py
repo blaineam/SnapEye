@@ -36,7 +36,9 @@ TARGETS = {
     "play-tablet7": ("1200x1920", 1200, 1920, "tablet", 0.066),
     "play-tablet10": ("2560x1600", 2560, 1600, "tablet", 0.034),
 }
-PLAY_SCENES = {"pairing": "phone-camera-pairing", "camera": "phone-camera-running", "remote": "remote-control", "capture": "screen-capture"}
+# Order is the listing order (design/screens/android/store/README.md says what each capture shows).
+PLAY_SCENES = {"remote": "remote-control", "remote-mixer": "remote-mixer", "camera": "phone-camera-running", "player": "stills",
+               "recordings": "screen-capture", "pairing": "phone-camera-pairing"}
 BG_TOP, BG_BOTTOM = (16, 22, 43), (14, 66, 78)  # indigo to teal, from the icon
 
 

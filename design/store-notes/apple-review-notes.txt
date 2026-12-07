@@ -29,7 +29,7 @@ REGIONS
 The app works the same in every country where it is offered. There is no regional content or feature difference.
 
 REGULATED INDUSTRIES AND THIRD-PARTY MATERIAL
-Not for a regulated industry. Bundled title fonts (Inter, Montserrat, Oswald, Bebas Neue, Playfair Display, Lora, JetBrains Mono, Pacifico, Noto Sans) use the SIL Open Font License 1.1. Sample studio pictures and sound are original, made for this app. The app is open source (AGPL-3.0, https://github.com/blaineam/SnapEye) and uses MillerKit (MIT) and WebRTC (BSD-3-Clause). People stream and record only their own material.
+Not for a regulated industry. Bundled title fonts (Inter, Montserrat, Oswald, Bebas Neue, Playfair Display, Lora, JetBrains Mono, Pacifico, Noto Sans) use the SIL Open Font License 1.1. Sample studio camera pictures are Pexels stock photos (Pexels licence); its graphics and sound are original. The app is open source (AGPL-3.0, https://github.com/blaineam/SnapEye) and uses MillerKit (MIT) and WebRTC (BSD-3-Clause). People stream and record only their own material.
 
 IN-APP PURCHASE
 None. The app is free.

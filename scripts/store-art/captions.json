@@ -132,15 +132,15 @@
   "it": "Abbina con un codice o una scansione QR"
  },
  "remote-control": {
-  "en-US": "Start and stop recording from your phone",
-  "zh-Hans": "用手机开始和停止录制",
-  "ja": "スマートフォンから録画を開始・停止",
-  "de-DE": "Aufnahme vom Handy starten und stoppen",
-  "fr-FR": "Démarrez et arrêtez l'enregistrement depuis votre téléphone",
-  "es-ES": "Inicia y detén la grabación desde el móvil",
-  "ko": "폰에서 녹화 시작과 중지",
-  "pt-BR": "Inicie e pare a gravação pelo celular",
-  "it": "Avvia e ferma la registrazione dal telefono"
+  "en-US": "Run your show from your phone",
+  "zh-Hans": "用手机掌控整场节目",
+  "ja": "スマホから番組を進行",
+  "de-DE": "Steuere deine Sendung vom Handy aus",
+  "fr-FR": "Pilotez votre émission depuis le téléphone",
+  "es-ES": "Dirige tu programa desde el móvil",
+  "ko": "휴대폰으로 방송을 진행하세요",
+  "pt-BR": "Comande seu programa pelo celular",
+  "it": "Gestisci il tuo programma dal telefono"
  },
  "screen-capture": {
   "en-US": "Record your phone's screen with sound",
@@ -152,5 +152,27 @@
   "ko": "폰 화면을 소리와 함께 녹화",
   "pt-BR": "Grave a tela do celular com som",
   "it": "Registra lo schermo del telefono con l'audio"
+ },
+ "remote-mixer": {
+  "en-US": "Mix sound and titles from your phone",
+  "zh-Hans": "用手机调节声音和字幕",
+  "ja": "音声とタイトルもスマホで操作",
+  "de-DE": "Ton und Titel vom Handy mischen",
+  "fr-FR": "Réglez son et titres depuis le téléphone",
+  "es-ES": "Mezcla sonido y rótulos desde el móvil",
+  "ko": "휴대폰으로 소리와 자막을 조절",
+  "pt-BR": "Ajuste som e legendas pelo celular",
+  "it": "Regola audio e titoli dal telefono"
+ },
+ "stills": {
+  "en-US": "Keep full-size stills from your videos",
+  "zh-Hans": "从视频中保存全尺寸画面",
+  "ja": "動画から原寸の静止画を保存",
+  "de-DE": "Standbilder in voller Größe sichern",
+  "fr-FR": "Gardez des images en pleine taille",
+  "es-ES": "Guarda fotogramas a tamaño completo",
+  "ko": "영상에서 원본 크기 사진을 저장",
+  "pt-BR": "Salve quadros em tamanho real",
+  "it": "Salva fotogrammi a grandezza piena"
  }
 }

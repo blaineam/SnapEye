@@ -35,7 +35,8 @@ Thank you for the review. Here is what you asked for.
 5. Regional differences. None. The app works the same everywhere it is offered.
 
 6. Regulated industries and third-party material. Not for a regulated industry. Bundled fonts are under the SIL Open
-   Font License; the sample media is original; the app is open source (AGPL-3.0) with MillerKit (MIT) and WebRTC
+   Font License; the sample camera pictures are Pexels stock
+   photos used under the Pexels licence, the sample graphics and sound are original; the app is open source (AGPL-3.0) with MillerKit (MIT) and WebRTC
    (BSD-3-Clause).
 
 7. In-App Purchase. None. The app is free.
