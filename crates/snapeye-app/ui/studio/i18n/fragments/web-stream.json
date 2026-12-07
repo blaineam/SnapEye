@@ -4039,16 +4039,6 @@
   "pt-BR": "Prévia",
   "zh-Hans": "预览"
  },
- "Browser: slides (any TV or tablet)": {
-  "de": "Browser: Folien (jeder Fernseher oder jedes Tablet)",
-  "es": "Navegador: diapositivas (cualquier televisor o tableta)",
-  "fr": "Navigateur : diapositives (n'importe quel téléviseur ou tablette)",
-  "it": "Browser: diapositive (qualsiasi TV o tablet)",
-  "ja": "ブラウザ: スライド(あらゆるテレビやタブレット)",
-  "ko": "브라우저: 슬라이드 (모든 TV 또는 태블릿)",
-  "pt-BR": "Navegador: slides (qualquer TV ou tablet)",
-  "zh-Hans": "浏览器:幻灯片(任意电视或平板)"
- },
  "NDI: SnapEye Slides": {
   "de": "NDI: SnapEye Slides",
   "es": "NDI: SnapEye Slides",
@@ -8148,5 +8138,15 @@
   "ko": "선택한 곳이 더 이상 설정되어 있지 않습니다. 방송할 곳을 선택하세요.",
   "pt-BR": "Nenhum dos destinos escolhidos continua configurado. Escolha para onde transmitir.",
   "zh-Hans": "所选目标均已不存在。请选择直播目标。"
+ },
+ "Browser: slides (this computer)": {
+  "de": "Browser: Folien (dieser Computer)",
+  "es": "Navegador: diapositivas (este equipo)",
+  "fr": "Navigateur : diapos (cet ordinateur)",
+  "it": "Browser: diapositive (questo computer)",
+  "ja": "ブラウザー: スライド（このコンピューター）",
+  "ko": "브라우저: 슬라이드(이 컴퓨터)",
+  "pt-BR": "Navegador: slides (este computador)",
+  "zh-Hans": "浏览器：幻灯片（本机）"
  }
 }

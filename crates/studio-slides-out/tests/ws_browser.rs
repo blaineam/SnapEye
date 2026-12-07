@@ -45,7 +45,7 @@ fn http_get(port: u16, path: &str) -> (u16, Vec<u8>) {
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     write!(
         s,
-        "GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut buf = Vec::new();
@@ -63,7 +63,7 @@ fn http_get(port: u16, path: &str) -> (u16, Vec<u8>) {
 fn ws_connect(port: u16, path: &str) -> TcpStream {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    write!(s, "GET {path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").unwrap();
+    write!(s, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").unwrap();
     // read the response head byte by byte so no frame bytes are consumed
     let mut head = Vec::new();
     let mut b = [0u8; 1];
@@ -161,4 +161,36 @@ fn viewers_follow_the_show_and_late_joiners_get_the_current_slide() {
         "newest slide is what the slow viewer ends on"
     );
     drop(early);
+}
+
+#[test]
+fn slides_in_a_browser_stay_on_this_computer_and_casting_serves_pictures_only() {
+    let get = |port: u16, path: &str, host: &str| {
+        use std::io::{Read, Write};
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(
+            s,
+            "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+        )
+        .unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).unwrap();
+        String::from_utf8_lossy(&out)
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or("")
+            .to_owned()
+    };
+    let here = BrowserServer::start(0, "tok").unwrap();
+    let own = format!("127.0.0.1:{}", here.port());
+    assert_eq!(get(here.port(), "/?t=tok", &own), "200");
+    assert_eq!(get(here.port(), "/?t=tok", "attacker.example"), "404");
+    let cast = BrowserServer::start_for_cast("tok").unwrap();
+    assert_eq!(
+        get(cast.port(), "/?t=tok", "any"),
+        "404",
+        "no page on the network"
+    );
+    assert_eq!(get(cast.port(), "/ws?t=tok", "any"), "404");
+    assert_eq!(get(cast.port(), "/frame/slides.png?t=wrong", "any"), "401");
 }

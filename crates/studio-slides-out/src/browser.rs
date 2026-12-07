@@ -34,6 +34,8 @@ struct View {
 struct Shared {
     token: String,
     views: Mutex<HashMap<String, View>>,
+    frames_only: bool,
+    hosts: Option<[String; 2]>,
 }
 
 pub struct BrowserServer {
@@ -93,12 +95,23 @@ pub fn new_token() -> String {
 }
 
 impl BrowserServer {
-    /// Listen on every interface (so a TV can reach it). `port` 0 picks a free one.
+    /// The slides in a browser **on this computer** (plain HTTP cannot be made safe for a TV on the
+    /// network, so it is not offered there). `port` 0 picks a free one.
     pub fn start(port: u16, token: &str) -> std::io::Result<Self> {
-        Self::start_on(SocketAddr::from(([0, 0, 0, 0], port)), token)
+        Self::start_on(SocketAddr::from(([127, 0, 0, 1], port)), token)
+    }
+
+    /// For a Chromecast, which fetches the pictures itself: on the network, pictures only (no page,
+    /// no live connection).
+    pub fn start_for_cast(token: &str) -> std::io::Result<Self> {
+        Self::serve(SocketAddr::from(([0, 0, 0, 0], 0)), token, true)
     }
 
     pub fn start_on(addr: SocketAddr, token: &str) -> std::io::Result<Self> {
+        Self::serve(addr, token, false)
+    }
+
+    fn serve(addr: SocketAddr, token: &str, frames_only: bool) -> std::io::Result<Self> {
         let server = Arc::new(tiny_http::Server::http(addr).map_err(std::io::Error::other)?);
         let port = server
             .server_addr()
@@ -108,6 +121,11 @@ impl BrowserServer {
         let shared = Arc::new(Shared {
             token: token.to_owned(),
             views: Mutex::new(HashMap::new()),
+            frames_only,
+            // A page that is not for the network answers only to this computer's own names, so a
+            // web site cannot point a name of its own here (DNS rebinding).
+            hosts: (!frames_only && addr.ip().is_loopback())
+                .then(|| [format!("127.0.0.1:{port}"), format!("localhost:{port}")]),
         });
         let (s, sh) = (server.clone(), shared.clone());
         let thread = std::thread::spawn(move || {
@@ -235,6 +253,14 @@ fn not_found(req: tiny_http::Request) {
 
 fn handle(req: tiny_http::Request, sh: &Arc<Shared>) {
     let (path, q) = query_of(req.url());
+    let wrong_host = sh.hosts.as_ref().is_some_and(|ours| {
+        !req.headers()
+            .iter()
+            .any(|h| h.field.equiv("Host") && ours.iter().any(|o| o == h.value.as_str()))
+    });
+    if wrong_host || (sh.frames_only && !path.starts_with("/frame/")) {
+        return not_found(req);
+    }
     let authed = q.get("t").map(|t| token_eq(t, &sh.token)).unwrap_or(false);
     if !authed {
         let _ = req.respond(

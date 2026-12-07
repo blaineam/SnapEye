@@ -244,7 +244,7 @@ fn http_get(addr: &str, path: &str) -> Vec<u8> {
         .unwrap();
     write!(
         s,
-        "GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut out = vec![];

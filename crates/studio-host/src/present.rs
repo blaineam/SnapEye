@@ -229,6 +229,8 @@ pub struct Outputs {
     stage: StageLayout,
     roles: Vec<(StageRole, StageLayout)>,
     browser: Option<studio_slides_out::browser::BrowserServer>,
+    /// The pictures a Chromecast fetches over the network.
+    cast_pictures: Option<studio_slides_out::browser::BrowserServer>,
     lan: String,
     /// Minutes east of UTC, sent by the page (it knows the time zone) for the stage clock.
     utc_offset_min: i64,
@@ -254,6 +256,7 @@ impl Outputs {
             .map(|r| (r, StageLayout::for_role(r)))
             .collect(),
             browser: None,
+            cast_pictures: None,
             lan: lan_address(),
             utc_offset_min: 0,
             program_on: false,
@@ -267,7 +270,7 @@ impl Outputs {
         for (id, name, content) in [
             (
                 "browser-slides",
-                "Browser: slides (any TV or tablet)",
+                "Browser: slides (this computer)",
                 "slides",
             ),
             ("browser-stage", "Browser: presenter view", "stage"),
@@ -372,7 +375,7 @@ impl Outputs {
                 "slides"
             };
             let s = self.browser.as_ref().expect("started");
-            self.slots[at].spec.address = Some(s.url(&self.lan, view));
+            self.slots[at].spec.address = Some(s.url("127.0.0.1", view));
             return Ok(Box::new(s.output(view, (1280, 720))));
         }
         if let Some(dev) = self.slots[at].cast.clone() {
@@ -387,13 +390,12 @@ impl Outputs {
         dev: &studio_slides_out::cast::CastDevice,
     ) -> Result<Box<dyn PresentationOutput>, String> {
         use studio_slides_out::{cast, cast_auth};
-        if self.browser.is_none() {
-            let s = studio_slides_out::browser::BrowserServer::start(
-                0,
+        if self.cast_pictures.is_none() {
+            let s = studio_slides_out::browser::BrowserServer::start_for_cast(
                 &studio_slides_out::browser::new_token(),
             )
             .map_err(|e| format!("The picture server could not start: {e}"))?;
-            self.browser = Some(s);
+            self.cast_pictures = Some(s);
         }
         let tls = cast::connect_tls(
             std::net::SocketAddr::new(dev.addr, dev.port),
@@ -412,7 +414,7 @@ impl Outputs {
             cast_auth::AuthOutcome::NoAnswer => "Did not prove it is a Chromecast".into(),
             cast_auth::AuthOutcome::Failed(why) => format!("Could not be checked: {why}"),
         });
-        let s = self.browser.as_ref().expect("started");
+        let s = self.cast_pictures.as_ref().expect("started");
         let key: String = dev
             .id
             .chars()
