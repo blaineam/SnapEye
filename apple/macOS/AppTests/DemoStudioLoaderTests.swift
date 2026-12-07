@@ -21,6 +21,11 @@ final class DemoStudioLoaderTests: XCTestCase {
         for s in ["demo-single", "demo-wide-s", "demo-two-up", "demo-pip", "demo-screen", "demo-title"] { XCTAssertTrue(scenes.contains(s), "scene \(s) in \(scenes)") }
         for placeholder in ["wide", "closeup", "standby"] { XCTAssertFalse(scenes.contains(placeholder), "the colour placeholder \(placeholder) is gone: \(scenes)") }
         XCTAssertEqual(loader.lastRefusals, [], "nothing refused")
+        let cue = try XCTUnwrap(items(host).first { $0["id"] as? String == "demo-cue-4" })
+        XCTAssertEqual((cue["actions"] as? [[String: Any]])?.first?["scene"] as? String, "demo-two-up", "the cue puts its scene on: \(cue)")
+        let options = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["options"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(options.first { $0["id"] as? String == "gain:demo-mic-host" }?["value"] as? Double, -6, "the pack's mixer level")
+        XCTAssertEqual(options.first { $0["id"] as? String == "pan:demo-mic-host" }?["value"] as? Double ?? 0, -15, accuracy: 0.01)
         let chans = items(host).filter { $0["kind"] as? String == "channel" }.compactMap { $0["id"] as? String }
         XCTAssertFalse(chans.contains("mic1") || chans.contains("mic2"), "no empty starter microphones: \(chans)")
         for c in ["demo-mic-host", "demo-mic-guest", "demo-music"] { XCTAssertTrue(chans.contains(c), "channel \(c) in \(chans)") }

@@ -39,7 +39,7 @@ enum StoreArt {
         _ = c.host.dispatch(["op": "press", "id": "design_add", "arg": ["preset": "lower-third-bar", "fields": ["name": names.name, "role": names.role], "anchor": "bottom_left", "margin_pct": 14, "size_pct": 30]])
         await c.model.refresh()
         let title = c.model.state.items("overlay").first { $0.raw["overlay_kind"]?.string == "design" }?.itemID
-        if let title { _ = c.host.dispatch(["op": "press", "id": "design_show", "arg": ["id": title]]) }
+        // the sample studio's own name strap is already up on the program; the designed title is only opened in the designer
         try? await Task.sleep(for: .seconds(5))     // entrance done, pictures and meters moving
         func studio(_ panel: StudioPanel?, editing: String? = nil) async -> NSImage? {
             await c.model.refresh()

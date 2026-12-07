@@ -23,6 +23,24 @@ final class DemoStudioTests: XCTestCase {
         XCTAssertEqual(twoUp?.map(\.source), ["demo-host", "demo-guest"])
     }
 
+    func testCuesCarryTheirSceneAndTitlesAndTheMixerGetsThePacksLevels() throws {
+        let m = try DemoStudioManifest.load(from: Self.pack)
+        let steps = DemoStudioPlan.steps(m, folder: Self.pack)
+        var cues: [String: [JSONFree]] = [:], sets: [String: Double] = [:]
+        for s in steps {
+            if case .press("cue_add", let a) = s, case .string(let id)? = a["id"], case .array(let actions)? = a["actions"] { cues[id] = actions }
+            if case .set(let id, .number(let v)) = s { sets[id] = v }
+        }
+        XCTAssertEqual(cues.count, m.rundown?.count)
+        func scene(_ id: String) -> String? { if case .object(let o)? = cues[id]?.first, case .string(let sc)? = o["scene"] { return sc }; return nil }
+        XCTAssertEqual(scene("demo-cue-4"), "demo-two-up")
+        XCTAssertEqual(scene("demo-cue-6"), "demo-clip", "the clip's own scene")
+        let fourth = (cues["demo-cue-4"] ?? []).compactMap { a -> String? in if case .object(let o) = a, case .string(let ov)? = o["overlay"], o["on"] == .bool(true) { return ov }; return nil }
+        XCTAssertEqual(fourth, ["demo-name-strap"], "exactly its own title is up")
+        XCTAssertEqual(sets["gain:demo-mic-host"], -6); XCTAssertEqual(sets["pan:demo-mic-host"] ?? 0, -15, accuracy: 1e-9)
+        XCTAssertEqual(sets["gain:demo-music"], -20)
+    }
+
     func testClearRemovesOnlySamples() {
         let steps = DemoStudioPlan.clearSteps(sceneIDs: ["demo-two-up", "wide"], overlayIDs: ["demo-lower-third", "mine"], cueIDs: ["demo-cue-1", "c9"], channelIDs: ["demo-mic-host", "mic1"], mediaIDs: ["demo-clip", "x"], sourceIDs: ["demo-host", "cam"])
         var ids: [String] = []

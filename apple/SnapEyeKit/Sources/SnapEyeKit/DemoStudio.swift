@@ -40,6 +40,8 @@ public struct DemoStudioManifest: Decodable, Sendable {
 /// One thing a loader asks the engine to do.
 public enum DemoStep: Equatable, Sendable {
     case press(String, [String: JSONFree])
+    /// A fader or other option (`set_option`), with the sample channel it belongs to in the id ("gain:demo-mic-host").
+    case set(String, JSONFree)
     /// A scene made from several layers: save a layout from the tiles, give it to the scene, fill each slot.
     case layers(scene: String, tiles: [Tile])
     public struct Tile: Equatable, Sendable { public var slot: String; public var source: String; public var rect: [Double]; public var frame: Bool }
@@ -75,6 +77,7 @@ public enum DemoStudioPlan {
         switch step {
         case .press(_, let a): if case .string(let id)? = a["id"], DemoStudioManifest.isSample(id) { return id }; return nil
         case .layers(let scene, _): return scene
+        case .set(let id, _): return id.split(separator: ":").last.map(String.init)
         }
     }
 
@@ -106,6 +109,8 @@ public enum DemoStudioPlan {
             var a: [String: JSONFree] = ["id": .string(ch.id), "name": .string(ch.name), "channels": .number(1)]
             if let bed = ch.bed { a["demo"] = .string(bed.contains("music") ? "music" : "voice") }     // the engine plays its own sample sound
             out.append(.press("channel_add", a))
+            out.append(.set("gain:" + ch.id, .number(ch.gain_db)))
+            out.append(.set("pan:" + ch.id, .number(ch.pan * 100)))          // the pack says -1...1, the fader -100...100
         }
         for s in m.scenes {
             if s.layers.count == 1, let only = s.layers.first, m.media.contains(where: { $0.id == only.source }) {
@@ -117,8 +122,15 @@ public enum DemoStudioPlan {
                 out.append(.layers(scene: s.id, tiles: s.layers.enumerated().map { i, l in .init(slot: "s\(i)", source: l.source, rect: l.rect, frame: l.frame ?? false) }))
             }
         }
+        // Each cue puts its scene on and leaves exactly its own title up.
+        let titles = m.graphics.filter { $0.kind == "lower_third" || $0.kind == "name_strap" }.map(\.id)
         for (i, c) in (m.rundown ?? []).enumerated() {
-            out.append(.press("cue_add", ["name": .string(c.name), "id": .string("demo-cue-\(i + 1)")]))
+            // a clip's scene is the engine's own, with the clip's id
+            let layer = m.scenes.first { $0.id == c.scene }?.layers.first?.source
+            let scene = layer.flatMap { source in m.media.contains { $0.id == source } ? source : nil } ?? c.scene
+            var actions: [JSONFree] = [.object(["type": .string("scene"), "scene": .string(scene)])]
+            for t in titles { actions.append(.object(["type": .string("overlay"), "overlay": .string(t), "on": .bool(c.title == t)])) }
+            out.append(.press("cue_add", ["name": .string(c.name), "id": .string("demo-cue-\(i + 1)"), "actions": .array(actions)]))
         }
         return out
     }

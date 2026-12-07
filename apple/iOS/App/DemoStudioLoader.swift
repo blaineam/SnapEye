@@ -77,6 +77,7 @@ final class DemoStudioLoader {
 
         if let st = m.start {          // the opening state: the program scene on air, the next one in preview
             _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
+            for overlay in m.overlays_on?[st.program] ?? [] { _ = press("overlay_show", ["id": overlay]) }
         }
         for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
         // Only what the engine lists as items can later be found missing: picture sources are never listed, and must not
@@ -112,6 +113,9 @@ final class DemoStudioLoader {
             _ = press(id, args.mapValues(\.any))
             if case .string(let want)? = args["id"], let new = clipIDs().first(where: { !before.contains($0) }) { importedClips[want] = new }
         case .press(let id, let args): _ = press(id, args.mapValues(\.any))
+        case .set(let id, let value):
+            let r = host.dispatch(["op": "set_option", "id": id, "value": value.any])
+            if r?["ok"] as? Bool != true { lastRefusals.append("\(id): \((r?["error"] as? String) ?? "refused")") }
         case .layers(let scene, let tiles):
             let wire = tiles.map { t -> [String: Any] in
                 ["slot": t.slot, "rect": ["x": t.rect[0], "y": t.rect[1], "w": t.rect[2], "h": t.rect[3]], "z": 0,
