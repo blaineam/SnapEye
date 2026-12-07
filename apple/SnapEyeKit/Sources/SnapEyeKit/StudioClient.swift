@@ -229,6 +229,7 @@ public enum StudioRefusal {
         case "layout_no_slots": return String(localized: "This scene has nothing placed in it yet, so it cannot take a layout.")
         case "layout_nothing_to_show": return String(localized: "Add a camera or a source first, then choose a layout.")
         case "bad_slots": return String(localized: "Those positions do not fit this layout.")
+        case "computer_only": return String(localized: "Set that up on the computer. From here you can run the show.")   // a paired computer refuses set-up from a phone
         default: return nil
         }
     }

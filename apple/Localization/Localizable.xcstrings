@@ -28902,6 +28902,65 @@
         }
       }
     },
+    "Set that up on the computer. From here you can run the show.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richte das am Computer ein. Von hier aus kannst du die Show steuern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set that up on the computer. From here you can run the show."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configúralo en el ordenador. Desde aquí puedes dirigir el programa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurez cela sur l'ordinateur. D'ici, vous pouvez piloter l'émission."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostalo sul computer. Da qui puoi condurre lo show."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その設定はコンピュータで行ってください。ここからは番組の進行を操作できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 설정은 컴퓨터에서 하세요. 여기에서는 방송을 진행할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure isso no computador. Daqui você pode conduzir o programa."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在电脑上进行该设置。在此可以控制节目进行。"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "de": {

@@ -122,7 +122,12 @@ final class StoreCaptureTests: XCTestCase {
         XCTAssertTrue(tryIt.waitForExistence(timeout: 20))
         tryIt.tap()
         XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
-        try picture("remote-control", wait: 12)
+        // The remote picture should not look like the Studio one: another scene is put on air from the phone, and on an iPad
+        // the rundown is open beside it (a phone's panels are sheets that would hide the "nothing is connected" header).
+        Thread.sleep(forTimeInterval: 4)
+        app.buttons["studio-strip-demo-screen"].tap()
+        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["studio-rail-rundown"].tap() }
+        try picture("remote-control", wait: 10)
     }
 
     func testStudioWithACamera() throws {
