@@ -14,4 +14,5 @@ Previews for the gallery (`design/screens/store-art/index.html`) are in `design/
 
 The Studio pictures show the sample studio (design/demo-studio; its camera photographs have their own terms, see
 SOURCES.md there) with its marks visible, as a new install shows it; `SNAPEYE_HIDE_SAMPLE_MARKS=1` captures without
-them. The Studio shots are taken in each listing language; the tray-app shots are the English interface.
+them. All eight shots are taken in each listing language (sample scene, channel and cue names stay English), with
+Windows set to the dark theme (the app follows the system theme).
