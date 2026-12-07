@@ -11,3 +11,7 @@ frames each capture with a headline (`scripts/store-art/windows.py`, Windows fon
 is English; only the headlines are translated. Studio shows the real engine with coloured demo cameras, because the
 runner has no camera. To regenerate: run the workflow, download the `store-art-windows` artifact and copy it here.
 Previews for the gallery (`design/screens/store-art/index.html`) are in `design/screens/store-art/windows-store/`.
+
+The Studio pictures show the sample studio (design/demo-studio; its camera photographs have their own terms, see
+SOURCES.md there) with its marks visible, as a new install shows it; `SNAPEYE_HIDE_SAMPLE_MARKS=1` captures without
+them. The Studio shots are taken in each listing language; the tray-app shots are the English interface.
