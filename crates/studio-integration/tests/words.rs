@@ -1,8 +1,11 @@
 //! No venue-specific words in what the engine shows or documents (design/STUDIO-UX.md, "Words").
 //! The word list is shared (`design/forbidden-words.txt`); identifiers written in `code` in the
-//! protocol document are exempt, labels are not.
+//! protocol document are exempt, labels are not, and so are the wire ids in [`WIRE_IDS`].
 
 use std::path::Path;
+
+/// Ids a client sends, never shown to anyone, that the engine has to name (the phone allow-list).
+const WIRE_IDS: &[&str] = &["pres_scripture_add"];
 
 fn words(root: &Path) -> Vec<String> {
     std::fs::read_to_string(root.join("../design/forbidden-words.txt"))
@@ -30,9 +33,12 @@ fn scan(dir: &Path, list: &[String], hits: &mut Vec<String>) {
             if p.file_name().is_some_and(|n| n == "words.rs") {
                 continue;
             }
-            let text = std::fs::read_to_string(&p)
+            let mut text = std::fs::read_to_string(&p)
                 .unwrap_or_default()
                 .to_lowercase();
+            for id in WIRE_IDS {
+                text = text.replace(&format!("\"{id}\""), "\"\"");
+            }
             for w in list {
                 if text.contains(w.as_str()) {
                     hits.push(format!("{}: {w}", p.display()));
