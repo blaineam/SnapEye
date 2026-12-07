@@ -41,13 +41,17 @@ enum StoreArt {
         let title = c.model.state.items("overlay").first { $0.raw["overlay_kind"]?.string == "design" }?.itemID
         // the sample studio's own name strap is already up on the program; the designed title is only opened in the designer
         try? await Task.sleep(for: .seconds(5))     // entrance done, pictures and meters moving
-        func studio(_ panel: StudioPanel?, editing: String? = nil) async -> NSImage? {
+        func studio(_ panel: StudioPanel?, editing: String? = nil, ready: (@MainActor () -> Bool)? = nil) async -> NSImage? {
             await c.model.refresh()
             let view = StudioView(model: c.model, pictures: c.pictures, mediaImport: nil, chooseLogo: { nil }, layout: .wide, initialPanel: panel, editingTitle: editing)
-            return await shot(AnyView(view), title: "SnapEye Studio", wait: 2.5)
+            return await shot(AnyView(view), title: "SnapEye Studio", wait: 2.5, ready: ready)
         }
         let plain = await studio(nil)
-        let mixer = await studio(.audio)
+        // the sample voices speak and pause: take the mixer while both are heard, so the meters show what they are for
+        let mixer = await studio(.audio) {
+            let peaks = ["demo-mic-host", "demo-mic-guest"].map { id in c.model.state.channels.first { $0.itemID == id }?.peakDB ?? -120 }
+            return peaks.allSatisfy { $0 > -32 }
+        }
         let designer = await studio(.titles, editing: title)
         return [("mac-3-studio", plain), ("mac-4-mixer", mixer), ("mac-5-title-designer", designer)]
     }
@@ -103,7 +107,7 @@ enum StoreArt {
 
     /// The app as it appears on a Mac: the view in a real titled window (title bar and traffic lights drawn by AppKit), on a quiet
     /// desktop backdrop, at 2880 x 1800. The window is on (but far off) the screen so its tasks run.
-    static func shot(_ view: AnyView, title: String, wait seconds: Double) async -> NSImage? {
+    static func shot(_ view: AnyView, title: String, wait seconds: Double, ready: (@MainActor () -> Bool)? = nil) async -> NSImage? {
         let content = CGSize(width: 1360, height: 822)
         let hosting = NSHostingView(rootView: view.frame(width: content.width, height: content.height).environment(\.colorScheme, .dark))
         let win = NSWindow(contentRect: NSRect(origin: .zero, size: content), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -114,6 +118,14 @@ enum StoreArt {
         // Never activated: every language gets the same quiet (grey) traffic lights, and the person at the Mac keeps their focus.
         win.orderFrontRegardless()
         try? await Task.sleep(for: .seconds(seconds))
+        if let ready {
+            var met = false
+            for _ in 0..<600 where !met {            // up to half a minute for the moment wanted
+                if ready() { try? await Task.sleep(for: .milliseconds(40)); met = ready() }     // still so once the view has drawn it
+                if !met { try? await Task.sleep(for: .milliseconds(50)) }
+            }
+            if !met { print("store-art: the moment wanted never came"); return nil }
+        }
         guard let frameView = hosting.superview else { return nil }
         frameView.layoutSubtreeIfNeeded()
         let windowSize = frameView.bounds.size
