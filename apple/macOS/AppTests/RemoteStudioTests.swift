@@ -68,7 +68,9 @@ final class RemoteStudioTests: XCTestCase {
         let ticket = try XCTUnwrap(asked["ticket"] as? String)
         let pending = try XCTUnwrap(remote.pending(), "the Mac is asked")
         XCTAssertEqual(pending.name, "Test phone"); XCTAssertEqual(pending.number, asked["number"] as? String)
-        remote.answer(allow: allow)
+        remote.answer("not-\(pending.number)", allow: true)   // an answer for another number does nothing
+        XCTAssertNotNil(remote.pending())
+        remote.answer(pending.number, allow: allow)
         let (_, result) = try await p.send("GET", "/pair/" + ticket)
         XCTAssertEqual(result["status"] as? String, allow ? "allowed" : "denied")
         if allow { p.credential = "\(try XCTUnwrap(result["device"] as? String)).\(try XCTUnwrap(result["secret"] as? String))" }
@@ -120,7 +122,7 @@ final class RemoteStudioTests: XCTestCase {
             XCTAssertEqual(c, 422, "\(request)"); XCTAssertEqual(reply["code"] as? String, "computer_only", "\(request)")
         }
 
-        remote.revoke(try XCTUnwrap(remote.devices().first?.id))
+        try remote.revoke(try XCTUnwrap(remote.devices().first?.id))
         let after = try await p.studio(["op": "state"]); XCTAssertEqual(after.0, 401, "removed on the computer")
     }
 

@@ -13,11 +13,12 @@ protocol PhonePairingServer: AnyObject {
     func newCode() throws -> PairingCode
     func cancelCode()
     func pending() -> PendingPhone?
-    func answer(allow: Bool)
+    /// `number` is the one the question showed, so a phone that took its place is not the one allowed.
+    func answer(_ number: String, allow: Bool)
     func devices() -> [PairedPhone]
-    func revoke(_ id: String)
-    func removeAll()
-    func reset()
+    func revoke(_ id: String) throws
+    func removeAll() throws
+    func reset() throws
     /// True once if a code that had been used was tried again.
     func reused() -> Bool
 }
@@ -75,7 +76,7 @@ final class PhonePairingModel: ObservableObject {
         if let phone = server?.pending() {
             asking = true
             let allow = ask(phone)
-            server?.answer(allow: allow)
+            server?.answer(phone.number, allow: allow)
             asking = false
             stopShowingCode()
             refresh()
@@ -85,11 +86,15 @@ final class PhonePairingModel: ObservableObject {
         if secondsLeft <= 0 { stopShowingCode() }
     }
 
-    func remove(_ phone: PairedPhone) { server?.revoke(phone.id); refresh() }
-    func removeAll() { server?.removeAll(); refresh() }
+    func remove(_ phone: PairedPhone) { change { try server?.revoke(phone.id) } }
+    func removeAll() { change { try server?.removeAll() } }
     func resetPairing() {
         stopShowingCode()
-        if let server { server.reset(); refresh() } else { recover() }
+        if server != nil { change { try server?.reset() } } else { recover() }
+    }
+    private func change(_ what: () throws -> Void) {
+        do { try what(); problem = nil } catch { problem = tr(error.localizedDescription) }
+        refresh()
     }
 
     /// "Allow this phone?" with Deny as the button the Return key presses.

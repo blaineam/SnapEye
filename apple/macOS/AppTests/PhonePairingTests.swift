@@ -8,19 +8,23 @@ final class FakePairingServer: PhonePairingServer {
     var refusal: String?
     var tried = false
     func reused() -> Bool { defer { tried = false }; return tried }
-    func removeAll() { list = [] }
+    func removeAll() throws { try save(); list = [] }
     var list: [PairedPhone] = []
     func newCode() throws -> PairingCode { if let refusal { throw PairingProblem(message: refusal) }; return PairingCode(link: "snapeye://pair?v=2&h=mac.local&p=8723&k=abc&c=0123", expiresIn: 3) }
     func cancelCode() { cancelled += 1 }
     func pending() -> PendingPhone? { asked }
-    func answer(allow: Bool) {
+    var numbers: [String] = []
+    var failing = false
+    private func save() throws { if failing { throw PairingProblem(message: "the list could not be saved") } }
+    func answer(_ number: String, allow: Bool) {
+        numbers.append(number)
         answers.append(allow)
         if allow, let p = asked { list.append(PairedPhone(id: "d1", name: p.name, pairedAt: Date(), lastUsed: nil)) }
         asked = nil
     }
     func devices() -> [PairedPhone] { list }
-    func revoke(_ id: String) { list.removeAll { $0.id == id } }
-    func reset() { resets += 1; list = [] }
+    func revoke(_ id: String) throws { try save(); list.removeAll { $0.id == id } }
+    func reset() throws { try save(); resets += 1; list = [] }
 }
 
 @MainActor
@@ -45,6 +49,7 @@ final class PhonePairingTests: XCTestCase {
             m.tick()
             XCTAssertEqual(shown?.number, "4821", "the number the phone shows is in the question")
             XCTAssertEqual(s.answers, [allow])
+            XCTAssertEqual(s.numbers, ["4821"], "the answer names the phone that was shown")
             XCTAssertEqual(m.phones.map(\.name), allow ? ["Pixel 9"] : [])
             XCTAssertNil(m.code, "one code, one question")
         }
@@ -69,6 +74,16 @@ final class PhonePairingTests: XCTestCase {
         m.use(nil, problem: "The list of paired phones is damaged. Reset pairing.")
         XCTAssertNotNil(m.problem)
         m.resetPairing(); XCTAssertTrue(recovered)
+    }
+
+    func testARemovalThatCouldNotBeSavedIsSaid() {
+        let s = FakePairingServer()
+        s.list = [PairedPhone(id: "a", name: "A", pairedAt: nil, lastUsed: nil)]
+        let m = model(s)
+        s.failing = true
+        m.remove(m.phones[0]); XCTAssertNotNil(m.problem); XCTAssertEqual(m.phones.map(\.id), ["a"])
+        s.failing = false
+        m.removeAll(); XCTAssertNil(m.problem); XCTAssertTrue(m.phones.isEmpty)
     }
 
     func testTheQRCodeHoldsTheLink() throws {

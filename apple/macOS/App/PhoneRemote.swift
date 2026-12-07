@@ -10,7 +10,8 @@ protocol RemoteController: AnyObject, Sendable {
     func studio(_ request: [String: Any]) -> [String: Any]
 }
 
-/// The handler's `user` pointer. Never released: a server thread may still be answering when the remote stops.
+/// The handler's `user` pointer. A server thread may still be answering after the remote stops, so the reference is
+/// dropped only when the server calls `remoteRelease`.
 private final class RemoteAnswers {
     let controller: RemoteController
     init(_ controller: RemoteController) { self.controller = controller }
@@ -35,6 +36,11 @@ private func remoteHandler(user: UnsafeMutableRawPointer?, what: UnsafePointer<C
     }
 }
 
+/// May run inside `snapeye_remote_stop` or later on a server thread: it only drops the reference.
+private func remoteRelease(user: UnsafeMutableRawPointer?) {
+    if let user { Unmanaged<RemoteAnswers>.fromOpaque(user).release() }
+}
+
 struct PairingProblem: LocalizedError, Equatable {
     var message: String
     var errorDescription: String? { message }
@@ -54,8 +60,7 @@ final class PhoneRemote: PhonePairingServer {
         let user = Unmanaged.passRetained(RemoteAnswers(controller)).toOpaque()
         let name = Host.current().localizedName ?? "SnapEye"
         let local = SCDynamicStoreCopyLocalHostName(nil) as String?
-        guard let h = snapeye_remote_start(directory.path, name, local, port, remoteHandler, user) else {
-            Unmanaged<RemoteAnswers>.fromOpaque(user).release()   // no server, so nothing can call it
+        guard let h = snapeye_remote_start(directory.path, name, local, port, remoteHandler, remoteRelease, user) else {   // released for us
             throw PairingProblem(message: Self.lastError())
         }
         handle = h
@@ -91,7 +96,7 @@ final class PhoneRemote: PhonePairingServer {
         return PendingPhone(name: name, number: number)
     }
 
-    func answer(allow: Bool) { snapeye_remote_answer(handle, allow ? 1 : 0) }
+    func answer(_ number: String, allow: Bool) { snapeye_remote_answer(handle, number, allow ? 1 : 0) }
     func reused() -> Bool { snapeye_remote_reused(handle) == 1 }
 
     func devices() -> [PairedPhone] {
@@ -102,7 +107,11 @@ final class PhoneRemote: PhonePairingServer {
         }
     }
 
-    func revoke(_ id: String) { snapeye_remote_revoke(handle, id) }
-    func removeAll() { snapeye_remote_remove_all(handle) }
-    func reset() { snapeye_remote_reset(handle) }
+    /// A removal that could not be saved would come back after a restart, so it is an error to show.
+    private func check(_ ok: Int32) throws {
+        if ok == 0 { throw PairingProblem(message: Self.lastError()) }
+    }
+    func revoke(_ id: String) throws { try check(snapeye_remote_revoke(handle, id)) }
+    func removeAll() throws { try check(snapeye_remote_remove_all(handle)) }
+    func reset() throws { try check(snapeye_remote_reset(handle)) }
 }
