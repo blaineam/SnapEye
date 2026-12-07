@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Phone remote security: on every platform a paired phone can now only run the show. It cannot reach files, add sources or devices, load plug-ins, change stream destinations or key maps, or invite people. Before, on Windows and Linux a paired phone could ask Studio for anything the computer could.
+
 - Studio: a scene built from a layout no longer shows as black in preview (also in a second-screen monitor, and in the virtual camera when it sends the preview or one scene).
 
 - Android app: the Remote shows the computer's program and preview pictures and a thumbnail on every scene, groups the rundown (current and next cue) and recording (with its time), and keeps the rest behind More. The Remote, player and About are in SnapEye's dark studio look, as on iPhone; the other tabs follow the system. The camera says when it is sending.

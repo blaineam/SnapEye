@@ -203,7 +203,7 @@ final class RemoteBridge: RemoteController, @unchecked Sendable {
     }
 
     func studio(_ request: [String: Any]) -> [String: Any] {
-        if let why = StudioRemotePolicy.refusal(request) { return ["ok": false, "error": why] }
+        if let refused = StudioHost.phoneRefusal(request) { return refused }   // the same list every platform uses
         guard let host = studioHost() else { return ["ok": false, "error": tr("Studio isn't open on the computer. Open it from the SnapEye menu.")] }
         return host.dispatch(request) ?? ["ok": false, "error": "expected a JSON request"]
     }

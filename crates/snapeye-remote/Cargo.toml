@@ -12,6 +12,7 @@ tiny_http = "0.12"
 serde_json.workspace = true
 getrandom = "0.4"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+studio-core = { path = "../studio-core" }
 
 [lints]
 workspace = true

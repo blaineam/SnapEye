@@ -86,10 +86,24 @@ final class RemoteStudioTests: XCTestCase {
         XCTAssertTrue((body["error"] as? String)?.contains("Studio") == true)
     }
 
-    func testThePolicyLooksAllTheWayDown() {
-        XCTAssertNil(StudioRemotePolicy.refusal(["op": "press", "id": "design_edit", "arg": ["id": "t", "fields": ["name": "A"]]]))
-        XCTAssertNotNil(StudioRemotePolicy.refusal(["op": "press", "id": "design_layer_add", "arg": ["id": "t", "layer": ["type": "image", "path": "/Users/x/secret.png"]]]))
-        XCTAssertNotNil(StudioRemotePolicy.refusal(["op": "press", "id": "bug_set", "arg": ["image": "/tmp/a.png"]]))
-        XCTAssertNotNil(StudioRemotePolicy.refusal(["id": "take"]))
+    func testTheSharedListDecidesAtTheMacsDoor() async throws {
+        XCTAssertNil(StudioHost.phoneRefusal(["op": "press", "id": "design_edit", "arg": ["id": "t", "fields": ["name": "A"]]]))
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let server = RemoteServer(router: RemoteRouter(token: token, controller: RemoteBridge(model: nil, studioHost: { host })))
+        try await server.start(port: 0, loopbackOnly: true)
+        defer { server.stop() }
+        let refused: [[String: Any]] = [
+            ["op": "press", "id": "design_layer_add", "arg": ["id": "t", "layer": ["type": "image", "path": "/Users/x/secret.png"]]],
+            ["op": "press", "id": "design_edit", "arg": ["id": "t", "fields": ["logo": "~/secret.png"]]],
+            ["op": "press", "id": "source_add", "arg": ["id": "s", "kind": ["type": "screen", "display": 0]]],
+            ["op": "press", "id": "plugin_add", "arg": ["channel": "mic1", "plugin": "x"]],
+            ["op": "press", "id": "stream_dest_save", "arg": ["url": "rtmp://example.test/live"]],
+            ["op": "press", "id": "keys_set", "arg": [:]],
+            ["id": "take"],
+        ]
+        for request in refused {
+            let (code, body) = try await post(server.port, request, cookie: token)
+            XCTAssertEqual(code, 422, "\(request)"); XCTAssertEqual(body["code"] as? String, "computer_only", "\(request)")
+        }
     }
 }

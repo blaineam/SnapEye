@@ -71,9 +71,27 @@ A refusal that a UI should say in its own words also carries `"code"`: `unknown_
 `media_support_missing`. Map the code; `error` is English for logs. For `media_support_missing` the
 `error` names what to install, so show it beside the translated sentence.
 
-The phone remote (`snapeye-remote`) serves `GET /api/state` and `POST /api/press {"id"}` today.
-Carrying `arg`, `set_option` and `now` over it is a small extension still to do; until then a
-remote can press ids but not pass arguments.
+The phone remote serves `GET /api/state` and `POST /api/press {"id"}` for the computer's own
+capture buttons, and `POST /api/studio` for these requests.
+
+### What a paired phone may call
+
+One list, `studio_core::remote_policy`, asked by every phone door (Windows and Linux in
+`snapeye-remote`; the Mac through `snapeye_studio_phone_refusal`). The Studio page on the computer
+is not asked. Without the remote's token nothing is answered; guests never get the token.
+
+- A phone **runs the show and edits its words**: switching, cues and rundowns, titles and overlays,
+  mixer levels, clean-up, slides, captions, cameras already set up, guests already invited,
+  comments, starting and stopping the recording and the stream (choosing among saved destinations).
+- It does **not set up the computer**: files and folders (by argument name, and any text that is a
+  path), exports, opening or saving projects by file, plug-ins, sources, microphones, cameras and
+  network devices, stream destinations, keys, backup and NDI, chat accounts, key maps, the virtual
+  camera, presentation outputs, downloads, invitations, and cues with a `host` action.
+- Anything not listed is refused, so a new press stays on the computer until someone adds it.
+- A refusal is `{"ok": false, "error": …, "code": "computer_only"}` (HTTP 422).
+- Pairing: the link or code on the computer carries a 128-bit token. "New code" (a new token)
+  revokes every phone. The remote is off until switched on, and speaks plain HTTP: use it on a
+  network you trust.
 
 ## Control ids
 

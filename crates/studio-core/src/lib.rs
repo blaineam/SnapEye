@@ -21,6 +21,7 @@ pub mod media;
 pub mod outformat;
 pub mod overlay;
 pub mod project;
+pub mod remote_policy;
 pub mod rundown;
 pub mod scene;
 pub mod show;

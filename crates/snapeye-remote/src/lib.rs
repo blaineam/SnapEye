@@ -10,6 +10,8 @@
 //! - every request needs a long random token (a link or code carries it once; the browser then
 //!   keeps it in a cookie that only this origin sends);
 //! - the page can only press buttons the app lists, never run anything else;
+//! - Studio requests pass `studio_core::remote_policy`: a phone runs the show, it does not reach
+//!   files, devices, stream keys or settings;
 //! - state-changing requests need a custom header, so another website cannot trigger them;
 //! - plain HTTP: the token can be read by someone else on the same network. The remote is meant
 //!   for a home or venue network you trust.
@@ -610,15 +612,17 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
             match (marked, serde_json::from_str::<Value>(&body)) {
                 (false, _) => text(403, "missing header"),
                 (_, Err(_)) => text(400, "expected a JSON request"),
-                (_, Ok(v)) => {
-                    match guarded("studio", || controller.studio(&v)) {
+                // What a phone may ask is decided here, before any controller sees it.
+                (_, Ok(v)) => match studio_core::remote_policy::refusal(&v) {
+                    Some(why) => json_response(422, &studio_core::remote_policy::reply(why)),
+                    None => match guarded("studio", || controller.studio(&v)) {
                         Ok(reply) => {
                             let code = if reply["ok"] == json!(false) { 422 } else { 200 };
                             json_response(code, &reply)
                         }
                         Err(r) => r,
-                    }
-                }
+                    },
+                },
             }
         }
         (m, p) if p.starts_with("/api/signal/") => {
@@ -990,7 +994,7 @@ mod tests {
             "/api/studio",
             &token,
             true,
-            r#"{"op":"press","id":"x"}"#,
+            r#"{"op":"press","id":"take"}"#,
         );
         assert_eq!((c, v["error"].clone()), (422, json!("no")));
         // A controller that does not know Studio refuses politely.
@@ -1078,5 +1082,188 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A controller that notes every Studio request that reaches it.
+    #[derive(Default)]
+    struct Door(Mutex<Vec<Value>>);
+    impl Controller for Door {
+        fn state(&self) -> Value {
+            json!({})
+        }
+        fn press(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn studio(&self, request: &Value) -> Value {
+            self.0.lock().unwrap().push(request.clone());
+            json!({"ok": true})
+        }
+    }
+
+    fn door() -> (Remote, Arc<Door>, String) {
+        let seen = Arc::new(Door::default());
+        let token = new_token();
+        let r =
+            Remote::start_on(SocketAddr::from(([127, 0, 0, 1], 0)), &token, seen.clone()).unwrap();
+        (r, seen, token)
+    }
+
+    fn press(id: &str, arg: Value) -> Value {
+        json!({"op": "press", "id": id, "arg": arg})
+    }
+
+    #[test]
+    fn a_paired_phone_is_refused_everything_that_sets_up_the_computer() {
+        let (r, seen, token) = door();
+        let classes: Vec<(&str, Vec<Value>)> = vec![
+            (
+                "files and folders",
+                vec![
+                    press("media_import", json!({"path": "/etc/hosts"})),
+                    press("pres_import", json!({"path": "C:\\a.pptx"})),
+                    press("bug_set", json!({"image": "/tmp/a.png"})),
+                    press("show_edit", json!({"id": "s", "thumbnail": "pic.png"})),
+                    press(
+                        "design_layer_add",
+                        json!({"id": "t", "layer": {"type": "image", "path": "x"}}),
+                    ),
+                    press("design_edit", json!({"fields": {"logo": "~/secret.png"}})),
+                    press(
+                        "cue_add",
+                        json!({"actions": [{"type": "slides", "action": {"open": "/etc/passwd"}}]}),
+                    ),
+                ],
+            ),
+            (
+                "reading a file back",
+                vec![
+                    json!({"op": "design_preview", "design": {"layers": [{"type": "image", "path": "/Users/x/a.png"}]}}),
+                    press("edl", json!({})),
+                    press("fcpxml", json!({})),
+                    press("edit_export", json!({})),
+                    press("rerender", json!({})),
+                ],
+            ),
+            (
+                "opening a show by path",
+                vec![
+                    press("show_open", json!({"path": "show.snapeye"})),
+                    press("pres_project_open", json!({})),
+                    press("pres_project_save", json!({})),
+                ],
+            ),
+            (
+                "plug-ins",
+                vec![
+                    press("plugin_add", json!({"channel": "mic1", "plugin": "p"})),
+                    press("plugin_remove", json!({})),
+                ],
+            ),
+            (
+                "stream keys and addresses",
+                vec![
+                    press("stream_dest_save", json!({"url": "rtmp://example.test/a"})),
+                    press("stream_dest_remove", json!({"id": "d"})),
+                    press("stream_key", json!({"id": "d"})),
+                    press("stream_backup", json!({})),
+                    press("stream_ndi", json!({})),
+                    press("chat_connect_twitch", json!({})),
+                ],
+            ),
+            (
+                "key maps and settings",
+                vec![
+                    press("keys_set", json!({})),
+                    press("keys_reset", json!({})),
+                    press("key", json!({"code": "KeyA"})),
+                    json!({"op": "export_settings"}),
+                    json!({"op": "set_option", "id": "recordings_folder", "value": "x"}),
+                ],
+            ),
+            (
+                "sources, devices and the network",
+                vec![
+                    press("source_add", json!({"id": "s"})),
+                    press("source_remove", json!({"id": "s"})),
+                    press("channel_add", json!({})),
+                    press("input_devices", json!({})),
+                    press("cam_add", json!({})),
+                    press("ip_add", json!({})),
+                    press("ip_test", json!({})),
+                    press("ip_discover", json!({})),
+                    press("vcam_on", json!({})),
+                    press("vmic_on", json!({})),
+                    press("pres_output", json!({})),
+                    press("follow_install", json!({})),
+                ],
+            ),
+            (
+                "letting people in",
+                vec![
+                    press("guest_add", json!({})),
+                    press("guest_invite", json!({})),
+                    press("phone_offer", json!({})),
+                    press("phone_answer", json!({})),
+                ],
+            ),
+            (
+                "cues that reach outside the engine",
+                vec![press(
+                    "cue_set_actions",
+                    json!({"id": "c", "actions": [{"type": "host", "target": "stream"}]}),
+                )],
+            ),
+            (
+                "anything not on the list",
+                vec![press("something_new", json!({})), json!({"id": "take"})],
+            ),
+        ];
+        for (class, requests) in classes {
+            for request in requests {
+                let (code, _, body) = http(
+                    r.port(),
+                    &post("/api/studio", &token, true, &request.to_string()),
+                );
+                assert_eq!(code, 422, "{class}: {request}");
+                assert!(body.contains("computer_only"), "{class}: {request}: {body}");
+            }
+        }
+        assert!(
+            seen.0.lock().unwrap().is_empty(),
+            "a refused request reached the app: {:?}",
+            seen.0.lock().unwrap()
+        );
+    }
+
+    #[test]
+    fn only_a_paired_phone_reaches_studio_at_all() {
+        let (r, seen, token) = door();
+        let take = "{\"op\":\"press\",\"id\":\"take\"}";
+        for cookie in ["", "wrong", &new_token()] {
+            let (code, _, body) = http(r.port(), &post("/api/studio", cookie, true, take));
+            assert_eq!(code, 401, "{body}");
+        }
+        assert_eq!(
+            http(r.port(), &post("/api/studio", &token, false, take)).0,
+            403
+        );
+        assert!(seen.0.lock().unwrap().is_empty());
+        assert_eq!(
+            http(r.port(), &post("/api/studio", &token, true, take)).0,
+            200
+        );
+        assert_eq!(seen.0.lock().unwrap().len(), 1);
+        // Revoking is a new token (the apps restart the server with it): the old one is then refused.
+        drop(r);
+        let again = Remote::start_on(
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            &new_token(),
+            seen.clone(),
+        )
+        .unwrap();
+        assert_eq!(
+            http(again.port(), &post("/api/studio", &token, true, take)).0,
+            401
+        );
     }
 }

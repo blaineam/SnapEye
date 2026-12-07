@@ -17,6 +17,9 @@ SnapEyeStudio *snapeye_studio_new_monitored(const char *recordings_dir, const ch
 // One request against the engine. Returns NULL for NULL/invalid input; free the reply with snapeye_studio_string_free.
 char *snapeye_studio_dispatch(SnapEyeStudio *h, const char *request);
 void snapeye_studio_string_free(char *s);
+// Whether a paired phone may make this request: NULL when it may, else the refusal as a reply (free with
+// snapeye_studio_string_free). Ask before snapeye_studio_dispatch at any phone door.
+char *snapeye_studio_phone_refusal(const char *request);
 // Copy the newest program picture (RGBA, top row first) into out. Returns 1 and sets *width/*height when copied,
 // 0 when there is none yet or out_len is too small, -1 for bad arguments. preview != 0 asks for the preview picture
 // instead (produced only once asked for, so the first call returns 0).

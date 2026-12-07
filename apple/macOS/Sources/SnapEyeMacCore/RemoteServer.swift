@@ -14,30 +14,6 @@ public extension RemoteController {
     func studio(_ request: [String: Any]) -> [String: Any] { ["ok": false, "error": "this remote does not take studio requests"] }
 }
 
-/// What a paired phone may ask of Studio. It controls the show and looks at its pictures; it never hands the Mac a file path to
-/// open (a picture layer or a clip from the Mac's disk would put that file on the program, where the phone can see it).
-public enum StudioRemotePolicy {
-    public static let operations: Set<String> = ["state", "press", "set_option", "catalog", "picture", "thumbnail", "design_preview"]
-    static let fileKeys: Set<String> = ["path", "image", "dir", "file", "thumbnail_path", "keys_file"]
-
-    /// Why this request is refused, or nil when a paired phone may make it.
-    public static func refusal(_ request: [String: Any]) -> String? {
-        guard let op = request["op"] as? String, operations.contains(op) else { return "this remote does not take that request" }
-        return carriesAFile(request) ? "files on the computer are chosen on the computer" : nil
-    }
-
-    private static func carriesAFile(_ value: Any) -> Bool {
-        if let object = value as? [String: Any] {
-            return object.contains { key, inner in
-                if fileKeys.contains(key), let s = inner as? String, !s.isEmpty { return true }
-                return carriesAFile(inner)
-            }
-        }
-        if let list = value as? [Any] { return list.contains(where: carriesAFile) }
-        return false
-    }
-}
-
 public struct HTTPRequest { public var method, target: String; public var headers: [String: String]; public var body: Data }
 public struct HTTPResponse {
     public var status: Int; public var headers: [String: String]; public var body: Data

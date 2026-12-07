@@ -5823,6 +5823,7 @@ dependencies = [
  "getrandom 0.4.3",
  "qrcode",
  "serde_json",
+ "studio-core",
  "tiny_http",
 ]
 
