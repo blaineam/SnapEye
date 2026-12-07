@@ -10,8 +10,10 @@ build and a Play listing are made when that day comes.
 - Phone camera: Google's libwebrtc (`io.github.webrtc-sdk:android`, a maintained build of the BSD-3-Clause
   WebRTC code) with its own Camera2 capturer, so frames go from the camera to the encoder without a
   copy through CameraX. CameraX is used for scanning QR codes (with ZXing, Apache-2.0).
-- Remote: plain Kotlin against `crates/snapeye-remote` (`GET /api/state`, `POST /api/press` with
-  `X-SnapEye: 1`, the `snapeye_remote` cookie from the `?t=` link).
+- Remote: plain Kotlin against `crates/snapeye-remote`, over TLS 1.3 that accepts only the key pinned
+  from the computer's pairing code (`snapeye://pair?v=2…`). The person at the computer allows each phone;
+  the phone then sends its own credential, kept sealed by the Android Keystore. No cleartext anywhere
+  (`network_security_config.xml`).
 - Screen capture: MediaProjection, a MediaCodec H.264 + AAC pipeline into MediaMuxer (no MediaRecorder),
   screenshots from an ImageReader; everything is saved to the gallery (Pictures/SnapEye, Movies/SnapEye).
 - The Rust core is not linked: nothing in this app needs it yet (naming and the code format are small
@@ -61,7 +63,7 @@ as workflow artifacts. It does not create a tag, a GitHub release or a Play uplo
   screen video with sound); `FOREGROUND_SERVICE_CAMERA`, `_MICROPHONE`, `_MEDIA_PROJECTION` (streaming
   and capture with the screen off, each with its notification); `POST_NOTIFICATIONS`; `WAKE_LOCK`
   (keep the network up while streaming). Every one has an explanation screen before the system prompt.
-- Cleartext HTTP is allowed because the remote talks to a computer on the home network
-  (`192.168.x.x`); the app refuses to pair with any other address.
+- Cleartext traffic is not permitted. The remote speaks HTTPS to a computer on the home network and
+  checks that computer's own key.
 - Icons come from `docs/assets/icon.svg` and `icon-mono.svg` (design/BRAND.md): the adaptive launcher icon and themed layer and the notification glyph are vector drawables in `android/app/src/main/res/drawable`; the Play Store icon is `android/store/play-icon-512.png` (the master without rounded corners, rendered with `rsvg-convert -w 512`). `IconTest` checks they exist at the right sizes.
 - Screenshots come from the emulator tests' device frames; add the listing images by hand.

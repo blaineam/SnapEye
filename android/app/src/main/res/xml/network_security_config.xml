@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The phone remote speaks plain HTTP to a computer on the home network (a token-protected address
-     like 192.168.1.20), as SnapEye's browser remote does; the app only ever accepts private addresses
-     there (PairingLink.isPrivateHost). Nothing else in the app uses the network. -->
-<network-security-config xmlns:tools="http://schemas.android.com/tools">
-    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+<!-- Nothing in the app speaks unencrypted. The remote uses HTTPS with the computer's own key, pinned
+     from its pairing code (remote/Pairing.kt). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

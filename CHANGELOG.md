@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Studio: jumping to another point in a clip no longer waits for a decoder that is stuck, so the sound and picture come back within about half a second.
 
 - Studio: a looping video no longer goes silent or freezes after it wraps when one of its decoders is slow or stuck, and a hung GStreamer decoder is restarted (macOS and Linux engine; the wrap fix applies everywhere).
+- Android app: the phone remote is encrypted and paired per phone. It accepts only the key of the computer whose code you scanned, the person at the computer allows each phone, and the app no longer permits any unencrypted traffic. Old pairing links stop working.
+
 - Guest page: the answer goes back to the host by hand only; the page no longer posts it to a signalling mailbox, which the computer no longer has.
 
 - Slides in a web browser now open on this computer only (plain HTTP to a TV on the network could not be made safe). Casting and NDI still reach other screens.

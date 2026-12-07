@@ -24,6 +24,10 @@ class CameraPreviewTest {
     @Test fun theCameraPictureIsShown() {
         val card = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         PhoneCameraService.capturerOverride = { StillCamera(card) }
+        // A slow emulator's "not responding" dialog dims the screen and would be read as a dark preview.
+        for (c in listOf("settings put global hide_error_dialogs 1", "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")) {
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).use { it.readBytes() }
+        }
         listOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
             .forEach { runCatching { inst.uiAutomation.grantRuntimePermission(inst.targetContext.packageName, it) } }
         ActivityScenario.launch(MainActivity::class.java).use {

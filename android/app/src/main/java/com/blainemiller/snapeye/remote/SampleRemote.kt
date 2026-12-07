@@ -35,7 +35,6 @@ class SampleRemote(private val clock: () -> Long = System::currentTimeMillis) : 
 
     private fun sceneName(id: String) = scenes.firstOrNull { it.id == id }?.let { Say.t(it.nameRes) } ?: id
 
-    override suspend fun pair() {}
 
     override suspend fun state(): RemoteState = snapshot()
 
@@ -93,6 +92,4 @@ class SampleRemote(private val clock: () -> Long = System::currentTimeMillis) : 
         }
     }
 
-    override suspend fun offer(id: String): String = throw RemoteException(Say.t(R.string.err_sample_only))
-    override suspend fun sendAnswer(id: String, code: String) = throw RemoteException(Say.t(R.string.err_sample_only))
 }

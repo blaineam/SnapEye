@@ -1,6 +1,5 @@
 package com.blainemiller.snapeye.remote
 
-import android.content.Context
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.Say
 import org.json.JSONObject
@@ -9,34 +8,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-
-interface PairingStore {
-    fun load(): PairingLink?
-    fun save(link: PairingLink)
-    fun clear()
-}
-
-class MemoryPairingStore(private var link: PairingLink? = null) : PairingStore {
-    override fun load() = link
-    override fun save(link: PairingLink) { this.link = link }
-    override fun clear() { link = null }
-}
-
-/** The token lets anyone on the network press the buttons, so it stays in this app's private storage. */
-class PrefsPairingStore(context: Context) : PairingStore {
-    private val prefs = context.getSharedPreferences("remote", Context.MODE_PRIVATE)
-    override fun load(): PairingLink? {
-        val base = prefs.getString("base", null) ?: return null
-        val token = prefs.getString("token", null) ?: return null
-        return PairingLink(base, token)
-    }
-    override fun save(link: PairingLink) { prefs.edit().putString("base", link.base).putString("token", link.token).apply() }
-    override fun clear() { prefs.edit().clear().apply() }
-}
+import android.os.Build
 
 sealed interface RemoteUi {
     data class Unpaired(val error: String? = null) : RemoteUi
-    data class Connected(val host: String, val state: RemoteState?, val busy: String? = null, val error: String? = null, val sample: Boolean = false) : RemoteUi
+    /** Waiting for the person at the computer to allow this phone; `number` is what both show. */
+    data class Pairing(val number: String?) : RemoteUi
+    data class Connected(
+        val host: String, val state: RemoteState?, val busy: String? = null, val error: String? = null,
+        val sample: Boolean = false, val unreachable: Boolean = false,
+    ) : RemoteUi
 }
 
 /** What the Studio looks like right now: small pictures, fetched apart from the state. */
@@ -46,9 +27,13 @@ class Pictures(val program: ByteArray? = null, val preview: ByteArray? = null, v
 /** Wide enough for a small monitor on a phone; about 20 KB a picture on the demo studio. */
 private const val PICTURE_WIDTH = 320
 
+/** How long the computer has to allow a phone. */
+private const val PAIR_WAIT_MS = 60_000L
+
 class RemoteModel(
     private val store: PairingStore,
-    private val clientFor: (PairingLink) -> RemoteApi = { RemoteClient(it.base, it.token) },
+    private val clientFor: (Paired) -> RemoteApi = { RemoteClient(it) },
+    private val pairerFor: (PairingLink) -> Pairer = { LinkPairer(it) },
     private val pollMs: Long = 1500,
     /** How often the mixer's meters are read while there are any (about twice a second). */
     private val meterMs: Long = 500,
@@ -56,6 +41,9 @@ class RemoteModel(
     private val pictureMs: Long = 500,
     private val thumbnailMs: Long = 4000,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** The name the computer shows when it asks. */
+    private val phoneName: String = Build.MODEL ?: "Android",
+    private val askMs: Long = 1000,
 ) {
     private var api: RemoteApi? = null
     private val _ui = MutableStateFlow<RemoteUi>(RemoteUi.Unpaired())
@@ -67,36 +55,76 @@ class RemoteModel(
     private var watchedAt: Long? = null
     private var thumbnailsAt: Long? = null
 
+    private var paired: Paired? = null
+    /** Counts pairing attempts, so a cancelled one cannot finish later. */
+    private var attempt = 0
+
     init { store.load()?.let { open(it) } }
 
-    private fun open(link: PairingLink) {
-        api = clientFor(link)
-        _ui.value = RemoteUi.Connected(link.base.removePrefix("http://"), null)
+    private fun open(p: Paired) {
+        paired = p
+        api = clientFor(p)
+        _ui.value = RemoteUi.Connected(p.computer.ifEmpty { p.hosts.firstOrNull().orEmpty() }, null)
     }
 
-    /** A scanned or pasted link. Pairs with the host and remembers it only when that worked. */
+    /** A scanned or pasted code. Remembers the computer only once the person there allowed this phone. */
     suspend fun pairWith(text: String) {
         val link = PairingLink.parse(text)
         if (link == null) {
-            _ui.value = RemoteUi.Unpaired(Say.t(R.string.err_not_remote_link))
+            _ui.value = RemoteUi.Unpaired(Say.t(if (PairingLink.isOldLink(text)) R.string.err_old_link else R.string.err_not_remote_link))
             return
         }
-        val client = clientFor(link)
+        val mine = ++attempt
+        fun end(ui: RemoteUi) { if (mine == attempt) _ui.value = ui }
+        _ui.value = RemoteUi.Pairing(null)
         try {
-            client.pair()
-            client.state()
+            val pairer = pairerFor(link)
+            val ticket = pairer.start(phoneName)
+            end(RemoteUi.Pairing(ticket.number))
+            val until = clock() + PAIR_WAIT_MS
+            while (mine == attempt) {
+                when (val status = pairer.poll(ticket.ticket)) {
+                    is PairStatus.Allowed -> {
+                        if (mine != attempt) return
+                        if (store.save(status.paired)) open(status.paired)
+                        else _ui.value = RemoteUi.Unpaired(Say.t(R.string.err_cannot_keep))
+                        return
+                    }
+                    PairStatus.Denied -> return end(RemoteUi.Unpaired(Say.t(R.string.err_denied)))
+                    PairStatus.Pending -> Unit
+                }
+                if (clock() >= until) return end(RemoteUi.Unpaired(Say.t(R.string.err_pair_timeout)))
+                delay(askMs)
+            }
         } catch (e: RemoteException) {
-            _ui.value = RemoteUi.Unpaired(e.message)
+            end(RemoteUi.Unpaired(e.message))
+        } catch (e: CancellationException) {
+            end(RemoteUi.Unpaired())
+            throw e
+        }
+    }
+
+    fun cancelPairing() { attempt++; _ui.value = RemoteUi.Unpaired() }
+
+    /** The computer moved: look for it at the address it shows now. Its key still has to match. */
+    fun useAddress(host: String) {
+        val p = paired ?: return
+        val h = host.trim().removePrefix("[").removeSuffix("]")
+        if (!PairingLink.isLocalHost(h)) {
+            _ui.update { (it as? RemoteUi.Connected)?.copy(error = Say.t(R.string.err_address)) ?: it }
             return
         }
-        store.save(link)
-        open(link)
+        val moved = p.copy(hosts = (listOf(h) + p.hosts).distinct().take(8))
+        store.save(moved)
+        dropPictures()
+        open(moved)
     }
 
     /** A made-up studio to try the remote with no computer. Not remembered; "Forget" leaves it. */
     fun startSample() {
         dropPictures()
         api = SampleRemote()
+        paired = null
         _ui.value = RemoteUi.Connected("sample", null, sample = true)
     }
 
@@ -160,7 +188,22 @@ class RemoteModel(
         try { while (true) { refreshPictures(); delay(pictureMs) } } catch (_: CancellationException) { }
     }
 
-    fun forget() { dropPictures(); store.clear(); api = null; _ui.value = RemoteUi.Unpaired() }
+    /** Forgets the computer, and asks it to forget this phone (if it can be reached). */
+    suspend fun forget() {
+        val a = api
+        val real = paired != null
+        drop()
+        _ui.value = RemoteUi.Unpaired()
+        if (real) try { a?.removeThisPhone() } catch (_: RemoteException) { }
+    }
+
+    private fun drop() {
+        dropPictures()
+        // The sample was never stored, and leaving it must not cost a real pairing.
+        if (paired != null) store.clear()
+        paired = null
+        api = null
+    }
 
     suspend fun press(id: String) {
         val a = api ?: return
@@ -185,11 +228,12 @@ class RemoteModel(
         val a = api ?: return
         try {
             val s = a.state()
-            _ui.update { (it as? RemoteUi.Connected)?.copy(state = s, busy = null, error = null) ?: it }
+            _ui.update { (it as? RemoteUi.Connected)?.copy(state = s, busy = null, error = null, unreachable = false) ?: it }
+        } catch (e: RemovedFromComputer) {
+            if (api === a) { drop(); _ui.value = RemoteUi.Unpaired(e.message) }
         } catch (e: RemoteException) {
-            val unknown = e.message == Say.t(R.string.err_pair_again)
-            if (unknown) { store.clear(); api = null; _ui.value = RemoteUi.Unpaired(e.message) }
-            else _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = e.message) ?: it }
+            val lost = e.message == Say.t(R.string.err_unreachable)
+            _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = e.message, unreachable = lost) ?: it }
         }
     }
 

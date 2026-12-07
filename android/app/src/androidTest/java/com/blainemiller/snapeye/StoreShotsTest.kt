@@ -8,15 +8,10 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.blainemiller.snapeye.remote.PairingLink
-import com.blainemiller.snapeye.remote.PrefsPairingStore
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
+import com.blainemiller.snapeye.remote.KeystorePairingStore
+import com.blainemiller.snapeye.remote.RemoteModel
 import org.junit.Rule
 import org.junit.Test
 
@@ -76,32 +71,23 @@ class StoreShotsTest {
     }
 
     @Test fun pairingScreen() {
-        PrefsPairingStore(context).clear()
+        KeystorePairingStore(context).clear()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("tab-remote").performClick()
-            compose.onNodeWithTag("paste-field").performTextInput("http://192.168.1.20:7878/?t=demo")
             compose.waitForIdle()
             save("pairing")
         }
     }
 
     @Test fun remoteControl() {
-        val args = InstrumentationRegistry.getArguments()
-        val realBase = args.getString("remoteBase")
-        // With a real host (the store-shots job starts one with the demo studio), pair with it; otherwise a fake.
-        val server = if (realBase != null) null else MockWebServer().apply {
-            dispatcher = object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest) = MockResponse().addHeader("Content-Type", "application/json").setBody(
-                    """{"title":"SnapEye on Studio PC","status":"Ready","live":false,"controls":[
-                        {"id":"take","label":"Take a screenshot","primary":true},
-                        {"id":"region","label":"Capture an area"},
-                        {"id":"record","label":"Start recording","active":false}]}""")
-            }
-            start()
-        }
+        // The store-shots job starts a real host with the demo studio, which gives a pairing code when asked.
+        val control = InstrumentationRegistry.getArguments().getString("studioControl")?.toInt()
+        org.junit.Assume.assumeTrue(control != null)
+        val store = KeystorePairingStore(context)
+        store.clear()
+        kotlinx.coroutines.runBlocking { RemoteModel(store).pairWith(TestComputer(control!!).code()) }
+        org.junit.Assert.assertNotNull("paired with the host", store.load())
         try {
-            val link = if (realBase != null) PairingLink(realBase, args.getString("remoteToken")!!) else PairingLink("http://127.0.0.1:${server!!.port}", "demo")
-            PrefsPairingStore(context).save(link)
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.onNodeWithTag("tab-remote").performClick()
                 compose.waitUntil(20_000) { compose.onAllNodesWithTagCount("control-take") > 0 }
@@ -116,8 +102,7 @@ class StoreShotsTest {
                 }
             }
         } finally {
-            PrefsPairingStore(context).clear()
-            server?.shutdown()
+            store.clear()
         }
     }
 

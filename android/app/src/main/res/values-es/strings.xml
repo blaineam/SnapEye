@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">Listo para capturar la pantalla</string>
     <string name="notif_recording">Grabando la pantalla</string>
     <string name="err_unreachable">No se puede contactar con SnapEye. Comprueba que el teléfono y el ordenador están en la misma red.</string>
-    <string name="err_pair_again">SnapEye no reconoce este teléfono. Vuelve a emparejarlo.</string>
-    <string name="err_link_not_from">Ese enlace no es de este SnapEye. Vuelve a escanear el código en los ajustes de SnapEye.</string>
-    <string name="err_not_remote_link">Eso no es un enlace de control remoto de SnapEye. Escanea el código en los ajustes de SnapEye o pega el enlace de debajo.</string>
+    <string name="err_pair_again">Este teléfono se quitó en el ordenador. Vuelve a emparejarlo.</string>
+    <string name="err_not_remote_link">Eso no es un código de emparejamiento de SnapEye. En el ordenador, elige «Emparejar un teléfono» y escanea el código o pega el enlace de debajo.</string>
     <string name="err_not_understood">SnapEye envió algo que esta app no entiende.</string>
     <string name="err_cannot_do">SnapEye no pudo hacer eso.</string>
     <string name="err_answered" formatted="true">SnapEye respondió %1$d.</string>
-    <string name="err_no_waiting">Ese enlace no contiene ninguna conexión en espera.</string>
     <string name="err_code_not_snapeye">Eso no parece un código de SnapEye.</string>
     <string name="err_code_damaged">El código está dañado o incompleto. Cópialo de nuevo entero.</string>
     <string name="err_start_camera_first">Primero inicia la cámara.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">Este teléfono no pudo iniciar una conexión.</string>
     <string name="err_connection_failed">La conexión ha fallado.</string>
     <string name="err_connection_failed_why" formatted="true">La conexión ha fallado: %1$s</string>
-    <string name="err_sample_only">Este es el estudio de ejemplo. Empareja un ordenador para conectarte.</string>
     <string name="remote_intro_title">Controla SnapEye en tu ordenador</string>
-    <string name="remote_intro">En SnapEye en el ordenador, abre Ajustes y muestra el control remoto del teléfono. Escanea aquí su código o pega el enlace de debajo. El teléfono y el ordenador deben estar en la misma red.</string>
+    <string name="remote_intro">En SnapEye en el ordenador, elige «Emparejar un teléfono». Escanea aquí su código o pega el enlace de debajo. El teléfono y el ordenador deben estar en la misma red.</string>
     <string name="remote_scan">Escanear el código</string>
     <string name="remote_paste">O pega el enlace</string>
     <string name="remote_pair">Emparejar</string>
@@ -192,4 +189,19 @@
     <string name="remote_not_recording">Sin grabar</string>
     <string name="camera_sending">● Enviando a tu ordenador</string>
     <string name="remote_cue_not_started">Sin empezar</string>
+    <string name="err_old_link">Actualiza SnapEye en el ordenador y escanea el código nuevo.</string>
+    <string name="err_not_this_computer">Este no es el ordenador con el que emparejaste. Escanea su código otra vez.</string>
+    <string name="err_code_expired">Ese código ha caducado. Muestra uno nuevo en el ordenador.</string>
+    <string name="err_pair_waiting">Otro teléfono está esperando permiso. Inténtalo en un momento.</string>
+    <string name="err_busy_wait">Demasiados intentos. Espera un minuto y vuelve a intentarlo.</string>
+    <string name="err_denied">El ordenador no ha permitido este teléfono.</string>
+    <string name="err_pair_timeout">Nadie respondió en el ordenador. Muestra un código nuevo e inténtalo otra vez.</string>
+    <string name="err_cannot_keep">Este teléfono no pudo guardar el emparejamiento de forma segura, así que no se guardó.</string>
+    <string name="err_address">Escribe la dirección que muestra el ordenador, por ejemplo 192.168.1.20.</string>
+    <string name="pairing_title">Emparejando</string>
+    <string name="pairing_reaching">Buscando el ordenador…</string>
+    <string name="pairing_number" formatted="true">En el ordenador, elige «Permitir». Muestra %1$s.</string>
+    <string name="remote_address_hint">Si cambió la dirección del ordenador, escribe la nueva, u olvídalo y escanea un código nuevo.</string>
+    <string name="remote_address_label">Dirección del ordenador</string>
+    <string name="remote_address_use">Probar esta dirección</string>
 </resources>

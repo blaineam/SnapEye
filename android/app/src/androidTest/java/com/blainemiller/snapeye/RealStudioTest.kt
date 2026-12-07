@@ -2,6 +2,7 @@ package com.blainemiller.snapeye
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -9,13 +10,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.blainemiller.snapeye.remote.PairingLink
-import com.blainemiller.snapeye.remote.PrefsPairingStore
-import java.net.HttpURLConnection
-import java.net.URL
+import androidx.compose.ui.test.performTextInput
+import com.blainemiller.snapeye.remote.Door
+import com.blainemiller.snapeye.remote.KeystorePairingStore
+import com.blainemiller.snapeye.remote.Paired
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -29,26 +33,30 @@ import org.junit.Test
 class RealStudioTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val args = InstrumentationRegistry.getArguments()
-    private val base = args.getString("studioBase")
-    private val token = args.getString("studioToken")
+    private val control = args.getString("studioControl")?.toInt()
+    private val computer by lazy { TestComputer(control!!) }
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val store by lazy { KeystorePairingStore(context) }
 
     @Before fun onlyWithAHost() {
-        assumeTrue(base != null && token != null)
-        PrefsPairingStore(context).save(PairingLink(base!!, token!!))
+        assumeTrue(control != null)
+        store.clear()
     }
 
-    @After fun forget() = PrefsPairingStore(context).clear()
+    @After fun forget() = store.clear()
 
-    private fun engine(): JSONObject {
-        val c = URL("$base/api/studio").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.setRequestProperty("Cookie", "snapeye_remote=$token")
-        c.setRequestProperty("X-SnapEye", "1")
-        c.outputStream.use { it.write("""{"op":"state","slim":true}""".toByteArray()) }
-        return try { JSONObject(c.inputStream.bufferedReader().readText()).getJSONObject("state") } finally { c.disconnect() }
+    /** Asks the computer directly, with the credential the app was given. */
+    private fun ask(paired: Paired, method: String, path: String, body: String?) = runBlocking {
+        // One door, so one connection: the computer holds only a few per address, and the phone under test
+        // shares this one's.
+        val d = door?.takeIf { it.first == paired.pin }?.second ?: Door(paired.hosts, paired.port, paired.pin).also { door = paired.pin to it }
+        d.send(method, path, body, "SnapEye ${paired.device}.${paired.secret}")
     }
+
+    private var door: Pair<String, Door>? = null
+
+    private fun engine(): JSONObject =
+        JSONObject(ask(store.load()!!, "POST", "/api/studio", """{"op":"state","slim":true}""").body).getJSONObject("state")
 
     private fun items(kind: String): List<JSONObject> {
         val a = engine().getJSONArray("items")
@@ -95,10 +103,40 @@ class RealStudioTest {
         }
     }
 
+    /** Pair as a person would: paste the computer's code; the test computer says Allow. */
+    private fun pairByCode() {
+        compose.onNodeWithTag("tab-remote").performClick()
+        compose.onNodeWithTag("paste-field").performTextInput(computer.code())
+        compose.onNodeWithTag("pair-button").performScrollTo().performClick()
+        waitFor("control-take")
+    }
+
+    private fun waitForText(id: Int) = compose.waitUntil(30_000) {
+        compose.onAllNodes(hasText(context.getString(id))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun aPhoneRemovedOnTheComputerIsToldAndKeepsNothing() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pairByCode()
+            val device = store.load()!!.device
+            assertTrue(computer.ask("devices").contains(device))
+            computer.ask("revoke $device")
+            waitForText(R.string.err_pair_again)
+            assertNull(store.load())
+        }
+    }
+
+    @Test fun aComputerWithAnotherKeyIsRefused() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pairByCode()
+            computer.ask("reset")
+            waitForText(R.string.err_not_this_computer)
+        }
+    }
+
     @Test fun takeMuteFaderAndTitlesReachTheEngine() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithTag("tab-remote").performClick()
-            waitFor("control-take")
+            pairByCode()
             assertNotNull("the demo studio is what the app shows", items("scene").firstOrNull { it.getString("id") == "demo-pip" })
 
             // The computer's own pictures: program, preview and a thumbnail for a scene.
@@ -130,6 +168,13 @@ class RealStudioTest {
             eventually("the lower third on screen") { titleOn(id) }
             tap("title-hide-$id")
             eventually("the lower third off again") { !titleOn(id) }
+
+            // Forgetting the computer removes this phone there too: its old credential is worth nothing.
+            val old = store.load()!!
+            tap("forget")
+            // The computer cuts a removed phone's connections, so the first try may fail outright.
+            eventually("this phone removed on the computer") { runCatching { ask(old, "GET", "/api/state", null).code == 401 }.getOrDefault(false) }
+            assertNull(store.load())
         }
     }
 }

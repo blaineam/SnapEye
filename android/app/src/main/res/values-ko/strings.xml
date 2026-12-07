@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">화면 캡처 준비 완료</string>
     <string name="notif_recording">화면 녹화 중</string>
     <string name="err_unreachable">SnapEye에 연결할 수 없습니다. 휴대전화와 컴퓨터가 같은 네트워크에 있는지 확인하세요.</string>
-    <string name="err_pair_again">SnapEye가 이 휴대전화를 알 수 없습니다. 다시 페어링하세요.</string>
-    <string name="err_link_not_from">이 링크는 이 SnapEye의 것이 아닙니다. SnapEye 설정의 코드를 다시 스캔하세요.</string>
-    <string name="err_not_remote_link">SnapEye 리모컨 링크가 아닙니다. SnapEye 설정의 코드를 스캔하거나 아래 링크를 붙여 넣으세요.</string>
+    <string name="err_pair_again">컴퓨터에서 이 휴대폰을 삭제했습니다. 다시 페어링하세요.</string>
+    <string name="err_not_remote_link">SnapEye 페어링 코드가 아닙니다. 컴퓨터에서 ‘휴대폰 페어링’을 선택한 다음 코드를 스캔하거나 아래 링크를 붙여 넣으세요.</string>
     <string name="err_not_understood">SnapEye가 이 앱에서 이해할 수 없는 응답을 보냈습니다.</string>
     <string name="err_cannot_do">SnapEye에서 해당 작업을 할 수 없습니다.</string>
     <string name="err_answered" formatted="true">SnapEye 응답: %1$d</string>
-    <string name="err_no_waiting">이 링크에는 대기 중인 연결이 없습니다.</string>
     <string name="err_code_not_snapeye">SnapEye 코드가 아닌 것 같습니다.</string>
     <string name="err_code_damaged">코드가 손상되었거나 불완전합니다. 전체를 다시 복사하세요.</string>
     <string name="err_start_camera_first">먼저 카메라를 시작하세요.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">이 휴대전화에서 연결을 시작하지 못했습니다.</string>
     <string name="err_connection_failed">연결에 실패했습니다.</string>
     <string name="err_connection_failed_why" formatted="true">연결에 실패했습니다: %1$s</string>
-    <string name="err_sample_only">샘플 스튜디오입니다. 연결하려면 컴퓨터를 페어링하세요.</string>
     <string name="remote_intro_title">컴퓨터의 SnapEye 제어</string>
-    <string name="remote_intro">컴퓨터의 SnapEye에서 설정을 열고 휴대전화 리모컨을 표시하세요. 여기서 코드를 스캔하거나 아래 링크를 붙여 넣으세요. 두 기기가 같은 네트워크에 있어야 합니다.</string>
+    <string name="remote_intro">컴퓨터의 SnapEye에서 ‘휴대폰 페어링’을 선택하세요. 여기에서 코드를 스캔하거나 아래 링크를 붙여 넣으세요. 휴대폰과 컴퓨터가 같은 네트워크에 있어야 합니다.</string>
     <string name="remote_scan">코드 스캔</string>
     <string name="remote_paste">또는 링크 붙여넣기</string>
     <string name="remote_pair">페어링</string>
@@ -188,4 +185,19 @@
     <string name="remote_not_recording">녹화 안 함</string>
     <string name="camera_sending">● 컴퓨터로 보내는 중</string>
     <string name="remote_cue_not_started">시작 전</string>
+    <string name="err_old_link">컴퓨터의 SnapEye를 업데이트하고 새 코드를 스캔하세요.</string>
+    <string name="err_not_this_computer">페어링한 컴퓨터가 아닙니다. 코드를 다시 스캔하세요.</string>
+    <string name="err_code_expired">코드가 만료되었습니다. 컴퓨터에서 새 코드를 표시하세요.</string>
+    <string name="err_pair_waiting">다른 휴대폰이 허용을 기다리고 있습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="err_busy_wait">시도가 너무 많습니다. 1분 후 다시 시도하세요.</string>
+    <string name="err_denied">컴퓨터에서 이 휴대폰을 허용하지 않았습니다.</string>
+    <string name="err_pair_timeout">컴퓨터에서 응답이 없었습니다. 새 코드를 표시하고 다시 시도하세요.</string>
+    <string name="err_cannot_keep">이 휴대폰에서 페어링을 안전하게 보관할 수 없어 저장하지 않았습니다.</string>
+    <string name="err_address">컴퓨터에 표시된 주소를 입력하세요(예: 192.168.1.20).</string>
+    <string name="pairing_title">페어링</string>
+    <string name="pairing_reaching">컴퓨터에 연결하는 중…</string>
+    <string name="pairing_number" formatted="true">컴퓨터에서 ‘허용’을 선택하세요. 컴퓨터에 %1$s이(가) 표시됩니다.</string>
+    <string name="remote_address_hint">컴퓨터 주소가 바뀌었다면 새 주소를 입력하거나, 컴퓨터를 삭제하고 새 코드를 스캔하세요.</string>
+    <string name="remote_address_label">컴퓨터 주소</string>
+    <string name="remote_address_use">이 주소로 시도</string>
 </resources>

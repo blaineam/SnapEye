@@ -2,16 +2,13 @@ package com.blainemiller.snapeye.remote
 
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.Say
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
-import java.net.URL
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
-class RemoteException(message: String) : Exception(message)
+open class RemoteException(message: String) : Exception(message)
+
+/** The computer no longer knows this phone: the pairing is of no more use. */
+class RemovedFromComputer(message: String) : RemoteException(message)
 
 data class Control(val id: String, val label: String, val active: Boolean, val primary: Boolean, val disabled: Boolean = false)
 
@@ -136,43 +133,8 @@ private fun parseOption(o: JSONObject): Option? {
     return Option(id, o.optString("label", id), type, num("value"), num("min"), num("max"))
 }
 
-/** The link SnapEye shows as a QR code: `http://<lan address>:<port>/?t=<token>`. */
-data class PairingLink(val base: String, val token: String, val session: String? = null) {
-    companion object {
-        fun parse(text: String): PairingLink? {
-            val uri = try { URI(text.trim()) } catch (_: Exception) { return null }
-            if (uri.scheme != "http" || uri.host == null) return null
-            if (!isPrivateHost(uri.host)) return null
-            val token = uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("t=") }?.substring(2)
-                ?.takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } }
-                ?: return null
-            val port = if (uri.port > 0) ":${uri.port}" else ""
-            // `s=<id>` names an offer waiting in the computer's mailbox (/api/signal), for hands-free connecting.
-            val session = uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("s=") }?.substring(2)
-                ?.takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() } }
-            return PairingLink("http://${uri.host}$port", token, session)
-        }
-
-        /** The remote only ever lives on the home network; refuse anything else (and a lookalike). */
-        fun isPrivateHost(host: String): Boolean {
-            val h = host.lowercase()
-            if (h == "localhost" || h.endsWith(".local")) return true
-            val p = h.split('.').map { it.toIntOrNull() ?: return false }
-            if (p.size != 4 || p.any { it !in 0..255 }) return false
-            return p[0] == 10 || p[0] == 127 || (p[0] == 192 && p[1] == 168) ||
-                (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)
-        }
-    }
-}
-
-/** Talks to `snapeye-remote`: `GET /api/state`, `POST /api/press` with `X-SnapEye: 1`, cookie auth. */
-interface SignalApi {
-    suspend fun offer(id: String): String
-    suspend fun sendAnswer(id: String, code: String)
-}
-
-interface RemoteApi : SignalApi {
-    suspend fun pair()
+/** Talks to a paired computer over pinned TLS: `GET /api/state`, `POST /api/press`, `POST /api/studio`. */
+interface RemoteApi {
     suspend fun state(): RemoteState
     suspend fun press(id: String)
     /** One of the computer's own buttons, outside Studio. */
@@ -185,16 +147,16 @@ interface RemoteApi : SignalApi {
     suspend fun watchThumbnails(scenes: List<String>) {}
     /** The newest thumbnail of a scene, as a picture file; null when there is none yet. */
     suspend fun thumbnail(id: String): ByteArray? = null
+    /** Asks the computer to remove this phone. */
+    suspend fun removeThisPhone() {}
 }
 
-class RemoteClient(private val base: String, private val token: String) : RemoteApi {
-    private val cookie = "snapeye_remote=$token"
+class RemoteClient(private val paired: Paired) : RemoteApi {
+    private val door = Door(paired.hosts, paired.port, paired.pin)
+    private val authorization = "SnapEye ${paired.device}.${paired.secret}"
 
-    /** Opens the pairing link once, the way a browser would, so the host knows this device. */
-    override suspend fun pair() {
-        call("GET", "/?t=$token", null, followRedirects = false, withCookie = false) { code, _ ->
-            if (code != 303 && code != 200) throw RemoteException(Say.t(R.string.err_link_not_from))
-        }
+    override suspend fun removeThisPhone() {
+        call("DELETE", "/api/device", null) { code, text -> if (code != 204) check(code, text) }
     }
 
     /** True while the computer's Studio answers; the state's buttons are then pressed at /api/studio. */
@@ -273,54 +235,17 @@ class RemoteClient(private val base: String, private val token: String) : Remote
         }.getOrNull()
     }
 
-    /** The computer's offer code waiting in its mailbox. */
-    override suspend fun offer(id: String): String = call("GET", "/api/signal/offer/$id", null) { code, body ->
-        mailboxCheck(code, body)
-        try { JSONObject(body).getString("offer") } catch (_: JSONException) { throw RemoteException(Say.t(R.string.err_not_understood)) }
-    }
-
-    /** Hands the answer back so the computer picks it up by itself. */
-    override suspend fun sendAnswer(id: String, code: String) {
-        call("POST", "/api/signal/answer/$id", JSONObject().put("answer", code).toString()) { c, body -> mailboxCheck(c, body) }
-    }
-
-    private fun mailboxCheck(code: Int, body: String) {
-        if (code == 200) return
-        val reason = try { JSONObject(body).optString("error") } catch (_: JSONException) { "" }
-        if (code == 401) check(code, body)
-        throw RemoteException(reason.ifEmpty { Say.t(R.string.err_answered, code) })
-    }
-
     private fun check(code: Int, body: String) {
         when (code) {
             200 -> Unit
-            401 -> throw RemoteException(Say.t(R.string.err_pair_again))
+            401 -> throw RemovedFromComputer(Say.t(R.string.err_pair_again))
+            429 -> throw RemoteException(Say.t(R.string.err_busy_wait))
             else -> throw RemoteException(Say.t(R.string.err_answered, code) + if (body.isNotBlank()) " ${body.take(80)}" else "")
         }
     }
 
-    private suspend fun <T> call(
-        method: String, path: String, body: String?,
-        followRedirects: Boolean = true, withCookie: Boolean = true, read: (Int, String) -> T,
-    ): T = withContext(Dispatchers.IO) {
-        val conn = URL(base + path).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = method
-            conn.instanceFollowRedirects = followRedirects
-            conn.connectTimeout = 4000
-            conn.readTimeout = 6000
-            if (withCookie) conn.setRequestProperty("Cookie", cookie)
-            if (body != null) {
-                conn.doOutput = true
-                conn.setRequestProperty("X-SnapEye", "1")
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.outputStream.use { it.write(body.toByteArray()) }
-            }
-            val code = conn.responseCode
-            val stream = if (code >= 400) conn.errorStream else conn.inputStream
-            read(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
-        } catch (e: IOException) {
-            throw RemoteException(Say.t(R.string.err_unreachable))
-        } finally { conn.disconnect() }
+    private suspend fun <T> call(method: String, path: String, body: String?, read: (Int, String) -> T): T {
+        val reply = door.send(method, path, body, authorization)
+        return read(reply.code, reply.body)
     }
 }

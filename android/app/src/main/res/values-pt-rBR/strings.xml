@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">Pronto para capturar a tela</string>
     <string name="notif_recording">Gravando a tela</string>
     <string name="err_unreachable">Não foi possível acessar o SnapEye. Verifique se o telefone e o computador estão na mesma rede.</string>
-    <string name="err_pair_again">O SnapEye não reconhece este telefone. Emparelhe de novo.</string>
-    <string name="err_link_not_from">Esse link não é deste SnapEye. Leia de novo o código nos ajustes do SnapEye.</string>
-    <string name="err_not_remote_link">Isso não é um link de controle do SnapEye. Leia o código nos ajustes do SnapEye ou cole o link abaixo dele.</string>
+    <string name="err_pair_again">Este telefone foi removido no computador. Emparelhe de novo.</string>
+    <string name="err_not_remote_link">Isso não é um código de emparelhamento do SnapEye. No computador, escolha “Emparelhar um telefone” e leia o código ou cole o link abaixo dele.</string>
     <string name="err_not_understood">O SnapEye enviou algo que este app não entende.</string>
     <string name="err_cannot_do">O SnapEye não conseguiu fazer isso.</string>
     <string name="err_answered" formatted="true">O SnapEye respondeu %1$d.</string>
-    <string name="err_no_waiting">Esse link não tem conexão em espera.</string>
     <string name="err_code_not_snapeye">Isso não parece um código do SnapEye.</string>
     <string name="err_code_damaged">O código está danificado ou incompleto. Copie-o inteiro de novo.</string>
     <string name="err_start_camera_first">Inicie a câmera primeiro.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">Este telefone não conseguiu iniciar a conexão.</string>
     <string name="err_connection_failed">A conexão falhou.</string>
     <string name="err_connection_failed_why" formatted="true">A conexão falhou: %1$s</string>
-    <string name="err_sample_only">Este é o estúdio de exemplo. Emparelhe um computador para conectar.</string>
     <string name="remote_intro_title">Controle o SnapEye no computador</string>
-    <string name="remote_intro">No SnapEye do computador, abra os Ajustes e mostre o controle pelo telefone. Leia o código aqui ou cole o link abaixo dele. Telefone e computador precisam estar na mesma rede.</string>
+    <string name="remote_intro">No SnapEye do computador, escolha “Emparelhar um telefone”. Leia o código aqui ou cole o link abaixo dele. Telefone e computador precisam estar na mesma rede.</string>
     <string name="remote_scan">Ler o código</string>
     <string name="remote_paste">Ou cole o link</string>
     <string name="remote_pair">Emparelhar</string>
@@ -192,4 +189,19 @@
     <string name="remote_not_recording">Sem gravação</string>
     <string name="camera_sending">● Enviando para o computador</string>
     <string name="remote_cue_not_started">Ainda não iniciado</string>
+    <string name="err_old_link">Atualize o SnapEye no computador e leia o novo código.</string>
+    <string name="err_not_this_computer">Este não é o computador que você emparelhou. Leia o código dele de novo.</string>
+    <string name="err_code_expired">Esse código expirou. Mostre um novo no computador.</string>
+    <string name="err_pair_waiting">Outro telefone está esperando permissão. Tente de novo em instantes.</string>
+    <string name="err_busy_wait">Tentativas demais. Espere um minuto e tente de novo.</string>
+    <string name="err_denied">O computador não permitiu este telefone.</string>
+    <string name="err_pair_timeout">Ninguém respondeu no computador. Mostre um novo código e tente de novo.</string>
+    <string name="err_cannot_keep">Este telefone não conseguiu guardar o emparelhamento com segurança, então ele não foi salvo.</string>
+    <string name="err_address">Digite o endereço que o computador mostra, por exemplo 192.168.1.20.</string>
+    <string name="pairing_title">Emparelhamento</string>
+    <string name="pairing_reaching">Procurando o computador…</string>
+    <string name="pairing_number" formatted="true">No computador, escolha “Permitir”. Ele mostra %1$s.</string>
+    <string name="remote_address_hint">Se o endereço do computador mudou, digite o novo, ou esqueça o computador e leia um novo código.</string>
+    <string name="remote_address_label">Endereço do computador</string>
+    <string name="remote_address_use">Tentar este endereço</string>
 </resources>

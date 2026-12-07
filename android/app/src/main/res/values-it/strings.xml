@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">Pronto a catturare lo schermo</string>
     <string name="notif_recording">Registrazione dello schermo</string>
     <string name="err_unreachable">SnapEye non è raggiungibile. Controlla che telefono e computer siano sulla stessa rete.</string>
-    <string name="err_pair_again">SnapEye non riconosce questo telefono. Esegui di nuovo l’abbinamento.</string>
-    <string name="err_link_not_from">Quel link non è di questo SnapEye. Scansiona di nuovo il codice nelle impostazioni di SnapEye.</string>
-    <string name="err_not_remote_link">Non è un link del telecomando di SnapEye. Scansiona il codice nelle impostazioni di SnapEye o incolla il link sotto.</string>
+    <string name="err_pair_again">Questo telefono è stato rimosso sul computer. Abbinalo di nuovo.</string>
+    <string name="err_not_remote_link">Non è un codice di abbinamento di SnapEye. Sul computer scegli «Abbina un telefono», poi scansiona il codice o incolla il link sotto.</string>
     <string name="err_not_understood">SnapEye ha inviato qualcosa che quest’app non capisce.</string>
     <string name="err_cannot_do">SnapEye non è riuscito a farlo.</string>
     <string name="err_answered" formatted="true">SnapEye ha risposto %1$d.</string>
-    <string name="err_no_waiting">Quel link non contiene alcun collegamento in attesa.</string>
     <string name="err_code_not_snapeye">Non sembra un codice SnapEye.</string>
     <string name="err_code_damaged">Il codice è danneggiato o incompleto. Copialo di nuovo per intero.</string>
     <string name="err_start_camera_first">Avvia prima la fotocamera.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">Il telefono non è riuscito ad avviare il collegamento.</string>
     <string name="err_connection_failed">Collegamento non riuscito.</string>
     <string name="err_connection_failed_why" formatted="true">Collegamento non riuscito: %1$s</string>
-    <string name="err_sample_only">Questo è lo studio di esempio. Abbina un computer per collegarti.</string>
     <string name="remote_intro_title">Controlla SnapEye sul computer</string>
-    <string name="remote_intro">In SnapEye sul computer apri le Impostazioni e mostra il telecomando per telefono. Scansiona qui il codice o incolla il link sotto. Telefono e computer devono essere sulla stessa rete.</string>
+    <string name="remote_intro">In SnapEye sul computer scegli «Abbina un telefono». Scansiona qui il codice o incolla il link sotto. Telefono e computer devono essere sulla stessa rete.</string>
     <string name="remote_scan">Scansiona il codice</string>
     <string name="remote_paste">Oppure incolla il link</string>
     <string name="remote_pair">Abbina</string>
@@ -192,4 +189,19 @@
     <string name="remote_not_recording">Non in registrazione</string>
     <string name="camera_sending">● Invio al computer</string>
     <string name="remote_cue_not_started">Non ancora iniziata</string>
+    <string name="err_old_link">Aggiorna SnapEye sul computer e scansiona il nuovo codice.</string>
+    <string name="err_not_this_computer">Questo non è il computer che hai abbinato. Scansiona di nuovo il suo codice.</string>
+    <string name="err_code_expired">Il codice è scaduto. Mostrane uno nuovo sul computer.</string>
+    <string name="err_pair_waiting">Un altro telefono è in attesa del permesso. Riprova tra poco.</string>
+    <string name="err_busy_wait">Troppi tentativi. Attendi un minuto e riprova.</string>
+    <string name="err_denied">Il computer non ha consentito questo telefono.</string>
+    <string name="err_pair_timeout">Nessuno ha risposto sul computer. Mostra un nuovo codice e riprova.</string>
+    <string name="err_cannot_keep">Il telefono non è riuscito a conservare l’abbinamento in modo sicuro, quindi non è stato salvato.</string>
+    <string name="err_address">Digita l’indirizzo mostrato dal computer, per esempio 192.168.1.20.</string>
+    <string name="pairing_title">Abbinamento</string>
+    <string name="pairing_reaching">Cerco il computer…</string>
+    <string name="pairing_number" formatted="true">Sul computer scegli «Consenti». Mostra %1$s.</string>
+    <string name="remote_address_hint">Se l’indirizzo del computer è cambiato, digita quello nuovo, oppure dimenticalo e scansiona un nuovo codice.</string>
+    <string name="remote_address_label">Indirizzo del computer</string>
+    <string name="remote_address_use">Prova questo indirizzo</string>
 </resources>

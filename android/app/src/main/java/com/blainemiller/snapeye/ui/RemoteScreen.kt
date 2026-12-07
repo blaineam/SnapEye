@@ -101,13 +101,15 @@ fun RemoteScreen(model: RemoteModel, scan: @Composable (onResult: (String) -> Un
             is RemoteUi.Unpaired -> Unpaired(
                 u, onScan = { scanning = true }, onPair = { scope.launch { model.pairWith(it) } }, onSample = model::startSample,
             )
+            is RemoteUi.Pairing -> Pairing(u, onCancel = model::cancelPairing)
             is RemoteUi.Connected -> Connected(
                 u, pictures,
                 onPress = { scope.launch { model.press(it) } },
                 onStudio = { id, arg -> scope.launch { model.studioPress(id, arg) } },
                 onOption = { id, v -> scope.launch { model.setOption(id, v) } },
                 onComputer = { scope.launch { model.pressComputer(it) } },
-                onForget = model::forget,
+                onForget = { scope.launch { model.forget() } },
+                onAddress = model::useAddress,
             )
         }
     }
@@ -135,6 +137,32 @@ private fun Unpaired(u: RemoteUi.Unpaired, onScan: () -> Unit, onPair: (String) 
 }
 
 @Composable
+private fun Pairing(u: RemoteUi.Pairing, onCancel: () -> Unit) {
+    Card {
+        Text(stringResource(R.string.pairing_title), style = MaterialTheme.typography.titleMedium)
+        val number = u.number
+        if (number == null) Text(stringResource(R.string.pairing_reaching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            Text(number, Modifier.testTag("pair-number"), style = MaterialTheme.typography.displayMedium)
+            Text(stringResource(R.string.pairing_number, number))
+        }
+        OutlinedButton(onCancel, Modifier.testTag("pair-cancel")) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+/** The computer did not answer at any address it gave: its address may have changed. */
+@Composable
+private fun NewAddress(onAddress: (String) -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    Text(stringResource(R.string.remote_address_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(
+        address, { address = it }, Modifier.fillMaxWidth().testTag("address-field"),
+        label = { Text(stringResource(R.string.remote_address_label)) }, singleLine = true,
+    )
+    OutlinedButton({ onAddress(address) }, Modifier.testTag("address-use"), enabled = address.isNotBlank()) { Text(stringResource(R.string.remote_address_use)) }
+}
+
+@Composable
 private fun Connected(
     u: RemoteUi.Connected,
     pictures: Pictures,
@@ -143,6 +171,7 @@ private fun Connected(
     onOption: (String, Double) -> Unit,
     onComputer: (String) -> Unit,
     onForget: () -> Unit,
+    onAddress: (String) -> Unit,
 ) {
     val s = u.state
     if (u.sample) Surface(
@@ -156,6 +185,7 @@ private fun Connected(
             modifier = Modifier.testTag("status"),
         )
         u.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("error")) }
+        if (u.unreachable) NewAddress(onAddress)
     }
     if (s == null) { ForgetButton(onForget); return }
 

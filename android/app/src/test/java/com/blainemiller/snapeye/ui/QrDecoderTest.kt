@@ -16,11 +16,11 @@ class QrDecoderTest {
     }
 
     @Test fun `the pairing code is read`() {
-        val link = "http://192.168.1.20:7878/?t=4f0c9a7be21d"
+        val link = "snapeye://pair?v=2&h=192.168.1.20&h=studio-pc.local&p=8723&k=0H8Cg1cC9po305Qt9m6nD7vg6b1BGEwrUr5a7swTWxU&c=0123456789abcdef0123456789abcdef"
         val (y, w, h) = frame(link)
         val read = QrDecoder.decode(y, w, h)
         assertEquals(link, read)
-        assertEquals("4f0c9a7be21d", PairingLink.parse(read!!)!!.token)
+        assertEquals("0123456789abcdef0123456789abcdef", PairingLink.parse(read!!)!!.code)
     }
 
     @Test fun `a camera link in a code is read too`() {

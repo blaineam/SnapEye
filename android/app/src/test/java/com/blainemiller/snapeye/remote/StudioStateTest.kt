@@ -2,7 +2,6 @@ package com.blainemiller.snapeye.remote
 
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,7 +15,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StudioStateTest {
-    private val server = MockWebServer()
+    private val host = FakeHost()
+    private val server get() = host.server
 
     @After fun stop() = server.shutdown()
 
@@ -60,7 +60,7 @@ class StudioStateTest {
         server.enqueue(MockResponse().setResponseCode(422).setBody("""{"ok":false,"error":"Studio isn't open on the computer."}"""))
         server.enqueue(MockResponse().setBody(computer))
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
-        val client = RemoteClient(server.url("/").toString().removeSuffix("/"), "tok")
+        val client = RemoteClient(host.paired())
         runBlocking {
             val s = client.state()
             assertEquals("Studio", s.title)
@@ -94,17 +94,14 @@ class StudioStateTest {
         var version = 1L
         val asked = mutableListOf<String>()
         val api = object : RemoteApi {
-            override suspend fun pair() {}
             override suspend fun press(id: String) {}
-            override suspend fun offer(id: String) = ""
-            override suspend fun sendAnswer(id: String, code: String) {}
             override suspend fun state() = RemoteState("S", "", false, emptyList(), listOf(Item("scene", "wide", "Wide", preview = true), Item("thumbnails", "", "", versions = mapOf("wide" to version))))
             override suspend fun picture(which: String, width: Int): ByteArray { asked += "$which $width"; return which.toByteArray() }
             override suspend fun watchThumbnails(scenes: List<String>) { asked += "watch $scenes" }
             override suspend fun thumbnail(id: String): ByteArray { asked += "thumb $id"; return "t$version".toByteArray() }
         }
         var now = 0L
-        val model = RemoteModel(MemoryPairingStore(PairingLink("http://127.0.0.1", "t")), { api }, thumbnailMs = 4000, clock = { now })
+        val model = RemoteModel(MemoryPairingStore(Paired("aa", "bb", "pin", listOf("127.0.0.1"), 1, "")), { api }, thumbnailMs = 4000, clock = { now })
         runBlocking {
             model.refresh(); model.refreshPictures()
             assertEquals(listOf("program 320", "watch [wide]", "thumb wide"), asked)
@@ -115,20 +112,19 @@ class StudioStateTest {
             version = 2; model.refresh(); asked.clear(); now = 9000; model.refreshPictures()
             assertEquals(listOf("program 320", "watch [wide]", "thumb wide"), asked)
         }
-        model.forget()
+        runBlocking { model.forget() }
         assertTrue(model.pictures.value.scenes.isEmpty())
     }
 
-    @Test fun `mute and fader go to the studio door with the header`() {
+    @Test fun `mute and fader go to the studio door with the credential`() {
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         server.enqueue(MockResponse().setResponseCode(422).setBody("""{"ok":false,"error":"no such channel"}"""))
-        val client = RemoteClient(server.url("/").toString().removeSuffix("/"), "tok")
+        val client = RemoteClient(host.paired())
         runBlocking {
             client.studio(JSONObject().put("op", "set_option").put("id", "gain:mic").put("value", -6))
             val sent = server.takeRequest()
             assertEquals("/api/studio", sent.path)
-            assertEquals("1", sent.getHeader("X-SnapEye"))
-            assertEquals("snapeye_remote=tok", sent.getHeader("Cookie"))
+            assertEquals("SnapEye de71ce00.5ec12e7a", sent.getHeader("Authorization"))
             assertEquals("set_option", JSONObject(sent.body.readUtf8()).getString("op"))
             val failed = runCatching { client.studio(JSONObject().put("op", "press").put("id", "mute:zz")) }.exceptionOrNull()
             assertEquals("no such channel", failed?.message)

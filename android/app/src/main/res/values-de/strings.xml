@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">Bereit zur Bildschirmaufnahme</string>
     <string name="notif_recording">Bildschirm wird aufgenommen</string>
     <string name="err_unreachable">SnapEye ist nicht erreichbar. Prüfe, ob Telefon und Computer im selben Netzwerk sind.</string>
-    <string name="err_pair_again">SnapEye kennt dieses Telefon nicht. Bitte koppele es erneut.</string>
-    <string name="err_link_not_from">Dieser Link stammt nicht von diesem SnapEye. Scanne den Code in den SnapEye-Einstellungen erneut.</string>
-    <string name="err_not_remote_link">Das ist kein Fernbedienungslink von SnapEye. Scanne den Code in den SnapEye-Einstellungen oder füge den Link darunter ein.</string>
+    <string name="err_pair_again">Dieses Telefon wurde am Computer entfernt. Koppele es erneut.</string>
+    <string name="err_not_remote_link">Das ist kein Kopplungscode von SnapEye. Wähle am Computer „Telefon koppeln“, dann scanne den Code oder füge den Link darunter ein.</string>
     <string name="err_not_understood">SnapEye hat etwas gesendet, das diese App nicht versteht.</string>
     <string name="err_cannot_do">SnapEye konnte das nicht ausführen.</string>
     <string name="err_answered" formatted="true">SnapEye antwortete mit %1$d.</string>
-    <string name="err_no_waiting">Dieser Link enthält keine wartende Verbindung.</string>
     <string name="err_code_not_snapeye">Das sieht nicht wie ein SnapEye-Code aus.</string>
     <string name="err_code_damaged">Der Code ist beschädigt oder unvollständig. Kopiere ihn noch einmal vollständig.</string>
     <string name="err_start_camera_first">Starte zuerst die Kamera.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">Dieses Telefon konnte keine Verbindung aufbauen.</string>
     <string name="err_connection_failed">Die Verbindung ist fehlgeschlagen.</string>
     <string name="err_connection_failed_why" formatted="true">Die Verbindung ist fehlgeschlagen: %1$s</string>
-    <string name="err_sample_only">Das ist das Beispielstudio. Koppele einen Computer, um dich zu verbinden.</string>
     <string name="remote_intro_title">SnapEye auf deinem Computer steuern</string>
-    <string name="remote_intro">Öffne in SnapEye auf dem Computer die Einstellungen und zeige die Telefon-Fernbedienung an. Scanne den Code hier oder füge den Link darunter ein. Telefon und Computer müssen im selben Netzwerk sein.</string>
+    <string name="remote_intro">Wähle in SnapEye auf dem Computer „Telefon koppeln“. Scanne den Code hier oder füge den Link darunter ein. Telefon und Computer müssen im selben Netzwerk sein.</string>
     <string name="remote_scan">Code scannen</string>
     <string name="remote_paste">Oder Link einfügen</string>
     <string name="remote_pair">Koppeln</string>
@@ -190,4 +187,19 @@
     <string name="remote_not_recording">Keine Aufnahme</string>
     <string name="camera_sending">● Wird an deinen Computer gesendet</string>
     <string name="remote_cue_not_started">Noch nicht gestartet</string>
+    <string name="err_old_link">Aktualisiere SnapEye auf dem Computer und scanne den neuen Code.</string>
+    <string name="err_not_this_computer">Das ist nicht der Computer, mit dem du gekoppelt hast. Scanne seinen Code erneut.</string>
+    <string name="err_code_expired">Dieser Code ist abgelaufen. Zeige am Computer einen neuen an.</string>
+    <string name="err_pair_waiting">Ein anderes Telefon wartet auf Erlaubnis. Versuche es gleich noch einmal.</string>
+    <string name="err_busy_wait">Zu viele Versuche. Warte eine Minute und versuche es erneut.</string>
+    <string name="err_denied">Der Computer hat dieses Telefon nicht zugelassen.</string>
+    <string name="err_pair_timeout">Am Computer hat niemand geantwortet. Zeige einen neuen Code an und versuche es erneut.</string>
+    <string name="err_cannot_keep">Dieses Telefon konnte die Kopplung nicht sicher speichern und hat sie nicht behalten.</string>
+    <string name="err_address">Gib die Adresse ein, die der Computer anzeigt, zum Beispiel 192.168.1.20.</string>
+    <string name="pairing_title">Kopplung</string>
+    <string name="pairing_reaching">Computer wird gesucht…</string>
+    <string name="pairing_number" formatted="true">Wähle am Computer „Erlauben“. Dort steht %1$s.</string>
+    <string name="remote_address_hint">Hat sich die Adresse des Computers geändert, gib die neue ein, oder vergiss ihn und scanne einen neuen Code.</string>
+    <string name="remote_address_label">Adresse des Computers</string>
+    <string name="remote_address_use">Diese Adresse versuchen</string>
 </resources>

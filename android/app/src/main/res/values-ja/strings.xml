@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">画面キャプチャの準備ができました</string>
     <string name="notif_recording">画面を録画中</string>
     <string name="err_unreachable">SnapEye に接続できません。スマホとコンピュータが同じネットワークにあるか確認してください。</string>
-    <string name="err_pair_again">SnapEye がこのスマホを認識できません。もう一度ペアリングしてください。</string>
-    <string name="err_link_not_from">このリンクはこの SnapEye のものではありません。SnapEye の設定にあるコードをもう一度読み取ってください。</string>
-    <string name="err_not_remote_link">SnapEye のリモコン用リンクではありません。SnapEye の設定でコードを読み取るか、その下のリンクを貼り付けてください。</string>
+    <string name="err_pair_again">このスマホはコンピュータ側で削除されました。もう一度ペアリングしてください。</string>
+    <string name="err_not_remote_link">SnapEye のペアリングコードではありません。コンピュータで「スマホをペアリング」を選び、コードを読み取るか下のリンクを貼り付けてください。</string>
     <string name="err_not_understood">SnapEye からの応答をこのアプリは解釈できません。</string>
     <string name="err_cannot_do">SnapEye はその操作を実行できませんでした。</string>
     <string name="err_answered" formatted="true">SnapEye の応答: %1$d</string>
-    <string name="err_no_waiting">このリンクには待機中の接続がありません。</string>
     <string name="err_code_not_snapeye">SnapEye のコードではないようです。</string>
     <string name="err_code_damaged">コードが破損しているか不完全です。全体をもう一度コピーしてください。</string>
     <string name="err_start_camera_first">先にカメラを開始してください。</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">このスマホで接続を開始できませんでした。</string>
     <string name="err_connection_failed">接続に失敗しました。</string>
     <string name="err_connection_failed_why" formatted="true">接続に失敗しました: %1$s</string>
-    <string name="err_sample_only">これはサンプルスタジオです。接続するにはコンピュータをペアリングしてください。</string>
     <string name="remote_intro_title">コンピュータの SnapEye を操作</string>
-    <string name="remote_intro">コンピュータの SnapEye で設定を開き、スマホリモコンを表示します。ここでコードを読み取るか、下のリンクを貼り付けてください。同じネットワークに接続している必要があります。</string>
+    <string name="remote_intro">コンピュータの SnapEye で「スマホをペアリング」を選びます。ここでコードを読み取るか、下のリンクを貼り付けてください。同じネットワークに接続している必要があります。</string>
     <string name="remote_scan">コードを読み取る</string>
     <string name="remote_paste">またはリンクを貼り付け</string>
     <string name="remote_pair">ペアリング</string>
@@ -188,4 +185,19 @@
     <string name="remote_not_recording">録画していません</string>
     <string name="camera_sending">● コンピュータに送信中</string>
     <string name="remote_cue_not_started">未開始</string>
+    <string name="err_old_link">コンピュータの SnapEye をアップデートして、新しいコードを読み取ってください。</string>
+    <string name="err_not_this_computer">ペアリングしたコンピュータではありません。コードをもう一度読み取ってください。</string>
+    <string name="err_code_expired">コードの有効期限が切れました。コンピュータで新しいコードを表示してください。</string>
+    <string name="err_pair_waiting">別のスマホが許可を待っています。少ししてからやり直してください。</string>
+    <string name="err_busy_wait">試行が多すぎます。1 分待ってからやり直してください。</string>
+    <string name="err_denied">コンピュータがこのスマホを許可しませんでした。</string>
+    <string name="err_pair_timeout">コンピュータで応答がありませんでした。新しいコードを表示してやり直してください。</string>
+    <string name="err_cannot_keep">このスマホはペアリングを安全に保管できなかったため、保存しませんでした。</string>
+    <string name="err_address">コンピュータに表示されているアドレスを入力してください（例: 192.168.1.20）。</string>
+    <string name="pairing_title">ペアリング</string>
+    <string name="pairing_reaching">コンピュータに接続しています…</string>
+    <string name="pairing_number" formatted="true">コンピュータで「許可」を選んでください。表示される番号は %1$s です。</string>
+    <string name="remote_address_hint">コンピュータのアドレスが変わった場合は新しいアドレスを入力するか、登録を解除して新しいコードを読み取ってください。</string>
+    <string name="remote_address_label">コンピュータのアドレス</string>
+    <string name="remote_address_use">このアドレスを試す</string>
 </resources>

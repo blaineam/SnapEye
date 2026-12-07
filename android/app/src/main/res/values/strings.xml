@@ -113,13 +113,11 @@
     <string name="notif_capture_ready">Ready to capture the screen</string>
     <string name="notif_recording">Recording the screen</string>
     <string name="err_unreachable">Can\'t reach SnapEye. Check that the phone and the computer are on the same network.</string>
-    <string name="err_pair_again">SnapEye doesn\'t know this phone. Please pair again.</string>
-    <string name="err_link_not_from">That link isn\'t from this SnapEye. Scan the code in SnapEye\'s settings again.</string>
-    <string name="err_not_remote_link">That isn\'t a SnapEye remote link. Scan the code in SnapEye\'s settings, or paste the link under it.</string>
+    <string name="err_pair_again">This phone was removed on the computer. Pair it again.</string>
+    <string name="err_not_remote_link">That isn\'t a SnapEye pairing code. On the computer, choose Pair a phone, then scan the code or paste the link under it.</string>
     <string name="err_not_understood">SnapEye sent something this app doesn\'t understand.</string>
     <string name="err_cannot_do">SnapEye couldn\'t do that.</string>
     <string name="err_answered" formatted="true">SnapEye answered %1$d.</string>
-    <string name="err_no_waiting">That link has no waiting connection in it.</string>
     <string name="err_code_not_snapeye">That doesn\'t look like a SnapEye code.</string>
     <string name="err_code_damaged">That code is damaged or incomplete. Copy it again in full.</string>
     <string name="err_start_camera_first">Start the camera first.</string>
@@ -127,9 +125,8 @@
     <string name="err_phone_no_connection">This phone couldn\'t start a connection.</string>
     <string name="err_connection_failed">The connection failed.</string>
     <string name="err_connection_failed_why" formatted="true">The connection failed: %1$s</string>
-    <string name="err_sample_only">This is the sample studio. Pair a computer to connect.</string>
     <string name="remote_intro_title">Control SnapEye on your computer</string>
-    <string name="remote_intro">In SnapEye on the computer, open Settings and show the phone remote. Scan its code here, or paste the link under it. The phone and the computer need to be on the same network.</string>
+    <string name="remote_intro">In SnapEye on the computer, choose Pair a phone. Scan its code here, or paste the link under it. The phone and the computer need to be on the same network.</string>
     <string name="remote_scan">Scan the code</string>
     <string name="remote_paste">Or paste the link</string>
     <string name="remote_pair">Pair</string>
@@ -191,4 +188,19 @@
     <string name="remote_not_recording">Not recording</string>
     <string name="camera_sending">● Sending to your computer</string>
     <string name="remote_cue_not_started">Not started</string>
+    <string name="err_old_link">Update SnapEye on the computer and scan the new code.</string>
+    <string name="err_not_this_computer">This is not the computer you paired with. Scan its code again.</string>
+    <string name="err_code_expired">That code has expired. Show a new one on the computer.</string>
+    <string name="err_pair_waiting">Another phone is waiting to be allowed. Try again in a moment.</string>
+    <string name="err_busy_wait">Too many tries. Wait a minute and try again.</string>
+    <string name="err_denied">The computer did not allow this phone.</string>
+    <string name="err_pair_timeout">Nobody answered on the computer. Show a new code and try again.</string>
+    <string name="err_cannot_keep">This phone could not store the pairing safely, so it was not saved.</string>
+    <string name="err_address">Type the address the computer shows, such as 192.168.1.20.</string>
+    <string name="pairing_title">Pairing</string>
+    <string name="pairing_reaching">Reaching the computer…</string>
+    <string name="pairing_number" formatted="true">On the computer, choose Allow. It shows %1$s.</string>
+    <string name="remote_address_hint">If the computer\'s address changed, type the new one, or forget it and scan a new code.</string>
+    <string name="remote_address_label">Computer\'s address</string>
+    <string name="remote_address_use">Try this address</string>
 </resources>

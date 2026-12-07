@@ -112,13 +112,11 @@
     <string name="notif_capture_ready">Prêt à capturer l’écran</string>
     <string name="notif_recording">Enregistrement de l’écran</string>
     <string name="err_unreachable">Impossible de joindre SnapEye. Vérifiez que le téléphone et l’ordinateur sont sur le même réseau.</string>
-    <string name="err_pair_again">SnapEye ne reconnaît pas ce téléphone. Veuillez l’associer à nouveau.</string>
-    <string name="err_link_not_from">Ce lien ne vient pas de ce SnapEye. Scannez à nouveau le code dans les réglages de SnapEye.</string>
-    <string name="err_not_remote_link">Ce n’est pas un lien de télécommande SnapEye. Scannez le code dans les réglages de SnapEye ou collez le lien affiché dessous.</string>
+    <string name="err_pair_again">Ce téléphone a été retiré sur l’ordinateur. Associez-le à nouveau.</string>
+    <string name="err_not_remote_link">Ce n’est pas un code d’association SnapEye. Sur l’ordinateur, choisissez « Associer un téléphone », puis scannez le code ou collez le lien affiché dessous.</string>
     <string name="err_not_understood">SnapEye a envoyé une réponse que cette appli ne comprend pas.</string>
     <string name="err_cannot_do">SnapEye n’a pas pu le faire.</string>
     <string name="err_answered" formatted="true">SnapEye a répondu %1$d.</string>
-    <string name="err_no_waiting">Ce lien ne contient aucune connexion en attente.</string>
     <string name="err_code_not_snapeye">Cela ne ressemble pas à un code SnapEye.</string>
     <string name="err_code_damaged">Ce code est abîmé ou incomplet. Copiez-le à nouveau en entier.</string>
     <string name="err_start_camera_first">Démarrez d’abord la caméra.</string>
@@ -126,9 +124,8 @@
     <string name="err_phone_no_connection">Ce téléphone n’a pas pu établir de connexion.</string>
     <string name="err_connection_failed">La connexion a échoué.</string>
     <string name="err_connection_failed_why" formatted="true">La connexion a échoué : %1$s</string>
-    <string name="err_sample_only">Ceci est le studio d’exemple. Associez un ordinateur pour vous connecter.</string>
     <string name="remote_intro_title">Contrôler SnapEye sur votre ordinateur</string>
-    <string name="remote_intro">Dans SnapEye sur l’ordinateur, ouvrez les Réglages et affichez la télécommande du téléphone. Scannez son code ici ou collez le lien affiché dessous. Le téléphone et l’ordinateur doivent être sur le même réseau.</string>
+    <string name="remote_intro">Dans SnapEye sur l’ordinateur, choisissez « Associer un téléphone ». Scannez son code ici ou collez le lien affiché dessous. Le téléphone et l’ordinateur doivent être sur le même réseau.</string>
     <string name="remote_scan">Scanner le code</string>
     <string name="remote_paste">Ou collez le lien</string>
     <string name="remote_pair">Associer</string>
@@ -192,4 +189,19 @@
     <string name="remote_not_recording">Pas d’enregistrement</string>
     <string name="camera_sending">● Envoi vers votre ordinateur</string>
     <string name="remote_cue_not_started">Pas encore commencé</string>
+    <string name="err_old_link">Mettez SnapEye à jour sur l’ordinateur et scannez le nouveau code.</string>
+    <string name="err_not_this_computer">Ce n’est pas l’ordinateur que vous avez associé. Scannez à nouveau son code.</string>
+    <string name="err_code_expired">Ce code a expiré. Affichez-en un nouveau sur l’ordinateur.</string>
+    <string name="err_pair_waiting">Un autre téléphone attend une autorisation. Réessayez dans un instant.</string>
+    <string name="err_busy_wait">Trop d’essais. Attendez une minute puis réessayez.</string>
+    <string name="err_denied">L’ordinateur n’a pas autorisé ce téléphone.</string>
+    <string name="err_pair_timeout">Personne n’a répondu sur l’ordinateur. Affichez un nouveau code et réessayez.</string>
+    <string name="err_cannot_keep">Ce téléphone n’a pas pu conserver l’association en sécurité ; elle n’a pas été enregistrée.</string>
+    <string name="err_address">Saisissez l’adresse affichée par l’ordinateur, par exemple 192.168.1.20.</string>
+    <string name="pairing_title">Association</string>
+    <string name="pairing_reaching">Recherche de l’ordinateur…</string>
+    <string name="pairing_number" formatted="true">Sur l’ordinateur, choisissez « Autoriser ». Il affiche %1$s.</string>
+    <string name="remote_address_hint">Si l’adresse de l’ordinateur a changé, saisissez la nouvelle, ou oubliez-le et scannez un nouveau code.</string>
+    <string name="remote_address_label">Adresse de l’ordinateur</string>
+    <string name="remote_address_use">Essayer cette adresse</string>
 </resources>
