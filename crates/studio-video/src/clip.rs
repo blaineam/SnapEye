@@ -204,8 +204,13 @@ struct VState {
     head_seek: bool,
     head_eof: bool,
     head_epoch: u64,
-    /// The head was taken as the new window: the two threads swap their decoders.
-    swap: bool,
+    /// Which of the two decoder threads feeds the window; the other keeps the head. Taking the
+    /// head as the new window only changes this, so nothing waits for a thread that is busy
+    /// (or stuck) in its decoder.
+    main: usize,
+    /// A head picture was being decoded when its head became the window: (the head's epoch
+    /// then, the window's epoch since). That picture is the window's next one.
+    carry: Option<(u64, u64)>,
     /// A picture has been decoded at least once.
     had: bool,
     /// The target of a seek whose first picture has not arrived yet.
@@ -218,8 +223,90 @@ struct VState {
     timeout: std::time::Duration,
     logged: bool,
     aborts: Vec<AbortFn>,
-    to_main: Option<Box<dyn VideoDecoder>>,
-    to_head: Option<Box<dyn VideoDecoder>>,
+}
+
+/// What a decoder thread is about to do: feed the window or the head.
+enum Job {
+    Window(u64),
+    Head(u64),
+}
+
+/// One of a clip's two picture decoder threads. Whichever `main` names feeds the window; the
+/// other keeps the head decoded, opening its decoder (`factory`) once the window is producing
+/// (a second open at the same moment as the first is what a busy app reader may refuse or stall
+/// on). Each keeps its own decoder for life, so a change of roles never waits for a call to end.
+fn video_worker(
+    shared: &(Mutex<VState>, Condvar),
+    me: usize,
+    mut dec: Option<Box<dyn VideoDecoder>>,
+    mut factory: Option<SpareFactory<Box<dyn VideoDecoder>>>,
+) {
+    let (lock, cv) = shared;
+    loop {
+        // Wait for something to do: a seek, or room for another picture.
+        let (job, jump) = {
+            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+            loop {
+                if st.stop {
+                    return;
+                }
+                let producing = st.eof || st.frames.len() >= VIDEO_AHEAD;
+                if st.main == me {
+                    if st.seek_to.is_some() || !producing {
+                        break (Job::Window(st.epoch), st.seek_to.take());
+                    }
+                } else if producing && dec.is_none() {
+                    let Some(make) = factory.take() else {
+                        return;
+                    };
+                    drop(st);
+                    dec = make();
+                    if dec.is_none() {
+                        return; // no second decoder: the window alone plays
+                    }
+                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    st.aborts
+                        .extend(dec.as_ref().and_then(|s| s.abort_handle()));
+                    continue;
+                } else if producing && !st.head_eof && st.head.len() < VIDEO_HEAD {
+                    let jump = st.head_seek.then_some(st.head_at);
+                    st.head_seek = false;
+                    break (Job::Head(st.head_epoch), jump);
+                }
+                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+        };
+        let d = dec
+            .as_mut()
+            .expect("only a thread with a decoder gets a job");
+        if let Some(t) = jump {
+            guarded("video", || d.seek(t));
+        }
+        let f = guarded("video", || d.next());
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let to_window = match job {
+            // A seek or a swap came in while decoding: this picture is stale.
+            Job::Window(epoch) if st.epoch != epoch => continue,
+            Job::Window(_) => true,
+            // The head became the window while this picture was decoded: it is the next one.
+            Job::Head(h) if st.main == me && st.carry == Some((h, st.epoch)) => true,
+            Job::Head(h) if st.head_epoch != h => continue,
+            Job::Head(_) => false,
+        };
+        match f {
+            Some(f) if to_window => {
+                st.had = true;
+                if let Some(t) = st.landing.take() {
+                    st.land_gap = Some(t.saturating_sub(f.pts));
+                }
+                st.frames.push_back(f);
+            }
+            Some(f) => st.head.push_back(f),
+            None if to_window => st.eof = true,
+            None => st.head_eof = true,
+        }
+        cv.notify_all(); // the head thread waits for the window to fill
+    }
 }
 
 /// A clip's pictures, decoded ahead of the position on their own thread.
@@ -261,7 +348,7 @@ impl ClipVideo {
     /// As [`ClipVideo::with_spare`], opening the second decoder only once the first has
     /// pictures ready (`None` from the factory: no head cache, the clip plays on one decoder).
     pub fn with_spare_factory(
-        mut dec: Box<dyn VideoDecoder>,
+        dec: Box<dyn VideoDecoder>,
         spare: Option<SpareFactory<Box<dyn VideoDecoder>>>,
         info: ClipInfo,
         fit: Option<(u32, u32)>,
@@ -279,7 +366,8 @@ impl ClipVideo {
                 head_seek: true,
                 head_eof: false,
                 head_epoch: 0,
-                swap: false,
+                main: 0,
+                carry: None,
                 had: false,
                 landing: None,
                 land_gap: None,
@@ -287,8 +375,6 @@ impl ClipVideo {
                 timeout: PREP_TIMEOUT,
                 logged: false,
                 aborts: Vec::new(),
-                to_main: None,
-                to_head: None,
             }),
             Condvar::new(),
         ));
@@ -301,60 +387,7 @@ impl ClipVideo {
         let s2 = shared.clone();
         let thread = std::thread::Builder::new()
             .name("studio-clip-video".into())
-            .spawn(move || {
-                let (lock, cv) = &*s2;
-                loop {
-                    // Wait for something to do: a swap, a seek, or room for another picture.
-                    let (epoch, jump) = {
-                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                        loop {
-                            if st.stop {
-                                return;
-                            }
-                            if st.swap {
-                                // The head became the window: take over the spare decoder (it is
-                                // positioned right after the head), and give it ours to refill
-                                // the head with.
-                                while st.to_main.is_none() {
-                                    if st.stop {
-                                        return;
-                                    }
-                                    st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                                }
-                                let newdec = st.to_main.take().expect("handed over");
-                                st.to_head = Some(std::mem::replace(&mut dec, newdec));
-                                st.swap = false;
-                                cv.notify_all();
-                                continue;
-                            }
-                            if st.seek_to.is_some() || (!st.eof && st.frames.len() < VIDEO_AHEAD) {
-                                break;
-                            }
-                            st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                        }
-                        (st.epoch, st.seek_to.take())
-                    };
-                    if let Some(t) = jump {
-                        guarded("video", || dec.seek(t));
-                    }
-                    let f = guarded("video", || dec.next());
-                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                    if st.epoch != epoch {
-                        continue; // a seek came in while decoding: this picture is stale
-                    }
-                    match f {
-                        Some(f) => {
-                            st.had = true;
-                            if let Some(t) = st.landing.take() {
-                                st.land_gap = Some(t.saturating_sub(f.pts));
-                            }
-                            st.frames.push_back(f);
-                        }
-                        None => st.eof = true,
-                    }
-                    cv.notify_all(); // the head thread waits for the window to fill
-                }
-            })
+            .spawn(move || video_worker(&s2, 0, Some(dec), None))
             .expect("a thread can be spawned");
         // The head: its own thread, so refilling it (starting a decoder takes a while) never holds
         // up the window.
@@ -362,87 +395,7 @@ impl ClipVideo {
             let s3 = shared.clone();
             std::thread::Builder::new()
                 .name("studio-clip-video-head".into())
-                .spawn(move || {
-                    let (lock, cv) = &*s3;
-                    let mut factory = Some(factory);
-                    let mut spare: Option<Box<dyn VideoDecoder>> = None;
-                    loop {
-                        let (epoch, jump) = {
-                            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                            loop {
-                                if st.stop {
-                                    return;
-                                }
-                                if st.swap && st.to_main.is_none() && spare.is_some() {
-                                    st.to_main = spare.take();
-                                    cv.notify_all();
-                                    while st.to_head.is_none() {
-                                        if st.stop {
-                                            return;
-                                        }
-                                        st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                                    }
-                                    spare = st.to_head.take();
-                                    st.head.clear();
-                                    st.head_seek = true;
-                                    st.head_eof = false;
-                                    st.head_epoch += 1;
-                                    continue;
-                                }
-                                if spare.is_none()
-                                    && !st.swap
-                                    && (st.eof || st.frames.len() >= VIDEO_AHEAD)
-                                {
-                                    // The window is producing: only now open the second decoder
-                                    // (a second open at the same moment as the first is what a
-                                    // busy app reader may refuse or stall on).
-                                    let Some(make) = factory.take() else {
-                                        return;
-                                    };
-                                    drop(st);
-                                    spare = make();
-                                    if spare.is_none() {
-                                        return; // no second decoder: the window alone plays
-                                    }
-                                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                                    st.aborts
-                                        .extend(spare.as_ref().and_then(|s| s.abort_handle()));
-                                    continue;
-                                }
-                                if spare.is_some()
-                                    && !st.swap
-                                    && (st.eof || st.frames.len() >= VIDEO_AHEAD)
-                                    && !st.head_eof
-                                    && st.head.len() < VIDEO_HEAD
-                                {
-                                    let jump = st.head_seek.then_some(st.head_at);
-                                    st.head_seek = false;
-                                    break (st.head_epoch, jump);
-                                }
-                                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                            }
-                        };
-                        if let Some(t) = jump {
-                            guarded("video", || spare.as_mut().expect("made").seek(t));
-                        }
-                        let f = guarded("video", || spare.as_mut().expect("made").next());
-                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                        if st.swap {
-                            // The head became the window while this picture was decoded: it is
-                            // the next picture of the window.
-                            match f {
-                                Some(f) => st.frames.push_back(f),
-                                None => st.eof = true,
-                            }
-                            cv.notify_all();
-                        } else if st.head_epoch == epoch {
-                            match f {
-                                Some(f) => st.head.push_back(f),
-                                None => st.head_eof = true,
-                            }
-                        }
-                    }
-                })
+                .spawn(move || video_worker(&s3, 1, None, Some(factory)))
                 .expect("a thread can be spawned")
         });
         ClipVideo {
@@ -514,7 +467,6 @@ impl ClipVideo {
             _ => false,
         };
         let head_hit = outside
-            && !st.swap
             && match (st.head.front(), st.head.back()) {
                 (Some(a), Some(b)) => a.pts <= pos_us && pos_us <= b.pts + VIDEO_HEAD_SLACK_US,
                 _ => false,
@@ -525,7 +477,11 @@ impl ClipVideo {
             st.eof = st.head_eof;
             st.seek_to = None;
             st.epoch += 1;
-            st.swap = true;
+            st.carry = Some((st.head_epoch, st.epoch));
+            st.main = 1 - st.main;
+            st.head_seek = true;
+            st.head_eof = false;
+            st.head_epoch += 1;
             self.last_pts = None;
             cv.notify_all();
         } else if outside {
@@ -701,7 +657,9 @@ struct AState {
     head_seek: bool,
     head_eof: bool,
     head_epoch: u64,
-    swap: bool,
+    /// As in the picture's state: which thread feeds the window, and the head chunk in flight.
+    main: usize,
+    carry: Option<(u64, u64)>,
     /// The last of the window before a head swap, so a read just behind the new position (a
     /// crossfade tail at a loop wrap) is still served.
     prev: Vec<f32>,
@@ -711,8 +669,76 @@ struct AState {
     timeout: std::time::Duration,
     logged: bool,
     aborts: Vec<AbortFn>,
-    to_main: Option<Box<dyn AudioDecoder>>,
-    to_head: Option<Box<dyn AudioDecoder>>,
+}
+
+/// One of a clip's two sound decoder threads (see [`video_worker`]).
+fn audio_worker(
+    shared: &(Mutex<AState>, Condvar),
+    me: usize,
+    mut dec: Option<Box<dyn AudioDecoder>>,
+    mut factory: Option<SpareFactory<Box<dyn AudioDecoder>>>,
+) {
+    let (lock, cv) = shared;
+    loop {
+        let (job, jump) = {
+            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+            loop {
+                if st.stop {
+                    return;
+                }
+                let producing = st.eof || st.samples.len() / 2 >= AUDIO_AHEAD;
+                if st.main == me {
+                    if st.seek_to.is_some() || !producing {
+                        break (Job::Window(st.epoch), st.seek_to.take());
+                    }
+                } else if producing && dec.is_none() {
+                    let Some(make) = factory.take() else {
+                        return;
+                    };
+                    drop(st);
+                    dec = make();
+                    if dec.is_none() {
+                        return;
+                    }
+                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    st.aborts
+                        .extend(dec.as_ref().and_then(|s| s.abort_handle()));
+                    continue;
+                } else if producing && !st.head_eof && st.head.len() / 2 < AUDIO_HEAD {
+                    let jump = st.head_seek.then_some(st.head_at);
+                    st.head_seek = false;
+                    break (Job::Head(st.head_epoch), jump);
+                }
+                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+        };
+        let d = dec
+            .as_mut()
+            .expect("only a thread with a decoder gets a job");
+        if let Some(f) = jump {
+            guarded("audio", || d.seek(f));
+        }
+        let chunk = guarded("audio", || d.next());
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let to_window = match job {
+            Job::Window(epoch) if st.epoch != epoch => continue,
+            Job::Window(_) => true,
+            Job::Head(h) if st.main == me && st.carry == Some((h, st.epoch)) => true,
+            Job::Head(h) if st.head_epoch != h => continue,
+            Job::Head(_) => false,
+        };
+        match chunk {
+            Some(c) if to_window => {
+                st.had = true;
+                st.end += (c.len() / 2) as u64;
+                st.samples.extend(c);
+            }
+            Some(c) => st.head.extend(c),
+            None if to_window => st.eof = true,
+            None => st.head_eof = true,
+        }
+        cv.notify_all(); // the head thread waits for the window to fill
+    }
 }
 
 /// A clip's sound, decoded ahead of the position on its own thread.
@@ -745,7 +771,7 @@ impl ClipAudio {
     /// As [`ClipAudio::with_spare`], opening the second decoder only once the first has sound
     /// ready.
     pub fn with_spare_factory(
-        mut dec: Box<dyn AudioDecoder>,
+        dec: Box<dyn AudioDecoder>,
         spare: Option<SpareFactory<Box<dyn AudioDecoder>>>,
         duration_frames: u64,
     ) -> ClipAudio {
@@ -763,7 +789,8 @@ impl ClipAudio {
                 head_seek: true,
                 head_eof: false,
                 head_epoch: 0,
-                swap: false,
+                main: 0,
+                carry: None,
                 prev: Vec::new(),
                 prev_base: 0,
                 had: false,
@@ -771,8 +798,6 @@ impl ClipAudio {
                 timeout: PREP_TIMEOUT,
                 logged: false,
                 aborts: Vec::new(),
-                to_main: None,
-                to_head: None,
             }),
             Condvar::new(),
         ));
@@ -785,143 +810,13 @@ impl ClipAudio {
         let s2 = shared.clone();
         let thread = std::thread::Builder::new()
             .name("studio-clip-audio".into())
-            .spawn(move || {
-                let (lock, cv) = &*s2;
-                loop {
-                    let (epoch, jump) = {
-                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                        loop {
-                            if st.stop {
-                                return;
-                            }
-                            if st.swap {
-                                while st.to_main.is_none() {
-                                    if st.stop {
-                                        return;
-                                    }
-                                    st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                                }
-                                let newdec = st.to_main.take().expect("handed over");
-                                st.to_head = Some(std::mem::replace(&mut dec, newdec));
-                                st.swap = false;
-                                cv.notify_all();
-                                continue;
-                            }
-                            if st.seek_to.is_some()
-                                || (!st.eof && st.samples.len() / 2 < AUDIO_AHEAD)
-                            {
-                                break;
-                            }
-                            st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                        }
-                        (st.epoch, st.seek_to.take())
-                    };
-                    if let Some(f) = jump {
-                        guarded("audio", || dec.seek(f));
-                    }
-                    let chunk = guarded("audio", || dec.next());
-                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                    if st.epoch != epoch {
-                        continue;
-                    }
-                    match chunk {
-                        Some(c) => {
-                            st.had = true;
-                            st.end += (c.len() / 2) as u64;
-                            st.samples.extend(c);
-                        }
-                        None => st.eof = true,
-                    }
-                    cv.notify_all(); // the head thread waits for the window to fill
-                }
-            })
+            .spawn(move || audio_worker(&s2, 0, Some(dec), None))
             .expect("a thread can be spawned");
         let head_thread = spare.map(|factory| {
             let s3 = shared.clone();
             std::thread::Builder::new()
                 .name("studio-clip-audio-head".into())
-                .spawn(move || {
-                    let (lock, cv) = &*s3;
-                    let mut factory = Some(factory);
-                    let mut spare: Option<Box<dyn AudioDecoder>> = None;
-                    loop {
-                        let (epoch, jump) = {
-                            let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                            loop {
-                                if st.stop {
-                                    return;
-                                }
-                                if st.swap && st.to_main.is_none() && spare.is_some() {
-                                    st.to_main = spare.take();
-                                    cv.notify_all();
-                                    while st.to_head.is_none() {
-                                        if st.stop {
-                                            return;
-                                        }
-                                        st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                                    }
-                                    spare = st.to_head.take();
-                                    st.head.clear();
-                                    st.head_seek = true;
-                                    st.head_eof = false;
-                                    st.head_epoch += 1;
-                                    continue;
-                                }
-                                if spare.is_none()
-                                    && !st.swap
-                                    && (st.eof || st.samples.len() / 2 >= AUDIO_AHEAD)
-                                {
-                                    // The window is producing: only now open the second decoder
-                                    // (a second open at the same moment as the first is what a
-                                    // busy app reader may refuse or stall on).
-                                    let Some(make) = factory.take() else {
-                                        return;
-                                    };
-                                    drop(st);
-                                    spare = make();
-                                    if spare.is_none() {
-                                        return; // no second decoder: the window alone plays
-                                    }
-                                    st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                                    st.aborts
-                                        .extend(spare.as_ref().and_then(|s| s.abort_handle()));
-                                    continue;
-                                }
-                                if spare.is_some()
-                                    && !st.swap
-                                    && (st.eof || st.samples.len() / 2 >= AUDIO_AHEAD)
-                                    && !st.head_eof
-                                    && st.head.len() / 2 < AUDIO_HEAD
-                                {
-                                    let jump = st.head_seek.then_some(st.head_at);
-                                    st.head_seek = false;
-                                    break (st.head_epoch, jump);
-                                }
-                                st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
-                            }
-                        };
-                        if let Some(f) = jump {
-                            guarded("audio", || spare.as_mut().expect("made").seek(f));
-                        }
-                        let chunk = guarded("audio", || spare.as_mut().expect("made").next());
-                        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
-                        if st.swap {
-                            match chunk {
-                                Some(c) => {
-                                    st.end += (c.len() / 2) as u64;
-                                    st.samples.extend(c);
-                                }
-                                None => st.eof = true,
-                            }
-                            cv.notify_all();
-                        } else if st.head_epoch == epoch {
-                            match chunk {
-                                Some(c) => st.head.extend(c),
-                                None => st.head_eof = true,
-                            }
-                        }
-                    }
-                })
+                .spawn(move || audio_worker(&s3, 1, None, Some(factory)))
                 .expect("a thread can be spawned")
         });
         ClipAudio {
@@ -1008,7 +903,6 @@ impl ClipAudioSource for ClipAudio {
         let have_to = st.base + (st.samples.len() / 2) as u64;
         let head_to = st.head_at + (st.head.len() / 2) as u64;
         if (start_frame < have_from || start_frame > have_to + 24_000)
-            && !st.swap
             && start_frame >= st.head_at
             && start_frame < head_to
         {
@@ -1024,7 +918,11 @@ impl ClipAudioSource for ClipAudio {
             st.eof = st.head_eof;
             st.seek_to = None;
             st.epoch += 1;
-            st.swap = true;
+            st.carry = Some((st.head_epoch, st.epoch));
+            st.main = 1 - st.main;
+            st.head_seek = true;
+            st.head_eof = false;
+            st.head_epoch += 1;
             cv.notify_all();
         } else if start_frame < have_from || start_frame > have_to + 24_000 {
             // Just behind a swap: the last of the old window.

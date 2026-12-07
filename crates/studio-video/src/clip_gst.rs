@@ -179,6 +179,8 @@ pub fn audio_pipeline(path: &Path) -> Vec<String> {
 struct Pipe {
     child: std::sync::Arc<std::sync::Mutex<Child>>,
     out: ChildStdout,
+    /// Something has come out of it (the first answer is allowed longer: starting takes a while).
+    fed: bool,
 }
 
 /// Where a decoder's current process can be reached from another thread, to stop a read that is
@@ -219,7 +221,70 @@ impl Pipe {
         crate::gst_guard::track(child.id());
         let child = std::sync::Arc::new(std::sync::Mutex::new(child));
         killer.set(&child);
-        Some(Pipe { child, out })
+        Some(Pipe {
+            child,
+            out,
+            fed: false,
+        })
+    }
+}
+
+/// A decoder process that has given nothing for this long while being read is hung (a local
+/// file decodes far faster; `gst-launch-1.0` has been seen never to end): it is restarted.
+const STALLED: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Read from a decoder's pipe, giving up with `TimedOut` when nothing arrives for `patience`.
+pub fn read_or_stall(
+    out: &mut (impl Read + std::os::fd::AsRawFd),
+    buf: &mut [u8],
+    patience: std::time::Duration,
+) -> std::io::Result<usize> {
+    let mut fd = libc::pollfd {
+        fd: out.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let ms = patience.as_millis().min(i32::MAX as u128) as i32;
+    loop {
+        // SAFETY: one valid pollfd, for a descriptor `out` keeps open during the call.
+        match unsafe { libc::poll(&mut fd, 1, ms) } {
+            0 => return Err(std::io::ErrorKind::TimedOut.into()),
+            n if n > 0 => return out.read(buf),
+            _ => {
+                let e = std::io::Error::last_os_error();
+                if e.kind() != std::io::ErrorKind::Interrupted {
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
+/// The decoder process stopped answering.
+struct Stalled;
+
+impl Pipe {
+    /// Fill `buf` from the process; fewer bytes mean it ended.
+    fn fill(&mut self, buf: &mut [u8]) -> Result<usize, Stalled> {
+        let mut got = 0;
+        while got < buf.len() {
+            let patience = if self.fed {
+                STALLED
+            } else {
+                crate::clip::PREP_TIMEOUT
+            };
+            match read_or_stall(&mut self.out, &mut buf[got..], patience) {
+                Ok(0) => break,
+                Ok(n) => {
+                    got += n;
+                    self.fed = true;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => return Err(Stalled),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+        Ok(got)
     }
 }
 
@@ -285,18 +350,41 @@ impl VideoDecoder for GstVideo {
     }
 
     fn next(&mut self) -> Option<Frame> {
+        for attempt in 0..2 {
+            match self.try_next() {
+                Ok(f) => return f,
+                Err(Stalled) => {
+                    eprintln!(
+                        "studio: the clip's picture decoder stopped answering (try {attempt})"
+                    );
+                    // Start it again and decode forward to the same picture.
+                    self.pipe = None;
+                    self.skip += self.next_index;
+                    self.next_index = 0;
+                }
+            }
+        }
+        None
+    }
+}
+
+impl GstVideo {
+    fn try_next(&mut self) -> Result<Option<Frame>, Stalled> {
         if self.pipe.is_none() {
-            self.pipe = Some(Pipe::spawn(
-                &video_pipeline(&self.path, self.fps),
-                &self.killer,
-            )?);
+            let spawned = Pipe::spawn(&video_pipeline(&self.path, self.fps), &self.killer);
+            let Some(spawned) = spawned else {
+                return Ok(None);
+            };
+            self.pipe = Some(spawned);
             self.next_index = 0;
         }
-        let pipe = self.pipe.as_mut()?;
+        let Some(pipe) = self.pipe.as_mut() else {
+            return Ok(None);
+        };
         loop {
-            if pipe.out.read_exact(&mut self.buf).is_err() {
+            if pipe.fill(&mut self.buf)? < self.buf.len() {
                 self.pipe = None;
-                return None;
+                return Ok(None);
             }
             let idx = self.next_index;
             self.next_index += 1;
@@ -305,7 +393,12 @@ impl VideoDecoder for GstVideo {
                 continue;
             }
             let pts = (idx as f64 / self.rate() * 1e6) as Micros;
-            return Some(Frame::new(self.size.0, self.size.1, self.buf.clone(), pts));
+            return Ok(Some(Frame::new(
+                self.size.0,
+                self.size.1,
+                self.buf.clone(),
+                pts,
+            )));
         }
     }
 }
@@ -349,24 +442,40 @@ impl AudioDecoder for GstAudio {
     }
 
     fn next(&mut self) -> Option<Vec<f32>> {
+        for attempt in 0..2 {
+            match self.try_next() {
+                Ok(c) => return c,
+                Err(Stalled) => {
+                    eprintln!("studio: the clip's sound decoder stopped answering (try {attempt})");
+                    self.pipe = None;
+                    self.skip += self.next_frame;
+                    self.next_frame = 0;
+                }
+            }
+        }
+        None
+    }
+}
+
+impl GstAudio {
+    fn try_next(&mut self) -> Result<Option<Vec<f32>>, Stalled> {
         if self.pipe.is_none() {
-            self.pipe = Some(Pipe::spawn(&audio_pipeline(&self.path), &self.killer)?);
+            let Some(spawned) = Pipe::spawn(&audio_pipeline(&self.path), &self.killer) else {
+                return Ok(None);
+            };
+            self.pipe = Some(spawned);
             self.next_frame = 0;
         }
-        let pipe = self.pipe.as_mut()?;
+        let Some(pipe) = self.pipe.as_mut() else {
+            return Ok(None);
+        };
         // 20 ms of stereo at a time.
         let mut raw = vec![0u8; 960 * 2 * 4];
         loop {
-            let mut got = 0;
-            while got < raw.len() {
-                match pipe.out.read(&mut raw[got..]) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => got += n,
-                }
-            }
+            let got = pipe.fill(&mut raw)?;
             if got < 8 {
                 self.pipe = None;
-                return None;
+                return Ok(None);
             }
             let frames = (got / 8) as u64;
             let mut samples: Vec<f32> = raw[..frames as usize * 8]
@@ -375,7 +484,6 @@ impl AudioDecoder for GstAudio {
                 .iter()
                 .map(|b| f32::from_le_bytes(*b))
                 .collect();
-            let start = self.next_frame;
             self.next_frame += frames;
             if self.skip > 0 {
                 let drop = self.skip.min(frames);
@@ -384,9 +492,8 @@ impl AudioDecoder for GstAudio {
                 if samples.is_empty() {
                     continue;
                 }
-                let _ = start;
             }
-            return Some(samples);
+            return Ok(Some(samples));
         }
     }
 }

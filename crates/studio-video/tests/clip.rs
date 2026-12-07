@@ -423,6 +423,11 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
                 std::thread::sleep(Duration::from_millis(1));
                 n = audio.read(start, &mut buf);
             }
+            // Fail at the first block that never comes, rather than waiting for each in turn.
+            assert!(
+                in_tail || n == 480,
+                "no sound at frame {start} after 30 s (step {step})"
+            );
             // (The last blocks may run past the real end of the sound: the file's sound is
             // shorter than its nominal length by the encoder's trimming, up to ~100 ms.)
             if next_audio * 10_000 > dur_us && start + 480 < dur_frames - 6_000 {
@@ -865,4 +870,153 @@ fn the_words_about_a_missing_reader_fit_the_system() {
             "{words}"
         );
     }
+}
+
+/// A decoder that never comes back from the call that should say "the end" (a hung
+/// `gst-launch-1.0`, or a reader that is very slow), until the test lets it go.
+struct HangsAtEnd {
+    at: u64,
+    end: u64,
+    release: std::sync::mpsc::Receiver<()>,
+}
+
+impl studio_video::clip::AudioDecoder for HangsAtEnd {
+    fn seek(&mut self, frame: u64) {
+        self.at = frame;
+    }
+    fn next(&mut self) -> Option<Vec<f32>> {
+        if self.at >= self.end {
+            let _ = self.release.recv();
+            return None;
+        }
+        let n = 960.min(self.end - self.at);
+        let out = (self.at..self.at + n)
+            .flat_map(|i| [i as f32, i as f32])
+            .collect();
+        self.at += n;
+        Some(out)
+    }
+}
+
+impl studio_video::clip::VideoDecoder for HangsAtEnd {
+    fn seek(&mut self, to_us: u64) {
+        self.at = to_us / 40_000;
+    }
+    fn next(&mut self) -> Option<Frame> {
+        if self.at >= self.end {
+            let _ = self.release.recv();
+            return None;
+        }
+        let pts = self.at * 40_000;
+        self.at += 1;
+        Some(Frame::new(2, 2, vec![0; 16], pts))
+    }
+}
+
+fn hanging(end: u64) -> (Box<HangsAtEnd>, std::sync::mpsc::Sender<()>) {
+    let (tx, release) = std::sync::mpsc::channel();
+    (
+        Box::new(HangsAtEnd {
+            at: 0,
+            end,
+            release,
+        }),
+        tx,
+    )
+}
+
+#[test]
+fn a_loop_wrap_does_not_wait_for_a_decoder_that_is_busy() {
+    use studio_core::audio_track::ClipAudioSource;
+    const END: u64 = 96_000;
+    let (main, let_main_go) = hanging(END);
+    let (spare, let_spare_go) = hanging(END);
+    let mut audio = studio_video::clip::ClipAudio::with_spare(main, Some(spare), END);
+    let began = Instant::now();
+    while !audio.head_ready() {
+        assert!(began.elapsed() < Duration::from_secs(30), "no head");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    // Two passes: the first leaves the first decoder stuck at the end, the second is after the
+    // wrap and must be whole, past the half second the head holds.
+    let mut buf = vec![0f32; 960];
+    for pass in 0..2 {
+        for start in (0..END - 480).step_by(480) {
+            let waiting = Instant::now();
+            while audio.read(start, &mut buf) < 480 {
+                assert!(
+                    waiting.elapsed() < Duration::from_secs(10),
+                    "pass {pass}: no sound at frame {start}"
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(
+                buf[0], start as f32,
+                "pass {pass}: sound from the wrong place"
+            );
+        }
+    }
+    drop((let_main_go, let_spare_go));
+}
+
+#[test]
+fn a_loop_wrap_shows_every_picture_while_the_other_decoder_is_busy() {
+    const END: u64 = 50;
+    let (main, let_main_go) = hanging(END);
+    let (spare, let_spare_go) = hanging(END);
+    let info = studio_video::clip::ClipInfo {
+        duration_us: END * 40_000,
+        width: 2,
+        height: 2,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    let mut video = studio_video::clip::ClipVideo::with_spare(main, Some(spare), info, None);
+    let began = Instant::now();
+    while !video.head_ready() {
+        assert!(began.elapsed() < Duration::from_secs(30), "no head");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    for pass in 0..2 {
+        for i in 0..END {
+            let waiting = Instant::now();
+            let f = loop {
+                if let Some(f) = video.frame_at(i * 40_000 + 20_000) {
+                    if f.pts == i * 40_000 {
+                        break f;
+                    }
+                }
+                assert!(
+                    waiting.elapsed() < Duration::from_secs(10),
+                    "pass {pass}: picture {i} never came"
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            };
+            assert_eq!(f.pts, i * 40_000);
+        }
+    }
+    drop((let_main_go, let_spare_go));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_decoder_process_that_stops_answering_is_noticed() {
+    use std::io::Write;
+    use studio_video::clip_gst::read_or_stall;
+    let (mut ours, mut theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+    let mut buf = [0u8; 4];
+    let quiet = read_or_stall(&mut ours, &mut buf, Duration::from_millis(20)).unwrap_err();
+    assert_eq!(quiet.kind(), std::io::ErrorKind::TimedOut);
+    theirs.write_all(b"here").unwrap();
+    assert_eq!(
+        read_or_stall(&mut ours, &mut buf, Duration::from_secs(5)).unwrap(),
+        4
+    );
+    drop(theirs);
+    assert_eq!(
+        read_or_stall(&mut ours, &mut buf, Duration::from_secs(5)).unwrap(),
+        0
+    );
 }

@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio: a looping video no longer goes silent or freezes after it wraps when one of its decoders is slow or stuck, and a hung GStreamer decoder is restarted (macOS and Linux engine; the wrap fix applies everywhere).
+
 - Studio: the message about a missing video reader fits the computer it appears on. Linux names the packages, Windows names the Media Feature Pack and video extensions, and a Mac is no longer told to install Debian or Fedora packages.
 
 - Phone remote security: on every platform a paired phone can now only run the show. It cannot reach files, add sources or devices, load plug-ins, change stream destinations or key maps, or invite people. Before, on Windows and Linux a paired phone could ask Studio for anything the computer could.
