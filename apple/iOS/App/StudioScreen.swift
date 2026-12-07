@@ -117,7 +117,7 @@ final class StudioController: ObservableObject {
     }
 
     init() {
-        if !Self.uiTest {   // UI tests keep the small copy: the simulator composites in software
+        if !Self.uiTest || ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP") {   // UI tests keep the small copy; store captures do not
             let px = UIScreen.main.nativeBounds.size
             let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory)
             snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))

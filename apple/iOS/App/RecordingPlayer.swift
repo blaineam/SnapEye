@@ -19,13 +19,15 @@ struct RecordingPlayer: View {
     @State private var note: String?
     @State private var shareItems: [URL] = []
     @State private var observer: Any?
+    /// Width over height of the recording itself (a phone screen is tall, a landscape app or a clip is wide).
+    @State private var shape: CGFloat = 9.0 / 16.0
     private let frame = 1.0 / 30.0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    VideoPlayer(player: player).aspectRatio(9.0 / 16.0, contentMode: .fit).frame(maxHeight: 420)
+                    VideoPlayer(player: player).aspectRatio(shape, contentMode: .fit).frame(maxHeight: 420)
                         .clipShape(RoundedRectangle(cornerRadius: SE.rMd, style: .continuous)).accessibilityIdentifier("player-video")
                     timeline
                     SECard {
@@ -60,6 +62,11 @@ struct RecordingPlayer: View {
         .task {
             player.replaceCurrentItem(with: AVPlayerItem(url: recording.url))
             duration = await RecordingTools.duration(of: recording.url); trimEnd = duration
+            if let track = try? await AVURLAsset(url: recording.url).loadTracks(withMediaType: .video).first,
+               let (size, turn) = try? await track.load(.naturalSize, .preferredTransform) {
+                let r = size.applying(turn)
+                if abs(r.height) > 0 { shape = abs(r.width) / abs(r.height) }
+            }
             observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { t in
                 if t.seconds.isFinite, player.rate != 0 { position = t.seconds }
             }

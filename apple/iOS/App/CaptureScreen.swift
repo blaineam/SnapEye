@@ -43,7 +43,13 @@ final class CaptureModel: ObservableObject {
         // UI tests: a generated recording stands in for what the broadcast extension would hand over.
         if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_SEED_RECORDING"),
            ((try? FileManager.default.contentsOfDirectory(atPath: Self.library.path)) ?? []).isEmpty {
-            try? TestClip.make(seconds: 6, at: Self.library.appendingPathComponent("SnapEye Recording sample.mp4"))
+            // Store captures show a realistic picture (the demo studio's clip); tests only need a clip.
+            if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP"),
+               let demo = Bundle.main.url(forResource: "demo-studio", withExtension: nil)?.appendingPathComponent("media/clip.mp4"), FileManager.default.fileExists(atPath: demo.path) {
+                try? FileManager.default.copyItem(at: demo, to: Self.library.appendingPathComponent("SnapEye Recording 2026-12-06.mp4"))
+            } else {
+                try? TestClip.make(seconds: 6, at: Self.library.appendingPathComponent("SnapEye Recording sample.mp4"))
+            }
         }
         if let inbox = BroadcastInbox.shared() {
             inbox.sweepStale()

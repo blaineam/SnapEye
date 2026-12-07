@@ -139,7 +139,14 @@ REAL = {"apple-iphone": {k: "../store-raw/" + v.format(d="iphone") for k, v in I
 EXTRA_SCENES = {"apple-iphone": list(IOS_REAL), "apple-ipad": list(IOS_REAL), "apple-mac": ["quick-capture", "recording-camera", "studio"]}
 
 
-def source(target, dev, scene):
+# iPhone and iPad: real captures of the app with the sample studio, per language (apple/iOS StoreCaptureTests.testStudioStoreSet).
+IOS_SCENES = ["studio", "titles", "audio", "stills", "remote-control"]
+CAPTURE_LANG = {"en-US": "en", "de-DE": "de", "es-ES": "es", "fr-FR": "fr"}
+
+
+def source(target, dev, scene, locale="en-US"):
+    if target in ("apple-iphone", "apple-ipad"):
+        return SCREENS / "store-capture" / CAPTURE_LANG.get(locale, locale) / f"{dev}-{scene}.jpg"
     if target.startswith("play-"):
         return SCREENS / "android/store" / f"{scene}-{dev}.png"
     real = REAL.get(target, {}).get(scene)
@@ -148,7 +155,7 @@ def source(target, dev, scene):
 
 def render(target, locale, scene, index):
     dev, w, h, kind, cap = TARGETS[target]
-    src = source(target, dev, scene)
+    src = source(target, dev, scene, locale)
     if not src.exists():
         return None
     canvas = gradient(w, h).convert("RGBA")
@@ -164,7 +171,7 @@ def render(target, locale, scene, index):
         y += line_h
     top = y + int(0.03 * h)
     box_w = int(w * (0.80 if kind == "window" else (0.70 if w > h else 0.72) if kind == "tablet" else 0.80))
-    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src) or "android/store" in str(src))
+    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src) or "android/store" in str(src) or target in ("apple-iphone", "apple-ipad"))
     avail = h - top
     if fr.height > avail:  # let the device run off the bottom edge, as store art usually does
         pass
@@ -216,7 +223,7 @@ def main():
     made = 0
     for target in a.targets.split(","):
         for locale in a.locales.split(","):
-            plan = list(PLAY_SCENES) if target.startswith("play-") else EXTRA_SCENES.get(target, []) + SCENES
+            plan = list(PLAY_SCENES) if target.startswith("play-") else IOS_SCENES if target in ("apple-iphone", "apple-ipad") else EXTRA_SCENES.get(target, []) + SCENES
             for i, scene in enumerate(plan, 1):
                 img = render(target, locale, scene, i)
                 if img is None:

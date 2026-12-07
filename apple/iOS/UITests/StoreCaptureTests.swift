@@ -59,6 +59,56 @@ final class StoreCaptureTests: XCTestCase {
         try shot("remote-control")
     }
 
+    /// The Studio set for the App Store: the real app with the sample production, in one language (SNAPEYE_LANG, e.g. "ja").
+    /// Files: <out>/<lang>/<device>-<scene>.png
+    func testStudioStoreSet() throws {
+        let lang = (ProcessInfo.processInfo.environment["SNAPEYE_LANG"] ?? "en").trimmingCharacters(in: .whitespaces)
+        let folder = dir.appendingPathComponent(lang)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func launch(_ tab: String) {
+            app.terminate()
+            app = XCUIApplication()
+            app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_CRISP", "-SNAPEYE_DEMO_STUDIO", "-SNAPEYE_SEED_RECORDING", "-SNAPEYE_TAB", tab,
+                                   "-AppleLanguages", "(\(lang))", "-AppleLocale", lang]
+            app.launch()
+        }
+        func picture(_ name: String, wait: TimeInterval = 2) throws {
+            Thread.sleep(forTimeInterval: wait)
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
+        }
+        launch("studio")
+        XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90), "the sample production is in")
+        try picture("studio", wait: 12)      // pictures, thumbnails and meters have settled
+        app.buttons["studio-rail-audio"].tap()
+        try picture("audio", wait: 4)
+        // A fresh start for the titles: the sheet's close button has a translated label, so it is not looked for.
+        launch("studio")
+        XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["studio-rail-titles"].tap()
+        let use = app.buttons["studio-title-use-lower-third-bar"]
+        XCTAssertTrue(use.waitForExistence(timeout: 30))
+        use.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 30))
+        try picture("titles", wait: 6)
+        launch("capture")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        row.tap()
+        let scrub = app.sliders["player-scrub"]
+        XCTAssertTrue(scrub.waitForExistence(timeout: 20))
+        for p in [0.2, 0.7, 0.45] { scrub.adjust(toNormalizedSliderPosition: p); app.buttons["player-mark"].tap() }
+        try picture("stills", wait: 3)
+        launch("remote")
+        let unpair = app.buttons["unpair"]
+        if unpair.waitForExistence(timeout: 3) { unpair.tap() }
+        let tryIt = app.buttons["try-remote"]
+        XCTAssertTrue(tryIt.waitForExistence(timeout: 20))
+        tryIt.tap()
+        app.buttons["btn-live"].tap()
+        try picture("remote-control")
+    }
+
     func testStudioWithACamera() throws {
         app.buttons.matching(NSPredicate(format: "label == 'Studio'")).firstMatch.tap()
         app.buttons["studio-rail-scenes"].tap()
