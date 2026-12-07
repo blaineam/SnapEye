@@ -7,8 +7,9 @@
 
 **Screenshots, screen recording, your camera, and a live-production Studio, in one free app.**
 SnapEye runs on Windows, Linux, macOS, iPhone, iPad, Android and in any browser. It has no
-accounts, no ads, no analytics and no in-app purchases, and nothing leaves your device unless you
-send it somewhere yourself.
+accounts, no ads, no analytics and no in-app purchases, and nothing goes to us. Picture and sound
+leave your device only when you send them: to a computer or phone you pair, a guest you invite or a
+stream you add.
 
 Website and downloads: <https://wemiller.com/tools/snapeye/>
 

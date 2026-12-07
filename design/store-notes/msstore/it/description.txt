@@ -13,4 +13,4 @@ Giochi
 
 La modalità Studio aggiunge scene, fotocamere, titoli e uscita live per streaming e registrazione.
 
-Privato per natura: nulla lascia il tuo computer, a meno che tu non lo invii. Il telecomando opzionale dal telefono è spento finché non lo attivi e risponde solo sulla tua rete locale.
+Privato per natura: a noi non arriva nulla. Immagine e audio lasciano il computer solo quando li invii: a un telefono abbinato, a un ospite invitato o a una diretta che aggiungi. Il telecomando opzionale dal telefono è spento finché non lo attivi e risponde solo sulla tua rete locale.

@@ -233,7 +233,7 @@
  "What your camera sees": "카메라에 보이는 화면",
  "Where the browser offers it, for a tab or the whole screen": "브라우저가 지원하는 경우에 탭 또는 전체 화면에서 사용할 수 있습니다",
  "Works where your browser does": "브라우저가 지원하는 범위에서 작동합니다",
- "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.": "라이브 방송에 참여하려고 합니다. 호스트는 '참여'를 누른 뒤에만 내 화면과 소리를 보고 들을 수 있습니다. 서버에 업로드되는 것은 없습니다.",
+ "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.": "라이브 방송에 참여하려고 합니다. 호스트는 '참여'를 누른 뒤에만 내 화면과 소리를 보고 들을 수 있으며, 방송을 녹화하거나 송출할 수 있습니다.",
  "You can also press": "다음 키로도 할 수 있습니다:",
  "You can also press {1} or use the browser's own Stop sharing bar.": "{1} 키를 누르거나 브라우저의 '공유 중지' 막대를 사용해도 됩니다.",
  "You can change this in your browser's site settings, then try again.": "브라우저의 사이트 설정에서 변경한 뒤 다시 시도하세요.",

@@ -17,7 +17,7 @@
     <p>SnapEye takes screenshots and records the screen from a quiet tray icon and global shortcuts.
     Capture the whole screen, one window or a region; record video with system sound, the microphone
     and a webcam overlay; copy to the clipboard or save to a folder.</p>
-    <p>It works on Wayland (through the desktop portal) and on X11. Everything stays on the computer.</p>
+    <p>It works on Wayland (through the desktop portal) and on X11. Nothing is sent to us; picture and sound leave the computer only when you send them.</p>
       <p xml:lang="zh_CN">SnapEye 通过安静的托盘图标和全局快捷键来截图和录屏。可截取整个屏幕、单个窗口或一个区域；录制带系统声音、麦克风和摄像头叠加的视频；复制到剪贴板或保存到文件夹。</p>
     <p xml:lang="ja">SnapEye は、目立たないトレイアイコンとグローバルショートカットで、スクリーンショットの撮影と画面録画を行います。画面全体、ひとつのウインドウ、または範囲をキャプチャでき、システム音、マイク、ウェブカメラの重ね表示付きで録画し、クリップボードへのコピーやフォルダへの保存ができます。</p>
     <p xml:lang="de">SnapEye macht Screenshots und nimmt den Bildschirm auf, über ein unauffälliges Tray-Symbol und globale Tastenkürzel. Nimm den ganzen Bildschirm, ein Fenster oder einen Bereich auf, zeichne Video mit Systemton, Mikrofon und Webcam-Overlay auf, kopiere in die Zwischenablage oder speichere in einen Ordner.</p>
@@ -26,14 +26,14 @@
     <p xml:lang="ko">SnapEye는 조용한 트레이 아이콘과 전역 단축키로 스크린샷을 찍고 화면을 녹화합니다. 전체 화면, 하나의 창 또는 영역을 캡처하고, 시스템 소리, 마이크, 웹캠 오버레이와 함께 영상을 녹화하며, 클립보드에 복사하거나 폴더에 저장할 수 있습니다.</p>
     <p xml:lang="pt_BR">O SnapEye tira capturas de tela e grava a tela a partir de um discreto ícone na bandeja e de atalhos globais. Capture a tela inteira, uma janela ou uma região, grave vídeo com o som do sistema, o microfone e uma sobreposição de webcam, copie para a área de transferência ou salve em uma pasta.</p>
     <p xml:lang="it">SnapEye fa screenshot e registra lo schermo da una discreta icona nella barra di sistema e con scorciatoie globali. Cattura l'intero schermo, una finestra o un'area, registra video con l'audio di sistema, il microfono e una webcam in overlay, copia negli appunti o salva in una cartella.</p>
-    <p xml:lang="zh_CN">它支持 Wayland（通过桌面门户）和 X11。所有内容都保留在你的电脑上。</p>
-    <p xml:lang="ja">Wayland（デスクトップポータル経由）と X11 で動作します。すべてのデータはコンピュータの中にとどまります。</p>
-    <p xml:lang="de">Es funktioniert unter Wayland (über das Desktop-Portal) und unter X11. Alles bleibt auf dem Computer.</p>
-    <p xml:lang="fr">Il fonctionne sous Wayland (via le portail du bureau) et sous X11. Tout reste sur l'ordinateur.</p>
-    <p xml:lang="es">Funciona en Wayland (a través del portal del escritorio) y en X11. Todo se queda en el ordenador.</p>
-    <p xml:lang="ko">Wayland(데스크탑 포털 사용)와 X11에서 동작합니다. 모든 내용은 컴퓨터 안에만 머뭅니다.</p>
-    <p xml:lang="pt_BR">Funciona no Wayland (pelo portal da área de trabalho) e no X11. Tudo fica no computador.</p>
-    <p xml:lang="it">Funziona su Wayland (tramite il portale del desktop) e su X11. Tutto resta sul computer.</p>
+    <p xml:lang="zh_CN">它支持 Wayland（通过桌面门户）和 X11。任何内容都不会发给我们；只有当你主动发送时，画面和声音才会离开电脑。</p>
+    <p xml:lang="ja">Wayland（デスクトップポータル経由）と X11 で動作します。私たちには何も届きません。映像と音声がコンピュータの外に出るのは、ご自身で送るときだけです。</p>
+    <p xml:lang="de">Es funktioniert unter Wayland (über das Desktop-Portal) und unter X11. Nichts geht an uns; Bild und Ton verlassen den Computer nur, wenn du sie sendest.</p>
+    <p xml:lang="fr">Il fonctionne sous Wayland (via le portail du bureau) et sous X11. Rien ne nous parvient ; l'image et le son ne quittent l'ordinateur que si vous les envoyez.</p>
+    <p xml:lang="es">Funciona en Wayland (a través del portal del escritorio) y en X11. Nada nos llega a nosotros; la imagen y el sonido solo salen del ordenador cuando los envías.</p>
+    <p xml:lang="ko">Wayland(데스크탑 포털 사용)와 X11에서 동작합니다. 저희에게 전달되는 것은 없으며, 영상과 소리는 직접 보낼 때만 컴퓨터를 벗어납니다.</p>
+    <p xml:lang="pt_BR">Funciona no Wayland (pelo portal da área de trabalho) e no X11. Nada chega até nós; imagem e som só saem do computador quando você os envia.</p>
+    <p xml:lang="it">Funziona su Wayland (tramite il portale del desktop) e su X11. A noi non arriva nulla; immagine e audio lasciano il computer solo quando li invii.</p>
   </description>
   <launchable type="desktop-id">io.github.blaineam.SnapEye.desktop</launchable>
   <url type="homepage">https://github.com/blaineam/SnapEye</url>

@@ -4,4 +4,4 @@ SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. Il
 • Télécommande : démarrez et arrêtez un enregistrement et faites une capture d'écran depuis votre téléphone.
 • Capture d'écran : enregistrez l'écran de votre téléphone avec le son, ou faites des captures qui arrivent dans votre galerie.
 
-Votre caméra, votre microphone et votre écran ne sont utilisés que lorsque vous les lancez. Rien n'est envoyé, et le code est public pour que vous puissiez vérifier.
+Votre caméra, votre microphone et votre écran ne sont utilisés que lorsque vous les lancez. Rien ne nous parvient : l'image et le son ne vont qu'à un ordinateur que vous associez. Et le code est public pour que vous puissiez vérifier.

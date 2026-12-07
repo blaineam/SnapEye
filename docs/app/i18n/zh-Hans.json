@@ -233,7 +233,7 @@
  "What your camera sees": "摄像头看到的画面",
  "Where the browser offers it, for a tab or the whole screen": "浏览器支持时可用，适用于标签页或整个屏幕",
  "Works where your browser does": "浏览器支持什么，就能用什么",
- "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.": "您正在加入一场直播。只有在您点按“加入”之后，主持人才能看到和听到您。不会向任何服务器上传内容。",
+ "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.": "您正在加入一场直播。只有在您点按“加入”之后，主持人才能看到和听到您，主持人可能会录制或直播本场节目。",
  "You can also press": "也可以按",
  "You can also press {1} or use the browser's own Stop sharing bar.": "也可以按 {1}，或使用浏览器自带的“停止共享”栏。",
  "You can change this in your browser's site settings, then try again.": "您可以在浏览器的网站设置中更改，然后重试。",

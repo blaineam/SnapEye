@@ -233,7 +233,7 @@
  "What your camera sees": "カメラに映っているもの",
  "Where the browser offers it, for a tab or the whole screen": "ブラウザが対応している場合のみ、タブまたは画面全体で使えます",
  "Works where your browser does": "お使いのブラウザでできることに対応",
- "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.": "ライブ配信に参加しようとしています。ホストに映像と音声が届くのは、「参加」を押した後だけです。サーバにアップロードされることはありません。",
+ "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.": "ライブ配信に参加しようとしています。ホストに映像と音声が届くのは、「参加」を押した後だけです。ホストは番組を録画または配信することがあります。",
  "You can also press": "次のキーでも操作できます:",
  "You can also press {1} or use the browser's own Stop sharing bar.": "{1} キーを押すか、ブラウザの「共有を停止」バーを使っても停止できます。",
  "You can change this in your browser's site settings, then try again.": "ブラウザのサイト設定で変更してから、もう一度お試しください。",

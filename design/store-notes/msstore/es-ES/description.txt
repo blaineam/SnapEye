@@ -13,4 +13,4 @@ Juegos
 
 El modo Studio añade escenas, cámaras, títulos y salida en directo para configuraciones de streaming y grabación.
 
-Privado por diseño: nada sale de tu ordenador a menos que lo envíes tú. El mando a distancia opcional desde el teléfono está desactivado hasta que lo actives y solo responde en tu red local.
+Privado por diseño: nada nos llega a nosotros. La imagen y el sonido solo salen de tu ordenador cuando los envías: a un móvil que vincules, a un invitado o a una emisión que añadas. El mando a distancia opcional desde el teléfono está desactivado hasta que lo actives y solo responde en tu red local.

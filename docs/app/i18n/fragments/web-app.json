@@ -2339,15 +2339,15 @@
   "pt-BR": "Funciona onde o seu navegador funcionar",
   "zh-Hans": "浏览器支持什么，就能用什么"
  },
- "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.": {
-  "de": "Du nimmst an einer Live-Show teil. Der Gastgeber sieht und hört dich erst, nachdem du auf „Beitreten“ gedrückt hast. Es wird nichts auf einen Server hochgeladen.",
-  "es": "Te estás uniendo a un programa en directo. El anfitrión te ve y te oye solo después de que pulses Unirme. No se sube nada a ningún servidor.",
-  "fr": "Vous rejoignez une émission en direct. L’animateur ne vous voit et ne vous entend qu’après que vous avez appuyé sur Rejoindre. Rien n’est envoyé à un serveur.",
-  "it": "Stai per partecipare a uno show dal vivo. Il conduttore ti vede e ti sente solo dopo che premi Partecipa. Non viene caricato nulla su un server.",
-  "ja": "ライブ配信に参加しようとしています。ホストに映像と音声が届くのは、「参加」を押した後だけです。サーバにアップロードされることはありません。",
-  "ko": "라이브 방송에 참여하려고 합니다. 호스트는 '참여'를 누른 뒤에만 내 화면과 소리를 보고 들을 수 있습니다. 서버에 업로드되는 것은 없습니다.",
-  "pt-BR": "Você está entrando em um programa ao vivo. O apresentador só vê e ouve você depois que você pressionar Entrar. Nada é enviado a um servidor.",
-  "zh-Hans": "您正在加入一场直播。只有在您点按“加入”之后，主持人才能看到和听到您。不会向任何服务器上传内容。"
+ "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.": {
+  "de": "Du nimmst an einer Live-Show teil. Der Gastgeber sieht und hört dich erst, nachdem du auf „Beitreten“ gedrückt hast, und kann die Show aufzeichnen oder streamen.",
+  "es": "Te estás uniendo a un programa en directo. El anfitrión te ve y te oye solo después de que pulses Unirme, y puede grabar o emitir el programa.",
+  "fr": "Vous rejoignez une émission en direct. L’animateur ne vous voit et ne vous entend qu’après que vous avez appuyé sur Rejoindre, et peut enregistrer ou diffuser l’émission.",
+  "it": "Stai per partecipare a uno show dal vivo. Il conduttore ti vede e ti sente solo dopo che premi Partecipa, e può registrare o trasmettere lo show.",
+  "ja": "ライブ配信に参加しようとしています。ホストに映像と音声が届くのは、「参加」を押した後だけです。ホストは番組を録画または配信することがあります。",
+  "ko": "라이브 방송에 참여하려고 합니다. 호스트는 '참여'를 누른 뒤에만 내 화면과 소리를 보고 들을 수 있으며, 방송을 녹화하거나 송출할 수 있습니다.",
+  "pt-BR": "Você está entrando em um programa ao vivo. O apresentador só vê e ouve você depois que você toca em Entrar, e pode gravar ou transmitir o programa.",
+  "zh-Hans": "您正在加入一场直播。只有在您点按“加入”之后，主持人才能看到和听到您，主持人可能会录制或直播本场节目。"
  },
  "You can also press": {
   "de": "Du kannst auch",

@@ -4,4 +4,4 @@ SnapEye Studio für Android ist die Begleit-App zu SnapEye auf deinem Computer. 
 • Fernbedienung: Eine Aufnahme vom Handy starten und stoppen und einen Screenshot machen.
 • Bildschirmaufnahme: Den Bildschirm deines Handys mit Ton aufnehmen oder Screenshots machen, die in deiner Galerie landen.
 
-Kamera, Mikrofon und Bildschirm werden nur verwendet, wenn du sie startest. Nichts wird hochgeladen, und der Code ist öffentlich, damit du es prüfen kannst.
+Kamera, Mikrofon und Bildschirm werden nur verwendet, wenn du sie startest. Nichts geht an uns: Bild und Ton gehen nur an einen Computer, den du koppelst. Und der Code ist öffentlich, damit du es prüfen kannst.

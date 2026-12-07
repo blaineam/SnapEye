@@ -4,4 +4,4 @@ SnapEye Studio per Android è il compagno di SnapEye sul tuo computer. È gratis
 • Telecomando: avvia e ferma una registrazione e fai uno screenshot dal telefono.
 • Cattura dello schermo: registra lo schermo del telefono con l'audio o fai screenshot che finiscono nella tua galleria.
 
-Fotocamera, microfono e schermo vengono usati solo quando li avvii. Non viene caricato nulla e il codice è pubblico, così puoi verificare.
+Fotocamera, microfono e schermo vengono usati solo quando li avvii. A noi non arriva nulla: immagine e audio vanno solo a un computer che abbini. E il codice è pubblico, così puoi verificare.

@@ -142,7 +142,7 @@ function teardown() {
   if (wake) { wake.release?.().catch?.(() => {}); wake = null; }
   $("room").hidden = true; $("live-row").hidden = true; $("reply").hidden = true;
   $("title").textContent = "Join the call";
-  $("sub").textContent = "You are joining a live show. The host sees and hears you only after you press Join. Nothing is uploaded to a server.";
+  $("sub").textContent = "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.";
   offerCode = ""; $("pair-code").value = "";
   $("code").value = ""; mailbox.base = ""; mailbox.id = "";   // an invite and its mailbox slot work once
   if (location.hash) history.replaceState(null, "", location.pathname);

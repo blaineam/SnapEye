@@ -28,8 +28,9 @@ Only the latest release gets security fixes. Fixes land on `main` first.
 
 ## Design commitments
 
-- No accounts or telemetry, and nothing is sent anywhere. The only listener is the optional phone
-  remote: off by default, a random 128-bit secret on every request, a safety header on every press,
+- No accounts or telemetry, and nothing is sent to us. Picture and sound are sent only to a computer
+  or phone the user pairs, a guest they invite or a streaming destination they add.
+- The optional phone remote is off by default, with a random 128-bit secret on every request, a safety header on every press,
   and only the buttons the app lists. It uses plain HTTP, so use it on a network you trust.
 - Captures are written or copied only when the user triggers a capture.
 - Releases are built from tagged source by CI.

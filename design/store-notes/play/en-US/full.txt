@@ -4,4 +4,4 @@ SnapEye Studio for Android is the companion to SnapEye on your computer. It is f
 • Remote control: start and stop a recording and take a screenshot from your phone.
 • Screen capture: record your phone's screen with sound, or take screenshots that go to your gallery.
 
-Your camera, microphone and screen are used only when you start them. Nothing is uploaded, and the code is public so you can check.
+Your camera, microphone and screen are used only when you start them. Nothing goes to us: picture and sound go only to a computer you pair. And the code is public so you can check.

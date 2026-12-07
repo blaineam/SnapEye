@@ -4,4 +4,4 @@ O SnapEye Studio para Android é o complemento do SnapEye no seu computador. É 
 • Controle remoto: inicie e pare uma gravação e tire uma captura de tela pelo celular.
 • Captura de tela: grave a tela do celular com som ou tire capturas que vão para a sua galeria.
 
-Sua câmera, seu microfone e sua tela só são usados quando você inicia. Nada é enviado, e o código é público para você conferir.
+Sua câmera, seu microfone e sua tela só são usados quando você inicia. Nada chega até nós: imagem e som vão apenas para um computador que você pareia. E o código é público para você conferir.
