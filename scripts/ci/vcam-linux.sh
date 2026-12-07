@@ -5,8 +5,15 @@ set -euo pipefail
 cargo build --locked -p studio-vcam --bins
 bin=$PWD/target/debug
 out=$(mktemp -d)
+# udev handles the device again whenever it changes (it is loaded, a feeder opens it) and puts its
+# own mode back, undoing a plain chmod at a random moment. A rule makes the open mode the one udev sets.
+rule=/etc/udev/rules.d/99-snapeye-ci-camera.rules
+echo 'SUBSYSTEM=="video4linux", KERNEL=="video12", MODE="0666"' | sudo tee "$rule" > /dev/null
+trap 'status=$?; [ $status = 0 ] || ls -l /dev/video* || true; sudo rm -f "$rule"' EXIT
+sudo udevadm control --reload-rules
 sudo modprobe v4l2loopback devices=1 video_nr=12 card_label="SnapEye Camera" exclusive_caps=1
 grep -q "SnapEye Camera" /sys/class/video4linux/video12/name
+sudo udevadm settle
 sudo chmod 666 /dev/video12
 
 capture() { # capture <frames> <file>
