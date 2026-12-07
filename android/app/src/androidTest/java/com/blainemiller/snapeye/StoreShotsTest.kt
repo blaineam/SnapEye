@@ -60,10 +60,12 @@ class StoreShotsTest {
         while (System.currentTimeMillis() < end) {
             val b = compose.onNodeWithTag("camera-preview").fetchSemanticsNode().boundsInWindow
             val screen = inst.uiAutomation.takeScreenshot()
-            // Several points across the middle: part of the staged angle is a dark wall.
-            val bright = (1..9).count { i ->
-                seen = screen.getPixel((b.left + b.width * i / 10).toInt(), b.center.y.toInt())
-                android.graphics.Color.red(seen) + android.graphics.Color.green(seen) + android.graphics.Color.blue(seen) > 60
+            // Points across three rows: much of the staged angle is a dark studio.
+            val bright = listOf(0.35f, 0.5f, 0.65f).sumOf { row ->
+                (1..9).count { i ->
+                    seen = screen.getPixel((b.left + b.width * i / 10).toInt(), (b.top + b.height * row).toInt())
+                    android.graphics.Color.red(seen) + android.graphics.Color.green(seen) + android.graphics.Color.blue(seen) > 60
+                }
             }
             if (bright >= 3) return
             Thread.sleep(1000)
