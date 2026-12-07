@@ -43,7 +43,7 @@ sealed interface RemoteUi {
 class Pictures(val program: ByteArray? = null, val preview: ByteArray? = null, val scenes: Map<String, ByteArray> = emptyMap())
 
 /** Holds what the remote screen shows. Plain Kotlin so it is tested without a device. */
-/** Wide enough for two small monitors on a phone; about 20 KB a picture on the demo studio. */
+/** Wide enough for a small monitor on a phone; about 20 KB a picture on the demo studio. */
 private const val PICTURE_WIDTH = 320
 
 class RemoteModel(
@@ -52,7 +52,7 @@ class RemoteModel(
     private val pollMs: Long = 1500,
     /** How often the mixer's meters are read while there are any (about twice a second). */
     private val meterMs: Long = 500,
-    /** How often the program and preview pictures are read, and the scene thumbnails. */
+    /** How often the program picture is read, and all the scene thumbnails. */
     private val pictureMs: Long = 500,
     private val thumbnailMs: Long = 4000,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -131,23 +131,25 @@ class RemoteModel(
         if (!s.isStudio) return
         try {
             val program = a.picture("program", PICTURE_WIDTH)
-            val preview = a.picture("preview", PICTURE_WIDTH)
             val ids = s.scenes.map { it.id }
             val now = clock()
             // The Studio forgets a watcher after 10 s, so ask again every 5.
             if (watchedAt.let { it == null || now - it >= 5000 }) { a.watchThumbnails(ids); watchedAt = now }
             val scenes = HashMap(_pictures.value.scenes)
-            if (thumbnailsAt.let { it == null || now - it >= thumbnailMs }) {
-                val newest = s.thumbnailVersions
-                for (id in ids) {
-                    val v = newest[id] ?: continue
-                    if (versions[id] == v && id in scenes) continue
-                    a.thumbnail(id)?.let { scenes[id] = it; versions[id] = v }
-                }
-                // Versions arrive with the next state, so the first round may have had none yet.
-                if (newest.isNotEmpty()) thumbnailsAt = now
+            // The preview monitor shows the preview scene's own thumbnail (what it would put on air), kept
+            // fresh every round; the computer then renders no second picture for the phone.
+            val next = s.scenes.firstOrNull { it.preview }?.id
+            val all = thumbnailsAt.let { it == null || now - it >= thumbnailMs }
+            val newest = s.thumbnailVersions
+            for (id in ids) {
+                if (!all && id != next) continue
+                val v = newest[id] ?: continue
+                if (versions[id] == v && id in scenes) continue
+                a.thumbnail(id)?.let { scenes[id] = it; versions[id] = v }
             }
-            if (api === a) _pictures.value = Pictures(program, preview ?: _pictures.value.preview, scenes)
+            // Versions arrive with the next state, so the first round may have had none yet.
+            if (all && newest.isNotEmpty()) thumbnailsAt = now
+            if (api === a) _pictures.value = Pictures(program, next?.let { scenes[it] }, scenes)
         } catch (_: RemoteException) {
             // The state loop reports what is wrong; the last pictures stay.
         }

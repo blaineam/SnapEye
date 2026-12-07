@@ -98,7 +98,7 @@ class StudioStateTest {
             override suspend fun press(id: String) {}
             override suspend fun offer(id: String) = ""
             override suspend fun sendAnswer(id: String, code: String) {}
-            override suspend fun state() = RemoteState("S", "", false, emptyList(), listOf(Item("scene", "wide", "Wide"), Item("thumbnails", "", "", versions = mapOf("wide" to version))))
+            override suspend fun state() = RemoteState("S", "", false, emptyList(), listOf(Item("scene", "wide", "Wide", preview = true), Item("thumbnails", "", "", versions = mapOf("wide" to version))))
             override suspend fun picture(which: String, width: Int): ByteArray { asked += "$which $width"; return which.toByteArray() }
             override suspend fun watchThumbnails(scenes: List<String>) { asked += "watch $scenes" }
             override suspend fun thumbnail(id: String): ByteArray { asked += "thumb $id"; return "t$version".toByteArray() }
@@ -107,12 +107,13 @@ class StudioStateTest {
         val model = RemoteModel(MemoryPairingStore(PairingLink("http://127.0.0.1", "t")), { api }, thumbnailMs = 4000, clock = { now })
         runBlocking {
             model.refresh(); model.refreshPictures()
-            assertEquals(listOf("program 320", "preview 320", "watch [wide]", "thumb wide"), asked)
+            assertEquals(listOf("program 320", "watch [wide]", "thumb wide"), asked)
             assertEquals("t1", String(model.pictures.value.scenes.getValue("wide")))
+            assertEquals("t1", String(model.pictures.value.preview!!))
             asked.clear(); now = 4500; model.refreshPictures()
-            assertEquals(listOf("program 320", "preview 320"), asked)      // unchanged: not fetched again, watch still fresh
+            assertEquals(listOf("program 320"), asked)      // unchanged: not fetched again, watch still fresh
             version = 2; model.refresh(); asked.clear(); now = 9000; model.refreshPictures()
-            assertEquals(listOf("program 320", "preview 320", "watch [wide]", "thumb wide"), asked)
+            assertEquals(listOf("program 320", "watch [wide]", "thumb wide"), asked)
         }
         model.forget()
         assertTrue(model.pictures.value.scenes.isEmpty())

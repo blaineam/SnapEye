@@ -70,6 +70,18 @@ class RealStudioTest {
 
     private fun waitFor(tag: String) = compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
+    /** How many of a grid of points in a picture are not near black. */
+    private fun bright(tag: String): Int {
+        val b = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        return listOf(0.3f, 0.5f, 0.7f).sumOf { row ->
+            (1..9).count { i ->
+                val p = screen.getPixel((b.left + b.width * i / 10).toInt(), (b.top + b.height * row).toInt())
+                android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p) > 60
+            }
+        }
+    }
+
     private fun tap(tag: String) {
         waitFor(tag)
         compose.onNodeWithTag(tag).performScrollTo().performClick()
@@ -93,6 +105,9 @@ class RealStudioTest {
             for (tag in listOf("program-picture", "preview-picture", "thumb-demo-two-up")) {
                 compose.waitUntil(60_000) { compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             }
+
+            // And they are pictures, not black frames.
+            for (tag in listOf("program-picture", "preview-picture")) eventually("$tag has something in it") { bright(tag) >= 3 }
 
             tap("scene-demo-pip")
             eventually("picture in picture in preview") { engine().getJSONObject("preview").optString("preview") == "demo-pip" }

@@ -179,7 +179,7 @@ interface RemoteApi : SignalApi {
     suspend fun pressComputer(id: String) = press(id)
     /** `{"op":"press","id":..,"arg":..}` or `{"op":"set_option","id":..,"value":..}` (design/STUDIO-PROTOCOL.md). */
     suspend fun studio(request: JSONObject) {}
-    /** A small JPEG of what is on the `program` or in the `preview`; null when there is none. */
+    /** A small JPEG of what is on the `program`; null when there is none. */
     suspend fun picture(which: String, width: Int): ByteArray? = null
     /** Asks the Studio to keep thumbnails of these scenes for a while (asked again to keep them). */
     suspend fun watchThumbnails(scenes: List<String>) {}
@@ -256,10 +256,10 @@ class RemoteClient(private val base: String, private val token: String) : Remote
 
     override suspend fun thumbnail(id: String): ByteArray? =
         // JPEG is far smaller; an older computer ignores the wish and sends PNG, which decodes the same way.
-        image(JSONObject().put("op", "thumbnail").put("id", id).put("format", "jpeg").put("w", 160), "thumbnail")
+        image(JSONObject().put("op", "thumbnail").put("id", id).put("format", "jpeg").put("w", 320), "thumbnail")
 
     override suspend fun watchThumbnails(scenes: List<String>) {
-        val arg = JSONObject().put("client", "android-remote").put("scenes", org.json.JSONArray(scenes)).put("max_w", 160).put("fps", 1)
+        val arg = JSONObject().put("client", "android-remote").put("scenes", org.json.JSONArray(scenes)).put("max_w", 320).put("fps", 1)
         studio(JSONObject().put("op", "press").put("id", "thumbnails_watch").put("arg", arg))
     }
 
