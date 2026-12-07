@@ -16,6 +16,7 @@
 mod devices;
 mod http;
 pub mod identity;
+mod notice;
 #[cfg(any(test, feature = "test-client"))]
 pub mod test_client;
 

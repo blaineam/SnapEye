@@ -251,8 +251,18 @@ fn connection(shared: &Arc<Shared>, tcp: TcpStream, ip: IpAddr, id: u64) -> std:
     tcp.set_nodelay(true)?;
     tcp.set_read_timeout(Some(HANDSHAKE))?;
     let mut first = [0u8; 1];
-    // A TLS handshake starts with 22. Anything else is not answered: there is no plaintext remote.
-    if tcp.peek(&mut first)? != 1 || first[0] != 0x16 {
+    // A TLS handshake starts with 22. There is no plaintext remote; a web browser asking for a page
+    // is told why (see `notice`), and anything else is not answered.
+    if tcp.peek(&mut first)? != 1 {
+        return Ok(());
+    }
+    if first[0] != 0x16 {
+        if first[0] == b'G' {
+            browser(Timed {
+                tcp,
+                until: Instant::now() + HANDSHAKE,
+            })?;
+        }
         return Ok(());
     }
     let tls = rustls::ServerConnection::new(shared.tls()).map_err(std::io::Error::other)?;
@@ -282,6 +292,22 @@ fn connection(shared: &Arc<Shared>, tcp: TcpStream, ip: IpAddr, id: u64) -> std:
     stream.conn.send_close_notify();
     let _ = stream.flush();
     Ok(())
+}
+
+/// Tell a browser that the page it remembers is gone. Nothing it sent is acted on.
+fn browser(mut plain: Timed) -> std::io::Result<()> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 2048];
+    while !buf.windows(4).any(|w| w == b"\r\n\r\n") && buf.len() <= HEAD_MAX {
+        let n = plain.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    }
+    let language = parse_head(&buf).and_then(|h| h.language);
+    plain.write_all(&crate::notice::reply(language.as_deref()))?;
+    plain.tcp.shutdown(Shutdown::Write)
 }
 
 type Tls = rustls::StreamOwned<rustls::ServerConnection, Timed>;

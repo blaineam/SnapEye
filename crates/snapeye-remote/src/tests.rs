@@ -202,22 +202,33 @@ fn a_phone_with_the_wrong_pin_never_sends_a_byte_of_its_request() {
 }
 
 #[test]
-fn plain_http_gets_nothing() {
+fn plain_http_gets_no_service_and_a_browser_is_told_why() {
     let pc = Computer::new();
     let phone = pc.phone();
-    let mut tcp = TcpStream::connect(("127.0.0.1", pc.remote.port())).unwrap();
-    let request = format!(
-        "GET /api/state HTTP/1.1\r\nAuthorization: SnapEye {}\r\n\r\n",
-        phone.credential.unwrap()
-    );
-    tcp.write_all(request.as_bytes()).unwrap();
-    let mut out = Vec::new();
-    let _ = tcp.read_to_end(&mut out);
+    let credential = phone.credential.unwrap();
+    let send = |request: String| {
+        let mut tcp = TcpStream::connect(("127.0.0.1", pc.remote.port())).unwrap();
+        tcp.write_all(request.as_bytes()).unwrap();
+        let mut out = Vec::new();
+        let _ = tcp.read_to_end(&mut out);
+        String::from_utf8_lossy(&out).into_owned()
+    };
+    // Even with a good credential nothing is served.
+    let page = send(format!(
+        "GET /api/state HTTP/1.1\r\nAuthorization: SnapEye {credential}\r\n\r\n"
+    ));
+    assert!(page.starts_with("HTTP/1.1 410"), "{page}");
     assert!(
-        !String::from_utf8_lossy(&out).contains("200"),
-        "{}",
-        String::from_utf8_lossy(&out)
+        page.contains("SnapEye app") && !page.contains("Saved to"),
+        "{page}"
     );
+    let old = send("GET /?t=0123 HTTP/1.1\r\nAccept-Language: ko\r\n\r\n".into());
+    assert!(old.contains("브라우저 리모컨"), "{old}");
+    let press = send(format!(
+        "POST /api/press HTTP/1.1\r\nAuthorization: SnapEye {credential}\r\nContent-Length: 15\r\n\r\n{{\"id\":\"record\"}}"
+    ));
+    assert!(!press.contains("200") && !press.contains("ok"), "{press}");
+    assert!(pc.door.0.lock().unwrap().is_empty());
 }
 
 #[test]
