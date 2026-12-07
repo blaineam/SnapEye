@@ -242,7 +242,7 @@ const FILE_KEYS: &[&str] = &[
 const FILE_TYPES: &[&str] = &[
     "png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tif", "tiff", "heic", "mp4", "m4v", "mov",
     "mkv", "webm", "avi", "wav", "mp3", "aac", "m4a", "flac", "ogg", "pdf", "pptx", "key", "odp",
-    "json", "txt", "ttf", "otf", "cube",
+    "json", "txt", "ttf", "otf", "cube", "jfif", "avif", "ico", "aif", "aiff", "opus", "wmv",
 ];
 
 /// The code a refusal carries, for a client that wants to say it its own way.
@@ -280,8 +280,9 @@ pub fn reply(why: &str) -> Value {
     serde_json::json!({"ok": false, "error": why, "code": CODE})
 }
 
-/// Fields of a reply that would let a phone bring someone else in.
-const INVITES: &[&str] = &["offerCode"];
+/// Fields of a reply a phone is not given: invitations, and where a camera's own settings and
+/// saved password are.
+const WITHHELD: &[&str] = &["offerCode", "credential_account", "dashboardUrl"];
 
 /// Take out of a reply what a phone has no business reading: invitation codes, and where files are
 /// on the computer (a path becomes the file's name; a sentence is cut where the path begins).
@@ -289,7 +290,7 @@ pub fn scrub(reply: &mut Value) {
     match reply {
         Value::Object(o) => {
             for (k, v) in o.iter_mut() {
-                if INVITES.contains(&k.as_str()) {
+                if WITHHELD.contains(&k.as_str()) {
                     *v = Value::Null;
                 } else {
                     scrub(v);
@@ -325,6 +326,10 @@ fn without_paths(s: &str) -> Option<String> {
         "/Applications/",
         "~/",
         "\\\\",
+        "/root/",
+        "/srv/",
+        "/data/",
+        "/nix/",
     ];
     if s.starts_with("data:") {
         return None;
@@ -399,6 +404,8 @@ fn looks_like_a_path(s: &str) -> bool {
         && matches!(third, Some('\\' | '/'));
     // "/Users/me/x" or "/etc", not "/ live /" or a lone "/".
     let rooted = first == Some('/') && second.is_some_and(|c| !c.is_whitespace() && c != '/');
+    // "\\Users\\me": rooted on the current drive.
+    let rooted = rooted || (first == Some('\\') && second.is_some_and(|c| !c.is_whitespace()));
     let web = lower.starts_with("http://") || lower.starts_with("https://");
     let file_type = !web
         && lower
@@ -476,6 +483,8 @@ mod tests {
             "\\\\server\\share",
             "file:///etc/passwd",
             "../../a",
+            "\\Users\\me\\x",
+            "a.avif",
             "photo.png",
             "Pictures/my photo.jpg",
         ] {
