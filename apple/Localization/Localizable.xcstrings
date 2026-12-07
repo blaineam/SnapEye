@@ -11326,60 +11326,61 @@
         }
       }
     },
-    "Follow the singers and speaker": {
+    "Follow who is on": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sängern und Redner folgen"
+            "value": "Folgen, wer dran ist"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow the singers and speaker"
+            "value": "Follow who is on"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seguir a los cantantes y al orador"
+            "value": "Seguir a quien está al aire"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suivre les chanteurs et l’orateur"
+            "value": "Suivre qui est à l’antenne"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segui i cantanti e l’oratore"
+            "value": "Segui chi è in onda"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "歌い手と話し手に合わせて進める"
+            "value": "出ている人に合わせる"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "가수와 연설자를 따라가기"
+            "value": "지금 나오는 사람 따라가기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acompanhar os cantores e o orador"
+            "value": "Acompanhar quem está no ar"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟随演唱者和演讲者"
+            "value": "跟随当前出场者"
           }
         }
       }
@@ -21126,6 +21127,65 @@
         }
       }
     },
+    "Performers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auftretende"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Performers"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intérpretes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artistes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interpreti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出演者"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출연자"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artistas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表演者"
+          }
+        }
+      }
+    },
     "Phone Camera": {
       "localizations": {
         "de": {
@@ -30128,64 +30188,6 @@
         }
       }
     },
-    "Singers": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sänger"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Singers"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cantantes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chanteurs"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cantanti"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "歌い手"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가수"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cantores"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "演唱者"
-          }
-        }
-      }
-    },
     "Size": {
       "localizations": {
         "de": {
@@ -31066,61 +31068,61 @@
         }
       }
     },
-    "SnapEye: stage": {
+    "SnapEye: presenter": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: Bühne"
+            "value": "SnapEye: Referent"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: stage"
+            "value": "SnapEye: presenter"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: escenario"
+            "value": "SnapEye: presentador"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye : scène"
+            "value": "SnapEye : présentateur"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: palco"
+            "value": "SnapEye: relatore"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: ステージ用"
+            "value": "SnapEye: 発表者"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: 무대용"
+            "value": "SnapEye: 발표자"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye: palco"
+            "value": "SnapEye: apresentador"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "SnapEye：舞台"
+            "value": "SnapEye:演讲者"
           }
         }
       }
@@ -31470,64 +31472,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "春季发布"
-          }
-        }
-      }
-    },
-    "Stage": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bühne"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stage"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escenario"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scène"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palco"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ステージ用"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "무대용"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palco"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "舞台"
           }
         }
       }

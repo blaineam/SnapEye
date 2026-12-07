@@ -1,0 +1,38 @@
+{
+ "Follow who is on": {
+  "en": "Follow who is on",
+  "de": "Folgen, wer dran ist",
+  "es": "Seguir a quien está al aire",
+  "fr": "Suivre qui est à l’antenne",
+  "it": "Segui chi è in onda",
+  "ja": "出ている人に合わせる",
+  "ko": "지금 나오는 사람 따라가기",
+  "pt-BR": "Acompanhar quem está no ar",
+  "zh-Hans": "跟随当前出场者",
+  "manual": true
+ },
+ "Performers": {
+  "en": "Performers",
+  "de": "Auftretende",
+  "es": "Intérpretes",
+  "fr": "Artistes",
+  "it": "Interpreti",
+  "ja": "出演者",
+  "ko": "출연자",
+  "pt-BR": "Artistas",
+  "zh-Hans": "表演者",
+  "manual": true
+ },
+ "SnapEye: presenter": {
+  "en": "SnapEye: presenter",
+  "de": "SnapEye: Referent",
+  "es": "SnapEye: presentador",
+  "fr": "SnapEye : présentateur",
+  "it": "SnapEye: relatore",
+  "ja": "SnapEye: 発表者",
+  "ko": "SnapEye: 발표자",
+  "pt-BR": "SnapEye: apresentador",
+  "zh-Hans": "SnapEye:演讲者",
+  "manual": true
+ }
+}

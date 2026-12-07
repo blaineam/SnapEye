@@ -461,7 +461,7 @@ public struct StudioView: View {
             if let f = s.follow {
                 let state = f.raw["state"]?.string ?? "off"
                 let armed = state != "off"
-                Toggle("Follow the singers and speaker", isOn: Binding(get: { armed }, set: { v in Task { await model.press("follow_arm", arg: v) } }))
+                Toggle("Follow who is on", isOn: Binding(get: { armed }, set: { v in Task { await model.press("follow_arm", arg: v) } }))
                     .disabled(!ready(f))
                     .accessibilityIdentifier("studio-follow-arm")
                 Text(tr(["off": "Off", "armed": "Armed: following", "paused": "Paused: you took over"][state] ?? state))
@@ -495,7 +495,7 @@ public struct StudioView: View {
                     }
                 }
                 DisclosureGroup("Words to follow") {
-                    Picker("Follows", selection: $songs) { Text("Singers").tag(true); Text("A speaker").tag(false) }.pickerStyle(.segmented)
+                    Picker("Follows", selection: $songs) { Text("Performers").tag(true); Text("A speaker").tag(false) }.pickerStyle(.segmented)
                     TextEditor(text: $pasted).frame(minHeight: 110).accessibilityIdentifier("studio-follow-text")
                     Button("Load these slides") {
                         let slides = Self.slides(from: pasted)

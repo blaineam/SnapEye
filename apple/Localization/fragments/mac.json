@@ -616,16 +616,6 @@
   "pt-BR": "Plateia",
   "zh-Hans": "观众"
  },
- "Stage": {
-  "de": "Bühne",
-  "es": "Escenario",
-  "fr": "Scène",
-  "it": "Palco",
-  "ja": "ステージ用",
-  "ko": "무대용",
-  "pt-BR": "Palco",
-  "zh-Hans": "舞台"
- },
  "%@ (AirPlay)": {
   "de": "%@ (AirPlay)",
   "es": "%@ (AirPlay)",
@@ -657,17 +647,6 @@
   "ko": "SnapEye: 청중용",
   "pt-BR": "SnapEye: plateia",
   "zh-Hans": "SnapEye：观众",
-  "manual": true
- },
- "SnapEye: stage": {
-  "de": "SnapEye: Bühne",
-  "es": "SnapEye: escenario",
-  "fr": "SnapEye : scène",
-  "it": "SnapEye: palco",
-  "ja": "SnapEye: ステージ用",
-  "ko": "SnapEye: 무대용",
-  "pt-BR": "SnapEye: palco",
-  "zh-Hans": "SnapEye：舞台",
   "manual": true
  },
  "Ready": {

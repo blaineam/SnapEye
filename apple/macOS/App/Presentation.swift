@@ -16,7 +16,7 @@ final class TestCardFrameSource: PresentationFrameSource {
         ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: w, y: h), options: [])
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
-        let s = NSAttributedString(string: feed == .main ? tr("SnapEye: audience") : tr("SnapEye: stage"), attributes: [
+        let s = NSAttributedString(string: feed == .main ? tr("SnapEye: audience") : tr("SnapEye: presenter"), attributes: [
             .font: NSFont.systemFont(ofSize: CGFloat(h) / 12, weight: .semibold), .foregroundColor: NSColor.white])
         s.draw(at: NSPoint(x: (CGFloat(w) - s.size().width) / 2, y: CGFloat(h) / 2))
         NSGraphicsContext.restoreGraphicsState()
@@ -120,7 +120,7 @@ struct PresentationSection: View {
                         Picker("", selection: Binding(get: { model.feed(on: d.id) }, set: { controller.assign($0, to: d.id) })) {
                             Text("Off").tag(PresentationFeed?.none)
                             Text("Audience").tag(PresentationFeed?.some(.main))
-                            Text("Stage").tag(PresentationFeed?.some(.stage))
+                            Text("Presenter").tag(PresentationFeed?.some(.stage))
                         }.labelsHidden().frame(width: 120).accessibilityIdentifier("presentation-display-\(d.id)")
                     }
                 }

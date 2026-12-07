@@ -879,16 +879,6 @@
   "pt-BR": "Piloto automático",
   "zh-Hans": "自动跟随"
  },
- "Follow the singers and speaker": {
-  "de": "Sängern und Redner folgen",
-  "es": "Seguir a los cantantes y al orador",
-  "fr": "Suivre les chanteurs et l’orateur",
-  "it": "Segui i cantanti e l’oratore",
-  "ja": "歌い手と話し手に合わせて進める",
-  "ko": "가수와 연설자를 따라가기",
-  "pt-BR": "Acompanhar os cantores e o orador",
-  "zh-Hans": "跟随演唱者和演讲者"
- },
  "Speech recognition is not available on this device.": {
   "de": "Die Spracherkennung ist auf diesem Gerät nicht verfügbar.",
   "es": "El reconocimiento de voz no está disponible en este dispositivo.",
@@ -1020,16 +1010,6 @@
   "ko": "따라갈 대상",
   "pt-BR": "Acompanha",
   "zh-Hans": "跟随对象"
- },
- "Singers": {
-  "de": "Sänger",
-  "es": "Cantantes",
-  "fr": "Chanteurs",
-  "it": "Cantanti",
-  "ja": "歌い手",
-  "ko": "가수",
-  "pt-BR": "Cantores",
-  "zh-Hans": "演唱者"
  },
  "A speaker": {
   "de": "Ein Redner",
