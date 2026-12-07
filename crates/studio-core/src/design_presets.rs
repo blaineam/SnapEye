@@ -130,10 +130,7 @@ fn shadowed(mut l: Layer) -> Layer {
 
 fn lower_third_bar() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             solid("panel", INK, rect(0.0, 0.0, 1.0, 1.0), 0.12, 0),
             solid("accent", SKY, rect(0.0, 0.0, 0.022, 1.0), 0.0, 0),
@@ -168,10 +165,7 @@ fn lower_third_bar() -> Design {
 
 fn lower_third_glass() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             solid("glass", "#0f172ad9", rect(0.0, 0.0, 1.0, 1.0), 0.28, 0),
             solid("pill", TEAL, rect(0.035, 0.2, 0.014, 0.6), 0.5, 1),
@@ -206,10 +200,7 @@ fn lower_third_glass() -> Design {
 
 fn lower_third_split() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             solid("name_block", ROSE, rect(0.0, 0.0, 0.92, 0.56), 0.0, 0),
             solid("role_block", WHITE, rect(0.0, 0.56, 0.78, 0.44), 0.0, 1),
@@ -248,10 +239,7 @@ fn lower_third_split() -> Design {
 
 fn lower_third_gradient() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             shape(
                 "panel",
@@ -291,10 +279,7 @@ fn lower_third_gradient() -> Design {
 
 fn lower_third_minimal() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             shadowed(text(
                 "name",
@@ -328,10 +313,7 @@ fn lower_third_minimal() -> Design {
 
 fn name_strap() -> Design {
     Design {
-        fields: vec![
-            field("name", "Name", "Alex"),
-            field("role", "Role", "Host"),
-        ],
+        fields: vec![field("name", "Name", "Alex"), field("role", "Role", "Host")],
         layers: vec![
             solid("strap", INK, rect(0.0, 0.0, 1.0, 1.0), 0.5, 0),
             solid("dot", TEAL, rect(0.03, 0.3, 0.05, 0.4), 0.5, 1),
