@@ -115,9 +115,14 @@ pub(crate) fn debug_args<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
         .ok()
         .filter(|p| p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty())
     {
-        // wry's own default arguments stay, then the port.
+        // wry's own default arguments stay, then the port, then the language asked for.
+        let lang = std::env::var("SNAPEYE_LANG")
+            .ok()
+            .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-'))
+            .map(|l| format!(" --lang={l}"))
+            .unwrap_or_default();
         return b.additional_browser_args(&format!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}{lang}"
         ));
     }
     b

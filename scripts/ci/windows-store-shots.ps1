@@ -3,7 +3,9 @@
 # third, the audio mixer, the rundown). The app is the real one, on a 1920x1080 desktop with a picture as its
 # wallpaper and demo content; nothing is drawn by hand. scripts/store-art/windows.py frames them with headlines.
 #   ./scripts/ci/windows-store-shots.ps1 -Dir target/debug -OutDir store-shots/raw
-param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'store-shots/raw')
+# -Lang de captures the tray app (Settings, area picker, toolbar, markup) in that language; without it,
+# English and the Studio shots in every language.
+param([Parameter(Mandatory = $true)][string]$Dir, [string]$OutDir = 'store-shots/raw', [string]$Lang = '')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-test-lib.ps1')
 $app = Join-Path $Dir 'SnapEye.exe'; $cli = Join-Path $Dir 'snapeye-cli.exe'; $synth = Join-Path $Dir 'synth.exe'
@@ -13,6 +15,13 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $data = Join-Path $env:RUNNER_TEMP 'store-data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data
+$env:SNAPEYE_LANG = $Lang
+$sfx = if ($Lang) { ".$Lang" } else { '' }
+# Window titles are translated: look them up in the app's own table.
+$words = if ($Lang) { Get-Content (Join-Path $PSScriptRoot "../../crates/snapeye-app/ui/studio/i18n/$Lang.json") -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable } else { @{} }
+function T([string]$en) { if ($words.ContainsKey($en)) { return $words[$en] } return $en }
+# Studio is run in dim rooms: capture in the system's dark theme.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -Value 0 -Type DWord -Force
 $env:SNAPEYE_NO_DIALOG = '1'
 $env:SNAPEYE_PICK_FILE = ''
 $ready = Join-Path $env:RUNNER_TEMP 'store-pick.ready'
@@ -37,6 +46,8 @@ public static class WinList {
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
     public static string Center(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return ((r.L + r.R) / 2) + " " + ((r.T + r.B) / 2); }
     public static string Bounds(long h) { Rect r; GetWindowRect((IntPtr)h, out r); return r.L + " " + r.T + " " + r.R + " " + r.B; }
+    [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+    public static bool Resize(long h, int w, int ht) { return MoveWindow((IntPtr)h, (1920 - w) / 2, 20, w, ht, true); }
     public static long Find(string title) {
         long found = 0;
         EnumWindows((h, l) => { var s = new StringBuilder(256); GetWindowTextW(h, s, 256); if (s.ToString() == title && IsWindowVisible(h)) { found = (long)h; return false; } return true; }, IntPtr.Zero);
@@ -118,12 +129,12 @@ Start-Sleep -Seconds 1
 
 # ---- first run: Settings
 $p = Start-Process $app -PassThru
-$settings = Wait-Window 'SnapEye Settings' 60
+$settings = Wait-Window (T 'SnapEye Settings') 60
 Check ($settings -ne [IntPtr]::Zero) 'the first run opens Settings' 'Settings did not open'
 if ($settings -ne [IntPtr]::Zero) {
     Start-Sleep -Seconds 4
-    Shot 'settings' { Snap $settings 'settings' }
-    Close-Window $settings; [void](Wait-NoWindow 'SnapEye Settings')
+    Shot "settings$sfx" { Snap $settings "settings$sfx" }
+    Close-Window $settings; [void](Wait-NoWindow (T 'SnapEye Settings'))
 }
 Start-Sleep -Seconds 2
 
@@ -135,23 +146,23 @@ for ($i = 0; $i -lt 120 -and -not (Test-Path $ready); $i++) { Start-Sleep -Milli
 Start-Sleep -Milliseconds 600
 & $synth drag 100 96 900 570 hold
 Start-Sleep -Milliseconds 900
-Shot 'region' { Screen 'region' }
+Shot "region$sfx" { Screen "region$sfx" }
 & $synth up
 Start-Sleep -Seconds 3
 $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
 
 # ---- the toolbar: screenshot, window, area, record
 & $synth key ctrl+shift+5
-$bar = Wait-Window 'SnapEye Toolbar' 20
+$bar = Wait-Window (T 'SnapEye Toolbar') 20
 Check ($bar -ne [IntPtr]::Zero) 'Ctrl+Shift+5 opens the toolbar' 'the toolbar did not open'
 Start-Sleep -Seconds 3
-Shot 'toolbar' { Screen 'toolbar' }
+Shot "toolbar$sfx" { Screen "toolbar$sfx" }
 if ($bar -ne [IntPtr]::Zero) { Close-Window $bar }
 Start-Sleep -Seconds 1
 Hide-Cover
 # ---- markup: an arrow, a box and a hidden patch on the picture
 Start-Process $app -ArgumentList '--markup', "`"$mkSrc`"" | Out-Null
-$mk = Wait-Window 'SnapEye Markup' 30
+$mk = Wait-Window (T 'SnapEye Markup') 30
 Check ($mk -ne [IntPtr]::Zero) 'the markup editor opens' 'the markup editor did not open'
 if ($mk -ne [IntPtr]::Zero) {
     Start-Sleep -Seconds 3
@@ -162,9 +173,15 @@ if ($mk -ne [IntPtr]::Zero) {
     Tool 82;  & $synth drag ($L + 765) ($T + 235) ($L + 915) ($T + 385); Start-Sleep -Milliseconds 400
     Tool 41;  & $synth drag ($L + 1010) ($T + 470) ($L + 925) ($T + 395); Start-Sleep -Milliseconds 400
     Tool 242; & $synth drag ($L + 250) ($T + 218) ($L + 485) ($T + 372); Start-Sleep -Milliseconds 700
-    Shot 'markup' { Snap $mk 'markup' }
-    & $synth key ctrl+s; [void](Wait-NoWindow 'SnapEye Markup' 15)
+    Shot "markup$sfx" { Snap $mk "markup$sfx" }
+    & $synth key ctrl+s; [void](Wait-NoWindow (T 'SnapEye Markup') 15)
     $t = Find 'SnapEye'; if ($t -ne [IntPtr]::Zero) { Close-Window $t }
+}
+
+if ($Lang) {
+    Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
+    Check ($made.Count -ge 4) "$($made.Count) real captures in $Lang" "only $($made.Count) real captures in $Lang"
+    Finish
 }
 
 # ---- Studio
@@ -253,6 +270,8 @@ function Take-StudioShots([string]$suffix) {
 }
 if ($studio -ne [IntPtr]::Zero) {
     try {
+        # a larger window gives the program more room (the desktop is 1920x1080)
+        [void][WinList]::Resize([int64]$studio, 1680, 1000)
         Start-Sleep -Seconds 8
         Take-StudioShots ''
         # The title designer over the real program picture.

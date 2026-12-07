@@ -1388,6 +1388,16 @@ if (want("mixer-channels")) {
   await page.context().close();
 }
 
+// ---- an open panel sits beside the program, and the mixer needs no sideways scrolling
+if (want("panel-beside-picture")) {
+  const page = await open("&inputs=1", { viewport: { width: 1664, height: 960 } }); await tab(page, "Mixer"); await page.waitForTimeout(300);
+  const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const strips = document.querySelector("#panel .strips"), body = document.querySelector("#panel .panel-body") ?? document.querySelector("#panel");
+    return { picture: Math.round(r("#stage .pgmwrap > .mon").right), panel: Math.round(r("#panel").left), strips: strips.scrollWidth - strips.clientWidth, body: body.scrollWidth - body.clientWidth }; });
+  check(g.picture <= g.panel + 1, "the panel does not hide the program", JSON.stringify(g));
+  check(g.strips <= 1 && g.body <= 1, "the mixer strips wrap instead of scrolling sideways", JSON.stringify(g));
+  await page.context().close();
+}
+
 // ---- the level meters can be seen
 if (want("meters-visible")) {
   const page = await open("&inputs=1", { viewport: { width: 1362, height: 860 } }); await tab(page, "Mixer");

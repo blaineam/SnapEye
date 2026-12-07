@@ -1509,16 +1509,6 @@
   "pt-BR": "Mixer",
   "zh-Hans": "调音台"
  },
- "Plugins run in their own process: one that crashes is bypassed, never the stream": {
-  "de": "Plug-ins laufen in einem eigenen Prozess: Ein abgestürztes wird umgangen, nie der Stream",
-  "es": "Los plug-ins se ejecutan en su propio proceso: si uno falla se omite, nunca se interrumpe la transmisión",
-  "fr": "Les modules externes tournent dans leur propre processus : un module qui plante est contourné, jamais la diffusion",
-  "it": "I plug-in girano in un processo a parte: se uno si blocca viene escluso, mai lo streaming",
-  "ja": "プラグインは独立したプロセスで動作します。クラッシュしたものはバイパスされ、配信が止まることはありません",
-  "ko": "플러그인은 별도 프로세스에서 실행됩니다. 충돌한 플러그인은 우회되며 스트림은 중단되지 않습니다",
-  "pt-BR": "Os plug-ins rodam em processo próprio: um que travar é ignorado, nunca a transmissão",
-  "zh-Hans": "插件在独立进程中运行:某个插件崩溃时会被旁路,不会影响推流"
- },
  "Mute": {
   "de": "Stummschalten",
   "es": "Silenciar",

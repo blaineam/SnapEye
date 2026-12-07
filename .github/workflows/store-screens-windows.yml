@@ -25,7 +25,16 @@ jobs:
       - run: cargo build --locked -p snapeye-app -p snapeye-cli -p snapeye-testkit
       - run: ./scripts/ci/windows-resolution.ps1 -Width 1920 -Height 1080
       - name: Capture the app
-        run: ./scripts/ci/windows-store-shots.ps1 -Dir "$PWD/target/debug" -OutDir store-shots/raw
+        run: |
+          $failed = @()
+          ./scripts/ci/windows-store-shots.ps1 -Dir "$PWD/target/debug" -OutDir store-shots/raw
+          if ($LASTEXITCODE) { $failed += 'en' }
+          # the tray app in each store language (the Studio shots above are already per language)
+          foreach ($lang in 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans') {
+            ./scripts/ci/windows-store-shots.ps1 -Dir "$PWD/target/debug" -OutDir store-shots/raw -Lang $lang
+            if ($LASTEXITCODE) { $failed += $lang }
+          }
+          if ($failed) { Write-Host "captures failed in: $($failed -join ', ')"; exit 1 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

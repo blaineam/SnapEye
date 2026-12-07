@@ -1,4 +1,14 @@
 {
+ "A plugin that crashes is switched off; the stream carries on.": {
+  "de": "Stürzt ein Plug-in ab, wird es abgeschaltet; der Stream läuft weiter.",
+  "es": "Si un complemento falla, se desactiva; la emisión continúa.",
+  "fr": "Un module qui plante est désactivé ; la diffusion continue.",
+  "it": "Se un plug-in si blocca viene disattivato; lo streaming continua.",
+  "ja": "プラグインが停止した場合は無効になり、配信は続きます。",
+  "ko": "플러그인이 멈추면 꺼지고 방송은 계속됩니다.",
+  "pt-BR": "Se um plug-in falhar, ele é desligado; a transmissão continua.",
+  "zh-Hans": "插件崩溃时会被关闭，推流继续进行。"
+ },
  "Add channel": {
   "de": "Kanal hinzufügen",
   "es": "Añadir canal",
