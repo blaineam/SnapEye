@@ -24,6 +24,7 @@ snapeye-captions = { path = "../snapeye-captions" }
 snapeye-platform = { path = "../snapeye-platform" }
 snapeye-output = { path = "../snapeye-output" }
 snapeye-remote = { path = "../snapeye-remote" }
+studio-io = { path = "../studio-io" }
 studio-host = { path = "../studio-host" }
 studio-core = { path = "../studio-core" }
 studio-auto = { path = "../studio-auto" }

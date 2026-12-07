@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Studio: jumping to another point in a clip no longer waits for a decoder that is stuck, so the sound and picture come back within about half a second.
 
 - Studio: a looping video no longer goes silent or freezes after it wraps when one of its decoders is slow or stuck, and a hung GStreamer decoder is restarted (macOS and Linux engine; the wrap fix applies everywhere).
+- Phone remote, secured: encrypted (TLS 1.3) with the computer's own key, which the phone checks; each phone is paired with a one-time code and a press of Allow on the computer, listed there, and removable on its own. It needs the SnapEye app on the phone; there is no browser remote.
 
 - Studio: the message about a missing video reader fits the computer it appears on. Linux names the packages, Windows names the Media Feature Pack and video extensions, and a Mac is no longer told to install Debian or Fedora packages.
 

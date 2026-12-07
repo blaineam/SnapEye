@@ -31,6 +31,7 @@ pub mod phone_decode;
 pub mod phone_source;
 pub mod presets;
 pub mod qr;
+pub mod remote_identity;
 #[cfg(feature = "webrtc-stack")]
 pub mod rtcio;
 pub mod rtmp;

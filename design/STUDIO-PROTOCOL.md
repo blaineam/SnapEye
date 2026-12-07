@@ -91,9 +91,20 @@ is not asked. Without the remote's token nothing is answered; guests never get t
 - A refusal is `{"ok": false, "error": …, "code": "computer_only"}` (HTTP 422).
 - Replies to a phone carry no invitation codes and no folders on the computer (a path becomes the
   file's name).
-- Pairing: the link or code on the computer carries a 128-bit token. "New code" (a new token)
-  revokes every phone. The remote is off until switched on, and speaks plain HTTP: use it on a
-  network you trust.
+
+### Pairing and transport
+
+TLS 1.3 only; there is no plaintext remote. The computer's code is
+`snapeye://pair?v=2&h=<address>…&p=<port>&k=<pin>&c=<code>`: `k` is base64url(SHA-256(the server
+key's SubjectPublicKeyInfo)), and a client accepts no other key. `c` works once, for two minutes.
+
+1. `POST /pair {"code","name"}` gives `{"ticket","number"}` (401 wrong or expired, 409 another phone
+   is waiting, 429 slow down). The computer asks "Allow this phone?" and shows the same number.
+2. `GET /pair/<ticket>` gives `{"status":"pending"|"denied"}` or, once,
+   `{"status":"allowed","device","secret","computer"}`.
+3. Every other request carries `Authorization: SnapEye <device>.<secret>`: `GET /api/state`,
+   `POST /api/press {"id"}`, `POST /api/studio`, `DELETE /api/device` (the phone forgets itself).
+   Without it every path answers the same empty 401.
 
 ## Control ids
 

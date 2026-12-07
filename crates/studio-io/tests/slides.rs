@@ -145,22 +145,11 @@ fn without_a_presentation_open_everything_is_quietly_ignored_or_explained() {
 
 #[test]
 fn the_remote_server_carries_slides_requests() {
-    use std::io::{Read, Write};
     let (ctl, _) = support::controller();
     let ctl = ctl.with_slides(hub(RecordingSink::default()));
-    let token = snapeye_remote::new_token();
-    let remote = snapeye_remote::Remote::start_on(
-        std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
-        &token,
-        Arc::new(ctl),
-    )
-    .unwrap();
+    let (_remote, mut phone) = snapeye_remote::test_client::paired(Arc::new(ctl));
     let body = r#"{"op":"slides","action":{"NextSlide":null}}"#;
-    let req = format!("POST /api/studio HTTP/1.1\r\nHost: x\r\nCookie: snapeye_remote={token}\r\nX-SnapEye: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-    let mut s = std::net::TcpStream::connect(("127.0.0.1", remote.port())).unwrap();
-    s.write_all(req.as_bytes()).unwrap();
-    let mut out = String::new();
-    s.read_to_string(&mut out).unwrap();
-    assert!(out.starts_with("HTTP/1.1 200"), "{out}");
-    assert!(out.contains("\"ran\""), "{out}");
+    let r = phone.request("POST", "/api/studio", body).unwrap();
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(r.body.contains("\"ran\""), "{}", r.body);
 }

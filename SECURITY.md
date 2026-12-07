@@ -30,7 +30,12 @@ Only the latest release gets security fixes. Fixes land on `main` first.
 
 - No accounts or telemetry, and nothing is sent to us. Picture and sound are sent only to a computer
   or phone the user pairs, a guest they invite or a streaming destination they add.
-- The optional phone remote is off by default, with a random 128-bit secret on every request, a safety header on every press,
-  and only the buttons the app lists. It uses plain HTTP, so use it on a network you trust.
+- The optional phone remote is off by default and speaks only TLS 1.3, with a key made on the computer. A phone learns
+  that key's fingerprint from the pairing code and talks to no other computer.
+- Pairing takes a code shown on the computer (once, within two minutes) and a press of Allow there. Each phone has its
+  own secret; the computer keeps only its hash, lists the phones and removes any one of them at once. Without a
+  secret nothing is answered, and wrong tries are slowed.
+- A paired phone can run the show but not set up the computer (see `crates/studio-core/src/remote_policy.rs`).
+- The remote is for your own network: do not forward its port to the internet.
 - Captures are written or copied only when the user triggers a capture.
 - Releases are built from tagged source by CI.

@@ -112,12 +112,12 @@ pub struct Hotkeys {
     pub replay: Hotkey,
 }
 
-/// The phone remote: a page on the local network that drives the app. Off until turned on.
+/// The phone remote: paired phones on the local network drive the app. Off until turned on.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoteSettings {
     pub enabled: bool,
     pub port: u16,
-    /// The secret in the pairing link. Made by the app the first time the remote is switched on.
+    /// Unused: the one shared secret of earlier builds, cleared when read. Each phone has its own now.
     pub token: String,
 }
 

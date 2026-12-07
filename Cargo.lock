@@ -5720,6 +5720,7 @@ dependencies = [
  "studio-color",
  "studio-core",
  "studio-host",
+ "studio-io",
  "studio-pilot",
  "studio-slides",
  "studio-slides-out",
@@ -5820,11 +5821,17 @@ dependencies = [
 name = "snapeye-remote"
 version = "1.0.0"
 dependencies = [
+ "base64 0.23.1",
  "getrandom 0.4.3",
+ "httparse",
  "qrcode",
+ "rcgen",
+ "rustls",
+ "serde",
  "serde_json",
+ "sha2",
+ "snapeye-remote",
  "studio-core",
- "tiny_http",
 ]
 
 [[package]]

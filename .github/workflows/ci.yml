@@ -233,25 +233,6 @@ jobs:
           path: web-tests/studio/shots
           if-no-files-found: ignore
 
-  web-remote:
-    # docs/app/engine.js's "remote" engine, against the real snapeye-remote server (a fake controller).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --locked -p snapeye-remote --example fake_controller
-      - run: npm ci --ignore-scripts
-        working-directory: web-tests
-      - run: npm test
-        working-directory: web-tests
-        env:
-          SNAPEYE_REMOTE_BIN: ${{ github.workspace }}/target/debug/examples/fake_controller
-
   web-interop:
     # A real browser's camera page answering the Rust receiver that Studio uses for phone and
     # browser sources (studio-io's browser_receiver example): offer, answer, H.264 and Opus arrive; and

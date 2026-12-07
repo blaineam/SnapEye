@@ -86,13 +86,30 @@
 
   <h2>Phone remote</h2>
   <section>
-    <div class="row"><span>Control SnapEye from a phone<small>Opens a page on your home or office network. Off until you turn it on.</small></span><label class="switch"><input type="checkbox" id="remote"><i></i></label></div>
+    <div class="row"><span>Control SnapEye from a phone<small>Pair a phone or tablet that runs the SnapEye app, on your home or office network. Off until you turn it on.</small></span><label class="switch"><input type="checkbox" id="remote"><i></i></label></div>
     <div class="row" id="remote-box" style="display:none;flex-direction:column;align-items:flex-start">
-      <div id="remote-err" class="sub" style="color:var(--danger)"></div>
-      <div id="remote-qr" style="width:180px;height:180px;background:#fff;border-radius:10px;padding:4px"></div>
-      <small>Scan with the phone's camera, or open this link on it. Anyone with the link can start and stop recordings, so keep it to yourself.</small>
-      <input type="text" id="remote-url" readonly style="width:100%" aria-label="Link to open on the phone">
-      <div style="display:flex;gap:10px"><button class="btn" id="remote-copy">Copy link</button><button class="btn" id="remote-new">Make a new code</button></div>
+      <div id="remote-err" class="sub" style="color:var(--danger)" role="alert"></div>
+      <div id="remote-ask" role="alertdialog" aria-labelledby="remote-ask-title" style="display:none">
+        <b id="remote-ask-title">Allow this phone?</b>
+        <div data-no-i18n id="remote-ask-name"></div>
+        <div>It should show this number:</div>
+        <div data-no-i18n id="remote-ask-number" style="font-size:2em;font-weight:700;letter-spacing:.15em"></div>
+        <div style="display:flex;gap:10px"><button class="btn primary" id="remote-deny">Deny</button><button class="btn" id="remote-allow">Allow</button></div>
+      </div>
+      <button class="btn" id="remote-pair">Pair a phone</button>
+      <div id="remote-code" style="display:none;flex-direction:column;gap:8px;width:100%">
+        <div id="remote-qr" style="width:220px;height:220px;background:#fff;border-radius:10px;padding:4px"></div>
+        <small>Scan this with the SnapEye app. It works once, for two minutes.</small>
+        <input type="text" id="remote-url" readonly style="width:100%" aria-label="Link to type into the SnapEye app">
+        <div style="display:flex;gap:10px"><button class="btn" id="remote-copy">Copy link</button><button class="btn" id="remote-cancel">Cancel</button></div>
+      </div>
+      <div id="remote-warn" class="sub" style="color:var(--danger);display:none">Someone tried a code that had already been used. Check the list of phones.</div>
+      <b>Paired phones</b>
+      <div id="remote-none"><small>No phone is paired.</small></div>
+      <ul id="remote-devices" style="list-style:none;margin:0;padding:0;width:100%"></ul>
+      <div style="display:flex;gap:10px"><button class="btn" id="remote-all">Remove all</button><button class="btn" id="remote-reset">Reset pairing</button></div>
+      <small>Resetting gives this computer a new key and removes every phone.</small>
+      <small id="remote-file" style="display:none">This computer has no keyring, so the remote's key is kept in a file only you can read.</small>
       <small>Windows may ask to allow SnapEye on private networks the first time. Allow it there, not on public networks.</small>
     </div>
   </section>
@@ -185,19 +202,74 @@
     try { await invoke("save_settings", { settings: next }); S = next; say("Saved."); setTimeout(() => say(""), 2500); showRemote(); }
     catch (err) { say(String(err), true); }
   });
+  let codeUntil = 0, remoteTimer = null;
+  function hideCode() { codeUntil = 0; $("remote-code").style.display = "none"; $("remote-pair").style.display = ""; $("remote-qr").innerHTML = ""; $("remote-url").value = ""; }
   async function showRemote() {
     const box = $("remote-box");
-    if (!S.remote.enabled) { box.style.display = "none"; return; }
+    clearTimeout(remoteTimer);
+    if (!S.remote.enabled) { box.style.display = "none"; hideCode(); return; }
     const r = await invoke("get_remote");
     box.style.display = "flex";
     $("remote-err").textContent = r.error || "";
-    $("remote-qr").style.display = r.url ? "" : "none"; $("remote-url").style.display = r.url ? "" : "none";
-    $("remote-qr").innerHTML = r.qr || ""; $("remote-url").value = r.url || "";
-    const svg = $("remote-qr").querySelector("svg"); if (svg) { svg.setAttribute("width", "172"); svg.setAttribute("height", "172"); }
+    $("remote-pair").disabled = !r.running;
+    $("remote-ask").style.display = r.pending ? "" : "none";
+    if (r.pending) {
+      const fresh = $("remote-ask-number").textContent !== r.pending.number;
+      $("remote-ask-name").textContent = r.pending.name; $("remote-ask-number").textContent = r.pending.number;
+      if (fresh) { hideCode(); $("remote-deny").focus(); }   // Deny is what Enter does
+    } else $("remote-ask-number").textContent = "";
+    if (codeUntil && Date.now() > codeUntil) { hideCode(); say("The code expired."); }
+    if (r.reused) $("remote-warn").style.display = "";
+    $("remote-file").style.display = r.keyInFile ? "" : "none";
+    const devices = r.devices || [];
+    $("remote-none").style.display = devices.length ? "none" : ""; $("remote-all").disabled = !devices.length;
+    const list = $("remote-devices"), shown = JSON.stringify(devices.map((d) => [d.id, d.last_used]));
+    if (list.dataset.shown !== shown) {
+      list.dataset.shown = shown;
+      list.replaceChildren(...devices.map((d) => {
+        const li = document.createElement("li"), who = document.createElement("span"), when = document.createElement("small"), remove = document.createElement("button");
+        li.style.cssText = "display:flex;gap:10px;justify-content:space-between;align-items:center";
+        who.textContent = d.name; who.dataset.noI18n = ""; when.textContent = new Date(d.last_used * 1000).toLocaleString(document.documentElement.lang || undefined); when.dataset.noI18n = "";
+        const words = document.createElement("span"), label = document.createElement("small");
+        label.textContent = "Last used"; words.append(who, document.createElement("br"), label, " ", when);
+        remove.className = "btn"; remove.textContent = "Remove";
+        remove.addEventListener("click", async () => { await invoke("remote_revoke", { id: d.id }); showRemote(); });
+        li.append(words, remove);
+        return li;
+      }));
+    }
+    // Watched closely only while a code is out or a phone is waiting.
+    remoteTimer = setTimeout(showRemote, codeUntil || r.pending ? 1000 : 5000);
   }
+  // A second click within a few seconds confirms what cannot be undone.
+  function twice(button, act) {
+    const words = button.textContent; let armed = null;
+    button.addEventListener("click", async () => {
+      if (!armed) { button.textContent = "Click again to confirm"; armed = setTimeout(() => { armed = null; button.textContent = words; }, 4000); return; }
+      clearTimeout(armed); armed = null; button.textContent = words;
+      try { await act(); } catch (e) { say(String(e), true); }
+      showRemote();
+    });
+  }
+  twice($("remote-all"), () => invoke("remote_remove_all"));
+  twice($("remote-reset"), () => invoke("remote_reset"));
+  $("remote-pair").addEventListener("click", async () => {
+    try {
+      const c = await invoke("remote_pair_code");
+      $("remote-qr").innerHTML = c.qr || ""; $("remote-url").value = c.link;
+      const svg = $("remote-qr").querySelector("svg"); if (svg) { svg.setAttribute("width", "212"); svg.setAttribute("height", "212"); }
+      codeUntil = Date.now() + c.expiresIn * 1000;
+      $("remote-warn").style.display = "none"; $("remote-code").style.display = "flex"; $("remote-pair").style.display = "none";
+      showRemote();
+    } catch (e) { say(String(e), true); }
+  });
+  $("remote-cancel").addEventListener("click", async () => { await invoke("remote_cancel_code"); hideCode(); });
+  $("remote-allow").addEventListener("click", async () => { try { await invoke("remote_answer", { allow: true }); say("The phone is paired."); } catch (e) { say(String(e), true); } setTimeout(showRemote, 1500); });
+  $("remote-deny").addEventListener("click", async () => { await invoke("remote_answer", { allow: false }); showRemote(); });
   $("remote").addEventListener("change", () => { if (!$("remote").checked) $("remote-box").style.display = "none"; else say("Press Save to turn the remote on."); });
   $("remote-copy").addEventListener("click", () => { $("remote-url").select(); navigator.clipboard && navigator.clipboard.writeText($("remote-url").value).catch(() => {}); say("Link copied."); });
-  $("remote-new").addEventListener("click", async () => { await invoke("new_remote_token"); await showRemote(); say("New code made. Phones paired before can no longer connect."); });
+  // Closing the window withdraws a code nobody will be here to Allow.
+  window.addEventListener("pagehide", () => { if (codeUntil) invoke("remote_cancel_code"); });
   (async () => {
     info = await invoke("get_state"); S = info.settings; fill(); fillApps();
     $("ver").textContent = "Version " + info.version;

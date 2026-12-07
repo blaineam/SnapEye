@@ -51,3 +51,10 @@ path = "fuzz_targets/propresenter.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "remote_head"
+path = "fuzz_targets/remote_head.rs"
+test = false
+doc = false
+bench = false

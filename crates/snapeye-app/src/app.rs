@@ -269,7 +269,12 @@ pub fn run() {
             list_audio_apps,
             get_caption,
             get_remote,
-            new_remote_token,
+            remote_pair_code,
+            remote_cancel_code,
+            remote_answer,
+            remote_revoke,
+            remote_remove_all,
+            remote_reset,
         ])
         .setup(move |app| {
             log_line("setup: starting");
@@ -1258,9 +1263,8 @@ fn get_state(app: AppHandle, state: tauri::State<'_, AppState>) -> serde_json::V
 
 #[tauri::command]
 fn save_settings(app: AppHandle, mut settings: Settings) -> Result<(), String> {
-    // The settings window never sees or sets the secret, so a stale copy cannot undo a new one.
     let old = state(&app).settings.lock().unwrap().remote.clone();
-    settings.remote.token = old.token.clone();
+    settings.remote.token = String::new(); // the one shared secret of earlier builds is gone
     snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
     let login = settings.start_at_login;
     let remote_changed = (old.enabled, old.port) != (settings.remote.enabled, settings.remote.port);
@@ -1431,32 +1435,56 @@ impl snapeye_remote::Controller for Bridge {
     }
 }
 
+/// The remote's files, beside the settings: the paired phones, and the key where there is no keyring.
+fn remote_files() -> (std::path::PathBuf, std::path::PathBuf) {
+    let dir = snapeye_output::settings_path()
+        .ok()
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_default();
+    (dir.join("remote-devices.json"), dir.join("remote-identity"))
+}
+
+/// The computer's name, for the phone's list and the `.local` address.
+fn host_name() -> Option<String> {
+    std::env::var("COMPUTERNAME")
+        .ok()
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .map(|n| n.trim().to_owned())
+        .filter(|n| !n.is_empty())
+}
+
 /// Start, restart or stop the phone remote to match the settings.
 fn apply_remote(app: &AppHandle) {
     let st = state(app);
     *st.remote.lock().unwrap() = None; // stops the old one and frees its port
     *st.remote_error.lock().unwrap() = None;
     let mut settings = st.settings.lock().unwrap().clone();
+    // The one shared secret of earlier builds is forgotten: every phone pairs on its own now.
+    if !settings.remote.token.is_empty() {
+        settings.remote.token = String::new();
+        if let Err(e) = snapeye_output::save_settings(&settings) {
+            log_line(&format!("could not remove the old remote secret: {e}"));
+        }
+        st.settings.lock().unwrap().remote.token = String::new();
+    }
     if !settings.remote.enabled {
         return;
     }
-    if settings.remote.token.is_empty() {
-        settings.remote.token = snapeye_remote::new_token();
-        if let Err(e) = snapeye_output::save_settings(&settings) {
-            log_line(&format!("could not save the remote's secret: {e}"));
-        }
-        st.settings.lock().unwrap().remote.token = settings.remote.token.clone();
-    }
-    match snapeye_remote::Remote::start(
-        settings.remote.port,
-        &settings.remote.token,
-        std::sync::Arc::new(Bridge(app.clone())),
-    ) {
+    let (devices_file, key_file) = remote_files();
+    let name = host_name();
+    let options = snapeye_remote::Options {
+        addr: std::net::SocketAddr::from(([0, 0, 0, 0], settings.remote.port)),
+        devices_file,
+        identity: studio_io::remote_identity::remote_identity(key_file),
+        computer_name: name.clone().unwrap_or_else(|| "SnapEye".into()),
+        local_name: name,
+    };
+    match snapeye_remote::Remote::start(options, std::sync::Arc::new(Bridge(app.clone()))) {
         Ok(r) => *st.remote.lock().unwrap() = Some(r),
         Err(e) => {
             let msg = tf(
                 "The phone remote couldn't start on port {1}: {2}",
-                &[&settings.remote.port.to_string(), &e.to_string()],
+                &[&settings.remote.port.to_string(), &e],
             );
             log_line(&msg);
             *st.remote_error.lock().unwrap() = Some(msg);
@@ -1464,7 +1492,7 @@ fn apply_remote(app: &AppHandle) {
     }
 }
 
-/// What the settings window shows for the remote: the link to open, and a code to scan.
+/// What the settings window shows for the remote: who is paired and who is asking.
 #[tauri::command]
 fn get_remote(app: AppHandle) -> serde_json::Value {
     let st = state(&app);
@@ -1472,21 +1500,74 @@ fn get_remote(app: AppHandle) -> serde_json::Value {
     let Some(r) = remote.as_ref() else {
         return serde_json::json!({"running": false, "error": st.remote_error.lock().unwrap().clone()});
     };
-    let token = st.settings.lock().unwrap().remote.token.clone();
-    let Some(ip) = snapeye_remote::lan_ip() else {
-        return serde_json::json!({"running": true, "error": t("This computer isn't on a network a phone can reach.")});
-    };
-    let url = snapeye_remote::pairing_url(ip, r.port(), &token);
-    serde_json::json!({"running": true, "url": url, "qr": snapeye_remote::qr_svg(&url)})
+    serde_json::json!({
+        "running": true,
+        "devices": r.devices(),
+        "pending": r.pending(),
+        "reused": r.take_reused_warning(),
+        "keyInFile": studio_io::remote_identity::remote_identity(remote_files().1).in_file(),
+    })
 }
 
-/// Make a new secret, so phones paired before can no longer connect.
+/// Do something with the running remote.
+fn with_remote<T>(
+    app: &AppHandle,
+    f: impl FnOnce(&snapeye_remote::Remote) -> Result<T, String>,
+) -> Result<T, String> {
+    match state(app).remote.lock().unwrap().as_ref() {
+        Some(r) => f(r),
+        None => Err(t("The phone remote is off.")),
+    }
+}
+
+/// A new pairing code to scan: good once, for two minutes.
 #[tauri::command]
-fn new_remote_token(app: AppHandle) -> Result<(), String> {
-    let mut settings = state(&app).settings.lock().unwrap().clone();
-    settings.remote.token = snapeye_remote::new_token();
-    snapeye_output::save_settings(&settings).map_err(|e| e.to_string())?;
-    *state(&app).settings.lock().unwrap() = settings;
+fn remote_pair_code(app: AppHandle) -> Result<serde_json::Value, String> {
+    with_remote(&app, |r| {
+        let code = r.pair_code().map_err(|e| t(&e))?;
+        Ok(serde_json::json!({
+            "link": code.link,
+            "qr": snapeye_remote::qr_svg(&code.link),
+            "expiresIn": code.expires_in,
+        }))
+    })
+}
+
+#[tauri::command]
+fn remote_cancel_code(app: AppHandle) {
+    let _ = with_remote(&app, |r| {
+        r.cancel_code();
+        Ok(())
+    });
+}
+
+#[tauri::command]
+fn remote_answer(app: AppHandle, allow: bool) -> Result<(), String> {
+    with_remote(&app, |r| {
+        r.answer(allow);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn remote_revoke(app: AppHandle, id: String) -> Result<(), String> {
+    with_remote(&app, |r| r.revoke(&id))
+}
+
+#[tauri::command]
+fn remote_remove_all(app: AppHandle) -> Result<(), String> {
+    with_remote(&app, snapeye_remote::Remote::remove_all)
+}
+
+/// A new key and no paired phones; also the way out when the saved ones cannot be read.
+#[tauri::command]
+fn remote_reset(app: AppHandle) -> Result<(), String> {
+    if with_remote(&app, snapeye_remote::Remote::reset).is_ok() {
+        return Ok(());
+    }
+    let (devices_file, key_file) = remote_files();
+    let identity = studio_io::remote_identity::remote_identity(key_file);
+    snapeye_remote::forget_everything(&devices_file, identity.as_ref())?;
     apply_remote(&app);
     Ok(())
 }

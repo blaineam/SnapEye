@@ -1,0 +1,212 @@
+{
+ "Pair a phone or tablet that runs the SnapEye app, on your home or office network. Off until you turn it on.": {
+  "de": "Koppeln Sie ein Telefon oder Tablet mit der SnapEye-App in Ihrem Heim- oder Büronetzwerk. Aus, bis Sie es einschalten.",
+  "es": "Vincula un teléfono o tableta con la app SnapEye en la red de casa o de la oficina. Desactivado hasta que lo actives.",
+  "fr": "Associez un téléphone ou une tablette avec l’app SnapEye sur votre réseau domestique ou de bureau. Désactivé tant que vous ne l’activez pas.",
+  "it": "Abbina un telefono o un tablet con l’app SnapEye sulla rete di casa o dell’ufficio. Disattivato finché non lo attivi.",
+  "ja": "自宅やオフィスのネットワークで、SnapEye アプリを入れたスマートフォンやタブレットをペアリングします。オンにするまで無効です。",
+  "ko": "집이나 사무실 네트워크에서 SnapEye 앱이 있는 휴대전화나 태블릿을 연결합니다. 켜기 전까지는 꺼져 있습니다.",
+  "pt-BR": "Emparelhe um telefone ou tablet com o app SnapEye na rede de casa ou do escritório. Fica desligado até você ligar.",
+  "zh-Hans": "在家庭或办公网络中配对装有 SnapEye 应用的手机或平板。开启前处于关闭状态。"
+ },
+ "Scan this with the SnapEye app. It works once, for two minutes.": {
+  "de": "Mit der SnapEye-App scannen. Der Code gilt einmal und zwei Minuten lang.",
+  "es": "Escanéalo con la app SnapEye. Sirve una sola vez, durante dos minutos.",
+  "fr": "Scannez ce code avec l’app SnapEye. Il fonctionne une seule fois, pendant deux minutes.",
+  "it": "Scansiona con l’app SnapEye. Vale una sola volta, per due minuti.",
+  "ja": "SnapEye アプリで読み取ってください。1 回だけ、2 分間有効です。",
+  "ko": "SnapEye 앱으로 스캔하세요. 한 번만, 2분 동안 사용할 수 있습니다.",
+  "pt-BR": "Escaneie com o app SnapEye. Vale uma única vez, por dois minutos.",
+  "zh-Hans": "用 SnapEye 应用扫描。仅可使用一次，两分钟内有效。"
+ },
+ "Link to type into the SnapEye app": {
+  "de": "Link zur Eingabe in der SnapEye-App",
+  "es": "Enlace para escribir en la app SnapEye",
+  "fr": "Lien à saisir dans l’app SnapEye",
+  "it": "Link da digitare nell’app SnapEye",
+  "ja": "SnapEye アプリに入力するリンク",
+  "ko": "SnapEye 앱에 입력할 링크",
+  "pt-BR": "Link para digitar no app SnapEye",
+  "zh-Hans": "在 SnapEye 应用中输入的链接"
+ },
+ "Allow this phone?": {
+  "de": "Dieses Telefon zulassen?",
+  "es": "¿Permitir este teléfono?",
+  "fr": "Autoriser ce téléphone ?",
+  "it": "Consentire questo telefono?",
+  "ja": "このスマートフォンを許可しますか？",
+  "ko": "이 휴대전화를 허용할까요?",
+  "pt-BR": "Permitir este telefone?",
+  "zh-Hans": "允许此手机吗？"
+ },
+ "It should show this number:": {
+  "de": "Es sollte diese Nummer anzeigen:",
+  "es": "Debería mostrar este número:",
+  "fr": "Il doit afficher ce numéro :",
+  "it": "Dovrebbe mostrare questo numero:",
+  "ja": "次の番号が表示されているはずです：",
+  "ko": "휴대전화에 이 번호가 보여야 합니다:",
+  "pt-BR": "Ele deve mostrar este número:",
+  "zh-Hans": "手机上应显示此数字："
+ },
+ "Deny": {
+  "de": "Ablehnen",
+  "es": "Denegar",
+  "fr": "Refuser",
+  "it": "Rifiuta",
+  "ja": "拒否",
+  "ko": "거부",
+  "pt-BR": "Negar",
+  "zh-Hans": "拒绝"
+ },
+ "Allow": {
+  "de": "Zulassen",
+  "es": "Permitir",
+  "fr": "Autoriser",
+  "it": "Consenti",
+  "ja": "許可",
+  "ko": "허용",
+  "pt-BR": "Permitir",
+  "zh-Hans": "允许"
+ },
+ "Paired phones": {
+  "de": "Gekoppelte Telefone",
+  "es": "Teléfonos vinculados",
+  "fr": "Téléphones associés",
+  "it": "Telefoni abbinati",
+  "ja": "ペアリング済みのスマートフォン",
+  "ko": "연결된 휴대전화",
+  "pt-BR": "Telefones emparelhados",
+  "zh-Hans": "已配对的手机"
+ },
+ "No phone is paired.": {
+  "de": "Kein Telefon ist gekoppelt.",
+  "es": "No hay ningún teléfono vinculado.",
+  "fr": "Aucun téléphone n’est associé.",
+  "it": "Nessun telefono è abbinato.",
+  "ja": "ペアリングされたスマートフォンはありません。",
+  "ko": "연결된 휴대전화가 없습니다.",
+  "pt-BR": "Nenhum telefone emparelhado.",
+  "zh-Hans": "尚未配对任何手机。"
+ },
+ "Last used": {
+  "de": "Zuletzt verwendet",
+  "es": "Último uso",
+  "fr": "Dernière utilisation",
+  "it": "Ultimo utilizzo",
+  "ja": "最終使用",
+  "ko": "마지막 사용",
+  "pt-BR": "Último uso",
+  "zh-Hans": "上次使用"
+ },
+ "Remove all": {
+  "de": "Alle entfernen",
+  "es": "Quitar todos",
+  "fr": "Tout retirer",
+  "it": "Rimuovi tutti",
+  "ja": "すべて削除",
+  "ko": "모두 제거",
+  "pt-BR": "Remover todos",
+  "zh-Hans": "全部移除"
+ },
+ "Reset pairing": {
+  "de": "Kopplung zurücksetzen",
+  "es": "Restablecer vinculación",
+  "fr": "Réinitialiser l’association",
+  "it": "Reimposta abbinamento",
+  "ja": "ペアリングをリセット",
+  "ko": "연결 초기화",
+  "pt-BR": "Redefinir emparelhamento",
+  "zh-Hans": "重置配对"
+ },
+ "Click again to confirm": {
+  "de": "Zum Bestätigen erneut klicken",
+  "es": "Haz clic otra vez para confirmar",
+  "fr": "Cliquez à nouveau pour confirmer",
+  "it": "Fai di nuovo clic per confermare",
+  "ja": "確定するにはもう一度クリック",
+  "ko": "확인하려면 다시 클릭하세요",
+  "pt-BR": "Clique novamente para confirmar",
+  "zh-Hans": "再次点击以确认"
+ },
+ "Resetting gives this computer a new key and removes every phone.": {
+  "de": "Beim Zurücksetzen erhält dieser Computer einen neuen Schlüssel und alle Telefone werden entfernt.",
+  "es": "Al restablecer, este equipo recibe una clave nueva y se quitan todos los teléfonos.",
+  "fr": "La réinitialisation donne une nouvelle clé à cet ordinateur et retire tous les téléphones.",
+  "it": "La reimpostazione assegna a questo computer una nuova chiave e rimuove tutti i telefoni.",
+  "ja": "リセットするとこのコンピューターの鍵が新しくなり、すべてのスマートフォンが削除されます。",
+  "ko": "초기화하면 이 컴퓨터에 새 키가 만들어지고 모든 휴대전화가 제거됩니다.",
+  "pt-BR": "Redefinir cria uma nova chave para este computador e remove todos os telefones.",
+  "zh-Hans": "重置会为这台电脑生成新密钥，并移除所有手机。"
+ },
+ "Someone tried a code that had already been used. Check the list of phones.": {
+  "de": "Jemand hat einen bereits verwendeten Code ausprobiert. Prüfen Sie die Liste der Telefone.",
+  "es": "Alguien ha probado un código ya usado. Revisa la lista de teléfonos.",
+  "fr": "Quelqu’un a essayé un code déjà utilisé. Vérifiez la liste des téléphones.",
+  "it": "Qualcuno ha provato un codice già usato. Controlla l’elenco dei telefoni.",
+  "ja": "使用済みのコードが再び試されました。スマートフォンの一覧を確認してください。",
+  "ko": "이미 사용한 코드를 누군가 다시 시도했습니다. 휴대전화 목록을 확인하세요.",
+  "pt-BR": "Alguém tentou um código já usado. Confira a lista de telefones.",
+  "zh-Hans": "有人尝试了已使用过的代码。请检查手机列表。"
+ },
+ "This computer has no keyring, so the remote's key is kept in a file only you can read.": {
+  "de": "Dieser Computer hat keinen Schlüsselbund, daher liegt der Schlüssel der Fernsteuerung in einer Datei, die nur Sie lesen können.",
+  "es": "Este equipo no tiene llavero, así que la clave del control remoto se guarda en un archivo que solo tú puedes leer.",
+  "fr": "Cet ordinateur n’a pas de trousseau : la clé de la télécommande est conservée dans un fichier que vous seul pouvez lire.",
+  "it": "Questo computer non ha un portachiavi, quindi la chiave del telecomando è in un file che solo tu puoi leggere.",
+  "ja": "このコンピューターにはキーリングがないため、リモコンの鍵は自分だけが読めるファイルに保存されます。",
+  "ko": "이 컴퓨터에는 키링이 없어 리모컨 키를 본인만 읽을 수 있는 파일에 보관합니다.",
+  "pt-BR": "Este computador não tem chaveiro, então a chave do controle remoto fica em um arquivo que só você pode ler.",
+  "zh-Hans": "这台电脑没有密钥环，因此遥控密钥保存在只有你能读取的文件中。"
+ },
+ "The phone is paired.": {
+  "de": "Das Telefon ist gekoppelt.",
+  "es": "El teléfono está vinculado.",
+  "fr": "Le téléphone est associé.",
+  "it": "Il telefono è abbinato.",
+  "ja": "スマートフォンをペアリングしました。",
+  "ko": "휴대전화가 연결되었습니다.",
+  "pt-BR": "O telefone foi emparelhado.",
+  "zh-Hans": "手机已配对。"
+ },
+ "The code expired.": {
+  "de": "Der Code ist abgelaufen.",
+  "es": "El código ha caducado.",
+  "fr": "Le code a expiré.",
+  "it": "Il codice è scaduto.",
+  "ja": "コードの有効期限が切れました。",
+  "ko": "코드가 만료되었습니다.",
+  "pt-BR": "O código expirou.",
+  "zh-Hans": "代码已过期。"
+ },
+ "The phone remote is off.": {
+  "de": "Die Telefon-Fernsteuerung ist aus.",
+  "es": "El control remoto del teléfono está desactivado.",
+  "fr": "La télécommande par téléphone est désactivée.",
+  "it": "Il telecomando da telefono è disattivato.",
+  "ja": "スマートフォンのリモコンはオフです。",
+  "ko": "휴대전화 리모컨이 꺼져 있습니다.",
+  "pt-BR": "O controle remoto pelo telefone está desligado.",
+  "zh-Hans": "手机遥控已关闭。"
+ },
+ "The remote's saved identity could not be read. Reset pairing to make a new one.": {
+  "de": "Die gespeicherte Identität der Fernsteuerung konnte nicht gelesen werden. Setzen Sie die Kopplung zurück, um eine neue zu erstellen.",
+  "es": "No se pudo leer la identidad guardada del control remoto. Restablece la vinculación para crear una nueva.",
+  "fr": "L’identité enregistrée de la télécommande est illisible. Réinitialisez l’association pour en créer une nouvelle.",
+  "it": "Impossibile leggere l’identità salvata del telecomando. Reimposta l’abbinamento per crearne una nuova.",
+  "ja": "保存されたリモコンの識別情報を読み取れません。ペアリングをリセットして新しく作成してください。",
+  "ko": "저장된 리모컨 식별 정보를 읽을 수 없습니다. 연결을 초기화해 새로 만드세요.",
+  "pt-BR": "Não foi possível ler a identidade salva do controle remoto. Redefina o emparelhamento para criar outra.",
+  "zh-Hans": "无法读取已保存的遥控身份。请重置配对以重新生成。"
+ },
+ "The list of paired phones is damaged. Reset pairing.": {
+  "de": "Die Liste der gekoppelten Telefone ist beschädigt. Setzen Sie die Kopplung zurück.",
+  "es": "La lista de teléfonos vinculados está dañada. Restablece la vinculación.",
+  "fr": "La liste des téléphones associés est endommagée. Réinitialisez l’association.",
+  "it": "L’elenco dei telefoni abbinati è danneggiato. Reimposta l’abbinamento.",
+  "ja": "ペアリング済みスマートフォンの一覧が壊れています。ペアリングをリセットしてください。",
+  "ko": "연결된 휴대전화 목록이 손상되었습니다. 연결을 초기화하세요.",
+  "pt-BR": "A lista de telefones emparelhados está danificada. Redefina o emparelhamento.",
+  "zh-Hans": "已配对手机列表已损坏。请重置配对。"
+ }
+}

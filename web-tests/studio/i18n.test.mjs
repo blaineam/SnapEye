@@ -179,17 +179,22 @@ const tick = (page, sel, on) => page.evaluate(([s, v]) => { const e = document.q
   const apps = [{ name: "Spotify", pid: 1, playing: true }, { name: "Chrome", pid: 2, playing: false }];
   const s = settingsObj({ remote: { enabled: true }, video: { ...settingsObj().video, audio: { ...settingsObj().video.audio, app: "Zoom" } } });
   const { page, snap } = await shellPage("settings", {
-    get_state: { settings: s, version: "1.4.0", installed: false }, list_audio_apps: apps, save_settings: null, new_remote_token: null,
-    get_remote: { __seq: [{ running: true, error: "This computer isn't on a network a phone can reach." }, { running: false, error: "The phone remote couldn't start on port 8765: address in use" },
-      { running: true, url: "http://192.168.1.20:8765/?t=abc", qr: '<svg viewBox="0 0 2 2"><rect width="1" height="1"/></svg>' }] },
+    get_state: { settings: s, version: "1.4.0", installed: false }, list_audio_apps: apps, save_settings: null,
+    remote_pair_code: { link: "snapeye://pair?v=2&h=192.168.1.20&p=8765&k=abc&c=def", qr: '<svg viewBox="0 0 2 2"><rect width="1" height="1"/></svg>', expiresIn: 120 },
+    remote_cancel_code: null, remote_answer: null, remote_revoke: null, remote_remove_all: null, remote_reset: null,
+    get_remote: { __seq: [{ running: false, error: "The phone remote couldn't start on port 8765: address in use" },
+      { running: true, devices: [], pending: null, reused: false, keyInFile: false },
+      { running: true, devices: [{ id: "a1", name: "Pixel", paired_at: 1796000000, last_used: 1796000000 }], pending: null, reused: true, keyInFile: true }] },
   });
   await snap();
   await page.locator('input[data-hk="screen"]').focus(); await page.keyboard.press("KeyA"); await snap();           // "Include Ctrl, Alt or Win"
   await page.keyboard.press("Control+KeyK"); await page.locator("#reset-hk").click();
   await page.locator('#dest button[data-v="folder"]').click(); await page.locator("#save").click(); await snap();    // "Choose a folder to save into."
   await set(page, "#folder", "C:\\Users\\me\\Pictures"); await page.locator("#save").click(); await page.waitForTimeout(100); await snap(); // "Saved."
-  await page.locator("#remote-new").click(); await page.waitForTimeout(100); await snap();
+  await page.locator("#remote-pair").click(); await page.waitForTimeout(100); await snap();
   await page.locator("#remote-copy").click(); await snap();
+  await page.locator("#remote-cancel").click(); await page.locator("#remote-all").click(); await page.locator("#remote-reset").click(); await snap(); // "Click again to confirm"
+  await page.evaluate(() => { document.getElementById("remote-ask").style.display = ""; }); await snap();
   await tick(page, "#remote", false); await tick(page, "#remote", true); await snap();                                // "Press Save to turn the remote on."
   await page.locator("#app-refresh").click(); await page.waitForTimeout(100); await snap();
   await page.context().close();

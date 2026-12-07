@@ -1,18 +1,30 @@
 [package]
 name = "snapeye-remote"
-description = "SnapEye: a small web remote control served on the local network"
+description = "SnapEye: the phone remote's server (pinned TLS, one credential per paired phone)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# A pinned-TLS client for other crates' tests. Never on in the product.
+test-client = []
+
 [dependencies]
-tiny_http = "0.12"
+rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+httparse = "1.10"
+sha2 = "0.11"
+base64 = "0.23"
+serde.workspace = true
 serde_json.workspace = true
 getrandom = "0.4"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 studio-core = { path = "../studio-core" }
+
+[dev-dependencies]
+snapeye-remote = { path = ".", features = ["test-client"] }
 
 [lints]
 workspace = true

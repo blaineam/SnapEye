@@ -57,6 +57,7 @@ hidapi = { version = "2", default-features = false, features = ["windows-native"
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole"] }
 
 [dev-dependencies]
+snapeye-remote = { path = "../snapeye-remote", features = ["test-client"] }
 studio-io = { path = ".", features = ["ffmpeg-tools"] }
 rqrr = "0.11"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }

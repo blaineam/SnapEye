@@ -1,8 +1,7 @@
 //! Studio's real switcher and mixer, driven through the phone remote, MIDI and the composite
 //! surface, end to end.
 use serde_json::{json, Value};
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use snapeye_remote::test_client::Client;
 use std::sync::Arc;
 use studio_core::ui::Surface;
 use studio_io::midi::*;
@@ -259,64 +258,27 @@ fn parse_reads_the_message_kinds() {
     assert_eq!(parse(&[0xE0, 1, 2]), None);
 }
 
-/// The body of a chunked HTTP/1.1 response: hex size, CRLF, that many bytes, CRLF, ... 0.
-fn dechunk(raw: &str) -> String {
-    let mut out = String::new();
-    let mut rest = raw;
-    while let Some((size, tail)) = rest.split_once("\r\n") {
-        let n =
-            usize::from_str_radix(size.split(';').next().unwrap_or("0").trim(), 16).unwrap_or(0);
-        if n == 0 || tail.len() < n {
-            break;
-        }
-        out.push_str(&tail[..n]);
-        rest = tail[n..].trim_start_matches("\r\n");
-    }
-    out
-}
-
-fn post(port: u16, token: &str, path: &str, body: &str) -> (u16, Value) {
-    let req = format!("POST {path} HTTP/1.1\r\nHost: x\r\nCookie: snapeye_remote={token}\r\nX-SnapEye: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    s.write_all(req.as_bytes()).unwrap();
-    let mut out = String::new();
-    s.read_to_string(&mut out).unwrap();
-    let (head, body) = out.split_once("\r\n\r\n").unwrap();
-    // A large state is sent chunked (the server does not know its length up front).
-    let body = if head.to_lowercase().contains("transfer-encoding: chunked") {
-        dechunk(body)
-    } else {
-        body.to_string()
-    };
-    (
-        head.split_whitespace().nth(1).unwrap().parse().unwrap(),
-        serde_json::from_str(&body).unwrap_or(Value::Null),
-    )
+fn post(phone: &mut Client, path: &str, body: &str) -> (u16, Value) {
+    let r = phone.request("POST", path, body).unwrap();
+    // A refusal closes the connection; the next request opens another.
+    (r.status, r.json())
 }
 
 #[test]
 fn the_phone_remote_runs_the_show_including_arguments_and_faders() {
     let (ctl, _) = controller();
-    let token = snapeye_remote::new_token();
-    let remote = snapeye_remote::Remote::start_on(
-        SocketAddr::from(([127, 0, 0, 1], 0)),
-        &token,
-        Arc::new(ctl.clone()),
-    )
-    .unwrap();
-    let p = remote.port();
+    let (_remote, mut phone) = snapeye_remote::test_client::paired(Arc::new(ctl.clone()));
     // The plain press endpoint (what the existing page uses).
     assert_eq!(
-        post(p, &token, "/api/press", r#"{"id":"preview:speaker"}"#).0,
+        post(&mut phone, "/api/press", r#"{"id":"preview:speaker"}"#).0,
         200
     );
     // The Studio endpoint: protocol requests with arguments and options.
-    let (c, v) = post(p, &token, "/api/studio", r#"{"op":"press","id":"cut"}"#);
+    let (c, v) = post(&mut phone, "/api/studio", r#"{"op":"press","id":"cut"}"#);
     assert_eq!(c, 200);
     assert!(v["state"]["status"].as_str().unwrap().contains("SPEAKER"));
     let (c, v) = post(
-        p,
-        &token,
+        &mut phone,
         "/api/studio",
         r#"{"op":"set_option","id":"gain:podium","value":-12}"#,
     );
@@ -324,15 +286,19 @@ fn the_phone_remote_runs_the_show_including_arguments_and_faders() {
     assert_eq!(option_value(&ctl, "gain:podium"), -12.0);
     assert!(v["state"]["controls"].is_array());
     let (c, v) = post(
-        p,
-        &token,
+        &mut phone,
         "/api/studio",
         r#"{"op":"set_option","id":"gain:podium","value":500}"#,
     );
     assert_eq!(c, 422);
     assert!(v["error"].as_str().unwrap().contains("must be"));
     assert_eq!(
-        post(p, &token, "/api/studio", r#"{"op":"press","id":"standby"}"#).0,
+        post(
+            &mut phone,
+            "/api/studio",
+            r#"{"op":"press","id":"standby"}"#
+        )
+        .0,
         200
     );
     assert_eq!(ctl.state().status, "On standby");
