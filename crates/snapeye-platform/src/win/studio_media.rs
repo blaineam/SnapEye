@@ -1013,6 +1013,9 @@ pub fn clip_facts(path: &Path) -> Result<ClipFacts> {
 /// A decoded picture: width, height, BGRA bytes, time in 100 ns.
 pub type ClipPicture = (u32, u32, Vec<u8>, i64);
 
+/// How [`ClipVideoReader::open`]'s error begins when Windows has no decoder for the picture.
+pub const NO_DECODABLE_VIDEO: &str = "no decodable video";
+
 /// Decodes a clip's pictures: seek in 100 ns units, next picture as top-down BGRA.
 pub struct ClipVideoReader {
     reader: IMFSourceReader,
@@ -1038,7 +1041,7 @@ impl ClipVideoReader {
                 .map_err(be)?;
             reader
                 .SetCurrentMediaType(FIRST_VIDEO, None, &mt)
-                .map_err(|e| Error::Backend(format!("no decodable video: {e}")))?;
+                .map_err(|e| Error::Backend(format!("{NO_DECODABLE_VIDEO}: {e}")))?;
             let cur = reader.GetCurrentMediaType(FIRST_VIDEO).map_err(be)?;
             let packed = cur.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(0);
             let raw = cur.GetUINT32(&MF_MT_DEFAULT_STRIDE).unwrap_or(0) as i32;

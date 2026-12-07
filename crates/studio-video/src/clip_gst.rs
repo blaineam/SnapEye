@@ -80,29 +80,50 @@ pub fn missing_decoder(text: &str) -> Option<String> {
         let wanted = detail.starts_with("decoder-video")
             || (!has_video && detail.starts_with("decoder-audio"));
         wanted.then(|| {
-            let h264 = if detail.starts_with("decoder-video/x-h264") {
-                " Install gstreamer1.0-libav (Debian, Ubuntu), gst-libav (Arch) or gstreamer1-plugin-openh264 (Fedora)."
-            } else {
-                " Install the GStreamer plug-in that provides it."
-            };
-            format!("This computer has no {what}, so SnapEye can't play this file.{h264}")
+            let hint = decoder_hint(std::env::consts::OS, detail);
+            format!("This computer has no {what}, so SnapEye can't play this file. {hint}")
         })
     })
 }
 
-const NEEDS_GSTREAMER: &str = "SnapEye needs GStreamer to read video and sound files. On Debian or Ubuntu install gstreamer1.0-tools, gstreamer1.0-plugins-base-apps, gstreamer1.0-plugins-good and gstreamer1.0-libav; on Fedora gstreamer1-plugins-base-tools, gstreamer1-plugins-good and gstreamer1-plugin-openh264.";
+/// What to do about a missing decoder, in words for the system the engine is running on.
+pub fn decoder_hint(os: &str, detail: &str) -> &'static str {
+    if os != "linux" {
+        return needs_gstreamer(os);
+    }
+    if detail.starts_with("decoder-video/x-h264") {
+        "Install gstreamer1.0-libav (Debian, Ubuntu), gst-libav (Arch) or gstreamer1-plugin-openh264 (Fedora)."
+    } else {
+        "Install the GStreamer plug-in that provides it."
+    }
+}
+
+/// Said when there is no GStreamer to read files with. Only Linux builds ship this way: the Mac
+/// and iPhone apps read files with AVFoundation, so there it means the engine was built from
+/// source without the app around it.
+pub fn needs_gstreamer(os: &str) -> &'static str {
+    if os == "linux" {
+        "SnapEye needs GStreamer to read video and sound files. On Debian or Ubuntu install gstreamer1.0-tools, gstreamer1.0-plugins-base-apps, gstreamer1.0-plugins-good and gstreamer1.0-libav; on Fedora gstreamer1-plugins-base-tools, gstreamer1-plugins-good and gstreamer1-plugin-openh264."
+    } else {
+        "The SnapEye app reads video and sound files with the system's own AVFoundation. This copy of the engine was built without the app's reader; to use it on its own, install GStreamer (brew install gstreamer)."
+    }
+}
 
 /// What a file is, without decoding it.
 pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
     if !crate::gstmedia::available() {
-        return Err(SourceError::Missing(NEEDS_GSTREAMER.into()));
+        return Err(SourceError::Missing(
+            needs_gstreamer(std::env::consts::OS).into(),
+        ));
     }
     let uri = format!("file://{}", path.display());
     let out = Command::new("gst-discoverer-1.0")
         .arg(&uri)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| SourceError::Missing(format!("{NEEDS_GSTREAMER} ({e})")))?;
+        .map_err(|e| {
+            SourceError::Missing(format!("{} ({e})", needs_gstreamer(std::env::consts::OS)))
+        })?;
     let text = String::from_utf8_lossy(&out.stdout);
     if let Some(m) = missing_decoder(&text) {
         return Err(SourceError::Missing(m));

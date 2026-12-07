@@ -178,3 +178,37 @@ mod probe_error_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod demo_clip_tests {
+    use super::*;
+
+    /// The sample studio's clip (ordinary H.264 in MP4) imports with the reader each computer
+    /// build ships: Media Foundation on Windows, GStreamer on Linux. The Mac app reads it with
+    /// AVFoundation through its own callbacks (tested in the app: DemoStudioLoaderTests); this
+    /// engine on its own on a Mac is a developer build.
+    #[test]
+    fn the_demo_clip_imports_with_this_platforms_reader() {
+        let clip =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design/demo-studio/media/clip.mp4");
+        if cfg!(not(windows)) && !studio_video::gstmedia::available() {
+            assert!(
+                std::env::var_os("STUDIO_REQUIRE_DECODER").is_none(),
+                "this run must have the decoder the Linux packages depend on"
+            );
+            let Err(ProbeError::Missing(words)) = probe(&clip) else {
+                panic!("with no reader the file is not called unplayable");
+            };
+            assert_eq!(
+                cfg!(target_os = "linux"),
+                words.contains("Debian"),
+                "{words}"
+            );
+            return;
+        }
+        let p = probe(&clip).expect("the demo clip imports");
+        assert_eq!((p.width, p.height, p.has_audio), (1280, 720, false));
+        assert!(p.duration_us > 1_000_000, "{p:?}");
+        assert!(thumbnail(&clip, p.duration_us).starts_with("data:image/jpeg"));
+    }
+}

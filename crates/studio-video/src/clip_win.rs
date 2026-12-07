@@ -62,6 +62,10 @@ impl AudioDecoder for WinAudio {
     }
 }
 
+/// Said when Windows opens the file but has nothing to decode its picture with. H.264 is built
+/// into Windows; the "N" editions get it from the Media Feature Pack.
+const NO_DECODER: &str = "Windows has no decoder for the video in this file. H.264 is part of Windows (on an N edition, add the Media Feature Pack in Settings, Apps, Optional features); HEVC, AV1 and VP9 need their video extensions from the Microsoft Store.";
+
 pub fn open(path: &Path) -> Result<ClipParts, SourceError> {
     let f = w::clip_facts(path).map_err(|e| SourceError::Open(e.to_string()))?;
     let info = ClipInfo {
@@ -74,8 +78,14 @@ pub fn open(path: &Path) -> Result<ClipParts, SourceError> {
         rotation: f.rotation,
     };
     let video = if f.has_video {
-        let r = w::ClipVideoReader::open(path, f.rotation)
-            .map_err(|e| SourceError::Open(e.to_string()))?;
+        let r = w::ClipVideoReader::open(path, f.rotation).map_err(|e| {
+            let text = e.to_string();
+            if text.contains(w::NO_DECODABLE_VIDEO) {
+                SourceError::Missing(NO_DECODER.into())
+            } else {
+                SourceError::Open(text)
+            }
+        })?;
         Some(Box::new(WinVideo(r)) as Box<dyn VideoDecoder>)
     } else {
         None

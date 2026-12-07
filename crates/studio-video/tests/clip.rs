@@ -835,10 +835,34 @@ fn a_decoder_the_computer_lacks_is_named_not_swallowed() {
     // What gst-discoverer-1.0 prints (exiting well) for the sample clip with no H.264 decoder.
     let out = "Done discovering file:///x/clip.mp4\nMissing plugins\n (gstreamer|1.0|gst-discoverer-1.0|H.264 (High Profile) decoder|decoder-video/x-h264, level=(string)3.1)\n\nProperties:\n  Duration: 0:00:08.000000000\n    video #1: H.264 (High Profile)\n";
     let words = missing_decoder(out).unwrap();
-    assert!(words.contains("H.264 (High Profile) decoder") && words.contains("gstreamer1.0-libav"));
+    let fix = if cfg!(target_os = "linux") {
+        "gstreamer1.0-libav"
+    } else {
+        "AVFoundation"
+    };
+    assert!(
+        words.contains("H.264 (High Profile) decoder") && words.contains(fix),
+        "{words}"
+    );
     // A file with a picture still plays when only its sound cannot be decoded.
     let quiet = out.replace("decoder-video/x-h264", "decoder-audio/x-ac3");
     assert_eq!(missing_decoder(&quiet), None);
     assert!(missing_decoder(&quiet.replace("    video #1: H.264 (High Profile)\n", "")).is_some());
     assert_eq!(missing_decoder("Done discovering\nProperties:\n"), None);
+}
+
+#[cfg(not(windows))]
+#[test]
+fn the_words_about_a_missing_reader_fit_the_system() {
+    use studio_video::clip_gst::{decoder_hint, needs_gstreamer};
+    let h264 = "decoder-video/x-h264";
+    assert!(needs_gstreamer("linux").contains("Debian"));
+    assert!(decoder_hint("linux", h264).contains("gstreamer1.0-libav"));
+    for words in [needs_gstreamer("macos"), decoder_hint("macos", h264)] {
+        assert!(words.contains("AVFoundation"), "{words}");
+        assert!(
+            !words.contains("Debian") && !words.contains("Fedora"),
+            "{words}"
+        );
+    }
 }

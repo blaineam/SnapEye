@@ -21,6 +21,8 @@ final class DemoStudioLoaderTests: XCTestCase {
         for s in ["demo-single", "demo-wide-s", "demo-two-up", "demo-pip", "demo-screen", "demo-title"] { XCTAssertTrue(scenes.contains(s), "scene \(s) in \(scenes)") }
         for placeholder in ["wide", "closeup", "standby"] { XCTAssertFalse(scenes.contains(placeholder), "the colour placeholder \(placeholder) is gone: \(scenes)") }
         XCTAssertEqual(loader.lastRefusals, [], "nothing refused")
+        // the clip went through the reader that ships (AVAssetReader): the engine lists it
+        XCTAssertTrue(items(host).contains { $0["kind"] as? String == "clip" }, "the demo clip imported: \(items(host).compactMap { $0["kind"] as? String })")
         let cue = try XCTUnwrap(items(host).first { $0["id"] as? String == "demo-cue-4" })
         XCTAssertEqual((cue["actions"] as? [[String: Any]])?.first?["scene"] as? String, "demo-two-up", "the cue puts its scene on: \(cue)")
         let options = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["options"] as? [[String: Any]]) ?? []
