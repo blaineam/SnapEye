@@ -427,13 +427,17 @@ final class SnapEyeUITests: XCTestCase {
         closePanel()
         let scene = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND label CONTAINS 'Test clip'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 5)); scene.tap()
+        let taken = Date()
         openPanel("media")
         func state() -> String { let e = app.staticTexts["studio-clip-state-" + id]; return e.exists ? e.label : "(the clip row is gone)" }
         func waitFor(_ s: String) -> Bool {
             let e = expectation(for: NSPredicate(format: "exists == true AND label == %@", s), evaluatedWith: app.staticTexts["studio-clip-state-" + id])
             return XCTWaiter().wait(for: [e], timeout: 10) == .completed
         }
-        XCTAssertTrue(waitFor("Playing"), "taking the scene plays the clip: \(state())")
+        let playing = waitFor("Playing")
+        let since = "\(Int(Date().timeIntervalSince(taken))) s after the take, of a 180 s clip"
+        if !playing { dumpDiag("not playing \(since): \(state())") }
+        XCTAssertTrue(playing, "taking the scene plays the clip: \(state()), \(since)")
         // The panel has just opened and may still be settling: a lost tap leaves the clip playing, so tap again only while it is.
         var paused = false
         for attempt in 1...3 where !paused {
