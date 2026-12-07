@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Android app: the Remote shows the computer's program and preview pictures and a thumbnail on every scene, groups the rundown (current and next cue) and recording (with its time), and keeps the rest behind More. The Remote, player and About are in SnapEye's dark studio look, as on iPhone; the other tabs follow the system. The camera says when it is sending.
+- Guest page: the camera and microphone pickers list the devices again (they had been left empty since the page was localised).
+
+- Privacy wording in the browser client and the captions help says exactly what happens: nothing is sent to us, and picture and sound go only to a computer you choose to join (nine languages).
+
 - Studio: a phone asking for small program pictures no longer shrinks the picture on the computer or iPad itself. Remotes can ask for JPEG thumbnails and read the recording time.
 
 - Windows trim window: mark any number of moments (M; shown on the timeline, removable), save them all as full-size PNG stills next to the recording, numbered in order (Shift+S or the button), save just the frame on screen (S), and open a saved still in markup. `snapeye trim FILE --still SECONDS` does the same from the command line. A clip under 0.25 s is refused with a message instead of being saved silently, and the keys no longer depend on the video element catching up. Not on Linux yet (trimming itself is Windows only).

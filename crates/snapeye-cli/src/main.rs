@@ -119,7 +119,8 @@ struct RecordArgs {
     /// Live captions: listen to the sound being recorded with a local recogniser (Vosk) and write
     /// `.srt` and `.vtt` files beside the video. Needs the Vosk library and a speech model, named
     /// with `--captions-lib` and `--captions-model` or the `SNAPEYE_VOSK_LIB` and
-    /// `SNAPEYE_VOSK_MODEL` environment variables. Nothing leaves this computer.
+    /// `SNAPEYE_VOSK_MODEL` environment variables. Speech is recognised on this computer; no sound
+    /// or text is sent anywhere for captions.
     #[arg(long)]
     captions: bool,
     /// The Vosk library (`libvosk.dll`).

@@ -1,7 +1,7 @@
 {
   "name": "SnapEye",
   "short_name": "SnapEye",
-  "description": "Screenshots and screen recordings with microphone and webcam. Private: nothing leaves your device.",
+  "description": "Screenshots and screen recordings with microphone and webcam. Nothing is sent to us; picture and sound go only to a computer you choose to join.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
