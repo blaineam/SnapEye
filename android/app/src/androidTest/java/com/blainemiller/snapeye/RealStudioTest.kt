@@ -3,6 +3,7 @@ package com.blainemiller.snapeye
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -90,8 +91,10 @@ class RealStudioTest {
         }
     }
 
+    /** Taps once the button takes taps. While a press is on its way the app greys its buttons, and the
+     * engine can show that press before the app has heard back: a tap in between is silently dropped. */
     private fun tap(tag: String) {
-        waitFor(tag)
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(tag).performScrollTo().performClick()
     }
 
@@ -127,10 +130,14 @@ class RealStudioTest {
     }
 
     @Test fun aComputerWithAnotherKeyIsRefused() {
+        ActivityScenario.launch(MainActivity::class.java).use { pairByCode() }
+        // Reset with the app closed. A connection still open from before the reset is answered "you were
+        // removed" (the test above), and only a new connection meets the computer's new key.
+        computer.ask("reset")
         ActivityScenario.launch(MainActivity::class.java).use {
-            pairByCode()
-            computer.ask("reset")
+            compose.onNodeWithTag("tab-remote").performClick()
             waitForText(R.string.err_not_this_computer)
+            assertNotNull("a stranger's key removes nothing", store.load())
         }
     }
 
@@ -172,7 +179,7 @@ class RealStudioTest {
             // Forgetting the computer removes this phone there too: its old credential is worth nothing.
             val old = store.load()!!
             tap("forget")
-            // The computer cuts a removed phone's connections, so the first try may fail outright.
+            // A removed phone's connection is the first put out when the computer needs room, so a try may fail.
             eventually("this phone removed on the computer") { runCatching { ask(old, "GET", "/api/state", null).code == 401 }.getOrDefault(false) }
             assertNull(store.load())
         }
