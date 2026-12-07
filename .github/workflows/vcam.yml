@@ -125,6 +125,10 @@ jobs:
         run: ./scripts/ci/windows-virtual-audio.ps1
       - name: Allow desktop apps to use the microphone
         run: ./scripts/ci/windows-mic-access.ps1
+      - name: Studio opens a bound input and the monitor output (WASAPI; signal not proven)
+        env:
+          SNAPEYE_REAL_WASAPI: '1'
+        run: cargo test --locked -p studio-host --test real_audio_windows -- --nocapture
       - name: SnapEye finds the cable among the outputs
         shell: pwsh
         run: |
