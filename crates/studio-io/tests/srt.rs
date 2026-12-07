@@ -160,15 +160,16 @@ fn the_program_arrives_as_a_transport_stream_with_the_right_codec_size_rate_and_
         }
         std::thread::sleep(Duration::from_millis(3));
     }
-    s.stop();
+    // Everything must be at the receiver before the stream is stopped: SRT holds data for its
+    // latency, and what is still in flight when the sender closes is lost.
     wait_for("data", || {
-        sessions
-            .lock()
-            .unwrap()
-            .first()
-            .is_some_and(|b| b.len() > 90 * 1000)
+        sessions.lock().unwrap().first().is_some_and(|b| {
+            let d = demux(&b[..b.len() - b.len() % 188]);
+            d.video.len() >= 90 && d.audio.len() >= 45
+        })
     });
-    std::thread::sleep(Duration::from_millis(500));
+    s.stop();
+    std::thread::sleep(Duration::from_millis(200));
     let got = sessions.lock().unwrap()[0].clone();
     assert_eq!(got.len() % 188, 0);
     let d = demux(&got);
