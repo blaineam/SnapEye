@@ -28,6 +28,7 @@ Traps (learnt on Blip, Glint and Haven):
   * `submission update` takes the whole submission as ONE argument: Linux only (Windows caps a command line).
 """
 import argparse
+import ast
 import json
 import os
 import struct
@@ -46,6 +47,19 @@ LOCALES = {"en-US": "en-us", "zh-Hans": "zh-cn", "ja": "ja", "de-DE": "de", "fr-
            "es-ES": "es", "ko": "ko", "pt-BR": "pt-br", "it": "it"}
 SHOT_SIZES = {(1920, 1080), (2560, 1440)}
 FILES = ("description", "short", "features", "keywords", "release-notes")
+CAPTION_DIR = ROOT / "scripts" / "store-art"
+
+
+def shot_captions():
+    """Screenshot file stem -> {listing folder: caption}: the headlines windows.py draws on each picture, so the Store's
+    caption field says the same in each language. Read without importing windows.py, which needs Pillow."""
+    tree = ast.parse((CAPTION_DIR / "windows.py").read_text(encoding="utf-8"))
+    shots = next(ast.literal_eval(n.value) for n in tree.body
+                 if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SHOTS")
+    words = {}
+    for name in ("captions.json", "windows-captions.json"):
+        words.update(json.loads((CAPTION_DIR / name).read_text(encoding="utf-8")))
+    return {name: words[key] for name, _, key, _ in shots}
 
 
 def die(msg):
@@ -68,6 +82,7 @@ def load_inputs(notes=None, art=None, strict=True):
     """Every listing's text and screenshots, or a single error naming everything that is missing."""
     notes, art = notes or NOTES_DIR, art or ART_DIR
     problems, listings = [], {}
+    captions = shot_captions()
     for folder, code in LOCALES.items():
         d = Path(notes) / folder
         text = {}
@@ -89,7 +104,8 @@ def load_inputs(notes=None, art=None, strict=True):
             kw = lines(d / "keywords.txt")
             if len(kw) > 7 or any(len(k) > 30 for k in kw):
                 problems.append(f"{d}/keywords.txt: at most 7 keywords of 30 characters")
-            listings[code] = {"text": text, "features": lines(d / "features.txt"), "keywords": kw, "shots": shots}
+            listings[code] = {"text": text, "features": lines(d / "features.txt"), "keywords": kw, "shots": shots,
+                              "captions": [captions.get(s.stem, {}).get(folder) or s.stem.split("-", 1)[-1].replace("-", " ") for s in shots]}
     if problems and not strict:
         for p in problems:
             print(f"::warning title=Microsoft Store input::{p}")
@@ -128,7 +144,7 @@ def patch(draft, listings, bundle_name, notes_for_cert, category):
                      "Keywords": item["keywords"], "ReleaseNotes": t["release-notes"]})
         base["Images"] = old_images + [
             {"FileName": f"{code}-{s.name}", "FileStatus": "PendingUpload", "ImageType": "Screenshot",
-             "Description": s.stem.split("-", 1)[-1].replace("-", " ")} for s in item["shots"]]
+             "Description": c} for s, c in zip(item["shots"], item["captions"])]
     packages = [dict(p, FileStatus="PendingDelete") for p in draft.get("ApplicationPackages", []) if p.get("FileName") != bundle_name]
     packages.append({"FileName": bundle_name, "FileStatus": "PendingUpload", "MinimumDirectXVersion": "None", "MinimumSystemRam": "None"})
     draft["ApplicationPackages"] = packages

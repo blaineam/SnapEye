@@ -30,6 +30,9 @@ DEFAULT_FONT = "/System/Library/Fonts/SFNS.ttf"
 TARGETS = {
     "apple-iphone": ("iphone", 1320, 2868, "phone", 0.074),
     "apple-ipad": ("ipad", 2064, 2752, "tablet", 0.056),
+    # 13-inch iPad, landscape (developer.apple.com/help/app-store-connect/reference/screenshot-specifications, read 2026-12-06:
+    # 2752x2064 or 2732x2048). Same capture names as portrait; a target only takes captures of its own orientation.
+    "apple-ipad-landscape": ("ipad", 2752, 2064, "tablet", 0.034),
     "apple-mac": ("mac", 2880, 1800, "window", 0.034),
     # Google Play: phone 9:16 (Play allows at most 2:1, the 1080x2400 captures are scaled into it), 7 and 10 inch tablets
     "play-phone": ("1080x2400", 1080, 1920, "phone", 0.074),
@@ -141,11 +144,12 @@ EXTRA_SCENES = {"apple-iphone": list(IOS_REAL), "apple-ipad": list(IOS_REAL), "a
 
 # iPhone and iPad: real captures of the app with the sample studio, per language (apple/iOS StoreCaptureTests.testStudioStoreSet).
 IOS_SCENES = ["studio", "titles", "audio", "stills", "remote-control"]
+IOS_TARGETS = ("apple-iphone", "apple-ipad", "apple-ipad-landscape")
 CAPTURE_LANG = {"en-US": "en", "de-DE": "de", "es-ES": "es", "fr-FR": "fr"}
 
 
 def source(target, dev, scene, locale="en-US"):
-    if target in ("apple-iphone", "apple-ipad"):
+    if target in IOS_TARGETS:
         return SCREENS / "store-capture" / CAPTURE_LANG.get(locale, locale) / f"{dev}-{scene}.jpg"
     if target.startswith("play-"):
         return SCREENS / "android/store" / f"{scene}-{dev}.png"
@@ -158,6 +162,10 @@ def render(target, locale, scene, index):
     src = source(target, dev, scene, locale)
     if not src.exists():
         return None
+    if target in IOS_TARGETS:
+        with Image.open(src) as probe:
+            if (probe.width > probe.height) != (w > h):  # a portrait capture is never framed into a landscape picture, or back
+                return None
     canvas = gradient(w, h).convert("RGBA")
     d = ImageDraw.Draw(canvas)
     text = CAPTIONS[PLAY_SCENES.get(scene, scene) if target.startswith("play-") else scene][locale]
@@ -171,7 +179,12 @@ def render(target, locale, scene, index):
         y += line_h
     top = y + int(0.03 * h)
     box_w = int(w * (0.80 if kind == "window" else (0.70 if w > h else 0.72) if kind == "tablet" else 0.80))
-    fr = frame(Image.open(src), kind, box_w, real="store-raw" in str(src) or "android/store" in str(src) or target in ("apple-iphone", "apple-ipad"))
+    shot = Image.open(src)
+    if target == "apple-ipad-landscape":  # the whole device stays in the picture: as wide as the height under the caption allows
+        bezel_share = 2 * 0.026
+        room = h - top - int(0.04 * h)
+        box_w = min(int(w * 0.90), int(room / ((1 - bezel_share) * shot.height / shot.width + bezel_share)))
+    fr = frame(shot, kind, box_w, real="store-raw" in str(src) or "android/store" in str(src) or target in IOS_TARGETS)
     avail = h - top
     if fr.height > avail:  # let the device run off the bottom edge, as store art usually does
         pass
@@ -223,11 +236,11 @@ def main():
     made = 0
     for target in a.targets.split(","):
         for locale in a.locales.split(","):
-            plan = list(PLAY_SCENES) if target.startswith("play-") else IOS_SCENES if target in ("apple-iphone", "apple-ipad") else EXTRA_SCENES.get(target, []) + SCENES
+            plan = list(PLAY_SCENES) if target.startswith("play-") else IOS_SCENES if target in IOS_TARGETS else EXTRA_SCENES.get(target, []) + SCENES
             for i, scene in enumerate(plan, 1):
                 img = render(target, locale, scene, i)
                 if img is None:
-                    print(f"skip {target} {scene}: no capture", file=sys.stderr)
+                    print(f"skip {target} {locale} {scene}: no capture in this orientation", file=sys.stderr)
                     continue
                 p = out / target / locale / f"{i:02d}-{scene}.png"
                 p.parent.mkdir(parents=True, exist_ok=True)

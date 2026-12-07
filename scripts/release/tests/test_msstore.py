@@ -203,5 +203,28 @@ class MsStore(unittest.TestCase):
         self.assertEqual(self.read()["updated"]["ApplicationCategory"], "PhotoAndVideo_Something")
 
 
+class RealStoreInputs(unittest.TestCase):
+    """The files that will actually be submitted."""
+
+    def real(self):  # explicit paths: other tests in this file point the module's folders at fakes
+        return msstore.load_inputs(msstore.ROOT / "design/store-notes/msstore", msstore.ROOT / "design/store-art-windows")
+
+    def test_every_committed_screenshot_has_a_caption_in_its_language(self):
+        captions = msstore.shot_captions()
+        listings = self.real()
+        self.assertEqual(sorted(listings), sorted(msstore.LOCALES.values()))
+        for folder, code in msstore.LOCALES.items():
+            shots = listings[code]["shots"]
+            self.assertEqual([s.stem for s in shots], sorted(captions), folder)
+            self.assertEqual(listings[code]["captions"], [captions[s.stem][folder] for s in shots])
+            self.assertTrue(all(0 < len(c) <= 200 for c in listings[code]["captions"]), folder)
+
+    def test_the_draft_gets_the_localized_caption_not_the_file_name(self):
+        draft = {}
+        msstore.patch(draft, self.real(), "SnapEye.msixbundle", "notes", None)
+        images = draft["Listings"]["de"]["BaseListing"]["Images"]
+        self.assertEqual(images[0]["Description"], msstore.shot_captions()["01-quick-capture"]["de-DE"])
+
+
 if __name__ == "__main__":
     unittest.main()
