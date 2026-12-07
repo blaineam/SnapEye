@@ -280,6 +280,80 @@ pub fn reply(why: &str) -> Value {
     serde_json::json!({"ok": false, "error": why, "code": CODE})
 }
 
+/// Fields of a reply that would let a phone bring someone else in.
+const INVITES: &[&str] = &["offerCode"];
+
+/// Take out of a reply what a phone has no business reading: invitation codes, and where files are
+/// on the computer (a path becomes the file's name; a sentence is cut where the path begins).
+pub fn scrub(reply: &mut Value) {
+    match reply {
+        Value::Object(o) => {
+            for (k, v) in o.iter_mut() {
+                if INVITES.contains(&k.as_str()) {
+                    *v = Value::Null;
+                } else {
+                    scrub(v);
+                }
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(scrub),
+        Value::String(s) => {
+            if let Some(clean) = without_paths(s) {
+                *s = clean;
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `s` without the computer's paths, or `None` when it has none.
+fn without_paths(s: &str) -> Option<String> {
+    const ROOTS: &[&str] = &[
+        "/Users/",
+        "/home/",
+        "/var/",
+        "/private/",
+        "/tmp/",
+        "/Volumes/",
+        "/mnt/",
+        "/media/",
+        "/opt/",
+        "/etc/",
+        "/usr/",
+        "/run/",
+        "/Library/",
+        "/Applications/",
+        "~/",
+        "\\\\",
+    ];
+    if s.starts_with("data:") {
+        return None;
+    }
+    let boundary = |i: usize| {
+        s[..i]
+            .chars()
+            .next_back()
+            .is_none_or(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '=' | ':'))
+    };
+    let rooted = ROOTS
+        .iter()
+        .filter_map(|r| s.match_indices(r).map(|(i, _)| i).find(|&i| boundary(i)))
+        .min();
+    let drive = s
+        .as_bytes()
+        .windows(3)
+        .enumerate()
+        .find(|(i, w)| w[0].is_ascii_alphabetic() && w[1] == b':' && w[2] == b'\\' && boundary(*i))
+        .map(|(i, _)| i);
+    let at = [rooted, drive].into_iter().flatten().min()?;
+    if at == 0 {
+        let name = s.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next();
+        Some(name.unwrap_or_default().to_owned())
+    } else {
+        Some(format!("{}…", &s[..at]))
+    }
+}
+
 fn has_host_action(v: &Value) -> bool {
     match v {
         Value::Object(o) => {
@@ -303,7 +377,11 @@ fn names_a_file(v: &Value) -> bool {
             named || names_a_file(inner)
         }),
         Value::Array(a) => a.iter().any(names_a_file),
-        Value::String(s) => looks_like_a_path(s),
+        // A slide or a design can travel as JSON inside a string; look inside it too.
+        Value::String(s) => match serde_json::from_str::<Value>(s) {
+            Ok(inner @ (Value::Object(_) | Value::Array(_))) => names_a_file(&inner),
+            _ => looks_like_a_path(s),
+        },
         _ => false,
     }
 }
@@ -404,5 +482,31 @@ mod tests {
             let r = press("design_edit", json!({"fields": {"logo": path}}));
             assert!(refusal(&r).is_some(), "{path}");
         }
+    }
+
+    #[test]
+    fn a_path_inside_json_in_a_string_is_found() {
+        let slide = json!({"background": {"image": "/Users/me/a.png"}}).to_string();
+        let r = json!({"op": "slides", "action": {"insert": {"slide_json": slide}}});
+        assert!(refusal(&r).is_some());
+    }
+
+    #[test]
+    fn replies_lose_invitations_and_the_computers_paths() {
+        let mut r = json!({
+            "status": "Saved 2 camera files and the program to /Users/me/Movies/My Show",
+            "items": [
+                {"offerCode": "1abc", "image": "/home/me/logo.png", "path": "C:\\Users\\me\\clip.mp4"},
+                {"label": "/ LIVE /", "url": "https://example.test/home/x", "thumb": "data:image/png;base64,/home/"},
+            ],
+        });
+        scrub(&mut r);
+        assert_eq!(r["status"], "Saved 2 camera files and the program to …");
+        assert_eq!(r["items"][0]["offerCode"], Value::Null);
+        assert_eq!(r["items"][0]["image"], "logo.png");
+        assert_eq!(r["items"][0]["path"], "clip.mp4");
+        assert_eq!(r["items"][1]["label"], "/ LIVE /");
+        assert_eq!(r["items"][1]["url"], "https://example.test/home/x");
+        assert_eq!(r["items"][1]["thumb"], "data:image/png;base64,/home/");
     }
 }

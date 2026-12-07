@@ -152,6 +152,25 @@ pub unsafe extern "C" fn snapeye_studio_phone_refusal(request: *const c_char) ->
         .map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
+/// A reply made fit for a phone: no invitation codes, no paths on the computer. Returns the new JSON
+/// text (free with `snapeye_studio_string_free`), or NULL when `reply` is not text or JSON.
+///
+/// # Safety
+/// `reply` must be NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_phone_scrub(reply: *const c_char) -> *mut c_char {
+    (!reply.is_null())
+        // SAFETY: caller contract above.
+        .then(|| unsafe { CStr::from_ptr(reply) })
+        .and_then(|t| t.to_str().ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
+        .and_then(|mut v| {
+            studio_core::remote_policy::scrub(&mut v);
+            CString::new(v.to_string()).ok()
+        })
+        .map_or(std::ptr::null_mut(), CString::into_raw)
+}
+
 /// Free a reply from `snapeye_studio_dispatch`.
 ///
 /// # Safety

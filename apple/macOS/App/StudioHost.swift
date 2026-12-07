@@ -49,6 +49,15 @@ final class StudioHost: @unchecked Sendable {
         return (try? JSONSerialization.jsonObject(with: Data(String(cString: p).utf8)) as? [String: Any]) ?? ["ok": false]
     }
 
+    /// A reply made fit for a phone: no invitation codes, no paths on this Mac. Nothing at all if that can't be done.
+    static func phoneScrub(_ reply: [String: Any]) -> [String: Any] {
+        let failed: [String: Any] = ["ok": false, "error": "the reply could not be prepared"]
+        guard let data = try? JSONSerialization.data(withJSONObject: reply), let text = String(data: data, encoding: .utf8),
+              let p = snapeye_studio_phone_scrub(text) else { return failed }
+        defer { snapeye_studio_string_free(p) }
+        return (try? JSONSerialization.jsonObject(with: Data(String(cString: p).utf8)) as? [String: Any]) ?? failed
+    }
+
     func dispatch(_ request: [String: Any]) -> [String: Any]? {
         guard let data = try? JSONSerialization.data(withJSONObject: request), let text = String(data: data, encoding: .utf8) else { return nil }
         return dispatch(json: text).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

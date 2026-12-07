@@ -89,6 +89,8 @@ is not asked. Without the remote's token nothing is answered; guests never get t
   camera, presentation outputs, downloads, invitations, and cues with a `host` action.
 - Anything not listed is refused, so a new press stays on the computer until someone adds it.
 - A refusal is `{"ok": false, "error": …, "code": "computer_only"}` (HTTP 422).
+- Replies to a phone carry no invitation codes and no folders on the computer (a path becomes the
+  file's name).
 - Pairing: the link or code on the computer carries a 128-bit token. "New code" (a new token)
   revokes every phone. The remote is off until switched on, and speaks plain HTTP: use it on a
   network you trust.

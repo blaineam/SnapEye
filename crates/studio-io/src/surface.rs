@@ -165,6 +165,11 @@ impl Controller for SurfaceController {
         serde_json::to_value(SurfaceController::state(self)).unwrap_or(Value::Null)
     }
     fn press(&self, id: &str) -> Result<(), String> {
+        // `/api/press` is a phone's door too: the same list decides.
+        let request = serde_json::json!({"op": "press", "id": id});
+        if let Some(why) = studio_core::remote_policy::refusal(&request) {
+            return Err(why.into());
+        }
         SurfaceController::press(self, id, None)
     }
     fn studio(&self, request: &Value) -> Value {

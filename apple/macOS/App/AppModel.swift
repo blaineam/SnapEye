@@ -205,13 +205,13 @@ final class RemoteBridge: RemoteController, @unchecked Sendable {
     func studio(_ request: [String: Any]) -> [String: Any] {
         if let refused = StudioHost.phoneRefusal(request) { return refused }   // the same list every platform uses
         guard let host = studioHost() else { return ["ok": false, "error": tr("Studio isn't open on the computer. Open it from the SnapEye menu.")] }
-        return host.dispatch(request) ?? ["ok": false, "error": "expected a JSON request"]
+        return host.dispatch(request).map(StudioHost.phoneScrub) ?? ["ok": false, "error": "expected a JSON request"]
     }
     func state() -> [String: Any] {
         let (rec, status) = DispatchQueue.main.sync { (model?.isRecording ?? false, model?.status ?? "") }
-        return ["title": "SnapEye", "status": status, "controls": [
+        return StudioHost.phoneScrub(["title": "SnapEye", "status": status, "controls": [   // the status can name a saved file
             ["id": "screen", "label": tr("Capture screen"), "active": false], ["id": "region", "label": tr("Capture area"), "active": false],
-            ["id": "window", "label": tr("Capture window"), "active": false], ["id": "record", "label": rec ? tr("Stop recording") : tr("Record screen"), "active": rec]]]
+            ["id": "window", "label": tr("Capture window"), "active": false], ["id": "record", "label": rec ? tr("Stop recording") : tr("Record screen"), "active": rec]]])
     }
     func press(_ id: String) -> String? {
         let known: [String: @MainActor (AppModel) -> Void] = ["screen": { $0.captureScreen() }, "region": { $0.captureRegion() }, "window": { $0.captureWindow() }, "record": { $0.toggleRecording() }]

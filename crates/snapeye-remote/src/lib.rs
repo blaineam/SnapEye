@@ -569,7 +569,10 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
             )),
         (Method::Get, "/api/state") => match guarded("state", || controller.state()) {
-            Ok(v) => json_response(200, &v),
+            Ok(mut v) => {
+                studio_core::remote_policy::scrub(&mut v);
+                json_response(200, &v)
+            }
             Err(r) => r,
         },
         (Method::Post, "/api/press") => {
@@ -585,7 +588,11 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 (_, None) => text(400, "expected {\"id\": \"...\"}"),
                 (_, Some(id)) => match guarded("press", || controller.press(&id)) {
                     Ok(Ok(())) => json_response(200, &json!({"ok": true})),
-                    Ok(Err(e)) => json_response(422, &json!({"ok": false, "error": e})),
+                    Ok(Err(e)) => {
+                        let mut v = json!({"ok": false, "error": e});
+                        studio_core::remote_policy::scrub(&mut v);
+                        json_response(422, &v)
+                    }
                     Err(r) => r,
                 },
             }
@@ -616,7 +623,8 @@ fn handle(mut req: Request, token: &str, controller: &dyn Controller, signalling
                 (_, Ok(v)) => match studio_core::remote_policy::refusal(&v) {
                     Some(why) => json_response(422, &studio_core::remote_policy::reply(why)),
                     None => match guarded("studio", || controller.studio(&v)) {
-                        Ok(reply) => {
+                        Ok(mut reply) => {
+                            studio_core::remote_policy::scrub(&mut reply);
                             let code = if reply["ok"] == json!(false) { 422 } else { 200 };
                             json_response(code, &reply)
                         }
@@ -1233,6 +1241,39 @@ mod tests {
             "a refused request reached the app: {:?}",
             seen.0.lock().unwrap()
         );
+    }
+
+    #[test]
+    fn replies_through_the_door_are_scrubbed() {
+        struct Leaky;
+        impl Controller for Leaky {
+            fn state(&self) -> Value {
+                json!({"status": "Saved to /Users/me/Movies"})
+            }
+            fn press(&self, _: &str) -> Result<(), String> {
+                Err("cannot write /home/me/shot.png".into())
+            }
+            fn studio(&self, _: &Value) -> Value {
+                json!({"ok": true, "state": {"items": [{"offerCode": "1abc", "path": "/Users/me/a.mp4"}]}})
+            }
+        }
+        let token = new_token();
+        let r = Remote::start_on(
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            &token,
+            Arc::new(Leaky),
+        )
+        .unwrap();
+        for request in [
+            get("/api/state", Some(&token)),
+            post("/api/press", &token, true, "{\"id\":\"screen\"}"),
+            post("/api/studio", &token, true, "{\"op\":\"state\"}"),
+        ] {
+            let (_, _, body) = http(r.port(), &request);
+            for secret in ["/Users/", "/home/", "1abc"] {
+                assert!(!body.contains(secret), "{secret} in {body}");
+            }
+        }
     }
 
     #[test]
