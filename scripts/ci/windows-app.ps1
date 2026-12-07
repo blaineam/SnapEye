@@ -369,13 +369,12 @@ $what = if ($left -gt $count) { (Get-CimInstance Win32_Process -Filter "Name='Sn
 Check ($left -le $count) "and no second copy keeps running ($left process(es), was $count)" "a second copy is running ($left process(es), was $count): $what"
 if ($again -ne [IntPtr]::Zero) { Close-Window $again }
 
-# ---- the phone remote: off by default, then on, driven over HTTP like a phone would
+# ---- the phone remote: off by default, then on, paired and driven over TLS like the phone apps do
 Check ($null -ne (Get-NetTCPConnection -LocalPort 7878 -State Listen -ErrorAction SilentlyContinue) -eq $false) 'the phone remote is off until it is turned on' 'port 7878 was open before the remote was enabled'
 Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
-$token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 $cfg = Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
-$cfg.remote.enabled = $true; $cfg.remote.token = $token
+$cfg.remote.enabled = $true
 $cfg.capture_delay_seconds = 3                    # the countdown, tested below
 $cfg.replay.enabled = $true; $cfg.replay.seconds = 6   # the replay buffer starts with the app
 $cfg | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $data 'settings.json')
@@ -391,19 +390,42 @@ Start-Sleep -Seconds 1
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP ('webview-' + [guid]::NewGuid().ToString('N'))
 $env:SNAPEYE_PICK_FILE = ''   # the file window answers 'cancelled' at once instead of waiting for a person
 $p = Start-Process $app -ArgumentList '--background' -PassThru -RedirectStandardError $errLog -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'app-stdout.txt')
-$base = 'http://127.0.0.1:7878'
-$up = $false
-for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Milliseconds 500; try { Invoke-WebRequest "$base/" -UseBasicParsing -SkipHttpErrorCheck | Out-Null; $up = $true } catch {} }
+$base = 'https://127.0.0.1:7878'
+$plain = 'http://127.0.0.1:7878'
+$up = $false; $notice = $null
+for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Milliseconds 500; try { $notice = Invoke-WebRequest "$plain/" -UseBasicParsing -SkipHttpErrorCheck; $up = $true } catch {} }
 Check $up 'the remote answers on port 7878 once it is on' 'the remote never started'
-# HttpClient, because Invoke-WebRequest turns a redirect it was told not to follow into an error.
-$handler = [System.Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirect = $false; $handler.UseCookies = $false
-$http = [System.Net.Http.HttpClient]::new($handler)
-# Run a JavaScript expression in the Studio page through the web view's debugger (awaiting a promise); returns its value.
-function Invoke-StudioPage([string]$expr) {
+Check ($up -and $notice.StatusCode -eq 410 -and $notice.Content -like '*SnapEye app*') 'plain http only gets the page that says to use the apps' "plain http gave $($notice.StatusCode)"
+# A client that accepts one server key and no other (TLS 1.3), as the phone apps do. Written in C# because
+# the check runs on a thread that has no PowerShell runspace.
+Add-Type -TypeDefinition @'
+using System; using System.Net.Http; using System.Net.Security; using System.Security.Authentication;
+using System.Security.Cryptography; using System.Security.Cryptography.X509Certificates;
+public static class PinnedHttp {
+    public static HttpClient Client(string pin) {
+        var h = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, PooledConnectionIdleTimeout = TimeSpan.FromSeconds(5) };
+        h.SslOptions = new SslClientAuthenticationOptions {
+            EnabledSslProtocols = SslProtocols.Tls13,
+            RemoteCertificateValidationCallback = (sender, cert, chain, errors) => {
+                var c = cert as X509Certificate2;
+                if (c == null) return false;
+                using (var key = c.GetECDsaPublicKey()) {
+                    var hash = SHA256.HashData(key.ExportSubjectPublicKeyInfo());
+                    return Convert.ToBase64String(hash).TrimEnd('=').Replace('+', '-').Replace('/', '_') == pin;
+                }
+            }
+        };
+        return new HttpClient(h) { Timeout = TimeSpan.FromSeconds(30) };
+    }
+}
+'@
+$script:http = $null
+# Run a JavaScript expression in one of the app's pages through the web view's debugger (awaiting a promise); returns its value.
+function Invoke-AppPage([string]$page, [string]$expr) {
     # The debugging port opens a moment after the window does: ask again for a few seconds before giving up.
     $pg = $null
     for ($try = 0; $try -lt 20 -and -not $pg; $try++) {
-        try { $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5; $pg = @($pages | Where-Object { $_.url -like '*studio*' })[0] } catch { $lastErr = $_.Exception.Message }
+        try { $pages = Invoke-RestMethod 'http://127.0.0.1:9222/json' -TimeoutSec 5; $pg = @($pages | Where-Object { $_.url -like "*$page*" })[0] } catch { $lastErr = $_.Exception.Message }
         if (-not $pg) { Start-Sleep -Milliseconds 500 }
     }
     if (-not $pg) {
@@ -418,12 +440,17 @@ function Invoke-StudioPage([string]$expr) {
     $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
     $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $buf = New-Object byte[] 65536
-    $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $whole = [IO.MemoryStream]::new()   # a Studio state is bigger than one frame
+    do {
+        $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        $whole.Write($buf, 0, $r.Count)
+    } until ($r.EndOfMessage)
     $ws.Dispose()
-    $value = ([Text.Encoding]::UTF8.GetString($buf, 0, $r.Count) | ConvertFrom-Json).result.result.value
+    $value = ([Text.Encoding]::UTF8.GetString($whole.ToArray()) | ConvertFrom-Json).result.result.value
     # One string, whatever came back (an array here would make a [bool] check fail to convert).
     return [string](@($value) -join ' ')
 }
+function Invoke-StudioPage([string]$expr) { return Invoke-AppPage 'studio' $expr }
 
 # Ask the Studio page itself (through the web view's debugging port) why it looks blank.
 function Show-WebViewDiagnostics {
@@ -448,30 +475,60 @@ function Show-WebViewDiagnostics {
     } catch { Write-Host "    (could not read the web view: $($_.Exception.Message))" }
 }
 
-function Req([string]$method, [string]$path, $cookie, [string]$body = $null, [bool]$mark = $true) {
+# A request over the pinned connection; $auth is a paired phone's "<device>.<secret>", or $null.
+function Req([string]$method, [string]$path, $auth, [string]$body = $null, $client = $script:http) {
     $m = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$base$path")
-    if ($cookie) { [void]$m.Headers.TryAddWithoutValidation('Cookie', "snapeye_remote=$cookie") }
-    if ($mark) { [void]$m.Headers.TryAddWithoutValidation('X-SnapEye', '1') }
+    if ($auth) { [void]$m.Headers.TryAddWithoutValidation('Authorization', "SnapEye $auth") }
     if ($body) { $m.Content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json') }
-    $r = $http.SendAsync($m).GetAwaiter().GetResult()
-    $setCookie = @(); $v = $null
-    if ($r.Headers.TryGetValues('Set-Cookie', [ref]$v)) { $setCookie = @($v) }
-    [pscustomobject]@{ StatusCode = [int]$r.StatusCode; Headers = @{ 'Set-Cookie' = $setCookie }; Content = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
+    $r = $client.SendAsync($m).GetAwaiter().GetResult()
+    [pscustomobject]@{ StatusCode = [int]$r.StatusCode; Content = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
+}
+# Pair as a phone does, with the person at the computer pressing Allow: the code and the answer come
+# from the app's own Settings page. Returns the credential, and leaves $script:http pinned to the key.
+function Pair-Phone {
+    Start-Process $app | Out-Null
+    $w = Wait-Window 'SnapEye Settings' 30
+    if ($w -eq [IntPtr]::Zero) { throw 'the settings window did not open for pairing' }
+    $json = ''
+    for ($try = 0; $try -lt 20 -and -not $json.StartsWith('{'); $try++) {
+        $json = Invoke-AppPage 'settings' "window.__TAURI__.core.invoke('remote_pair_code').then(function (c) { return JSON.stringify(c) }, function (e) { return 'error: ' + e })"
+        if (-not $json.StartsWith('{')) { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $json.StartsWith('{')) { throw "no pairing code: $json" }
+    $link = ($json | ConvertFrom-Json).link
+    $q = @{}; foreach ($pair in (($link -split '\?', 2)[1] -split '&')) { $k, $v = $pair -split '=', 2; if (-not $q.ContainsKey($k)) { $q[$k] = [uri]::UnescapeDataString($v) } }
+    Check ($link -like 'snapeye://pair?*' -and $q.v -eq '2' -and $q.p -eq '7878' -and $q.k.Length -eq 43 -and $q.c.Length -eq 32) 'the computer shows a pairing link with its key and a one-time code' "unexpected link: $link"
+    $wrong = $false
+    try { [void](Req GET '/api/state' $null $null ([PinnedHttp]::Client('A' * 43))) } catch { $wrong = $true }
+    Check $wrong 'a phone that expects another key does not connect' 'a connection with the wrong key pin succeeded'
+    $script:http = [PinnedHttp]::Client($q.k)
+    $claim = Req POST '/pair' $null (@{ code = $q.c; name = 'CI phone' } | ConvertTo-Json -Compress)
+    if ($claim.StatusCode -ne 200) { throw "claiming the code gave $($claim.StatusCode): $($claim.Content)" }
+    $claim = $claim.Content | ConvertFrom-Json
+    $asking = Invoke-AppPage 'settings' "window.__TAURI__.core.invoke('get_remote').then(function (r) { return r.pending ? r.pending.number : 'none' })"
+    Check ($asking -eq $claim.number) 'the computer asks about the phone, showing the same number' "the phone shows $($claim.number), the computer $asking"
+    $before = (Req GET "/pair/$($claim.ticket)" $null).Content | ConvertFrom-Json
+    Check ($before.status -eq 'pending') 'nothing is given before someone chooses Allow' "before Allow: $($before.status)"
+    [void](Invoke-AppPage 'settings' "window.__TAURI__.core.invoke('remote_answer', { number: '$($claim.number)', allow: true }).then(function () { return 'ok' }, function (e) { return String(e) })")
+    $got = $null
+    for ($try = 0; $try -lt 30 -and -not ($got -and $got.status -eq 'allowed'); $try++) { Start-Sleep -Milliseconds 500; $got = (Req GET "/pair/$($claim.ticket)" $null).Content | ConvertFrom-Json }
+    Check ($got.status -eq 'allowed' -and $got.device -and $got.secret) 'after Allow the phone gets its own credential' "pairing ended as $($got.status)"
+    Close-Window $w
+    [void](Wait-NoWindow 'SnapEye Settings' 15)
+    return "$($got.device).$($got.secret)"
 }
 if ($up) {
-    Check ((Req GET '/' $null).StatusCode -eq 401) 'without the secret nothing is served' 'the page was served without the secret'
-    Check ((Req GET '/api/state' 'wrong').StatusCode -eq 401) 'a wrong secret is refused' 'a wrong secret was accepted'
-    $r = Req GET "/?t=$token" $null
-    Check ($r.StatusCode -eq 303 -and ($r.Headers['Set-Cookie'] -join ';') -like "*snapeye_remote=$token*") 'the pairing link sets the cookie' "the pairing link gave $($r.StatusCode)"
-    $page = Req GET '/' $token
-    Check ($page.StatusCode -eq 200 -and $page.Content -like '*SnapEye Remote*') 'the remote page loads for a paired phone' "the page gave $($page.StatusCode)"
-    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
-    Check ($st.controls.Count -ge 2 -and -not $st.live) 'it lists the buttons and says ready' "unexpected state: $($st | ConvertTo-Json -Compress)"
-    Check ((Req POST '/api/press' $token '{"id":"screen"}' $false).StatusCode -eq 403) 'a press without the safety header is refused' 'a press without the header was accepted'
-    Check ((Req POST '/api/press' $token '{"id":"quit"}').StatusCode -eq 422) 'a button the app does not offer is refused' 'an unknown button was accepted'
+    $auth = Pair-Phone
+    $no = Req GET '/' $null
+    Check ($no.StatusCode -eq 401 -and -not $no.Content) 'an unpaired caller gets an empty 401' "unpaired gave $($no.StatusCode) [$($no.Content)]"
+    $bad = Req GET '/api/state' "$(($auth -split '\.')[0]).$('0' * 64)"
+    Check ($bad.StatusCode -eq 401 -and -not $bad.Content) 'and so does a wrong secret' "a wrong secret gave $($bad.StatusCode) [$($bad.Content)]"
+    $st = (Req GET '/api/state' $auth).Content | ConvertFrom-Json
+    Check ($st.controls.Count -ge 2 -and -not $st.live) 'the paired phone sees the buttons and ready' "unexpected state: $($st | ConvertTo-Json -Compress)"
+    Check ((Req POST '/api/press' $auth '{"id":"quit"}').StatusCode -eq 422) 'a button the app does not offer is refused' 'an unknown button was accepted'
     Get-ChildItem $desktop -Filter 'SnapEye *' -ErrorAction SilentlyContinue | Remove-Item -Force
     $pressedAt = [DateTime]::UtcNow
-    Check ((Req POST '/api/press' $token '{"id":"screen"}').StatusCode -eq 200) 'pressing "Take a screenshot" is accepted' 'the screenshot press failed'
+    Check ((Req POST '/api/press' $auth '{"id":"screen"}').StatusCode -eq 200) 'pressing "Take a screenshot" is accepted' 'the screenshot press failed'
     $png = $null
     for ($i = 0; $i -lt 80 -and -not $png; $i++) { Start-Sleep -Milliseconds 100; $png = Get-ChildItem $desktop -Filter 'SnapEye *.png' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
     Check ($null -ne $png) 'and the picture is saved' 'no picture was saved'
@@ -481,9 +538,9 @@ if ($up) {
         Write-Host ("    picture appeared {0:N2} s after the press" -f $waited)
         Check (($waited -ge 2.9) -and ($waited -le 9)) 'the 3 second countdown held the capture back (and no longer)' ("the capture came {0:N2} s after the press; a 3 second countdown means between 2.9 and 9" -f $waited)
     }
-    Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Start recording" is accepted' 'the record press failed'
+    Check ((Req POST '/api/press' $auth '{"id":"record"}').StatusCode -eq 200) 'pressing "Start recording" is accepted' 'the record press failed'
     Start-Sleep -Seconds 3
-    try { $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json }
+    try { $st = (Req GET '/api/state' $auth).Content | ConvertFrom-Json }
     catch {
         # The app stopped answering: say whether it is still running and what it last wrote.
         Write-Host ("app process: " + $(if ($p.HasExited) { "exited with code $($p.ExitCode)" } else { 'still running' }))
@@ -493,7 +550,7 @@ if ($up) {
         throw
     }
     Check ($st.live -and $st.status -like 'Recording*') "the page shows it is recording ($($st.status))" "the page did not show recording: $($st | ConvertTo-Json -Compress)"
-    Check ((Req POST '/api/press' $token '{"id":"record"}').StatusCode -eq 200) 'pressing "Stop recording" is accepted' 'the stop press failed'
+    Check ((Req POST '/api/press' $auth '{"id":"record"}').StatusCode -eq 200) 'pressing "Stop recording" is accepted' 'the stop press failed'
     $mp4 = $null
     for ($i = 0; $i -lt 80 -and -not $mp4; $i++) { Start-Sleep -Milliseconds 250; $mp4 = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 } | Select-Object -First 1 }
     Check ($null -ne $mp4) 'and the recording is saved' 'no recording was saved'
@@ -502,9 +559,9 @@ if ($up) {
     Start-Sleep -Seconds 9
     function Wait-NewMp4($known) { for ($i = 0; $i -lt 160; $i++) { Start-Sleep -Milliseconds 250; $f = Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | Where-Object { $known -notcontains $_.Name -and $_.Length -gt 1000 } | Select-Object -First 1; if ($f) { Start-Sleep -Seconds 1; return $f } }; return $null }
     $known = @(Get-ChildItem $desktop -Filter 'SnapEye *.mp4' -ErrorAction SilentlyContinue | ForEach-Object Name)
-    $st = (Req GET '/api/state' $token).Content | ConvertFrom-Json
+    $st = (Req GET '/api/state' $auth).Content | ConvertFrom-Json
     Check (($st.controls | Where-Object id -eq 'replay').label -like 'Save the last 6 seconds') 'the phone page offers "Save the last 6 seconds"' "the replay button is missing or mislabelled: $($st | ConvertTo-Json -Compress)"
-    Check ((Req POST '/api/press' $token '{"id":"replay"}').StatusCode -eq 200) 'pressing the replay button is accepted' 'the replay press failed'
+    Check ((Req POST '/api/press' $auth '{"id":"replay"}').StatusCode -eq 200) 'pressing the replay button is accepted' 'the replay press failed'
     $rp = Wait-NewMp4 $known
     Check ($null -ne $rp) 'and the replay is saved' 'no replay file was saved from the phone'
     if ($rp) {
@@ -524,12 +581,16 @@ if ($up) {
         $pr -split "`r?`n" | ForEach-Object { Write-Host "    $_" }
         Check ($LASTEXITCODE -eq 0) 'the shortcut replay is about 6 seconds and decodes' 'the shortcut replay failed its checks'
     }
-    # ---- Studio mode: idle until opened, then the real engine behind the Studio window and the phone page
-    function Studio([string]$json) { $r = Req POST '/api/studio' $token $json; if ($r.StatusCode -in 200, 422) { $r.Content | ConvertFrom-Json } else { $null } }  # 422 is a refusal in plain words: still a reply
+    # ---- Studio mode: idle until opened, then the real engine behind the Studio window and the paired phone
+    function Phone([string]$json) { $r = Req POST '/api/studio' $auth $json; if ($r.StatusCode -in 200, 422) { $r.Content | ConvertFrom-Json } else { $null } }  # 422 is a refusal in plain words: still a reply
+    # The same request from the Studio window on the computer, which may do everything.
+    function Studio([string]$json) {
+        $out = Invoke-StudioPage "window.__TAURI__.core.invoke('studio_dispatch', { request: $json }).then(function (r) { return JSON.stringify(r) }, function (e) { return JSON.stringify({ ok: false, error: String(e) }) })"
+        if ($out) { $out | ConvertFrom-Json } else { $null }
+    }
     Check ((Find 'SnapEye Studio') -eq [IntPtr]::Zero) 'quick mode has no Studio window' 'a Studio window is open before it was asked for'
-    $idle = Studio '{"op":"state"}'
+    $idle = Phone '{"op":"state"}'
     Check ($null -ne $idle -and -not $idle.ok -and $idle.error -like '*isn''t open*') 'the Studio engine has not started: the remote is told to open Studio first' "the engine answered before Studio was opened: $($idle | ConvertTo-Json -Compress)"
-    Check ((Req GET '/studio/' $null).StatusCode -eq 401) 'the Studio page needs the secret too' 'the Studio page was served without the secret'
     Start-Process $app -ArgumentList '--studio' | Out-Null
     $studio = Wait-Window 'SnapEye Studio' 30
     Check ($studio -ne [IntPtr]::Zero) '--studio opens the Studio window' 'SnapEye.exe --studio opened no Studio window'
@@ -545,14 +606,22 @@ if ($up) {
         Check ($seen.Count -gt 25) "the Studio window shows its interface ($($seen.Count) distinct colours)" "the Studio window is blank ($($seen.Count) colours after 30 s)"
         if ($seen.Count -le 25) { Write-Host '--- the Studio page, asked through the web view debugger'; Show-WebViewDiagnostics }
         if ($seen.Count -le 25) { Write-Host '--- app.log (the Studio window looks blank)'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host }
-        $sp = Req GET '/studio/' $token
-        Check ($sp.StatusCode -eq 200 -and $sp.Content -like '*SnapEye Studio*') 'the same Studio page is served to a paired phone' "the Studio page gave $($sp.StatusCode)"
-        Check ((Req GET '/studio/studio.js' $token).StatusCode -eq 200) 'with its scripts' 'a Studio script was not served'
-        Check ((Req POST '/api/studio' $token '{"op":"state"}' $false).StatusCode -eq 403) 'a Studio request without the safety header is refused' 'a Studio request without the header was accepted'
-        $s0 = Studio '{"op":"state"}'
+        $s0 = Phone '{"op":"state"}'
         Check ($null -ne $s0 -and $s0.ok -and $s0.state.preview.program -eq 'wide' -and $s0.state.preview.preview -eq 'closeup') 'the engine started when Studio opened: Wide on program, Close-up on preview' "unexpected Studio state: $($s0 | ConvertTo-Json -Compress -Depth 6)"
-        $s1 = Studio '{"op":"press","id":"take"}'
+        $s1 = Phone '{"op":"press","id":"take"}'
         Check ($s1.ok -and $s1.state.preview.program -eq 'closeup') 'Take from the phone switches the program' "take gave $($s1 | ConvertTo-Json -Compress -Depth 6)"
+        # What sets up the computer is the computer's alone: the phone is refused each of these.
+        foreach ($body in @(
+                '{"op":"press","id":"phone_offer"}',
+                '{"op":"press","id":"phone_close"}',
+                '{"op":"press","id":"edit_export","arg":"edl"}',
+                '{"op":"press","id":"media_import","arg":{"path":"C:\\clip.mp4"}}',
+                '{"op":"press","id":"keys_set","arg":{"bindings":[]}}',
+                '{"op":"press","id":"standby_heard","arg":{"phrase":"studio cut the feed","confidence":0.95}}')) {
+            $no = Req POST '/api/studio' $auth $body
+            $what = ($body | ConvertFrom-Json).id
+            Check ($no.StatusCode -eq 422 -and ($no.Content | ConvertFrom-Json).code -eq 'computer_only') "the phone may not use $what" "$what from the phone gave $($no.StatusCode): $($no.Content)"
+        }
         $s2 = Studio '{"op":"set_option","id":"transition","value":"cut"}'
         Check ($s2.ok -and (($s2.state.options | Where-Object id -eq 'transition').value -eq 'cut')) 'a transition option can be changed' 'set_option did not change the transition'
         $s3 = Studio '{"op":"press","id":"auto"}'
@@ -654,7 +723,7 @@ if ($up) {
         Close-Window $studio
         Check ((Wait-NoWindow 'SnapEye Studio' 15)) 'closing Studio closes the window' 'the Studio window stayed'
         Start-Sleep -Seconds 1
-        $gone = Studio '{"op":"state"}'
+        $gone = Phone '{"op":"state"}'
         Check ($null -ne $gone -and -not $gone.ok) 'and the engine is stopped again: the tray app is back to quick mode' 'the Studio engine kept running after the window closed'
     }
     $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1
