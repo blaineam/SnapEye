@@ -87,7 +87,12 @@ extension StudioView {
     /// The picture is the window. The top bar, the rail, the panel, the controls and the strip float over it on materials.
     var wideShell: some View {
         ZStack {
-            programPicture(fill: true).ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.14), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            // The whole program, always: it sits between the bar and the controls (and beside an open panel), never under them,
+            // so a strap or a logo at the edge of the picture is seen by the person running the show.
+            programPicture(fill: false)
+                .padding(.top, 62).padding(.bottom, 158).padding(.leading, SE.s1)
+                .padding(.trailing, panel == nil ? railWidth + SE.s2 : railWidth + panelWidth + SE.s3)
             VStack(spacing: SE.s1) {
                 topBar.padding(.horizontal, SE.s2).padding(.top, SE.s1)
                 Spacer(minLength: 0)
@@ -169,9 +174,9 @@ extension StudioView {
         .clipped()
         .overlay(alignment: .topLeading) {
             if previewMode { Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
-                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(isWide ? EdgeInsets(top: 64, leading: SE.s2, bottom: 0, trailing: 0) : EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0)) }
+                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(isWide ? EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0) : EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0)) }
         }
-        .overlay(alignment: .bottom) { clipBanner.padding(.bottom, isWide ? 200 : SE.s1) }
+        .overlay(alignment: .bottom) { clipBanner.padding(.bottom, SE.s1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(previewMode ? "Preview picture" : "Program picture")
         .accessibilityIdentifier(previewMode ? "studio-preview-picture" : "studio-program-picture")
