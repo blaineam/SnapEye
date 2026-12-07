@@ -435,10 +435,11 @@ function Invoke-AppPage([string]$page, [string]$expr) {
         throw "the web view's debugging port 9222 is not answering ($lastErr). Listening: [$listen]. Web view browser processes: [$wv]"
     }
     $ws = [System.Net.WebSockets.ClientWebSocket]::new()
-    $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    # GetResult() of a plain task writes an object into a function's output: swallow it, or the value comes back as a list
+    $null = $ws.ConnectAsync([Uri]$pg.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $msg = (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; awaitPromise = $true; returnByValue = $true } } | ConvertTo-Json -Depth 5 -Compress)
     $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
-    $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $null = $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $buf = New-Object byte[] 65536
     $whole = [IO.MemoryStream]::new()   # a Studio state is bigger than one frame
     do {
