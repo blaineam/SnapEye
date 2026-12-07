@@ -333,7 +333,9 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("audio")
         XCTAssertTrue(app.buttons["studio-mute-mic1"].waitForExistence(timeout: 5))
         app.buttons["studio-mute-mic1"].tap()
-        XCTAssertEqual(app.buttons["studio-mute-mic1"].label, "Unmute")
+        // The press goes to the engine off the main thread, so the button renames itself a moment after the tap.
+        let muted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Unmute'"), object: app.buttons["studio-mute-mic1"])
+        XCTAssertEqual(XCTWaiter().wait(for: [muted], timeout: 15), .completed, "muting renames the button: \(app.buttons["studio-mute-mic1"].label)")
         closePanel()
     }
 
