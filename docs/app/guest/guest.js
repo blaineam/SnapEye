@@ -47,7 +47,8 @@ async function fillPickers() {
     const el = $(sel); el.textContent = "";
     for (const d of list.filter((x) => x.kind === kind)) {
       const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || (kind === "videoinput" ? "Camera" : "Microphone");
-      if (d.label) o.setAttribute("data-no-i18n", "");   // the device's own name el.appendChild(o);
+      if (d.label) o.setAttribute("data-no-i18n", "");   // the device's own name
+      el.appendChild(o);
     }
     if (current) el.value = current;
   };
