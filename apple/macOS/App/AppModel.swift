@@ -193,7 +193,20 @@ final class AppModel: ObservableObject {
 /// Bridges HTTP threads to the main-actor model.
 final class RemoteBridge: RemoteController, @unchecked Sendable {
     weak var model: AppModel?
-    init(model: AppModel) { self.model = model }
+    /// The Studio engine while Studio is open on this Mac, else nil. Asking never opens Studio or starts the engine.
+    private let studioHost: @Sendable () -> StudioHost?
+    init(model: AppModel?, studioHost: @escaping @Sendable () -> StudioHost? = RemoteBridge.openStudio) { self.model = model; self.studioHost = studioHost }
+
+    static let openStudio: @Sendable () -> StudioHost? = {
+        let look: @MainActor () -> StudioHost? = { StudioWindowController.shared.isOpen ? StudioController.shared.host : nil }
+        return Thread.isMainThread ? MainActor.assumeIsolated(look) : DispatchQueue.main.sync { MainActor.assumeIsolated(look) }
+    }
+
+    func studio(_ request: [String: Any]) -> [String: Any] {
+        if let why = StudioRemotePolicy.refusal(request) { return ["ok": false, "error": why] }
+        guard let host = studioHost() else { return ["ok": false, "error": tr("Studio isn't open on the computer. Open it from the SnapEye menu.")] }
+        return host.dispatch(request) ?? ["ok": false, "error": "expected a JSON request"]
+    }
     func state() -> [String: Any] {
         let (rec, status) = DispatchQueue.main.sync { (model?.isRecording ?? false, model?.status ?? "") }
         return ["title": "SnapEye", "status": status, "controls": [

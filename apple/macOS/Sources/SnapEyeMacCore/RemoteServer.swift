@@ -6,6 +6,36 @@ import Security
 public protocol RemoteController: AnyObject, Sendable {
     func state() -> [String: Any]
     func press(_ id: String) -> String?   // nil = ok, otherwise the error text
+    /// One Studio request of the wire format (design/STUDIO-PROTOCOL.md), answered by the engine when Studio is open.
+    func studio(_ request: [String: Any]) -> [String: Any]
+}
+
+public extension RemoteController {
+    func studio(_ request: [String: Any]) -> [String: Any] { ["ok": false, "error": "this remote does not take studio requests"] }
+}
+
+/// What a paired phone may ask of Studio. It controls the show and looks at its pictures; it never hands the Mac a file path to
+/// open (a picture layer or a clip from the Mac's disk would put that file on the program, where the phone can see it).
+public enum StudioRemotePolicy {
+    public static let operations: Set<String> = ["state", "press", "set_option", "catalog", "picture", "thumbnail", "design_preview"]
+    static let fileKeys: Set<String> = ["path", "image", "dir", "file", "thumbnail_path", "keys_file"]
+
+    /// Why this request is refused, or nil when a paired phone may make it.
+    public static func refusal(_ request: [String: Any]) -> String? {
+        guard let op = request["op"] as? String, operations.contains(op) else { return "this remote does not take that request" }
+        return carriesAFile(request) ? "files on the computer are chosen on the computer" : nil
+    }
+
+    private static func carriesAFile(_ value: Any) -> Bool {
+        if let object = value as? [String: Any] {
+            return object.contains { key, inner in
+                if fileKeys.contains(key), let s = inner as? String, !s.isEmpty { return true }
+                return carriesAFile(inner)
+            }
+        }
+        if let list = value as? [Any] { return list.contains(where: carriesAFile) }
+        return false
+    }
 }
 
 public struct HTTPRequest { public var method, target: String; public var headers: [String: String]; public var body: Data }
@@ -25,7 +55,7 @@ public struct HTTPResponse {
 public final class RemoteRouter: @unchecked Sendable {
     public static let cookieName = "snapeye_remote"
     let token: String
-    unowned let controller: RemoteController
+    let controller: RemoteController      // held: the app hands in a bridge nothing else keeps
     let page: String
     public init(token: String, controller: RemoteController, page: String = RemoteRouter.defaultPage) {
         self.token = token; self.controller = controller; self.page = page
@@ -84,6 +114,11 @@ public final class RemoteRouter: @unchecked Sendable {
                   let id = o["id"] as? String else { return text(400, "expected {\"id\": \"...\"}") }
             if let err = controller.press(id) { return json(422, ["ok": false, "error": err]) }
             return json(200, ["ok": true])
+        case ("POST", "/api/studio"):
+            guard req.headers["x-snapeye"] != nil else { return text(403, "missing header") }
+            guard req.body.count <= 4096, let o = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any] else { return text(400, "expected a JSON request") }
+            let reply = controller.studio(o)
+            return json(reply["ok"] as? Bool == false ? 422 : 200, reply)
         default:
             return text(404, "not found")
         }

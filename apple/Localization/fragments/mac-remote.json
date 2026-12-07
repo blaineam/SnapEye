@@ -1,0 +1,14 @@
+{
+ "Studio isn't open on the computer. Open it from the SnapEye menu.": {
+  "en": "Studio isn't open on the computer. Open it from the SnapEye menu.",
+  "de": "Studio ist auf dem Computer nicht geöffnet. Öffne es über das SnapEye-Menü.",
+  "es": "Studio no está abierto en el ordenador. Ábrelo desde el menú de SnapEye.",
+  "fr": "Studio n’est pas ouvert sur l’ordinateur. Ouvrez-le depuis le menu SnapEye.",
+  "it": "Studio non è aperto sul computer. Aprilo dal menu di SnapEye.",
+  "ja": "コンピュータで Studio が開いていません。SnapEye のメニューから開いてください。",
+  "ko": "컴퓨터에서 Studio가 열려 있지 않습니다. SnapEye 메뉴에서 여세요.",
+  "pt-BR": "O Studio não está aberto no computador. Abra-o pelo menu do SnapEye.",
+  "zh-Hans": "电脑上尚未打开 Studio。请从 SnapEye 菜单打开。",
+  "manual": true
+ }
+}

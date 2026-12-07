@@ -32760,6 +32760,65 @@
         }
       }
     },
+    "Studio isn't open on the computer. Open it from the SnapEye menu.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio ist auf dem Computer nicht geöffnet. Öffne es über das SnapEye-Menü."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio isn't open on the computer. Open it from the SnapEye menu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio no está abierto en el ordenador. Ábrelo desde el menú de SnapEye."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio n’est pas ouvert sur l’ordinateur. Ouvrez-le depuis le menu SnapEye."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio non è aperto sul computer. Aprilo dal menu di SnapEye."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンピュータで Studio が開いていません。SnapEye のメニューから開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컴퓨터에서 Studio가 열려 있지 않습니다. SnapEye 메뉴에서 여세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Studio não está aberto no computador. Abra-o pelo menu do SnapEye."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上尚未打开 Studio。请从 SnapEye 菜单打开。"
+          }
+        }
+      }
+    },
     "Studio refused that.": {
       "localizations": {
         "de": {
