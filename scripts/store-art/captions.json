@@ -174,5 +174,16 @@
   "ko": "영상에서 원본 크기 사진을 저장",
   "pt-BR": "Salve quadros em tamanho real",
   "it": "Salva fotogrammi a grandezza piena"
+ },
+ "remote-control-ipad": {
+  "en-US": "Run your show from your iPad",
+  "zh-Hans": "用 iPad 掌控整场节目",
+  "ja": "iPad から番組を進行",
+  "de-DE": "Steuere deine Sendung vom iPad aus",
+  "fr-FR": "Pilotez votre émission depuis l’iPad",
+  "es-ES": "Dirige tu programa desde el iPad",
+  "ko": "iPad로 방송을 진행하세요",
+  "pt-BR": "Comande seu programa pelo iPad",
+  "it": "Gestisci il tuo programma dall’iPad"
  }
 }

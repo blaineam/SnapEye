@@ -168,7 +168,10 @@ def render(target, locale, scene, index):
                 return None
     canvas = gradient(w, h).convert("RGBA")
     d = ImageDraw.Draw(canvas)
-    text = CAPTIONS[PLAY_SCENES.get(scene, scene) if target.startswith("play-") else scene][locale]
+    key = PLAY_SCENES.get(scene, scene) if target.startswith("play-") else scene
+    if dev == "ipad":  # a caption that names the phone has an "-ipad" twin
+        key = f"{key}-ipad" if f"{key}-ipad" in CAPTIONS else key
+    text = CAPTIONS[key][locale]
     fnt = font(locale, int(cap * w * (0.82 if locale in FONTS else 1)))
     margin = int(0.07 * w)
     lines = wrap(text, fnt, w - 2 * margin, d)
