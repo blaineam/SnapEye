@@ -249,6 +249,7 @@ final class StudioCatalogs: @unchecked Sendable {
         let refs = items.filter { $0["kind"] as? String == "catalog" }
         guard !refs.isEmpty else { return reply }
         var live = items.filter { $0["kind"] as? String != "catalog" }
+        var usual: [String: Any] = [:]
         for ref in refs {
             guard let name = ref["name"] as? String else { continue }
             let rev = Self.revision(ref["rev"])
@@ -258,11 +259,30 @@ final class StudioCatalogs: @unchecked Sendable {
             guard let catalog else { continue }
             lock.lock(); held[name] = (rev, catalog); lock.unlock()
             Self.merge(name, catalog, into: &live)
+            if name == "static", let d = catalog["defaults"] as? [String: Any] { usual = d }
+        }
+        // What a slim state leaves out because it is the usual value.
+        if let byKind = usual["items"] as? [String: Any] {
+            live = live.map { item in (byKind[item["kind"] as? String ?? ""] as? [String: Any]).map { Self.putBack(item, $0) } ?? item }
+        }
+        if let d = usual["controls"] as? [String: Any], let controls = state["controls"] as? [[String: Any]] {
+            state["controls"] = controls.map { Self.putBack($0, d) }
         }
         state["items"] = live
         top["state"] = state
         guard let out = try? JSONSerialization.data(withJSONObject: top) else { return reply }
         return String(decoding: out, as: UTF8.self)
+    }
+
+    /// Missing plain values and lists are filled from `usual`; objects are gone into, never added.
+    static func putBack(_ thing: [String: Any], _ usual: [String: Any]) -> [String: Any] {
+        var out = thing
+        for (key, d) in usual {
+            if let d = d as? [String: Any] {
+                if let inner = out[key] as? [String: Any] { out[key] = putBack(inner, d) }
+            } else if out[key] == nil { out[key] = d }
+        }
+        return out
     }
 
     private static func revision(_ value: Any?) -> String { value.map { "\($0)" } ?? "" }

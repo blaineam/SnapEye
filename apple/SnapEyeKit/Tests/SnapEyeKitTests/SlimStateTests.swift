@@ -12,14 +12,15 @@ final class SlimStateTests: XCTestCase {
                 let name = r["name"] as? String ?? ""; fetched.append(name)
                 let catalog: [String: Any] = name == "layouts" ? ["pip-br": [["slot": "content"]]]
                     : name == "titles" ? ["items": [["kind": "design_font", "family": "Inter"]], "gallery": [["source": "design_preset", "id": "p1"]]]
-                    : ["stream_presets": [["id": "yt"]], "plugin_catalog": ["kind": "plugin_catalog", "plugins": []], "keys.help": "x"]
+                    : ["stream_presets": [["id": "yt"]], "plugin_catalog": ["kind": "plugin_catalog", "plugins": []], "keys.help": "x",
+                       "defaults": ["controls": ["active": false, "primary": false, "disabled": false], "items": ["layout": ["custom": false], "cleanup": ["features": ["noise": ["on": false], "ducking": ["on": false]]]]]]
                 return String(decoding: try! JSONSerialization.data(withJSONObject: ["ok": true, "name": name, "rev": rev, "catalog": catalog]), as: UTF8.self)
             }
             slimAsked = r["slim"] as? Bool == true
             let items: [[String: Any]] = [["kind": "layout", "id": "pip-br", "name": "PiP"], ["kind": "titles", "id": "titles", "gallery": [["source": "design", "id": "d1"]]],
-                                          ["kind": "stream", "id": "stream"], ["kind": "keys", "id": "keys"],
+                                          ["kind": "stream", "id": "stream"], ["kind": "keys", "id": "keys"], ["kind": "cleanup", "channel": "m", "features": ["noise": [:]]],
                                           ["kind": "catalog", "name": "layouts", "rev": rev], ["kind": "catalog", "name": "titles", "rev": 7], ["kind": "catalog", "name": "static", "rev": 3]]
-            let state: [String: Any] = ["title": "T", "status": "Ready", "live": false, "controls": [], "options": [], "items": items, "preview": NSNull()]
+            let state: [String: Any] = ["title": "T", "status": "Ready", "live": false, "controls": [["id": "take", "label": "Take"], ["id": "record", "label": "Record", "active": true]], "options": [], "items": items, "preview": NSNull()]
             return String(decoding: try! JSONSerialization.data(withJSONObject: ["ok": true, "state": state]), as: UTF8.self)
         }
     }
@@ -36,6 +37,11 @@ final class SlimStateTests: XCTestCase {
         XCTAssertEqual(s.items("stream").first?.raw["presets"]?.array?.count, 1)
         XCTAssertEqual(s.items("plugin_catalog").count, 1)
         XCTAssertEqual(s.items("keys").first?.raw["help"]?.string, "x")
+        XCTAssertEqual(s.controls.map(\.active), [false, true], "left-out values come back, sent ones stay")
+        XCTAssertEqual(s.items("layout").first?.raw["custom"]?.bool, false)
+        let features = s.items("cleanup").first?.raw["features"]
+        XCTAssertEqual(features?["noise"]?["on"]?.bool, false)
+        XCTAssertNil(features?["ducking"], "a feature a channel doesn't have is not invented")
         t.fetched = []
         _ = try client.press("take")
         XCTAssertEqual(t.fetched, [], "same revisions: nothing fetched again")

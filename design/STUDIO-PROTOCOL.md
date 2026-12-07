@@ -1231,6 +1231,11 @@ On iPhone and iPad register the external `UIScreen`'s window when `UIScreen.didC
 
 ## Slim state and catalogs
 
+**Usual values.** The `static` catalog carries `defaults: {"controls": {…}, "items": {kind: {…}}}`.
+A slim state leaves out a plain value or a list that equals its default; a client puts the missing
+ones back (going into objects, never adding an object that is not there). Every client does this
+from the table it was sent, so the table can grow without client changes.
+
 The full state is large and almost all of it is the same on every poll. A client that sends
 `"slim": true` with `state`, `press` or `set_option` gets the live part only. Without the flag the
 reply is the whole state, as before.

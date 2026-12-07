@@ -8,6 +8,35 @@ fn bytes(v: &Value) -> usize {
     v.to_string().len()
 }
 
+/// What takes the room in a state, biggest first, so a failure says what to move.
+fn largest(state: &Value) -> String {
+    let mut parts = std::collections::BTreeMap::<String, (usize, usize)>::new();
+    for (name, v) in state.as_object().into_iter().flatten() {
+        if name == "items" {
+            for it in v.as_array().into_iter().flatten() {
+                let e = parts
+                    .entry(format!(
+                        "items of kind {}",
+                        it["kind"].as_str().unwrap_or("?")
+                    ))
+                    .or_default();
+                *e = (e.0 + bytes(it), e.1 + 1);
+            }
+        } else {
+            let count = v.as_array().map_or(1, Vec::len);
+            parts.insert(name.clone(), (bytes(v), count));
+        }
+    }
+    let mut parts: Vec<_> = parts.into_iter().collect();
+    parts.sort_by_key(|p| std::cmp::Reverse(p.1 .0));
+    parts
+        .iter()
+        .take(8)
+        .map(|(name, (size, count))| format!("{name} {size} bytes (x{count})"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 #[test]
 fn a_slim_poll_is_small_and_the_catalogs_rebuild_the_full_state() {
     let s = StudioState::default();
@@ -18,10 +47,14 @@ fn a_slim_poll_is_small_and_the_catalogs_rebuild_the_full_state() {
         bytes(&full["state"]),
         bytes(&slim["state"])
     );
+    // Headroom as well as the limit: other platforms' polls are bigger than the one measured here.
     assert!(
-        bytes(&slim["state"]) <= SLIM_STATE_MAX_BYTES,
-        "a slim poll is {} bytes; the limit is {SLIM_STATE_MAX_BYTES}. Put new galleries behind a catalog, not in the poll",
-        bytes(&slim["state"])
+        bytes(&slim["state"]) <= SLIM_STATE_MAX_BYTES - 3 * 1024,
+        "a slim poll is {} bytes; the limit is {SLIM_STATE_MAX_BYTES} and 3 KB of it is kept spare. \
+         Put what rarely changes behind the `static` catalog (studio_core::catalog), not in the poll. \
+         The largest parts: {}",
+        bytes(&slim["state"]),
+        largest(&slim["state"])
     );
     // The revisions hold still while nothing changes, or clients would fetch on every poll.
     let revs = |v: &Value| -> Vec<Value> {
@@ -59,41 +92,48 @@ fn a_slim_poll_is_small_and_the_catalogs_rebuild_the_full_state() {
     assert_eq!(cats.len(), 3);
     let mut state = slim["state"].clone();
     studio_core::catalog::expand(&mut state, &cats);
-    let kinds = |v: &Value, k: &str| {
-        v["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|i| i["kind"] == k)
-            .count()
-    };
-    for k in [
-        "layout",
-        "design_preset",
-        "design_font",
-        "design_anim",
-        "overlay_preset",
-    ] {
-        assert_eq!(kinds(&state, k), kinds(&full["state"], k), "{k}");
+    // The whole state, not just the galleries: every field left out must come back as it was.
+    // Items are compared as a set, because the catalogs' items are added at the end; meters and
+    // clocks that move between two reads are not compared.
+    let full = handle(&s, &json!({"op": "state"}));
+    let mut state = handle(&s, &json!({"op": "state", "slim": true}))["state"].clone();
+    studio_core::catalog::expand(&mut state, &cats);
+    fn still(v: &mut Value) {
+        match v {
+            Value::Object(o) => {
+                for moving in [
+                    "peak_db",
+                    "hold_db",
+                    "working",
+                    "elapsed_us",
+                    "pictureAgeMs",
+                ] {
+                    o.remove(moving);
+                }
+                o.values_mut().for_each(still);
+            }
+            Value::Array(a) => a.iter_mut().for_each(still),
+            _ => {}
+        }
     }
-    let g = |v: &Value| {
-        v["items"]
+    let shape = |v: &Value| {
+        let mut v = v.clone();
+        still(&mut v);
+        let mut items: Vec<String> = v["items"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|i| i["kind"] == "titles")
-            .unwrap()["gallery"]
-            .as_array()
-            .unwrap()
-            .len()
+            .map(Value::to_string)
+            .collect();
+        items.sort();
+        v["items"] = json!(items);
+        v
     };
-    assert_eq!(g(&state), g(&full["state"]));
-    assert!(state["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|i| i["kind"] == "layout")
-        .all(|l| l.get("tiles").is_some()));
+    let (got, want) = (shape(&state), shape(&full["state"]));
+    for (i, w) in want["items"].as_array().unwrap().iter().enumerate() {
+        assert_eq!(&got["items"][i], w);
+    }
+    assert_eq!(got, want);
     assert_eq!(
         handle(&s, &json!({"op": "catalog", "name": "nope"}))["ok"],
         false

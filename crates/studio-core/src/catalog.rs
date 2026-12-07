@@ -23,15 +23,78 @@ const TITLE_KINDS: [&str; 4] = [
 ];
 /// Fields that are the same until someone changes a setting, on items there is one of:
 /// `(item kind, field)`. They travel in the `static` catalog as `kind.field`.
-const FIXED_FIELDS: [(&str, &str); 6] = [
+const FIXED_FIELDS: [(&str, &str); 9] = [
     ("presentation", "roles"),
     ("presentation", "looks"),
     ("presentation", "stage"),
     ("keys", "bindings"),
     ("keys", "offered"),
     ("stream", "pasteAddress"),
+    ("presentation", "outputs"),
+    ("vcam", "formats"),
+    ("vcam", "capabilityText"),
 ];
 const PRESET_SOURCES: [&str; 2] = ["design_preset", "overlay_preset"];
+
+/// The values most things have most of the time. A slim state leaves a field out when it has
+/// exactly this value, and [`expand`] puts it back, so a client needs no table of its own: this
+/// travels as `defaults` in the `static` catalog. `controls` applies to every control, `items` by
+/// kind. A plain value or list listed here must be one that every such object has, or expanding
+/// would invent it (the size test compares the whole state).
+fn defaults() -> Value {
+    let off = |strength: f32| json!({"on": false, "strength": strength, "working": 0.0});
+    json!({
+        "controls": {"active": false, "disabled": false, "primary": false},
+        "items": {
+            "scene": {"hidden": false, "preview": false, "program": false},
+            "layout": {"active": false, "custom": false},
+            "layer": {"chroma": {
+                "color": [0, 255, 0], "despill": 0.0, "erode": 0, "feather": 0,
+                "garbage": [0.0, 0.0, 1.0, 1.0], "holdout": [-1.0, -1.0, -1.0, -1.0],
+                "keyer": "builtin", "lightWrap": 0.0, "on": false, "similarity": 0.15f32,
+                "smoothness": 0.08f32, "wrapRadius": 3,
+            }},
+            "cleanup": {"bypass": false, "frozen": false, "features": {
+                "deess": off(0.5), "feedback": off(0.6), "gate": off(0.5), "hum": off(1.0),
+                "level": off(0.5), "limiter": off(1.0), "loudness": off(0.5), "noise": off(0.5),
+                "room": off(0.4), "tone": off(0.5), "ducking": off(0.5), "masking": off(0.5),
+            }},
+        },
+    })
+}
+
+/// Leave out of `v` the plain values and lists that are as `d` has them. Objects are gone into but
+/// never removed, so what a thing *has* (which clean-up features a channel has) stays as it was.
+fn leave_out(v: &mut Value, d: &Value) {
+    let (Some(v), Some(d)) = (v.as_object_mut(), d.as_object()) else {
+        return;
+    };
+    for (k, dv) in d {
+        match v.get_mut(k) {
+            Some(x) if dv.is_object() => leave_out(x, dv),
+            Some(x) if x == dv => {
+                v.remove(k);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Put back what [`leave_out`] took: missing plain values and lists, never a missing object.
+fn put_back(v: &mut Value, d: &Value) {
+    let (Some(v), Some(d)) = (v.as_object_mut(), d.as_object()) else {
+        return;
+    };
+    for (k, dv) in d {
+        if dv.is_object() {
+            if let Some(x) = v.get_mut(k) {
+                put_back(x, dv);
+            }
+        } else if !v.contains_key(k) {
+            v.insert(k.clone(), dv.clone());
+        }
+    }
+}
 
 /// A hash of the value, not of its text: object keys are taken in sorted order, because two equal
 /// objects may be written in different orders from one call to the next.
@@ -77,6 +140,12 @@ fn rev_of(v: &Value) -> String {
 /// presets, in their original order). The state keeps everything that is live and gains one
 /// `catalog` item per catalog.
 pub fn split(state: &mut Value) -> Vec<(&'static str, Value)> {
+    let usual = defaults();
+    if let Some(controls) = state.get_mut("controls").and_then(Value::as_array_mut) {
+        for c in controls {
+            leave_out(c, &usual["controls"]);
+        }
+    }
     let mut layouts = serde_json::Map::new();
     let mut title_items: Vec<Value> = vec![];
     let mut title_gallery: Vec<Value> = vec![];
@@ -123,6 +192,12 @@ pub fn split(state: &mut Value) -> Vec<(&'static str, Value)> {
             }
             kept.push(it);
         }
+        for it in &mut kept {
+            if let Some(d) = it["kind"].as_str().and_then(|k| usual["items"].get(k)) {
+                leave_out(it, d);
+            }
+        }
+        fixed.insert("defaults".into(), usual.clone());
         let layouts = Value::Object(layouts.clone());
         let titles = json!({"items": title_items, "gallery": title_gallery});
         let fixed = Value::Object(fixed);
@@ -148,6 +223,21 @@ pub fn reply(mut full: Value, name: &str) -> Value {
 /// Put a slim state and its catalogs back together into the full shape older code reads.
 /// `catalogs` maps a name to the `catalog` of a reply.
 pub fn expand(state: &mut Value, catalogs: &std::collections::HashMap<String, Value>) {
+    let usual = catalogs.get("static").map(|f| f["defaults"].clone());
+    if let Some(usual) = &usual {
+        if let Some(controls) = state.get_mut("controls").and_then(Value::as_array_mut) {
+            for c in controls {
+                put_back(c, &usual["controls"]);
+            }
+        }
+        if let Some(items) = state.get_mut("items").and_then(Value::as_array_mut) {
+            for it in items {
+                if let Some(d) = it["kind"].as_str().and_then(|k| usual["items"].get(k)) {
+                    put_back(it, d);
+                }
+            }
+        }
+    }
     let Some(items) = state.get_mut("items").and_then(Value::as_array_mut) else {
         return;
     };

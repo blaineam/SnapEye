@@ -1304,15 +1304,16 @@ if (want("slim-state")) {
   const got = await page.evaluate(async () => {
     const { slimCaller } = await import("./slim.js");
     let rev = 1; const fetched = [], sent = [];
-    const state = () => ({ items: [{ kind: "layout", id: "pip" }, { kind: "titles", gallery: [{ id: "mine" }] }, { kind: "stream" }, { kind: "presentation" }, ...["layouts", "titles", "static"].map((name) => ({ kind: "catalog", name, rev }))] });
-    const cats = { layouts: { pip: [1] }, titles: { items: [{ kind: "design_font", family: "Inter" }], gallery: [{ id: "shipped" }] }, static: { stream_presets: ["p"], plugin_catalog: { kind: "plugin_catalog", plugins: [] }, "presentation.keys": ["k"] } };
+    const state = () => ({ controls: [{ id: "take" }, { id: "record", active: true }], items: [{ kind: "cleanup", features: { noise: {} } }, { kind: "layout", id: "pip" }, { kind: "titles", gallery: [{ id: "mine" }] }, { kind: "stream" }, { kind: "presentation" }, ...["layouts", "titles", "static"].map((name) => ({ kind: "catalog", name, rev }))] });
+    const cats = { layouts: { pip: [1] }, titles: { items: [{ kind: "design_font", family: "Inter" }], gallery: [{ id: "shipped" }] }, static: { stream_presets: ["p"], plugin_catalog: { kind: "plugin_catalog", plugins: [] }, "presentation.keys": ["k"], defaults: { controls: { active: false }, items: { layout: { custom: false }, cleanup: { features: { noise: { on: false }, ducking: { on: false } } } } } } };
     const call = slimCaller(async (r) => { sent.push(r.slim); return state(); }, async (r) => { fetched.push(r.name); return { ok: true, rev, catalog: cats[r.name] }; });
     const a = await call({ op: "state" }); await call({ op: "state" }); const once = fetched.length; rev = 2; await call({ op: "state" });
     const of = (k) => a.items.find((i) => i.kind === k);
-    return { sent, once, again: fetched.length, tiles: of("layout").tiles, gallery: of("titles").gallery.map((g) => g.id), presets: of("stream").presets, keys: of("presentation").keys, font: !!of("design_font"), plug: !!of("plugin_catalog"), left: a.items.filter((i) => i.kind === "catalog").length };
+    return { sent, once, again: fetched.length, tiles: of("layout").tiles, gallery: of("titles").gallery.map((g) => g.id), presets: of("stream").presets, keys: of("presentation").keys, font: !!of("design_font"), plug: !!of("plugin_catalog"), left: a.items.filter((i) => i.kind === "catalog").length, usual: [a.controls.map((c) => c.active), of("layout").custom, of("cleanup").features] };
   });
   check(got.sent.every(Boolean) && got.once === 3 && got.again === 6, "slim is asked for, and a catalog is fetched only when its revision changes", JSON.stringify(got));
   check(JSON.stringify([got.tiles, got.gallery, got.presets, got.keys, got.font, got.plug, got.left]) === JSON.stringify([[1], ["shipped", "mine"], ["p"], ["k"], true, true, 0]), "the full shape is put back", JSON.stringify(got));
+  check(JSON.stringify(got.usual) === JSON.stringify([[false, true], false, { noise: { on: false } }]), "left-out usual values come back and nothing is invented", JSON.stringify(got.usual));
   await page.context().close();
 }
 
