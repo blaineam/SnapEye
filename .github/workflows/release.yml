@@ -115,11 +115,14 @@ jobs:
     uses: $/.github/workflows/build-apple-stores.yml
     with:
       version: ${{ inputs.version }}
+    # Only a live (tag) run signs. A signed archive makes Xcode mint a new Apple Development certificate on each fresh
+    # runner, and the dry run that follows every push to main used up the account's certificate allowance in a day
+    # ("Your account has reached the maximum number of certificates"). A dry run archives unsigned: it proves the build.
     secrets:
-      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_P8_BASE64: ${{ needs.plan.outputs.live == 'true' && secrets.ASC_KEY_P8_BASE64 || '' }}
+      ASC_KEY_ID: ${{ needs.plan.outputs.live == 'true' && secrets.ASC_KEY_ID || '' }}
+      ASC_ISSUER_ID: ${{ needs.plan.outputs.live == 'true' && secrets.ASC_ISSUER_ID || '' }}
+      APPLE_TEAM_ID: ${{ needs.plan.outputs.live == 'true' && secrets.APPLE_TEAM_ID || '' }}
 
   android:
     needs: [plan, gate]
