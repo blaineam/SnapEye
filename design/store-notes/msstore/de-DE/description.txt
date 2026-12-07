@@ -13,4 +13,4 @@ Spiele
 
 Der Studio-Modus ergänzt Szenen, Kameras, Titel und Live-Ausgabe für Streaming- und Aufnahme-Setups.
 
-Privat von Grund auf: Nichts geht an uns. Bild und Ton verlassen deinen Computer nur, wenn du sie sendest: an ein gekoppeltes Handy, einen eingeladenen Gast oder einen Stream, den du hinzufügst. Die optionale Handy-Fernbedienung ist ausgeschaltet, bis du sie aktivierst, und antwortet nur in deinem lokalen Netzwerk.
+Privat von Grund auf: Nichts geht an uns. Bild und Ton verlassen deinen Computer nur, wenn du sie sendest: an ein gekoppeltes Handy, einen eingeladenen Gast oder einen Stream, den du hinzufügst. Die optionale Fernbedienung läuft über die SnapEye-Apps für iPhone, iPad und Android. Sie ist ausgeschaltet, bis du sie aktivierst, und antwortet nur in deinem lokalen Netzwerk.

@@ -13,4 +13,4 @@ Jeux
 
 Le mode Studio ajoute des scènes, des caméras, des titres et une sortie en direct pour le streaming et l'enregistrement.
 
-Respect de la vie privée : rien ne nous parvient. L'image et le son ne quittent votre ordinateur que si vous les envoyez : à un téléphone associé, à un invité ou à une diffusion que vous ajoutez. La télécommande optionnelle sur téléphone est désactivée tant que vous ne l'activez pas, et ne répond que sur votre réseau local.
+Respect de la vie privée : rien ne nous parvient. L'image et le son ne quittent votre ordinateur que si vous les envoyez : à un téléphone associé, à un invité ou à une diffusion que vous ajoutez. La télécommande optionnelle passe par les applications SnapEye pour iPhone, iPad et Android. Elle est désactivée tant que vous ne l'activez pas, et ne répond que sur votre réseau local.

@@ -4,7 +4,7 @@ Tests for `docs/app` (the installable browser client). Run from this folder afte
 
 | Command | What it proves |
 |---|---|
-| `npm test` | Node unit tests: helpers, remote-engine shape, **shared phone-code vectors** (`../tests/fixtures/phone-codes.json`, also used by the Android and Apple tests), and, with `SNAPEYE_REMOTE_BIN` set, the remote engine against the real `snapeye-remote` server (`cargo build -p snapeye-remote --example fake_controller`). |
+| `npm test` | Node unit tests: helpers and **shared phone-code vectors** (`../tests/fixtures/phone-codes.json`, also used by the Android and Apple tests). |
 | `npm run e2e` | Screenshot with crop and save, recording with webcam overlay, microphone and a separate camera file, phone as camera over WebRTC, and the unsupported-browser state. |
 | `npm run pwa` | Manifest fields and icons, Chromium's installability check, the service worker, offline after the first visit (`setOffline` plus a server that hangs up), and a clean update (old cache removed). |
 | `npm run a11y` | axe-core (pinned) in light and dark on idle, review, recording, phone flow, unsupported, the About dialog, phone Settings and the phone camera page; keyboard-only flow, focus order and ring, focus kept in the stage, dialog focus, reduced motion. |

@@ -235,7 +235,7 @@ are shared by the web page and the apps, so there is one implementation. The pag
 | System audio | Tab or screen audio where the browser offers it (Chromium) | Whole-computer audio everywhere |
 | Global shortcuts | Only while the page has focus (Document Picture-in-Picture helps) | Shortcuts while another program is in front |
 | Phone as a camera | A web page over WebRTC: no install | Native app for lens choice and background use |
-| Remote control | A web page: already built (`snapeye-remote`) | |
+| Remote control | None in 1.0.0: a web page can't pin the computer's key | The iPhone, iPad and Android apps |
 | Studio: scenes, switching, titles, transitions, keys | WebGPU or canvas compositor, Web Audio mixer, WebCodecs, WebRTC; record in the tab | NDI, capture cards beyond what the browser lists, VST3 |
 | Plugins | Web Audio modules (WAM) and AudioWorklet | VST3 (Sonible and similar) |
 | Stream to YouTube | Not directly (RTMP needs a relay); WHIP where supported | RTMP/SRT from the app |

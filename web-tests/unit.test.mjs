@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "../docs/app/lib.js";
 import { decodeCode, encodeCode } from "../docs/app/phone.js";
-import { createRemoteEngine, micConstraints } from "../docs/app/engine.js";
+import { micConstraints } from "../docs/app/engine.js";
 
 test("file names match the Windows app", () => {
   assert.equal(fileName(new Date(2026, 11, 2, 14, 3, 9), "png"), "SnapEye 2026-12-02 at 14.03.09.png");
@@ -60,25 +60,6 @@ test("features follow what the platform offers", () => {
   };
   const d = detectCapabilities(desktop);
   assert.deepEqual([d.screen, d.camera, d.record, d.mp4, d.clipboardImage, d.audioMix], [true, true, true, true, true, true]);
-});
-
-test("the remote engine has the same shape and talks to the app's API", async () => {
-  const calls = [];
-  const fake = async (url, init = {}) => {
-    calls.push([url, init.method || "GET", init.headers && init.headers["X-SnapEye"], init.body]);
-    if (url.endsWith("/api/state")) return { status: 200, ok: true, json: async () => ({ title: "SnapEye", status: "Ready", live: false, controls: [{ id: "screen", label: "Take a screenshot" }] }) };
-    return { status: 200, ok: true, json: async () => ({ ok: true }) };
-  };
-  const e = createRemoteEngine("", fake);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(e.state().controls[0].id, "screen");
-  assert.deepEqual(e.state().options, []);
-  await e.press("screen");
-  const press = calls.find((c) => c[0].endsWith("/api/press"));
-  assert.equal(press[1], "POST");
-  assert.equal(press[2], "1");          // the safety header the app requires
-  assert.equal(JSON.parse(press[3]).id, "screen");
-  e.stop();
 });
 
 test("a connection code survives the trip through a link", async () => {

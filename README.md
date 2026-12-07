@@ -23,7 +23,7 @@ Website and downloads: <https://wemiller.com/tools/snapeye/>
 - Game capture that stays light (GPU-to-encoder path, no injection), a replay buffer, and per-app
   audio.
 - VR per-eye capture.
-- Your phone as a wireless camera and microphone, and a phone remote to start, stop and take a
+- Your phone as a wireless camera and microphone, and a remote in the phone apps to start, stop and take a
   screenshot. The remote is off until you switch it on and answers only on your local network.
 
 Default shortcuts: `Ctrl+Shift+3` screen, `Ctrl+Shift+4` region, `Ctrl+Shift+5` window,
@@ -42,7 +42,7 @@ in a rail of panels.
 - Audio mixer with self-tuning noise clean-up, VST3 and Audio Unit plug-ins, and per-source meters.
 - NDI in and out (on computers: it needs the free NDI runtime, which a phone or tablet cannot load), custom RTMP and SRT, local recording with separate (ISO) tracks.
 - Virtual camera and virtual microphone, so Studio can feed a video call.
-- Stream Deck and MIDI control, autopilot, and a remote control from a phone or browser.
+- Stream Deck and MIDI control, autopilot, and a remote control from the iPhone, iPad and Android apps.
 
 ## Where it runs
 

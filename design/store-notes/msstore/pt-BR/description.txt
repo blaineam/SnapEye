@@ -13,4 +13,4 @@ Jogos
 
 O modo Studio acrescenta cenas, câmeras, títulos e saída ao vivo para transmissões e gravações.
 
-Privado por princípio: nada chega até nós. Imagem e som só saem do computador quando você os envia: a um celular pareado, a um convidado ou a uma transmissão que você adiciona. O controle remoto opcional pelo celular fica desligado até você ativá-lo e responde apenas na sua rede local.
+Privado por princípio: nada chega até nós. Imagem e som só saem do computador quando você os envia: a um celular pareado, a um convidado ou a uma transmissão que você adiciona. O controle remoto opcional funciona pelos apps SnapEye para iPhone, iPad e Android. Ele fica desligado até você ativá-lo e responde apenas na sua rede local.

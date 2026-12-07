@@ -1,12 +1,9 @@
-// The two engines a SnapEye page can talk to. Both have the same shape, so one page works for both:
+// The engine behind the page: it captures in this browser.
 //
 //   engine.state()            -> { title, status, live, controls[], options[], items[], preview }
 //   engine.press(id, arg)     -> Promise
 //   engine.setOption(id, v)   -> Promise
 //   engine.subscribe(fn)      -> unsubscribe; fn is called whenever the state changes
-//
-// The local engine captures in this browser. The remote engine drives SnapEye running elsewhere
-// (the Windows app serves this same interface).
 
 import { createHostLink } from "./phone.js";
 import { clock, cropRect, detectCapabilities, fileName, friendlyError, overlayRect, pickMime, uniqueName } from "./lib.js";
@@ -342,33 +339,5 @@ export function createLocalEngine(win = window) {
       emit();
     },
     cropFromDrag(a, b, shown) { if (pending) return crop(cropRect(a, b, shown, { w: pending.canvas.width, h: pending.canvas.height })); },
-  };
-}
-
-/** SnapEye running somewhere else (the Windows app's phone remote): same shape, over HTTP. */
-export function createRemoteEngine(base = "", fetchFn = (...a) => fetch(...a)) {
-  const listeners = new Set();
-  let current = { title: "SnapEye", status: "Connecting...", live: false, controls: [], options: [], items: [], preview: null };
-  const get = async () => {
-    try {
-      const r = await fetchFn(`${base}/api/state`, { cache: "no-store" });
-      current = r.status === 401 ? { ...current, status: "Not paired. Scan the code in SnapEye's settings again.", controls: [] } : { options: [], items: [], preview: null, ...(await r.json()) };
-    } catch { current = { ...current, status: "Can't reach SnapEye", controls: [] }; }
-    listeners.forEach((fn) => fn());
-  };
-  get();
-  const timer = setInterval(get, 1000);
-  return {
-    canOptions: false,
-    stop() { clearInterval(timer); },
-    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    state: () => current,
-    async press(id, arg) {
-      const r = await fetchFn(`${base}/api/press`, { method: "POST", headers: { "X-SnapEye": "1", "Content-Type": "application/json" }, body: JSON.stringify({ id, arg }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "That didn't work.");
-      return get();
-    },
-    async setOption() { throw new Error("options are set in SnapEye itself"); },
   };
 }

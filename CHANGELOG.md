@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - Phone remote, secured: encrypted (TLS 1.3) with the computer's own key, which the phone checks; each phone is paired with a one-time code and a press of Allow on the computer, listed there, and removable on its own. It needs the SnapEye app on the phone; there is no browser remote.
 
+- The remote is in the iPhone, iPad and Android apps only: the browser client's remote engine, its tests and CI job are removed, and the site, README and store text say so (nine languages). A web page can't pin the computer's key.
+
 - Studio: the message about a missing video reader fits the computer it appears on. Linux names the packages, Windows names the Media Feature Pack and video extensions, and a Mac is no longer told to install Debian or Fedora packages.
 
 - Phone remote security: on every platform a paired phone can now only run the show. It cannot reach files, add sources or devices, load plug-ins, change stream destinations or key maps, or invite people. Before, on Windows and Linux a paired phone could ask Studio for anything the computer could.

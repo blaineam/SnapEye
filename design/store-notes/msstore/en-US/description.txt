@@ -13,4 +13,4 @@ Games
 
 Studio mode adds scenes, cameras, titles and live output for streaming and recording setups.
 
-Private by design: nothing goes to us. Picture and sound leave your computer only when you send them: to a phone you pair, a guest you invite or a stream you add. The optional phone remote is off until you turn it on and answers only on your local network.
+Private by design: nothing goes to us. Picture and sound leave your computer only when you send them: to a phone you pair, a guest you invite or a stream you add. The optional remote works from the SnapEye apps for iPhone, iPad and Android. It is off until you turn it on and answers only on your local network.
