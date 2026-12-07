@@ -2379,16 +2379,6 @@
   "pt-BR": "Modo de teste",
   "zh-Hans": "测试模式"
  },
- "Replay a past service": {
-  "de": "Vergangene Veranstaltung abspielen",
-  "es": "Reproducir un servicio anterior",
-  "fr": "Rejouer une émission passée",
-  "it": "Riproduci un servizio passato",
-  "ja": "過去の収録を再生",
-  "ko": "지난 방송 다시 재생",
-  "pt-BR": "Reproduzir uma transmissão anterior",
-  "zh-Hans": "回放往期节目"
- },
  "At pace {1}: {2} cuts in 40 seconds. Nothing went to air.": {
   "de": "Bei Tempo {1}: {2} Schnitte in 40 Sekunden. Nichts ging auf Sendung.",
   "es": "Con ritmo {1}: {2} cortes en 40 segundos. Nada salió al aire.",
@@ -2398,16 +2388,6 @@
   "ko": "속도 {1}: 40초 동안 컷 {2}회. 방송에는 나가지 않았습니다.",
   "pt-BR": "No ritmo {1}: {2} cortes em 40 segundos. Nada foi ao ar.",
   "zh-Hans": "节奏 {1}:40 秒内切换 {2} 次。未影响播出。"
- },
- "Replays a recorded service against your pace setting so you can tune it without going live.": {
-  "de": "Spielt eine aufgezeichnete Veranstaltung mit deiner Tempo-Einstellung ab, damit du sie abstimmen kannst, ohne live zu gehen.",
-  "es": "Reproduce un servicio grabado con tu ajuste de ritmo para que lo afines sin salir en directo.",
-  "fr": "Rejoue une émission enregistrée avec votre réglage de rythme pour l'ajuster sans passer en direct.",
-  "it": "Riproduce un servizio registrato con la tua impostazione di ritmo, così puoi regolarla senza andare in diretta.",
-  "ja": "録画した収録をペース設定で再生し、ライブにせずに調整できます。",
-  "ko": "녹화된 방송을 설정한 속도로 재생해 라이브 없이 조정해 볼 수 있습니다.",
-  "pt-BR": "Reproduz uma transmissão gravada com o seu ajuste de ritmo para você afinar sem ir ao vivo.",
-  "zh-Hans": "按你设定的节奏回放录制好的节目,无需开播即可调试。"
  },
  "Standby by voice": {
   "de": "Standby per Sprache",

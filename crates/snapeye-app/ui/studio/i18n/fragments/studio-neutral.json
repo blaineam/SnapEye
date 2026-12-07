@@ -1,0 +1,132 @@
+{
+ "Replay a past recording": {
+  "de": "Frühere Aufnahme abspielen",
+  "es": "Reproducir una grabación pasada",
+  "fr": "Rejouer un enregistrement passé",
+  "it": "Riproduci una registrazione passata",
+  "ja": "過去の録画を再生",
+  "ko": "지난 녹화 다시 재생",
+  "pt-BR": "Reproduzir uma gravação anterior",
+  "zh-Hans": "回放过往录制"
+ },
+ "Replays a past recording against your pace setting so you can tune it without going live.": {
+  "de": "Spielt eine frühere Aufnahme mit deiner Tempo-Einstellung ab, damit du sie abstimmen kannst, ohne live zu gehen.",
+  "es": "Reproduce una grabación pasada con tu ajuste de ritmo para que lo afines sin salir en directo.",
+  "fr": "Rejoue un enregistrement passé avec votre réglage de rythme pour l'ajuster sans passer en direct.",
+  "it": "Riproduce una registrazione passata con la tua impostazione di ritmo, così puoi regolarla senza andare in diretta.",
+  "ja": "過去の録画をペース設定で再生し、ライブにせずに調整できます。",
+  "ko": "지난 녹화를 설정한 속도로 재생해 라이브 없이 조정해 볼 수 있습니다.",
+  "pt-BR": "Reproduz uma gravação anterior com o seu ajuste de ritmo para você afinar sem ir ao vivo.",
+  "zh-Hans": "按你设定的节奏回放过往录制,无需开播即可调试。"
+ },
+ "The slides follow who is on. Listening happens on this computer, only while this is armed. You can take over at any time; it pauses, then carries on from where you put it.": {
+  "de": "Die Folien folgen dem, der gerade dran ist. Das Zuhören geschieht auf diesem Computer und nur, solange der Autopilot aktiv ist. Du kannst jederzeit übernehmen; er pausiert und macht dann dort weiter, wo du die Folie hingestellt hast.",
+  "es": "Las diapositivas siguen a quien está al aire. La escucha ocurre en este equipo y solo mientras esté armado. Puedes tomar el control en cualquier momento: se pausa y luego continúa desde donde lo dejaste.",
+  "fr": "Les diapositives suivent qui est à l’antenne. L'écoute se fait sur cet ordinateur, uniquement tant que le pilote est armé. Vous pouvez reprendre la main à tout moment : il se met en pause, puis repart de l'endroit où vous l'avez placé.",
+  "it": "Le diapositive seguono chi è in onda. L'ascolto avviene su questo computer, solo finché è armato. Puoi prendere il controllo in qualsiasi momento: va in pausa e poi riprende da dove l'hai lasciato.",
+  "ja": "スライドは出ている人に合わせて進みます。聞き取りはこのコンピュータ上で、オートパイロットが待機中のときだけ行われます。いつでも手動に切り替えられ、一時停止してから、指定した位置から再開します。",
+  "ko": "슬라이드가 지금 나오는 사람을 따라갑니다. 듣기는 이 컴퓨터에서, 켜져 있는 동안에만 이루어집니다. 언제든 직접 조작할 수 있으며, 일시정지했다가 지정한 위치부터 이어서 진행합니다.",
+  "pt-BR": "Os slides acompanham quem está no ar. A escuta acontece neste computador, só enquanto estiver armado. Você pode assumir a qualquer momento: ele pausa e depois continua de onde você deixou.",
+  "zh-Hans": "幻灯片会跟随当前出场者。聆听只在此电脑上进行,且仅在启用期间。你可随时接管;它会暂停,然后从你指定的位置继续。"
+ },
+ "Performers (songs)": {
+  "de": "Auftretende (Lieder)",
+  "es": "Intérpretes (canciones)",
+  "fr": "Artistes (chansons)",
+  "it": "Interpreti (canzoni)",
+  "ja": "出演者(歌)",
+  "ko": "출연자 (노래)",
+  "pt-BR": "Artistas (músicas)",
+  "zh-Hans": "表演者(歌曲)"
+ },
+ "Presenter screen": {
+  "de": "Referentenbildschirm",
+  "es": "Pantalla del presentador",
+  "fr": "Écran du présentateur",
+  "it": "Schermo del relatore",
+  "ja": "発表者画面",
+  "ko": "발표자 화면",
+  "pt-BR": "Tela do apresentador",
+  "zh-Hans": "演讲者屏幕"
+ },
+ "Following the performers": {
+  "de": "Den Auftretenden folgen",
+  "es": "Seguir a los intérpretes",
+  "fr": "Suivre les artistes",
+  "it": "Seguire gli interpreti",
+  "ja": "出演者への追従",
+  "ko": "출연자 따라가기",
+  "pt-BR": "Acompanhar os artistas",
+  "zh-Hans": "跟随表演者"
+ },
+ "Performers": {
+  "de": "Auftretende",
+  "es": "Intérpretes",
+  "fr": "Artistes",
+  "it": "Interpreti",
+  "ja": "出演者",
+  "ko": "출연자",
+  "pt-BR": "Artistas",
+  "zh-Hans": "表演者"
+ },
+ "The slides follow who is on. Everything is recognised on this computer. You can take over at any moment; it then pauses and picks up from where you put it.": {
+  "de": "Die Folien folgen dem, der gerade dran ist. Alles wird auf diesem Computer erkannt. Du kannst jederzeit übernehmen; dann pausiert er und macht dort weiter, wo du die Folie hingestellt hast.",
+  "es": "Las diapositivas siguen a quien está al aire. Todo se reconoce en este equipo. Puedes tomar el control en cualquier momento: entonces se pausa y continúa desde donde lo dejaste.",
+  "fr": "Les diapositives suivent qui est à l’antenne. Tout est reconnu sur cet ordinateur. Vous pouvez reprendre la main à tout moment : il se met alors en pause et repart de l'endroit où vous l'avez placé.",
+  "it": "Le diapositive seguono chi è in onda. Tutto viene riconosciuto su questo computer. Puoi prendere il controllo in qualsiasi momento: va in pausa e poi riprende da dove l'hai lasciato.",
+  "ja": "スライドは出ている人に合わせて進みます。認識はすべてこのコンピュータ上で行われます。いつでも手動に切り替えられ、一時停止してから、指定した位置から再開します。",
+  "ko": "슬라이드가 지금 나오는 사람을 따라갑니다. 모든 인식은 이 컴퓨터에서 이루어집니다. 언제든 직접 조작할 수 있으며, 일시정지했다가 지정한 위치부터 이어서 진행합니다.",
+  "pt-BR": "Os slides acompanham quem está no ar. Tudo é reconhecido neste computador. Você pode assumir a qualquer momento: ele pausa e continua de onde você deixou.",
+  "zh-Hans": "幻灯片会跟随当前出场者。所有识别都在此电脑上完成。你可随时接管;它会暂停,然后从你指定的位置继续。"
+ },
+ "Test with a past recording": {
+  "de": "Mit einer früheren Aufnahme testen",
+  "es": "Probar con una grabación pasada",
+  "fr": "Tester avec un enregistrement passé",
+  "it": "Prova con una registrazione passata",
+  "ja": "過去の録音でテスト",
+  "ko": "지난 녹음으로 테스트",
+  "pt-BR": "Testar com uma gravação anterior",
+  "zh-Hans": "用过往录音测试"
+ },
+ "Paste the words from a past recording": {
+  "de": "Füge den Text einer früheren Aufnahme ein",
+  "es": "Pega las palabras de una grabación pasada",
+  "fr": "Collez les paroles d'un enregistrement passé",
+  "it": "Incolla le parole di una registrazione passata",
+  "ja": "過去の録音の言葉を貼り付けてください",
+  "ko": "지난 녹음의 내용을 붙여 넣으세요",
+  "pt-BR": "Cole as palavras de uma gravação anterior",
+  "zh-Hans": "粘贴过往录音中的文字"
+ },
+ "Browser: presenter view": {
+  "de": "Browser: Referentenansicht",
+  "es": "Navegador: vista del presentador",
+  "fr": "Navigateur : vue du présentateur",
+  "it": "Browser: vista del relatore",
+  "ja": "ブラウザ: 発表者表示",
+  "ko": "브라우저: 발표자 보기",
+  "pt-BR": "Navegador: visão do apresentador",
+  "zh-Hans": "浏览器:演讲者视图"
+ },
+ "Pick slides, presenter screen or key": {
+  "de": "Wähle Folien, Referentenbildschirm oder Key",
+  "es": "Elige diapositivas, pantalla del presentador o key",
+  "fr": "Choisissez diapositives, écran du présentateur ou incrustation",
+  "it": "Scegli diapositive, schermo del relatore o key",
+  "ja": "スライド、発表者画面、キーのいずれかを選んでください",
+  "ko": "슬라이드, 발표자 화면 또는 키 중에서 선택하세요",
+  "pt-BR": "Escolha slides, tela do apresentador ou key",
+  "zh-Hans": "请选择幻灯片、演讲者屏幕或叠加"
+ },
+ "A presenter screen element needs a position": {
+  "de": "Ein Element des Referentenbildschirms braucht eine Position",
+  "es": "Un elemento de la pantalla del presentador necesita una posición",
+  "fr": "Un élément de l'écran du présentateur a besoin d'une position",
+  "it": "Un elemento dello schermo del relatore ha bisogno di una posizione",
+  "ja": "発表者画面の要素には位置が必要です",
+  "ko": "발표자 화면 요소에는 위치가 필요합니다",
+  "pt-BR": "Um elemento da tela do apresentador precisa de uma posição",
+  "zh-Hans": "演讲者屏幕元素需要位置"
+ }
+}

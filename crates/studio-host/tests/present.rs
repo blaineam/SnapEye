@@ -310,7 +310,7 @@ fn outputs_browser_registered_and_stage_layouts_through_the_real_host() {
             "pres_output",
             json!({"id": "screen1", "content": "wide"})
         )["error"],
-        "Pick slides, stage or key"
+        "Pick slides, presenter screen or key"
     );
     assert_eq!(
         press(&mut r, "pres_output", json!({"id": "nope"}))["error"],
@@ -339,7 +339,7 @@ fn outputs_browser_registered_and_stage_layouts_through_the_real_host() {
         .iter()
         .map(|x| x["roleLabel"].as_str().unwrap())
         .collect();
-    assert_eq!(labels, ["Lead", "Speaker", "Band", "Tech"]);
+    assert_eq!(labels, ["Lead", "Speaker", "Performers", "Tech"]);
     let s = ok(
         &mut r,
         "pres_stage_set",
@@ -359,7 +359,7 @@ fn outputs_browser_registered_and_stage_layouts_through_the_real_host() {
             "pres_stage_set",
             json!({"elements": [{"kind": "current", "rect": [0, 0, 1]}]})
         )["error"],
-        "A stage element needs a position"
+        "A presenter screen element needs a position"
     );
     ok(
         &mut r,

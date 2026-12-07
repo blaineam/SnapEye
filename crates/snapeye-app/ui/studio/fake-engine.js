@@ -114,7 +114,7 @@ export function createFakeEngine(opts = {}) {
       return {
         available: true, enabled: false,
         playlist: [
-          { id: "i1", kind: "announce", name: "Welcome and announcements", slides: sl(["Welcome to our service", "Coffee after the service in the hall", "Youth night: Friday at 7"], "Greet visitors") },
+          { id: "i1", kind: "announce", name: "Welcome and announcements", slides: sl(["Welcome to the show", "Coffee after the show in the hall", "Youth night: Friday at 7"], "Greet visitors") },
           { id: "i2", kind: "song", name: "Twinkle Twinkle", songId: "song1", slides: sl(["Twinkle, twinkle, little star\nHow I wonder what you are", "Up above the world so high\nLike a diamond in the sky", "'Twas grace that taught my heart to fear\nAnd grace my fears relieved"]) },
           { id: "i3", kind: "scripture", name: "Reading 23 (sample)", slides: sl(VERSES["reading 23"]) },
           { id: "i4", kind: "deck", name: "Talk: Hope (hope.pptx)", slides: sl(["Hope", "Hope is not wishing", "Hope has a name"], "Pause here") },
@@ -126,7 +126,7 @@ export function createFakeEngine(opts = {}) {
         translations: [{ id: "web", name: "my-reference.xml (your file)" }],
         outputs: [
           { id: "o1", name: "Main screen (display 2)", kind: "display", on: false, content: "slides", identify: false },
-          { id: "o2", name: "Stage monitor (display 3)", kind: "display", on: false, content: "stage", role: "leader", identify: false },
+          { id: "o2", name: "Presenter screen (display 3)", kind: "display", on: false, content: "stage", role: "leader", identify: false },
           { id: "o3", name: "Lobby TV (any browser)", kind: "browser", on: true, content: "slides", address: "http://192.168.1.20:8787/p/ab12" },
           { id: "o4", name: "NDI: SnapEye Slides", kind: "ndi", on: false, content: "key", role: "leader" },
           { id: "o5", name: "Chromecast: Nursery", kind: "cast", on: false, content: "slides" },
@@ -135,7 +135,7 @@ export function createFakeEngine(opts = {}) {
         roles: [
           { id: "leader", name: "Host", lead: { slides: 1, lines: 2 }, elements: [{ id: "r1", kind: "current", rect: [0.03, 0.05, 0.6, 0.4] }, { id: "r2", kind: "next", rect: [0.03, 0.5, 0.6, 0.3] }, { id: "r3", kind: "clock", rect: [0.68, 0.05, 0.28, 0.25] }] },
           { id: "presenter", name: "Presenter", lead: { slides: 1, lines: 0 }, elements: [{ id: "r4", kind: "current", rect: [0.03, 0.05, 0.45, 0.4] }, { id: "r5", kind: "notes", rect: [0.5, 0.05, 0.47, 0.55] }, { id: "r6", kind: "next", rect: [0.03, 0.5, 0.45, 0.3] }, { id: "r7", kind: "timer", rect: [0.5, 0.65, 0.3, 0.3] }] },
-          { id: "band", name: "Band", lead: { slides: 2, lines: 2 }, elements: [{ id: "r8", kind: "current", rect: [0.03, 0.05, 0.5, 0.4] }, { id: "r9", kind: "next", rect: [0.55, 0.05, 0.4, 0.4] }] },
+          { id: "band", name: "Performers", lead: { slides: 2, lines: 2 }, elements: [{ id: "r8", kind: "current", rect: [0.03, 0.05, 0.5, 0.4] }, { id: "r9", kind: "next", rect: [0.55, 0.05, 0.4, 0.4] }] },
           { id: "tech", name: "Tech", lead: { slides: 1, lines: 0 }, elements: [{ id: "r10", kind: "current", rect: [0.03, 0.05, 0.4, 0.4] }, { id: "r11", kind: "next", rect: [0.5, 0.05, 0.4, 0.4] }, { id: "r12", kind: "clock", rect: [0.03, 0.55, 0.25, 0.3] }] },
         ],
         stage: { elements: [{ id: "e1", kind: "current", rect: [0.03, 0.05, 0.6, 0.55] }, { id: "e2", kind: "next", rect: [0.65, 0.05, 0.32, 0.3] }, { id: "e3", kind: "notes", rect: [0.65, 0.4, 0.32, 0.3] }, { id: "e4", kind: "clock", rect: [0.03, 0.65, 0.25, 0.3] }, { id: "e5", kind: "timer", rect: [0.3, 0.65, 0.25, 0.3] }] },
@@ -762,7 +762,7 @@ export function createFakeEngine(opts = {}) {
   function exportText(fmt) {
     const ev = s.edit.events;
     if (fmt === "edl") return ["TITLE: SnapEye Studio", "FCM: NON-DROP FRAME", ...ev.map((e, i) => `${String(i + 1).padStart(3, "0")}  ${e.scene.toUpperCase().slice(0, 8).padEnd(8)} V     C        ${tc(e.at)} ${tc(ev[i + 1]?.at ?? s.edit.duration)} ${tc(e.at)} ${tc(ev[i + 1]?.at ?? s.edit.duration)}`)].join("\n");
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<fcpxml version="1.10"><library><event name="SnapEye Studio"><project name="Service"><sequence><spine>\n${ev.map((e, i) => `  <clip name="${e.scene}" offset="${e.at}ms" duration="${(ev[i + 1]?.at ?? s.edit.duration) - e.at}ms"/>`).join("\n")}\n</spine></sequence></project></event></library></fcpxml>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<fcpxml version="1.10"><library><event name="SnapEye Studio"><project name="Show"><sequence><spine>\n${ev.map((e, i) => `  <clip name="${e.scene}" offset="${e.at}ms" duration="${(ev[i + 1]?.at ?? s.edit.duration) - e.at}ms"/>`).join("\n")}\n</spine></sequence></project></event></library></fcpxml>`;
   }
   const tc = (ms) => { const f = Math.floor((ms % 1000) / 33.3333), t = Math.floor(ms / 1000); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60, f].map((n) => String(n).padStart(2, "0")).join(":"); };
   api.tick(0);

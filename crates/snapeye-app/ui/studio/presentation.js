@@ -1,4 +1,4 @@
-// Presentation mode: slides, songs and reference text, outputs, stage display, looks and a phone clicker.
+// Presentation mode: slides, songs and reference text, outputs, presenter screen, looks and a phone clicker.
 // Optional: the tab exists only when it has been turned on in Setup.
 import { esc, fmtTime } from "./ui-lib.js";
 
@@ -8,9 +8,9 @@ const FONTS = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, 'S
 /** A picked file as base64 (the engine takes the bytes in the press). */
 const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
 const OUT_KIND = { display: "Screen", browser: "Any browser or TV", ndi: "NDI", cast: "Chromecast", airplay: "AirPlay" };
-const CONTENT = [["slides", "Slides"], ["stage", "Stage display"], ["key", "Key (lower third)"]];
-const SUBS = [["run", "Run"], ["autopilot", "Autopilot"], ["songs", "Songs and reference text"], ["outputs", "Outputs"], ["stage", "Stage display"], ["looks", "Looks"]];
-const SENS = [["lyrics", "Following the singers"], ["scripture", "Reference quotes"], ["points", "Key points of a talk"]];
+const CONTENT = [["slides", "Slides"], ["stage", "Presenter screen"], ["key", "Key (lower third)"]];
+const SUBS = [["run", "Run"], ["autopilot", "Autopilot"], ["songs", "Songs and reference text"], ["outputs", "Outputs"], ["stage", "Presenter screen"], ["looks", "Looks"]];
+const SENS = [["lyrics", "Following the performers"], ["scripture", "Reference quotes"], ["points", "Key points of a talk"]];
 
 const look = (P) => P.looks.find((l) => l.id === P.look) || P.looks[0];
 const liveSlide = (P) => { const it = P.playlist.find((x) => x.id === P.live.item); return it ? { item: it, slide: it.slides[P.live.slide] } : null; };
@@ -97,7 +97,7 @@ function outputsView(s) {
 
 function stageView(s, ctx) {
   const P = s.presentation, R = roleOf(P, ctx.ui.selection.role); ctx.ui.selection.role = R.id;
-  return `<div class="grid split"><div class="card"><h2>Stage display ${sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), R.id, "data-role")}</h2><div class="stagecv" id="stagecv" data-testid="stage-canvas">${R.elements.map((e, i) => `<div class="stel ${e.kind} drag" data-sel="${i}" tabindex="0" role="button" aria-label="${e.kind}. Arrow keys move, Alt plus arrows resize" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind}</b></div>`).join("")}</div>
+  return `<div class="grid split"><div class="card"><h2>Presenter screen ${sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), R.id, "data-role")}</h2><div class="stagecv" id="stagecv" data-testid="stage-canvas">${R.elements.map((e, i) => `<div class="stel ${e.kind} drag" data-sel="${i}" tabindex="0" role="button" aria-label="${e.kind}. Arrow keys move, Alt plus arrows resize" style="left:${e.rect[0] * 100}%;top:${e.rect[1] * 100}%;width:${e.rect[2] * 100}%;height:${e.rect[3] * 100}%"><b>${e.kind}</b></div>`).join("")}</div>
     <p class="muted small">Each role has its own layout. Drag an element to move it, or use the arrow keys; <kbd data-no-i18n>Alt</kbd>+arrows resize.</p></div>
     <div class="card"><h2>${esc(R.name)}</h2><div class="stack"><div class="muted small">Shows ahead of the audience</div>
       <div class="row"><label class="row small">Next slides <input type="number" min="0" max="3" value="${R.lead.slides}" data-leadslides style="width:70px" aria-label="Slides shown ahead"></label><label class="row small">Lines ahead <input type="number" min="0" max="6" value="${R.lead.lines}" data-leadlines style="width:70px" aria-label="Lines shown ahead"></label></div>
@@ -109,7 +109,7 @@ function autopilotView(s, ctx) {
   const P = s.presentation, A = P.autopilot, cur = liveSlide(P), pos = A.position, nameOf = (p) => { const it = P.playlist.find((x) => x.id === p?.item); return it ? `<span data-no-i18n>${esc(it.name)}</span>, slide <span data-no-i18n>${p.slide + 1}</span>` : "nowhere yet"; };
   const state = { disarmed: "Off", waiting: "Armed: waiting for a slide", listening: "Listening", paused: "Paused: you took over" }[A.status] || A.status;
   return `<div class="grid cols2"><div class="card" data-testid="autopilot"><h2>Autopilot <button class="btn small ${A.armed ? "primary" : ""}" data-aarm aria-pressed="${A.armed}" data-testid="ap-switch">${A.armed ? "Armed" : "Disarmed"}</button></h2><div class="stack">
-      <p class="muted small" style="margin:0">The slides follow the singers and the speaker. Everything is recognised on this computer. You can take over at any moment; it then pauses and picks up from where you put it.</p>
+      <p class="muted small" style="margin:0">The slides follow who is on. Everything is recognised on this computer. You can take over at any moment; it then pauses and picks up from where you put it.</p>
       <div class="pill ${A.armed ? "info" : ""}" data-testid="ap-status"><i></i>${state}</div>
       <div class="ap-where" data-testid="ap-where"><div class="muted small">Where I think we are</div><b>${nameOf(pos ?? { item: P.live.item, slide: P.live.slide })}</b>
         ${pos ? `<div class="row"><div class="bar" style="flex:1" role="meter" aria-label="Confidence" aria-valuenow="${Math.round(pos.confidence * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round(pos.confidence * 100)}%"></i></div><b data-testid="ap-conf">${Math.round(pos.confidence * 100)}%</b></div><div class="small" data-testid="ap-why">Why: ${esc(pos.why)} <span class="muted">(<span>${esc(pos.source)}</span>)</span></div>` : '<div class="muted small">Not following yet</div>'}</div>
@@ -118,8 +118,8 @@ function autopilotView(s, ctx) {
       ${A.undo ? `<div class="banner info" style="margin:0" data-testid="ap-undo"><span class="grow"><span>Moved on.</span> <span>${esc(A.undo.why)}</span> <span>Undo for <b data-count="aundo" data-no-i18n></b>.</span></span><button class="btn small primary" data-aundo>Undo</button></div>` : ""}
       <div class="row"><button class="btn" data-pstep="-1">Back one</button><button class="btn" data-pstep="1">Next slide</button>${A.armed && A.holdMs === 0 ? `<button class="btn" data-ahold data-testid="ap-holdbtn" title="Stay on this slide until you continue">Hold here</button>` : ""}</div>${/speech model/i.test(A.notice ?? "") && s.follow ? `<button class="btn primary" data-ainstall data-testid="ap-install">Install the speech model</button>` : ""}</div></div>
     <div class="grid"><div class="card"><h2>Sensitivity <span class="muted small">how sure it must be to move</span></h2><div class="stack">${SENS.map(([k, l]) => `<label class="f">${l} <span data-testid="sens-${k}-val">${Math.round(A.sensitivity[k] * 100)}%</span><input type="range" min="0" max="1" step="0.05" value="${A.sensitivity[k]}" data-asens="${k}" aria-label="${l} sensitivity"></label>`).join("")}<p class="muted small" style="margin:0">Higher moves sooner and may guess; lower waits for clearer evidence. When it is not sure it stays where it is.</p></div></div>
-      <div class="card" data-testid="ap-test"><h2>Test with a past service</h2><div class="stack"><p class="muted small" style="margin:0">Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.</p>
-        <label class="f">Paste what was said <textarea data-atext rows="3" aria-label="Words to rehearse with" placeholder="Paste the words from a past service">${esc(ctx.ui.selection.atext ?? "")}</textarea></label>
+      <div class="card" data-testid="ap-test"><h2>Test with a past recording</h2><div class="stack"><p class="muted small" style="margin:0">Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.</p>
+        <label class="f">Paste what was said <textarea data-atext rows="3" aria-label="Words to rehearse with" placeholder="Paste the words from a past recording">${esc(ctx.ui.selection.atext ?? "")}</textarea></label>
         <div class="row"><label class="btn small" style="cursor:pointer">Or choose a recording (WAV)<input type="file" accept=".wav,audio/wav" data-awav hidden></label><span class="muted small" data-awavname></span><button class="btn" data-atest data-testid="ap-run-test" ${(ctx.ui.selection.atext ?? "").trim() ? "" : "disabled"}>Replay it</button></div>
         ${A.test ? `<div class="tl" data-testid="ap-results"><div class="muted small">${A.test.advances} moves in ${fmtTime(A.test.results.at(-1).at)} at these settings</div>${A.test.results.map((r) => `<div class="tlrow"><span class="pill small"><i></i>${fmtTime(r.at)}</span><span class="pill small ${r.advanced ? "ok" : ""}"><i></i>${r.advanced ? "would move" : "would stay"}</span><span class="small">${Math.round(r.confidence * 100)}% · <span>${esc(r.why)}</span></span></div>`).join("")}</div>` : ""}</div></div></div></div>`;
 }

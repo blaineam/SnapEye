@@ -575,7 +575,7 @@ if (want("stage")) {
   check(await tid(page, "ident-banner").count() === 1, "Identify shows a number on that screen", "identify");
   check(await tid(page, "ident-o3").count() === 0, "only screens offer Identify (the browser output does not)", "identify on browser");
   // stage layout
-  await page.getByRole("radio", { name: "Stage display" }).click();
+  await page.getByRole("radio", { name: "Presenter screen" }).click();
   const el = page.locator('.stel.drag[data-sel="0"]'); await el.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowDown");
   const r0 = (await P()).roles.find((r) => r.id === "leader").elements[0].rect;
   check(Math.abs(r0[0] - 0.04) < 1e-6 && Math.abs(r0[1] - 0.10) < 1e-6, "stage elements move with the keyboard", JSON.stringify(r0));
@@ -593,7 +593,7 @@ if (want("stage")) {
   await page.locator("[data-lkname]").fill("Christmas"); await page.locator("[data-lkbg]").fill("#7a1020"); await tid(page, "look-save").click();
   check((await P()).looks.some((l) => l.name === "Christmas" && l.bg === "#7a1020") && (await P()).look !== "l2", "a new look can be saved and is applied", "look save");
   // stage roles, lead and the position marker
-  await page.getByRole("radio", { name: "Stage display" }).click();
+  await page.getByRole("radio", { name: "Presenter screen" }).click();
   await page.locator("[data-role]").selectOption("band");
   check(await page.locator('[data-testid="stage-canvas"] .stel').count() === 2 && (await tid(page, "stage-marker").count()) === 1, "each role has its own layout, with a clear marker for the current position", "roles");
   await page.locator("[data-leadslides]").fill("2"); await page.locator("[data-leadslides]").press("Tab");

@@ -59,7 +59,7 @@ impl StageRole {
         match self {
             StageRole::WorshipLeader => "Lead",
             StageRole::Preacher => "Speaker",
-            StageRole::Band => "Band",
+            StageRole::Band => "Performers",
             StageRole::Tech => "Tech",
         }
     }

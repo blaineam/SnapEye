@@ -270,7 +270,7 @@ impl Outputs {
                 "Browser: slides (any TV or tablet)",
                 "slides",
             ),
-            ("browser-stage", "Browser: stage view", "stage"),
+            ("browser-stage", "Browser: presenter view", "stage"),
         ] {
             o.slots.push(OutputSlot {
                 spec: OutputSpec {
@@ -1518,7 +1518,7 @@ impl PresentationSurface {
             .ok_or_else(|| refuse("No such output"))?;
         if let Some(c) = a.get("content").and_then(Value::as_str) {
             if !["slides", "stage", "key"].contains(&c) {
-                return Err(refuse("Pick slides, stage or key"));
+                return Err(refuse("Pick slides, presenter screen or key"));
             }
             o.slots[at].content = c.to_owned();
         }
@@ -1547,7 +1547,7 @@ impl PresentationSurface {
         let els = a
             .get("elements")
             .and_then(Value::as_array)
-            .ok_or_else(|| refuse("A stage element needs a position"))?;
+            .ok_or_else(|| refuse("A presenter screen element needs a position"))?;
         let mut layout = StageLayout {
             current: None,
             next: None,
@@ -1570,7 +1570,7 @@ impl PresentationSurface {
                 })
                 .unwrap_or_default();
             if r.len() != 4 {
-                return Err(refuse("A stage element needs a position"));
+                return Err(refuse("A presenter screen element needs a position"));
             }
             let c = |v: f32| v.clamp(0.0, 1.0);
             let rect = Rect::new(c(r[0]), c(r[1]), c(r[2]), c(r[3]));

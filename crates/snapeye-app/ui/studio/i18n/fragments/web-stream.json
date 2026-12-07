@@ -2049,16 +2049,6 @@
   "pt-BR": "Desarmado",
   "zh-Hans": "未启用"
  },
- "The slides follow the singers and the speaker. Listening happens on this computer, only while this is armed. You can take over at any time; it pauses, then carries on from where you put it.": {
-  "de": "Die Folien folgen den Sängern und dem Redner. Das Zuhören geschieht auf diesem Computer und nur, solange der Autopilot aktiv ist. Du kannst jederzeit übernehmen; er pausiert und macht dann dort weiter, wo du die Folie hingestellt hast.",
-  "es": "Las diapositivas siguen a los cantantes y al orador. La escucha ocurre en este equipo y solo mientras esté armado. Puedes tomar el control en cualquier momento: se pausa y luego continúa desde donde lo dejaste.",
-  "fr": "Les diapositives suivent les chanteurs et l'orateur. L'écoute se fait sur cet ordinateur, uniquement tant que le pilote est armé. Vous pouvez reprendre la main à tout moment : il se met en pause, puis repart de l'endroit où vous l'avez placé.",
-  "it": "Le diapositive seguono i cantanti e chi parla. L'ascolto avviene su questo computer, solo finché è armato. Puoi prendere il controllo in qualsiasi momento: va in pausa e poi riprende da dove l'hai lasciato.",
-  "ja": "スライドは歌い手と話し手に合わせて進みます。聞き取りはこのコンピュータ上で、オートパイロットが待機中のときだけ行われます。いつでも手動に切り替えられ、一時停止してから、指定した位置から再開します。",
-  "ko": "슬라이드가 노래하는 사람과 말하는 사람을 따라갑니다. 듣기는 이 컴퓨터에서, 켜져 있는 동안에만 이루어집니다. 언제든 직접 조작할 수 있으며, 일시정지했다가 지정한 위치부터 이어서 진행합니다.",
-  "pt-BR": "Os slides acompanham os cantores e quem fala. A escuta acontece neste computador, só enquanto estiver armado. Você pode assumir a qualquer momento: ele pausa e depois continua de onde você deixou.",
-  "zh-Hans": "幻灯片会跟随演唱者和演讲者。聆听只在此电脑上进行,且仅在启用期间。你可随时接管;它会暂停,然后从你指定的位置继续。"
- },
  "· listening": {
   "de": "· hört zu",
   "es": "· escuchando",
@@ -2269,16 +2259,6 @@
   "pt-BR": "O que acompanha",
   "zh-Hans": "跟随对象"
  },
- "Singers (songs)": {
-  "de": "Sänger (Lieder)",
-  "es": "Cantantes (canciones)",
-  "fr": "Chanteurs (chansons)",
-  "it": "Cantanti (canzoni)",
-  "ja": "歌い手(歌)",
-  "ko": "노래하는 사람 (노래)",
-  "pt-BR": "Cantores (músicas)",
-  "zh-Hans": "演唱者(歌曲)"
- },
  "A speaker (talk or reading)": {
   "de": "Ein Redner (Vortrag oder Lesung)",
   "es": "Un orador (charla o lectura)",
@@ -2469,16 +2449,6 @@
   "pt-BR": "Slides",
   "zh-Hans": "幻灯片"
  },
- "Stage display": {
-  "de": "Bühnenanzeige",
-  "es": "Pantalla de escenario",
-  "fr": "Retour de scène",
-  "it": "Display di palco",
-  "ja": "ステージ表示",
-  "ko": "무대 디스플레이",
-  "pt-BR": "Display de palco",
-  "zh-Hans": "舞台显示"
- },
  "Key (lower third)": {
   "de": "Key (Bauchbinde)",
   "es": "Key (tercio inferior)",
@@ -2518,16 +2488,6 @@
   "ko": "스타일",
   "pt-BR": "Estilos",
   "zh-Hans": "样式"
- },
- "Following the singers": {
-  "de": "Den Sängern folgen",
-  "es": "Seguir a los cantantes",
-  "fr": "Suivre les chanteurs",
-  "it": "Seguire i cantanti",
-  "ja": "歌い手への追従",
-  "ko": "노래하는 사람 따라가기",
-  "pt-BR": "Acompanhar os cantores",
-  "zh-Hans": "跟随演唱者"
  },
  "Reference quotes": {
   "de": "Referenzzitate",
@@ -2668,16 +2628,6 @@
   "ko": "발표자",
   "pt-BR": "Orador",
   "zh-Hans": "演讲者"
- },
- "Band": {
-  "de": "Band",
-  "es": "Banda",
-  "fr": "Groupe",
-  "it": "Band",
-  "ja": "バンド",
-  "ko": "밴드",
-  "pt-BR": "Banda",
-  "zh-Hans": "乐队"
  },
  "Tech": {
   "de": "Technik",
@@ -3689,16 +3639,6 @@
   "pt-BR": "Armado: aguardando um slide",
   "zh-Hans": "已启用:等待幻灯片"
  },
- "The slides follow the singers and the speaker. Everything is recognised on this computer. You can take over at any moment; it then pauses and picks up from where you put it.": {
-  "de": "Die Folien folgen den Sängern und dem Redner. Alles wird auf diesem Computer erkannt. Du kannst jederzeit übernehmen; dann pausiert er und macht dort weiter, wo du die Folie hingestellt hast.",
-  "es": "Las diapositivas siguen a los cantantes y al orador. Todo se reconoce en este equipo. Puedes tomar el control en cualquier momento: entonces se pausa y continúa desde donde lo dejaste.",
-  "fr": "Les diapositives suivent les chanteurs et l'orateur. Tout est reconnu sur cet ordinateur. Vous pouvez reprendre la main à tout moment : il se met alors en pause et repart de l'endroit où vous l'avez placé.",
-  "it": "Le diapositive seguono i cantanti e chi parla. Tutto viene riconosciuto su questo computer. Puoi prendere il controllo in qualsiasi momento: va in pausa e poi riprende da dove l'hai lasciato.",
-  "ja": "スライドは歌い手と話し手に合わせて進みます。認識はすべてこのコンピュータ上で行われます。いつでも手動に切り替えられ、一時停止してから、指定した位置から再開します。",
-  "ko": "슬라이드가 노래하는 사람과 말하는 사람을 따라갑니다. 모든 인식은 이 컴퓨터에서 이루어집니다. 언제든 직접 조작할 수 있으며, 일시정지했다가 지정한 위치부터 이어서 진행합니다.",
-  "pt-BR": "Os slides acompanham os cantores e quem fala. Tudo é reconhecido neste computador. Você pode assumir a qualquer momento: ele pausa e continua de onde você deixou.",
-  "zh-Hans": "幻灯片会跟随演唱者和演讲者。所有识别都在此电脑上完成。你可随时接管;它会暂停,然后从你指定的位置继续。"
- },
  "{1}, slide {2}": {
   "de": "{1}, Folie {2}",
   "es": "{1}, diapositiva {2}",
@@ -3859,16 +3799,6 @@
   "pt-BR": "Instalar o modelo de fala",
   "zh-Hans": "安装语音模型"
  },
- "Test with a past service": {
-  "de": "Mit einer früheren Aufnahme testen",
-  "es": "Probar con una grabación pasada",
-  "fr": "Tester avec un enregistrement passé",
-  "it": "Prova con una registrazione passata",
-  "ja": "過去の録音でテスト",
-  "ko": "지난 녹음으로 테스트",
-  "pt-BR": "Testar com uma gravação anterior",
-  "zh-Hans": "用过往录音测试"
- },
  "Runs a recording through the tracker and marks where it would have moved. Nothing goes to the screens.": {
   "de": "Lässt eine Aufnahme durch die Erkennung laufen und markiert, wo weitergeschaltet worden wäre. Nichts geht auf die Bildschirme.",
   "es": "Pasa una grabación por el seguimiento y marca dónde habría avanzado. No se envía nada a las pantallas.",
@@ -3888,16 +3818,6 @@
   "ko": "말한 내용 붙여넣기",
   "pt-BR": "Cole o que foi dito",
   "zh-Hans": "粘贴所说内容"
- },
- "Paste the words from a past service": {
-  "de": "Füge den Text einer früheren Aufnahme ein",
-  "es": "Pega las palabras de una grabación pasada",
-  "fr": "Collez les paroles d'un enregistrement passé",
-  "it": "Incolla le parole di una registrazione passata",
-  "ja": "過去の録音の言葉を貼り付けてください",
-  "ko": "지난 녹음의 내용을 붙여 넣으세요",
-  "pt-BR": "Cole as palavras de uma gravação anterior",
-  "zh-Hans": "粘贴过往录音中的文字"
  },
  "Words to rehearse with": {
   "de": "Text zum Üben",
@@ -4128,16 +4048,6 @@
   "ko": "브라우저: 슬라이드 (모든 TV 또는 태블릿)",
   "pt-BR": "Navegador: slides (qualquer TV ou tablet)",
   "zh-Hans": "浏览器:幻灯片(任意电视或平板)"
- },
- "Browser: stage view": {
-  "de": "Browser: Bühnenansicht",
-  "es": "Navegador: vista de escenario",
-  "fr": "Navigateur : vue de scène",
-  "it": "Browser: vista palco",
-  "ja": "ブラウザ: ステージ表示",
-  "ko": "브라우저: 무대 보기",
-  "pt-BR": "Navegador: visão de palco",
-  "zh-Hans": "浏览器:舞台视图"
  },
  "NDI: SnapEye Slides": {
   "de": "NDI: SnapEye Slides",
@@ -7239,16 +7149,6 @@
   "pt-BR": "Essa saída não existe",
   "zh-Hans": "没有这路输出"
  },
- "Pick slides, stage or key": {
-  "de": "Wähle Folien, Bühne oder Key",
-  "es": "Elige diapositivas, escenario o key",
-  "fr": "Choisissez diapositives, scène ou incrustation",
-  "it": "Scegli diapositive, palco o key",
-  "ja": "スライド、ステージ、キーのいずれかを選んでください",
-  "ko": "슬라이드, 무대 또는 키 중에서 선택하세요",
-  "pt-BR": "Escolha slides, palco ou key",
-  "zh-Hans": "请选择幻灯片、舞台或叠加"
- },
  "No such role": {
   "de": "Diese Funktion gibt es nicht",
   "es": "No existe ese cargo",
@@ -7258,16 +7158,6 @@
   "ko": "해당 역할이 없습니다",
   "pt-BR": "Essa função não existe",
   "zh-Hans": "没有这个角色"
- },
- "A stage element needs a position": {
-  "de": "Ein Bühnenelement braucht eine Position",
-  "es": "Un elemento de escenario necesita una posición",
-  "fr": "Un élément de scène a besoin d'une position",
-  "it": "Un elemento del palco ha bisogno di una posizione",
-  "ja": "ステージ要素には位置が必要です",
-  "ko": "무대 요소에는 위치가 필요합니다",
-  "pt-BR": "Um elemento de palco precisa de uma posição",
-  "zh-Hans": "舞台元素需要位置"
  },
  "Pick current, next, notes, clock or timer": {
   "de": "Wähle aktuell, nächste, Notizen, Uhr oder Timer",
