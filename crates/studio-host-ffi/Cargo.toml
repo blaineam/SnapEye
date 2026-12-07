@@ -12,6 +12,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 serde_json.workspace = true
+snapeye-remote = { path = "../snapeye-remote" }
 studio-core = { path = "../studio-core" }
 studio-host = { path = "../studio-host" }
 studio-io = { path = "../studio-io", default-features = false, features = ["webrtc-stack"] }
@@ -23,6 +24,7 @@ studio-vcam = { path = "../studio-vcam" }
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 
 [dev-dependencies]
+snapeye-remote = { path = "../snapeye-remote", features = ["test-client"] }
 studio-pilot = { path = "../studio-pilot" }
 
 [lints]

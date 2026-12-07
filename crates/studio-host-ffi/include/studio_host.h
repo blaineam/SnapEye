@@ -143,6 +143,32 @@ SeBuf   se_deck_report_json(const SeDeck *);
 SeBuf   se_last_error(void);   // UTF-8 message of the last failure on this thread
 void    se_buf_free(SeBuf);
 void    se_deck_free(SeDeck *);
+
+// ---- The phone remote (TLS 1.3, pairing with Allow here, one credential per phone). The server does the security;
+// the app answers. Strings returned are freed with snapeye_studio_string_free.
+#include <stdint.h>
+typedef struct SnapEyeRemote SnapEyeRemote;
+// what is "state", "press" ({"id"}) or "studio" (a Studio request); answer with snapeye_remote_reply from inside the
+// call: the /api/state object, {"ok":true} or {"ok":false,"error"}, or the Studio reply. Called on server threads.
+typedef void (*SnapEyeRemoteHandler)(void *user, const char *what, const char *body, void *reply_to);
+void snapeye_remote_reply(void *reply_to, const char *json);
+// NULL on failure: see snapeye_remote_last_error. local_name (may be NULL) is offered to phones as <name>.local.
+SnapEyeRemote *snapeye_remote_start(const char *config_dir, const char *computer_name, const char *local_name,
+                                    uint16_t port, SnapEyeRemoteHandler handler, void *user);
+char *snapeye_remote_last_error(void);
+void snapeye_remote_stop(SnapEyeRemote *r);
+// When it will not start because the saved key or phone list is damaged: remove both. 1 on success.
+int32_t snapeye_remote_forget(const char *config_dir);
+char *snapeye_remote_pair_code(SnapEyeRemote *r);   // {"link","qr_svg","expires_in"} or {"error"}; a new code each call
+void snapeye_remote_cancel_code(SnapEyeRemote *r);
+char *snapeye_remote_pending(SnapEyeRemote *r);     // {"name","number"} or null
+void snapeye_remote_answer(SnapEyeRemote *r, int32_t allow);
+int32_t snapeye_remote_reused(SnapEyeRemote *r);    // 1 once if a used code was tried again
+char *snapeye_remote_devices(SnapEyeRemote *r);     // [{"id","name","paired_at","last_used"}] (unix seconds)
+void snapeye_remote_revoke(SnapEyeRemote *r, const char *device_id);
+void snapeye_remote_remove_all(SnapEyeRemote *r);
+void snapeye_remote_reset(SnapEyeRemote *r);        // a new key for this computer, and no paired phones
+
 #endif
 
 // ---- Screens: a native shell registers a display it can reach (see design/STUDIO-PROTOCOL.md "Screens") ----

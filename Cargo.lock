@@ -6186,6 +6186,7 @@ name = "studio-host-ffi"
 version = "1.0.0"
 dependencies = [
  "serde_json",
+ "snapeye-remote",
  "studio-core",
  "studio-host",
  "studio-io",

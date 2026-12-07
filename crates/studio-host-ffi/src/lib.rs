@@ -11,6 +11,7 @@
 //! ```
 
 pub mod outputs;
+mod remote;
 pub mod slides;
 
 use std::ffi::{c_char, c_void, CStr, CString};
