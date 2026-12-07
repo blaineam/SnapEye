@@ -233,7 +233,7 @@
         const words = document.createElement("span"), label = document.createElement("small");
         label.textContent = "Last used"; words.append(who, document.createElement("br"), label, " ", when);
         remove.className = "btn"; remove.textContent = "Remove";
-        remove.addEventListener("click", async () => { await invoke("remote_revoke", { id: d.id }); showRemote(); });
+        remove.addEventListener("click", async () => { try { await invoke("remote_revoke", { id: d.id }); } catch (e) { say(String(e), true); } showRemote(); });
         li.append(words, remove);
         return li;
       }));
@@ -264,8 +264,8 @@
     } catch (e) { say(String(e), true); }
   });
   $("remote-cancel").addEventListener("click", async () => { await invoke("remote_cancel_code"); hideCode(); });
-  $("remote-allow").addEventListener("click", async () => { try { await invoke("remote_answer", { allow: true }); say("The phone is paired."); } catch (e) { say(String(e), true); } setTimeout(showRemote, 1500); });
-  $("remote-deny").addEventListener("click", async () => { await invoke("remote_answer", { allow: false }); showRemote(); });
+  $("remote-allow").addEventListener("click", async () => { try { await invoke("remote_answer", { number: $("remote-ask-number").textContent, allow: true }); say("The phone is paired."); } catch (e) { say(String(e), true); } setTimeout(showRemote, 1500); });
+  $("remote-deny").addEventListener("click", async () => { try { await invoke("remote_answer", { number: $("remote-ask-number").textContent, allow: false }); } catch (e) { say(String(e), true); } showRemote(); });
   $("remote").addEventListener("change", () => { if (!$("remote").checked) $("remote-box").style.display = "none"; else say("Press Save to turn the remote on."); });
   $("remote-copy").addEventListener("click", () => { $("remote-url").select(); navigator.clipboard && navigator.clipboard.writeText($("remote-url").value).catch(() => {}); say("Link copied."); });
   // Closing the window withdraws a code nobody will be here to Allow.

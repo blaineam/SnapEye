@@ -68,7 +68,7 @@ impl Computer {
         c.pair(&code, "Pixel", |number| {
             let p = self.remote.pending().expect("the computer is asked");
             assert_eq!((p.name.as_str(), p.number.as_str()), ("Pixel", number));
-            self.remote.answer(true);
+            self.remote.answer(number, true);
         })
         .expect("allowed");
         c
@@ -260,7 +260,7 @@ fn deny_a_used_code_and_a_new_code() {
     let pc = Computer::new();
     let (mut c, code) = pc.code();
     let denied = c
-        .pair(&code, "Nope", |_| pc.remote.answer(false))
+        .pair(&code, "Nope", |n| pc.remote.answer(n, false))
         .unwrap_err();
     assert_eq!(denied.json()["status"], "denied");
     let (mut again, _) = pc.code();
@@ -340,4 +340,35 @@ fn oversized_and_malformed_requests_close() {
         .raw(format!("GET /api/state HTTP/1.1\r\nX: {big}\r\n\r\n").as_bytes())
         .is_err());
     assert_eq!(phone.request("GET", "/api/state", "").unwrap().status, 200);
+}
+
+#[test]
+fn a_removed_phone_that_keeps_knocking_can_be_paired_again_at_once() {
+    let pc = Computer::new();
+    let mut phone = pc.phone();
+    pc.remote.revoke(&pc.remote.devices()[0].id).unwrap();
+    for _ in 0..8 {
+        let _ = phone.request("GET", "/api/state", "");
+    }
+    let mut again = pc.phone(); // a new code at the computer, from the same address
+    assert_eq!(again.request("GET", "/api/state", "").unwrap().status, 200);
+}
+
+#[test]
+fn a_key_that_has_gone_missing_is_not_quietly_replaced() {
+    let pc = Computer::new();
+    let _phone = pc.phone();
+    std::fs::remove_file(pc.dir.join("identity")).unwrap();
+    let again = Remote::start(
+        Options {
+            addr: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            devices_file: pc.dir.join("devices.json"),
+            identity: Arc::new(FileIdentity(pc.dir.join("identity"))),
+            computer_name: "x".into(),
+            local_name: None,
+        },
+        pc.door.clone(),
+    );
+    assert!(again.err().unwrap().contains("Reset pairing"));
+    assert!(!pc.dir.join("identity").exists());
 }

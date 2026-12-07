@@ -252,7 +252,7 @@ pub fn paired(controller: Arc<dyn crate::Controller>) -> (crate::Remote, Client)
     let code = remote.pair_code_for(Some(here.into())).expect("a code");
     let (mut client, code) = Client::from_link(&code.link).expect("a link");
     client
-        .pair(&code, "Test phone", |_| remote.answer(true))
+        .pair(&code, "Test phone", |number| remote.answer(number, true))
         .expect("allowed");
     (remote, client)
 }

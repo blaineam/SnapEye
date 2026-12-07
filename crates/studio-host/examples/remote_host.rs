@@ -88,8 +88,8 @@ fn main() {
     if std::env::var("SNAPEYE_REMOTE_ASK").as_deref() != Ok("1") {
         let remote = remote.clone();
         std::thread::spawn(move || loop {
-            if remote.pending().is_some() {
-                remote.answer(true);
+            if let Some(p) = remote.pending() {
+                remote.answer(&p.number, true);
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         });
@@ -99,7 +99,9 @@ fn main() {
         match word {
             "code" => link(&remote),
             "allow" | "deny" => {
-                remote.answer(word == "allow");
+                if let Some(p) = remote.pending() {
+                    remote.answer(&p.number, word == "allow");
+                }
                 println!("OK");
             }
             "pending" => println!("PENDING={}", json!(remote.pending())),

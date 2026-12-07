@@ -105,8 +105,13 @@ pub struct Remote {
 
 impl Remote {
     pub fn start(options: Options, controller: Arc<dyn Controller>) -> Result<Self, String> {
-        let identity = identity::Identity::open(options.identity.as_ref(), false)?;
         let book = devices::Book::open(options.devices_file)?;
+        // Paired phones know a key. If it cannot be found (a keyring that is away this run), say so
+        // rather than quietly make another that none of them would accept.
+        if !book.devices().is_empty() && options.identity.load()?.is_none() {
+            return Err(identity::unreadable());
+        }
+        let identity = identity::Identity::open(options.identity.as_ref(), false)?;
         let listener = TcpListener::bind(options.addr).map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let shared = Arc::new(Shared {
@@ -204,9 +209,9 @@ impl Remote {
         self.shared.lock_book().pending()
     }
 
-    /// Allow or deny the waiting phone.
-    pub fn answer(&self, allow: bool) {
-        self.shared.lock_book().answer(allow);
+    /// Allow or deny the waiting phone that shows `number` (as [`Remote::pending`] gave it).
+    pub fn answer(&self, number: &str, allow: bool) {
+        self.shared.lock_book().answer(number, allow);
     }
 
     /// True once if a code that had been used was tried again: someone else saw it.

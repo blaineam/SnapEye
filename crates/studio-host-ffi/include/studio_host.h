@@ -152,9 +152,13 @@ typedef struct SnapEyeRemote SnapEyeRemote;
 // call: the /api/state object, {"ok":true} or {"ok":false,"error"}, or the Studio reply. Called on server threads.
 typedef void (*SnapEyeRemoteHandler)(void *user, const char *what, const char *body, void *reply_to);
 void snapeye_remote_reply(void *reply_to, const char *json);
+// The handler can still run after snapeye_remote_stop returns (a request in flight). Keep `user` alive until
+// release(user) is called: exactly once, also when start fails. release may be NULL if user is never freed.
+typedef void (*SnapEyeRemoteRelease)(void *user);
 // NULL on failure: see snapeye_remote_last_error. local_name (may be NULL) is offered to phones as <name>.local.
 SnapEyeRemote *snapeye_remote_start(const char *config_dir, const char *computer_name, const char *local_name,
-                                    uint16_t port, SnapEyeRemoteHandler handler, void *user);
+                                    uint16_t port, SnapEyeRemoteHandler handler, SnapEyeRemoteRelease release,
+                                    void *user);
 char *snapeye_remote_last_error(void);
 void snapeye_remote_stop(SnapEyeRemote *r);
 // When it will not start because the saved key or phone list is damaged: remove both. 1 on success.
@@ -162,12 +166,14 @@ int32_t snapeye_remote_forget(const char *config_dir);
 char *snapeye_remote_pair_code(SnapEyeRemote *r);   // {"link","qr_svg","expires_in"} or {"error"}; a new code each call
 void snapeye_remote_cancel_code(SnapEyeRemote *r);
 char *snapeye_remote_pending(SnapEyeRemote *r);     // {"name","number"} or null
-void snapeye_remote_answer(SnapEyeRemote *r, int32_t allow);
+// number: the one your prompt showed, so a phone that took its place is not the one allowed.
+void snapeye_remote_answer(SnapEyeRemote *r, const char *number, int32_t allow);
 int32_t snapeye_remote_reused(SnapEyeRemote *r);    // 1 once if a used code was tried again
 char *snapeye_remote_devices(SnapEyeRemote *r);     // [{"id","name","paired_at","last_used"}] (unix seconds)
-void snapeye_remote_revoke(SnapEyeRemote *r, const char *device_id);
-void snapeye_remote_remove_all(SnapEyeRemote *r);
-void snapeye_remote_reset(SnapEyeRemote *r);        // a new key for this computer, and no paired phones
+// 1, or 0 with the reason in snapeye_remote_last_error: show it (a removal not saved returns after a restart).
+int32_t snapeye_remote_revoke(SnapEyeRemote *r, const char *device_id);
+int32_t snapeye_remote_remove_all(SnapEyeRemote *r);
+int32_t snapeye_remote_reset(SnapEyeRemote *r);     // a new key for this computer, and no paired phones
 
 #endif
 

@@ -18,9 +18,24 @@ pub type SnapEyeRemoteHandler = unsafe extern "C" fn(
     reply_to: *mut c_void,
 );
 
+/// Called once, when the server will never call the handler again.
+pub type SnapEyeRemoteRelease = unsafe extern "C" fn(user: *mut c_void);
+
 struct Shell {
     handler: SnapEyeRemoteHandler,
+    release: Option<SnapEyeRemoteRelease>,
     user: usize,
+}
+
+/// The shell goes when the last connection that could call it has ended, which can be after
+/// `snapeye_remote_stop` has returned.
+impl Drop for Shell {
+    fn drop(&mut self) {
+        if let Some(release) = self.release {
+            // SAFETY: the app's function for its own pointer, called exactly once.
+            unsafe { release(self.user as *mut c_void) };
+        }
+    }
 }
 
 impl Shell {
@@ -96,6 +111,17 @@ fn fail(e: String) {
     *LAST_ERROR.lock().unwrap_or_else(|e| e.into_inner()) = e;
 }
 
+/// 1, or 0 with the reason in `snapeye_remote_last_error`.
+fn done(result: Result<(), String>) -> i32 {
+    match result {
+        Ok(()) => 1,
+        Err(e) => {
+            fail(e);
+            0
+        }
+    }
+}
+
 fn files(config_dir: &str) -> (PathBuf, PathBuf) {
     let dir = PathBuf::from(config_dir);
     (dir.join("remote-devices.json"), dir.join("remote-identity"))
@@ -109,11 +135,16 @@ pub unsafe extern "C" fn snapeye_remote_start(
     local_name: *const c_char,
     port: u16,
     handler: Option<SnapEyeRemoteHandler>,
+    release: Option<SnapEyeRemoteRelease>,
     user: *mut c_void,
 ) -> *mut SnapEyeRemote {
     // SAFETY: the module's contract.
     let (Some(dir), Some(handler)) = (unsafe { text(config_dir) }, handler) else {
         fail("a settings folder and a handler are needed".into());
+        if let Some(release) = release {
+            // SAFETY: nothing was kept; the pointer goes straight back.
+            unsafe { release(user) };
+        }
         return std::ptr::null_mut();
     };
     let (devices_file, key_file) = files(&dir);
@@ -128,6 +159,7 @@ pub unsafe extern "C" fn snapeye_remote_start(
     };
     let shell = Shell {
         handler,
+        release,
         user: user as usize,
     };
     match Remote::start(options, Arc::new(shell)) {
@@ -209,10 +241,14 @@ pub unsafe extern "C" fn snapeye_remote_pending(r: *mut SnapEyeRemote) -> *mut c
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn snapeye_remote_answer(r: *mut SnapEyeRemote, allow: i32) {
+pub unsafe extern "C" fn snapeye_remote_answer(
+    r: *mut SnapEyeRemote,
+    number: *const c_char,
+    allow: i32,
+) {
     // SAFETY: the module's contract.
-    if let Some(r) = unsafe { remote(r) } {
-        r.answer(allow != 0);
+    if let (Some(r), Some(number)) = (unsafe { remote(r) }, unsafe { text(number) }) {
+        r.answer(&number, allow != 0);
     }
 }
 
@@ -234,34 +270,28 @@ pub unsafe extern "C" fn snapeye_remote_devices(r: *mut SnapEyeRemote) -> *mut c
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn snapeye_remote_revoke(r: *mut SnapEyeRemote, device_id: *const c_char) {
+pub unsafe extern "C" fn snapeye_remote_revoke(
+    r: *mut SnapEyeRemote,
+    device_id: *const c_char,
+) -> i32 {
     // SAFETY: the module's contract.
-    if let (Some(r), Some(id)) = (unsafe { remote(r) }, unsafe { text(device_id) }) {
-        if let Err(e) = r.revoke(&id) {
-            fail(e);
-        }
+    match (unsafe { remote(r) }, unsafe { text(device_id) }) {
+        (Some(r), Some(id)) => done(r.revoke(&id)),
+        _ => 0,
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn snapeye_remote_remove_all(r: *mut SnapEyeRemote) {
+pub unsafe extern "C" fn snapeye_remote_remove_all(r: *mut SnapEyeRemote) -> i32 {
     // SAFETY: the module's contract.
-    if let Some(r) = unsafe { remote(r) } {
-        if let Err(e) = r.remove_all() {
-            fail(e);
-        }
-    }
+    unsafe { remote(r) }.map_or(0, |r| done(r.remove_all()))
 }
 
 /// A new key for this computer, and no paired phones.
 #[no_mangle]
-pub unsafe extern "C" fn snapeye_remote_reset(r: *mut SnapEyeRemote) {
+pub unsafe extern "C" fn snapeye_remote_reset(r: *mut SnapEyeRemote) -> i32 {
     // SAFETY: the module's contract.
-    if let Some(r) = unsafe { remote(r) } {
-        if let Err(e) = r.reset() {
-            fail(e);
-        }
-    }
+    unsafe { remote(r) }.map_or(0, |r| done(r.reset()))
 }
 
 #[cfg(test)]
@@ -291,6 +321,12 @@ mod tests {
         serde_json::from_str(&s).unwrap()
     }
 
+    static RELEASED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    unsafe extern "C" fn release(_: *mut c_void) {
+        RELEASED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
     #[test]
     fn the_app_answers_a_paired_phone_through_the_c_interface() {
         studio_io::secrets::use_memory_store_for_tests();
@@ -304,6 +340,7 @@ mod tests {
                 std::ptr::null(),
                 0,
                 Some(app),
+                Some(release),
                 std::ptr::null_mut(),
             )
         };
@@ -319,7 +356,9 @@ mod tests {
                 // SAFETY: a running remote.
                 let waiting = taken(unsafe { snapeye_remote_pending(r) });
                 assert_eq!(waiting["name"], "iPhone");
-                unsafe { snapeye_remote_answer(r, 1) };
+                let number = CString::new(waiting["number"].as_str().unwrap()).unwrap();
+                // SAFETY: a running remote and a NUL-terminated string.
+                unsafe { snapeye_remote_answer(r, number.as_ptr(), 1) };
             })
             .unwrap();
         assert_eq!(
@@ -338,6 +377,15 @@ mod tests {
         assert_eq!(list.as_array().unwrap().len(), 1);
         // SAFETY: stopped once.
         unsafe { snapeye_remote_stop(r) };
+        // The shell is let go once, when the last connection has ended.
+        drop(phone);
+        for _ in 0..500 {
+            if RELEASED.load(std::sync::atomic::Ordering::SeqCst) == 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(RELEASED.load(std::sync::atomic::Ordering::SeqCst), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

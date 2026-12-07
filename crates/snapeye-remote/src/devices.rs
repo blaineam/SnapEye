@@ -205,6 +205,9 @@ impl Book {
         let code = random_hex(16);
         self.code = Some((code.clone(), Instant::now() + life));
         self.reused = false;
+        // A person at the computer asked for this. A phone removed a moment ago, still knocking with
+        // its dead credential, must not be kept from pairing again.
+        self.brakes.clear();
         code
     }
 
@@ -272,9 +275,14 @@ impl Book {
             })
     }
 
-    pub fn answer(&mut self, allow: bool) {
+    /// Answers the phone showing `number`: not one that took its place since the person looked.
+    pub fn answer(&mut self, number: &str, allow: bool) {
         self.expire();
-        if let Some(a) = self.asking.as_mut().filter(|a| a.answer.is_none()) {
+        if let Some(a) = self
+            .asking
+            .as_mut()
+            .filter(|a| a.answer.is_none() && a.number == number)
+        {
             a.answer = Some(allow);
         }
     }
@@ -385,7 +393,9 @@ mod tests {
         assert!(matches!(b.poll(&ticket), Poll::Pending));
         assert!(matches!(b.claim(&code, "Other"), Claim::WrongCode));
         assert!(b.take_reused(), "somebody else had the code");
-        b.answer(true);
+        b.answer("none", true);
+        assert!(matches!(b.poll(&ticket), Poll::Pending), "another number");
+        b.answer(&number, true);
         let Poll::Allowed { device, secret } = b.poll(&ticket) else {
             panic!("allowed")
         };
@@ -408,19 +418,19 @@ mod tests {
         b.code = Some((code.clone(), Instant::now()));
         assert!(matches!(b.claim(&code, "x"), Claim::WrongCode), "expired");
         let code = b.new_code(CODE_LIFE);
-        let Claim::Waiting { ticket, .. } = b.claim(&code, "x") else {
+        let Claim::Waiting { ticket, number } = b.claim(&code, "x") else {
             panic!()
         };
         let second = b.new_code(CODE_LIFE);
         assert!(matches!(b.claim(&second, "y"), Claim::Busy));
-        b.answer(false);
+        b.answer(&number, false);
         assert!(matches!(b.poll(&ticket), Poll::Denied));
         let code = b.new_code(CODE_LIFE);
-        let Claim::Waiting { ticket, .. } = b.claim(&code, "x") else {
+        let Claim::Waiting { ticket, number } = b.claim(&code, "x") else {
             panic!()
         };
         b.asking.as_mut().unwrap().since = Instant::now() - ASK_LIFE;
-        b.answer(true);
+        b.answer(&number, true);
         assert!(
             !matches!(b.poll(&ticket), Poll::Allowed { .. }),
             "no answer in time means no"

@@ -1542,9 +1542,9 @@ fn remote_cancel_code(app: AppHandle) {
 }
 
 #[tauri::command]
-fn remote_answer(app: AppHandle, allow: bool) -> Result<(), String> {
+fn remote_answer(app: AppHandle, number: String, allow: bool) -> Result<(), String> {
     with_remote(&app, |r| {
-        r.answer(allow);
+        r.answer(&number, allow);
         Ok(())
     })
 }

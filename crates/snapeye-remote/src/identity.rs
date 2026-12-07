@@ -100,7 +100,7 @@ impl Identity {
     }
 }
 
-fn unreadable() -> String {
+pub(crate) fn unreadable() -> String {
     "The remote's saved identity could not be read. Reset pairing to make a new one.".into()
 }
 

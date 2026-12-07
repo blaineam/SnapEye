@@ -37,5 +37,8 @@ Only the latest release gets security fixes. Fixes land on `main` first.
   secret nothing is answered, and wrong tries are slowed.
 - A paired phone can run the show but not set up the computer (see `crates/studio-core/src/remote_policy.rs`).
 - The remote is for your own network: do not forward its port to the internet.
+- One exception to encryption on the local network: when you cast slides to a Chromecast, it fetches the slide
+  pictures over plain HTTP (from an address with a random token). Do not cast confidential slides on a network you
+  do not trust.
 - Captures are written or copied only when the user triggers a capture.
 - Releases are built from tagged source by CI.
