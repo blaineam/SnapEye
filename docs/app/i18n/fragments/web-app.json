@@ -1359,16 +1359,6 @@
   "pt-BR": "Envie este código de volta ao apresentador.",
   "zh-Hans": "请把此代码发回给主持人。"
  },
- "Sent to the host.": {
-  "de": "An den Gastgeber gesendet.",
-  "es": "Enviado al anfitrión.",
-  "fr": "Envoyé à l’animateur.",
-  "it": "Inviato al conduttore.",
-  "ja": "ホストに送信しました。",
-  "ko": "호스트에게 보냈습니다.",
-  "pt-BR": "Enviado ao apresentador.",
-  "zh-Hans": "已发送给主持人。"
- },
  "Separate camera file": {
   "de": "Separate Kameradatei",
   "es": "Archivo de cámara aparte",

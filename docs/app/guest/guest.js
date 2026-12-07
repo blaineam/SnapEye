@@ -11,7 +11,6 @@ const say = (m, phase) => {
 };
 
 let offerCode = hashParam("o");
-const mailbox = { base: hashParam("m"), id: hashParam("s") };
 let stream = null, link = null, wake = null;
 const canCall = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
 
@@ -93,16 +92,6 @@ $("name").addEventListener("input", sync);
 addEventListener("hashchange", () => { const c = hashParam("o"); if (c) { offerCode = c; sync(); } });
 
 // ---- join
-async function sendBack(code) {
-  if (!mailbox.base || !mailbox.id) return false;
-  try {
-    const r = await fetch(`${mailbox.base.replace(/\/$/, "")}/api/signal/answer/${encodeURIComponent(mailbox.id)}`, {
-      method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-SnapEye": "1" }, body: JSON.stringify({ answer: code }),
-    });
-    return r.ok;
-  } catch { return false; }
-}
-
 $("join").onclick = async () => {
   const name = $("name").value.trim();
   try { localStorage.setItem("snapeye-guest-name", name); } catch { /* optional */ }
@@ -111,11 +100,10 @@ $("join").onclick = async () => {
     say("Connecting...");
     link = await answerOffer(offerCode, stream, window, { n: name });
     $("code").value = link.code;
-    const sent = await sendBack(link.code);
     $("join-row").hidden = true;
-    $("reply").hidden = sent;
+    $("reply").hidden = false;
     $("step-code").hidden = true;
-    say(sent ? "Sent to the host. Connecting..." : "Send this code back to the host.", "review");
+    say("Send this code back to the host.", "review");
     link.pc.onconnectionstatechange = () => {
       const s = link.pc.connectionState;
       if (s === "connected") enterRoom();
@@ -145,7 +133,7 @@ function teardown() {
   $("title").textContent = "Join the call";
   $("sub").textContent = "You are joining a live show. The host sees and hears you only after you press Join, and may record or stream the show.";
   offerCode = ""; $("pair-code").value = "";
-  $("code").value = ""; mailbox.base = ""; mailbox.id = "";   // an invite and its mailbox slot work once
+  $("code").value = "";   // an invite works once
   if (location.hash) history.replaceState(null, "", location.pathname);
 }
 // An invite works once, so coming back means the host sends a new one; the camera, microphone and name stay ready.

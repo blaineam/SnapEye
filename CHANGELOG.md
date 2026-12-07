@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Studio: jumping to another point in a clip no longer waits for a decoder that is stuck, so the sound and picture come back within about half a second.
 
 - Studio: a looping video no longer goes silent or freezes after it wraps when one of its decoders is slow or stuck, and a hung GStreamer decoder is restarted (macOS and Linux engine; the wrap fix applies everywhere).
+- Guest page: the answer goes back to the host by hand only; the page no longer posts it to a signalling mailbox, which the computer no longer has.
+
 - Slides in a web browser now open on this computer only (plain HTTP to a TV on the network could not be made safe). Casting and NDI still reach other screens.
 
 - Phone remote, secured: encrypted (TLS 1.3) with the computer's own key, which the phone checks; each phone is paired with a one-time code and a press of Allow on the computer, listed there, and removable on its own. It needs the SnapEye app on the phone; there is no browser remote.

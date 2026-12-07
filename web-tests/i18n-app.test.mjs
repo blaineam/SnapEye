@@ -55,7 +55,7 @@ const bits = [
   "Paste it into SnapEye on your computer.", "Select the code and copy it.",
   "Try Chrome, Safari or Firefox.", "Allow your camera and microphone so you can check how you look and sound.", "Paste the invite code from the host.", "Add your name, then press Join.",
   "Looking good.", "Press Join when you are ready.", "You can change this in your browser's site settings, then try again.", "That doesn't look like an invite code.", "Copy the whole code from the host.",
-  "Sent to the host.", "Send this code back to the host.", "The connection failed.", "Both of you need a working internet or the same network.",
+  "Send this code back to the host.", "The connection failed.", "Both of you need a working internet or the same network.",
   "Ask the host for a new invite link, or paste the new code here.", "Connection interrupted.", "You left the call.", "Send it to the host.",
   "Allow it and try again.", "You're connected", "The host can see and hear you. They will bring you into the show when it's time.",
 ];
