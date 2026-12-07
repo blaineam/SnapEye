@@ -543,6 +543,22 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: show)], timeout: 20), .completed, "the title is on air")
     }
 
+    /// Paired with a computer that runs Studio, the Remote tab opens its scenes and mixer in the shared Studio view.
+    func testRemoteOpensTheComputersStudio() {
+        openTab("Remote")
+        let field = app.textFields["remote-link"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        enterText("http://192.168.1.5:7878/?t=uitest", in: field)
+        app.buttons["pair"].tap()
+        let open = app.buttons["remote-open-studio"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "the computer's Studio is offered")
+        open.tap()
+        XCTAssertTrue(app.buttons["studio-strip-wide"].waitForExistence(timeout: 20), "its scenes are in the strip")
+        app.buttons["remote-studio-done"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        app.buttons["unpair"].tap()
+    }
+
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
         openTab("Studio")
         openPanel("rundown")

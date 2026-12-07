@@ -9,6 +9,8 @@ final class RemoteModel: ObservableObject {
     @Published var pressing: String?
     /// "Try without a computer": a pretend studio answering the same buttons, so a person (or a reviewer) with only a phone sees them work.
     @Published var sample: SampleRemote?
+    /// True once the paired computer answers Studio requests: the whole mixer-and-scenes surface is offered then.
+    @Published var studioAvailable = false
     private var poll: Task<Void, Never>?
     var session: URLSession = .shared
 
@@ -30,7 +32,9 @@ final class RemoteModel: ObservableObject {
         poll?.cancel()
         guard let p = pairing else { return }
         let client = RemoteClient(pairing: p, session: session)
+        let studio = RemoteStudioTransport(pairing: p, session: session)
         poll = Task { [weak self] in
+            self?.studioAvailable = await studio.studioIsThere()
             while !Task.isCancelled {
                 do { let s = try await client.state(); self?.state = s; self?.error = nil }
                 catch RemoteError.unauthorized { self?.error = RemoteError.unauthorized.localizedDescription; self?.state = nil }
@@ -54,11 +58,38 @@ final class RemoteModel: ObservableObject {
     func stop() { poll?.cancel() }
 }
 
+extension RemotePairing: Identifiable { public var id: String { base.absoluteString + token } }
+
+/// The paired computer's Studio in the shared Studio view: scene strip with on air and preview, mixer with meters, mutes, faders,
+/// titles. Pictures stay on the computer; this is the control surface.
+struct RemoteStudioView: View {
+    @StateObject private var model: StudioModel
+    let close: () -> Void
+    init(pairing: RemotePairing, session: URLSession, close: @escaping () -> Void) {
+        _model = StateObject(wrappedValue: StudioModel(transport: RemoteStudioTransport(pairing: pairing, session: session)))
+        self.close = close
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("The computer's Studio").font(.headline)
+                Spacer()
+                Button("Done", action: close).accessibilityIdentifier("remote-studio-done")
+            }.padding(.horizontal, 16).padding(.vertical, 8)
+            StudioView(model: model)
+        }
+        .background(SE.bg).preferredColorScheme(.dark)
+        .onAppear { model.startPolling() }
+        .onDisappear { model.stopPolling() }
+    }
+}
+
 struct RemoteScreen: View {
     @EnvironmentObject var env: AppEnvironment
     @StateObject private var model = RemoteModel()
     @State private var link = ""
     @State private var scanning = false
+    @State private var studio: RemotePairing?
 
     var body: some View {
         Screen("Remote") {
@@ -70,6 +101,7 @@ struct RemoteScreen: View {
         }
         .onAppear { model.session = env.urlSession; model.restore() }
         .onDisappear { model.stop() }
+        .fullScreenCover(item: $studio) { p in RemoteStudioView(pairing: p, session: env.urlSession) { studio = nil } }
         .sheet(isPresented: $scanning) { ScanSheet(title: "Scan the remote's code") { model.pair(link: $0) } }
     }
 
@@ -107,6 +139,10 @@ struct RemoteScreen: View {
                     StatusPill(text: model.state?.status.isEmpty == false ? model.state!.status : "…",
                                tone: model.state?.live == true ? .rec : .idle)
                 }
+            }
+            if model.studioAvailable, let p = model.pairing {
+                Button { studio = p } label: { Label("Open the computer's Studio", systemImage: "slider.horizontal.3") }
+                    .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("remote-open-studio")
             }
             if let controls = model.state?.controls, !controls.isEmpty {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {

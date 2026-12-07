@@ -1,0 +1,26 @@
+{
+ "Open the computer's Studio": {
+  "en": "Open the computer's Studio",
+  "de": "Studio des Computers öffnen",
+  "es": "Abrir el Studio del ordenador",
+  "fr": "Ouvrir le Studio de l'ordinateur",
+  "it": "Apri lo Studio del computer",
+  "ja": "コンピュータのStudioを開く",
+  "ko": "컴퓨터의 Studio 열기",
+  "pt-BR": "Abrir o Studio do computador",
+  "zh-Hans": "打开电脑上的 Studio",
+  "manual": true
+ },
+ "The computer's Studio": {
+  "en": "The computer's Studio",
+  "de": "Studio des Computers",
+  "es": "El Studio del ordenador",
+  "fr": "Le Studio de l'ordinateur",
+  "it": "Lo Studio del computer",
+  "ja": "コンピュータのStudio",
+  "ko": "컴퓨터의 Studio",
+  "pt-BR": "O Studio do computador",
+  "zh-Hans": "电脑上的 Studio",
+  "manual": true
+ }
+}
