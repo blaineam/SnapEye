@@ -47,7 +47,7 @@ struct ControlsView: View {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Allow screen recording").font(.headline)
-                        Text("macOS asks you once. SnapEye only captures when you choose to; nothing leaves your Mac.").foregroundStyle(.secondary)
+                        Text("macOS asks you once. SnapEye only captures when you choose to. Nothing is sent to us; picture and sound go only to devices you pair, guests you invite and streaming destinations you add.").foregroundStyle(.secondary)
                         HStack {
                             Button("Allow…") { m.requestPermission() }.buttonStyle(.borderedProminent)
                             Button("Open System Settings") { m.openPrivacySettings() }

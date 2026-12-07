@@ -39772,60 +39772,61 @@
         }
       }
     },
-    "macOS asks you once. SnapEye only captures when you choose to; nothing leaves your Mac.": {
+    "macOS asks you once. SnapEye only captures when you choose to. Nothing is sent to us; picture and sound go only to devices you pair, guests you invite and streaming destinations you add.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS fragt Sie einmal. SnapEye nimmt nur auf, wenn Sie es auslösen; nichts verlässt Ihren Mac."
+            "value": "macOS fragt einmal. SnapEye nimmt nur auf, wenn du es willst. An uns wird nichts gesendet; Bild und Ton gehen nur an Geräte, die du koppelst, Gäste, die du einlädst, und Streaming-Ziele, die du hinzufügst."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS asks you once. SnapEye only captures when you choose to; nothing leaves your Mac."
+            "value": "macOS asks you once. SnapEye only captures when you choose to. Nothing is sent to us; picture and sound go only to devices you pair, guests you invite and streaming destinations you add."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS te lo pide una sola vez. SnapEye solo captura cuando tú lo eliges; nada sale de tu Mac."
+            "value": "macOS pregunta una sola vez. SnapEye solo captura cuando tú lo decides. No se nos envía nada; la imagen y el sonido solo van a los dispositivos que vinculas, a los invitados que invitas y a los destinos de transmisión que añades."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS vous le demande une seule fois. SnapEye ne capture que sur votre demande ; rien ne quitte votre Mac."
+            "value": "macOS demande une seule fois. SnapEye ne capture que lorsque vous le décidez. Rien ne nous est envoyé ; l’image et le son ne vont qu’aux appareils que vous associez, aux invités que vous conviez et aux destinations de diffusion que vous ajoutez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS lo chiede una sola volta. SnapEye cattura solo quando lo scegli tu; nulla lascia il tuo Mac."
+            "value": "macOS lo chiede una volta sola. SnapEye cattura solo quando lo decidi tu. A noi non viene inviato nulla; immagine e audio vanno solo ai dispositivi che abbini, agli ospiti che inviti e alle destinazioni di streaming che aggiungi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS が確認するのは一度だけです。SnapEye は操作したときだけ撮影・録画し、データが Mac の外に出ることはありません。"
+            "value": "macOSが確認するのは一度だけです。SnapEyeは、あなたが操作したときだけキャプチャします。当方には何も送信されません。映像と音声が送られるのは、ペアリングした端末、招待したゲスト、追加した配信先だけです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS가 한 번만 물어봅니다. SnapEye는 사용자가 선택할 때만 캡처하며, 아무것도 Mac 밖으로 나가지 않습니다."
+            "value": "macOS는 한 번만 묻습니다. SnapEye는 직접 선택할 때만 캡처합니다. 저희에게는 아무것도 전송되지 않으며, 화면과 소리는 페어링한 기기, 초대한 게스트, 추가한 스트리밍 대상에만 전달됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O macOS pergunta uma única vez. O SnapEye só captura quando você pede; nada sai do seu Mac."
+            "value": "O macOS pergunta uma única vez. O SnapEye só captura quando você escolhe. Nada é enviado para nós; imagem e som vão apenas para os dispositivos que você pareia, os convidados que você chama e os destinos de transmissão que você adiciona."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS 只会询问一次。SnapEye 仅在你操作时才会截取，任何内容都不会离开你的 Mac。"
+            "value": "macOS 只会询问一次。只有在您操作时 SnapEye 才会采集。任何内容都不会发送给我们;画面和声音只会发送到您配对的设备、您邀请的嘉宾以及您添加的推流目标。"
           }
         }
       }
