@@ -24,6 +24,8 @@ final class LocalCameraPreview: ObservableObject {
     private var input: AVCaptureDeviceInput?
 
     func start() async {
+        // No camera at all (a simulator): show the sample picture and do not ask for access to nothing.
+        guard AVCaptureDevice.default(for: .video) != nil else { available = false; return }
         guard await AVCaptureDevice.requestAccess(for: .video) else { denied = true; return }
         configure(position)
         let s = session
