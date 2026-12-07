@@ -533,10 +533,14 @@ if (want("stage")) {
   await page.locator("[data-announce]").fill("Potluck on Sunday"); await page.locator("[data-announceadd]").click();
   check((await P()).playlist.some((x) => x.name === "Potluck on Sunday"), "an announcement can be added", "announce");
   await page.locator("[data-import]").setInputFiles({ name: "notes.docx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  // the page reads a chosen file before it sends it: wait for each answer before looking or choosing the next
+  await page.locator(".banner.warn[role=alert]").first().waitFor({ timeout: 5000 }).catch(() => {});
   check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Keynote and Google Slides"), "an unsupported file says what to export instead", "no import message");
   await page.locator("[data-import]").setInputFiles({ name: "hope.pptx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
-  check((await P()).playlist.some((x) => x.name.includes("hope.pptx")) || (await P()).playlist.length >= 6, "a PowerPoint file is imported into the playlist", "import");
+  for (let i = 0; i < 100 && !(await P()).playlist.some((x) => x.name.includes("hope.pptx")); i++) await page.waitForTimeout(50);
+  check((await P()).playlist.some((x) => x.name.includes("hope.pptx")), "a PowerPoint file is imported into the playlist", "import");
   await page.locator("[data-import]").setInputFiles({ name: "Sunday.pro6", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  await tid(page, "import-report").waitFor({ timeout: 5000 }).catch(() => {});
   check(await tid(page, "import-report").count() === 1 && (await tid(page, "rep-Dropped").textContent()).includes("1") && (await tid(page, "rep-Approximated").textContent()).includes("2"), "a ProPresenter file is imported with a report of what was preserved, approximated, dropped and not understood", "no import report");
   check((await tid(page, "import-report").textContent()).includes("Proxima Nova"), "the report says exactly what changed", "report detail");
   await tid(page, "report-close").click();
