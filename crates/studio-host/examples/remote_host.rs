@@ -4,7 +4,8 @@
 //!
 //! Usage: `remote_host <demo-studio folder> [state folder]`. It listens on this computer only and
 //! prints `PORT=<n>` and `LINK=snapeye://pair?…` (host 127.0.0.1). A waiting phone is allowed at once
-//! unless `SNAPEYE_REMOTE_ASK=1`. Then it takes commands on standard input, one per line:
+//! unless `SNAPEYE_REMOTE_ASK=1`. `SNAPEYE_REMOTE_CODE_SECS=n` makes the codes work for n seconds
+//! instead of two minutes (a test that builds for a long time first). Then it takes commands on standard input, one per line:
 //! `code` (prints a new `LINK=`), `allow`, `deny`, `pending`, `devices`, `revoke <id>`,
 //! `remove-all`, `reset`. Each prints one line.
 use serde_json::{json, Value};
@@ -42,7 +43,15 @@ impl Controller for Computer {
 }
 
 fn link(remote: &Remote) {
-    match remote.pair_code_for(Some(Ipv4Addr::LOCALHOST.into())) {
+    let here = Ipv4Addr::LOCALHOST.into();
+    let seconds = std::env::var("SNAPEYE_REMOTE_CODE_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok());
+    let code = match seconds {
+        Some(s) => remote.pair_code_lasting(here, std::time::Duration::from_secs(s)),
+        None => remote.pair_code_for(Some(here)),
+    };
+    match code {
         Ok(c) => println!("LINK={}", c.link),
         Err(e) => println!("ERROR={e}"),
     }

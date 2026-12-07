@@ -40,7 +40,8 @@ studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 studio-pilot = { path = "../studio-pilot", features = ["mic"] }
 
 [dev-dependencies]
-snapeye-remote = { path = "../snapeye-remote" }
+# the test host (examples/remote_host.rs) can hand out a longer-lived pairing code
+snapeye-remote = { path = "../snapeye-remote", features = ["test-client"] }
 studio-io = { path = "../studio-io", features = ["ffmpeg-tools"] }
 
 [lints]

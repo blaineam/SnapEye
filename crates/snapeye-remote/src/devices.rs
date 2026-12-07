@@ -77,6 +77,7 @@ pub(crate) struct Book {
     file: PathBuf,
     records: Vec<Record>,
     saved_use: Instant,
+    /// The code on offer and when it stops working.
     code: Option<(String, Instant)>,
     used_codes: Vec<String>,
     /// A used code was tried again: somebody else saw it.
@@ -200,9 +201,9 @@ impl Book {
     }
 
     /// A new code; the one before stops working.
-    pub fn new_code(&mut self) -> String {
+    pub fn new_code(&mut self, life: Duration) -> String {
         let code = random_hex(16);
-        self.code = Some((code.clone(), Instant::now()));
+        self.code = Some((code.clone(), Instant::now() + life));
         self.reused = false;
         code
     }
@@ -221,7 +222,7 @@ impl Book {
         let good = self
             .code
             .as_ref()
-            .is_some_and(|(c, since)| constant_eq(c, code) && since.elapsed() < CODE_LIFE);
+            .is_some_and(|(c, until)| constant_eq(c, code) && Instant::now() < *until);
         if !good {
             if self.used_codes.iter().any(|c| constant_eq(c, code)) {
                 self.reused = true;
@@ -376,7 +377,7 @@ mod tests {
     #[test]
     fn a_code_pairs_one_phone_once_and_only_after_allow() {
         let mut b = book();
-        let code = b.new_code();
+        let code = b.new_code(CODE_LIFE);
         let Claim::Waiting { ticket, number } = b.claim(&code, "Pixel") else {
             panic!("the code is good")
         };
@@ -403,18 +404,18 @@ mod tests {
     #[test]
     fn deny_expiry_and_a_second_phone() {
         let mut b = book();
-        let code = b.new_code();
-        b.code = Some((code.clone(), Instant::now() - CODE_LIFE));
+        let code = b.new_code(CODE_LIFE);
+        b.code = Some((code.clone(), Instant::now()));
         assert!(matches!(b.claim(&code, "x"), Claim::WrongCode), "expired");
-        let code = b.new_code();
+        let code = b.new_code(CODE_LIFE);
         let Claim::Waiting { ticket, .. } = b.claim(&code, "x") else {
             panic!()
         };
-        let second = b.new_code();
+        let second = b.new_code(CODE_LIFE);
         assert!(matches!(b.claim(&second, "y"), Claim::Busy));
         b.answer(false);
         assert!(matches!(b.poll(&ticket), Poll::Denied));
-        let code = b.new_code();
+        let code = b.new_code(CODE_LIFE);
         let Claim::Waiting { ticket, .. } = b.claim(&code, "x") else {
             panic!()
         };

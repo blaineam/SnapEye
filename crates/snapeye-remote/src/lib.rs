@@ -156,6 +156,16 @@ impl Remote {
     /// Offer a new pairing code (the one before stops working). `host` replaces the computer's own
     /// addresses, for tests.
     pub fn pair_code_for(&self, host: Option<IpAddr>) -> Result<PairCode, String> {
+        self.offer(host, CODE_LIFE)
+    }
+
+    /// A code that works for longer, for test hosts whose phone takes many minutes to build.
+    #[cfg(any(test, feature = "test-client"))]
+    pub fn pair_code_lasting(&self, host: IpAddr, life: Duration) -> Result<PairCode, String> {
+        self.offer(Some(host), life)
+    }
+
+    fn offer(&self, host: Option<IpAddr>, life: Duration) -> Result<PairCode, String> {
         let mut hosts = Vec::new();
         match host.or_else(lan_ip) {
             Some(ip) => hosts.push(ip.to_string()),
@@ -173,10 +183,10 @@ impl Remote {
                 hosts.push(format!("{name}.local"));
             }
         }
-        let code = self.shared.lock_book().new_code();
+        let code = self.shared.lock_book().new_code(life);
         Ok(PairCode {
             link: pairing_link(&hosts, self.port, &self.shared.pin(), &code),
-            expires_in: CODE_LIFE.as_secs(),
+            expires_in: life.as_secs(),
         })
     }
 
