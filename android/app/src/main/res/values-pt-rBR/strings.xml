@@ -21,9 +21,9 @@
     <string name="continue_">Continuar</string>
     <string name="not_now">Agora não</string>
     <string name="cancel">Cancelar</string>
-    <string name="about_summary">Capturas, vídeo da tela e o telefone como câmera, sem que nada saia dos seus aparelhos.</string>
+    <string name="about_summary">Capturas, vídeo da tela e o telefone como câmera. Nada chega até nós.</string>
     <string name="privacy_title">Privacidade</string>
-    <string name="privacy">O SnapEye não envia nada. Não tem conta, servidor próprio, análise nem anúncios. Imagens e vídeos são salvos na galeria deste telefone. A câmera do telefone e o controle falam diretamente com o seu computador pela sua própria rede. O código do SnapEye é aberto.</string>
+    <string name="privacy">Nada chega até nós: imagem e som vão apenas para um computador que você pareia. O SnapEye não tem conta, servidor próprio, análise nem anúncios. Imagens e vídeos são salvos na galeria deste telefone e só saem dele quando você os compartilha. O código do SnapEye é aberto.</string>
     <string name="permissions_title">Para que serve cada permissão</string>
     <string name="permissions">Câmera: a câmera do telefone e a leitura do código no computador.\nMicrofone: o som da câmera e vídeo da tela com som.\nNotificações: mostrar que a câmera ou a tela estão em uso.\nCaptura de tela: o Android pede cada vez que você começa.</string>
     <string name="camera_page">Câmera do telefone</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">Só prévia neste telefone. Nada está sendo enviado.</string>
     <string name="camera_connect_show">Conectar a um computador</string>
     <string name="camera_rationale_title">Câmera e microfone</string>
-    <string name="camera_rationale">O SnapEye envia a imagem e o som deste telefone direto para o computador pela sua rede. Nada é enviado à internet nem gravado no telefone. O Android vai pedir a câmera e o microfone, e as notificações para mostrar que a câmera está ligada com a tela apagada.</string>
+    <string name="camera_rationale">O SnapEye envia a imagem e o som deste telefone pela sua rede para o computador que você pareia. Nada chega até nós: imagem e som vão apenas para um computador que você pareia. Eles não são gravados no telefone. O Android vai pedir a câmera e o microfone, e as notificações para mostrar que a câmera está ligada com a tela apagada.</string>
     <string name="camera_switch">Trocar de câmera</string>
     <string name="camera_connect">Conectar</string>
     <string name="camera_link_label">Link do SnapEye</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">Não foi possível conectar. Crie um novo link no SnapEye e cole aqui. Os dois aparelhos precisam estar na mesma rede.</string>
     <string name="qr_title">Câmera para ler o código</string>
     <string name="qr_text">O SnapEye usa a câmera só para ler o código na tela do computador. A imagem não é salva nem enviada.</string>
-    <string name="capture_intro">Grave a tela deste telefone. Ao parar, corte o vídeo ou guarde imagens dele. Tudo fica na sua galeria.</string>
+    <string name="capture_intro">Grave a tela deste telefone. Ao parar, corte o vídeo ou guarde imagens dele. Fica salvo na sua galeria.</string>
     <string name="capture_record">Gravar a tela</string>
     <string name="capture_shot">Fazer uma captura</string>
     <string name="capture_mic">Gravar o microfone</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">O som de outros apps não está disponível aqui.</string>
     <string name="capture_no_system_mic_only">O som de outros apps não está disponível aqui; gravando só o microfone.</string>
     <string name="capture_rationale_title">Capturar a tela</string>
-    <string name="capture_rationale">O Android vai pedir que você permita ao SnapEye gravar ou capturar a tela, e talvez escolher um app ou a tela inteira. Imagens e vídeos são salvos na galeria (Pictures/SnapEye e Movies/SnapEye) e não vão para outro lugar. Uma notificação aparece durante a captura, e dá para parar por ela.</string>
+    <string name="capture_rationale">O Android vai pedir que você permita ao SnapEye gravar ou capturar a tela, e talvez escolher um app ou a tela inteira. Imagens e vídeos são salvos na galeria (Pictures/SnapEye e Movies/SnapEye) e só são enviados se você os compartilhar. Uma notificação aparece durante a captura, e dá para parar por ela.</string>
     <string name="bubble_title">Mostre sua câmera no vídeo</string>
     <string name="bubble_text">Uma pequena janela redonda com a câmera frontal flutua sobre a tela e faz parte da gravação. O Android precisa que você permita ao SnapEye aparecer sobre outros apps; a próxima tela é do Android. Arraste a janela para onde quiser.</string>
     <string name="bubble_label">Sua câmera, mostrada no vídeo</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">No ar</string>
     <string name="remote_next">Prévia</string>
     <string name="remote_off">Não selecionada</string>
-    <string name="remote_scenes">Cenas</string>
     <string name="remote_mixer">Mixer</string>
     <string name="remote_mute">Silenciar</string>
     <string name="remote_state_muted">Silenciado</string>
@@ -184,4 +183,12 @@
     </plurals>
     <string name="remote_computer">Este computador</string>
     <string name="tile_record">Gravar tela</string>
+    <string name="remote_rundown">Roteiro</string>
+    <string name="remote_cue_now" formatted="true">Agora: %1$s</string>
+    <string name="remote_cue_next" formatted="true">A seguir: %1$s</string>
+    <string name="remote_more">Mais</string>
+    <string name="remote_less">Menos</string>
+    <string name="remote_recording">Gravando</string>
+    <string name="remote_not_recording">Sem gravação</string>
+    <string name="camera_sending">● Enviando para o computador</string>
 </resources>

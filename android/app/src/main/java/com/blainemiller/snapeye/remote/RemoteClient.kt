@@ -27,6 +27,12 @@ data class Item(
     val program: Boolean = false, val preview: Boolean = false,
     val peakDb: Double? = null, val holdDb: Double? = null, val mute: Boolean = false,
     val gallery: List<GalleryEntry> = emptyList(),
+    /** A cue of the rundown: the one that is on, and the one `go` runs. */
+    val current: Boolean = false, val next: Boolean = false,
+    /** The recording: `idle`, `recording`, …; and how long, when the Studio says. */
+    val phase: String = "", val elapsedUs: Long? = null,
+    /** Thumbnails: a number per picture that changes when the picture does. */
+    val versions: Map<String, Long> = emptyMap(),
 )
 
 /** A setting of the Studio (design/STUDIO-PROTOCOL.md): `gain:<channel>` is a fader, in dB. */
@@ -42,6 +48,11 @@ data class RemoteState(
     val channels get() = items.filter { it.kind == "channel" }
     val buses get() = items.filter { it.kind == "bus" }
     val hasMeters get() = items.any { it.peakDb != null }
+    /** A SnapEye Studio (it has scenes of its own), as against a computer's few plain buttons. */
+    val isStudio get() = items.any { it.kind == "scene" }
+    val cues get() = items.filter { it.kind == "cue" }
+    val recording get() = items.firstOrNull { it.kind == "recording" }
+    val thumbnailVersions get() = items.firstOrNull { it.kind == "thumbnails" }?.versions.orEmpty()
 
     /** The scenes to switch between: the Studio's scene items, or else the `preview:<scene>` buttons. */
     val scenes: List<Item>
@@ -103,7 +114,12 @@ private fun parseItem(o: JSONObject): Item? {
             pressOf(g.opt("show")), pressOf(g.opt("hide")),
         )
     }
-    return Item(kind, id, o.optString("name", id), o.optBoolean("program"), o.optBoolean("preview"), peak, hold, o.optBoolean("mute"), gallery)
+    val versions = o.optJSONObject("versions")?.let { v -> v.keys().asSequence().associateWith { v.optLong(it) } }.orEmpty()
+    return Item(
+        kind, id, o.optString("name", id), o.optBoolean("program"), o.optBoolean("preview"), peak, hold, o.optBoolean("mute"), gallery,
+        o.optBoolean("current"), o.optBoolean("next"), o.optString("phase"),
+        if (o.has("elapsed_us") && !o.isNull("elapsed_us")) o.optLong("elapsed_us") else null, versions,
+    )
 }
 
 private fun pressOf(v: Any?): Press? = when (v) {
@@ -163,6 +179,12 @@ interface RemoteApi : SignalApi {
     suspend fun pressComputer(id: String) = press(id)
     /** `{"op":"press","id":..,"arg":..}` or `{"op":"set_option","id":..,"value":..}` (design/STUDIO-PROTOCOL.md). */
     suspend fun studio(request: JSONObject) {}
+    /** A small JPEG of what is on the `program` or in the `preview`; null when there is none. */
+    suspend fun picture(which: String, width: Int): ByteArray? = null
+    /** Asks the Studio to keep thumbnails of these scenes for a while (asked again to keep them). */
+    suspend fun watchThumbnails(scenes: List<String>) {}
+    /** The newest thumbnail of a scene, as a picture file; null when there is none yet. */
+    suspend fun thumbnail(id: String): ByteArray? = null
 }
 
 class RemoteClient(private val base: String, private val token: String) : RemoteApi {
@@ -227,6 +249,28 @@ class RemoteClient(private val base: String, private val token: String) : Remote
             }
             check(code, text)
         }
+    }
+
+    override suspend fun picture(which: String, width: Int): ByteArray? =
+        image(JSONObject().put("op", "picture").put("which", which).put("w", width), "picture")
+
+    override suspend fun thumbnail(id: String): ByteArray? =
+        // JPEG is far smaller; an older computer ignores the wish and sends PNG, which decodes the same way.
+        image(JSONObject().put("op", "thumbnail").put("id", id).put("format", "jpeg").put("w", 160), "thumbnail")
+
+    override suspend fun watchThumbnails(scenes: List<String>) {
+        val arg = JSONObject().put("client", "android-remote").put("scenes", org.json.JSONArray(scenes)).put("max_w", 160).put("fps", 1)
+        studio(JSONObject().put("op", "press").put("id", "thumbnails_watch").put("arg", arg))
+    }
+
+    /** Pictures travel as data URIs; a host without them (or a closed Studio) just has none. */
+    private suspend fun image(request: JSONObject, key: String): ByteArray? = call("POST", "/api/studio", request.toString()) { code, body ->
+        if (code == 404 || code == 422) return@call null
+        check(code, body)
+        runCatching {
+            val o = JSONObject(body)
+            if (o.isNull(key)) null else java.util.Base64.getDecoder().decode(o.getString(key).substringAfter("base64,"))
+        }.getOrNull()
     }
 
     /** The computer's offer code waiting in its mailbox. */

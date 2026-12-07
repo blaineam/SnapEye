@@ -21,9 +21,9 @@
     <string name="continue_">Weiter</string>
     <string name="not_now">Nicht jetzt</string>
     <string name="cancel">Abbrechen</string>
-    <string name="about_summary">Screenshots, Bildschirmvideos und dein Telefon als Kamera – nichts verlässt deine Geräte.</string>
+    <string name="about_summary">Screenshots, Bildschirmvideos und dein Telefon als Kamera. Nichts geht an uns.</string>
     <string name="privacy_title">Datenschutz</string>
-    <string name="privacy">SnapEye lädt nichts hoch. Es gibt kein Konto, keinen eigenen Server, keine Analyse und keine Werbung. Bilder und Videos werden in der Galerie dieses Telefons gespeichert. Telefonkamera und Fernbedienung sprechen direkt über dein eigenes Netzwerk mit deinem Computer. Der Code von SnapEye ist Open Source.</string>
+    <string name="privacy">Nichts geht an uns: Bild und Ton gehen nur an einen Computer, den du koppelst. SnapEye hat kein Konto, keinen eigenen Server, keine Analyse und keine Werbung. Bilder und Videos werden in der Galerie dieses Telefons gespeichert und verlassen es nur, wenn du sie teilst. Der Code von SnapEye ist Open Source.</string>
     <string name="permissions_title">Wofür jede Berechtigung dient</string>
     <string name="permissions">Kamera: die Telefonkamera und das Lesen des Codes auf deinem Computer.\nMikrofon: der Ton der Telefonkamera und Bildschirmvideos mit Ton.\nBenachrichtigungen: zeigen an, dass Kamera oder Bildschirm in Verwendung sind.\nBildschirmaufnahme: Android fragt bei jedem Start.</string>
     <string name="camera_page">Telefonkamera</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">Nur Vorschau auf diesem Telefon. Es wird nichts gesendet.</string>
     <string name="camera_connect_show">Mit einem Computer verbinden</string>
     <string name="camera_rationale_title">Kamera und Mikrofon</string>
-    <string name="camera_rationale">SnapEye sendet Bild und Ton dieses Telefons direkt über dein Netzwerk an deinen Computer. Nichts wird hochgeladen und nichts auf dem Telefon aufgezeichnet. Android fragt nach Kamera und Mikrofon sowie nach Benachrichtigungen, um anzuzeigen, dass die Kamera läuft, während der Bildschirm aus ist.</string>
+    <string name="camera_rationale">SnapEye sendet Bild und Ton dieses Telefons über dein Netzwerk an den gekoppelten Computer. Nichts geht an uns: Bild und Ton gehen nur an einen Computer, den du koppelst. Auf dem Telefon wird nichts davon aufgezeichnet. Android fragt nach Kamera und Mikrofon sowie nach Benachrichtigungen, um anzuzeigen, dass die Kamera läuft, während der Bildschirm aus ist.</string>
     <string name="camera_switch">Kamera wechseln</string>
     <string name="camera_connect">Verbinden</string>
     <string name="camera_link_label">Link von SnapEye</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">Verbindung nicht möglich. Erstelle in SnapEye einen neuen Link und füge ihn hier ein. Beide Geräte müssen im selben Netzwerk sein.</string>
     <string name="qr_title">Kamera zum Scannen des Codes</string>
     <string name="qr_text">SnapEye nutzt die Kamera nur, um den Code auf dem Bildschirm deines Computers zu lesen. Das Bild wird weder gespeichert noch gesendet.</string>
-    <string name="capture_intro">Nimm den Bildschirm dieses Telefons auf. Danach kannst du das Video kürzen oder Standbilder behalten. Alles bleibt in deiner Galerie.</string>
+    <string name="capture_intro">Nimm den Bildschirm dieses Telefons auf. Danach kannst du das Video kürzen oder Standbilder behalten. Es wird in deiner Galerie gespeichert.</string>
     <string name="capture_record">Bildschirm aufnehmen</string>
     <string name="capture_shot">Screenshot aufnehmen</string>
     <string name="capture_mic">Mikrofon aufnehmen</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">Der Ton anderer Apps ist hier nicht verfügbar.</string>
     <string name="capture_no_system_mic_only">Der Ton anderer Apps ist hier nicht verfügbar; nur das Mikrofon wird aufgenommen.</string>
     <string name="capture_rationale_title">Bildschirm erfassen</string>
-    <string name="capture_rationale">Android fragt, ob SnapEye deinen Bildschirm aufnehmen darf, und lässt dich eventuell eine App oder den ganzen Bildschirm wählen. Bilder und Videos werden in deiner Galerie (Pictures/SnapEye und Movies/SnapEye) gespeichert und gehen nirgendwo sonst hin. Während der Aufnahme erscheint eine Benachrichtigung, über die du stoppen kannst.</string>
+    <string name="capture_rationale">Android fragt, ob SnapEye deinen Bildschirm aufnehmen darf, und lässt dich eventuell eine App oder den ganzen Bildschirm wählen. Bilder und Videos werden in deiner Galerie (Pictures/SnapEye und Movies/SnapEye) gespeichert und werden nur gesendet, wenn du sie teilst. Während der Aufnahme erscheint eine Benachrichtigung, über die du stoppen kannst.</string>
     <string name="bubble_title">Deine Kamera im Video zeigen</string>
     <string name="bubble_text">Ein kleines rundes Fenster mit deiner Frontkamera schwebt über dem Bildschirm und ist Teil der Aufnahme. Dafür musst du SnapEye erlauben, über anderen Apps eingeblendet zu werden; der nächste Bildschirm gehört zu Android. Ziehe das Fenster, wohin du willst.</string>
     <string name="bubble_label">Deine Kamera, im Video sichtbar</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">Auf Sendung</string>
     <string name="remote_next">Vorschau</string>
     <string name="remote_off">Nicht ausgewählt</string>
-    <string name="remote_scenes">Szenen</string>
     <string name="remote_mixer">Mixer</string>
     <string name="remote_mute">Stumm</string>
     <string name="remote_state_muted">Stummgeschaltet</string>
@@ -182,4 +181,12 @@
     </plurals>
     <string name="remote_computer">Dieser Computer</string>
     <string name="tile_record">Bildschirm aufnehmen</string>
+    <string name="remote_rundown">Ablauf</string>
+    <string name="remote_cue_now" formatted="true">Jetzt: %1$s</string>
+    <string name="remote_cue_next" formatted="true">Als Nächstes: %1$s</string>
+    <string name="remote_more">Mehr</string>
+    <string name="remote_less">Weniger</string>
+    <string name="remote_recording">Aufnahme läuft</string>
+    <string name="remote_not_recording">Keine Aufnahme</string>
+    <string name="camera_sending">● Wird an deinen Computer gesendet</string>
 </resources>

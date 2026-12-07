@@ -21,9 +21,9 @@
     <string name="continue_">続ける</string>
     <string name="not_now">今はしない</string>
     <string name="cancel">キャンセル</string>
-    <string name="about_summary">スクリーンショット、画面録画、そしてスマートフォンをカメラに。データは端末の外に出ません。</string>
+    <string name="about_summary">スクリーンショット、画面録画、そしてスマートフォンをカメラに。私たちには何も届きません。</string>
     <string name="privacy_title">プライバシー</string>
-    <string name="privacy">SnapEye は何もアップロードしません。アカウントも独自のサーバーも、解析も広告もありません。画像と動画はこの端末のギャラリーに保存されます。カメラとリモコンは、お使いのネットワークでコンピュータと直接通信します。SnapEye のコードはオープンソースです。</string>
+    <string name="privacy">私たちには何も届きません。映像と音声が送られるのは、ペアリングしたコンピュータだけです。SnapEye にはアカウントも独自のサーバーも、解析も広告もありません。画像と動画はこの端末のギャラリーに保存され、共有したときだけ端末の外に出ます。SnapEye のコードはオープンソースです。</string>
     <string name="permissions_title">各権限の用途</string>
     <string name="permissions">カメラ:カメラとして使う、コンピュータのコードを読み取る。\nマイク:カメラの音声と、音声付きの画面録画。\n通知:カメラや画面が使用中であることを表示。\n画面キャプチャ:開始のたびに Android が確認します。</string>
     <string name="camera_page">スマホカメラ</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">このスマホ上のプレビューのみです。何も送信していません。</string>
     <string name="camera_connect_show">コンピュータに接続</string>
     <string name="camera_rationale_title">カメラとマイク</string>
-    <string name="camera_rationale">SnapEye はこのスマホの映像と音声を、ご自身のネットワークでコンピュータに直接送ります。アップロードも端末への録画もしません。Android がカメラとマイク、そして画面消灯中もカメラが動作中と示すための通知の許可を求めます。</string>
+    <string name="camera_rationale">SnapEye はこのスマホの映像と音声を、ご自身のネットワークでペアリングしたコンピュータに送ります。私たちには何も届きません。映像と音声が送られるのは、ペアリングしたコンピュータだけです。端末には録画しません。Android がカメラとマイク、そして画面消灯中もカメラが動作中と示すための通知の許可を求めます。</string>
     <string name="camera_switch">カメラを切り替え</string>
     <string name="camera_connect">接続</string>
     <string name="camera_link_label">SnapEye のリンク</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">接続できませんでした。SnapEye で新しいリンクを作成して貼り付けてください。両方の端末が同じネットワークにある必要があります。</string>
     <string name="qr_title">コード読み取りのためのカメラ</string>
     <string name="qr_text">カメラはコンピュータ画面のコードを読み取るためだけに使います。映像は保存も送信もしません。</string>
-    <string name="capture_intro">このスマホの画面を録画します。停止後に動画を切り詰めたり、静止画を保存したりできます。すべてギャラリーに残ります。</string>
+    <string name="capture_intro">このスマホの画面を録画します。停止後に動画を切り詰めたり、静止画を保存したりできます。ギャラリーに保存されます。</string>
     <string name="capture_record">画面を録画</string>
     <string name="capture_shot">スクリーンショットを撮る</string>
     <string name="capture_mic">マイクを録音</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">ここでは他のアプリの音声を録音できません。</string>
     <string name="capture_no_system_mic_only">他のアプリの音声は録音できないため、マイクのみ録音します。</string>
     <string name="capture_rationale_title">画面をキャプチャ</string>
-    <string name="capture_rationale">Android が SnapEye に画面の録画やキャプチャを許可するか確認します。アプリ単位か画面全体を選べる場合もあります。画像と動画はギャラリー(Pictures/SnapEye と Movies/SnapEye)に保存され、他には送られません。キャプチャ中は通知が表示され、そこから停止できます。</string>
+    <string name="capture_rationale">Android が SnapEye に画面の録画やキャプチャを許可するか確認します。アプリ単位か画面全体を選べる場合もあります。画像と動画はギャラリー(Pictures/SnapEye と Movies/SnapEye)に保存され、共有しない限りどこにも送られません。キャプチャ中は通知が表示され、そこから停止できます。</string>
     <string name="bubble_title">動画にカメラを表示</string>
     <string name="bubble_text">前面カメラを映す小さな丸いウィンドウが画面上に浮かび、録画に含まれます。他のアプリの上に重ねて表示する許可が必要です(次の画面は Android のものです)。ウィンドウは自由に移動できます。</string>
     <string name="bubble_label">動画に表示される自分のカメラ</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">オンエア</string>
     <string name="remote_next">プレビュー</string>
     <string name="remote_off">未選択</string>
-    <string name="remote_scenes">シーン</string>
     <string name="remote_mixer">ミキサー</string>
     <string name="remote_mute">ミュート</string>
     <string name="remote_state_muted">ミュート中</string>
@@ -180,4 +179,12 @@
     </plurals>
     <string name="remote_computer">このコンピュータ</string>
     <string name="tile_record">画面録画</string>
+    <string name="remote_rundown">進行表</string>
+    <string name="remote_cue_now" formatted="true">現在: %1$s</string>
+    <string name="remote_cue_next" formatted="true">次: %1$s</string>
+    <string name="remote_more">その他</string>
+    <string name="remote_less">閉じる</string>
+    <string name="remote_recording">録画中</string>
+    <string name="remote_not_recording">録画していません</string>
+    <string name="camera_sending">● コンピュータに送信中</string>
 </resources>

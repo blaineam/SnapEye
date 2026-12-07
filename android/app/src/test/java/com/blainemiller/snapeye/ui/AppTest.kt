@@ -38,7 +38,7 @@ class AppTest {
         show()
         compose.onNodeWithTag("start-camera").performClick()
         compose.onNodeWithText("Camera and microphone").assertIsDisplayed()
-        compose.onNodeWithText("Nothing is uploaded", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Nothing goes to us", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()
         compose.onNodeWithTag("start-camera").assertIsDisplayed()
     }
@@ -48,12 +48,12 @@ class AppTest {
         compose.onNodeWithTag("tab-capture").performClick()
         compose.onNodeWithTag("record").performClick()
         compose.onNodeWithText("Capture the screen").assertIsDisplayed()
-        compose.onNodeWithText("go nowhere else", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("not sent anywhere unless you share them", substring = true).assertIsDisplayed()
     }
 
-    @Test fun `the privacy text says nothing is uploaded and promises nothing it cannot keep`() {
+    @Test fun `the privacy text says nothing goes to us and promises nothing it cannot keep`() {
         val privacy = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(com.blainemiller.snapeye.R.string.privacy)
-        assertTrue(privacy.startsWith("SnapEye does not upload anything."))
+        assertTrue(privacy.startsWith("Nothing goes to us:"))
         assertFalse(Regex("analytics (are|is) (on|used)|we collect|third part", RegexOption.IGNORE_CASE).containsMatchIn(privacy))
     }
 }

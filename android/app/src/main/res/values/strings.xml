@@ -22,9 +22,9 @@
     <string name="continue_">Continue</string>
     <string name="not_now">Not now</string>
     <string name="cancel">Cancel</string>
-    <string name="about_summary">Screenshots, screen video, and your phone as a camera, with nothing leaving your devices.</string>
+    <string name="about_summary">Screenshots, screen video, and your phone as a camera. Nothing goes to us.</string>
     <string name="privacy_title">Privacy</string>
-    <string name="privacy">SnapEye does not upload anything. It has no account, no server of its own, no analytics and no ads. Pictures and videos are saved in your gallery on this phone. The phone camera and the remote talk directly to your own computer over your own network. SnapEye\'s code is open source.</string>
+    <string name="privacy">Nothing goes to us: picture and sound go only to a computer you pair. SnapEye has no account, no server of its own, no analytics and no ads. Pictures and videos are saved in your gallery on this phone, and leave it only when you share them. SnapEye\'s code is open source.</string>
     <string name="permissions_title">What each permission is for</string>
     <string name="permissions">Camera: the phone camera, and reading the code on your computer.\nMicrophone: the phone camera\'s sound, and screen video with sound.\nNotifications: showing that the camera or the screen is in use.\nScreen capture: asked by Android each time you start.</string>
     <string name="camera_page">Phone camera</string>
@@ -41,7 +41,7 @@
     <string name="camera_sample_note">Preview on this phone only. Nothing is being sent.</string>
     <string name="camera_connect_show">Connect to a computer</string>
     <string name="camera_rationale_title">Camera and microphone</string>
-    <string name="camera_rationale">SnapEye sends this phone\'s picture and sound straight to your computer over your own network. Nothing is uploaded and nothing is recorded on the phone. Android will ask for the camera and the microphone, and for notifications so it can show that the camera is on while the screen sleeps.</string>
+    <string name="camera_rationale">SnapEye sends this phone\'s picture and sound over your own network to the computer you pair. Nothing goes to us: picture and sound go only to a computer you pair. It is not recorded on the phone. Android will ask for the camera and the microphone, and for notifications so it can show that the camera is on while the screen sleeps.</string>
     <string name="camera_switch">Switch camera</string>
     <string name="camera_connect">Connect</string>
     <string name="camera_link_label">Link from SnapEye</string>
@@ -61,7 +61,7 @@
     <string name="phase_failed">Couldn\'t connect. Make a new link in SnapEye and paste it here. Both devices need to be on the same network.</string>
     <string name="qr_title">Camera to scan the code</string>
     <string name="qr_text">SnapEye uses the camera only to read the code on your computer\'s screen. The picture is not saved or sent anywhere.</string>
-    <string name="capture_intro">Record this phone\'s screen. When you stop, trim the video or keep stills from it. Everything stays in your gallery.</string>
+    <string name="capture_intro">Record this phone\'s screen. When you stop, trim the video or keep stills from it. It is saved in your gallery.</string>
     <string name="capture_record">Record the screen</string>
     <string name="capture_shot">Take a screenshot</string>
     <string name="capture_mic">Record the microphone</string>
@@ -81,7 +81,7 @@
     <string name="capture_no_system">Sound from other apps is not available here.</string>
     <string name="capture_no_system_mic_only">Sound from other apps is not available here; recording the microphone only.</string>
     <string name="capture_rationale_title">Capture the screen</string>
-    <string name="capture_rationale">Android will ask you to allow SnapEye to record or capture your screen, and may let you pick one app or the whole screen. Pictures and videos are saved in your gallery (Pictures/SnapEye and Movies/SnapEye) and go nowhere else. A notification shows while the screen is being captured, and you can stop from it.</string>
+    <string name="capture_rationale">Android will ask you to allow SnapEye to record or capture your screen, and may let you pick one app or the whole screen. Pictures and videos are saved in your gallery (Pictures/SnapEye and Movies/SnapEye) and are not sent anywhere unless you share them. A notification shows while the screen is being captured, and you can stop from it.</string>
     <string name="bubble_title">Show your camera on the video</string>
     <string name="bubble_text">A small round window with your front camera floats over the screen, so it is part of the recording. Android needs you to allow SnapEye to display over other apps; the next screen is Android\'s own. Drag the window anywhere.</string>
     <string name="bubble_label">Your camera, shown on the video</string>
@@ -138,7 +138,6 @@
     <string name="remote_on_air">On air</string>
     <string name="remote_next">Preview</string>
     <string name="remote_off">Not selected</string>
-    <string name="remote_scenes">Scenes</string>
     <string name="remote_mixer">Mixer</string>
     <string name="remote_mute">Mute</string>
     <string name="remote_state_muted">Muted</string>
@@ -183,4 +182,12 @@
     </plurals>
     <string name="remote_computer">This computer</string>
     <string name="tile_record">Record screen</string>
+    <string name="remote_rundown">Rundown</string>
+    <string name="remote_cue_now" formatted="true">Now: %1$s</string>
+    <string name="remote_cue_next" formatted="true">Next: %1$s</string>
+    <string name="remote_more">More</string>
+    <string name="remote_less">Less</string>
+    <string name="remote_recording">Recording</string>
+    <string name="remote_not_recording">Not recording</string>
+    <string name="camera_sending">● Sending to your computer</string>
 </resources>

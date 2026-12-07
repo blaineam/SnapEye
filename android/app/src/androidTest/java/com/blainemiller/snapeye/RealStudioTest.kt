@@ -89,6 +89,11 @@ class RealStudioTest {
             waitFor("control-take")
             assertNotNull("the demo studio is what the app shows", items("scene").firstOrNull { it.getString("id") == "demo-pip" })
 
+            // The computer's own pictures: program, preview and a thumbnail for a scene.
+            for (tag in listOf("program-picture", "preview-picture", "thumb-demo-two-up")) {
+                compose.waitUntil(60_000) { compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            }
+
             tap("scene-demo-pip")
             eventually("picture in picture in preview") { engine().getJSONObject("preview").optString("preview") == "demo-pip" }
             tap("control-take")

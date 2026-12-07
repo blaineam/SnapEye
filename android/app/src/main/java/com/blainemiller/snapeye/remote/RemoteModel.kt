@@ -39,17 +39,33 @@ sealed interface RemoteUi {
     data class Connected(val host: String, val state: RemoteState?, val busy: String? = null, val error: String? = null, val sample: Boolean = false) : RemoteUi
 }
 
+/** What the Studio looks like right now: small pictures, fetched apart from the state. */
+class Pictures(val program: ByteArray? = null, val preview: ByteArray? = null, val scenes: Map<String, ByteArray> = emptyMap())
+
 /** Holds what the remote screen shows. Plain Kotlin so it is tested without a device. */
+/** Wide enough for two small monitors on a phone; about 20 KB a picture on the demo studio. */
+private const val PICTURE_WIDTH = 320
+
 class RemoteModel(
     private val store: PairingStore,
     private val clientFor: (PairingLink) -> RemoteApi = { RemoteClient(it.base, it.token) },
     private val pollMs: Long = 1500,
     /** How often the mixer's meters are read while there are any (about twice a second). */
     private val meterMs: Long = 500,
+    /** How often the program and preview pictures are read, and the scene thumbnails. */
+    private val pictureMs: Long = 500,
+    private val thumbnailMs: Long = 4000,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var api: RemoteApi? = null
     private val _ui = MutableStateFlow<RemoteUi>(RemoteUi.Unpaired())
     val ui: StateFlow<RemoteUi> = _ui
+
+    private val _pictures = MutableStateFlow(Pictures())
+    val pictures: StateFlow<Pictures> = _pictures
+    private var versions = HashMap<String, Long>()
+    private var watchedAt: Long? = null
+    private var thumbnailsAt: Long? = null
 
     init { store.load()?.let { open(it) } }
 
@@ -79,6 +95,7 @@ class RemoteModel(
 
     /** A made-up studio to try the remote with no computer. Not remembered; "Forget" leaves it. */
     fun startSample() {
+        dropPictures()
         api = SampleRemote()
         _ui.value = RemoteUi.Connected("sample", null, sample = true)
     }
@@ -102,7 +119,46 @@ class RemoteModel(
         refresh()
     }
 
-    fun forget() { store.clear(); api = null; _ui.value = RemoteUi.Unpaired() }
+    private fun dropPictures() {
+        versions.clear(); watchedAt = null; thumbnailsAt = null
+        _pictures.value = Pictures()
+    }
+
+    /** One round of pictures: program and preview each time, changed scene thumbnails now and then. */
+    suspend fun refreshPictures() {
+        val a = api ?: return
+        val s = (_ui.value as? RemoteUi.Connected)?.state ?: return
+        if (!s.isStudio) return
+        try {
+            val program = a.picture("program", PICTURE_WIDTH)
+            val preview = a.picture("preview", PICTURE_WIDTH)
+            val ids = s.scenes.map { it.id }
+            val now = clock()
+            // The Studio forgets a watcher after 10 s, so ask again every 5.
+            if (watchedAt.let { it == null || now - it >= 5000 }) { a.watchThumbnails(ids); watchedAt = now }
+            val scenes = HashMap(_pictures.value.scenes)
+            if (thumbnailsAt.let { it == null || now - it >= thumbnailMs }) {
+                val newest = s.thumbnailVersions
+                for (id in ids) {
+                    val v = newest[id] ?: continue
+                    if (versions[id] == v && id in scenes) continue
+                    a.thumbnail(id)?.let { scenes[id] = it; versions[id] = v }
+                }
+                // Versions arrive with the next state, so the first round may have had none yet.
+                if (newest.isNotEmpty()) thumbnailsAt = now
+            }
+            if (api === a) _pictures.value = Pictures(program, preview ?: _pictures.value.preview, scenes)
+        } catch (_: RemoteException) {
+            // The state loop reports what is wrong; the last pictures stay.
+        }
+    }
+
+    /** Keeps the pictures current while the screen is visible. */
+    suspend fun runPictures() {
+        try { while (true) { refreshPictures(); delay(pictureMs) } } catch (_: CancellationException) { }
+    }
+
+    fun forget() { dropPictures(); store.clear(); api = null; _ui.value = RemoteUi.Unpaired() }
 
     suspend fun press(id: String) {
         val a = api ?: return

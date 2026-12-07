@@ -69,7 +69,7 @@ private enum class Wanted { None, Record, Shot }
  * in the player, to cut it down or keep stills from it; older recordings are listed underneath.
  */
 @Composable
-fun CaptureScreen() {
+fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
     val state by CaptureService.state.collectAsState()
     var mic by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +149,7 @@ fun CaptureScreen() {
     )
 
     val open = playing
+    LaunchedEffect(open != null) { onPlaying(open != null) }
     if (open != null) {
         PlayerScreen(open, onBack = { playing = null; library++ })
         return

@@ -21,9 +21,9 @@
     <string name="continue_">Continua</string>
     <string name="not_now">Non ora</string>
     <string name="cancel">Annulla</string>
-    <string name="about_summary">Schermate, video dello schermo e il telefono come fotocamera, senza che nulla lasci i tuoi dispositivi.</string>
+    <string name="about_summary">Schermate, video dello schermo e il telefono come fotocamera. A noi non arriva nulla.</string>
     <string name="privacy_title">Privacy</string>
-    <string name="privacy">SnapEye non carica nulla. Non ha account, né server propri, né analisi, né pubblicità. Immagini e video vengono salvati nella galleria di questo telefono. La fotocamera del telefono e il telecomando comunicano direttamente con il tuo computer sulla tua rete. Il codice di SnapEye è open source.</string>
+    <string name="privacy">A noi non arriva nulla: immagine e audio vanno solo a un computer che abbini. SnapEye non ha account, server propri, analisi né pubblicità. Immagini e video vengono salvati nella galleria di questo telefono e ne escono solo quando li condividi. Il codice di SnapEye è open source.</string>
     <string name="permissions_title">A cosa serve ogni autorizzazione</string>
     <string name="permissions">Fotocamera: la fotocamera del telefono e la lettura del codice sul computer.\nMicrofono: l’audio della fotocamera e i video dello schermo con audio.\nNotifiche: indicare che fotocamera o schermo sono in uso.\nCattura dello schermo: Android la chiede ogni volta che inizi.</string>
     <string name="camera_page">Fotocamera del telefono</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">Solo anteprima su questo telefono. Non viene inviato nulla.</string>
     <string name="camera_connect_show">Collega a un computer</string>
     <string name="camera_rationale_title">Fotocamera e microfono</string>
-    <string name="camera_rationale">SnapEye invia immagine e audio di questo telefono direttamente al computer sulla tua rete. Nulla viene caricato né registrato sul telefono. Android chiederà fotocamera e microfono, e le notifiche per indicare che la fotocamera è attiva a schermo spento.</string>
+    <string name="camera_rationale">SnapEye invia immagine e audio di questo telefono sulla tua rete al computer che abbini. A noi non arriva nulla: immagine e audio vanno solo a un computer che abbini. Non vengono registrati sul telefono. Android chiederà fotocamera e microfono, e le notifiche per indicare che la fotocamera è attiva a schermo spento.</string>
     <string name="camera_switch">Cambia fotocamera</string>
     <string name="camera_connect">Collegamento</string>
     <string name="camera_link_label">Link di SnapEye</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">Collegamento non riuscito. Crea un nuovo link in SnapEye e incollalo qui. I due dispositivi devono essere sulla stessa rete.</string>
     <string name="qr_title">Fotocamera per leggere il codice</string>
     <string name="qr_text">SnapEye usa la fotocamera solo per leggere il codice sullo schermo del computer. L’immagine non viene salvata né inviata.</string>
-    <string name="capture_intro">Registra lo schermo di questo telefono. Quando ti fermi, taglia il video o salva dei fotogrammi. Tutto resta nella galleria.</string>
+    <string name="capture_intro">Registra lo schermo di questo telefono. Quando ti fermi, taglia il video o salva dei fotogrammi. Viene salvato nella galleria.</string>
     <string name="capture_record">Registra lo schermo</string>
     <string name="capture_shot">Scatta una schermata</string>
     <string name="capture_mic">Registra il microfono</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">L’audio delle altre app non è disponibile qui.</string>
     <string name="capture_no_system_mic_only">L’audio delle altre app non è disponibile qui; viene registrato solo il microfono.</string>
     <string name="capture_rationale_title">Cattura lo schermo</string>
-    <string name="capture_rationale">Android ti chiederà di consentire a SnapEye di registrare o catturare lo schermo e potrà farti scegliere un’app o l’intero schermo. Immagini e video vengono salvati nella galleria (Pictures/SnapEye e Movies/SnapEye) e non vanno altrove. Durante la cattura appare una notifica da cui puoi fermarla.</string>
+    <string name="capture_rationale">Android ti chiederà di consentire a SnapEye di registrare o catturare lo schermo e potrà farti scegliere un’app o l’intero schermo. Immagini e video vengono salvati nella galleria (Pictures/SnapEye e Movies/SnapEye) e vengono inviati solo se li condividi. Durante la cattura appare una notifica da cui puoi fermarla.</string>
     <string name="bubble_title">Mostra la tua fotocamera nel video</string>
     <string name="bubble_text">Una piccola finestra rotonda con la fotocamera frontale galleggia sullo schermo e fa parte della registrazione. Android richiede di consentire a SnapEye di mostrarsi sopra le altre app; la schermata successiva è di Android. Trascina la finestra dove vuoi.</string>
     <string name="bubble_label">La tua fotocamera, visibile nel video</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">In onda</string>
     <string name="remote_next">Anteprima</string>
     <string name="remote_off">Non selezionata</string>
-    <string name="remote_scenes">Scene</string>
     <string name="remote_mixer">Mixer</string>
     <string name="remote_mute">Muto</string>
     <string name="remote_state_muted">Disattivato</string>
@@ -184,4 +183,12 @@
     </plurals>
     <string name="remote_computer">Questo computer</string>
     <string name="tile_record">Registra schermo</string>
+    <string name="remote_rundown">Scaletta</string>
+    <string name="remote_cue_now" formatted="true">Ora: %1$s</string>
+    <string name="remote_cue_next" formatted="true">Successivo: %1$s</string>
+    <string name="remote_more">Altro</string>
+    <string name="remote_less">Meno</string>
+    <string name="remote_recording">Registrazione in corso</string>
+    <string name="remote_not_recording">Non in registrazione</string>
+    <string name="camera_sending">● Invio al computer</string>
 </resources>

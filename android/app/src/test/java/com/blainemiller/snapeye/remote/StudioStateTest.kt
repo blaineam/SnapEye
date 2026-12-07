@@ -81,6 +81,43 @@ class StudioStateTest {
         assertEquals("take", JSONObject(asked[2].body.readUtf8()).getString("id"))
     }
 
+    @Test fun `cues, the recording and thumbnail versions are read`() {
+        val s = RemoteState.parse(JSONObject("""{"items":[{"kind":"cue","id":"a","name":"Open","next":true},{"kind":"cue","id":"b","name":"Chat","current":true},
+            {"kind":"recording","phase":"recording","elapsed_us":65000000},{"kind":"thumbnails","versions":{"wide":4}}]}"""))
+        assertEquals("Chat", s.cues.single { it.current }.name)
+        assertEquals("Open", s.cues.single { it.next }.name)
+        assertEquals(65_000_000L, s.recording!!.elapsedUs)
+        assertEquals(4L, s.thumbnailVersions["wide"])
+    }
+
+    @Test fun `pictures are fetched for a studio and thumbnails only when they change`() {
+        var version = 1L
+        val asked = mutableListOf<String>()
+        val api = object : RemoteApi {
+            override suspend fun pair() {}
+            override suspend fun press(id: String) {}
+            override suspend fun offer(id: String) = ""
+            override suspend fun sendAnswer(id: String, code: String) {}
+            override suspend fun state() = RemoteState("S", "", false, emptyList(), listOf(Item("scene", "wide", "Wide"), Item("thumbnails", "", "", versions = mapOf("wide" to version))))
+            override suspend fun picture(which: String, width: Int): ByteArray { asked += "$which $width"; return which.toByteArray() }
+            override suspend fun watchThumbnails(scenes: List<String>) { asked += "watch $scenes" }
+            override suspend fun thumbnail(id: String): ByteArray { asked += "thumb $id"; return "t$version".toByteArray() }
+        }
+        var now = 0L
+        val model = RemoteModel(MemoryPairingStore(PairingLink("http://127.0.0.1", "t")), { api }, thumbnailMs = 4000, clock = { now })
+        runBlocking {
+            model.refresh(); model.refreshPictures()
+            assertEquals(listOf("program 320", "preview 320", "watch [wide]", "thumb wide"), asked)
+            assertEquals("t1", String(model.pictures.value.scenes.getValue("wide")))
+            asked.clear(); now = 4500; model.refreshPictures()
+            assertEquals(listOf("program 320", "preview 320"), asked)      // unchanged: not fetched again, watch still fresh
+            version = 2; model.refresh(); asked.clear(); now = 9000; model.refreshPictures()
+            assertEquals(listOf("program 320", "preview 320", "watch [wide]", "thumb wide"), asked)
+        }
+        model.forget()
+        assertTrue(model.pictures.value.scenes.isEmpty())
+    }
+
     @Test fun `mute and fader go to the studio door with the header`() {
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         server.enqueue(MockResponse().setResponseCode(422).setBody("""{"ok":false,"error":"no such channel"}"""))

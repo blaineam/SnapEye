@@ -9,7 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 use studio_host::{demo, handle, HostConfig, StudioState};
 
-struct Computer(StudioState);
+/// The engine keeps its new project's name ("My show") when the demo studio loads and has no press
+/// to rename it, so this host puts the demo production's name on the state it hands out.
+struct Computer(StudioState, String);
 
 impl Controller for Computer {
     fn state(&self) -> Value {
@@ -25,7 +27,11 @@ impl Controller for Computer {
         }
     }
     fn studio(&self, request: &Value) -> Value {
-        handle(&self.0, request)
+        let mut reply = handle(&self.0, request);
+        if let Some(title) = reply.pointer_mut("/state/title") {
+            *title = json!(self.1);
+        }
+        reply
     }
 }
 
@@ -37,10 +43,13 @@ fn main() {
     let pack = demo::Pack::load(Path::new(&dir)).expect("the demo studio");
     let skipped = demo::load(&studio, &pack, &Default::default()).expect("loading it");
     eprintln!("demo studio loaded; skipped: {skipped:?}");
+    let name = pack.manifest["name"].as_str().unwrap_or("Open Desk");
+    // the pack calls itself "Open Desk (sample production)"
+    let name = name.split(" (").next().unwrap_or(name).to_owned();
     let remote = Remote::start_on(
         SocketAddr::from(([127, 0, 0, 1], 0)),
         &token,
-        Arc::new(Computer(studio)),
+        Arc::new(Computer(studio, name)),
     )
     .expect("the remote");
     println!("PORT={}", remote.port());

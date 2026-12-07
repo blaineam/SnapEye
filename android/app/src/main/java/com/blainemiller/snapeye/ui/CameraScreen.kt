@@ -9,7 +9,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.widthIn
@@ -141,11 +145,18 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
             // Reading the phase makes this run again once the camera has started and there is a track to show.
             if (phase != LinkPhase.Idle) l.videoTrack?.addSink(view)
         } }
+        // Once the picture is really going to the computer, say so where the eye is: on the picture's card.
+        if (phase == LinkPhase.Streaming) Text(
+            stringResource(R.string.camera_sending), Modifier.testTag("sending").background(Snap.Ok, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+            color = Color.White, style = MaterialTheme.typography.labelLarge,
+        )
         if (previewOnly && !showConnect) Text(stringResource(R.string.camera_sample_note), Modifier.testTag("sample-note"), color = MaterialTheme.colorScheme.secondary)
-        Text(stringResource(phaseText(phase)), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (phase != LinkPhase.Streaming) Text(stringResource(phaseText(phase)), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton({ l.switchCamera() }, Modifier.testTag("flip")) { Text(stringResource(R.string.camera_switch)) }
     }
-    if (!showConnect) OutlinedButton({ showConnect = true }, Modifier.fillMaxWidth().testTag("show-connect")) { Text(stringResource(R.string.camera_connect_show)) }
+    // Connected: the link and code have done their work, so they get out of the way.
+    if (phase == LinkPhase.Streaming) Unit
+    else if (!showConnect) OutlinedButton({ showConnect = true }, Modifier.fillMaxWidth().testTag("show-connect")) { Text(stringResource(R.string.camera_connect_show)) }
     else Card {
         Text(stringResource(R.string.camera_connect), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(offer, { offer = it }, Modifier.fillMaxWidth().testTag("offer-field"), label = { Text(stringResource(R.string.camera_link_label)) }, minLines = 2)

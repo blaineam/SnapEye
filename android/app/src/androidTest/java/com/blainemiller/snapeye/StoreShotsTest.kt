@@ -34,6 +34,8 @@ class StoreShotsTest {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("storeShots") == "true")
         // A slow emulator makes the launcher "not respond"; that dialog must not end up in a store picture.
         shell("settings put global hide_error_dialogs 1")
+        // The brand's dark studio look for the listing (the Camera and Capture tabs follow the system).
+        shell("cmd uimode night yes")
         shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
     }
 
@@ -103,6 +105,9 @@ class StoreShotsTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.onNodeWithTag("tab-remote").performClick()
                 compose.waitUntil(20_000) { compose.onAllNodesWithTagCount("control-take") > 0 }
+                // the pictures from the computer first
+                compose.waitUntil(60_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("thumb-demo-two-up"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                Thread.sleep(6_000)
                 save("remote")
                 if (compose.onAllNodesWithTagCount("titles") > 0) {
                     compose.onNodeWithTag("titles").performScrollTo()
@@ -127,8 +132,15 @@ class StoreShotsTest {
             compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("stop-camera") > 0 }
             compose.waitForIdle()
             awaitPicture()
-            save("camera")
-            compose.onNodeWithTag("stop-camera").performClick()
+            // Really connected, to a stand-in for the computer, so the picture shows the phone at work.
+            FakeComputer(context).use { computer ->
+                val link = com.blainemiller.snapeye.camera.PhoneCameraService.link.value!!
+                computer.accept(kotlinx.coroutines.runBlocking { link.answer(computer.offerCode()) })
+                compose.waitUntil(40_000) { compose.onAllNodesWithTagCount("sending") > 0 }
+                awaitPicture()
+                save("camera")
+                compose.onNodeWithTag("stop-camera").performScrollTo().performClick()
+            }
         }
         com.blainemiller.snapeye.camera.PhoneCameraService.capturerOverride = null
     }

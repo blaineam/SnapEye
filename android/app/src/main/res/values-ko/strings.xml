@@ -21,9 +21,9 @@
     <string name="continue_">계속</string>
     <string name="not_now">나중에</string>
     <string name="cancel">취소</string>
-    <string name="about_summary">스크린샷, 화면 녹화, 그리고 휴대전화를 카메라로. 아무것도 기기 밖으로 나가지 않습니다.</string>
+    <string name="about_summary">스크린샷, 화면 녹화, 그리고 휴대전화를 카메라로. 저희에게 전달되는 것은 없습니다.</string>
     <string name="privacy_title">개인정보 보호</string>
-    <string name="privacy">SnapEye는 아무것도 업로드하지 않습니다. 계정, 자체 서버, 분석 도구, 광고가 없습니다. 사진과 동영상은 이 휴대전화의 갤러리에 저장됩니다. 휴대전화 카메라와 리모컨은 사용자의 네트워크를 통해 컴퓨터와 직접 통신합니다. SnapEye의 코드는 오픈 소스입니다.</string>
+    <string name="privacy">저희에게 전달되는 것은 없습니다. 영상과 소리는 페어링한 컴퓨터로만 전송됩니다. SnapEye에는 계정, 자체 서버, 분석 도구, 광고가 없습니다. 사진과 동영상은 이 휴대전화의 갤러리에 저장되며 직접 공유할 때만 밖으로 나갑니다. SnapEye의 코드는 오픈 소스입니다.</string>
     <string name="permissions_title">각 권한의 용도</string>
     <string name="permissions">카메라: 휴대전화 카메라 사용, 컴퓨터의 코드 읽기.\n마이크: 카메라 소리와 소리가 포함된 화면 녹화.\n알림: 카메라나 화면이 사용 중임을 표시.\n화면 캡처: 시작할 때마다 Android가 확인합니다.</string>
     <string name="camera_page">휴대전화 카메라</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">이 휴대전화에서만 미리 보는 중입니다. 전송되는 것은 없습니다.</string>
     <string name="camera_connect_show">컴퓨터에 연결</string>
     <string name="camera_rationale_title">카메라와 마이크</string>
-    <string name="camera_rationale">SnapEye는 이 휴대전화의 영상과 소리를 사용자의 네트워크를 통해 컴퓨터로 바로 보냅니다. 업로드하거나 휴대전화에 녹화하지 않습니다. Android가 카메라, 마이크, 그리고 화면이 꺼져도 카메라가 켜져 있음을 알리기 위한 알림 권한을 요청합니다.</string>
+    <string name="camera_rationale">SnapEye는 이 휴대전화의 영상과 소리를 사용자의 네트워크를 통해 페어링한 컴퓨터로 보냅니다. 저희에게 전달되는 것은 없습니다. 영상과 소리는 페어링한 컴퓨터로만 전송됩니다. 휴대전화에는 녹화하지 않습니다. Android가 카메라, 마이크, 그리고 화면이 꺼져도 카메라가 켜져 있음을 알리기 위한 알림 권한을 요청합니다.</string>
     <string name="camera_switch">카메라 전환</string>
     <string name="camera_connect">연결</string>
     <string name="camera_link_label">SnapEye 링크</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">연결할 수 없습니다. SnapEye에서 새 링크를 만들어 여기에 붙여 넣으세요. 두 기기가 같은 네트워크에 있어야 합니다.</string>
     <string name="qr_title">코드 스캔용 카메라</string>
     <string name="qr_text">SnapEye는 컴퓨터 화면의 코드를 읽을 때만 카메라를 사용합니다. 영상은 저장하거나 전송하지 않습니다.</string>
-    <string name="capture_intro">이 휴대전화의 화면을 녹화하세요. 멈춘 뒤 동영상을 자르거나 정지 화면을 저장할 수 있습니다. 모두 갤러리에 보관됩니다.</string>
+    <string name="capture_intro">이 휴대전화의 화면을 녹화하세요. 멈춘 뒤 동영상을 자르거나 정지 화면을 저장할 수 있습니다. 갤러리에 저장됩니다.</string>
     <string name="capture_record">화면 녹화</string>
     <string name="capture_shot">스크린샷 찍기</string>
     <string name="capture_mic">마이크 녹음</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">여기서는 다른 앱의 소리를 녹음할 수 없습니다.</string>
     <string name="capture_no_system_mic_only">다른 앱의 소리를 사용할 수 없어 마이크만 녹음합니다.</string>
     <string name="capture_rationale_title">화면 캡처</string>
-    <string name="capture_rationale">Android가 SnapEye의 화면 녹화 또는 캡처를 허용할지 묻고, 앱 하나 또는 전체 화면을 고르게 할 수 있습니다. 사진과 동영상은 갤러리(Pictures/SnapEye 및 Movies/SnapEye)에 저장되며 다른 곳으로 가지 않습니다. 캡처 중에는 알림이 표시되며 거기서 중지할 수 있습니다.</string>
+    <string name="capture_rationale">Android가 SnapEye의 화면 녹화 또는 캡처를 허용할지 묻고, 앱 하나 또는 전체 화면을 고르게 할 수 있습니다. 사진과 동영상은 갤러리(Pictures/SnapEye 및 Movies/SnapEye)에 저장되며 직접 공유하지 않으면 어디로도 보내지 않습니다. 캡처 중에는 알림이 표시되며 거기서 중지할 수 있습니다.</string>
     <string name="bubble_title">동영상에 카메라 표시</string>
     <string name="bubble_text">전면 카메라가 담긴 작은 원형 창이 화면 위에 떠서 녹화에 포함됩니다. 다른 앱 위에 표시하도록 SnapEye를 허용해야 하며, 다음 화면은 Android의 설정입니다. 창은 원하는 곳으로 끌 수 있습니다.</string>
     <string name="bubble_label">동영상에 표시되는 내 카메라</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">온에어</string>
     <string name="remote_next">프리뷰</string>
     <string name="remote_off">선택 안 됨</string>
-    <string name="remote_scenes">장면</string>
     <string name="remote_mixer">믹서</string>
     <string name="remote_mute">음소거</string>
     <string name="remote_state_muted">음소거됨</string>
@@ -180,4 +179,12 @@
     </plurals>
     <string name="remote_computer">이 컴퓨터</string>
     <string name="tile_record">화면 녹화</string>
+    <string name="remote_rundown">런다운</string>
+    <string name="remote_cue_now" formatted="true">현재: %1$s</string>
+    <string name="remote_cue_next" formatted="true">다음: %1$s</string>
+    <string name="remote_more">더 보기</string>
+    <string name="remote_less">접기</string>
+    <string name="remote_recording">녹화 중</string>
+    <string name="remote_not_recording">녹화 안 함</string>
+    <string name="camera_sending">● 컴퓨터로 보내는 중</string>
 </resources>

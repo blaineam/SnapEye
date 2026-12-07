@@ -12,7 +12,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.blainemiller.snapeye.capture.CaptureRequests
@@ -36,8 +42,17 @@ enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVec
 
 @Composable
 fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
-    SnapEyeTheme {
-        var tab by rememberSaveable { mutableStateOf(start) }
+    var tab by rememberSaveable { mutableStateOf(start) }
+    var playing by remember { mutableStateOf(false) }
+    // As on iPhone: the studio surfaces (the remote, the player, about) are always dark; the rest follows the system.
+    val dark = isSystemInDarkTheme() || tab == Tab.Remote || tab == Tab.About || (tab == Tab.Capture && playing)
+    val view = LocalView.current
+    SideEffect {
+        // The status and navigation bar symbols must contrast with what is drawn behind them.
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+    }
+    SnapEyeTheme(dark) {
         val wantRecord by CaptureRequests.record.collectAsState()
         LaunchedEffect(wantRecord) { if (wantRecord) tab = Tab.Capture }
         Scaffold(bottomBar = {
@@ -53,7 +68,7 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
                 when (tab) {
                     Tab.Camera -> CameraScreen(scan = { r, c -> QrScanner(r, c) })
                     Tab.Remote -> RemoteScreen(remote, scan = { r, c -> QrScanner(r, c) })
-                    Tab.Capture -> CaptureScreen()
+                    Tab.Capture -> CaptureScreen(onPlaying = { playing = it })
                     Tab.About -> AboutScreen()
                 }
             }

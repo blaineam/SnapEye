@@ -76,6 +76,13 @@ class RemoteSurfaceTest {
         compose.onNodeWithTag("db-host-mic").assertTextContains("-12 dB")
     }
 
+    @Test fun `the live buttons are grouped and the rest waits behind More`() {
+        open()
+        compose.onNodeWithTag("control-record").assertExists()
+        compose.onNodeWithTag("record-state").assertTextContains("Recording")
+        compose.onNodeWithTag("control-standby").assertDoesNotExist()
+    }
+
     @Test fun `a title is shown and taken off again`() {
         open()
         tap("title-name-guest")

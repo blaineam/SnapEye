@@ -21,9 +21,9 @@
     <string name="continue_">继续</string>
     <string name="not_now">暂不</string>
     <string name="cancel">取消</string>
-    <string name="about_summary">截图、录屏,以及把手机当摄像头,任何内容都不会离开你的设备。</string>
+    <string name="about_summary">截图、录屏,以及把手机当摄像头。任何内容都不会发给我们。</string>
     <string name="privacy_title">隐私</string>
-    <string name="privacy">SnapEye 不上传任何内容。没有账号、没有自己的服务器、没有分析统计,也没有广告。图片和视频保存在本机相册中。手机摄像头和遥控功能通过你自己的网络直接与你的电脑通信。SnapEye 的代码是开源的。</string>
+    <string name="privacy">任何内容都不会发给我们:画面和声音只会传到你配对的电脑。SnapEye 没有账号、没有自己的服务器、没有分析统计,也没有广告。图片和视频保存在本机相册中,只有在你分享时才会离开手机。SnapEye 的代码是开源的。</string>
     <string name="permissions_title">各项权限的用途</string>
     <string name="permissions">摄像头:用作手机摄像头,以及读取电脑上的二维码。\n麦克风:摄像头的声音,以及带声音的录屏。\n通知:显示摄像头或屏幕正在使用。\n屏幕捕获:每次开始时由 Android 询问。</string>
     <string name="camera_page">手机摄像头</string>
@@ -40,7 +40,7 @@
     <string name="camera_sample_note">仅在本机预览,没有发送任何内容。</string>
     <string name="camera_connect_show">连接电脑</string>
     <string name="camera_rationale_title">摄像头和麦克风</string>
-    <string name="camera_rationale">SnapEye 通过你自己的网络把本机画面和声音直接发送到电脑。不会上传,也不会在手机上录制。Android 会请求摄像头和麦克风权限,以及通知权限,以便在屏幕熄灭时提示摄像头仍在工作。</string>
+    <string name="camera_rationale">SnapEye 通过你自己的网络把本机画面和声音发送到你配对的电脑。任何内容都不会发给我们:画面和声音只会传到你配对的电脑。手机上不会录制。Android 会请求摄像头和麦克风权限,以及通知权限,以便在屏幕熄灭时提示摄像头仍在工作。</string>
     <string name="camera_switch">切换摄像头</string>
     <string name="camera_connect">连接</string>
     <string name="camera_link_label">SnapEye 链接</string>
@@ -60,7 +60,7 @@
     <string name="phase_failed">无法连接。请在 SnapEye 中生成新链接并粘贴到这里。两台设备需在同一网络。</string>
     <string name="qr_title">用摄像头扫描二维码</string>
     <string name="qr_text">SnapEye 仅用摄像头读取电脑屏幕上的二维码,画面不会保存或发送。</string>
-    <string name="capture_intro">录制本机屏幕。停止后可以修剪视频或截取静帧。所有内容都保存在你的相册里。</string>
+    <string name="capture_intro">录制本机屏幕。停止后可以修剪视频或截取静帧。内容保存在你的相册里。</string>
     <string name="capture_record">录制屏幕</string>
     <string name="capture_shot">截屏</string>
     <string name="capture_mic">录制麦克风</string>
@@ -80,7 +80,7 @@
     <string name="capture_no_system">此处无法录制其他应用的声音。</string>
     <string name="capture_no_system_mic_only">此处无法录制其他应用声音,仅录制麦克风。</string>
     <string name="capture_rationale_title">捕获屏幕</string>
-    <string name="capture_rationale">Android 会请求你允许 SnapEye 录制或截取屏幕,可能让你选择单个应用或整个屏幕。图片和视频保存在相册(Pictures/SnapEye 和 Movies/SnapEye),不会发往别处。捕获期间会显示通知,可从通知停止。</string>
+    <string name="capture_rationale">Android 会请求你允许 SnapEye 录制或截取屏幕,可能让你选择单个应用或整个屏幕。图片和视频保存在相册(Pictures/SnapEye 和 Movies/SnapEye),除非你分享,否则不会发送到别处。捕获期间会显示通知,可从通知停止。</string>
     <string name="bubble_title">在视频中显示你的摄像头</string>
     <string name="bubble_text">一个显示前置摄像头的小圆窗会浮在屏幕上并录入视频。Android 需要你允许 SnapEye 显示在其他应用上层;下一个界面是系统界面。窗口可随意拖动。</string>
     <string name="bubble_label">视频中显示的你的摄像头</string>
@@ -137,7 +137,6 @@
     <string name="remote_on_air">直播中</string>
     <string name="remote_next">预览</string>
     <string name="remote_off">未选中</string>
-    <string name="remote_scenes">场景</string>
     <string name="remote_mixer">调音台</string>
     <string name="remote_mute">静音</string>
     <string name="remote_state_muted">已静音</string>
@@ -180,4 +179,12 @@
     </plurals>
     <string name="remote_computer">这台电脑</string>
     <string name="tile_record">录屏</string>
+    <string name="remote_rundown">节目流程</string>
+    <string name="remote_cue_now" formatted="true">当前:%1$s</string>
+    <string name="remote_cue_next" formatted="true">下一个:%1$s</string>
+    <string name="remote_more">更多</string>
+    <string name="remote_less">收起</string>
+    <string name="remote_recording">正在录制</string>
+    <string name="remote_not_recording">未录制</string>
+    <string name="camera_sending">● 正在发送到电脑</string>
 </resources>
