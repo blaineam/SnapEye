@@ -23,8 +23,8 @@ pub mod playback;
 pub use studio_audio_rt::inputs;
 mod media;
 mod phone;
-mod projects;
 pub mod present;
+mod projects;
 pub mod stream;
 
 use serde_json::Value;
@@ -1888,13 +1888,15 @@ impl StudioState {
         items.iter().any(|i| {
             (i["kind"] == "recording" && i["on"] == true)
                 || (i["kind"] == "stream" && (i["live"] == true || i["on"] == true))
-        }) || st["state"]["controls"]
-            .as_array()
-            .is_some_and(|c| c.iter().any(|c| (c["id"] == "record" || c["id"] == "stream") && c["active"] == true))
+        }) || st["state"]["controls"].as_array().is_some_and(|c| {
+            c.iter()
+                .any(|c| (c["id"] == "record" || c["id"] == "stream") && c["active"] == true)
+        })
     }
     /// Stop the engine; the next request starts it again from `project`.
     pub(crate) fn stop_engine(&self, project: Project) {
-        self.launched.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.launched
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         *self.next_start.lock().unwrap() = Some(project);
         *self.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
@@ -2986,7 +2988,10 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
         if let Some((id, saved)) = projects::launch_choice(state) {
             let _ = projects::restart_with(state, Some(&saved));
             if id != "last-session" {
-                state.set_current(Some((id, saved["name"].as_str().unwrap_or("My show").to_string())));
+                state.set_current(Some((
+                    id,
+                    saved["name"].as_str().unwrap_or("My show").to_string(),
+                )));
             }
         }
     }
@@ -2999,7 +3004,9 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
         let log = state.config.log.clone();
         log("studio: starting the engine");
         let t = Instant::now();
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start(&state.config, state.next_start.lock().unwrap().take()))) {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            start(&state.config, state.next_start.lock().unwrap().take())
+        })) {
             Ok(r) => {
                 log(&format!("studio: engine started in {:?}", t.elapsed()));
                 *guard = Some(r);

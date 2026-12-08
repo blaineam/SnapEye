@@ -471,7 +471,11 @@ impl Studio {
             .project
             .sources
             .iter()
-            .filter(|h| saved.sources.iter().any(|s| s.id == h.id) || h.id == "pause_card" || h.id == "visualizer")
+            .filter(|h| {
+                saved.sources.iter().any(|s| s.id == h.id)
+                    || h.id == "pause_card"
+                    || h.id == "visualizer"
+            })
             .cloned()
             .collect();
         saved.add_builtin_scenes();
@@ -1784,7 +1788,8 @@ impl Surface for Studio {
                     .ok_or_else(|| PressError::Refused("'project_apply' needs a project".into()))?;
                 let saved = Project::from_json(&saved.to_string())
                     .map_err(|e| PressError::Refused(e.to_string()))?;
-                self.apply_project(now, saved).map_err(PressError::Refused)?;
+                self.apply_project(now, saved)
+                    .map_err(PressError::Refused)?;
                 return Ok(());
             }
             "media_import" | "media_remove" | "media_clip_add" | "media_scene" | "media_set"

@@ -34,7 +34,11 @@ fn slug(name: &str) -> String {
         .chars()
         .map(|c| if c.is_alphanumeric() { c } else { '-' })
         .collect();
-    let s = s.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    let s = s
+        .split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
     if s.is_empty() {
         "project".into()
     } else {
@@ -45,7 +49,8 @@ fn slug(name: &str) -> String {
 fn read(dir: &std::path::Path, id: &str) -> Result<Value, String> {
     let text = std::fs::read_to_string(dir.join(format!("{id}.json")))
         .map_err(|_| format!("There is no saved project called '{id}'"))?;
-    let v: Value = serde_json::from_str(&text).map_err(|e| format!("That project file is damaged: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&text).map_err(|e| format!("That project file is damaged: {e}"))?;
     if v["format"] != FORMAT {
         return Err("That file is not a SnapEye Studio project".into());
     }
@@ -71,8 +76,15 @@ fn snapshot(s: &StudioState) -> Result<(Value, Vec<Value>), String> {
         .ok_or("Studio isn't open yet, so there is nothing to save")?;
     let st = handle(s, &json!({"op": "state"}));
     let items = st["state"]["items"].as_array().cloned().unwrap_or_default();
-    let opts = st["state"]["options"].as_array().cloned().unwrap_or_default();
-    let opt = |id: String| opts.iter().find(|o| o["id"] == id.as_str()).map(|o| o["value"].clone());
+    let opts = st["state"]["options"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let opt = |id: String| {
+        opts.iter()
+            .find(|o| o["id"] == id.as_str())
+            .map(|o| o["value"].clone())
+    };
     let channels = items
         .iter()
         .filter(|i| i["kind"] == "channel" && i["removable"] != false)
@@ -84,7 +96,10 @@ fn snapshot(s: &StudioState) -> Result<(Value, Vec<Value>), String> {
                 "gain": opt(format!("gain:{id}")), "pan": opt(format!("pan:{id}")), "mute": c["mute"]})
         })
         .collect();
-    Ok((serde_json::from_str(&project).map_err(|e| e.to_string())?, channels))
+    Ok((
+        serde_json::from_str(&project).map_err(|e| e.to_string())?,
+        channels,
+    ))
 }
 
 fn file(name: &str, project: Value, mixer: Vec<Value>) -> Value {
@@ -101,10 +116,15 @@ fn now_secs() -> u64 {
 /// host after changes; never an error to the person.
 pub(crate) fn autosave(s: &StudioState) {
     let Some(dir) = dir(s) else { return };
-    let Ok((project, mixer)) = snapshot(s) else { return };
+    let Ok((project, mixer)) = snapshot(s) else {
+        return;
+    };
     let name = s.current_name().unwrap_or_else(|| "Last session".into());
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join(format!("{LAST}.json")), file(&name, project, mixer).to_string());
+    let _ = std::fs::write(
+        dir.join(format!("{LAST}.json")),
+        file(&name, project, mixer).to_string(),
+    );
 }
 
 /// The `projects` item of the state: the saved projects, the open one, what opens at launch.
@@ -123,7 +143,8 @@ pub(crate) fn item(s: &StudioState) -> Value {
                 return None;
             }
             let v: Value = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
-            (v["format"] == FORMAT).then(|| json!({"id": id, "name": v["name"], "saved_at": v["saved_at"]}))
+            (v["format"] == FORMAT)
+                .then(|| json!({"id": id, "name": v["name"], "saved_at": v["saved_at"]}))
         })
         .collect();
     list.sort_by(|a, b| b["saved_at"].as_u64().cmp(&a["saved_at"].as_u64()));
@@ -162,8 +183,11 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
                 .unwrap_or_else(|| slug(&name));
             let mut project = project;
             project["name"] = json!(name);
-            std::fs::write(dir.join(format!("{pid}.json")), file(&name, project, mixer).to_string())
-                .map_err(|e| format!("Couldn't save: {e}"))?;
+            std::fs::write(
+                dir.join(format!("{pid}.json")),
+                file(&name, project, mixer).to_string(),
+            )
+            .map_err(|e| format!("Couldn't save: {e}"))?;
             s.set_current(Some((pid, name)));
             let mut st = settings(&dir);
             st["first_run_done"] = json!(true);
@@ -185,7 +209,9 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
         }
         // project_launch {id}: "last" (the one you had open), "blank", or a saved project's id.
         "project_launch" => {
-            let v = arg["id"].as_str().ok_or("Say which project opens at launch")?;
+            let v = arg["id"]
+                .as_str()
+                .ok_or("Say which project opens at launch")?;
             if v != "last" && v != "blank" {
                 read(&dir, v)?;
             }
@@ -214,7 +240,9 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
             // keep what is running safe before replacing it
             autosave(s);
             let problems = restart_with(s, saved.as_ref().map(|(_, v)| v))?;
-            s.set_current(saved.map(|(i, v)| (i, v["name"].as_str().unwrap_or("My show").to_string())));
+            s.set_current(
+                saved.map(|(i, v)| (i, v["name"].as_str().unwrap_or("My show").to_string())),
+            );
             let mut st = settings(&dir);
             st["first_run_done"] = json!(true);
             write_settings(&dir, &st);
@@ -246,7 +274,9 @@ pub(crate) fn restart_with(s: &StudioState, saved: Option<&Value>) -> Result<Vec
     struct Restoring<'a>(&'a StudioState);
     impl Drop for Restoring<'_> {
         fn drop(&mut self) {
-            self.0.restoring.store(false, std::sync::atomic::Ordering::SeqCst);
+            self.0
+                .restoring
+                .store(false, std::sync::atomic::Ordering::SeqCst);
         }
     }
     s.restoring.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -264,8 +294,12 @@ pub(crate) fn restart_with(s: &StudioState, saved: Option<&Value>) -> Result<Vec
             p.name = full.name.clone();
             p.canvas = full.canvas;
             p.fps = full.fps;
-            p.sources
-                .extend(full.sources.iter().filter(|x| matches!(x.kind, studio_core::scene::SourceKind::Color { .. })).cloned());
+            p.sources.extend(
+                full.sources
+                    .iter()
+                    .filter(|x| matches!(x.kind, studio_core::scene::SourceKind::Color { .. }))
+                    .cloned(),
+            );
             p
         }
         None => blank.clone(),
@@ -274,33 +308,56 @@ pub(crate) fn restart_with(s: &StudioState, saved: Option<&Value>) -> Result<Vec
     // the engine starts on the next request
     let st = handle(s, &json!({"op": "state"}));
     if st["ok"] != true {
-        return Err(st["error"].as_str().unwrap_or("Studio could not start").into());
+        return Err(st["error"]
+            .as_str()
+            .unwrap_or("Studio could not start")
+            .into());
     }
     let Some(v) = saved else {
         // a blank studio: one empty scene to start in
-        let r = handle(s, &json!({"op": "press", "id": "source_add", "arg": {"id": "scene-1", "name": "Scene 1", "scene": true, "kind": {"type": "phone", "peer": "scene-1"}}}));
+        let r = handle(
+            s,
+            &json!({"op": "press", "id": "source_add", "arg": {"id": "scene-1", "name": "Scene 1", "scene": true, "kind": {"type": "phone", "peer": "scene-1"}}}),
+        );
         for op in ["preview:scene-1", "cut"] {
             let _ = handle(s, &json!({"op": "press", "id": op}));
         }
-        return if r["ok"] == true { Ok(vec![]) } else { Err(r["error"].as_str().unwrap_or("refused").into()) };
+        return if r["ok"] == true {
+            Ok(vec![])
+        } else {
+            Err(r["error"].as_str().unwrap_or("refused").into())
+        };
     };
     let press = |id: &str, arg: Value| -> Result<(), String> {
         let r = handle(s, &json!({"op": "press", "id": id, "arg": arg}));
-        if r["ok"] == true { Ok(()) } else { Err(r["error"].as_str().unwrap_or("refused").to_string()) }
+        if r["ok"] == true {
+            Ok(())
+        } else {
+            Err(r["error"].as_str().unwrap_or("refused").to_string())
+        }
     };
     let mut problems = vec![];
     let full = Project::from_json(&v["project"].to_string()).map_err(|e| e.to_string())?;
     for src in &full.sources {
         use studio_core::scene::SourceKind as K;
-        if matches!(src.kind, K::Color { .. } | K::Generated { .. } | K::Media { .. }) {
+        if matches!(
+            src.kind,
+            K::Color { .. } | K::Generated { .. } | K::Media { .. }
+        ) {
             continue; // colours are alive; the built-ins exist; clips come back through the media pool
         }
         if matches!(src.kind, K::Phone { .. }) {
-            if let Err(e) = press("source_add", json!({"id": src.id, "name": src.name, "scene": false, "kind": src.kind})) {
+            if let Err(e) = press(
+                "source_add",
+                json!({"id": src.id, "name": src.name, "scene": false, "kind": src.kind}),
+            ) {
                 problems.push(format!("{}: {e}", src.name));
             }
         } else {
-            problems.push(format!("{} needs to be added again on this computer", src.name));
+            problems.push(format!(
+                "{} needs to be added again on this computer",
+                src.name
+            ));
         }
     }
     for m in &full.media {
@@ -322,12 +379,18 @@ pub(crate) fn restart_with(s: &StudioState, saved: Option<&Value>) -> Result<Vec
             continue;
         }
         if c["demo"].is_null() && c["input"].is_object() {
-            let _ = press("channel_input", json!({"id": c["id"], "device": c["input"]["device"], "channels": c["input"]["channels"]}));
+            let _ = press(
+                "channel_input",
+                json!({"id": c["id"], "device": c["input"]["device"], "channels": c["input"]["channels"]}),
+            );
         }
         let id = c["id"].as_str().unwrap_or_default();
         for (key, val) in [("gain", &c["gain"]), ("pan", &c["pan"])] {
             if !val.is_null() {
-                handle(s, &json!({"op": "set_option", "id": format!("{key}:{id}"), "value": val}));
+                handle(
+                    s,
+                    &json!({"op": "set_option", "id": format!("{key}:{id}"), "value": val}),
+                );
             }
         }
         if c["mute"] == true {
@@ -363,7 +426,10 @@ mod tests {
 
     #[test]
     fn a_project_is_saved_opened_again_and_the_last_session_opens_at_launch() {
-        let dir = std::env::temp_dir().join(format!("snapeye-projects-{}", now_secs() ^ std::process::id() as u64));
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-projects-{}",
+            now_secs() ^ std::process::id() as u64
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let s = state_in(&dir);
@@ -374,11 +440,42 @@ mod tests {
         }
         assert_eq!(items(&first, "projects")[0]["first_run"], true);
         // make a set-up
-        assert_eq!(press(&s, "source_add", json!({"id": "host", "name": "Host", "kind": {"type": "phone", "peer": "host"}}))["ok"], true);
-        assert_eq!(press(&s, "design_add", json!({"preset": "lower-third-bar", "id": "my-title", "name": "My title", "fields": {"name": "Robin"}}))["ok"], true);
-        assert_eq!(press(&s, "overlay_add", json!({"preset": "banner-top", "id": "banner-1"}))["ok"], true);
-        assert_eq!(press(&s, "channel_add", json!({"id": "host-mic", "name": "Host mic", "channels": 1, "demo": "voice"}))["ok"], true);
-        handle(&s, &json!({"op": "set_option", "id": "gain:host-mic", "value": -9}));
+        assert_eq!(
+            press(
+                &s,
+                "source_add",
+                json!({"id": "host", "name": "Host", "kind": {"type": "phone", "peer": "host"}})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            press(
+                &s,
+                "design_add",
+                json!({"preset": "lower-third-bar", "id": "my-title", "name": "My title", "fields": {"name": "Robin"}})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            press(
+                &s,
+                "overlay_add",
+                json!({"preset": "banner-top", "id": "banner-1"})
+            )["ok"],
+            true
+        );
+        assert_eq!(
+            press(
+                &s,
+                "channel_add",
+                json!({"id": "host-mic", "name": "Host mic", "channels": 1, "demo": "voice"})
+            )["ok"],
+            true
+        );
+        handle(
+            &s,
+            &json!({"op": "set_option", "id": "gain:host-mic", "value": -9}),
+        );
         let saved = press(&s, "project_save", json!({"name": "Show A"}));
         assert_eq!(saved["ok"], true, "{saved}");
         let list = items(&saved, "projects");
@@ -387,31 +484,68 @@ mod tests {
         // a blank studio has none of it
         let blank = press(&s, "project_new", Value::Null);
         assert_eq!(blank["ok"], true, "{blank}");
-        let ids = |v: &Value, k: &str| items(v, k).iter().filter_map(|i| i["id"].as_str().map(String::from)).collect::<Vec<_>>();
-        assert!(!ids(&blank, "overlay").contains(&"my-title".to_string()), "{blank}");
+        let ids = |v: &Value, k: &str| {
+            items(v, k)
+                .iter()
+                .filter_map(|i| i["id"].as_str().map(String::from))
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            !ids(&blank, "overlay").contains(&"my-title".to_string()),
+            "{blank}"
+        );
         assert!(ids(&blank, "scene").contains(&"scene-1".to_string()));
         // opening it brings it back
         let back = press(&s, "project_open", json!({"id": "show-a"}));
         assert_eq!(back["ok"], true, "{back}");
         let overlays = ids(&back, "overlay");
-        assert!(overlays.contains(&"my-title".to_string()) && overlays.contains(&"banner-1".to_string()), "{overlays:?}");
-        let title = items(&back, "overlay").into_iter().find(|o| o["id"] == "my-title").unwrap();
+        assert!(
+            overlays.contains(&"my-title".to_string())
+                && overlays.contains(&"banner-1".to_string()),
+            "{overlays:?}"
+        );
+        let title = items(&back, "overlay")
+            .into_iter()
+            .find(|o| o["id"] == "my-title")
+            .unwrap();
         assert_eq!(title["fields"]["name"], "Robin");
         assert!(ids(&back, "channel").contains(&"host-mic".to_string()));
-        let gain = back["state"]["options"].as_array().unwrap().iter().find(|o| o["id"] == "gain:host-mic").unwrap();
+        let gain = back["state"]["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "gain:host-mic")
+            .unwrap();
         assert_eq!(gain["value"].as_f64(), Some(-9.0));
-        assert!(ids(&back, "scene").contains(&"host".to_string()), "{:?}", ids(&back, "scene"));
+        assert!(
+            ids(&back, "scene").contains(&"host".to_string()),
+            "{:?}",
+            ids(&back, "scene")
+        );
         // the last session comes back by itself in a fresh run of the app
         press(&s, "project_launch", json!({"id": "last"}));
         s.save_last();
         drop(s);
         let again = state_in(&dir);
         let st = handle(&again, &json!({"op": "state"}));
-        assert!(ids(&st, "overlay").contains(&"my-title".to_string()), "{:?}", ids(&st, "overlay"));
+        assert!(
+            ids(&st, "overlay").contains(&"my-title".to_string()),
+            "{:?}",
+            ids(&st, "overlay")
+        );
         // and a project can be chosen for launch, or deleted
-        assert_eq!(press(&again, "project_launch", json!({"id": "show-a"}))["ok"], true);
+        assert_eq!(
+            press(&again, "project_launch", json!({"id": "show-a"}))["ok"],
+            true
+        );
         let del = press(&again, "project_delete", json!({"id": "show-a"}));
-        assert!(items(&del, "projects")[0]["list"].as_array().unwrap().is_empty(), "{del}");
+        assert!(
+            items(&del, "projects")[0]["list"]
+                .as_array()
+                .unwrap()
+                .is_empty(),
+            "{del}"
+        );
         assert_eq!(items(&del, "projects")[0]["launch"], "last");
         let _ = std::fs::remove_dir_all(&dir);
     }
