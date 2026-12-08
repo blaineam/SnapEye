@@ -377,6 +377,91 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra(
     i32::from(host.0.set_source_frame(id, &frame) == Some(true))
 }
 
+/// A camera buffer arrives as the sensor saw it: a phone held upright sends a picture lying on its side
+/// and says so (`WebRTC`'s `RTCVideoFrame.rotation`, a movie's rotation, an iPhone's capture connection):
+/// turn it `deg` clockwise (0, 90, 180 or 270) to stand it upright. Pixels are 4 bytes each, top row first.
+pub fn rotate_clockwise(px: &[u8], w: usize, h: usize, deg: u32) -> (usize, usize, Vec<u8>) {
+    let mut out = vec![0u8; px.len()];
+    match deg % 360 {
+        90 => {
+            // The old left column becomes the new top row, bottom to top.
+            for y in 0..h {
+                for x in 0..w {
+                    let (nx, ny) = (h - 1 - y, x);
+                    out[(ny * h + nx) * 4..][..4].copy_from_slice(&px[(y * w + x) * 4..][..4]);
+                }
+            }
+            (h, w, out)
+        }
+        180 => {
+            for i in 0..w * h {
+                out[(w * h - 1 - i) * 4..][..4].copy_from_slice(&px[i * 4..][..4]);
+            }
+            (w, h, out)
+        }
+        270 => {
+            for y in 0..h {
+                for x in 0..w {
+                    let (nx, ny) = (y, w - 1 - x);
+                    out[(ny * h + nx) * 4..][..4].copy_from_slice(&px[(y * w + x) * 4..][..4]);
+                }
+            }
+            (h, w, out)
+        }
+        _ => (w, h, px.to_vec()),
+    }
+}
+
+/// As `snapeye_studio_source_frame_bgra`, for a picture that has to be turned `rotation` degrees clockwise
+/// (0, 90, 180 or 270; any other value is read as 0) to be upright. The engine turns it, so a source's
+/// picture is always upright in scenes whatever the camera or the phone reported.
+///
+/// # Safety
+/// `h` is a live host; `source_id` is NUL-terminated; `bgra` has `stride * height` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+    rotation: u32,
+) -> i32 {
+    let (w, hh) = (width as usize, height as usize);
+    if h.is_null() || source_id.is_null() || bgra.is_null() || w == 0 || hh == 0 || stride < w * 4 {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, id, src) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(source_id),
+            std::slice::from_raw_parts(bgra, stride * hh),
+        )
+    };
+    let Ok(id) = id.to_str() else { return -1 };
+    let mut rgba = Vec::with_capacity(w * hh * 4);
+    for row in src.chunks(stride).take(hh) {
+        for px in row[..w * 4].as_chunks::<4>().0 {
+            rgba.extend_from_slice(&[px[2], px[1], px[0], if opaque != 0 { 255 } else { px[3] }]);
+        }
+    }
+    let deg = if rotation.is_multiple_of(90) {
+        rotation
+    } else {
+        0
+    };
+    let (nw, nh, rgba) = rotate_clockwise(&rgba, w, hh, deg);
+    let frame = studio_host::Frame {
+        width: nw as u32,
+        height: nh as u32,
+        rgba,
+    };
+    i32::from(host.0.set_source_frame(id, &frame) == Some(true))
+}
+
 type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
 type SinkWrite = extern "C" fn(*mut c_void, *mut c_void, *const u8, u32, u32, u32, u64) -> i32;
 type SinkFinish = extern "C" fn(*mut c_void, *mut c_void) -> i64;
@@ -678,6 +763,38 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// A 4 by 2 picture with a different colour in every pixel, upright: its first pixel is the top left.
+    fn upright() -> Vec<u8> {
+        (0..8u8)
+            .flat_map(|i| [i * 10, i * 10 + 1, i * 10 + 2, 255])
+            .collect()
+    }
+
+    #[test]
+    fn a_picture_that_arrives_on_its_side_is_stood_up() {
+        use super::rotate_clockwise as turn;
+        let up = upright();
+        // The sensor's picture is the upright one turned counter-clockwise (270 clockwise)...
+        let (sw, sh, sideways) = turn(&up, 4, 2, 270);
+        assert_eq!((sw, sh), (2, 4), "a sideways picture is tall");
+        assert_ne!(sideways, up);
+        // ...and the camera says "turn it 90 clockwise": back to the upright one.
+        assert_eq!(turn(&sideways, sw, sh, 90), (4, 2, up.clone()));
+        // The other three ways a phone is held.
+        for deg in [90, 180, 270] {
+            let (w, h, lying) = turn(&up, 4, 2, deg);
+            let back = turn(&lying, w, h, (360 - deg) % 360);
+            assert_eq!(back, (4, 2, up.clone()), "{deg}");
+        }
+        // Where pixels go: a quarter turn clockwise puts the top-left pixel at the top right.
+        let (w, _, cw) = turn(&up, 4, 2, 90);
+        assert_eq!(w, 2);
+        assert_eq!(&cw[4..8], &up[0..4], "top left goes to top right");
+        // 0 and anything else changes nothing.
+        assert_eq!(turn(&up, 4, 2, 0), (4, 2, up.clone()));
+        assert_eq!(turn(&up, 4, 2, 360), (4, 2, up));
+    }
+
     use super::*;
 
     fn call(h: *mut StudioHost, req: &str) -> serde_json::Value {
@@ -832,6 +949,35 @@ mod tests {
             assert_eq!(
                 snapeye_studio_source_frame(h, std::ptr::null(), 64, 36, px.as_ptr(), px.len()),
                 -1
+            );
+            // A sideways 4 by 2 camera buffer, turned 90 degrees on the way in (it becomes 2 by 4).
+            let sideways: Vec<u8> = (0..8u8).flat_map(|i| [i, i, i, 255]).collect();
+            assert_eq!(
+                snapeye_studio_source_frame_bgra_rotated(
+                    h,
+                    id.as_ptr(),
+                    4,
+                    2,
+                    16,
+                    sideways.as_ptr(),
+                    1,
+                    90
+                ),
+                1
+            );
+            assert_eq!(
+                snapeye_studio_source_frame_bgra_rotated(
+                    h,
+                    id.as_ptr(),
+                    4,
+                    2,
+                    4,
+                    sideways.as_ptr(),
+                    1,
+                    90
+                ),
+                -1,
+                "stride too small"
             );
             // BGRA with row padding: 2 pixels wide, stride 12.
             let bgra = [

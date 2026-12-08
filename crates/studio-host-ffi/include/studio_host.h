@@ -39,6 +39,9 @@ void snapeye_studio_mic_stop(SnapEyeStudio *h);
 int snapeye_studio_source_frame(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, const unsigned char *rgba, unsigned long len);
 // The same for a BGRA camera buffer with row padding: stride = bytes per row, opaque != 0 ignores alpha (BGRX).
 int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque);
+// The same for a picture that arrives on its side: `rotation` is the degrees (0, 90, 180, 270) to turn it clockwise
+// to stand it upright (WebRTC's RTCVideoFrame.rotation, a camera's reported orientation). The engine turns it.
+int snapeye_studio_source_frame_bgra_rotated(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque, unsigned rotation);
 // Register the app's own MP4 writer/reader (AVAssetWriter / AVAssetReader): recordings and ISO re-renders then go
 // through it ahead of GStreamer. Pass NULL for any function to clear. Contracts: see crates/studio-video/src/callbacks.rs.
 // writer: create -> handle (NULL fails); write: top-down BGRA + stride + time in microseconds, 0 ok; finish -> picture count.
