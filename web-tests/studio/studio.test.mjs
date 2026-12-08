@@ -71,13 +71,13 @@ async function open(query = "", opts = {}) {
   await page.goto(`${base}?engine=fake&clock=manual&wizard=done${query}`);
   await page.waitForSelector("#rail .railbtn");
   // Most tests drive the Preview/Take flow; the live (picture-only) mode has its own tests.
-  if (!opts.live) { await page.locator("#previewmode").click(); await page.evaluate(() => document.activeElement?.blur()); }
+  if (!opts.live && !opts.firstrun) { await page.locator("#previewmode").click(); await page.evaluate(() => document.activeElement?.blur()); }
   return page;
 }
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -1460,6 +1460,36 @@ if (want("how-it-works")) {
   check((await page.locator('[data-testid="take"]').getAttribute("title")).includes("on air") && (await page.locator('[data-testid="cut"]').getAttribute("title")).includes("no transition"), "Take and Cut say what they do when hovered", "no titles");
   await tab(page, "Rundown");
   check((await tid(page, "rundown-help").textContent()).includes("Red is the cue you are on"), "the Rundown says what a cue is and what red and green mean", "no help");
+  await page.context().close();
+}
+
+// ---- projects: first-run choice, save, open, launch choice
+if (want("projects")) {
+  const page = await open("&firstrun=1", { firstrun: true });
+  const P = () => page.evaluate(() => window.studioTest.engine.state().projects);
+  check(await tid(page, "first-sample").count() === 1 && await tid(page, "first-blank").count() === 1, "the first launch offers the sample project or a blank studio", "no choice shown");
+  check((await page.locator("#firstrun").textContent()).includes("Load the sample project") && (await page.locator("#firstrun").textContent()).includes("Start a blank studio"), "in plain words", "wording");
+  await tid(page, "first-blank").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.firstRun === false);
+  check(await page.locator("#firstrun[open]").count() === 0, "choosing closes the card and it does not come back", "still open");
+  await tab(page, "Projects");
+  check(await tid(page, "project-none").count() === 1, "no projects are saved at first", "has some");
+  await page.locator("[data-pname]").fill("Sunday show"); await tid(page, "project-save").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.list.length === 1);
+  let p = await P();
+  check(p.current.name === "Sunday show" && p.list[0].id === "sunday-show", "a studio is saved under a name", JSON.stringify(p));
+  await tid(page, "project-new").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.current === null);
+  await page.locator('[data-project="sunday-show"] [data-popen]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.current?.id === "sunday-show");
+  check(true, "a saved project opens again", "");
+  await page.locator("[data-plaunch]").selectOption("sunday-show");
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.launch === "sunday-show");
+  check((await P()).launch === "sunday-show", "which project opens at launch can be chosen", JSON.stringify(await P()));
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "projects-panel.png") });
+  await page.locator('[data-project="sunday-show"] [data-pdelete]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.list.length === 0);
+  check((await P()).launch === "last", "deleting the launch project returns to the last one", JSON.stringify(await P()));
   await page.context().close();
 }
 

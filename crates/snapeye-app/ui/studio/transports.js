@@ -14,7 +14,7 @@ export function tauriEngine() {
   const eng = remoteLike(call, raw);
   const inv = window.__TAURI__.core.invoke;
   // The sample studio: loaded on a new set-up by the app, cleared in one action.
-  eng.demo = { auto: () => inv("studio_demo", { action: "auto" }), clear: () => inv("studio_demo", { action: "clear" }), marks: () => inv("studio_demo", { action: "marks" }) };
+  eng.demo = { load: () => inv("studio_demo", { action: "load" }), auto: () => inv("studio_demo", { action: "auto" }), clear: () => inv("studio_demo", { action: "clear" }), marks: () => inv("studio_demo", { action: "marks" }) };
   // Open Studio when signing in: only where the app supports it (Windows today).
   eng.login = { get: () => inv("studio_login_get"), set: (on) => inv("studio_login_set", { on }) };
   return eng;
@@ -79,7 +79,7 @@ function remoteLike(fullCall, raw) {
 
 /** The fake engine; with ?clock=manual the test advances time, otherwise it runs in real time. */
 export function fakeEngine(params) {
-  const eng = createFakeEngine({ wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs"), designer: params.has("designer") });
+  const eng = createFakeEngine({ firstrun: params.has("firstrun"), wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs"), designer: params.has("designer") });
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };

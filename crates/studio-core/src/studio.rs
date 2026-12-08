@@ -457,6 +457,52 @@ impl Studio {
         }
     }
 
+    /// Replace this project with a saved one whose sources are all here already; see `project_apply`.
+    pub fn apply_project(&mut self, now: Micros, mut saved: Project) -> Result<(), String> {
+        if let Some(missing) = saved
+            .sources
+            .iter()
+            .find(|s| !self.project.sources.iter().any(|h| h.id == s.id))
+        {
+            return Err(format!("the source '{}' is not here yet", missing.id));
+        }
+        // A source that is here keeps the feed it has now; one that is not in the saved project goes.
+        saved.sources = self
+            .project
+            .sources
+            .iter()
+            .filter(|h| saved.sources.iter().any(|s| s.id == h.id) || h.id == "pause_card" || h.id == "visualizer")
+            .cloned()
+            .collect();
+        saved.add_builtin_scenes();
+        if let Some(p) = saved.problems().into_iter().next() {
+            return Err(format!("this project does not fit: {p}"));
+        }
+        self.transition = saved.default_transition.clone();
+        self.runner = Runner::new(saved.rundown.clone());
+        self.project = saved;
+        self.overlays_rt.clear();
+        self.bug_rt.clear();
+        self.live_layouts.clear();
+        self.rundown_undo.clear();
+        self.rundown_redo.clear();
+        self.open_show = None;
+        self.active_preset = None;
+        // On air: the first scene the person can see.
+        let first = self
+            .project
+            .scenes
+            .iter()
+            .find(|s| !s.id.starts_with("builtin") && s.id != "pause-card" && s.id != "audio-only")
+            .map(|s| s.id.clone());
+        if let Some(first) = first {
+            self.preview = Some(first);
+            self.cut(now, Origin::Manual).map_err(|e| e.to_string())?;
+            self.preview = self.program.clone();
+        }
+        Ok(())
+    }
+
     pub fn on_standby(&self) -> bool {
         self.on_standby
     }
@@ -1727,6 +1773,19 @@ impl Surface for Studio {
                     .and_then(|a| a.get("id").unwrap_or(a).as_str())
                     .ok_or_else(|| PressError::Refused("'source_remove' needs an id".into()))?;
                 self.remove_source(id)
+            }
+            // project_apply {project}: put a saved project's set-up in place of this one (scenes,
+            // layouts, titles, overlays, rundown, brand mark, media pool, shows and the rest). The
+            // sources must already be here (the host adds them first, which opens their feeds); the
+            // saved project is checked as a whole and refused, with the reason, if it does not fit.
+            "project_apply" => {
+                let saved = arg
+                    .and_then(|a| a.get("project"))
+                    .ok_or_else(|| PressError::Refused("'project_apply' needs a project".into()))?;
+                let saved = Project::from_json(&saved.to_string())
+                    .map_err(|e| PressError::Refused(e.to_string()))?;
+                self.apply_project(now, saved).map_err(PressError::Refused)?;
+                return Ok(());
             }
             "media_import" | "media_remove" | "media_clip_add" | "media_scene" | "media_set"
             | "cue_media" => {

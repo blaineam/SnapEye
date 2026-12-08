@@ -1285,3 +1285,7 @@ A slim state has one `{"kind":"catalog","name":N,"rev":R}` item per catalog. Fet
 shape again (item order differs; the `catalog` items are gone). A client that reads items by kind
 needs no other change.
 
+
+## Projects
+
+The `projects` state item: `{available, list:[{id,name,saved_at}], current:[id,name]|null, launch:"last"|"blank"|<id>, has_last, first_run}`. Presses: `project_save {name?}` (saves under the open project's name, or a new one), `project_open {id}`, `project_new` (blank studio), `project_delete {id}`, `project_launch {id}` (what opens at start: `last`, `blank` or a project id), `project_first_run {done}`. Open and new are refused while recording or streaming. The file holds the engine project JSON and the audio channels; opening starts the engine over, adds the sources and channels with the same presses a person uses, then `project_apply {project}` puts the rest in place. "Last session" is kept automatically and is what opens by default.

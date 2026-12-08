@@ -23,6 +23,7 @@ pub mod playback;
 pub use studio_audio_rt::inputs;
 mod media;
 mod phone;
+mod projects;
 pub mod present;
 pub mod stream;
 
@@ -1838,6 +1839,16 @@ impl Drop for Running {
 pub struct StudioState {
     config: HostConfig,
     running: Mutex<Option<Running>>,
+    /// The project the engine starts with next (set when a project is opened or a new one begun).
+    next_start: Mutex<Option<Project>>,
+    /// The saved project that is open: its file name and the name the person gave it.
+    current: Mutex<Option<(String, String)>>,
+    /// Whether the start-up choice (which project opens at launch) has been honoured already.
+    launched: std::sync::atomic::AtomicBool,
+    /// When the set-up was last written as "last session".
+    autosaved: Mutex<Option<Instant>>,
+    /// A project is being put in place: the half-built set-up is not saved as "last session".
+    restoring: std::sync::atomic::AtomicBool,
 }
 
 impl StudioState {
@@ -1845,9 +1856,52 @@ impl StudioState {
         StudioState {
             config,
             running: Mutex::new(None),
+            next_start: Mutex::new(None),
+            current: Mutex::new(None),
+            launched: std::sync::atomic::AtomicBool::new(false),
+            autosaved: Mutex::new(None),
+            restoring: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
+    /// The running engine's project as JSON; `None` before Studio has started.
+    pub(crate) fn project_json(&self) -> Option<String> {
+        let rig = self.running.lock().ok()?.as_ref()?.rig.clone();
+        let rig = rig.lock().ok()?;
+        Some(rig.studio().project().to_json())
+    }
+    pub(crate) fn current_project(&self) -> Option<(String, String)> {
+        self.current.lock().ok()?.clone()
+    }
+    pub(crate) fn current_name(&self) -> Option<String> {
+        self.current_project().map(|(_, n)| n)
+    }
+    pub(crate) fn set_current(&self, c: Option<(String, String)>) {
+        if let Ok(mut g) = self.current.lock() {
+            *g = c;
+        }
+    }
+    /// Recording or streaming: not a moment to swap the whole set-up.
+    pub(crate) fn busy(&self) -> bool {
+        let st = handle(self, &serde_json::json!({"op": "state"}));
+        let items = st["state"]["items"].as_array().cloned().unwrap_or_default();
+        items.iter().any(|i| {
+            (i["kind"] == "recording" && i["on"] == true)
+                || (i["kind"] == "stream" && (i["live"] == true || i["on"] == true))
+        }) || st["state"]["controls"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|c| (c["id"] == "record" || c["id"] == "stream") && c["active"] == true))
+    }
+    /// Stop the engine; the next request starts it again from `project`.
+    pub(crate) fn stop_engine(&self, project: Project) {
+        self.launched.store(true, std::sync::atomic::Ordering::SeqCst);
+        *self.next_start.lock().unwrap() = Some(project);
+        *self.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+    /// Write the set-up as "last session" now (the app calls this when its window closes).
+    pub fn save_last(&self) {
+        projects::autosave(self);
+    }
     pub fn running(&self) -> bool {
         self.running.lock().unwrap().is_some()
     }
@@ -2079,9 +2133,9 @@ fn scale_within((mw, mh): (u32, u32), w: u32, h: u32) -> (u32, u32) {
     ((width & !1).max(2), (height & !1).max(2))
 }
 
-fn start(config: &HostConfig) -> Running {
+fn start(config: &HostConfig, project: Option<Project>) -> Running {
     let log = config.log.clone();
-    let mut project = starter_project();
+    let mut project = project.unwrap_or_else(starter_project);
     apply_env_overrides(&mut project);
     let sources = project.sources.clone();
     let mut studio = Studio::new(project);
@@ -2835,6 +2889,32 @@ fn typed_words(request: &Value) -> impl Iterator<Item = &str> {
 
 /// Run one request of the wire format against the engine, starting it if this is the first.
 pub fn handle(state: &StudioState, request: &Value) -> Value {
+    let answer = handle_inner(state, request);
+    // Keep "last session" up to date after changes (at most every few seconds; not while a project
+    // is being put in place, when the set-up is half built).
+    if matches!(request["op"].as_str(), Some("press" | "set_option"))
+        && answer["ok"] == true
+        && !state.restoring.load(Ordering::SeqCst)
+    {
+        let due = state
+            .autosaved
+            .lock()
+            .map(|mut g| {
+                let go = g.is_none_or(|t| t.elapsed() > Duration::from_secs(3));
+                if go {
+                    *g = Some(Instant::now());
+                }
+                go
+            })
+            .unwrap_or(false);
+        if due {
+            projects::autosave(state);
+        }
+    }
+    answer
+}
+
+fn handle_inner(state: &StudioState, request: &Value) -> Value {
     // A picture, not a press: the newest thumbnail of a source or scene (see `thumbnails_watch`),
     // as a PNG data URI (JPEG with `"format": "jpeg"`, much smaller for a phone), or null when
     // there is none yet. It never starts the engine.
@@ -2884,6 +2964,32 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
             Err(e) => serde_json::json!({"ok": false, "error": e}),
         };
     }
+    // Project presses (save, open, new, launch) swap the whole set-up, so they run outside the lock.
+    if request["op"] == "press" {
+        if let Some(r) = request["id"]
+            .as_str()
+            .and_then(|id| projects::press(state, id, &request["arg"]))
+        {
+            let mut answer = handle(state, &serde_json::json!({"op": "state"}));
+            if let Err(e) = r {
+                answer["ok"] = serde_json::json!(false);
+                answer["error"] = serde_json::json!(e);
+            }
+            return answer;
+        }
+    }
+    // The first start of the engine opens the project chosen for launch (the last one by default).
+    if !state.launched.swap(true, Ordering::SeqCst)
+        && state.running.lock().map_or(false, |g| g.is_none())
+        && request["op"] != "stop"
+    {
+        if let Some((id, saved)) = projects::launch_choice(state) {
+            let _ = projects::restart_with(state, Some(&saved));
+            if id != "last-session" {
+                state.set_current(Some((id, saved["name"].as_str().unwrap_or("My show").to_string())));
+            }
+        }
+    }
     let asked = Instant::now();
     let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());
     let waited = asked.elapsed();
@@ -2893,7 +2999,7 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
         let log = state.config.log.clone();
         log("studio: starting the engine");
         let t = Instant::now();
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start(&state.config))) {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start(&state.config, state.next_start.lock().unwrap().take()))) {
             Ok(r) => {
                 log(&format!("studio: engine started in {:?}", t.elapsed()));
                 *guard = Some(r);
@@ -2916,6 +3022,10 @@ pub fn handle(state: &StudioState, request: &Value) -> Value {
     // A press that is slow is either waiting for the tick that holds the lock or doing slow work
     // itself: say which (the numbers show in the log of a slow machine).
     let (took, op) = (began.elapsed(), request["op"].as_str().unwrap_or("?"));
+    let mut answer = answer;
+    if let Some(items) = answer["state"]["items"].as_array_mut() {
+        items.push(projects::item(state));
+    }
     if waited + took > Duration::from_millis(100) {
         let ph = guard.as_ref().map_or([0; 4], |r| {
             std::array::from_fn(|i| r.outputs.phase_us[i].load(Ordering::Relaxed) / 1000)

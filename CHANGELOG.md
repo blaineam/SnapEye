@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+- **Studio projects.** Save the whole studio (scenes, sources, titles, overlays, cues, brand mark, audio channels) under a name, open it again, start a blank one, and choose which project opens when Studio starts (the one you had open last by default). New Settings > Projects panel; the first launch offers "Load the sample project" or "Start a blank studio". Engine presses `project_save`, `project_open`, `project_new`, `project_delete`, `project_launch`, `project_first_run` and the `projects` state item. Not saved: what is on air, live camera and microphone bindings of another computer, recordings and keys.
+
 - iPhone and iPad Studio: a phone camera now sends an upright picture however the phone is held (a portrait phone no longer sends it sideways), and a USB camera or capture card plugged into an iPad is listed as a camera next to the built-in ones. Not provable in CI (the simulator has no camera): checked on a real device before release.
 
 - Release pipeline: the Google Play step names the closed track by its name (the number from the Play Console address is not accepted by the API) and checks it before uploading, the TestFlight step leaves an internal group that already receives every build alone, a version Apple returned is resubmitted through its returned submission, and `store-finish.yml` finishes the store steps of a published release without moving its tag.

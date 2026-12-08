@@ -28,6 +28,7 @@ import { layoutsView } from "./layouts.js";
 import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./support.js";
 import { designerView } from "./designer.js";
 import { overlaysView } from "./overlays.js";
+import { projectsView } from "./projects.js";
 export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
@@ -261,6 +262,7 @@ function paintChroma(el, L, view) {
 
 views.designer = designerView;
 views.overlays = overlaysView;
+views.projects = projectsView;
 
 /* ---------------------------------------------------------------- rundown */
 // A clip's scene shows how far the clip has played.

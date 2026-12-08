@@ -289,7 +289,7 @@ pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Resu
             if cleared.exists() || std::env::var_os("SNAPEYE_NO_DEMO").is_some() {
                 return Ok(false);
             }
-            if demo::own_setup(&state)? {
+            if demo::own_setup(&state)? && !demo::loaded(&state) {
                 return Ok(false);
             }
         }
@@ -297,10 +297,12 @@ pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Resu
         "marks" => return Ok(std::env::var_os("SNAPEYE_HIDE_SAMPLE_MARKS").is_none()),
         other => return Err(format!("unknown action '{other}'")),
     }
+    let pack = demo::Pack::load(&demo_dir()?)?;
     if demo::loaded(&state) {
+        // a saved project brings its sample sources back without their pictures
+        demo::refresh_pictures(&state, &pack);
         return Ok(true);
     }
-    let pack = demo::Pack::load(&demo_dir()?)?;
     for problem in demo::load(&state, &pack, &Default::default())? {
         crate::app::log_line(&format!("studio samples: {problem}"));
     }

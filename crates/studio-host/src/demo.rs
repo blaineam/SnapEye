@@ -337,6 +337,16 @@ fn picture(file: &Path) -> Option<Frame> {
     })
 }
 
+/// Put the pack's pictures into the sample sources again (after a saved project is opened, whose
+/// sample sources start without a picture).
+pub fn refresh_pictures(s: &StudioState, pack: &Pack) {
+    for p in pack.pictures() {
+        if let Some(f) = picture(&p.file) {
+            s.set_source_frame(&p.source, &f);
+        }
+    }
+}
+
 /// Load the pack. Steps the engine refuses are collected, not fatal (a clip that cannot be probed
 /// leaves the rest in place). `skip` holds ids the person deleted by hand earlier.
 pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec<String>, String> {

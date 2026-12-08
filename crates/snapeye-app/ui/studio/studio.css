@@ -406,4 +406,5 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .panel .panel-body { overflow-x: hidden; }
 .panel .grid > *, .panel .card { min-width: 0; }
 .howto { margin: 0 0 14px; max-width: 560px; } .howto dt { font-weight: 700; margin-top: 10px; } .howto dd { margin: 2px 0 0; color: var(--muted, inherit); line-height: 1.45; }
+#firstrun { max-width: min(520px, 92vw); }
 #help { max-width: min(640px, 92vw); max-height: 86vh; overflow: auto; }

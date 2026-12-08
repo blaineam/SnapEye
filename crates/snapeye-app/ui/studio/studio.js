@@ -26,7 +26,7 @@ const GROUPS = [
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
   { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
   { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
-  { id: "settings", short: "Settings", label: "Settings", subs: [["setup", "Setup", false], ["support", "Support", false]] },
+  { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["setup", "Setup", false], ["support", "Support", false]] },
 ];
 const ICONS = {
   scenes: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
@@ -266,7 +266,23 @@ function paintLive() {
 }
 setInterval(paintLive, remote ? 400 : 100);
 // a new set-up opens with the sample studio ("ready" tells scripted captures the whole of it is in)
-if (!remote) engine.demo?.auto().then(() => { document.body.dataset.samples = "ready"; }, (e) => ctx.fail(e));
+// The very first time, the person chooses: the sample project, or a blank studio.
+const ready = () => { document.body.dataset.samples = "ready"; };
+function firstRun() {
+  const d = $("#firstrun"); if (!d || d.open) return;
+  d.innerHTML = `<h2>Welcome to SnapEye Studio</h2><p>Start with a ready-made sample project to look around, or begin with a blank studio of your own. You can load the samples later or remove them at any time, and the ? button explains how Studio works.</p>
+    <div class="row wrap"><button class="btn primary" data-testid="first-sample">Load the sample project</button><button class="btn" data-testid="first-blank">Start a blank studio</button></div>`;
+  const done = (go) => { d.close(); Promise.resolve(go()).then(() => engine.press("project_first_run", { done: true })).then(ready, (e) => ctx.fail(e)); };
+  d.querySelector("[data-testid=first-sample]").onclick = () => done(() => engine.demo?.load?.() ?? engine.demo?.auto());
+  d.querySelector("[data-testid=first-blank]").onclick = () => done(() => engine.demo?.clear?.());
+  d.addEventListener("cancel", (e) => e.preventDefault());
+  d.showModal();
+}
+if (!remote) {
+  const start = () => { const p = engine.state()?.projects; if (p?.firstRun && !params.has("nofirstrun")) { firstRun(); return true; } return false; };
+  const go = () => { if (!start()) engine.demo?.auto().then(ready, (e) => ctx.fail(e)); };
+  if (engine.state()) go(); else { const off = engine.subscribe(() => { if (!engine.state()) return; off(); go(); }); }
+}
 engine.demo?.marks?.().then((on) => document.body.classList.toggle("no-sample-marks", !on), () => {});
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
