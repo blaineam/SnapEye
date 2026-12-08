@@ -98,7 +98,7 @@ fn the_program_goes_out_at_the_destinations_size_with_sound_and_a_backup() {
         server
             .sessions()
             .first()
-            .is_some_and(|s| s.video.len() > 80)
+            .is_some_and(|s| s.video.len() > 80 && s.audio.len() > 50 && s.audio_format().is_some())
     });
     let got = server.sessions()[0].clone();
     assert_eq!(got.key, "very-secret-key-123");
