@@ -146,14 +146,28 @@ class Workflow(unittest.TestCase):
     def test_every_store_upload_job_is_live_only_and_behind_an_environment(self):
         jobs = self.jobs()
         for name in ("testflight", "play-beta", "ms-store", "play-production", "app-store-review", "flathub"):
-            if name == "ms-store":
-                # a reusable workflow: the environment lives in ms-store.yml, and that file must carry it
-                self.assertIn("uses: ./.github/workflows/ms-store.yml", jobs[name].replace("$/", "./"))
-                called = (ROOT / ".github/workflows/ms-store.yml").read_text(encoding="utf-8")
-                self.assertIn("environment: release-promote", called)
-            else:
-                self.assertIn("environment: release", jobs[name]) if name in ("testflight", "play-beta") else self.assertIn("environment: release-promote", jobs[name])
+            self.assertIn("environment: release", jobs[name]) if name in ("testflight", "play-beta") else self.assertIn("environment: release-promote", jobs[name])
             self.assertIn("live == 'true'", jobs[name], name)
+        # the Store step is a job of its own that names the environment: a called reusable workflow did not receive the
+        # environment's secrets in the v1.0.0 live run and sent nothing
+        self.assertIn("uses: ./.github/actions/ms-store-submit", jobs["ms-store"])
+        self.assertIn("secrets.MSSTORE_CLIENT_SECRET", jobs["ms-store"])
+        self.assertNotIn("workflows/ms-store.yml", jobs["ms-store"])
+
+    def test_store_finish_touches_a_store_only_when_applied_and_behind_an_environment(self):
+        text = (ROOT / ".github/workflows/store-finish.yml").read_text(encoding="utf-8")
+        body = text.split("\njobs:\n", 1)[1]
+        parts = re.split(r"\n  ([a-z0-9-]+):\n", "\n" + body)
+        jobs = {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
+        self.assertEqual(set(jobs), {"plan", "play", "testflight", "review", "msstore"})
+        self.assertNotIn("environment:", jobs["plan"])
+        self.assertNotIn("secrets.", jobs["plan"], "the plan sees no credential")
+        want = {"play": "release", "testflight": "release", "review": "release-promote", "msstore": "release-promote"}
+        for name, env in want.items():
+            self.assertIn(f"environment: {env}\n", jobs[name], name)
+            self.assertIn("inputs.apply", jobs[name], name)
+        self.assertIn("commit: 'false'", jobs["msstore"], "the Store draft is never sent to certification from here")
+        self.assertNotIn("promote", text.split("play.py", 1)[1].replace("release-promote", ""), "Play production is never touched")
 
     def test_a_tag_is_never_created_by_the_release_workflow(self):
         self.assertNotRegex(self.text, r"git tag|git push[^\n]*refs/tags")
