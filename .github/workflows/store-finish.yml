@@ -7,9 +7,15 @@ name: store-finish
 #
 #   gh workflow run store-finish.yml --ref main -f tag=v1.0.0 -f run_id=48000544163 -f build=1000099.272
 #
+# Planning (the default) runs from main. Doing it for real needs a ref the environments accept: both `release` and
+# `release-promote` deploy only from `v*` tags, so main is refused. Put a tag that release.yml does not react to, such as
+# v1.0.0-finish.1, on the commit that holds this workflow and dispatch with `--ref v1.0.0-finish.1 -f apply=true`; the scripts
+# and the store content then come from that commit.
+#
 # By default it only PLANS: the plan job prints every store call each script would make (no credentials, nothing sent) and
 # checks the inputs. Add `-f apply=true` to do it for real: the `play` and `testflight` jobs wait for the owner's approval of
-# environment `release`, the `review` job for environment `release-promote`. `-f steps=tracks` is a read-only look at the track
+# environment `release`, the `review` and `msstore` jobs (the Store draft is filled, never sent to certification) for
+# environment `release-promote`. `-f steps=tracks` is a read-only look at the track
 # names Google Play knows. Never touched here: Google Play production, Partner Center, the Microsoft Store.
 on:
   workflow_dispatch:
@@ -24,8 +30,8 @@ on:
         description: 'The build number App Store Connect already holds, e.g. 1000099.272 (checked against tag and run)'
         required: true
       steps:
-        description: 'Comma list of: tracks (read only), play, testflight, review'
-        default: 'play,testflight,review'
+        description: 'Comma list of: tracks (read only), play, testflight, review, msstore'
+        default: 'play,testflight,review,msstore'
       play_track:
         description: 'Name of the closed testing track as the Play API lists it (steps=tracks shows the names)'
         default: 'SnapEye Beta'
@@ -64,6 +70,12 @@ jobs:
           path: parts/store-android
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-windows
+          path: parts/store-windows
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
       - id: v
         name: Check the tag, the run and the build number agree
         env:
@@ -78,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           for s in $(echo "$STEPS" | tr ',' ' '); do
-            case "$s" in tracks|play|testflight|review) ;; *) echo "::error::unknown step '$s'"; exit 1 ;; esac
+            case "$s" in tracks|play|testflight|review|msstore) ;; *) echo "::error::unknown step '$s'"; exit 1 ;; esac
           done
           read -r run_number run_sha run_event < <(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.run_number) \(.head_sha) \(.event)"')
           tag_sha=$(git -C at-tag rev-parse HEAD)
@@ -101,13 +113,16 @@ jobs:
           TRACK: ${{ inputs.play_track }}
         run: |
           set -euo pipefail
-          aab=$(ls parts/store-android/*.aab)
+          aab=$(ls parts/store-android/*.aab); bundle=$(ls parts/store-windows/*.msixbundle)
           {
             echo '```'
             echo "== play.py tracks";           python3 -I scripts/release/play.py tracks
-            echo "== play.py beta (track $TRACK)"; python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$CODE" --track "$TRACK" --status draft --notes design/store-notes/play-whats-new.txt --listings | cut -c1-220 | head -60
+            echo "== play.py beta (track $TRACK)"
+            python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$CODE" --track "$TRACK" --status draft --notes design/store-notes/play-whats-new.txt --listings > beta.txt
+            cut -c1-220 beta.txt | head -40; echo "   ... $(wc -l < beta.txt) calls in all, $(grep -c 'uploadType=media' beta.txt) of them image uploads"; tail -4 beta.txt | cut -c1-220
             for p in ios macos; do echo "== asc.py testflight $p"; python3 -I scripts/release/asc.py testflight --platform "$p" --build "$BUILD"; done
             for p in ios macos; do echo "== asc.py review $p";     python3 -I scripts/release/asc.py review --platform "$p" --version "$VERSION" --build "$BUILD"; done
+            echo "== msstore.py submit (draft only, no --commit)"; python3 -I scripts/release/msstore.py submit --bundle "$bundle" | cut -c1-220
             echo '```'
           } 2>&1 | tee plan.txt | tail -150
           { echo "### Calls"; cat plan.txt; } >> "$GITHUB_STEP_SUMMARY"
@@ -188,3 +203,22 @@ jobs:
           [ -n "$ASC_KEY_B64" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] || { echo "::error::no App Store Connect key in environment release-promote"; exit 1; }
           export ASC_KEY_P8; ASC_KEY_P8=$(printf '%s' "$ASC_KEY_B64" | base64 --decode)
           for p in ios macos; do python3 -I scripts/release/asc.py --apply review --platform "$p" --version "$VERSION" --build "$WANT_BUILD"; done
+
+  msstore:
+    name: Microsoft Store draft (filled, never sent to certification)
+    needs: plan
+    if: ${{ inputs.apply && contains(inputs.steps, 'msstore') }}
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ms-store-submit
+        with:
+          run_id: ${{ inputs.run_id }}
+          github_token: ${{ github.token }}
+          commit: 'false'
+          tenant_id: ${{ secrets.MSSTORE_TENANT_ID }}
+          client_id: ${{ secrets.MSSTORE_CLIENT_ID }}
+          client_secret: ${{ secrets.MSSTORE_CLIENT_SECRET }}

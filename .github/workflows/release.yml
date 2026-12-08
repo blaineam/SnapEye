@@ -413,15 +413,26 @@ jobs:
     name: Microsoft Store submission
     needs: [plan, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
+    runs-on: ubuntu-24.04
+    environment: release-promote
     permissions:
       contents: read
-      actions: read   # the called workflow downloads an artifact from this run
-    # No secrets are passed: the called job names the `release-promote` environment itself and reads that
-    # environment's Microsoft Store secrets there (after the owner's approval).
-    uses: $/.github/workflows/ms-store.yml
-    with:
-      run_id: ${{ github.run_id }}
-      commit: ${{ vars.MSSTORE_COMMIT == 'true' }}
+      actions: read   # downloads the store-windows artifact of this run
+    # A job of its own, not a called workflow: a called workflow did not receive the environment's Microsoft Store secrets
+    # (v1.0.0: "no Microsoft Store credentials, nothing is sent"), a job that names the environment reads them directly.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/ms-store-submit
+        with:
+          run_id: ${{ github.run_id }}
+          github_token: ${{ github.token }}
+          commit: ${{ vars.MSSTORE_COMMIT == 'true' }}
+          tenant_id: ${{ secrets.MSSTORE_TENANT_ID }}
+          client_id: ${{ secrets.MSSTORE_CLIENT_ID }}
+          client_secret: ${{ secrets.MSSTORE_CLIENT_SECRET }}
 
   play-production:
     name: Google Play production

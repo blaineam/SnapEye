@@ -254,13 +254,16 @@ The tag cannot move once the GitHub release is published, so a failed or skipped
 gh workflow run store-finish.yml --ref main -f tag=vX.Y.Z -f run_id=<tag run id> -f build=<code.N the build number App Store Connect holds>
 ```
 
+That plans only. The environments accept deployments only from `v*` tags, so a real run is dispatched from a tag that
+`release.yml` ignores, put on the commit that holds the workflow (for example `vX.Y.Z-finish.1`): `--ref vX.Y.Z-finish.1 ... -f apply=true`.
+
 By default it only plans: the `plan` job checks that the tag, the run and the build number agree (the run built the tag's
 commit; `code.(run number + 100)` equals `build`), takes the Android bundle from that run's `store-android` artifact and prints
 every call each script would make, with no credentials. `-f apply=true` does it for real: `play` (closed track with the nine
 listings, no new upload if Play already holds the version code) and `testflight` (the group step only, no upload) wait for the
-owner's approval of `release`, then `review` (attach the build to the existing version and submit; a version Apple returned is
+owner's approval of `release`, then `msstore` (the Store draft, filled; `commit` is off so it is never sent to certification) and `review` (attach the build to the existing version and submit; a version Apple returned is
 resubmitted through its returned submission) waits for `release-promote`. `-f steps=tracks` only lists the track names Play
-knows. The scripts and the store content (listings, art, App Review notes) come from `main`; Google Play production, Partner
+knows. The scripts and the store content (listings, art, App Review notes) come from the dispatched commit (main for a plan); Google Play production, Partner
 Center and the Microsoft Store are never touched.
 
 An internal TestFlight group with access to all builds receives every processed build by itself; `asc.py testflight` leaves it
