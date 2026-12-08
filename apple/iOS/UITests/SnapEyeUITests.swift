@@ -49,7 +49,14 @@ final class SnapEyeUITests: XCTestCase {
         let byLabel = NSPredicate(format: "label == %@", name)
         for _ in 0..<6 {
             let button = app.buttons.matching(byLabel).firstMatch
-            if button.waitForExistence(timeout: 2), button.isHittable { button.tap(); return }
+            if button.waitForExistence(timeout: 2), button.isHittable {
+                // A tap on a slow runner can be lost (the page stayed on Camera): tap again until the tab reports it is selected.
+                for _ in 0..<3 {
+                    button.tap()
+                    if XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: button)], timeout: 4) == .completed { break }
+                }
+                return
+            }
             let text = app.staticTexts.matching(byLabel).firstMatch
             if text.exists, text.isHittable { text.tap(); return }
             let next = app.buttons["Next Page"]
