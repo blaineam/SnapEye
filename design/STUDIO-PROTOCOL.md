@@ -132,7 +132,7 @@ for the override time; pressing `auto_resume` ends that early.
 
 Clean-up (`studio_clean::surface::CleanRig`, merged like the mixer; `arg` is an object whose `id` is a mixer channel id or `master`): `cleanup_feature` (`{id, feature, on?}`, toggles when `on` is missing; features are `tone`, `level`, `noise`, `hum`, `gate`, `deess`, `room`, `feedback`, `ducking`, `masking`, and on the master `limiter` and `loudness`), `cleanup_strength` (`{id, feature, value}`, 0 to 1), `cleanup_bypass` (`{id, on?}`, the A/B switch), `cleanup_learn` (`{id}`, a Learn pass), `cleanup_freeze` (`{id, on?}`, hold what was learned), `cleanup_loudness` (`{id: "master", preset, lufs?, truePeak?}` with `preset` one of `broadcast`, `web`, `web_loud` (also accepted as `webloud`), `podcast`, `custom`). State: one `cleanup` item per feed with `source`, `bypass`, `frozen`, `learn` (`idle`, `learning`, `learned`), `features` (`on`, `strength`, and `working`, a 0 to 1 meter that is read live) and, on the master, `loudness` (`preset`, `lufs`, `truePeak`). It offers no options.
 
-Mixer (`studio_audio::Mixer`): `mute:<channel>`, `solo:<channel>`, `mutebus:<bus>`; options
+Mixer (`studio_audio::Mixer`): `mute:<channel>`, `solo:<channel>` (a listen: see "Listening" below; it never changes the program), `mutebus:<bus>`; options
 `gain:<channel>` (dB), `pan:<channel>` (-100 to 100), `busgain:<bus>` (dB).
 
 Cameras (`studio_camera::surface::CameraRig`, merged like the mixer; `arg` is an object that
@@ -265,6 +265,7 @@ plugin_add
 plugin_remove
 plugin_bypass
 monitor:<channel>
+monitor_program
 cam_set
 cam_ptz
 cam_ptz_stop
@@ -747,6 +748,24 @@ removed and re-added with `pactl`); 2 is checked by recording the output sink's 
 
 Host side: `HostConfig::on_monitor(left, right)` receives the monitor bus (not delayed) to play on
 the host's headphone output; `HostConfig::on_audio` stays the program.
+
+### Listening (monitor, solo, program)
+
+The monitor bus is separate from the program, so nothing here can reach a stream or a recording.
+- `monitor:<channel>` sends a channel to the monitor, after its fader and mute, as the program has it.
+- `solo:<channel>` is a listen (PFL): while any channel is soloed the monitor carries only the soloed
+  channels, **before their faders and mute**, centred, so a muted microphone can still be checked.
+  It changes nothing on the program. A host with no monitor bus has nothing to hear a solo with: its
+  `solo:` controls come back `disabled` and the press is refused.
+- `monitor_program` (toggle option): the program mix is also heard in the monitor. A solo overrides it
+  while it is active. There is one audio mix, so "preview" sound is the program's.
+- `busgain:monitor` and `mutebus:monitor` set the monitor's level and mute.
+- Where the monitor plays: Windows and Linux hosts play it themselves on the system default or the
+  output `monitor_output` names. An app that plays it itself (macOS through
+  `snapeye_studio_new_monitored`) reports its outputs with the press
+  `output_devices {devices: [{id, name}]}` (whenever they change; a chosen output that disappears falls
+  back to the default) and plays on the output the option `monitor_output` (a `select`, `""` is the
+  default) names. These two are not in the `ids` block above because only hosts that play offer them.
 
 ## Layouts
 

@@ -92,6 +92,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Browser camera page is now the phone side of Studio pairing: paste or scan the code (vendored jsQR, Apache-2.0), H.264 preferred, answer as text and QR (vendored qrcode-generator, MIT), Disconnect and reconnect with a new code.
 
 ### Added
+- Studio listening: `solo:<channel>` is now a listen to the monitor (before the fader and mute, centred) and never changes the program or a recording; `monitor_program` adds the program to the monitor; apps that play the monitor themselves report their outputs with `output_devices` and play on the `monitor_output` choice. A host with no monitor shows its solo buttons disabled.
 - Studio mixer: choosing a real input for a sample channel takes it over (its sample sound stops, its meter follows the input), and channel items say `input_name` and `source` so rows show the device and label sample sound honestly.
 - Studio host C interface: `snapeye_studio_new_monitored` hands the monitor bus to the app, so the macOS app can play it (and only then offers the switch).
 - Studio monitoring on Windows and Linux: channels switched to monitor play on the default output or a chosen one, with its own level. Off to begin with, and no output is opened until something is monitored. Where nothing can play it (macOS, iOS for now) the monitor switch is not shown. Hands-on check: bind a microphone, switch on Monitor with headphones, speak.

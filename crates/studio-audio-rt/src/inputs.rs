@@ -33,7 +33,7 @@ pub const MAX_SLOTS: usize = 8;
 pub const MAX_CHANNELS: usize = 32;
 /// The most a binding can name: one channel of an interface, or two (a stereo source summed).
 const MAX_BOUND: usize = 2;
-pub const MONITOR_BUS: &str = "monitor";
+pub use studio_audio::mixer::MONITOR_BUS;
 
 /// An input device the host reported.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +49,20 @@ struct Binding {
     device: String,
     /// 1-based channel numbers of the device.
     channels: Vec<u32>,
+}
+
+/// What the monitor plays besides the channels sent to it. Cloning shares it.
+#[derive(Clone, Default)]
+pub struct Listen {
+    program: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Listen {
+    /// Whether the program mix is also heard in the monitor (the option `monitor_program`). The
+    /// host adds it to the monitor block unless something is soloed (a solo is heard alone).
+    pub fn program(&self) -> bool {
+        self.program.load(std::sync::atomic::Ordering::SeqCst)
+    }
 }
 
 /// A bound channel: what a capture has to read and where the sound goes.
@@ -115,6 +129,7 @@ pub struct InputsSurface {
     other: Box<dyn PluginHost + Send>,
     catalog: Vec<PluginInfo>,
     wiring: Wiring,
+    listen: Listen,
     chans: BTreeMap<String, Chan>,
     demos: Demos,
 }
@@ -164,6 +179,7 @@ impl InputsSurface {
             catalog: vec![],
             other,
             wiring: Wiring::default(),
+            listen: Listen::default(),
             chans: BTreeMap::new(),
             demos: Arc::new(Mutex::new(BTreeMap::new())),
         };
@@ -222,6 +238,11 @@ impl InputsSurface {
         for c in self.chans.values_mut() {
             c.forced = None;
         }
+    }
+
+    /// What else the monitor plays (see [`Listen`]).
+    pub fn listen(&self) -> Listen {
+        self.listen.clone()
     }
 
     /// The shared view a capture uses (see [`Wiring`]).
@@ -745,6 +766,11 @@ impl InputsSurface {
                     .audio
                     .lock()
                     .map_err(|_| refused("The engine stopped"))?;
+                if id.starts_with("solo:") && !a.mixer_ref().has_monitor() {
+                    return Err(refused(
+                        "Solo is heard in the monitor output, and this host has none",
+                    ));
+                }
                 a.mixer().press(now, id, arg)
             }
         }
@@ -844,6 +870,11 @@ impl Surface for InputsSurface {
             }
         }
         if has_monitor {
+            v.options.push(OptionView::toggle(
+                "monitor_program",
+                "Hear the program in the monitor",
+                self.listen.program(),
+            ));
             for i in &v.items.clone() {
                 if i["kind"] == "channel" {
                     let id = i["id"].as_str().unwrap_or("");
@@ -853,6 +884,14 @@ impl Surface for InputsSurface {
                         &format!("Monitor {name}"),
                         monitored.iter().any(|m| m == id),
                     ));
+                }
+            }
+        }
+        if !has_monitor {
+            // a solo is heard in the monitor: with none, there is nothing for it to do
+            for c in &mut v.controls {
+                if c.id.starts_with("solo:") {
+                    c.disabled = true;
                 }
             }
         }
@@ -889,6 +928,25 @@ impl Surface for InputsSurface {
     }
 
     fn set_option(&mut self, now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
+        if id == "monitor_program" {
+            let on = value
+                .as_bool()
+                .or_else(|| value.as_f64().map(|v| v >= 0.5))
+                .ok_or_else(|| refused(format!("bad value for '{id}'")))?;
+            let has = self
+                .audio
+                .lock()
+                .map_err(|_| refused("The engine stopped"))?
+                .mixer_ref()
+                .has_monitor();
+            if !has {
+                return Err(refused("This host has no monitor output"));
+            }
+            self.listen
+                .program
+                .store(on, std::sync::atomic::Ordering::SeqCst);
+            return Ok(());
+        }
         if let Some(ch) = id.strip_prefix("monitor:") {
             // a toggle arrives as a boolean, or as 0 and 1 from the Apple apps
             let on = value

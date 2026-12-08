@@ -2178,6 +2178,7 @@ fn start(config: &HostConfig) -> Running {
     let clean = inputs_surface.clean_rig();
     let demos = inputs_surface.demos();
     let wiring = inputs_surface.wiring();
+    let listen = inputs_surface.listen();
     if let Ok(mut g) = rig.lock() {
         g.audio = Some(audio.clone());
     }
@@ -2296,8 +2297,10 @@ fn start(config: &HostConfig) -> Running {
         .with(CameraManager::new(store))
         .with(stream::StreamSurface::new(broadcaster.clone(), stream_file))
         .with(chat_surface);
+    // which output the monitor plays on: ours, or the app's (it reports its outputs)
     let surface = match &player {
         Some(p) => surface.with(p.surface()),
+        None if config.on_monitor.is_some() => surface.with(playback::external_surface()),
         None => surface,
     };
     let scene_ids = surface.scene_ids();
@@ -2607,11 +2610,25 @@ fn start(config: &HostConfig) -> Running {
                             f(&out.program.l, &out.program.r);
                         }
                         if let Some(m) = out.live.get(inputs::MONITOR_BUS) {
+                            // the program too, when asked for, unless a solo is being heard alone
+                            let with_program = listen.program() && !a.mixer_ref().any_solo();
+                            let (l, r): (std::borrow::Cow<[f32]>, std::borrow::Cow<[f32]>) =
+                                if with_program {
+                                    let mix = |m: &[f32], p: &[f32]| -> Vec<f32> {
+                                        m.iter().zip(p).map(|(a, b)| a + b).collect()
+                                    };
+                                    (
+                                        mix(&m.l, &out.program.l).into(),
+                                        mix(&m.r, &out.program.r).into(),
+                                    )
+                                } else {
+                                    ((&m.l[..]).into(), (&m.r[..]).into())
+                                };
                             if let Some(f) = &on_monitor {
-                                f(&m.l, &m.r);
+                                f(&l, &r);
                             }
                             if let Some(f) = &play_monitor {
-                                f(&m.l, &m.r);
+                                f(&l, &r);
                             }
                         }
                         audio_done += 1600;
@@ -3264,6 +3281,131 @@ mod tests {
             &json!({"op": "set_option", "id": "monitor:mic1", "value": true}),
         );
         assert_eq!(r["ok"], false, "{r}");
+        s.stop();
+    }
+
+    #[test]
+    fn listening_in_the_monitor_never_reaches_the_program() {
+        let _turn = heavy();
+        let prog = Arc::new(Mutex::new(0.0f64));
+        let mon = Arc::new(Mutex::new(0.0f64));
+        let energy = |m: &Arc<Mutex<f64>>| -> AudioHook {
+            let m = m.clone();
+            Arc::new(move |l: &[f32], r: &[f32]| {
+                let e: f64 = l.iter().chain(r).map(|v| f64::from(*v).powi(2)).sum();
+                *m.lock().unwrap() += e;
+            })
+        };
+        let s = StudioState::new(HostConfig {
+            on_audio: Some(energy(&prog)),
+            on_monitor: Some(energy(&mon)),
+            ..HostConfig::default()
+        });
+        let ok = |r: Value| assert_eq!(r["ok"], true, "{r}");
+        ok(handle(&s, &json!({"op": "state"})));
+        ok(handle(
+            &s,
+            &json!({"op": "press", "id": "channel_add", "arg": {"id": "m", "name": "Music", "demo": "music"}}),
+        ));
+        // how much sound the program and the monitor made over a stretch
+        let over = |ms: u64| -> (f64, f64) {
+            let (p0, m0) = (*prog.lock().unwrap(), *mon.lock().unwrap());
+            std::thread::sleep(Duration::from_millis(ms));
+            (*prog.lock().unwrap() - p0, *mon.lock().unwrap() - m0)
+        };
+        let (p, m) = over(1500);
+        assert!(
+            p > 0.0 && m == 0.0,
+            "the program plays, nothing is monitored: {p} {m}"
+        );
+        // hearing the program in the monitor
+        ok(handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor_program", "value": true}),
+        ));
+        let (p, m) = over(1500);
+        assert!(
+            p > 0.0 && m > p * 0.3,
+            "the monitor has the program too: {p} {m}"
+        );
+        ok(handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor_program", "value": false}),
+        ));
+        // listening to a channel that is muted on the program: heard in the monitor, still off the program
+        ok(handle(&s, &json!({"op": "press", "id": "mute:m"})));
+        ok(handle(&s, &json!({"op": "press", "id": "solo:m"})));
+        std::thread::sleep(Duration::from_millis(300));
+        let (p, m) = over(1500);
+        assert!(m > 0.0, "the soloed channel is heard in the monitor: {m}");
+        assert!(p < 1e-6, "and the program stays as it was, silent: {p}");
+        // a solo is heard alone, even with the program switched on for the monitor
+        ok(handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor_program", "value": true}),
+        ));
+        let (p, m) = over(1500);
+        assert!(p < 1e-6 && m > 0.0, "{p} {m}");
+        // the channel list says what is soloed
+        let st = handle(&s, &json!({"op": "state"}));
+        assert!(st["state"]["controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == "solo:m" && c["active"] == true && c["disabled"] != true));
+        s.stop();
+    }
+
+    #[test]
+    fn a_host_with_no_monitor_disables_solo_and_refuses_it() {
+        let _turn = heavy();
+        let s = StudioState::default();
+        let st = handle(&s, &json!({"op": "state"}));
+        let solo = st["state"]["controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == "solo:mic1")
+            .cloned()
+            .unwrap();
+        assert_eq!(solo["disabled"], true, "{solo}");
+        let r = handle(&s, &json!({"op": "press", "id": "solo:mic1"}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("monitor"), "{r}");
+        let r = handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor_program", "value": true}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        s.stop();
+    }
+
+    #[test]
+    fn an_app_that_plays_the_monitor_reports_its_outputs_through_the_protocol() {
+        let _turn = heavy();
+        let s = StudioState::new(HostConfig {
+            on_monitor: Some(Arc::new(|_, _| {})),
+            ..HostConfig::default()
+        });
+        handle(&s, &json!({"op": "state"}));
+        let r = handle(
+            &s,
+            &json!({"op": "press", "id": "output_devices", "arg": {"devices": [{"id": "hp", "name": "Headphones"}]}}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        let opt = r["state"]["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "monitor_output")
+            .cloned()
+            .unwrap();
+        assert_eq!(opt["choices"].as_array().unwrap().len(), 2);
+        let r = handle(
+            &s,
+            &json!({"op": "set_option", "id": "monitor_output", "value": "hp"}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
         s.stop();
     }
 

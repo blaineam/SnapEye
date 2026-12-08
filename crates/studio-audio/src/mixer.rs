@@ -16,6 +16,10 @@ use crate::db::{db_to_gain, pan_gains, soft_clip};
 use crate::delay::{compensation, DelayLine};
 use crate::meter::{Levels, Meter};
 
+/// The bus that headphones and a separate monitor output play. Solo listens here (pre-fader,
+/// centred) and never changes the other buses: soloing a microphone does not touch the broadcast.
+pub const MONITOR_BUS: &str = "monitor";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BusSend {
     pub bus: Id,
@@ -82,6 +86,8 @@ pub struct Stereo {
 struct ChannelState {
     cfg: Channel,
     applied: f32,
+    /// The gain of this channel's listen (solo) feed to the monitor bus, ramped.
+    listen_applied: f32,
     latency: u32,
     delay: DelayLine,
     meter: Meter,
@@ -110,6 +116,7 @@ impl Mixer {
                 .into_iter()
                 .map(|c| ChannelState {
                     applied: 0.0,
+                    listen_applied: 0.0,
                     latency: 0,
                     delay: DelayLine::new(max_delay),
                     meter: Meter::default(),
@@ -127,6 +134,16 @@ impl Mixer {
                 .collect(),
             total_latency: 0,
         }
+    }
+
+    /// Whether any channel is being listened to (solo).
+    pub fn any_solo(&self) -> bool {
+        self.channels.iter().any(|c| c.cfg.solo)
+    }
+
+    /// Whether there is a monitor bus: solo has somewhere to be heard.
+    pub fn has_monitor(&self) -> bool {
+        self.buses.iter().any(|b| b.cfg.id == MONITOR_BUS)
     }
 
     pub fn channel_mut(&mut self, id: &str) -> Option<&mut Channel> {
@@ -156,6 +173,7 @@ impl Mixer {
         }
         self.channels.push(ChannelState {
             applied: 0.0,
+            listen_applied: 0.0,
             latency: 0,
             delay: DelayLine::new(self.rate as usize),
             meter: Meter::default(),
@@ -226,7 +244,8 @@ impl Mixer {
     /// short one, is treated as silent for the missing part.
     pub fn process(&mut self, inputs: &[(&str, &[f32])], frames: usize) -> BTreeMap<Id, Stereo> {
         let dt = frames as f32 / self.rate as f32;
-        let any_solo = self.channels.iter().any(|c| c.cfg.solo);
+        let any_solo = self.any_solo();
+        let monitor_ix = self.buses.iter().position(|b| b.cfg.id == MONITOR_BUS);
         let mut sums: Vec<Stereo> = self
             .buses
             .iter()
@@ -244,7 +263,8 @@ impl Mixer {
             }
             c.meter.update(&work, dt);
             c.delay.process(&mut work);
-            let audible = !c.cfg.mute && (!any_solo || c.cfg.solo);
+            // solo is a listen: it does not silence anything on the program
+            let audible = !c.cfg.mute;
             let target = if audible {
                 db_to_gain(c.cfg.gain_db)
             } else {
@@ -255,6 +275,10 @@ impl Mixer {
                 let Some(bi) = self.buses.iter().position(|b| b.cfg.id == send.bus) else {
                     continue;
                 };
+                // while something is soloed the monitor bus carries only the solo (below)
+                if any_solo && send.bus == MONITOR_BUS {
+                    continue;
+                }
                 let sg = db_to_gain(send.gain_db);
                 let out = &mut sums[bi];
                 for (i, s) in work.iter().enumerate() {
@@ -264,6 +288,20 @@ impl Mixer {
                 }
             }
             c.applied = target;
+            // the listen feed: the soloed channels, before their faders and mute, centred
+            if let Some(mi) = monitor_ix {
+                let want = if any_solo && c.cfg.solo { 1.0 } else { 0.0 };
+                if want != 0.0 || c.listen_applied != 0.0 {
+                    let (cl, cr) = pan_gains(0.0);
+                    let out = &mut sums[mi];
+                    for (i, s) in work.iter().enumerate() {
+                        let g = ramp(c.listen_applied, want, i, frames);
+                        out.l[i] += s * g * cl;
+                        out.r[i] += s * g * cr;
+                    }
+                }
+                c.listen_applied = want;
+            }
         }
         let mut result = BTreeMap::new();
         for (b, mut out) in self.buses.iter_mut().zip(sums) {
@@ -539,13 +577,59 @@ mod tests {
     }
 
     #[test]
-    fn solo_silences_the_others_and_unsolo_restores() {
+    fn solo_is_a_listen_on_the_monitor_bus_and_never_changes_the_program() {
         let mut m = mixer();
+        let before = settled(&mut m, 0.5, 0.25);
+        let (pl, pr) = (before["program"].l[0], before["program"].r[0]);
+        assert!(
+            before["monitor"].l.iter().all(|&s| s == 0.0),
+            "nothing is monitored to begin with"
+        );
+        // solo a muted channel with its fader far down: it is still heard in the monitor, before the fader
         m.channel_mut("a").unwrap().solo = true;
-        let o = settled(&mut m, 0.5, 0.5);
-        assert!(o["program"].r.iter().all(|&s| s.abs() < 1e-6) && o["program"].l[0] > 0.4);
+        m.channel_mut("a").unwrap().mute = true;
+        m.channel_mut("a").unwrap().gain_db = -60.0;
+        let o = settled(&mut m, 0.5, 0.25);
+        // the program lost only the muted channel; the solo silenced nothing
+        let b_only = o["program"].l[0] + o["program"].r[0];
+        assert!(
+            b_only > 0.05 && b_only < pl + pr - 0.05,
+            "b still on the program: {b_only}"
+        );
+        let (ml, mr) = (o["monitor"].l[0], o["monitor"].r[0]);
+        assert!((ml - mr).abs() < 1e-6, "centred");
+        assert!(
+            (ml * 2.0f32.sqrt() - 0.5).abs() < 0.05,
+            "a, before its fader and mute, and only a: {ml}"
+        );
         m.channel_mut("a").unwrap().solo = false;
-        assert!(settled(&mut m, 0.5, 0.5)["program"].r[0] > 0.4);
+        m.channel_mut("a").unwrap().mute = false;
+        m.channel_mut("a").unwrap().gain_db = 0.0;
+        let back = settled(&mut m, 0.5, 0.25);
+        assert!(
+            (back["program"].l[0] - pl).abs() < 1e-6 && (back["program"].r[0] - pr).abs() < 1e-6
+        );
+        assert!(
+            back["monitor"].l.iter().all(|&s| s.abs() < 1e-6),
+            "and the monitor is quiet again"
+        );
+    }
+
+    #[test]
+    fn solo_with_no_monitor_bus_does_nothing_to_the_program() {
+        let mut m = Mixer::new(
+            48_000,
+            vec![
+                Channel::new("a", "A", "program"),
+                Channel::new("b", "B", "program"),
+            ],
+            vec![Bus::new("program", "Program")],
+        );
+        assert!(!m.has_monitor());
+        let before = settled(&mut m, 0.5, 0.25);
+        m.channel_mut("a").unwrap().solo = true;
+        let after = settled(&mut m, 0.5, 0.25);
+        assert_eq!(before["program"].l[0], after["program"].l[0]);
     }
 
     #[test]

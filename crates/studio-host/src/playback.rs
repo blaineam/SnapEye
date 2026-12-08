@@ -113,6 +113,7 @@ impl Playback {
     pub fn surface(&self) -> PlaybackSurface {
         PlaybackSurface {
             choice: self.choice.clone(),
+            external: false,
         }
     }
 }
@@ -207,6 +208,17 @@ fn run(
 /// The option `monitor_output`: which output the monitor plays on ("" is the system default).
 pub struct PlaybackSurface {
     choice: Arc<Mutex<Choice>>,
+    /// The app plays the monitor itself and reports its outputs (`output_devices`).
+    external: bool,
+}
+
+/// For an app that plays the monitor itself (the macOS app through the C interface): it reports
+/// its output devices with the press `output_devices` and plays on the one `monitor_output` names.
+pub fn external_surface() -> PlaybackSurface {
+    PlaybackSurface {
+        choice: Arc::new(Mutex::new(Choice::default())),
+        external: true,
+    }
 }
 
 impl Surface for PlaybackSurface {
@@ -226,8 +238,38 @@ impl Surface for PlaybackSurface {
         }
     }
 
-    fn press(&mut self, _now: Micros, id: &str, _arg: Option<&Value>) -> Result<(), PressError> {
-        Err(PressError::Unknown(id.into()))
+    fn press(&mut self, _now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
+        if id != "output_devices" || !self.external {
+            return Err(PressError::Unknown(id.into()));
+        }
+        let list = arg
+            .and_then(|a| a.get("devices"))
+            .and_then(Value::as_array)
+            .ok_or_else(|| PressError::Refused("output_devices needs a devices list".into()))?;
+        if list.len() > 64 {
+            return Err(PressError::Refused("That is too many devices".into()));
+        }
+        let mut outputs: Vec<(String, String)> = vec![];
+        for d in list {
+            let id = d.get("id").and_then(Value::as_str).unwrap_or("");
+            if id.is_empty() || id.len() > 200 || outputs.iter().any(|(i, _)| i == id) {
+                return Err(PressError::Refused(
+                    "Each output needs its own id of up to 200 characters".into(),
+                ));
+            }
+            let name = d.get("name").and_then(Value::as_str).unwrap_or(id);
+            outputs.push((id.into(), name.chars().take(80).collect()));
+        }
+        let mut c = self.choice.lock().unwrap_or_else(|e| e.into_inner());
+        // a chosen output that is gone falls back to the system default
+        if c.device
+            .as_ref()
+            .is_some_and(|d| !outputs.iter().any(|(i, _)| i == d))
+        {
+            c.device = None;
+        }
+        c.outputs = outputs;
+        Ok(())
     }
 
     fn set_option(&mut self, _now: Micros, id: &str, value: &Value) -> Result<(), PressError> {
@@ -549,6 +591,47 @@ mod tests {
             t.elapsed() < Duration::from_millis(100),
             "the mixer is never held up"
         );
+    }
+
+    #[test]
+    fn an_app_that_plays_the_monitor_itself_reports_its_outputs_and_reads_the_choice() {
+        let mut s = external_surface();
+        let r =
+            |s: &mut PlaybackSurface, v: serde_json::Value| s.press(0, "output_devices", Some(&v));
+        assert!(r(&mut s, serde_json::json!({"devices": [{"id": "a", "name": "Speakers"}, {"id": "b", "name": "Headphones"}]})).is_ok());
+        let o = &s.state().options[0];
+        assert_eq!(o.id, "monitor_output");
+        assert_eq!(o.choices.len(), 3, "the default and two outputs");
+        assert!(matches!(
+            s.set_option(0, "monitor_output", &"nowhere".into()),
+            Err(PressError::Refused(_))
+        ));
+        s.set_option(0, "monitor_output", &"b".into()).unwrap();
+        assert_eq!(s.state().options[0].value, "b");
+        // unplugged: the choice falls back to the system default
+        r(
+            &mut s,
+            serde_json::json!({"devices": [{"id": "a", "name": "Speakers"}]}),
+        )
+        .unwrap();
+        assert_eq!(s.state().options[0].value, "");
+        assert!(matches!(
+            r(
+                &mut s,
+                serde_json::json!({"devices": [{"id": "a"}, {"id": "a"}]})
+            ),
+            Err(PressError::Refused(_))
+        ));
+        // a host that plays the monitor itself does not take them
+        let p = Playback::start(Fake::default()).unwrap();
+        assert!(matches!(
+            p.surface().press(
+                0,
+                "output_devices",
+                Some(&serde_json::json!({"devices": []}))
+            ),
+            Err(PressError::Unknown(_))
+        ));
     }
 
     #[test]
