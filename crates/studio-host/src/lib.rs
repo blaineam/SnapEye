@@ -4961,11 +4961,11 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(20));
             }
         };
-        for _ in 0..100 {
-            if s.program_frame().is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        // The first picture is the event waited for (a starved runner took 5 s to make one: first
+        // use of the GPU path and the fonts); the wall-clock bound only catches a hang.
+        let first = Instant::now();
+        while s.program_frame().is_none() && first.elapsed() < Duration::from_secs(120) {
+            std::thread::sleep(Duration::from_millis(20));
         }
         assert!(s.program_frame().is_some(), "the first picture arrives");
         assert!(settle(false), "no mark before it is put up");
@@ -5506,7 +5506,9 @@ mod tests {
 
         // The choice can be widened again.
         press("stream_select", json!({}));
-        assert_eq!(stream()["selection"]["limited"], false);
+        wait("the choice is widened", &|| {
+            stream()["selection"]["limited"] == false
+        });
         press("stream_stop", Value::Null);
     }
 
