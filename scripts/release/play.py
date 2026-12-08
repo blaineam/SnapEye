@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Google Play Publishing API: upload the AAB to a testing track, and promote a version code to production.
 
-  play.py beta    --aab FILE --version-code N [--track-id ID] [--status draft|completed] [--notes FILE] [--listings] [--apply]
+  play.py tracks  [--apply]                      list the app's tracks as the API names them (read only)
+  play.py beta    --aab FILE --version-code N [--track NAME] [--status draft|completed] [--notes FILE] [--listings] [--apply]
   play.py promote --version-code N [--fraction 0.2] [--track production] [--apply]
 
 Dry run unless --apply. Credentials: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (the JSON key's contents) in the environment.
@@ -11,21 +12,24 @@ design/store-notes/play/<locale>/, release notes from each whats-new.txt) and th
 (phone, 7-inch and 10-inch screenshots, the feature graphic) plus the icon android/store/play-icon-512.png, then reads the
 listings and the track back. The track is the CLOSED testing track "SnapEye Beta": on a personal developer account production
 needs a closed test with at least 12 opted-in testers for 14 days first.
-Defaults are SnapEye's: package com.blainemiller.snapeye and the closed-testing track "SnapEye Beta"
-(track id 4697760218920853307). A brand-new app can only take `draft` releases until its first review passes.
+Defaults are SnapEye's: package com.blainemiller.snapeye and the closed-testing track "SnapEye Beta". The API names a custom
+closed track by its name; the number in the Play Console address (4697760218920853307) is NOT an API track id ("Track not
+found", the first live run). The track is looked up in the edit's own track list before anything is uploaded, so a wrong name
+stops the run at once and says which names exist. A brand-new app can only take `draft` releases until its first review passes.
 """
 import argparse
 import json
 import os
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import Client, die, jwt  # noqa: E402
 
 PACKAGE = "com.blainemiller.snapeye"
-BETA_TRACK_ID = "4697760218920853307"
+BETA_TRACK = "SnapEye Beta"   # the closed testing track's name; its Play Console number is not accepted by the API
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
 
@@ -107,25 +111,58 @@ def edit(client, tok, package):
     return h, eid
 
 
+def track_url(package, eid, track):
+    return f"{API}/{package}/edits/{eid}/tracks/{urllib.parse.quote(track, safe='')}"
+
+
+def edit_tracks(client, h, package, eid, wanted=None):
+    """The edit's tracks (the names the API accepts). In a dry run the wanted name stands in."""
+    got = client.call("GET", f"{API}/{package}/edits/{eid}/tracks", h, placeholder={"tracks": [{"track": wanted or BETA_TRACK, "releases": []}]}).get("tracks") or []
+    return got
+
+
+def resolve_track(client, h, package, eid, wanted):
+    """Refuse a track name the API does not list, before a single byte is uploaded."""
+    names = [t.get("track") for t in edit_tracks(client, h, package, eid, wanted)]
+    if wanted not in names:
+        die(f"Google Play has no track named {wanted!r} for {package}; the API lists: {names}. Pass the right one with --track.")
+    return wanted
+
+
+def tracks(client, a):
+    """Read only: what Play calls each track and what is on it. The edit is deleted, nothing is changed."""
+    tok = token(client)
+    h, eid = edit(client, tok, a.package)
+    for t in edit_tracks(client, h, a.package, eid):
+        print(f"track {t.get('track')!r}: " + json.dumps([[r.get("name"), r.get("status"), r.get("versionCodes")] for r in t.get("releases", [])]))
+    client.call("DELETE", f"{API}/{a.package}/edits/{eid}", h, None, ok=(200, 204))
+
+
 def beta(client, a):
     listings = load_listings() if a.listings else None
     tok = token(client)
     h, eid = edit(client, tok, a.package)
+    track = resolve_track(client, h, a.package, eid, a.track)
     code = a.version_code
     if listings:
         write_listings(client, h, a.package, eid, listings)
     if a.aab:
-        data = Path(a.aab).read_bytes() if client.apply else b""
-        up = client.call("POST", f"{UPLOAD}/{a.package}/edits/{eid}/bundles?uploadType=media",
-                         {**h, "Content-Type": "application/octet-stream"}, data, placeholder={"versionCode": code})
-        if client.apply and int(up["versionCode"]) != code:
-            die(f"Play stored version code {up['versionCode']}, expected {code}")
+        # A bundle Play already holds under this version code is not uploaded again (Play refuses a second one).
+        held = client.call("GET", f"{API}/{a.package}/edits/{eid}/bundles", h, placeholder={"bundles": []}).get("bundles") or []
+        if any(int(b.get("versionCode", -1)) == code for b in held):
+            print(f"Play already holds a bundle with version code {code}: not uploaded again")
+        else:
+            data = Path(a.aab).read_bytes() if client.apply else b""
+            up = client.call("POST", f"{UPLOAD}/{a.package}/edits/{eid}/bundles?uploadType=media",
+                             {**h, "Content-Type": "application/octet-stream"}, data, placeholder={"versionCode": code})
+            if client.apply and int(up["versionCode"]) != code:
+                die(f"Play stored version code {up['versionCode']}, expected {code}")
     release = {"name": a.name or f"{code}", "status": a.status, "versionCodes": [str(code)]}
     if listings:
         release["releaseNotes"] = [{"language": lang, "text": item["whats-new"]} for lang, item in listings.items()]
     elif a.notes:
         release["releaseNotes"] = [{"language": "en-US", "text": Path(a.notes).read_text(encoding="utf-8")[:500]}]
-    client.call("PUT", f"{API}/{a.package}/edits/{eid}/tracks/{a.track_id}", h, {"track": a.track_id, "releases": [release]})
+    client.call("PUT", track_url(a.package, eid, track), h, {"track": track, "releases": [release]})
     if listings and client.apply:
         got = client.call("GET", f"{API}/{a.package}/edits/{eid}/listings", h).get("listings", [])
         want = sorted(listings)
@@ -133,8 +170,8 @@ def beta(client, a):
             die(f"Play holds listings for {sorted(x.get('language') for x in got)}, expected {want}")
     client.call("POST", f"{API}/{a.package}/edits/{eid}:commit", h, None)
     if client.apply:
-        track = client.call("GET", f"{API}/{a.package}/tracks/{a.track_id}", h).get("releases", [])
-        print(f"Play track {a.track_id} (closed testing): " + json.dumps([[r.get("name"), r.get("status"), r.get("versionCodes")] for r in track])
+        got = client.call("GET", f"{API}/{a.package}/tracks/{urllib.parse.quote(track, safe='')}", h).get("releases", [])
+        print(f"Play track {track!r} (closed testing): " + json.dumps([[r.get("name"), r.get("status"), r.get("versionCodes")] for r in got])
               + (f"; {len(listings)} listings with images" if listings else ""))
 
 
@@ -158,11 +195,12 @@ def main(argv, client=None):
     b = sub.add_parser("beta")
     b.add_argument("--aab")
     b.add_argument("--version-code", type=int, required=True)
-    b.add_argument("--track-id", default=BETA_TRACK_ID)
+    b.add_argument("--track", "--track-id", dest="track", default=BETA_TRACK, help="the closed track's name as the API lists it (play.py tracks)")
     b.add_argument("--status", choices=["draft", "completed"], default="draft")
     b.add_argument("--notes")
     b.add_argument("--listings", action="store_true", help="also write the nine-language listing and images in the same edit")
     b.add_argument("--name")
+    sub.add_parser("tracks")
     p = sub.add_parser("promote")
     p.add_argument("--version-code", type=int, required=True)
     p.add_argument("--track", default="production")
@@ -170,7 +208,7 @@ def main(argv, client=None):
     p.add_argument("--name")
     a = ap.parse_args(argv)
     client = client or Client(a.apply)
-    (beta if a.cmd == "beta" else promote)(client, a)
+    {"beta": beta, "promote": promote, "tracks": tracks}[a.cmd](client, a)
     return 0
 
 

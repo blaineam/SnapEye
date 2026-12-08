@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Release pipeline: the Google Play step names the closed track by its name (the number from the Play Console address is not accepted by the API) and checks it before uploading, the TestFlight step leaves an internal group that already receives every build alone, a version Apple returned is resubmitted through its returned submission, and `store-finish.yml` finishes the store steps of a published release without moving its tag.
+
 - Windows: opening Studio (or settings, a picture or a recording) by starting SnapEye again while it is running no longer sometimes gives a blank white window.
 - Windows replay buffer: a saved replay could be missing about two seconds from the middle when the save landed just after the buffer started a new piece. Fixed.
 

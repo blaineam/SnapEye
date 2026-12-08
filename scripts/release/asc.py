@@ -2,6 +2,7 @@
 """App Store Connect API steps that follow the upload (the upload itself is `xcrun altool` in release.yml).
 
   asc.py [--apply] testflight --platform ios|macos --build N.RUN --group "Name"   wait for the build, add it to a beta group(s)
+                                                                                    (an internal group with access to all builds already has it)
   asc.py [--apply] review     --platform ios|macos --version X.Y.Z --build N.RUN  attach the build and submit for App Review
 
 Dry run unless --apply. Credentials: ASC_KEY_P8 (the .p8 text), ASC_KEY_ID, ASC_ISSUER_ID in the environment.
@@ -62,6 +63,9 @@ def find_build(client, h, app, platform, build, wait):
     return poll(ready, f"build {build} to finish processing", timeout=wait, every=30)
 
 
+INTERNAL_GROUP_422 = "Cannot add internal group to a build"
+
+
 def testflight(client, a, wait=2400):
     h = auth(client)
     app = app_id(client, h)
@@ -79,8 +83,24 @@ def testflight(client, a, wait=2400):
         if not groups:
             die("this app has no internal TestFlight group: create one in App Store Connect")
     for g in groups:
-        client.call("POST", f"{BASE}/v1/betaGroups/{g['id']}/relationships/builds", h,
-                    {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
+        attrs = g.get("attributes") or {}
+        name = attrs.get("name") or g["id"]
+        internal = attrs.get("isInternalGroup") is True
+        # An internal group with access to all builds takes every processed build by itself, and Apple refuses to add one
+        # by hand ("Cannot add internal group to a build", 422): nothing to do, and not a failure.
+        if internal and attrs.get("hasAccessToAllBuilds") is True:
+            print(f"TestFlight group {name!r} is internal with access to all builds: {a.platform} build {a.build} reaches it by itself")
+            continue
+        try:
+            client.call("POST", f"{BASE}/v1/betaGroups/{g['id']}/relationships/builds", h,
+                        {"data": [{"type": "builds", "id": build}]}, ok=(200, 204))
+        except SystemExit as e:
+            # Any other internal group answers the same 422 when it takes builds without being asked; only that exact answer
+            # for an internal group is accepted, every other failure still stops the job.
+            if internal and INTERNAL_GROUP_422 in str(e.code):
+                print(f"TestFlight group {name!r} is internal and takes builds itself (422 \"{INTERNAL_GROUP_422}\"): {a.platform} build {a.build}")
+                continue
+            raise
 
 
 EDITABLE = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
@@ -124,14 +144,24 @@ def review(client, a, wait=2400):
         client.call("PATCH", f"{BASE}/v1/appStoreReviewDetails/{rd['id']}", h,
                     {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": attrs}})
     client.call("PATCH", f"{BASE}/v1/appStoreVersions/{vid}/relationships/build", h, {"data": {"type": "builds", "id": build}}, ok=(200, 204))
-    # An open submission with nothing in it (left by an earlier try) is reused; a second one cannot be opened.
-    open_subs = get(client, h, f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]={plat}&filter[state]=READY_FOR_REVIEW")["data"]
+    # An open submission (left by an earlier try) is reused; a second one cannot be opened. A submission Apple returned with
+    # issues (UNRESOLVED_ISSUES: the version was rejected, e.g. Guideline 2.1 Information Needed) is the one the Resolution
+    # Center's "Resubmit to App Review" continues: its rejected items are marked resolved, then it is submitted again with
+    # the new build attached to the same version.
+    open_subs = get(client, h, f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]={plat}&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES")["data"]
+    open_subs.sort(key=lambda x: (x.get("attributes") or {}).get("state") != "READY_FOR_REVIEW")
+    returned = bool(open_subs) and (open_subs[0].get("attributes") or {}).get("state") == "UNRESOLVED_ISSUES"
     if open_subs:
         sub = open_subs[0]["id"]
     else:
         sub = client.call("POST", f"{BASE}/v1/reviewSubmissions", h, {"data": {"type": "reviewSubmissions", "attributes": {"platform": plat},
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}, placeholder={"data": {"id": "SUB"}})["data"]["id"]
     items = client.call("GET", f"{BASE}/v1/reviewSubmissions/{sub}/items", h, placeholder={"data": []}).get("data") or []
+    if returned:
+        for it in items:
+            if (it.get("attributes") or {}).get("resolved") is not True:
+                client.call("PATCH", f"{BASE}/v1/reviewSubmissionItems/{it['id']}", h,
+                            {"data": {"type": "reviewSubmissionItems", "id": it["id"], "attributes": {"resolved": True}}})
     if not items:
         client.call("POST", f"{BASE}/v1/reviewSubmissionItems", h, {"data": {"type": "reviewSubmissionItems",
             "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},

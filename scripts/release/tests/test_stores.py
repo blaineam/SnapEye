@@ -1,4 +1,6 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -73,7 +75,7 @@ class Play(unittest.TestCase):
         c = common.Client(False, transport=lambda *a: calls.append(a) or (500, {}), log=lambda *_: None)
         play.main(["beta", "--version-code", "10099", "--aab", "/nonexistent.aab"], client=c)
         self.assertEqual(calls, [])
-        self.assertEqual([m for m, _, _ in c.calls], ["POST", "POST", "PUT", "POST"])
+        self.assertEqual([m for m, _, _ in c.calls], ["POST", "GET", "GET", "POST", "PUT", "POST"])
 
     def test_beta_upload_sequence_targets_the_beta_track(self):
         pem, _ = keypair("rsa")
@@ -81,11 +83,13 @@ class Play(unittest.TestCase):
         aab = Path(tempfile.mkdtemp()) / "a.aab"
         aab.write_bytes(b"aab")
         rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("POST", "/edits"): (200, {"id": "E1"}),
+                        ("GET", "/edits/E1/tracks"): (200, {"tracks": [{"track": "internal"}, {"track": "SnapEye Beta"}]}),
                         ("POST", "bundles"): (200, {"versionCode": 10099})})
         c = common.Client(True, transport=rec)
         play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab)], client=c)
         put = [s for s in rec.seen if s[0] == "PUT"][0]
-        self.assertIn("/edits/E1/tracks/4697760218920853307", put[1])
+        self.assertTrue(put[1].endswith("/edits/E1/tracks/SnapEye%20Beta"), "the track is named, and a space is quoted")
+        self.assertEqual(put[2]["track"], "SnapEye Beta")
         self.assertEqual(put[2]["releases"][0]["status"], "draft")
         self.assertEqual(put[2]["releases"][0]["versionCodes"], ["10099"])
         self.assertTrue([1 for m, u, _ in rec.seen if u.endswith("edits/E1:commit")])
@@ -95,7 +99,8 @@ class Play(unittest.TestCase):
         os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"] = json.dumps({"private_key": pem, "client_email": "sa@x.iam"})
         aab = Path(tempfile.mkdtemp()) / "a.aab"
         aab.write_bytes(b"aab")
-        rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("POST", "/edits"): (200, {"id": "E1"}), ("POST", "bundles"): (200, {"versionCode": 7})})
+        rec = Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("POST", "/edits"): (200, {"id": "E1"}), ("POST", "bundles"): (200, {"versionCode": 7}),
+                        ("GET", "/edits/E1/tracks"): (200, {"tracks": [{"track": "SnapEye Beta"}]})})
         with self.assertRaises(SystemExit):
             play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab)], client=common.Client(True, transport=rec))
         self.assertFalse([s for s in rec.seen if s[0] == "PUT"])
@@ -106,6 +111,7 @@ class Play(unittest.TestCase):
         langs = [{"language": v} for v in play.LANGS.values()]
         return Recorder({("POST", "oauth2"): (200, {"access_token": "T"}), ("POST", "/edits"): (200, {"id": "E1"}),
                          ("POST", "bundles"): (200, {"versionCode": 10099}), ("GET", "/edits/E1/listings"): (200, {"listings": langs}),
+                         ("GET", "/edits/E1/tracks"): (200, {"tracks": [{"track": "SnapEye Beta"}]}),
                          ("GET", "/tracks/"): (200, {"releases": [{"name": "r", "status": "draft", "versionCodes": ["10099"]}]})})
 
     def test_listings_are_written_in_nine_languages_with_images_in_the_same_edit(self):
@@ -124,6 +130,35 @@ class Play(unittest.TestCase):
         self.assertEqual(sorted(n["language"] for n in track["releases"][0]["releaseNotes"]), sorted(play.LANGS.values()))
         self.assertTrue([1 for m, u, _ in rec.seen if m == "POST" and u.endswith("edits/E1:commit")])
         self.assertTrue([1 for m, u, _ in rec.seen if m == "GET" and "/tracks/" in u], "the track is read back after the commit")
+
+    def test_a_track_the_api_does_not_list_stops_the_run_before_any_upload(self):
+        # the first live run used the number from the Play Console address and got "Track not found" after nine minutes of uploads
+        rec = self.listing_server()
+        rec.answers[("GET", "/edits/E1/tracks")] = (200, {"tracks": [{"track": "internal"}, {"track": "SnapEye Beta"}]})
+        aab = Path(tempfile.mkdtemp()) / "a.aab"
+        aab.write_bytes(b"aab")
+        err = io.StringIO()
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(err):
+            play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab), "--listings", "--track", "4697760218920853307"],
+                      client=common.Client(True, transport=rec))
+        self.assertIn("SnapEye Beta", err.getvalue(), "the error names the tracks that exist")
+        self.assertFalse([u for m, u, _ in rec.seen if m != "GET" and ("/listings" in u or "bundles" in u or "/tracks/" in u or u.endswith(":commit"))],
+                         "nothing is uploaded, written or committed")
+
+    def test_a_bundle_play_already_holds_is_not_uploaded_again(self):
+        rec = self.listing_server()
+        rec.answers[("GET", "/edits/E1/bundles")] = (200, {"bundles": [{"versionCode": 10099}]})
+        aab = Path(tempfile.mkdtemp()) / "a.aab"
+        aab.write_bytes(b"aab")
+        play.main(["--apply", "beta", "--version-code", "10099", "--aab", str(aab)], client=common.Client(True, transport=rec))
+        self.assertFalse([1 for m, u, _ in rec.seen if m == "POST" and "bundles" in u])
+        self.assertTrue([1 for m, u, _ in rec.seen if m == "PUT" and "/tracks/" in u])
+
+    def test_tracks_lists_the_names_and_changes_nothing(self):
+        rec = self.listing_server()
+        play.main(["--apply", "tracks"], client=common.Client(True, transport=rec))
+        self.assertEqual({m for m, u, _ in rec.seen if "oauth2" not in u} - {"GET", "POST", "DELETE"}, set())
+        self.assertEqual([m for m, u, _ in rec.seen if "edits" in u and m != "GET" and "oauth2" not in u], ["POST", "DELETE"], "an edit is opened and discarded, never committed")
 
     def test_incomplete_art_stops_before_any_request(self):
         import shutil
@@ -185,6 +220,31 @@ class Asc(unittest.TestCase):
         self.assertTrue(any("filter[isInternalGroup]=true" in u for _, u, _ in rec.seen), "default targets the internal groups")
         self.assertTrue(any("filter[version]=10099.5" in u for _, u, _ in rec.seen))
 
+    def test_an_internal_group_with_access_to_all_builds_is_left_alone(self):
+        # the first live run: POST .../relationships/builds -> 422 "Cannot add internal group to a build"
+        group = {"id": "G1", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": True}}
+        for platform in ("ios", "macos"):
+            rec = self.server({("GET", "betaGroups"): (200, {"data": [group]}),
+                               ("POST", "relationships/builds"): (422, {"errors": [{"detail": "Cannot add internal group to a build."}]})})
+            asc.main(["--apply", "testflight", "--platform", platform, "--build", "1000099.272"], client=common.Client(True, transport=rec))
+            self.assertFalse([1 for m, _, _ in rec.seen if m == "POST"], f"{platform}: nothing is added by hand")
+
+    def test_that_exact_422_is_accepted_for_an_internal_group_only(self):
+        refused = (422, {"errors": [{"title": "Builds cannot be assigned to this internal group.", "detail": "Cannot add internal group to a build."}]})
+        internal = {"id": "G1", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": False}}
+        rec = self.server({("GET", "betaGroups"): (200, {"data": [internal]}), ("POST", "relationships/builds"): refused})
+        asc.main(["--apply", "testflight", "--platform", "macos", "--build", "1.1"], client=common.Client(True, transport=rec))
+        external = {"id": "G2", "attributes": {"name": "Public", "isInternalGroup": False}}
+        rec = self.server({("GET", "betaGroups"): (200, {"data": [external]}), ("POST", "relationships/builds"): refused})
+        with self.assertRaises(SystemExit):
+            asc.main(["--apply", "testflight", "--platform", "ios", "--build", "1.1"], client=common.Client(True, transport=rec))
+
+    def test_any_other_failure_adding_a_build_still_stops_the_job(self):
+        internal = {"id": "G1", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": False}}
+        rec = self.server({("GET", "betaGroups"): (200, {"data": [internal]}), ("POST", "relationships/builds"): (409, {"errors": [{"detail": "conflict"}]})})
+        with self.assertRaises(SystemExit):
+            asc.main(["--apply", "testflight", "--platform", "ios", "--build", "1.1"], client=common.Client(True, transport=rec))
+
     def test_the_pinned_record_must_be_the_snapeye_bundle(self):
         rec = self.server({("GET", "/v1/apps/6842521947"): (200, {"data": {"id": "6842521947", "attributes": {"bundleId": "com.example.other"}}})})
         with self.assertRaises(SystemExit):
@@ -239,6 +299,20 @@ class Asc(unittest.TestCase):
         asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1.1"], client=common.Client(True, transport=rec))
         self.assertFalse([1 for m, u, _ in rec.seen if m == "POST" and u.endswith("/v1/reviewSubmissions")])
         self.assertTrue([1 for m, u, _ in rec.seen if m == "PATCH" and u.endswith("/reviewSubmissions/S9")])
+
+    def test_a_version_apple_returned_gets_the_new_build_and_is_resubmitted(self):
+        # iOS 1.0.0 was returned under Guideline 2.1: same version, new build, the returned submission continues
+        rec = self.server({("GET", "/v1/apps/6842521947/appStoreVersions?"): (200, {"data": [{"id": "V1", "attributes": {"appStoreState": "REJECTED"}}]}),
+                           ("GET", "/v1/reviewSubmissions?"): (200, {"data": [{"id": "S7", "attributes": {"state": "UNRESOLVED_ISSUES"}}]}),
+                           ("GET", "/v1/reviewSubmissions/S7/items"): (200, {"data": [{"id": "I1", "attributes": {"state": "REJECTED", "resolved": False}}]}),
+                           ("GET", "/v1/reviewSubmissions/S7"): (200, {"data": {"attributes": {"state": "WAITING_FOR_REVIEW"}}})})
+        asc.main(["--apply", "review", "--platform", "ios", "--version", "1.0.0", "--build", "1000099.272"], client=common.Client(True, transport=rec))
+        order = [(m, u.split("v1/")[-1].split("?")[0]) for m, u, _ in rec.seen if m != "GET"]
+        self.assertEqual(order, [("PATCH", "appStoreReviewDetails/RD1"), ("PATCH", "appStoreVersions/V1/relationships/build"),
+                                 ("PATCH", "reviewSubmissionItems/I1"), ("PATCH", "reviewSubmissions/S7")])
+        self.assertEqual([b for m, u, b in rec.seen if u.endswith("reviewSubmissionItems/I1")][0]["data"]["attributes"], {"resolved": True})
+        self.assertFalse([1 for m, u, _ in rec.seen if m == "POST"], "no new version, no second submission")
+        self.assertTrue(any("UNRESOLVED_ISSUES" in u for _, u, _ in rec.seen))
 
     def test_a_version_already_waiting_for_review_is_not_submitted_again(self):
         rec = self.server({("GET", "/v1/apps/6842521947/appStoreVersions?"): (200, {"data": [{"id": "V1", "attributes": {"appStoreState": "WAITING_FOR_REVIEW"}}]})})

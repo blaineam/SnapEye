@@ -1,0 +1,190 @@
+name: store-finish
+# Finishes the store steps of a release whose tag run published the GitHub release but failed or skipped some store jobs
+# (v1.0.0: TestFlight group step and Google Play beta failed, App Review and Play production were skipped). It does NOT move
+# the tag and does NOT build or upload a build: the builds are already in App Store Connect, and the Android bundle is taken
+# from the artifacts of the run that built it. Scripts and store content (listings, art, App Review notes) come from this
+# workflow's own ref (main); the version and the build number come from the tag and the run.
+#
+#   gh workflow run store-finish.yml --ref main -f tag=v1.0.0 -f run_id=48000544163 -f build=1000099.272
+#
+# By default it only PLANS: the plan job prints every store call each script would make (no credentials, nothing sent) and
+# checks the inputs. Add `-f apply=true` to do it for real: the `play` and `testflight` jobs wait for the owner's approval of
+# environment `release`, the `review` job for environment `release-promote`. `-f steps=tracks` is a read-only look at the track
+# names Google Play knows. Never touched here: Google Play production, Partner Center, the Microsoft Store.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag whose version this finishes, e.g. v1.0.0'
+        required: true
+      run_id:
+        description: 'Id of the tag run that holds the store-android artifact (and built the Apple builds)'
+        required: true
+      build:
+        description: 'The build number App Store Connect already holds, e.g. 1000099.272 (checked against tag and run)'
+        required: true
+      steps:
+        description: 'Comma list of: tracks (read only), play, testflight, review'
+        default: 'play,testflight,review'
+      play_track:
+        description: 'Name of the closed testing track as the Play API lists it (steps=tracks shows the names)'
+        default: 'SnapEye Beta'
+      apply:
+        description: 'Do it for real (waits for the environment approvals). Off: plan only.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: store-finish
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan (checks the inputs, prints every call, sends nothing)
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          path: at-tag
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-android
+          path: parts/store-android
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - id: v
+        name: Check the tag, the run and the build number agree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.run_id }}
+          WANT_BUILD: ${{ inputs.build }}
+          STEPS: ${{ inputs.steps }}
+          TRACK_NAME: ${{ inputs.play_track }}
+          APPLY: ${{ inputs.apply }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for s in $(echo "$STEPS" | tr ',' ' '); do
+            case "$s" in tracks|play|testflight|review) ;; *) echo "::error::unknown step '$s'"; exit 1 ;; esac
+          done
+          read -r run_number run_sha run_event < <(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.run_number) \(.head_sha) \(.event)"')
+          tag_sha=$(git -C at-tag rev-parse HEAD)
+          [ "$run_sha" = "$tag_sha" ] || { echo "::error::run $RUN_ID built $run_sha but $TAG is $tag_sha"; exit 1; }
+          export GITHUB_RUN_NUMBER=$run_number
+          version=$(at-tag/scripts/version.sh core); code=$(at-tag/scripts/version.sh code); build=$(at-tag/scripts/version.sh build)
+          [ "$build" = "$WANT_BUILD" ] || { echo "::error::build computed from $TAG and run $RUN_ID is $build, not $WANT_BUILD"; exit 1; }
+          [ "$TAG" = "v$version" ] || { echo "::error::tag $TAG is not v$version"; exit 1; }
+          ls parts/store-android/*.aab
+          { echo "version=$version"; echo "code=$code"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "## Store finish plan"
+            echo "- version **$version**, version code **$code**, build **$build** (run $RUN_ID #$run_number, commit \`${tag_sha:0:8}\`, $run_event)"
+            echo "- steps: \`$STEPS\`; Play track: \`$TRACK_NAME\`; apply: **$APPLY**"
+            echo "- scripts and store content from \`${GITHUB_SHA:0:8}\` (${GITHUB_REF_NAME}); nothing below is sent"
+          } >> "$GITHUB_STEP_SUMMARY"
+          { echo "BUILD=$build"; echo "CODE=$code"; echo "VERSION=$version"; } >> "$GITHUB_ENV"
+      - name: Every call each step would make (dry run, no credentials)
+        env:
+          TRACK: ${{ inputs.play_track }}
+        run: |
+          set -euo pipefail
+          aab=$(ls parts/store-android/*.aab)
+          {
+            echo '```'
+            echo "== play.py tracks";           python3 -I scripts/release/play.py tracks
+            echo "== play.py beta (track $TRACK)"; python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$CODE" --track "$TRACK" --status draft --notes design/store-notes/play-whats-new.txt --listings | cut -c1-220 | head -60
+            for p in ios macos; do echo "== asc.py testflight $p"; python3 -I scripts/release/asc.py testflight --platform "$p" --build "$BUILD"; done
+            for p in ios macos; do echo "== asc.py review $p";     python3 -I scripts/release/asc.py review --platform "$p" --version "$VERSION" --build "$BUILD"; done
+            echo '```'
+          } 2>&1 | tee plan.txt | tail -150
+          { echo "### Calls"; cat plan.txt; } >> "$GITHUB_STEP_SUMMARY"
+
+  play:
+    name: Google Play closed testing (the AAB and the nine-language listing)
+    needs: plan
+    if: ${{ inputs.apply && (contains(inputs.steps, 'play') || contains(inputs.steps, 'tracks')) }}
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-android
+          path: parts/store-android
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Name the tracks, then upload (the track name is checked before anything is uploaded)
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+          TRACK: ${{ inputs.play_track }}
+          CODE: ${{ needs.plan.outputs.code }}
+          STEPS: ${{ inputs.steps }}
+        run: |
+          set -euo pipefail
+          [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::no Play service account in environment release"; exit 1; }
+          python3 -I scripts/release/play.py --apply tracks
+          case ",$STEPS," in *,play,*) ;; *) exit 0 ;; esac
+          python3 -I scripts/release/play.py --apply beta --aab parts/store-android/*.aab --version-code "$CODE" --track "$TRACK" \
+            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt --listings
+          echo "### Google Play: closed testing \`$TRACK\` (status \`${STATUS:-draft}\`), version code $CODE, listings in nine languages" >> "$GITHUB_STEP_SUMMARY"
+
+  testflight:
+    name: TestFlight group, no upload (the builds are already in App Store Connect)
+    needs: plan
+    if: ${{ inputs.apply && contains(inputs.steps, 'testflight') }}
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for each build and make sure the internal group has it
+        env:
+          ASC_KEY_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          WANT_BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_B64" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] || { echo "::error::no App Store Connect key in environment release"; exit 1; }
+          export ASC_KEY_P8; ASC_KEY_P8=$(printf '%s' "$ASC_KEY_B64" | base64 --decode)
+          for p in ios macos; do python3 -I scripts/release/asc.py --apply testflight --platform "$p" --build "$WANT_BUILD"; done
+
+  review:
+    name: App Review submission (iOS resubmitted, Mac)
+    needs: [plan, testflight]
+    if: ${{ !cancelled() && inputs.apply && contains(inputs.steps, 'review') && needs.plan.result == 'success' && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    environment: release-promote
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Attach the build to the version and submit for review
+        env:
+          ASC_KEY_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          WANT_BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_B64" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] || { echo "::error::no App Store Connect key in environment release-promote"; exit 1; }
+          export ASC_KEY_P8; ASC_KEY_P8=$(printf '%s' "$ASC_KEY_B64" | base64 --decode)
+          for p in ios macos; do python3 -I scripts/release/asc.py --apply review --platform "$p" --version "$VERSION" --build "$WANT_BUILD"; done

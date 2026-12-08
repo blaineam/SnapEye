@@ -147,8 +147,10 @@ is off until the repository variable `SNAPEYE_RELEASE_AUTOTAG` is `true`.** The 
    `release/site-links-vX.Y.Z` with the prepared site links (not merged).
 5. **Approval 1, environment `release`**: `publish` (publishes the draft, merges the site links into `main` with
    `[ci skip]`, dispatches the portfolio mirror), `downstream` (Homebrew cask pull request on the tap, AUR push),
-   `testflight` (altool upload of both builds, then `asc.py testflight`), `play-beta` (AAB to the `SnapEye Beta` track
-   `4697760218920853307`, as a **draft** release unless the variable `PLAY_RELEASE_STATUS` is `completed`).
+   `testflight` (altool upload of both builds, then `asc.py testflight`), `play-beta` (AAB to the closed track named
+   `SnapEye Beta`, as a **draft** release unless the variable `PLAY_RELEASE_STATUS` is `completed`). The Play API names a custom
+   track by its name, not by the number in the Play Console address (that gave "Track not found" in the first live run);
+   `play.py` checks the name against the edit's own track list before it uploads anything.
 6. **Approval 2, environment `release-promote`** (anything that reaches a public store): `ms-store`, `play-production`
    (staged rollout, 20%), `app-store-review` (attach build, submit for review), `flathub` (pull request on the Flathub repo).
 
@@ -243,3 +245,23 @@ without the three ASC secrets it only prints what it would do.
 ## Release notes per store
 
 GitHub gets the changelog section; the stores get their own short texts in `design/store-notes/` (Apple What's New, Play 500 characters, Microsoft Store), checked by `test_store_notes.py` for length, forbidden words and, for Apple, no other platform's name. The runbook for release day is `RELEASE-RUNBOOK.md`.
+
+## Finishing a release whose store jobs failed (`store-finish.yml`)
+
+The tag cannot move once the GitHub release is published, so a failed or skipped store job is finished from `main` instead:
+
+```
+gh workflow run store-finish.yml --ref main -f tag=vX.Y.Z -f run_id=<tag run id> -f build=<code.N the build number App Store Connect holds>
+```
+
+By default it only plans: the `plan` job checks that the tag, the run and the build number agree (the run built the tag's
+commit; `code.(run number + 100)` equals `build`), takes the Android bundle from that run's `store-android` artifact and prints
+every call each script would make, with no credentials. `-f apply=true` does it for real: `play` (closed track with the nine
+listings, no new upload if Play already holds the version code) and `testflight` (the group step only, no upload) wait for the
+owner's approval of `release`, then `review` (attach the build to the existing version and submit; a version Apple returned is
+resubmitted through its returned submission) waits for `release-promote`. `-f steps=tracks` only lists the track names Play
+knows. The scripts and the store content (listings, art, App Review notes) come from `main`; Google Play production, Partner
+Center and the Microsoft Store are never touched.
+
+An internal TestFlight group with access to all builds receives every processed build by itself; `asc.py testflight` leaves it
+alone (Apple answers 422 "Cannot add internal group to a build" if asked to add one by hand).
