@@ -2982,7 +2982,7 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
     }
     // The first start of the engine opens the project chosen for launch (the last one by default).
     if !state.launched.swap(true, Ordering::SeqCst)
-        && state.running.lock().map_or(false, |g| g.is_none())
+        && state.running.lock().is_ok_and(|g| g.is_none())
         && request["op"] != "stop"
     {
         if let Some((id, saved)) = projects::launch_choice(state) {
