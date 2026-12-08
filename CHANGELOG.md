@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone and iPad Studio: a phone camera now sends an upright picture however the phone is held (a portrait phone no longer sends it sideways), and a USB camera or capture card plugged into an iPad is listed as a camera next to the built-in ones. Not provable in CI (the simulator has no camera): checked on a real device before release.
+
 - Release pipeline: the Google Play step names the closed track by its name (the number from the Play Console address is not accepted by the API) and checks it before uploading, the TestFlight step leaves an internal group that already receives every build alone, a version Apple returned is resubmitted through its returned submission, and `store-finish.yml` finishes the store steps of a published release without moving its tag.
 
 - Windows: opening Studio (or settings, a picture or a recording) by starting SnapEye again while it is running no longer sometimes gives a blank white window.

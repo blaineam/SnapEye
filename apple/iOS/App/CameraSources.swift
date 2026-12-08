@@ -15,6 +15,8 @@ struct CameraChoice: Identifiable, Equatable {
     var name: String
     var position: AVCaptureDevice.Position
     var deviceType: AVCaptureDevice.DeviceType?
+    /// A camera that is not one of the phone's own (a USB camera or capture card on an iPad): found by this id.
+    var deviceID: String? = nil
 }
 
 enum CameraCatalog {
@@ -26,9 +28,15 @@ enum CameraCatalog {
             (.builtInUltraWideCamera, .back, "cam-ultrawide", tr("Ultra-wide camera")),
             (.builtInTelephotoCamera, .back, "cam-tele", tr("Telephoto camera")),
         ]
-        return types.compactMap { t, p, id, name in
+        let own = types.compactMap { t, p, id, name in
             AVCaptureDevice.default(t, for: .video, position: p) == nil ? nil : CameraChoice(id: id, name: name, position: p, deviceType: t)
         }
+        // Cameras plugged in (USB cameras and capture cards on an iPad), named as the system names them.
+        let plugged = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices.map {
+            CameraChoice(id: "cam-ext-" + String($0.uniqueID.filter { $0.isLetter || $0.isNumber }.prefix(40)), name: $0.localizedName,
+                         position: .unspecified, deviceType: .external, deviceID: $0.uniqueID)
+        }
+        return own + plugged
     }
 }
 
@@ -38,10 +46,12 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "snapeye.camera")
     private var handler: (@Sendable (Int, Int, Data) -> Void)?
+    private var rotation: (AVCaptureDevice.RotationCoordinator, NSKeyValueObservation)?
     init(_ choice: CameraChoice) { self.choice = choice }
 
     func start(_ handler: @escaping @Sendable (Int, Int, Data) -> Void) throws {
-        guard let type = choice.deviceType, let device = AVCaptureDevice.default(type, for: .video, position: choice.position) else {
+        guard let type = choice.deviceType,
+              let device = choice.deviceID.flatMap({ AVCaptureDevice(uniqueID: $0) }) ?? AVCaptureDevice.default(type, for: .video, position: choice.position) else {
             throw NSError(domain: "snapeye", code: 2, userInfo: [NSLocalizedDescriptionKey: tr("That camera is not available.")])
         }
         self.handler = handler
@@ -54,10 +64,22 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
         out.setSampleBufferDelegate(self, queue: queue)
         session.addOutput(out)
         session.commitConfiguration()
+        // Upright pictures however the phone is held: the sensor is landscape, so a portrait phone would send its picture sideways.
+        // The coordinator knows the angle that puts the horizon level for this camera and the device's orientation, and tells us when it changes.
+        if let connection = out.connection(with: .video) {
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+            let apply: @Sendable (Double) -> Void = { angle in
+                if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+            }
+            apply(coordinator.videoRotationAngleForHorizonLevelCapture)
+            rotation = (coordinator, coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { _, change in
+                if let angle = change.newValue { apply(angle) }
+            })
+        }
         queue.async { [session] in session.startRunning() }
     }
 
-    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil }
+    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; rotation = nil }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let handler else { return }
