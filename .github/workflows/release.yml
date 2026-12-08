@@ -244,10 +244,13 @@ jobs:
           echo "## Dry run complete: every build produced its files and every store script ran without sending anything." >> "$GITHUB_STEP_SUMMARY"
 
   # ---- approval 1: environment `release` -------------------------------------------------------------------
+  # Every job after the candidate names the results it needs and starts with !cancelled(): the default condition
+  # (success()) looks at every ancestor, and `linux` is skipped in a live run (its files come from the gate), which
+  # silently skipped publish, TestFlight, Play and everything after them in the first live run.
   publish:
     name: publish the GitHub release and the site
     needs: [plan, candidate]
-    if: needs.plan.outputs.live == 'true'
+    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live == 'true' }}
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -291,7 +294,7 @@ jobs:
   downstream:
     name: Homebrew cask and AUR
     needs: [plan, publish]
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
     runs-on: ubuntu-24.04
     environment: release
     steps:
@@ -343,7 +346,7 @@ jobs:
   testflight:
     name: App Store Connect upload and TestFlight
     needs: [plan, candidate]
-    if: needs.plan.outputs.live == 'true'
+    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live == 'true' }}
     runs-on: macos-26
     environment: release
     steps:
@@ -378,7 +381,7 @@ jobs:
   play-beta:
     name: Google Play, closed testing track SnapEye Beta
     needs: [plan, candidate]
-    if: needs.plan.outputs.live == 'true'
+    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live == 'true' }}
     runs-on: ubuntu-24.04
     environment: release
     steps:
@@ -409,7 +412,7 @@ jobs:
   ms-store:
     name: Microsoft Store submission
     needs: [plan, publish]
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
     permissions:
       contents: read
       actions: read   # the called workflow downloads an artifact from this run
@@ -423,7 +426,7 @@ jobs:
   play-production:
     name: Google Play production
     needs: [plan, play-beta, publish]
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    if: ${{ !cancelled() && needs.play-beta.result == 'success' && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -442,7 +445,7 @@ jobs:
   app-store-review:
     name: App Review submission (iOS and Mac App Store)
     needs: [plan, testflight, publish]
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    if: ${{ !cancelled() && needs.testflight.result == 'success' && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -464,7 +467,7 @@ jobs:
   flathub:
     name: Flathub pull request
     needs: [plan, publish]
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.prerelease != 'true' }}
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
