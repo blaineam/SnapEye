@@ -535,15 +535,23 @@ impl InputsSurface {
     fn bind(&mut self, arg: Option<&Value>) -> Result<(), PressError> {
         let id = self.managed(arg, "id")?;
         let a = arg.expect("managed() checked");
-        if self.chans[&id].demo.is_some() {
-            return Err(refused("A demo channel makes its own sound"));
-        }
         if a.get("device").is_none_or(Value::is_null) {
             self.chans.get_mut(&id).expect("managed").binding = None;
             self.chans.get_mut(&id).expect("managed").forced = None;
             return Ok(());
         }
         let b = self.parse_input(a)?;
+        // choosing a real input takes a sample channel over: its own sound stops
+        if self
+            .chans
+            .get_mut(&id)
+            .and_then(|c| c.demo.take())
+            .is_some()
+        {
+            if let Ok(mut d) = self.demos.lock() {
+                d.remove(&id);
+            }
+        }
         let pair = self.chans[&id].pair.clone();
         match pair {
             Some(other) if b.channels.len() == 2 => {
@@ -766,6 +774,7 @@ impl Surface for InputsSurface {
             };
         };
         let mut v = a.mixer_ref().state();
+        let devices = self.wiring.devices();
         let monitored: Vec<String> = a
             .mixer_ref()
             .channels()
@@ -789,6 +798,20 @@ impl Surface for InputsSurface {
                         Value::Null,
                         |b| json!({"device": b.device, "channels": b.channels}),
                     );
+                    // the device's name for the row, and where this channel's sound comes from
+                    item["input_name"] = c.binding.as_ref().map_or(Value::Null, |b| {
+                        json!(devices
+                            .iter()
+                            .find(|d| d.id == b.device)
+                            .map_or(b.device.as_str(), |d| d.name.as_str()))
+                    });
+                    item["source"] = json!(if c.demo.is_some() {
+                        "sample"
+                    } else if c.binding.is_some() {
+                        "input"
+                    } else {
+                        "unassigned"
+                    });
                     item["pair"] = json!(c.pair);
                     item["demo"] = json!(c.demo.map(DemoKind::id));
                     item["slots"] = json!(c
@@ -813,6 +836,8 @@ impl Surface for InputsSurface {
                     // a guest's or a clip's channel: the host feeds it, nothing to assign
                     item["device_state"] = json!("none");
                     item["input"] = Value::Null;
+                    item["input_name"] = Value::Null;
+                    item["source"] = json!("fed");
                     item["slots"] = json!([]);
                     item["removable"] = json!(false);
                 }
@@ -831,7 +856,6 @@ impl Surface for InputsSurface {
                 }
             }
         }
-        let devices = self.wiring.devices();
         for d in &devices {
             v.items
                 .push(json!({"kind": "input_device", "id": d.id, "name": d.name,

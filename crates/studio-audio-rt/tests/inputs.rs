@@ -536,11 +536,6 @@ fn a_demo_channel_makes_its_own_sound_and_is_not_bound_to_a_device() {
     .unwrap();
     assert_eq!(r.channel("demo-voice")["device_state"], "demo");
     assert_eq!(r.channel("demo-music")["demo"], "music");
-    assert!(refused(r.press(
-        "channel_input",
-        json!({"id": "demo-voice", "device": "x", "channels": [1]})
-    ))
-    .contains("own sound"));
     // the host tick takes these sources and feeds the channels
     let demos = r.s.demos();
     let mut peaks = vec![];
@@ -573,6 +568,72 @@ fn a_demo_channel_makes_its_own_sound_and_is_not_bound_to_a_device() {
     r.press("channel_remove", json!({"id": "demo-voice"}))
         .unwrap();
     assert!(!demos.lock().unwrap().contains_key("demo-voice"));
+}
+
+/// The owner's complaint: a channel with a real input chosen must meter that input and nothing else.
+#[test]
+fn choosing_a_real_input_takes_over_a_sample_channel_and_the_meter_follows_the_input() {
+    let mut r = rig();
+    r.devices(interface());
+    r.press(
+        "channel_add",
+        json!({"id": "host", "name": "Host", "demo": "voice"}),
+    )
+    .unwrap();
+    let c = r.channel("host");
+    assert_eq!(
+        (c["source"].as_str(), c["device_state"].as_str()),
+        (Some("sample"), Some("demo"))
+    );
+    assert_eq!(c["input_name"], Value::Null);
+    r.press(
+        "channel_input",
+        json!({"id": "host", "device": "builtin", "channels": [1]}),
+    )
+    .unwrap();
+    let c = r.channel("host");
+    assert_eq!(c["source"], "input");
+    assert_eq!(c["device_state"], "ok");
+    assert_eq!(c["input_name"], "Built-in microphone");
+    assert!(
+        !r.s.demos().lock().unwrap().contains_key("host"),
+        "its own sound stops"
+    );
+    // the host's tick feeds only what the input delivers: a quiet room reads quiet, a loud one loud
+    let meter = |r: &Rig, level: f32| -> f32 {
+        let mut a = r.audio.lock().unwrap();
+        let x = tone(level);
+        for _ in 0..20 {
+            a.process(&[("host", &x[..])], 480);
+        }
+        a.mixer_ref().channel_levels("host").unwrap().peak_db
+    };
+    let quiet = meter(&r, 0.01);
+    let loud = meter(&r, 0.5);
+    let silent = {
+        let mut a = r.audio.lock().unwrap();
+        for _ in 0..200 {
+            a.process(&[], 480);
+        }
+        a.mixer_ref().channel_levels("host").unwrap().peak_db
+    };
+    assert!(
+        (quiet - (-40.0)).abs() < 1.5,
+        "0.01 reads about -40 dBFS: {quiet}"
+    );
+    assert!(
+        (loud - (-6.0)).abs() < 1.5,
+        "0.5 reads about -6 dBFS: {loud}"
+    );
+    assert!(loud - quiet > 30.0, "the meter follows the level");
+    assert!(silent < -50.0, "and falls when there is nothing: {silent}");
+    // the device going away is shown with its name, not as a live meter
+    r.devices(json!([]));
+    let c = r.channel("host");
+    assert_eq!(
+        (c["device_state"].as_str(), c["input_name"].as_str()),
+        (Some("missing"), Some("builtin"))
+    );
 }
 
 #[test]

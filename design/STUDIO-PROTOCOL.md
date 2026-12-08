@@ -691,7 +691,7 @@ Presses:
 | `channel_add` | `name`, `id?`, `channels?` 1 or 2, `input?` `{device, channels: [n]}`, `demo?` `"voice"` or `"music"` | Makes a mixer input with gain, pan, mute, solo, a clean-up and a plug-in chain. `channels: 2` makes a stereo pair: two linked mono channels `<id>` (pan -100, "Name L") and `<id>-r` (pan +100, "Name R"); `input.channels` then names the two device channels, left first. `demo` makes a channel the host feeds with a built-in sample (no device). `id` is 1 to 32 of `a-z 0-9 - _`; without one it is made from the name. At most 32 channels. |
 | `channel_remove` | `id` | Removes the channel (and its pair), its clean-up and plug-ins. Only channels made here (and `mic1`, `mic2`); a guest's or a clip's channel belongs to its source. |
 | `channel_rename` | `id`, `name` | 1 to 40 characters. A pair keeps its L and R. |
-| `channel_input` | `id`, `device`, `channels: [n]` | Binds the channel to one or two channels of a device, counting from 1 (one: "mono from channel 3"; two: those summed to mono, or on a pair one for each side). `device: null` unbinds. Refused when the device is known and has fewer channels. A device that is not listed (unplugged right now) is accepted: the channel reads `missing`. |
+| `channel_input` | `id`, `device`, `channels: [n]` | Binds the channel to one or two channels of a device, counting from 1 (one: "mono from channel 3"; two: those summed to mono, or on a pair one for each side). `device: null` unbinds. Binding a real input to a sample (demo) channel takes it over: its sample sound stops and its meter follows the input. Refused when the device is known and has fewer channels. A device that is not listed (unplugged right now) is accepted: the channel reads `missing`. |
 | `input_state` | `id`, `state`: `ok` or `missing` | For a platform that knows better than the list (a route change it can see): overrides one channel's `device_state` until the next `input_devices`. |
 | `plugin_add` | `channel`, `plugin` | Appends a plug-in from the catalogue (`plugin_catalog` item) to the channel's chain. Refused when it fails to load. At most 8 slots, the clean-up included. The chain is rebuilt: the clean-up keeps its settings but re-learns the room. |
 | `plugin_remove` | `channel`, `slot` | Removes a slot. Slot 0 (the clean-up) stays: `cleanup_bypass` is its switch. |
@@ -707,6 +707,8 @@ State. The mixer's `channel` items (`id`, `name`, `peak_db`, `hold_db`, `mute`) 
   do, it rebinds by itself when the device returns), `unassigned` (no input chosen yet),
   `demo` (a built-in sample), `none` (somebody else feeds it: a paired phone, a clip).
 - `input`: `{device, channels}` or `null`. This is what to capture.
+- `input_name`: the bound device's name from the `input_devices` list (its id when it is not listed), `null` when none. Show it on the row.
+- `source`: where the channel's sound comes from: `input` (a real device), `sample` (built-in sample sound: label it "Sample sound"), `unassigned` (silent until an input is chosen), `fed` (a guest or a clip).
 - `slots`: `[{slot, plugin, name, bypass, builtin}]`; slot 0 is `builtin: true`, "Clean-up".
 - `monitor`, `pair` (the other side's id, or null), `demo`, `removable`.
 
