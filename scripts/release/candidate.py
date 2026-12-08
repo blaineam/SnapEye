@@ -42,8 +42,30 @@ def assemble(parts, out, live):
     return sorted(f.name for f in out.iterdir())
 
 
+# GitHub refuses a release body over 125,000 characters; the 1.0.0 notes are longer than that.
+NOTES_LIMIT = 120_000
+
+
 def gh(*args, check=True):
-    return subprocess.run([os.environ.get("GH", "gh"), *args], capture_output=True, text=True, check=check)
+    r = subprocess.run([os.environ.get("GH", "gh"), *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        fail(f"gh {' '.join(args[:3])} failed ({r.returncode}): {(r.stderr or r.stdout).strip()[:2000]}")
+    return r
+
+
+def fit_notes(notes, tag):
+    """The notes file to give GitHub: the same file, or a copy cut at a line end with a link to the whole list."""
+    text = Path(notes).read_text(encoding="utf-8")
+    if len(text) <= NOTES_LIMIT:
+        return notes
+    cut = text[:NOTES_LIMIT]
+    cut = cut[: cut.rfind("\n") + 1] or cut
+    repo = os.environ.get("GITHUB_REPOSITORY", "blaineam/SnapEye")
+    more = f"\n\nThe list continues in the [full changelog](https://github.com/{repo}/blob/{tag}/CHANGELOG.md).\n"
+    short = Path(notes).with_name(Path(notes).stem + ".short.md")
+    short.write_text(cut.rstrip("\n") + more, encoding="utf-8")
+    print(f"::notice title=Release notes shortened::{len(text)} characters is over GitHub's limit; the draft carries the first {len(cut)} and a link to CHANGELOG.md")
+    return str(short)
 
 
 def draft(tag, title, notes, directory, prerelease):
@@ -53,7 +75,7 @@ def draft(tag, title, notes, directory, prerelease):
             fail(f"{tag} is already a published release: refusing to touch it")
         gh("release", "delete", tag, "--yes")  # a draft left by an earlier attempt
     files = sorted(str(p) for p in Path(directory).iterdir() if p.is_file())
-    flags = ["--draft", "--verify-tag", "--title", title, "--notes-file", notes]
+    flags = ["--draft", "--verify-tag", "--title", title, "--notes-file", fit_notes(notes, tag)]
     if prerelease:
         flags.append("--prerelease")
     gh("release", "create", tag, *files, *flags)

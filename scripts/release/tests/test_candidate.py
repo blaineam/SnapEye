@@ -96,6 +96,19 @@ class Candidate(unittest.TestCase):
             self.assertIn(f, create[0])
         self.assertFalse([c for c in calls if c.startswith("release edit") or "--draft=false" in c or c.startswith("release delete")])
 
+    def test_notes_over_githubs_limit_are_cut_at_a_line_with_a_link_to_the_changelog(self):
+        notes = Path(tempfile.mkdtemp()) / "notes.md"
+        notes.write_text("".join(f"- change number {i}\n" for i in range(9000)))  # about 170,000 characters
+        self.assertGreater(len(notes.read_text()), 125_000)
+        short = Path(candidate.fit_notes(str(notes), "v1.0.0")).read_text()
+        self.assertLess(len(short), 125_000)
+        self.assertIn("/blob/v1.0.0/CHANGELOG.md", short)
+        body = short.split("\n\nThe list continues")[0]
+        self.assertTrue(all(line.startswith("- change number ") for line in body.splitlines()), "cut in the middle of a line")
+        small = notes.with_name("small.md")
+        small.write_text("notes")
+        self.assertEqual(candidate.fit_notes(str(small), "v1.0.0"), str(small))
+
     def test_beta_is_a_prerelease_draft(self):
         r, calls = self.draft(None, ["--prerelease"])
         create = [c for c in calls if c.startswith("release create")][0]
