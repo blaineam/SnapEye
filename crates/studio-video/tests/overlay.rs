@@ -196,8 +196,7 @@ fn a_countdown_shows_the_time_left_and_a_ticker_scrolls_and_wraps() {
     let mut c = overlay("c", OverlayKind::Countdown, &[("label", "Starts in")]);
     c.countdown = Some(Countdown {
         duration_us: Some(60_000_000),
-        until: None,
-        hide_at_zero: false,
+        ..Countdown::default()
     });
     c.anchor = Anchor::TopRight;
     c.size_pct = 25.0;
@@ -219,6 +218,7 @@ fn a_countdown_shows_the_time_left_and_a_ticker_scrolls_and_wraps() {
 
     let mut t = overlay("t", OverlayKind::Ticker, &[]);
     t.ticker = Some(Ticker {
+        direction: Default::default(),
         items: vec!["First item".into(), "Second item".into(), "Third".into()],
         speed_pct: 40.0,
     });
