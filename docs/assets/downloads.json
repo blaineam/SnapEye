@@ -1,13 +1,25 @@
 {
   "_comment": "Download links for docs/download. Fill a key with {\"url\": ..., \"label\": ...} and run scripts/set-download-links.py to switch that row from Soon to Available. Only do this when the version is really released.",
   "windows-store": null,
-  "windows-zip": null,
+  "windows-zip": {
+    "url": "https://github.com/blaineam/SnapEye/releases/download/v1.0.0/SnapEye-Setup-1.0.0.exe",
+    "text": "Installer (.exe) or portable zip"
+  },
   "mac-store": null,
-  "mac-dmg": null,
+  "mac-dmg": {
+    "url": "https://github.com/blaineam/SnapEye/releases/download/v1.0.0/SnapEye-1.0.0.dmg",
+    "text": "Signed disk image (.dmg)"
+  },
   "ios": null,
   "android": null,
-  "flatpak": null,
-  "linux-packages": null,
+  "flatpak": {
+    "url": "https://github.com/blaineam/SnapEye/releases/download/v1.0.0/SnapEye-1.0.0.flatpak",
+    "text": "Flatpak bundle"
+  },
+  "linux-packages": {
+    "url": "https://github.com/blaineam/SnapEye/releases/tag/v1.0.0",
+    "text": ".deb, .rpm and AppImage"
+  },
   "linux-aur-nix": null,
   "_store_urls_when_live": {
     "windows-store": "https://apps.microsoft.com/detail/9NP76PPPCS87"
