@@ -1426,6 +1426,25 @@ if (want("sample-studio-marks")) {
   await plain.context().close();
 }
 
+// ---- the page explains itself, in place (owner feedback A3): what red and green mean is what is drawn
+if (want("how-it-works")) {
+  const page = await open();
+  await page.locator("#helpbtn").click();
+  const help = await tid(page, "howto").textContent();
+  check(["red outline", "green outline", "Take", "Cut", "cue is one step", "Record", "Go live", "Nothing leaves this computer"].every((w) => help.includes(w)), "the help says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
+  await page.keyboard.press("Escape");
+  const colours = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement), c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; };
+    const pgm = document.querySelector(".pgmwrap > .mon"), onpgm = document.querySelector(".sourcestrip .scene.on-pgm");
+    return { rec: c("--rec"), ok: c("--ok"), pgm: pgm && getComputedStyle(pgm).borderTopColor, strip: onpgm && getComputedStyle(onpgm).borderTopColor };
+  });
+  check(colours.pgm === colours.rec && colours.strip === colours.rec, "red really is what is on air: the program picture and its tile", JSON.stringify(colours));
+  check((await page.locator('[data-testid="take"]').getAttribute("title")).includes("on air") && (await page.locator('[data-testid="cut"]').getAttribute("title")).includes("no transition"), "Take and Cut say what they do when hovered", "no titles");
+  await tab(page, "Rundown");
+  check((await tid(page, "rundown-help").textContent()).includes("Red is the cue you are on"), "the Rundown says what a cue is and what red and green mean", "no help");
+  await page.context().close();
+}
+
 // ---- edit timeline shows the titles that were on air
 if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();

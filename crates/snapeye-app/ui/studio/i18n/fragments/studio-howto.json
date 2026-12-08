@@ -1,0 +1,122 @@
+{
+ "How Studio works": {
+  "de": "So funktioniert Studio",
+  "es": "Cómo funciona Studio",
+  "fr": "Comment fonctionne Studio",
+  "it": "Come funziona Studio",
+  "ja": "Studioの使い方",
+  "ko": "Studio 사용 방법",
+  "pt-BR": "Como o Studio funciona",
+  "zh-Hans": "Studio 的使用方法"
+ },
+ "On air and next": {
+  "de": "Auf Sendung und als Nächstes",
+  "es": "En el aire y siguiente",
+  "fr": "À l'antenne et suivant",
+  "it": "In onda e prossimo",
+  "ja": "放送中と次",
+  "ko": "방송 중과 다음",
+  "pt-BR": "No ar e próximo",
+  "zh-Hans": "直播中与下一个"
+ },
+ "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the shot picked next; it is not on air yet.": {
+  "de": "Das große Bild ist auf Sendung: Es sehen die Zuschauer, es wird aufgezeichnet und gestreamt. Ein roter Rahmen markiert, was auf Sendung ist. Ein grüner Rahmen markiert die nächste gewählte Einstellung; sie ist noch nicht auf Sendung.",
+  "es": "La imagen grande está en el aire: es lo que reciben los espectadores, la grabación y la transmisión. Un contorno rojo marca lo que está en el aire. Un contorno verde marca el plano elegido como siguiente; todavía no está en el aire.",
+  "fr": "La grande image est à l'antenne : c'est ce que reçoivent les spectateurs, l'enregistrement et la diffusion. Un contour rouge marque ce qui est à l'antenne. Un contour vert marque le plan choisi pour la suite ; il n'est pas encore à l'antenne.",
+  "it": "L'immagine grande è in onda: è ciò che ricevono gli spettatori, la registrazione e la diretta. Un contorno rosso indica ciò che è in onda. Un contorno verde indica l'inquadratura scelta per dopo; non è ancora in onda.",
+  "ja": "大きな映像が放送中の映像で、視聴者・録画・配信に届くものです。赤い枠は放送中、緑の枠は次に選んだ映像で、まだ放送されていません。",
+  "ko": "큰 화면이 방송 중인 화면이며 시청자, 녹화, 스트림에 전달됩니다. 빨간 테두리는 방송 중, 초록 테두리는 다음으로 고른 화면이며 아직 방송되지 않습니다.",
+  "pt-BR": "A imagem grande está no ar: é o que os espectadores, a gravação e a transmissão recebem. Um contorno vermelho marca o que está no ar. Um contorno verde marca a cena escolhida como próxima; ela ainda não está no ar.",
+  "zh-Hans": "大画面就是正在播出的画面,观众、录制和直播得到的都是它。红色边框表示正在播出,绿色边框表示选作下一个的画面,尚未播出。"
+ },
+ "Take and Cut": {
+  "de": "Überblenden und Schnitt",
+  "es": "Transición y corte",
+  "fr": "Transition et coupe",
+  "it": "Transizione e taglio",
+  "ja": "テイクとカット",
+  "ko": "테이크와 컷",
+  "pt-BR": "Transição e corte",
+  "zh-Hans": "切换与直切"
+ },
+ "Take brings the green shot on air with the transition you chose. Cut does it at once, with no transition.": {
+  "de": "Überblenden bringt die grüne Einstellung mit dem gewählten Übergang auf Sendung. Schnitt tut das sofort, ohne Übergang.",
+  "es": "Transición lleva el plano verde al aire con la transición elegida. Corte lo hace al instante, sin transición.",
+  "fr": "Transition amène le plan vert à l'antenne avec la transition choisie. Coupe le fait aussitôt, sans transition.",
+  "it": "Transizione porta in onda l'inquadratura verde con la transizione scelta. Taglio lo fa subito, senza transizione.",
+  "ja": "テイクは緑の映像を選んだトランジションで放送に出します。カットはトランジションなしですぐに切り替えます。",
+  "ko": "테이크는 초록 화면을 선택한 전환 효과로 방송에 내보냅니다. 컷은 전환 효과 없이 즉시 바꿉니다.",
+  "pt-BR": "Transição leva a cena verde ao ar com a transição escolhida. Corte faz isso na hora, sem transição.",
+  "zh-Hans": "“切换”会用你选的转场把绿色画面送上播出;“直切”则立即切换,没有转场。"
+ },
+ "Cues": {
+  "de": "Cues",
+  "es": "Pistas",
+  "fr": "Repères",
+  "it": "Cue",
+  "ja": "キュー",
+  "ko": "큐",
+  "pt-BR": "Deixas",
+  "zh-Hans": "提示点"
+ },
+ "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
+  "de": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Einstellung wechseln, einen Titel zeigen oder einen Clip starten. Mit der Leertaste oder „Los“ im Ablauf läuft der nächste Cue. Rot markiert den aktuellen Cue, Grün den nächsten.",
+  "es": "Una pista es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar el plano, mostrar un título o iniciar un clip. Pulsa Espacio, o Ir en la escaleta, para ejecutar la siguiente. El rojo marca la pista actual y el verde la siguiente.",
+  "fr": "Un repère est une étape de votre émission, comme « Accueil » ou « Entretien ». Il peut changer le plan, afficher un titre ou lancer un clip. Appuyez sur Espace, ou sur Go dans le conducteur, pour exécuter le suivant. Le rouge marque le repère en cours, le vert le suivant.",
+  "it": "Un cue è un passo del tuo programma, come «Benvenuto» o «Intervista». Può cambiare l'inquadratura, mostrare un titolo o avviare un clip. Premi Spazio, o Vai nella scaletta, per eseguire il successivo. Il rosso indica il cue attuale, il verde il successivo.",
+  "ja": "キューは「オープニング」や「インタビュー」のような番組の1ステップです。映像の切り替え、タイトルの表示、クリップの再生ができます。スペースキー、または進行表の「進む」で次のキューを実行します。赤は現在のキュー、緑は次のキューです。",
+  "ko": "큐는 \"오프닝\"이나 \"인터뷰\"처럼 방송의 한 단계입니다. 화면을 바꾸거나 제목을 보여 주거나 클립을 재생할 수 있습니다. 스페이스바 또는 진행표의 \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
+  "pt-BR": "Uma deixa é uma etapa do seu programa, como \"Boas-vindas\" ou \"Entrevista\". Ela pode trocar a cena, mostrar um título ou iniciar um clipe. Pressione Espaço, ou Ir no roteiro, para executar a próxima. O vermelho marca a deixa atual e o verde a próxima.",
+  "zh-Hans": "提示点是节目中的一个步骤,例如“欢迎”或“访谈”。它可以切换画面、显示标题或播放片段。按空格键,或在节目单中点“执行”,即可运行下一个提示点。红色表示当前提示点,绿色表示下一个。"
+ },
+ "Record and Go live": {
+  "de": "Aufnehmen und Live gehen",
+  "es": "Grabar y salir en directo",
+  "fr": "Enregistrer et passer en direct",
+  "it": "Registra e vai in diretta",
+  "ja": "録画とライブ配信",
+  "ko": "녹화와 라이브 시작",
+  "pt-BR": "Gravar e entrar ao vivo",
+  "zh-Hans": "录制与开播"
+ },
+ "Record saves the show to a file on this computer. Go live sends it to the streaming service you set up. Stream + Record does both. Choose at the top. Nothing leaves this computer until you press one.": {
+  "de": "„Aufnehmen“ speichert die Sendung als Datei auf diesem Computer. „Live gehen“ sendet sie an den eingerichteten Streamingdienst. „Stream + Aufnahme“ macht beides. Die Wahl triffst du oben. Nichts verlässt diesen Computer, bevor du eine Taste drückst.",
+  "es": "Grabar guarda el programa en un archivo en este equipo. Salir en directo lo envía al servicio de transmisión que configuraste. Transmisión + grabación hace ambas cosas. Elige arriba. Nada sale de este equipo hasta que pulses una.",
+  "fr": "Enregistrer sauvegarde l'émission dans un fichier sur cet ordinateur. Passer en direct l'envoie au service de diffusion configuré. Diffusion + enregistrement fait les deux. Choisissez en haut. Rien ne quitte cet ordinateur avant que vous appuyiez.",
+  "it": "Registra salva il programma in un file su questo computer. Vai in diretta lo invia al servizio di streaming configurato. Diretta + registrazione fa entrambe le cose. Scegli in alto. Niente lascia questo computer finché non premi.",
+  "ja": "「録画」は番組をこのコンピュータにファイルとして保存します。「ライブ配信」は設定した配信サービスに送ります。「配信+録画」は両方を行います。上部で選べます。どれかを押すまで、何もこのコンピュータの外へ出ません。",
+  "ko": "\"녹화\"는 방송을 이 컴퓨터에 파일로 저장합니다. \"라이브 시작\"은 설정한 스트리밍 서비스로 보냅니다. \"스트림 + 녹화\"는 둘 다 합니다. 위쪽에서 고르세요. 버튼을 누르기 전에는 아무것도 이 컴퓨터 밖으로 나가지 않습니다.",
+  "pt-BR": "Gravar salva o programa em um arquivo neste computador. Entrar ao vivo envia para o serviço de transmissão configurado. Transmissão + gravação faz os dois. Escolha no alto. Nada sai deste computador até você pressionar um.",
+  "zh-Hans": "“录制”会把节目保存为这台电脑上的文件;“开播”会把它发送到你设置的直播服务;“直播+录制”两者都做。在顶部选择。在你按下之前,没有任何内容会离开这台电脑。"
+ },
+ "A cue is one step of your show. Go runs the next one. Red is the cue you are on, green is the next.": {
+  "de": "Ein Cue ist ein Schritt deiner Sendung. „Los“ startet den nächsten. Rot ist der aktuelle Cue, Grün der nächste.",
+  "es": "Una pista es un paso de tu programa. Ir ejecuta la siguiente. El rojo es la pista actual y el verde la siguiente.",
+  "fr": "Un repère est une étape de votre émission. Go exécute le suivant. Le rouge est le repère en cours, le vert le suivant.",
+  "it": "Un cue è un passo del tuo programma. Vai esegue il successivo. Il rosso è il cue attuale, il verde il successivo.",
+  "ja": "キューは番組の1ステップです。「進む」で次を実行します。赤は現在のキュー、緑は次のキューです。",
+  "ko": "큐는 방송의 한 단계입니다. \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
+  "pt-BR": "Uma deixa é uma etapa do seu programa. Ir executa a próxima. O vermelho é a deixa atual e o verde a próxima.",
+  "zh-Hans": "提示点是节目中的一个步骤。“执行”会运行下一个。红色是当前提示点,绿色是下一个。"
+ },
+ "Bring the shot picked next on air, with the transition you chose": {
+  "de": "Bringt die als Nächstes gewählte Einstellung mit dem gewählten Übergang auf Sendung",
+  "es": "Lleva al aire el plano elegido como siguiente, con la transición elegida",
+  "fr": "Amène à l'antenne le plan choisi pour la suite, avec la transition choisie",
+  "it": "Porta in onda l'inquadratura scelta per dopo, con la transizione scelta",
+  "ja": "次に選んだ映像を、選んだトランジションで放送に出します",
+  "ko": "다음으로 고른 화면을 선택한 전환 효과로 방송에 내보냅니다",
+  "pt-BR": "Leva ao ar a cena escolhida como próxima, com a transição escolhida",
+  "zh-Hans": "用你选的转场把选作下一个的画面送上播出"
+ },
+ "Bring it on air at once, with no transition": {
+  "de": "Sofort auf Sendung, ohne Übergang",
+  "es": "Llevarlo al aire al instante, sin transición",
+  "fr": "L'amener aussitôt à l'antenne, sans transition",
+  "it": "Portarla subito in onda, senza transizione",
+  "ja": "トランジションなしですぐに放送に出します",
+  "ko": "전환 효과 없이 즉시 방송에 내보냅니다",
+  "pt-BR": "Levar ao ar na hora, sem transição",
+  "zh-Hans": "立即播出,不使用转场"
+ }
+}
