@@ -146,6 +146,25 @@ pub struct Crop {
     pub bottom: f32,
 }
 
+/// How a source's own picture is stood up before any layout uses it: turned (clockwise, any
+/// angle), mirrored and trimmed. It follows the source into every scene, so a camera that arrives
+/// on its side is put right once. The crop is of the source's own picture (before turning).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Orientation {
+    #[serde(default)]
+    pub turn_deg: f32,
+    #[serde(default)]
+    pub crop: Crop,
+    #[serde(default)]
+    pub mirror: bool,
+}
+
+impl Orientation {
+    pub fn is_default(&self) -> bool {
+        *self == Orientation::default()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Transform {
     pub rect: Rect,

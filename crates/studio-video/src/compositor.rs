@@ -96,6 +96,8 @@ pub struct SceneFx {
     pub tiles: HashMap<(String, usize), TileFx>,
     /// Sources always shown whole inside their rectangle (screens, windows, cards): see [`fit`].
     pub whole: std::collections::HashSet<String>,
+    /// How each source's picture is turned, mirrored and cropped before it is laid out.
+    pub fixes: HashMap<String, studio_core::scene::Orientation>,
 }
 
 /// How a picture goes into a rectangle without being stretched. `crop` is what the layer asks
@@ -125,6 +127,48 @@ pub fn fit(crop: [f32; 4], src: (u32, u32), dst: [f32; 2], whole: bool) -> ([f32
         let cut = h * (1.0 - wider) / 2.0;
         ([l, t + cut, r, b + cut], dst)
     }
+}
+
+/// The crop of a picture already trimmed by `inner`, trimmed again by `outer` (both left, top,
+/// right, bottom as fractions of what each sees), as one crop of the original.
+fn merge_crop(inner: studio_core::scene::Crop, outer: [f32; 4]) -> [f32; 4] {
+    let (w, h) = (
+        1.0 - inner.left - inner.right,
+        1.0 - inner.top - inner.bottom,
+    );
+    [
+        inner.left + outer[0] * w,
+        inner.top + outer[1] * h,
+        inner.right + outer[2] * w,
+        inner.bottom + outer[3] * h,
+    ]
+}
+
+/// Put a source turned by any angle into its tile. The picture (after the source's own crop) is
+/// turned about the tile's centre and scaled evenly, never stretched: to cover the tile when it
+/// can, or to show all of it when `whole`. A layer's own crop is not used for a turned source.
+fn place_turned(
+    place: &mut Place,
+    o: &studio_core::scene::Orientation,
+    src: (u32, u32),
+    whole: bool,
+) {
+    let (l, t, r, b) = (o.crop.left, o.crop.top, o.crop.right, o.crop.bottom);
+    let (pw, ph) = ((1.0 - l - r) * src.0 as f32, (1.0 - t - b) * src.1 as f32);
+    let [dw, dh] = place.size;
+    if pw <= 0.0 || ph <= 0.0 || dw <= 0.0 || dh <= 0.0 {
+        place.crop = [l, t, r, b];
+        return;
+    }
+    let (s, c) = o.turn_deg.to_radians().sin_cos();
+    let scale = if whole {
+        (dw / (pw * c.abs() + ph * s.abs())).min(dh / (pw * s.abs() + ph * c.abs()))
+    } else {
+        ((dw * c.abs() + dh * s.abs()) / pw).max((dw * s.abs() + dh * c.abs()) / ph)
+    };
+    place.crop = [l, t, r, b];
+    place.mirror ^= o.mirror;
+    place.turn = [c, s, pw * scale, ph * scale];
 }
 
 /// How a tile is dressed, in canvas pixels and colours.
@@ -168,6 +212,7 @@ struct Draw {
     key3: [f32; 4],
     style: [f32; 4],
     border_col: [f32; 4],
+    turn: [f32; 4],
 }
 
 /// Where and how a texture is placed on the canvas, in canvas pixels.
@@ -178,6 +223,8 @@ struct Place {
     rotation_deg: f32,
     crop: [f32; 4],
     mirror: bool,
+    /// cos, sin and the turned picture's size in pixels; zero width when it is not turned.
+    turn: [f32; 4],
     opacity: f32,
     /// radius px, border px, shadow blur px, _ (tile style)
     style: [f32; 4],
@@ -518,6 +565,7 @@ impl Compositor {
             keymode,
             style: p.style,
             border_col: p.border,
+            turn: p.turn,
             key2: chroma.map_or([0.0; 4], |k| {
                 [
                     k.despill,
@@ -617,6 +665,7 @@ impl Compositor {
             rotation_deg: l.transform.rotation_deg,
             crop: [c.left, c.top, c.right, c.bottom],
             mirror: l.transform.mirror,
+            turn: [0.0; 4],
             opacity: l.opacity,
             style: [0.0; 4],
             border: [0.0; 4],
@@ -653,12 +702,20 @@ impl Compositor {
                 Keying::None
             };
             let mut place = self.layer_place(l);
-            (place.crop, place.size) = fit(
-                place.crop,
-                (img.width, img.height),
-                place.size,
-                fx.whole.contains(&l.source),
-            );
+            let whole = fx.whole.contains(&l.source);
+            match fx.fixes.get(&l.source) {
+                Some(o) if o.turn_deg.rem_euclid(360.0) > 0.01 => {
+                    place_turned(&mut place, o, (img.width, img.height), whole);
+                }
+                other => {
+                    if let Some(o) = other {
+                        place.mirror ^= o.mirror;
+                        place.crop = merge_crop(o.crop, place.crop);
+                    }
+                    (place.crop, place.size) =
+                        fit(place.crop, (img.width, img.height), place.size, whole);
+                }
+            }
             if let Some(t) = fx.tiles.get(&(scene.id.clone(), i)) {
                 if t.shadow {
                     let blur = (self.height as f32 * 0.03).max(4.0);
@@ -691,6 +748,7 @@ impl Compositor {
                     center: [left + lw / 2.0, bottom - lh / 2.0],
                     size: [lw, lh],
                     rotation_deg: 0.0,
+                    turn: [0.0; 4],
                     crop: [0.0; 4],
                     mirror: false,
                     opacity: l.opacity,
@@ -795,6 +853,7 @@ impl Compositor {
             center: [cw / 2.0 + dx * cw, ch / 2.0 + dy * ch],
             size: [cw, ch],
             rotation_deg: 0.0,
+            turn: [0.0; 4],
             crop: [0.0; 4],
             mirror: false,
             opacity: alpha,
@@ -918,6 +977,7 @@ impl Compositor {
                     ],
                     size: [rect.w * cw, rect.h * ch],
                     rotation_deg: 0.0,
+                    turn: [0.0; 4],
                     crop: [0.0; 4],
                     mirror: false,
                     opacity: alpha,

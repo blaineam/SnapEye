@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 - **Studio projects.** Save the whole studio (scenes, sources, titles, overlays, cues, brand mark, audio channels) under a name, open it again, start a blank one, and choose which project opens when Studio starts (the one you had open last by default). New Settings > Projects panel; the first launch offers "Load the sample project" or "Start a blank studio". Engine presses `project_save`, `project_open`, `project_new`, `project_delete`, `project_launch`, `project_first_run` and the `projects` state item. Not saved: what is on air, live camera and microphone bindings of another computer, recordings and keys.
+- Studio: any source (camera, capture card, phone, clip, screen) can be turned by any angle, mirrored and cropped, and it follows the source into every scene and layout (`source_orient` press, `source_orient` state items, saved in the project). The picture is turned about its tile and scaled evenly to cover it (or to show all of it for screens), so nothing is stretched and no edge shows the background; the crop is of the source's own picture, before turning. Tested on the GPU with a four-colour frame at 90, 180, 270 and six other angles, with crop, mirror, other tile shapes and a whole-picture source.
+
 - Studio overlays: a countdown can be started, paused, reset and restarted (and waits for Start when it goes up), shows words of your choosing at zero, and keeps that clock in recordings re-rendered later; a news ticker scrolls left or right.
 
 - Studio cameras on the Mac: a phone's picture that arrives on its side is stood up by the engine (`snapeye_studio_source_frame_bgra_rotated` takes the rotation the sender reports), tested with a sideways frame.

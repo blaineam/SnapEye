@@ -23,6 +23,7 @@ struct Draw {
     key3: vec4<f32>,     // chroma: light wrap amount, wrap radius px, _, _
     style: vec4<f32>,    // tile: corner radius px, border px, shadow blur px, _
     border_col: vec4<f32>,
+    turn: vec4<f32>,     // picture turned inside its tile: cos, sin, picture width px, height px (zero: off)
 };
 
 @group(0) @binding(0) var<uniform> d: Draw;
@@ -96,6 +97,15 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     var cuv = vec2<f32>(0.0, 0.0);
     if (d.kind == 0u) {
         if (d.mirror > 0.5) { uv.x = 1.0 - uv.x; }
+        if (d.turn.z > 0.0) {
+            // The picture is turned about the tile's centre, then trimmed by `crop` (its own sides).
+            let p = (uv - vec2<f32>(0.5, 0.5)) * d.size;
+            let q = vec2<f32>(d.turn.x * p.x + d.turn.y * p.y, -d.turn.y * p.x + d.turn.x * p.y);
+            uv = q / d.turn.zw + vec2<f32>(0.5, 0.5);
+            if (uv.x < 0.0 || uv.x >= 1.0 || uv.y < 0.0 || uv.y >= 1.0) {
+                discard;
+            }
+        }
         cuv = vec2<f32>(
             d.crop.x + uv.x * (1.0 - d.crop.x - d.crop.z),
             d.crop.y + uv.y * (1.0 - d.crop.y - d.crop.w));

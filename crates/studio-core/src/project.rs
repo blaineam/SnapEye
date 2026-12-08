@@ -60,6 +60,10 @@ pub struct Project {
         skip_serializing_if = "crate::show::VisualizerStyle::is_default"
     )]
     pub visualizer: crate::show::VisualizerStyle,
+    /// How each source's picture is turned, mirrored and cropped before layout, by source id
+    /// (additive).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub orientations: BTreeMap<Id, crate::scene::Orientation>,
     /// The overlay library (additive).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overlays: Vec<crate::overlay::Overlay>,
@@ -117,6 +121,7 @@ impl Project {
             rundowns: BTreeMap::new(),
             media: vec![],
             bug: Default::default(),
+            orientations: BTreeMap::new(),
             overlays: vec![],
             design_presets: vec![],
             visualizer: Default::default(),

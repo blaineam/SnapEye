@@ -352,6 +352,7 @@ impl Program {
         };
         let slots = &self.slots;
         fx.whole.extend(shown_whole(project));
+        fx.fixes = project.orientations.clone().into_iter().collect();
         let missing = match tiled.as_ref().or_else(|| project.scene(scene)) {
             Some(s) => {
                 self.comp
@@ -379,6 +380,7 @@ impl Program {
         let mut over: HashMap<String, Scene> = HashMap::new();
         let mut fx = fx.clone();
         fx.whole.extend(shown_whole(project));
+        fx.fixes = project.orientations.clone().into_iter().collect();
         for id in plan.outgoing.iter().chain(plan.incoming.iter()) {
             if let Some(tiles) = self.scene_tiles.get(id).cloned() {
                 let (sc, f2) = self.tiles_scene(project, id, &tiles, &fx);

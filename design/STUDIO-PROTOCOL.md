@@ -1304,3 +1304,17 @@ needs no other change.
 ## Projects
 
 The `projects` state item: `{available, list:[{id,name,saved_at}], current:[id,name]|null, launch:"last"|"blank"|<id>, has_last, first_run}`. Presses: `project_save {name?}` (saves under the open project's name, or a new one), `project_open {id}`, `project_new` (blank studio), `project_delete {id}`, `project_launch {id}` (what opens at start: `last`, `blank` or a project id), `project_first_run {done}`. Open and new are refused while recording or streaming. The file holds the engine project JSON and the audio channels; opening starts the engine over, adds the sources and channels with the same presses a person uses, then `project_apply {project}` puts the rest in place. "Last session" is kept automatically and is what opens by default.
+
+## Turning, mirroring and cropping a source
+
+Every source has a `source_orient` state item: `{kind, id, name, turn_deg, mirror, crop:{left, top, right, bottom}}`
+(turn clockwise in degrees, crop as fractions of the source's own picture, before turning). The
+engine applies it before layout, to the source wherever it is shown (program, preview, thumbnails,
+recordings re-rendered later). The picture is turned about its tile and scaled evenly to cover the
+tile, so nothing is stretched and no background shows; a screen or window is shown whole instead.
+A layout tile's own crop is not used for a turned source.
+
+Press `source_orient {source, turn_deg? | turn_by?, mirror? (true | false | "toggle"), crop? {left?, top?, right?, bottom?}, reset?}`.
+`turn_by` adds (use 90 and -90 for Rotate right and left), `turn_deg` sets any angle, values wrap
+into 0 to 360, an unmentioned crop side keeps its value, and a crop that leaves under a tenth of
+the picture is refused. A source with nothing set carries nothing in the project file.

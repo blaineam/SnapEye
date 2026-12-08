@@ -395,6 +395,7 @@ impl Studio {
         }
         self.project.scenes.retain(|s| !mine.contains(&s.id));
         self.project.sources.retain(|s| s.id != source);
+        self.project.orientations.remove(source);
         for f in self.project.output_formats.values_mut() {
             if matches!(&f.crop, crate::outformat::Crop::FollowSource { id } if id == source) {
                 f.crop = crate::outformat::Crop::Center;
@@ -503,6 +504,68 @@ impl Studio {
             self.preview = Some(first);
             self.cut(now, Origin::Manual).map_err(|e| e.to_string())?;
             self.preview = self.program.clone();
+        }
+        Ok(())
+    }
+
+    /// `source_orient {source, turn_deg? | turn_by?, mirror? (bool | "toggle"), crop? {left, top,
+    /// right, bottom}, reset?}`: how the source's picture is stood up before layout.
+    fn source_orient_press(&mut self, a: &Value) -> Result<(), String> {
+        let id = a
+            .get("source")
+            .or_else(|| a.get("id"))
+            .and_then(Value::as_str)
+            .ok_or("'source_orient' needs a source")?;
+        if !self.project.sources.iter().any(|s| s.id == id) {
+            return Err(format!("unknown source '{id}'"));
+        }
+        let mut o = self
+            .project
+            .orientations
+            .get(id)
+            .copied()
+            .unwrap_or_default();
+        if a.get("reset").and_then(Value::as_bool).unwrap_or(false) {
+            o = Default::default();
+        }
+        let num = |v: &Value, k: &str| v.get(k).and_then(Value::as_f64).map(|x| x as f32);
+        if let Some(d) = num(a, "turn_deg") {
+            o.turn_deg = d;
+        }
+        if let Some(d) = num(a, "turn_by") {
+            o.turn_deg += d;
+        }
+        if !o.turn_deg.is_finite() {
+            return Err("turn_deg must be a number".into());
+        }
+        o.turn_deg = o.turn_deg.rem_euclid(360.0);
+        match a.get("mirror") {
+            Some(Value::Bool(b)) => o.mirror = *b,
+            Some(Value::String(s)) if s == "toggle" => o.mirror = !o.mirror,
+            _ => {}
+        }
+        if let Some(c) = a.get("crop") {
+            let mut k = o.crop;
+            for (name, slot) in [
+                ("left", &mut k.left),
+                ("top", &mut k.top),
+                ("right", &mut k.right),
+                ("bottom", &mut k.bottom),
+            ] {
+                if let Some(x) = num(c, name) {
+                    *slot = x.clamp(0.0, 0.9);
+                }
+            }
+            // Always leave at least a tenth of the picture.
+            if k.left + k.right > 0.9 || k.top + k.bottom > 0.9 {
+                return Err("the crop leaves too little of the picture".into());
+            }
+            o.crop = k;
+        }
+        if o.is_default() {
+            self.project.orientations.remove(id);
+        } else {
+            self.project.orientations.insert(id.to_string(), o);
         }
         Ok(())
     }
@@ -1588,6 +1651,19 @@ impl Surface for Studio {
             }));
         }
         items.extend(self.title_items());
+        for s in &self.project.sources {
+            let o = self
+                .project
+                .orientations
+                .get(&s.id)
+                .copied()
+                .unwrap_or_default();
+            items.push(json!({
+                "kind": "source_orient", "id": s.id, "name": s.name,
+                "turn_deg": o.turn_deg, "mirror": o.mirror,
+                "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
+            }));
+        }
         for g in &self.guests {
             let live = self.guest_live(&g.id);
             let scene = self.guest_scene(&g.id);
@@ -1778,6 +1854,13 @@ impl Surface for Studio {
                     PressError::Refused("'source_add' needs its arguments".into())
                 })?;
                 self.source_add_press(a).map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "source_orient" => {
+                let a = arg.ok_or_else(|| {
+                    PressError::Refused("'source_orient' needs its arguments".into())
+                })?;
+                self.source_orient_press(a).map_err(PressError::Refused)?;
                 return Ok(());
             }
             "source_remove" => {
