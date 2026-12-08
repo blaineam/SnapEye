@@ -1,25 +1,46 @@
-# Review recording shot list (about 2 minutes, physical iPhone, latest iOS)
+# Review recording shot list (physical iPhone, latest iOS)
 
-Record with iOS screen recording (Control Center), microphone off, starting from the Home Screen. Use a fresh install
-so the first-launch state shows. Every step below is on main (checked in code, not tried on a device).
+Apple asks for a recording that starts with launching the app and shows the typical flow. Aim for 3 to 4 minutes.
+The labels below are the ones in the 1.0.0 build (checked in code, not tried on a device).
 
-| Time | Do | Show |
+## Before you record
+- Install the 1.0.0 build from TestFlight (delete any older SnapEye first, so the first-launch state shows).
+- On the Mac, install SnapEye 1.0.0 from the same release. An older Mac build cannot pair with this phone build.
+- Phone and Mac on the same Wi-Fi. Do Not Disturb on. Screen recording from Control Center, microphone off.
+- Record in two takes and join them, or send both: Take A on the phone alone, Take B with the Mac.
+  For Take B, film the phone and the Mac screen together with a second device, or put the Mac beside the phone and
+  say in the reply that the pairing code is shown by the computer.
+
+## Take A: the phone alone (start from the Home Screen)
+
+| # | Do | What it shows Apple |
 | --- | --- | --- |
-| 0:00 | Tap the SnapEye icon. | Launch; the Camera tab with Scan code and Try without a computer. |
-| 0:05 | Camera: Try without a computer, allow Camera, Flip camera, Back to pairing. | The phone's own picture, "Sample: not sent anywhere". |
-| 0:14 | Remote: Try without a computer, tap two scenes, Done. | A sample remote responding. |
-| 0:22 | Studio tab. Tap a scene; the program changes. | The sample studio on first launch. |
-| 0:30 | Open Scenes, switch on a camera under "Cameras on this device", cut to it. | The phone as a source in its own studio. |
-| 0:40 | Open Titles, pick a design, show it, hide it. | Title designer. |
-| 0:48 | Open Audio, speak, the meter moves. | Audio mixer and inputs. |
-| 0:54 | Open Outputs, tap a service to show the form, do not enter a key, back out. | Streaming is to a service the person types in. |
-| 1:00 | Tap Record, wait 3 s, Stop. | A recording. |
-| 1:06 | Top switch: Slides. Present, Next, Next, double-tap to leave if full screen, Stop. | The sample deck. |
-| 1:15 | Capture tab: Record screen, pick SnapEye Broadcast, Start. Go to the Home Screen, wait 5 s, stop from the red status indicator, return. | The system broadcast sheet and the recording in the list. |
-| 1:30 | Open it: trim and Save trimmed copy; Mark this moment, Save all marked frames (allow Photos). | Trim and stills. |
-| 1:40 | Camera tab (computer in view or cut to it): computer shows Phone camera QR; phone Scan code; show the answer code to the computer; phone says Streaming. Stop. | Companion pairing. |
-| 1:55 | Computer: Settings, Phone remote on, Pair a phone. Phone, Remote tab: Scan code, allow Local Network; show the number; computer: Allow. Start recording; Open the computer's Studio; Done. | Pairing the computer confirms, then Remote and the computer's Studio. |
-| 2:10 | About button (top right): Version and Privacy Policy. | No account, nothing to buy. |
+| 1 | Tap the SnapEye icon. | Launch. No sign-in screen, no purchase screen. |
+| 2 | Camera tab: Try without a computer, allow Camera, Flip camera, Back to pairing. | The camera feature without a computer. |
+| 3 | Remote tab: Try without a computer, tap two buttons, Done. | The remote feature without a computer. |
+| 4 | Studio tab (Studio selected at the top). Tap a scene in the strip, then Take. Tap another, then Cut. | The sample studio; switching what is on air. |
+| 5 | Scenes: under "Cameras on this device" switch on a camera, tap its scene, Take. | The phone's camera as a source. |
+| 6 | Titles: pick a design, show it, hide it. | Title designer. |
+| 7 | Audio: speak; the meter moves. | Mixer and inputs (Microphone prompt). |
+| 8 | Outputs: tap a service to show its form; do not type a key; go back. | Streaming goes only to a service the person enters. |
+| 9 | Record, wait 3 seconds, Stop. | A recording. |
+| 10 | Top switch: Slides. Present, Next, Next, Previous, then stop presenting. | The sample deck. |
+| 11 | Capture tab: Record screen, choose SnapEye Broadcast, Start Broadcast. Go to the Home Screen for 5 seconds, stop from the red status bar indicator, return to SnapEye. | Screen recording through the system sheet. |
+| 12 | Open that recording: Mark this moment twice, Save all marked frames (allow Photos); then trim and Save trimmed copy. | Stills and trim. |
+| 13 | About (top right): show Version and Privacy Policy. | No account, nothing to buy. |
 
-The system's own screen recording and SnapEye's broadcast cannot run at once on every iOS version: if 1:15 stops the
-review recording, record that step separately (film it with a second device or splice it in).
+Step 11 may stop the Control Center recording, because iOS runs one screen broadcast at a time. If it does, start a
+new Control Center recording afterwards for steps 12 and 13, and film step 11 with a second device.
+
+## Take B: with the Mac
+
+| # | Do | What it shows Apple |
+| --- | --- | --- |
+| 14 | Mac: open SnapEye, choose Phone camera (a QR code appears). Phone, Camera tab: Scan code. Give the answer code to the Mac. Phone shows Streaming. Stop. | Phone as a wireless camera. |
+| 15 | Mac: Settings, turn on Phone remote, Pair a phone. Phone, Remote tab: Scan code, allow Local Network. Phone shows a number; on the Mac check it and choose Allow. | Pairing the computer must approve. |
+| 16 | Phone: start and stop a recording on the Mac; Open the computer's Studio; switch a scene; Done. | The remote in use. |
+
+## What the recording does not show, and why (say this in the reply; it is already in the notes)
+- No registration, login or account deletion: the app has no accounts.
+- No reporting or blocking: nothing a person makes is shared with other people.
+- No purchase: nothing is for sale.
