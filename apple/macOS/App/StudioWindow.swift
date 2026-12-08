@@ -28,6 +28,8 @@ final class StudioController: ObservableObject {
     let model: StudioModel
     /// Pictures from the engine for the presentation windows.
     let frames = EngineFrameSource()
+    /// Every video input of this Mac as a Studio source.
+    lazy var cameras = MacCameras(host: host)
     @Published var pictures = StudioPictures()
     @Published var vcamOn = false
     @Published var micDevices: [String] = []
@@ -111,7 +113,7 @@ final class StudioController: ObservableObject {
     func stop() {
         model.stopPolling(); pump?.cancel(); pump = nil
         if micRunning { mic.stop(); speech.stop(); micRunning = false }
-        host.vcamStop(); host.micStop(); vcamOn = false; micOn = false
+        cameras.stopAll(); host.vcamStop(); host.micStop(); vcamOn = false; micOn = false
     }
 
     /// Present a deck: the presentation windows draw its slides instead of the engine's picture.
@@ -186,8 +188,11 @@ final class StudioController: ObservableObject {
 
 struct StudioWindowContent: View {
     @ObservedObject var controller: StudioController
+    @ObservedObject var cameras: MacCameras
+    init(controller: StudioController) { self.controller = controller; self.cameras = controller.cameras }
     var body: some View {
         StudioView(model: controller.model, pictures: controller.pictures,
+                   cameras: cameras.cameras, onToggleCamera: { controller.cameras.toggle($0) },
                    mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
                    chooseLogo: { await controller.chooseLogo() },
                    outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs,

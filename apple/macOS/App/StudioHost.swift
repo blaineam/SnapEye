@@ -120,6 +120,10 @@ final class StudioHost: @unchecked Sendable {
         let r = dispatch(["op": "press", "id": "source_add", "arg": ["id": id, "name": name, "kind": ["type": "phone", "peer": id]]])
         return r?["ok"] as? Bool == true
     }
+    /// Register a local camera (a video input of this Mac) as a source. False when the engine refuses.
+    @discardableResult func addExternalSource(id: String, name: String) -> Bool {
+        dispatch(["op": "press", "id": "source_add", "arg": ["id": id, "name": name, "kind": "external"]])?["ok"] as? Bool == true
+    }
     @discardableResult func removeSource(id: String) -> Bool {
         dispatch(["op": "press", "id": "source_remove", "arg": ["id": id]])?["ok"] as? Bool == true
     }

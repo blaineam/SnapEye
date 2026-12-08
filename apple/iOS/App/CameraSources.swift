@@ -20,8 +20,24 @@ struct CameraChoice: Identifiable, Equatable {
 }
 
 enum CameraCatalog {
+    /// On a Mac running this app every video input is a camera by its own name: built-in, USB, capture cards, virtual
+    /// cameras, an iPhone through Continuity Camera. ("Front" and "Back" mean nothing on a Mac.)
+    static func macDevices() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera, .deskViewCamera],
+                                         mediaType: .video, position: .unspecified).devices
+    }
+    /// The Studio's list from what the system found: each once, by name.
+    static func macInputs(found: [(id: String, name: String)]) -> [CameraChoice] {
+        var seen = Set<String>()
+        return found.filter { seen.insert($0.id).inserted }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map { CameraChoice(id: "cam-" + String($0.id.unicodeScalars.map { $0.properties.isAlphabetic || ("0"..."9").contains($0) ? Character($0) : "-" }),
+                                name: $0.name, position: .unspecified, deviceType: .external, deviceID: $0.id) }
+    }
+
     /// The cameras this device has: front, back wide, ultra-wide, telephoto.
     static func available() -> [CameraChoice] {
+        if ProcessInfo.processInfo.isiOSAppOnMac { return macInputs(found: macDevices().map { ($0.uniqueID, $0.localizedName) }) }
         let types: [(AVCaptureDevice.DeviceType, AVCaptureDevice.Position, String, String)] = [
             (.builtInWideAngleCamera, .front, "cam-front", tr("Front camera")),
             (.builtInWideAngleCamera, .back, "cam-back", tr("Back camera")),

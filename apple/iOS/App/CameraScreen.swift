@@ -95,9 +95,11 @@ struct CameraScreen: View {
     @State private var dim = false
     @State private var copied = false
     @State private var trying = false
+    /// The iPhone app running on a Mac: it is a computer, not a phone.
+    private var onMac: Bool { ProcessInfo.processInfo.isiOSAppOnMac }
 
     var body: some View {
-        Screen("Phone camera") {
+        Screen(onMac ? LocalizedStringKey("This Mac as a camera") : LocalizedStringKey("Phone camera")) {
             if trying { LocalTrySession { trying = false } }
             else if let session { SessionView(session: session, link: link, demo: env.demo, dim: $dim, copied: $copied, stop: stop) }
             else { startCard }
@@ -109,8 +111,9 @@ struct CameraScreen: View {
 
     var startCard: some View {
         SECard {
-            Label("Use this phone as a camera", systemImage: "iphone.rear.camera").font(.headline)
-            Text("On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them.")
+            Label(onMac ? LocalizedStringKey("Use this Mac as a camera") : LocalizedStringKey("Use this phone as a camera"), systemImage: onMac ? "web.camera" : "iphone.rear.camera").font(.headline)
+            Text(onMac ? LocalizedStringKey("On the other computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them.")
+                       : LocalizedStringKey("On your computer, open SnapEye's phone camera and show its link or QR code. Scan it here or paste the link. The picture and sound go only to the computer you pair, which may record or stream them."))
                 .font(.subheadline).foregroundStyle(SE.muted)
             Button { scanning = true } label: { Label("Scan code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("scan-camera")

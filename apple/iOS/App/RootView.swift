@@ -11,7 +11,7 @@ struct RootView: View {
             SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioHub() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .defaultAdaptableTabBarPlacement(.tabBar)   // an iPad opens with the bar, not the sidebar: Studio needs the width (the sidebar is one tap away)
+        .defaultAdaptableTabBarPlacement(ProcessInfo.processInfo.isiOSAppOnMac ? .sidebar : .tabBar)   // an iPad opens with the bar, not the sidebar: Studio needs the width (the sidebar is one tap away)
         .background(SE.bg)
         .overlay { ThisScreenOverlay(model: env.presentation) }
     }
@@ -85,21 +85,25 @@ struct StatusPill: View {
 struct StudioHub: View {
     @EnvironmentObject var env: AppEnvironment
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 4) {
-            Picker("Studio", selection: $env.studioPane) {
-                Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
-                Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("studio-pane")
-            SettingsButton()
-            }
-            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
+        Group {
             switch env.studioPane {
             case .live: StudioScreen(controller: env.studio)
             case .slides: PresentScreen(model: env.presentation)
             }
+        }
+        // An inset, not a row in a stack: the system's top bar (the tab bar on a Mac or iPad) keeps its own room and nothing overlaps it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 4) {
+                Picker("Studio", selection: $env.studioPane) {
+                    Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
+                    Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("studio-pane")
+                SettingsButton()
+            }
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
+            .background(SE.bg)
         }
         .background(SE.bg)
     }
