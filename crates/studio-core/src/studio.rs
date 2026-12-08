@@ -1572,6 +1572,14 @@ impl Surface for Studio {
                 "hold_ms": o.hold_us.map(|h| h / 1000),
                 "outputs": serde_json::to_value(o.outputs).unwrap_or(Value::Null),
                 "countdown": o.countdown, "ticker": o.ticker,
+                // Where the countdown's clock is now: for the Start / Pause / Reset buttons and the time left.
+                "countdown_clock": o.countdown.as_ref().map(|c| {
+                    let shown_at = self.overlays_rt.get(&o.id).map_or(self.last_now, |r| r.shown_at);
+                    let left = crate::overlay::countdown_left(c, c.elapsed(self.last_now, shown_at), self.wall);
+                    json!({"running": !matches!(c.state, crate::overlay::CountState::Paused { .. }) && on,
+                        "paused": matches!(c.state, crate::overlay::CountState::Paused { .. }),
+                        "left_us": left, "at_zero": left == 0})
+                }),
                 "design": o.design,
                 "x": o.x, "y": o.y,
                 "place_box": o.design.as_ref().map(|d| self.title_box(o, d.aspect)),
@@ -1859,7 +1867,8 @@ impl Surface for Studio {
                     .map_err(PressError::Refused)?;
                 return Ok(());
             }
-            "overlay_add" | "overlay_edit" | "overlay_delete" | "overlay_show" | "overlay_hide" => {
+            "overlay_add" | "overlay_edit" | "overlay_delete" | "overlay_show" | "overlay_hide"
+            | "countdown_start" | "countdown_pause" | "countdown_reset" | "countdown_restart" => {
                 self.overlay_press(now, id, arg)
                     .map_err(PressError::Refused)?;
                 return Ok(());
@@ -4476,6 +4485,17 @@ const MAX_COMMENTS: usize = 500;
 impl Studio {
     pub(crate) fn note_overlay(&mut self, now: Micros, id: &str, op: crate::edit::OverlayOp) {
         if let Some(rec) = &mut self.recording {
+            let mut op = op;
+            // A running countdown names the engine clock; the edit list is on the recording's.
+            if let crate::edit::OverlayOp::Set { def } = &mut op {
+                if let Some(crate::overlay::Countdown {
+                    state: crate::overlay::CountState::Running { since, .. },
+                    ..
+                }) = def.countdown.as_mut()
+                {
+                    *since = rec.at(*since);
+                }
+            }
             rec.edit.record_overlay(crate::edit::OverlayEvent {
                 at: rec.at(now),
                 overlay: id.into(),
@@ -4494,6 +4514,14 @@ impl Studio {
     pub fn overlay_show(&mut self, now: Micros, id: &str) -> Result<(), StudioError> {
         if !self.project.overlays.iter().any(|o| o.id == id) {
             return Err(StudioError::UnknownOverlay(id.into()));
+        }
+        // A countdown goes up with its clock where its settings say (running, or waiting for Start).
+        if let Some(i) = self.project.overlays.iter().position(|o| o.id == id) {
+            if let Some(c) = self.project.overlays[i].countdown.as_mut() {
+                c.on_show();
+                let def = self.project.overlays[i].clone();
+                self.note_overlay(now, id, crate::edit::OverlayOp::Set { def });
+            }
         }
         self.overlays_rt.insert(
             id.into(),
@@ -4704,7 +4732,7 @@ impl Studio {
             if c.is_null() {
                 o.countdown = None;
             } else {
-                let cur = o.countdown.unwrap_or_default();
+                let cur = o.countdown.clone().unwrap_or_default();
                 o.countdown = Some(crate::overlay::Countdown {
                     duration_us: match c.get("duration_ms") {
                         None => cur.duration_us,
@@ -4723,6 +4751,18 @@ impl Studio {
                         .get("hide_at_zero")
                         .and_then(Value::as_bool)
                         .unwrap_or(cur.hide_at_zero),
+                    zero_text: match c.get("zero_text") {
+                        None => cur.zero_text.clone(),
+                        Some(Value::Null) => None,
+                        Some(v) => Some(v.as_str().ok_or("zero_text is words")?.trim().to_string())
+                            .filter(|t| !t.is_empty()),
+                    },
+                    manual_start: c
+                        .get("manual_start")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(cur.manual_start),
+                    // The clock is the operator's (start, pause, reset), not an edit's.
+                    state: cur.state,
                 });
             }
         }
@@ -4748,9 +4788,21 @@ impl Studio {
                     .get("speed_pct")
                     .and_then(Value::as_f64)
                     .map(|v| v as f32)
-                    .or(cur.map(|c| c.speed_pct))
+                    .or(cur.as_ref().map(|c| c.speed_pct))
                     .unwrap_or(12.0);
-                o.ticker = Some(crate::overlay::Ticker { items, speed_pct });
+                let direction = match t.get("direction").and_then(Value::as_str) {
+                    None => cur.as_ref().map(|c| c.direction).unwrap_or_default(),
+                    Some("left") => crate::overlay::TickerDir::Left,
+                    Some("right") => crate::overlay::TickerDir::Right,
+                    Some(other) => {
+                        return Err(format!("direction is left or right, not '{other}'"))
+                    }
+                };
+                o.ticker = Some(crate::overlay::Ticker {
+                    direction,
+                    items,
+                    speed_pct,
+                });
             }
         }
         Ok(())
@@ -4873,6 +4925,31 @@ impl Studio {
                 self.overlay_show(now, oid).map_err(|e| e.to_string())
             }
             "overlay_hide" => self.overlay_hide(now, main).map_err(|e| e.to_string()),
+            // The countdown's clock: Start (or carry on), Pause, Reset (full time, stopped), Restart.
+            "countdown_start" | "countdown_pause" | "countdown_reset" | "countdown_restart" => {
+                let oid = main.ok_or("name the countdown by 'id'")?;
+                let i = self
+                    .project
+                    .overlays
+                    .iter()
+                    .position(|o| o.id == oid)
+                    .ok_or_else(|| StudioError::UnknownOverlay(oid.into()).to_string())?;
+                let mut o = self.project.overlays[i].clone();
+                let shown_at = self.overlays_rt.get(oid).map_or(now, |r| r.shown_at);
+                let c = o
+                    .countdown
+                    .as_mut()
+                    .ok_or("that overlay has no countdown")?;
+                match id {
+                    "countdown_start" => c.start(now, shown_at),
+                    "countdown_pause" => c.pause(now, shown_at),
+                    "countdown_reset" => c.reset(),
+                    _ => c.restart(now),
+                }
+                self.project.overlays[i] = o.clone();
+                self.note_overlay(now, oid, crate::edit::OverlayOp::Set { def: o });
+                Ok(())
+            }
             _ => Err(format!("unknown overlay press '{id}'")),
         }
     }

@@ -74,8 +74,22 @@ impl Anim {
     }
 }
 
-/// A countdown: from `duration_us` after the overlay is shown, or to a calendar time.
+/// Where a countdown's clock is: running by itself from when the overlay was shown, or started,
+/// paused and reset by the operator.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum CountState {
+    /// Counting from the moment the overlay was shown (what a countdown always did).
+    #[default]
+    Auto,
+    /// Counting since `since` (the engine clock), with `held` already used up before that.
+    Running { since: Micros, held: Micros },
+    /// Stopped with `held` used up.
+    Paused { held: Micros },
+}
+
+/// A countdown: from `duration_us` after the overlay is shown, or to a calendar time.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Countdown {
     #[serde(default)]
     pub duration_us: Option<Micros>,
@@ -85,10 +99,80 @@ pub struct Countdown {
     /// Take the overlay down when it reaches zero (otherwise it holds at 00:00).
     #[serde(default)]
     pub hide_at_zero: bool,
+    /// Words shown in place of 00:00 when it reaches zero ("We are live").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_text: Option<String>,
+    /// Wait for Start when the overlay goes up, instead of counting at once.
+    #[serde(default)]
+    pub manual_start: bool,
+    #[serde(default)]
+    pub state: CountState,
+}
+
+impl Countdown {
+    /// How much of the length has been used at `now` (the overlay was shown at `shown_at`).
+    pub fn elapsed(&self, now: Micros, shown_at: Micros) -> Micros {
+        match self.state {
+            CountState::Auto => now.saturating_sub(shown_at),
+            CountState::Running { since, held } => held + now.saturating_sub(since),
+            CountState::Paused { held } => held,
+        }
+    }
+
+    /// Start (or carry on): the clock runs from `now`.
+    pub fn start(&mut self, now: Micros, shown_at: Micros) {
+        if !matches!(self.state, CountState::Running { .. }) {
+            self.state = CountState::Running {
+                since: now,
+                held: self.elapsed(now, shown_at),
+            };
+        }
+    }
+
+    /// Stop where it is.
+    pub fn pause(&mut self, now: Micros, shown_at: Micros) {
+        self.state = CountState::Paused {
+            held: self.elapsed(now, shown_at),
+        };
+    }
+
+    /// Back to the full time, stopped (Start runs it).
+    pub fn reset(&mut self) {
+        self.state = CountState::Paused { held: 0 };
+    }
+
+    /// Back to the full time and running now.
+    pub fn restart(&mut self, now: Micros) {
+        self.state = CountState::Running {
+            since: now,
+            held: 0,
+        };
+    }
+
+    /// What the overlay's coming on does to the clock.
+    pub fn on_show(&mut self) {
+        self.state = if self.manual_start {
+            CountState::Paused { held: 0 }
+        } else {
+            CountState::Auto
+        };
+    }
+}
+
+/// Which way a ticker's words travel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TickerDir {
+    /// Right to left, as news does.
+    #[default]
+    Left,
+    Right,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ticker {
+    #[serde(default)]
+    pub direction: TickerDir,
     pub items: Vec<String>,
     /// How far it scrolls in a second, as a percentage of its width.
     #[serde(default = "speed")]
@@ -419,12 +503,12 @@ impl Overlay {
             anim_out,
             hold_us: (p.kind == OverlayKind::Comment).then_some(12_000_000),
             outputs: Outputs::default(),
-            countdown: (p.kind == OverlayKind::Countdown).then_some(Countdown {
+            countdown: (p.kind == OverlayKind::Countdown).then(|| Countdown {
                 duration_us: Some(300_000_000),
-                until: None,
-                hide_at_zero: false,
+                ..Countdown::default()
             }),
             ticker: (p.kind == OverlayKind::Ticker).then(|| Ticker {
+                direction: TickerDir::default(),
                 items: vec!["Welcome to the show".into()],
                 speed_pct: speed(),
             }),
@@ -532,10 +616,10 @@ pub fn format_clock(us: Micros) -> String {
 }
 
 /// Seconds left on a countdown `shown` ago (`wall` is the engine's wall clock, if known).
-pub fn countdown_left(c: &Countdown, shown_for: Micros, wall: Option<i64>) -> Micros {
+pub fn countdown_left(c: &Countdown, elapsed: Micros, wall: Option<i64>) -> Micros {
     match (c.until, wall, c.duration_us) {
         (Some(until), Some(w), _) => (until - w).max(0) as Micros * 1_000_000,
-        (_, _, Some(d)) => d.saturating_sub(shown_for),
+        (_, _, Some(d)) => d.saturating_sub(elapsed),
         _ => 0,
     }
 }
@@ -578,11 +662,18 @@ impl OverlayRt {
             OverlayKind::Banner => vec![field("text")],
             OverlayKind::Ticker | OverlayKind::Image => vec![],
             OverlayKind::Countdown => {
-                let left = o
+                let left = o.countdown.as_ref().map_or(0, |c| {
+                    countdown_left(c, c.elapsed(now, self.shown_at), wall)
+                });
+                let zero_text = o
                     .countdown
                     .as_ref()
-                    .map_or(0, |c| countdown_left(c, t, wall));
-                vec![field("label"), format_clock(left)]
+                    .and_then(|c| c.zero_text.clone())
+                    .filter(|z| left == 0 && !z.is_empty());
+                vec![
+                    field("label"),
+                    zero_text.unwrap_or_else(|| format_clock(left)),
+                ]
             }
             OverlayKind::Social => vec![field("handle"), field("platform")],
             OverlayKind::Comment => vec![field("text"), field("author")],
@@ -596,10 +687,14 @@ impl OverlayRt {
             dy,
             scale,
             lines,
-            ticker_scroll: o
-                .ticker
-                .as_ref()
-                .map_or(0.0, |k| t as f32 / 1e6 * k.speed_pct / 100.0),
+            ticker_scroll: o.ticker.as_ref().map_or(0.0, |k| {
+                let s = t as f32 / 1e6 * k.speed_pct / 100.0;
+                if k.direction == TickerDir::Right {
+                    -s
+                } else {
+                    s
+                }
+            }),
             ticker_text: o.ticker.as_ref().map(|k| k.items.join("   •   ")),
             safe_area: safe,
             design_clock: (o.kind == OverlayKind::Design).then(|| match self.hiding_at {
@@ -616,7 +711,12 @@ impl OverlayRt {
             .countdown
             .as_ref()
             .filter(|c| c.hide_at_zero)
-            .map(|c| self.shown_at + countdown_left(c, 0, wall));
+            .and_then(|c| match c.state {
+                // Stopped: it does not run out.
+                CountState::Paused { .. } => None,
+                CountState::Running { since, held } => Some(since + countdown_left(c, held, wall)),
+                CountState::Auto => Some(self.shown_at + countdown_left(c, 0, wall)),
+            });
         match (held, zero) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),

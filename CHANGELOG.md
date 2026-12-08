@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 - **Studio projects.** Save the whole studio (scenes, sources, titles, overlays, cues, brand mark, audio channels) under a name, open it again, start a blank one, and choose which project opens when Studio starts (the one you had open last by default). New Settings > Projects panel; the first launch offers "Load the sample project" or "Start a blank studio". Engine presses `project_save`, `project_open`, `project_new`, `project_delete`, `project_launch`, `project_first_run` and the `projects` state item. Not saved: what is on air, live camera and microphone bindings of another computer, recordings and keys.
+- Studio overlays: a countdown can be started, paused, reset and restarted (and waits for Start when it goes up), shows words of your choosing at zero, and keeps that clock in recordings re-rendered later; a news ticker scrolls left or right.
+
 - Studio cameras on the Mac: a phone's picture that arrives on its side is stood up by the engine (`snapeye_studio_source_frame_bgra_rotated` takes the rotation the sender reports), tested with a sideways frame.
 
 - iPhone and iPad Studio: a phone camera now sends an upright picture however the phone is held (a portrait phone no longer sends it sideways), and a USB camera or capture card plugged into an iPad is listed as a camera next to the built-in ones. Not provable in CI (the simulator has no camera): checked on a real device before release.

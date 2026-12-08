@@ -214,7 +214,8 @@ impl OverlayPainter {
                     };
                     // A window `box_w` wide, `scroll` widths along the strip (which repeats).
                     let (sw, sh) = (strip.w as usize, strip.h as usize);
-                    let off = (d.ticker_scroll.max(0.0) * box_w as f32) as usize % sw.max(1);
+                    let off = ((d.ticker_scroll * box_w as f32).round() as i64)
+                        .rem_euclid(sw.max(1) as i64) as usize;
                     let mut px = vec![0f32; box_w as usize * sh * 4];
                     for y in 0..sh {
                         for x in 0..box_w as usize {

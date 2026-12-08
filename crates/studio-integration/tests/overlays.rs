@@ -895,3 +895,274 @@ fn a_re_render_gets_the_overlays_in_the_phase_they_were_in() {
         "00:38"
     );
 }
+
+fn clock(s: &Studio, t: u64, id: &str) -> String {
+    layers(s, t)
+        .into_iter()
+        .find(|d| d.overlay.id == id)
+        .map(|d| d.lines[1].clone())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_countdown_is_started_paused_reset_and_says_what_it_shows_at_zero() {
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"countdown-corner","id":"cd","countdown":{"duration_ms":60_000,"zero_text":"We are live"},"fields":{"label":"Starting"}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(100),
+        "overlay_show",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(
+        clock(&s, secs(110), "cd"),
+        "00:50",
+        "it counts by itself when shown"
+    );
+    // Pause at 20 s in: the clock stops there.
+    assert!(ok(&press(
+        &mut s,
+        secs(120),
+        "countdown_pause",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(121), "cd"), "00:40");
+    assert_eq!(clock(&s, secs(200), "cd"), "00:40", "still stopped");
+    let st = item(&s, "overlay", "cd");
+    assert_eq!(st["countdown_clock"]["paused"], true);
+    // Start carries on from where it stopped.
+    assert!(ok(&press(
+        &mut s,
+        secs(200),
+        "countdown_start",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(210), "cd"), "00:30");
+    // Reset: the full time, stopped; Start runs it again from the top.
+    assert!(ok(&press(
+        &mut s,
+        secs(215),
+        "countdown_reset",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(300), "cd"), "01:00");
+    assert!(ok(&press(
+        &mut s,
+        secs(300),
+        "countdown_start",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(330), "cd"), "00:30");
+    // At zero it shows the words, not 00:00.
+    assert_eq!(clock(&s, secs(360), "cd"), "We are live");
+    // Restart: full time, running now.
+    assert!(ok(&press(
+        &mut s,
+        secs(400),
+        "countdown_restart",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(405), "cd"), "00:55");
+    // The words can be taken away again.
+    assert!(ok(&press(
+        &mut s,
+        secs(410),
+        "overlay_edit",
+        json!({"id":"cd","countdown":{"zero_text":null}})
+    )));
+    assert_eq!(clock(&s, secs(500), "cd"), "00:00");
+    // The clock is not an edit's to change.
+    assert!(item(&s, "overlay", "cd")["countdown"]["state"]["state"] == "running");
+    // Waiting for Start when it goes up.
+    assert!(ok(&press(
+        &mut s,
+        secs(600),
+        "overlay_edit",
+        json!({"id":"cd","countdown":{"manual_start":true}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(610),
+        "overlay_show",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(650), "cd"), "01:00", "it waits for Start");
+    assert!(ok(&press(
+        &mut s,
+        secs(650),
+        "countdown_start",
+        json!({"id":"cd"})
+    )));
+    assert_eq!(clock(&s, secs(660), "cd"), "00:50");
+    // A paused countdown does not take itself down; a running one does at zero.
+    assert!(ok(&press(
+        &mut s,
+        secs(700),
+        "overlay_edit",
+        json!({"id":"cd","countdown":{"hide_at_zero":true}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(700),
+        "countdown_restart",
+        json!({"id":"cd"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(710),
+        "countdown_pause",
+        json!({"id":"cd"})
+    )));
+    s.tick(secs(900)).unwrap();
+    assert!(s.overlay_on("cd"), "paused: it never runs out");
+    assert!(ok(&press(
+        &mut s,
+        secs(900),
+        "countdown_start",
+        json!({"id":"cd"})
+    )));
+    s.tick(secs(940)).unwrap();
+    assert!(s.overlay_on("cd"));
+    s.tick(secs(951)).unwrap();
+    assert!(!s.overlay_on("cd"), "taken down when it runs out");
+    // Something that is not a countdown says so.
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"banner-top","id":"bn"})
+    )));
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "countdown_start",
+        json!({"id":"bn"})
+    )));
+}
+
+#[test]
+fn a_ticker_can_scroll_either_way_and_every_overlay_can_be_taken_away() {
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"ticker-bottom","id":"tk","ticker":{"items":["One","Two"],"speed_pct":20,"direction":"right"}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(10),
+        "overlay_show",
+        json!({"id":"tk"})
+    )));
+    let d = layers(&s, secs(12))
+        .into_iter()
+        .find(|d| d.overlay.id == "tk")
+        .unwrap();
+    assert!(
+        d.ticker_scroll < 0.0,
+        "scrolling to the right: {}",
+        d.ticker_scroll
+    );
+    assert!(!ok(&press(
+        &mut s,
+        0,
+        "overlay_edit",
+        json!({"id":"tk","ticker":{"direction":"up"}})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_edit",
+        json!({"id":"tk","ticker":{"direction":"left"}})
+    )));
+    let d = layers(&s, secs(12))
+        .into_iter()
+        .find(|d| d.overlay.id == "tk")
+        .unwrap();
+    assert!(d.ticker_scroll > 0.0);
+    // Whatever kind is added, shown and deleted, nothing is left on the screen or in the list.
+    for p in &PRESETS {
+        let mut arg = json!({"preset": p.id, "id": format!("x-{}", p.id)});
+        if p.id == "image-corner" {
+            arg["image"] = json!("/o/anim.gif");
+        }
+        assert!(ok(&press(&mut s, secs(20), "overlay_add", arg)), "{}", p.id);
+        assert!(ok(&press(
+            &mut s,
+            secs(21),
+            "overlay_show",
+            json!({"id": format!("x-{}", p.id)})
+        )));
+        assert!(
+            ok(&press(
+                &mut s,
+                secs(22),
+                "overlay_delete",
+                json!({"id": format!("x-{}", p.id)})
+            )),
+            "{}",
+            p.id
+        );
+        assert!(
+            !s.overlay_on(&format!("x-{}", p.id)),
+            "{} is gone from the air",
+            p.id
+        );
+        assert_eq!(
+            item(&s, "overlay", &format!("x-{}", p.id)),
+            Value::Null,
+            "{} is gone from the list",
+            p.id
+        );
+    }
+}
+
+#[test]
+fn a_re_render_shows_a_countdown_as_it_was_paused_and_started() {
+    use studio_core::bug::SafeArea;
+    let mut s = studio();
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"countdown-corner","id":"cd","countdown":{"duration_ms":60000}})
+    )));
+    s.start_recording(secs(100)).unwrap();
+    assert!(ok(&press(
+        &mut s,
+        secs(102),
+        "overlay_show",
+        json!({"id":"cd"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(112),
+        "countdown_pause",
+        json!({"id":"cd"})
+    )));
+    assert!(ok(&press(
+        &mut s,
+        secs(122),
+        "countdown_start",
+        json!({"id":"cd"})
+    )));
+    let (list, _) = s.stop_recording(secs(140)).unwrap();
+    let at = |t: u64| {
+        list.overlay_draws_at(t, SafeArea::Off)
+            .into_iter()
+            .find(|d| d.overlay.id == "cd")
+            .map(|d| d.lines[1].clone())
+            .unwrap_or_default()
+    };
+    // The recording started at 100 s: the show was 2 s in, the pause 12 s, the start 22 s.
+    assert_eq!(at(secs(7)), "00:55", "5 s after it was shown");
+    assert_eq!(at(secs(15)), "00:50", "paused since 10 s of it had run");
+    assert_eq!(at(secs(20)), "00:50", "still paused");
+    assert_eq!(at(secs(27)), "00:45", "5 s after Start");
+}

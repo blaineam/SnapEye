@@ -349,7 +349,8 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   and viewer comments, drawn over the program on the outputs each names (like the bug) and saved
   with the project. `overlay_add {preset, id?, name?, fields?, image?, anchor?, margin_pct?,
   size_pct?, opacity?, anim_in?: {kind, duration_ms}, anim_out?, hold_ms?, outputs?, countdown?:
-  {duration_ms?, until?, hide_at_zero?}, ticker?: {items, speed_pct}}` starts from a built-in
+  {duration_ms?, until?, hide_at_zero?, zero_text?, manual_start?}, ticker?: {items, speed_pct,
+  direction?: "left"|"right"}}` starts from a built-in
   preset (state items `{"kind":"overlay_preset", id, name, overlay_kind}`: `lower-third-classic`,
   `lower-third-minimal`, `banner-top`, `ticker-bottom`, `countdown-corner`, `countdown-centre`,
   `social-handle`, `image-corner`, `comment`); `overlay_edit {id, ...}` changes only what is given;
@@ -360,7 +361,13 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   down by itself that long after it is fully in. Fields by kind: lower third `title`, `subtitle`;
   banner `text`; countdown `label` (the time counts down from `duration_ms` after it is shown, or to
   `until`, seconds since 1970, with the wall clock; it holds at 00:00 or comes down with
-  `hide_at_zero`); social `handle`, `platform`; comment `author`, `text`, `platform`; images use
+  `hide_at_zero`; `zero_text` replaces 00:00 with words at zero; `manual_start` waits for Start when it
+  goes up). The countdown's clock is the operator's: `countdown_start {id}` (carries on from where it
+  stopped), `countdown_pause {id}`, `countdown_reset {id}` (full time, stopped) and `countdown_restart {id}`
+  (full time, running); the overlay's state item has `countdown.state` (`auto`, `running`, `paused`) and
+  `countdown_clock {running, paused, left_us, at_zero}` for the buttons and the time left. A ticker's
+  `direction` is `left` (the default, as news scrolls) or `right`. Every overlay kind can be deleted with
+  `overlay_delete {id}`; social `handle`, `platform`; comment `author`, `text`, `platform`; images use
   `image` (png, svg, webp or gif). The cue action is `{"type":"overlay","overlay":id,"on":bool}`.
   The compositor draws `Studio::overlay_layers(now, output)`: each `OverlayDraw` has `phase`
   (`In`, `Hold`, `Out`), `alpha`, the slide offset `dx`, `dy` and `scale`, `lines` (lower third
