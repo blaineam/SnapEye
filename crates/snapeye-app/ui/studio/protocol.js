@@ -47,10 +47,17 @@ export function toSnapshot(sv, ctx = {}) {
     fonts: items.filter((i) => i.kind === "design_font"), anims: items.find((i) => i.kind === "design_anim")?.anims ?? [], easings: items.find((i) => i.kind === "design_anim")?.easings ?? [],
     safe: items.find((i) => i.kind === "design_safe_area") ?? { current: "off", options: [] },
   } : null;
+  // Overlays that are not designed titles (a banner, a news ticker, a countdown, a picture), and the kinds to add.
+  const gallery = items.find((i) => i.kind === "titles")?.gallery ?? [];
+  const overlays = gallery.some((g) => g.source === "overlay_preset") ? {
+    items: items.filter((i) => i.kind === "overlay" && i.overlay_kind !== "design").map((o) => ({ id: o.id, name: o.name, kind: o.overlay_kind, on: !!o.on, fields: o.fields ?? {}, anchor: o.anchor, size_pct: o.size_pct, image: o.image ?? null,
+      ticker: o.ticker ? { items: o.ticker.items ?? [], speed_pct: o.ticker.speed_pct } : null, countdown: o.countdown ? { duration_ms: (o.countdown.duration_us ?? 0) / 1000, hide_at_zero: !!o.countdown.hide_at_zero } : null })),
+    presets: gallery.filter((g) => g.source === "overlay_preset").map((g) => ({ id: g.id, name: g.name, kind: g.type })),
+  } : null;
   const now = ctx.now ?? 0;
   return {
     clock: now,
-    designer,
+    designer, overlays,
     media: (() => {
       const pool = items.filter((i) => i.kind === "media_item");
       // the simple fake engine reports clips directly; the real one a pool of files and a clip over each
@@ -152,6 +159,7 @@ export function toRequest(id, arg, snap) {
     case "channel_add": case "channel_remove": case "channel_rename": case "channel_input": return press(id, arg);
     case "plugin_add": return press(id, { channel: arg.id, plugin: arg.name });
     case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
+    case "overlay_add": case "overlay_edit": case "overlay_delete": case "overlay_show": case "overlay_hide": return press(id, arg);
     case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);
     case "cue_scene": { const c = snap.cues[+arg.index]; return press("cue_set_actions", { id: c.id, actions: [...(arg.scene ? [{ type: "scene", scene: arg.scene }] : []), ...(c.actions ?? []).filter((a) => a.type !== "scene")] }); }
     case "dismiss_notice": return null;

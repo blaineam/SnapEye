@@ -1,0 +1,162 @@
+{
+ "Overlays": {
+  "de": "Einblendungen",
+  "es": "Superposiciones",
+  "fr": "Incrustations",
+  "it": "Sovrapposizioni",
+  "ja": "オーバーレイ",
+  "ko": "오버레이",
+  "pt-BR": "Sobreposições",
+  "zh-Hans": "叠加层"
+ },
+ "Speed": {
+  "de": "Geschwindigkeit",
+  "es": "Velocidad",
+  "fr": "Vitesse",
+  "it": "Velocità",
+  "ja": "速さ",
+  "ko": "속도",
+  "pt-BR": "Velocidade",
+  "zh-Hans": "速度"
+ },
+ "News ticker": {
+  "de": "Nachrichtenticker",
+  "es": "Teletipo de noticias",
+  "fr": "Bandeau d'actualités",
+  "it": "Ticker di notizie",
+  "ja": "ニュースティッカー",
+  "ko": "뉴스 자막띠",
+  "pt-BR": "Faixa de notícias",
+  "zh-Hans": "新闻滚动条"
+ },
+ "Countdown, centre": {
+  "de": "Countdown, Mitte",
+  "es": "Cuenta atrás, centro",
+  "fr": "Compte à rebours, centre",
+  "it": "Conto alla rovescia, centro",
+  "ja": "カウントダウン(中央)",
+  "ko": "카운트다운(가운데)",
+  "pt-BR": "Contagem regressiva, centro",
+  "zh-Hans": "倒计时(居中)"
+ },
+ "Image or animation": {
+  "de": "Bild oder Animation",
+  "es": "Imagen o animación",
+  "fr": "Image ou animation",
+  "it": "Immagine o animazione",
+  "ja": "画像またはアニメーション",
+  "ko": "이미지 또는 애니메이션",
+  "pt-BR": "Imagem ou animação",
+  "zh-Hans": "图片或动画"
+ },
+ "Viewer comment": {
+  "de": "Zuschauerkommentar",
+  "es": "Comentario del espectador",
+  "fr": "Commentaire de spectateur",
+  "it": "Commento di uno spettatore",
+  "ja": "視聴者のコメント",
+  "ko": "시청자 댓글",
+  "pt-BR": "Comentário do espectador",
+  "zh-Hans": "观众评论"
+ },
+ "Label": {
+  "de": "Beschriftung",
+  "es": "Etiqueta",
+  "fr": "Libellé",
+  "it": "Etichetta",
+  "ja": "ラベル",
+  "ko": "라벨",
+  "pt-BR": "Rótulo",
+  "zh-Hans": "标签"
+ },
+ "Items, one per line": {
+  "de": "Einträge, einer pro Zeile",
+  "es": "Elementos, uno por línea",
+  "fr": "Éléments, un par ligne",
+  "it": "Voci, una per riga",
+  "ja": "項目(1行に1つ)",
+  "ko": "항목(한 줄에 하나)",
+  "pt-BR": "Itens, um por linha",
+  "zh-Hans": "条目,每行一个"
+ },
+ "Take it down at zero": {
+  "de": "Bei Null ausblenden",
+  "es": "Quitarlo al llegar a cero",
+  "fr": "Le retirer à zéro",
+  "it": "Toglilo a zero",
+  "ja": "ゼロで消す",
+  "ko": "0이 되면 내리기",
+  "pt-BR": "Tirar ao chegar a zero",
+  "zh-Hans": "到零时撤下"
+ },
+ "Add an overlay": {
+  "de": "Einblendung hinzufügen",
+  "es": "Añadir una superposición",
+  "fr": "Ajouter une incrustation",
+  "it": "Aggiungi una sovrapposizione",
+  "ja": "オーバーレイを追加",
+  "ko": "오버레이 추가",
+  "pt-BR": "Adicionar uma sobreposição",
+  "zh-Hans": "添加叠加层"
+ },
+ "Delete overlay": {
+  "de": "Einblendung löschen",
+  "es": "Eliminar superposición",
+  "fr": "Supprimer l'incrustation",
+  "it": "Elimina sovrapposizione",
+  "ja": "オーバーレイを削除",
+  "ko": "오버레이 삭제",
+  "pt-BR": "Excluir sobreposição",
+  "zh-Hans": "删除叠加层"
+ },
+ "No overlays yet. Add a news ticker, a countdown or a banner below.": {
+  "de": "Noch keine Einblendungen. Füge unten einen Nachrichtenticker, einen Countdown oder ein Banner hinzu.",
+  "es": "Aún no hay superposiciones. Añade abajo un teletipo, una cuenta atrás o un banner.",
+  "fr": "Aucune incrustation pour l'instant. Ajoutez ci-dessous un bandeau d'actualités, un compte à rebours ou une bannière.",
+  "it": "Ancora nessuna sovrapposizione. Aggiungi qui sotto un ticker, un conto alla rovescia o un banner.",
+  "ja": "オーバーレイはまだありません。下からニュースティッカー、カウントダウン、バナーを追加できます。",
+  "ko": "아직 오버레이가 없습니다. 아래에서 뉴스 자막띠, 카운트다운 또는 배너를 추가하세요.",
+  "pt-BR": "Ainda não há sobreposições. Adicione abaixo uma faixa de notícias, uma contagem regressiva ou um banner.",
+  "zh-Hans": "还没有叠加层。在下方添加新闻滚动条、倒计时或横幅。"
+ },
+ "Starts counting when you show it. Hide it to reset.": {
+  "de": "Zählt los, sobald du es zeigst. Blende es aus, um es zurückzusetzen.",
+  "es": "Empieza a contar al mostrarla. Ocúltala para reiniciarla.",
+  "fr": "Démarre quand vous l'affichez. Masquez-le pour le réinitialiser.",
+  "it": "Parte quando la mostri. Nascondila per azzerarla.",
+  "ja": "表示すると数え始めます。非表示にするとリセットされます。",
+  "ko": "보여 주면 세기 시작합니다. 숨기면 초기화됩니다.",
+  "pt-BR": "Começa a contar quando você a mostra. Oculte para reiniciar.",
+  "zh-Hans": "显示时开始计时,隐藏即重置。"
+ },
+ "This engine has no overlays.": {
+  "de": "Diese Engine hat keine Einblendungen.",
+  "es": "Este motor no tiene superposiciones.",
+  "fr": "Ce moteur n'a pas d'incrustations.",
+  "it": "Questo motore non ha sovrapposizioni.",
+  "ja": "このエンジンにはオーバーレイがありません。",
+  "ko": "이 엔진에는 오버레이가 없습니다.",
+  "pt-BR": "Este mecanismo não tem sobreposições.",
+  "zh-Hans": "此引擎没有叠加层。"
+ },
+ "Social handle": {
+  "de": "Social-Media-Name",
+  "es": "Usuario social",
+  "fr": "Identifiant social",
+  "it": "Nome social",
+  "ja": "SNSのアカウント名",
+  "ko": "소셜 아이디",
+  "pt-BR": "Usuário social",
+  "zh-Hans": "社交账号"
+ },
+ "Time (minutes:seconds)": {
+  "de": "Zeit (Minuten:Sekunden)",
+  "es": "Tiempo (minutos:segundos)",
+  "fr": "Durée (minutes:secondes)",
+  "it": "Tempo (minuti:secondi)",
+  "ja": "時間(分:秒)",
+  "ko": "시간(분:초)",
+  "pt-BR": "Tempo (minutos:segundos)",
+  "zh-Hans": "时间(分:秒)"
+ }
+}

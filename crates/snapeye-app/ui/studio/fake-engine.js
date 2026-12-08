@@ -244,6 +244,7 @@ export function createFakeEngine(opts = {}) {
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   if (opts.inputs) { s.cues.at(-1).scene = "";   // a cue that leaves the scene alone
     Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned" })); }
+  s.overlays = { items: [], presets: [{ id: "banner-top", name: "Banner", kind: "banner" }, { id: "ticker-bottom", name: "News ticker", kind: "ticker" }, { id: "countdown-corner", name: "Countdown", kind: "countdown" }, { id: "countdown-centre", name: "Countdown, centre", kind: "countdown" }, { id: "image-corner", name: "Image or animation", kind: "image" }] };
   s.designer = opts.designer ? { designs: [], safe: { current: "off", options: [{ id: "off", inset_pct: 0 }, { id: "action", inset_pct: 3.5 }, { id: "title", inset_pct: 5 }] },
     presets: [{ id: "lower-third-bar", name: "Lower third", group: "lower_third", own: false }, { id: "headline", name: "Headline", group: "headline", own: false }],
     fonts: ["Inter", "Montserrat", "Lora"].map((family) => ({ family })), anims: Object.entries({ cut: "Cut", fade: "Fade", slide_left: "Slide from left", slide_right: "Slide from right", slide_up: "Slide from bottom", slide_down: "Slide from top", wipe_left: "Wipe from left", wipe_right: "Wipe from right", wipe_up: "Wipe from bottom", wipe_down: "Wipe from top", scale: "Scale up" }).map(([id, label]) => ({ id, label })), easings: Object.entries({ linear: "Linear", ease_in: "Ease in", ease_out: "Ease out", ease_in_out: "Ease in and out", back: "Overshoot" }).map(([id, label]) => ({ id, label })) } : null;
@@ -505,6 +506,13 @@ export function createFakeEngine(opts = {}) {
         case "design_save_preset": s.designer.presets.push({ id: "own-" + s.designer.presets.length, name: arg.name, group: "own", own: true }); break;
         case "design_delete_preset": s.designer.presets = s.designer.presets.filter((p) => p.id !== arg.preset); break;
         case "design_delete": s.designer.designs = s.designer.designs.filter((o) => o.id !== arg.id); break;
+        case "overlay_add": { const p = s.overlays.presets.find((x) => x.id === arg.preset); if (!p) throw new Error(`no overlay called '${arg.preset}'`); if (s.overlays.items.some((o) => o.id === arg.id)) throw new Error(`an overlay called '${arg.id}' already exists`);
+          s.overlays.items.push({ id: arg.id, name: p.name, kind: p.kind, on: false, fields: p.kind === "banner" ? { text: "Welcome" } : p.kind === "countdown" ? { label: "Starting in" } : {}, anchor: p.kind === "ticker" ? "bottom_left" : "top_right", size_pct: p.kind === "ticker" ? 100 : 30, image: null,
+            ticker: p.kind === "ticker" ? { items: ["Headline one", "Headline two"], speed_pct: 12 } : null, countdown: p.kind === "countdown" ? { duration_ms: 300000, hide_at_zero: false } : null }); break; }
+        case "overlay_edit": { const o = overlay(arg.id); for (const k of ["name", "anchor", "size_pct", "image", "ticker", "countdown"]) if (arg[k] !== undefined) o[k] = k === "ticker" ? { ...o.ticker, ...arg[k] } : k === "countdown" ? { ...o.countdown, ...arg[k] } : arg[k]; if (arg.fields) Object.assign(o.fields, arg.fields); break; }
+        case "overlay_show": overlay(arg.id).on = true; break;
+        case "overlay_hide": overlay(arg.id).on = false; break;
+        case "overlay_delete": overlay(arg.id); s.overlays.items = s.overlays.items.filter((o) => o.id !== arg.id); break;
         case "design_show": design(arg.id).on = true; break;
         case "design_hide": design(arg.id).on = false; break;
         case "mixer_solo": ch(arg.id).solo = !ch(arg.id).solo; break;
@@ -741,6 +749,7 @@ export function createFakeEngine(opts = {}) {
   function resolveMatch() { if (!s.match.locked) return; const ref = s.cameras.find((c) => c.id === s.match.reference); for (const c of s.cameras) if (c.id !== ref.id && s.match.corr[c.id]) { const a = lookOf(c), b = lookOf(ref); s.match.corr[c.id] = { luma: b.luma - a.luma, warm: b.warm - a.warm, sat: b.sat - a.sat }; } }
   function cl(a) { const c = s.cleanup[a.id]; if (!c) throw new Error(`no channel '${a.id}'`); return c; }
   function layerOf(a) { const L = sceneOf(a.scene)?.layers[a.index]; if (!L) throw new Error("no such layer"); return L; }
+  function overlay(id) { const o = s.overlays.items.find((x) => x.id === id); if (!o) throw new Error(`no overlay '${id}'`); return o; }
   function design(id) { const o = s.designer.designs.find((x) => x.id === id); if (!o) throw new Error(`no title '${id}'`); return o; }
   function ch(id) { const c = id === "master" ? s.mixer.master : s.mixer.channels.find((x) => x.id === id); if (!c) throw new Error(`no channel '${id}'`); return c; }
   function doStandby(kind) {

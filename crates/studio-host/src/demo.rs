@@ -135,6 +135,21 @@ impl Pack {
             ) {
                 continue;
             }
+            // The sample titles are the person's own kind of title (a design from the gallery), so
+            // they can be edited, moved and deleted like any other; the logo is a picture overlay.
+            let design = match g["kind"].as_str() {
+                Some("lower_third") => Some("lower-third-bar"),
+                Some("name_strap") => Some("name-strap"),
+                _ => None,
+            };
+            if let Some(preset) = design {
+                let mut a = json!({"preset": preset, "id": g["id"], "name": g["name"]});
+                if g["fields"].is_object() {
+                    a["fields"] = g["fields"].clone();
+                }
+                out.push(Step::Press("design_add".into(), a));
+                continue;
+            }
             let mut a = json!({"preset": "image-corner", "id": g["id"], "name": g["name"],
                 "image": self.path(g["image"].as_str().unwrap_or_default()),
                 "anchor": "top_left", "margin_pct": 0, "size_pct": 100});
@@ -551,7 +566,8 @@ mod tests {
                 .filter(|s| matches!(s, Step::Press(i, _) if i == name))
                 .count()
         };
-        assert_eq!(presses("overlay_add"), 3);
+        assert_eq!(presses("overlay_add"), 1);
+        assert_eq!(presses("design_add"), 2);
         assert_eq!(presses("channel_add"), 4);
         assert_eq!(presses("cue_add"), 7);
         assert_eq!(presses("media_import"), 1);
@@ -670,6 +686,40 @@ mod tests {
         });
         assert!(moved, "the host mic's meter never moved");
         assert!(loaded(&s));
+        // the sample titles are real designs: editable, and deleting one takes it off the stage
+        let overlay = |st: &Value, id: &str| {
+            st["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["kind"] == "overlay" && i["id"] == id)
+                .cloned()
+        };
+        let lt = overlay(&after, "demo-lower-third").expect("the sample lower third");
+        assert_eq!(lt["overlay_kind"], "design", "{lt}");
+        let edited = press(
+            &s,
+            "design_edit",
+            json!({"id": "demo-lower-third", "fields": {"name": "Robin"}}),
+        )
+        .unwrap();
+        assert_eq!(
+            overlay(&edited, "demo-lower-third").unwrap()["fields"]["name"],
+            "Robin"
+        );
+        let shown = press(&s, "design_show", json!({"id": "demo-lower-third"})).unwrap();
+        assert_eq!(overlay(&shown, "demo-lower-third").unwrap()["on"], true);
+        let gone = press(&s, "design_delete", json!({"id": "demo-lower-third"})).unwrap();
+        assert!(
+            overlay(&gone, "demo-lower-third").is_none(),
+            "deleted from the list"
+        );
+        assert!(
+            ids(&gone, "overlay")
+                .iter()
+                .all(|i| i != "demo-lower-third"),
+            "and from the stage"
+        );
         clear(&s).unwrap();
         let end = state(&s).unwrap();
         assert!(!loaded(&s));

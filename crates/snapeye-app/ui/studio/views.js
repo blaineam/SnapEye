@@ -27,6 +27,7 @@ import { streamCard, mountStream, liveStats } from "./stream.js";
 import { layoutsView } from "./layouts.js";
 import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./support.js";
 import { designerView } from "./designer.js";
+import { overlaysView } from "./overlays.js";
 export const views = {};
 views.presentation = presentationView;
 views.follow = followView;
@@ -258,25 +259,8 @@ function paintChroma(el, L, view) {
   if (hasHold) add("holdout-box", c.holdout, "holdout");
 }
 
-/* ----------------------------------------------------------------- titles */
-views.titles = {
-  render(s, ctx) {
-    const tpl = s.titleTemplates.find((t) => t.id === ctx.ui.selection.tpl) ?? s.titleTemplates[0]; ctx.ui.selection.tpl = tpl.id;
-    const on = s.titlesOn[0];
-    return `<div class="grid cols2"><div class="card"><h2>Titles and lower thirds</h2><div class="stack">
-      <label class="f">Template ${sel("Template", s.titleTemplates.map((t) => [t.id, t.name]), tpl.id, "data-tplpick")}</label>
-      ${tpl.fields.map((f) => `<label class="f">${esc(f.label)}<input type="text" data-field="${f.id}" value="${esc(on?.template === tpl.id ? on.values[f.id] ?? f.default : f.default)}"></label>`).join("")}
-      <div class="row"><button class="btn primary" data-showtitle data-testid="title-show">Show on air</button><button class="btn" data-act="title_hide" data-testid="title-hide" ${on ? "" : "disabled"}>Hide</button>
-      <span class="pill ${on ? "onair" : ""}"><i></i>${on ? "On air" : "Hidden"}</span></div></div></div>
-      <div class="mon-wrap"><div class="mon-head pgm"><span>Program</span></div>${monitor(s, s.program, "pgm")}<p class="muted small">Titles animate in and out over the program. Fill in the fields and show; hide when done. A cue can show a title for you.</p></div></div>`;
-  },
-  mount(main, s, ctx) {
-    main.querySelector("[data-tplpick]").addEventListener("change", (e) => { ctx.ui.selection.tpl = e.target.value; ctx.rerender(); });
-    main.querySelector("[data-showtitle]").addEventListener("click", () => ctx.send("title_show", { template: ctx.ui.selection.tpl, values: Object.fromEntries([...main.querySelectorAll("[data-field]")].map((e) => [e.dataset.field, e.value])) }));
-  },
-};
-
 views.designer = designerView;
+views.overlays = overlaysView;
 
 /* ---------------------------------------------------------------- rundown */
 // A clip's scene shows how far the clip has played.

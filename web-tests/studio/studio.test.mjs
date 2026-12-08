@@ -77,7 +77,7 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -282,19 +282,6 @@ if (want("chroma-key-and-background-removal")) {
 }
 
 // ---- titles
-if (want("titles")) {
-  const page = await open();
-  await tab(page, "Titles");
-  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="role"]').fill("Host");
-  await tid(page, "title-show").click();
-  await page.waitForFunction(() => window.studioTest.engine.state().titlesOn[0]?.values?.name === "Dana Reyes");
-  check((await state(page)).titlesOn[0].values.name === "Dana Reyes", "filled-in fields go to air", "title not shown");
-  check((await page.locator("#stage .mon.pgm .lowerthird").innerText()).includes("Host"), "and appear on the program monitor", "not drawn");
-  await tid(page, "title-hide").click();
-  check((await state(page)).titlesOn.length === 0, "Hide takes the title off", "title stayed");
-  await page.context().close();
-}
-
 // ---- mixer
 if (want("mixer")) {
   const page = await open();
@@ -1424,6 +1411,37 @@ if (want("sample-studio-marks")) {
   const plain = await open();
   check(await tid(plain, "demo-samples").count() === 0, "no sample banner without samples", "banner");
   await plain.context().close();
+}
+
+// ---- overlays (owner feedback D13): every overlay has its settings and a Delete; no overlay stays on stage
+if (want("overlays-panel")) {
+  const page = await open("&designer=1"); await tab(page, "Overlays");
+  const O = () => page.evaluate(() => window.studioTest.engine.state().overlays.items);
+  check(await tid(page, "overlay-none").count() === 1, "with none added it says how to add a ticker, a countdown or a banner", "no hint");
+  for (const [preset, n] of [["ticker-bottom", 1], ["countdown-corner", 2], ["banner-top", 3]]) {
+    await page.locator("[data-oadd-kind]").selectOption(preset); await tid(page, "overlay-add").click();
+    await page.waitForFunction((k) => window.studioTest.engine.state().overlays.items.length === k, n);
+  }
+  const ticker = page.locator('[data-overlay="ticker-bottom-1"]');
+  await ticker.locator('[data-oticker="items"]').fill("Doors open at nine\nSecond item"); await ticker.locator('[data-oticker="items"]').press("Tab");
+  await ticker.locator('[data-oticker="speed_pct"]').fill("30"); await ticker.locator('[data-oticker="speed_pct"]').dispatchEvent("change");
+  const t = (await O()).find((o) => o.id === "ticker-bottom-1").ticker;
+  check(t.items.length === 2 && t.items[0] === "Doors open at nine" && t.speed_pct === 30, "a news ticker's items and speed can be set", JSON.stringify(t));
+  const count = page.locator('[data-overlay="countdown-corner-1"]');
+  await count.locator("[data-ocount]").fill("2:30"); await count.locator("[data-ocount]").press("Tab");
+  await count.locator("[data-ohide0]").check();
+  const c = (await O()).find((o) => o.id === "countdown-corner-1").countdown;
+  check(c.duration_ms === 150000 && c.hide_at_zero === true, "a countdown's time and what it does at zero can be set", JSON.stringify(c));
+  await count.locator('[data-testid="overlay-toggle"]').click();
+  check((await O()).find((o) => o.id === "countdown-corner-1").on === true, "and it starts when shown, and is reset when taken off", "not on");
+  await count.locator('[data-testid="overlay-toggle"]').click();
+  await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').fill("Back in five"); await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').press("Tab");
+  check((await O()).find((o) => o.id === "banner-top-1").fields.text === "Back in five", "a banner's words can be set", "no text");
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "overlays-panel.png") });
+  for (const id of ["ticker-bottom-1", "countdown-corner-1", "banner-top-1"]) await page.locator(`[data-overlay="${id}"] [data-testid="overlay-delete"]`).click();
+  await page.waitForFunction(() => window.studioTest.engine.state().overlays.items.length === 0);
+  check(await tid(page, "overlay-none").count() === 1, "every overlay can be deleted again", "left over");
+  await page.context().close();
 }
 
 // ---- the page explains itself, in place (owner feedback A3): what red and green mean is what is drawn

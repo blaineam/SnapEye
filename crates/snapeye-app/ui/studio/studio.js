@@ -20,7 +20,7 @@ document.body.classList.toggle("remote", remote);
 // views shows them as small tabs at the top of the panel. [key, label, may the phone remote use it]
 const GROUPS = [
   { id: "scenes", short: "Scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
-  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["titles", "Titles", false], ["designer", "Designer", false], ["brand", "Brand mark", false]] },
+  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["designer", "Titles", false], ["overlays", "Overlays", false], ["brand", "Brand mark", false]] },
   { id: "audio", short: "Audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
   { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["captions", "Captions", true]] },
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
