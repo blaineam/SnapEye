@@ -119,7 +119,7 @@ jobs:
             echo "== play.py tracks";           python3 -I scripts/release/play.py tracks
             echo "== play.py beta (track $TRACK)"
             python3 -I scripts/release/play.py beta --aab "$aab" --version-code "$CODE" --track "$TRACK" --status draft --notes design/store-notes/play-whats-new.txt --listings > beta.txt
-            cut -c1-220 beta.txt | head -40; echo "   ... $(wc -l < beta.txt) calls in all, $(grep -c 'uploadType=media' beta.txt) of them image uploads"; tail -4 beta.txt | cut -c1-220
+            awk 'NR<=40 {print substr($0, 1, 220)}' beta.txt; echo "   ... $(wc -l < beta.txt) calls in all, $(grep -c 'uploadType=media' beta.txt) of them image uploads"; tail -4 beta.txt | cut -c1-220
             for p in ios macos; do echo "== asc.py testflight $p"; python3 -I scripts/release/asc.py testflight --platform "$p" --build "$BUILD"; done
             for p in ios macos; do echo "== asc.py review $p";     python3 -I scripts/release/asc.py review --platform "$p" --version "$VERSION" --build "$BUILD"; done
             echo "== msstore.py submit (draft only, no --commit)"; python3 -I scripts/release/msstore.py submit --bundle "$bundle" | cut -c1-220
