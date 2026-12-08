@@ -58,6 +58,7 @@ fn shape(id: &str, fill: Fill, r: LayerRect, radius: f32, step: u32) -> Layer {
         opacity: 1.0,
         step,
         kind: LayerKind::Shape(ShapeLayer {
+            shape: ShapeKind::Rect,
             fill,
             radius,
             border: None,
@@ -581,6 +582,434 @@ fn quote_card() -> Design {
 }
 
 /// The shipped designs, in the order a gallery shows them.
+/// A shape of a given kind (circle, oval, line) with a fill.
+fn round(id: &str, kind: ShapeKind, fill: Fill, r: LayerRect, step: u32) -> Layer {
+    let mut l = shape(id, fill, r, 0.0, step);
+    if let LayerKind::Shape(sh) = &mut l.kind {
+        sh.shape = kind;
+    }
+    l
+}
+
+/// A ring: a circle with a border and a clear middle.
+fn ring(id: &str, color: &str, width: f32, r: LayerRect, step: u32) -> Layer {
+    let mut l = round(
+        id,
+        ShapeKind::Circle,
+        Fill::Solid {
+            color: "#00000000".into(),
+        },
+        r,
+        step,
+    );
+    if let LayerKind::Shape(sh) = &mut l.kind {
+        sh.border = Some(Outline {
+            width,
+            color: color.into(),
+        });
+    }
+    l
+}
+
+fn centred(mut l: Layer) -> Layer {
+    if let LayerKind::Text(t) = &mut l.kind {
+        t.align = Align::Center;
+    }
+    l
+}
+
+fn lower_third_avatar() -> Design {
+    Design {
+        fields: vec![
+            field("initials", "Initials", "AB"),
+            field("name", "Name", "Alex Brown"),
+            field("role", "Role", "Host"),
+        ],
+        layers: vec![
+            solid("panel", "#0f172ae6", rect(0.08, 0.1, 0.92, 0.8), 0.5, 0),
+            round(
+                "disc",
+                ShapeKind::Circle,
+                gradient(135.0, VIOLET, SKY),
+                rect(0.0, 0.0, 0.22, 1.0),
+                0,
+            ),
+            ring("ring", "#ffffffcc", 3.0, rect(0.0, 0.0, 0.22, 1.0), 0),
+            centred(text(
+                "initials",
+                "initials",
+                "Montserrat",
+                true,
+                0.34,
+                WHITE,
+                rect(0.0, 0.0, 0.22, 1.0),
+                Align::Center,
+                1,
+            )),
+            text(
+                "name",
+                "name",
+                "Montserrat",
+                true,
+                0.3,
+                WHITE,
+                rect(0.27, 0.2, 0.68, 0.38),
+                Align::Left,
+                1,
+            ),
+            text(
+                "role",
+                "role",
+                "Inter",
+                false,
+                0.2,
+                MIST,
+                rect(0.27, 0.58, 0.68, 0.26),
+                Align::Left,
+                2,
+            ),
+        ],
+        aspect: 0.2,
+        anim_in: DesignAnim::new(AnimKind::Pop, 420).with(Easing::Back, 120),
+        anim_out: DesignAnim::new(AnimKind::Fade, 260).with(Easing::Linear, 60),
+    }
+}
+
+fn lower_third_ribbon() -> Design {
+    Design {
+        fields: vec![
+            field("name", "Name", "Alex Brown"),
+            field("role", "Role", "Host"),
+        ],
+        layers: vec![
+            shape(
+                "ribbon",
+                gradient(90.0, "#0f172af2", "#0f172a99"),
+                rect(0.0, 0.18, 1.0, 0.74),
+                0.0,
+                0,
+            ),
+            round(
+                "top-line",
+                ShapeKind::Line,
+                gradient(90.0, TEAL, SKY),
+                rect(0.0, 0.1, 1.0, 0.045),
+                0,
+            ),
+            spaced(
+                text(
+                    "name",
+                    "name",
+                    "Oswald",
+                    true,
+                    0.34,
+                    WHITE,
+                    rect(0.05, 0.26, 0.9, 0.36),
+                    Align::Left,
+                    1,
+                ),
+                0.04,
+                true,
+            ),
+            text(
+                "role",
+                "role",
+                "Inter",
+                false,
+                0.2,
+                MIST,
+                rect(0.05, 0.64, 0.9, 0.24),
+                Align::Left,
+                2,
+            ),
+        ],
+        aspect: 0.2,
+        anim_in: DesignAnim::new(AnimKind::SplitH, 520).with(Easing::EaseOut, 120),
+        anim_out: DesignAnim::new(AnimKind::SplitH, 360).with(Easing::EaseIn, 60),
+    }
+}
+
+fn lower_third_tag() -> Design {
+    Design {
+        fields: vec![
+            field("name", "Name", "Alex Brown"),
+            field("role", "Role", "Host"),
+        ],
+        layers: vec![
+            solid("tag", VIOLET, rect(0.0, 0.0, 0.38, 0.4), 0.3, 0),
+            spaced(
+                centred(text(
+                    "role",
+                    "role",
+                    "Inter",
+                    true,
+                    0.22,
+                    WHITE,
+                    rect(0.02, 0.04, 0.34, 0.32),
+                    Align::Center,
+                    1,
+                )),
+                0.08,
+                true,
+            ),
+            solid("name-box", WHITE, rect(0.0, 0.46, 1.0, 0.54), 0.25, 0),
+            text(
+                "name",
+                "name",
+                "Montserrat",
+                true,
+                0.3,
+                INK,
+                rect(0.05, 0.5, 0.9, 0.46),
+                Align::Left,
+                1,
+            ),
+        ],
+        aspect: 0.22,
+        anim_in: DesignAnim::new(AnimKind::Drop, 400).with(Easing::Back, 100),
+        anim_out: DesignAnim::new(AnimKind::Rise, 260).with(Easing::EaseIn, 60),
+    }
+}
+
+fn breaking_banner() -> Design {
+    Design {
+        fields: vec![
+            field("label", "Label", "Breaking"),
+            field("headline", "Headline", "Something just happened"),
+        ],
+        layers: vec![
+            solid("bar", INK, rect(0.0, 0.18, 1.0, 0.64), 0.0, 0),
+            solid("label-box", ROSE, rect(0.0, 0.18, 0.2, 0.64), 0.0, 0),
+            spaced(
+                centred(text(
+                    "label",
+                    "label",
+                    "Oswald",
+                    true,
+                    0.3,
+                    WHITE,
+                    rect(0.01, 0.22, 0.18, 0.56),
+                    Align::Center,
+                    1,
+                )),
+                0.08,
+                true,
+            ),
+            text(
+                "headline",
+                "headline",
+                "Inter",
+                true,
+                0.3,
+                WHITE,
+                rect(0.23, 0.26, 0.74, 0.48),
+                Align::Left,
+                1,
+            ),
+            round(
+                "underline",
+                ShapeKind::Line,
+                gradient(90.0, ROSE, VIOLET),
+                rect(0.0, 0.84, 1.0, 0.05),
+                2,
+            ),
+        ],
+        aspect: 0.12,
+        anim_in: DesignAnim::new(AnimKind::WipeLeft, 420).with(Easing::EaseOut, 100),
+        anim_out: DesignAnim::new(AnimKind::WipeRight, 300).with(Easing::EaseIn, 60),
+    }
+}
+
+fn spotlight_title() -> Design {
+    Design {
+        fields: vec![
+            field("title", "Title", "Tonight"),
+            field("subtitle", "Subtitle", "Live from the studio"),
+        ],
+        layers: vec![
+            shape(
+                "backdrop",
+                gradient(180.0, "#020617", INK2),
+                rect(0.0, 0.0, 1.0, 1.0),
+                0.0,
+                0,
+            ),
+            round(
+                "glow",
+                ShapeKind::Circle,
+                gradient(135.0, "#8b5cf655", "#38bdf833"),
+                rect(0.3, 0.05, 0.4, 0.9),
+                0,
+            ),
+            ring("ring", "#ffffff40", 2.0, rect(0.3, 0.05, 0.4, 0.9), 0),
+            shadowed(text(
+                "title",
+                "title",
+                "Bebas Neue",
+                false,
+                0.17,
+                WHITE,
+                rect(0.1, 0.36, 0.8, 0.26),
+                Align::Center,
+                1,
+            )),
+            round(
+                "rule",
+                ShapeKind::Line,
+                gradient(90.0, TEAL, SKY),
+                rect(0.4, 0.66, 0.2, 0.012),
+                2,
+            ),
+            text(
+                "subtitle",
+                "subtitle",
+                "Inter",
+                false,
+                0.05,
+                MIST,
+                rect(0.15, 0.7, 0.7, 0.09),
+                Align::Center,
+                2,
+            ),
+        ],
+        aspect: 0.5625,
+        anim_in: DesignAnim::new(AnimKind::ZoomOut, 700).with(Easing::EaseOut, 180),
+        anim_out: DesignAnim::new(AnimKind::Fade, 450).with(Easing::EaseInOut, 80),
+    }
+}
+
+fn stat_badge() -> Design {
+    Design {
+        fields: vec![
+            field("value", "Number", "42"),
+            field("label", "Label", "Viewers"),
+        ],
+        layers: vec![
+            round(
+                "disc",
+                ShapeKind::Circle,
+                gradient(160.0, VIOLET, "#4f46e5"),
+                rect(0.0, 0.0, 1.0, 1.0),
+                0,
+            ),
+            ring("ring", "#ffffff99", 3.0, rect(0.04, 0.04, 0.92, 0.92), 0),
+            shadowed(centred(text(
+                "value",
+                "value",
+                "Montserrat",
+                true,
+                0.3,
+                WHITE,
+                rect(0.12, 0.2, 0.76, 0.34),
+                Align::Center,
+                1,
+            ))),
+            spaced(
+                centred(text(
+                    "label",
+                    "label",
+                    "Inter",
+                    true,
+                    0.1,
+                    "#e0e7ff",
+                    rect(0.12, 0.58, 0.76, 0.14),
+                    Align::Center,
+                    2,
+                )),
+                0.1,
+                true,
+            ),
+        ],
+        aspect: 1.0,
+        anim_in: DesignAnim::new(AnimKind::Pop, 460).with(Easing::Back, 110),
+        anim_out: DesignAnim::new(AnimKind::Scale, 260).with(Easing::EaseIn, 0),
+    }
+}
+
+fn chapter_marker() -> Design {
+    Design {
+        fields: vec![
+            field("number", "Number", "1"),
+            field("title", "Title", "Getting started"),
+        ],
+        layers: vec![
+            round(
+                "disc",
+                ShapeKind::Circle,
+                Fill::Solid { color: TEAL.into() },
+                rect(0.0, 0.0, 0.2, 1.0),
+                0,
+            ),
+            centred(text(
+                "number",
+                "number",
+                "Oswald",
+                true,
+                0.55,
+                INK,
+                rect(0.0, 0.0, 0.2, 1.0),
+                Align::Center,
+                1,
+            )),
+            round(
+                "line",
+                ShapeKind::Line,
+                gradient(90.0, TEAL, "#14b8a600"),
+                rect(0.25, 0.5, 0.75, 0.04),
+                1,
+            ),
+            text(
+                "title",
+                "title",
+                "Montserrat",
+                true,
+                0.4,
+                WHITE,
+                rect(0.25, 0.04, 0.73, 0.4),
+                Align::Left,
+                2,
+            ),
+        ],
+        aspect: 0.16,
+        anim_in: DesignAnim::new(AnimKind::ZoomOut, 420).with(Easing::EaseOut, 140),
+        anim_out: DesignAnim::new(AnimKind::Fade, 260).with(Easing::Linear, 40),
+    }
+}
+
+fn round_bug() -> Design {
+    Design {
+        fields: vec![field("text", "Text", "Live")],
+        layers: vec![
+            round(
+                "disc",
+                ShapeKind::Circle,
+                gradient(160.0, ROSE, "#be123c"),
+                rect(0.0, 0.0, 1.0, 1.0),
+                0,
+            ),
+            ring("ring", "#ffffffcc", 3.0, rect(0.05, 0.05, 0.9, 0.9), 0),
+            spaced(
+                centred(text(
+                    "text",
+                    "text",
+                    "Oswald",
+                    true,
+                    0.26,
+                    WHITE,
+                    rect(0.1, 0.3, 0.8, 0.4),
+                    Align::Center,
+                    1,
+                )),
+                0.06,
+                true,
+            ),
+        ],
+        aspect: 1.0,
+        anim_in: DesignAnim::new(AnimKind::Pop, 380).with(Easing::Back, 80),
+        anim_out: DesignAnim::new(AnimKind::Pop, 240).with(Easing::EaseIn, 0),
+    }
+}
+
 pub fn presets() -> Vec<DesignPreset> {
     let p = |id, name, group, anchor, margin_pct, size_pct, design| DesignPreset {
         id,
@@ -592,6 +1021,78 @@ pub fn presets() -> Vec<DesignPreset> {
         design,
     };
     vec![
+        p(
+            "lower-third-avatar",
+            "Lower third: avatar",
+            "lower_third",
+            Anchor::BottomLeft,
+            4.0,
+            38.0,
+            lower_third_avatar,
+        ),
+        p(
+            "lower-third-ribbon",
+            "Lower third: ribbon",
+            "lower_third",
+            Anchor::BottomLeft,
+            4.0,
+            42.0,
+            lower_third_ribbon,
+        ),
+        p(
+            "lower-third-tag",
+            "Lower third: tag",
+            "lower_third",
+            Anchor::BottomLeft,
+            4.0,
+            34.0,
+            lower_third_tag,
+        ),
+        p(
+            "breaking-banner",
+            "Breaking banner",
+            "headline",
+            Anchor::TopCenter,
+            3.0,
+            80.0,
+            breaking_banner,
+        ),
+        p(
+            "chapter-marker",
+            "Chapter marker",
+            "strap",
+            Anchor::TopLeft,
+            4.0,
+            34.0,
+            chapter_marker,
+        ),
+        p(
+            "stat-badge",
+            "Stat badge",
+            "bug",
+            Anchor::TopRight,
+            3.0,
+            12.0,
+            stat_badge,
+        ),
+        p(
+            "round-bug",
+            "Round bug",
+            "bug",
+            Anchor::TopRight,
+            2.5,
+            8.0,
+            round_bug,
+        ),
+        p(
+            "spotlight-title",
+            "Spotlight title",
+            "card",
+            Anchor::Center,
+            0.0,
+            100.0,
+            spotlight_title,
+        ),
         p(
             "lower-third-bar",
             "Lower third: bar",
@@ -721,7 +1222,7 @@ mod tests {
             assert!(d.problems().is_empty(), "{}: {:?}", p.id, d.problems());
             assert!(!d.fields.is_empty(), "{}", p.id);
         }
-        assert!(all.len() >= 12);
+        assert!(all.len() >= 20);
     }
 
     #[test]

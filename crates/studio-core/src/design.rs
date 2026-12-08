@@ -117,8 +117,32 @@ pub enum Fill {
     },
 }
 
+/// What a shape layer draws inside its box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShapeKind {
+    /// A rectangle, rounded by `radius` (a rounded box; 0.5 is a pill).
+    #[default]
+    Rect,
+    /// An oval filling the box.
+    Ellipse,
+    /// The biggest circle that fits the box, in its middle (round whatever the box's shape).
+    Circle,
+    /// A line with round ends along the box's longer side, as thick as its shorter side.
+    Line,
+}
+
+pub const SHAPE_KINDS: [(ShapeKind, &str); 4] = [
+    (ShapeKind::Rect, "Box"),
+    (ShapeKind::Circle, "Circle"),
+    (ShapeKind::Ellipse, "Oval"),
+    (ShapeKind::Line, "Line"),
+];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShapeLayer {
+    #[serde(default)]
+    pub shape: ShapeKind,
     pub fill: Fill,
     /// A fraction of the layer's shorter side (0.5 is a pill).
     #[serde(default)]
@@ -187,6 +211,18 @@ pub enum AnimKind {
     WipeUp,
     WipeDown,
     Scale,
+    /// A short rise from below while fading in (quieter than a slide).
+    Rise,
+    /// A short drop from above while fading in.
+    Drop,
+    /// Starts large and settles to its size.
+    ZoomOut,
+    /// Grows from nothing; with the overshoot easing it pops.
+    Pop,
+    /// Opens from the middle outwards, sideways.
+    SplitH,
+    /// Opens from the middle outwards, up and down.
+    SplitV,
 }
 
 /// The families bundled with SnapEye: `(name, style, has a bold file)`. The files and their licences
@@ -202,7 +238,7 @@ pub const BUNDLED_FONTS: [(&str, &str, bool); 8] = [
     ("Pacifico", "script", false),
 ];
 
-pub const ANIM_KINDS: [(AnimKind, &str); 11] = [
+pub const ANIM_KINDS: [(AnimKind, &str); 17] = [
     (AnimKind::Cut, "Cut"),
     (AnimKind::Fade, "Fade"),
     (AnimKind::SlideLeft, "Slide from left"),
@@ -214,6 +250,12 @@ pub const ANIM_KINDS: [(AnimKind, &str); 11] = [
     (AnimKind::WipeUp, "Wipe from bottom"),
     (AnimKind::WipeDown, "Wipe from top"),
     (AnimKind::Scale, "Scale up"),
+    (AnimKind::Rise, "Rise"),
+    (AnimKind::Drop, "Drop"),
+    (AnimKind::ZoomOut, "Zoom out"),
+    (AnimKind::Pop, "Pop"),
+    (AnimKind::SplitH, "Open sideways"),
+    (AnimKind::SplitV, "Open up and down"),
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -337,6 +379,30 @@ pub fn pose_at(kind: AnimKind, shown: f32) -> Pose {
         AnimKind::Scale => {
             p.alpha = edge;
             p.scale = (0.6 + 0.4 * e).max(0.01);
+        }
+        AnimKind::Rise => {
+            p.alpha = edge;
+            p.dy = 0.3 * (1.0 - e);
+        }
+        AnimKind::Drop => {
+            p.alpha = edge;
+            p.dy = -0.3 * (1.0 - e);
+        }
+        AnimKind::ZoomOut => {
+            p.alpha = edge;
+            p.scale = 1.0 + 0.5 * (1.0 - e);
+        }
+        AnimKind::Pop => {
+            p.alpha = (e * 4.0).clamp(0.0, 1.0);
+            p.scale = e.max(0.01);
+        }
+        AnimKind::SplitH => {
+            let h = e.clamp(0.0, 1.0) / 2.0;
+            p.visible = (0.5 - h, 0.0, 0.5 + h, 1.0);
+        }
+        AnimKind::SplitV => {
+            let h = e.clamp(0.0, 1.0) / 2.0;
+            p.visible = (0.0, 0.5 - h, 1.0, 0.5 + h);
         }
     }
     p
@@ -519,6 +585,47 @@ impl Design {
     }
 }
 
+/// A layer a person can add from the designer's "add a layer" menu: what it is called there and
+/// the layer to send with `design_layer_add` (it has no id: the engine numbers it, `text-2`, `circle-1`).
+pub fn layer_templates() -> Vec<(&'static str, &'static str, serde_json::Value)> {
+    use serde_json::json;
+    let rect = |x: f32, y: f32, w: f32, h: f32| json!({"x": x, "y": y, "w": w, "h": h});
+    let fill = |c: &str| json!({"kind": "solid", "color": c});
+    vec![
+        (
+            "text",
+            "Text",
+            json!({"type": "text", "rect": rect(0.1, 0.3, 0.8, 0.4), "text": "Your words",
+                "family": "Inter", "bold": true, "size": 0.3, "color": "#ffffff", "fit": "shrink"}),
+        ),
+        (
+            "box",
+            "Box",
+            json!({"type": "shape", "shape": "rect", "rect": rect(0.1, 0.2, 0.5, 0.6), "fill": fill("#0f172a"), "radius": 0.0}),
+        ),
+        (
+            "rounded-box",
+            "Rounded box",
+            json!({"type": "shape", "shape": "rect", "rect": rect(0.1, 0.2, 0.5, 0.6), "fill": fill("#1e293b"), "radius": 0.25}),
+        ),
+        (
+            "circle",
+            "Circle",
+            json!({"type": "shape", "shape": "circle", "rect": rect(0.05, 0.1, 0.3, 0.8), "fill": fill("#38bdf8")}),
+        ),
+        (
+            "line",
+            "Line",
+            json!({"type": "shape", "shape": "line", "rect": rect(0.1, 0.9, 0.8, 0.04), "fill": fill("#14b8a6")}),
+        ),
+        (
+            "image",
+            "Picture",
+            json!({"type": "image", "rect": rect(0.05, 0.1, 0.3, 0.8), "path": "", "fit": "contain", "radius": 0.0}),
+        ),
+    ]
+}
+
 /// A design the person saved as a preset of their own (with where it sits by default).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedDesign {
@@ -636,6 +743,35 @@ mod tests {
         assert_eq!(p.visible, (0.0, 0.0, 0.25, 1.0));
         let p = pose_at(AnimKind::WipeUp, 0.25);
         assert_eq!(p.visible, (0.0, 0.75, 1.0, 1.0));
+    }
+
+    #[test]
+    fn every_animation_starts_hidden_and_ends_shown() {
+        for (k, name) in ANIM_KINDS {
+            let first = pose_at(k, 0.0);
+            let hidden = first.alpha <= 0.001
+                || first.visible.2 - first.visible.0 <= 0.001
+                || first.visible.3 - first.visible.1 <= 0.001
+                || first.scale <= 0.02;
+            assert!(hidden, "{name} starts shown: {first:?}");
+            assert_eq!(pose_at(k, 1.0), Pose::SHOWN, "{name} does not end shown");
+        }
+    }
+
+    #[test]
+    fn the_new_animations_move_the_way_they_say() {
+        assert!(pose_at(AnimKind::Rise, 0.5).dy > 0.0);
+        assert!(pose_at(AnimKind::Drop, 0.5).dy < 0.0);
+        assert!(pose_at(AnimKind::ZoomOut, 0.5).scale > 1.0);
+        assert!(pose_at(AnimKind::Pop, 0.5).scale < 1.0);
+        assert_eq!(
+            pose_at(AnimKind::SplitH, 0.5).visible,
+            (0.25, 0.0, 0.75, 1.0)
+        );
+        assert_eq!(
+            pose_at(AnimKind::SplitV, 0.5).visible,
+            (0.0, 0.25, 1.0, 0.75)
+        );
     }
 
     #[test]

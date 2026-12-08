@@ -250,10 +250,28 @@ impl Studio {
                 let oid = main.ok_or("name the title by 'id'")?;
                 let i = self.design_index(oid)?;
                 let mut o = self.project.overlays[i].clone();
-                let layer: Layer =
-                    serde_json::from_value(a.get("layer").cloned().ok_or("give the layer")?)
-                        .map_err(|e| format!("the layer: {e}"))?;
+                let mut lj = a.get("layer").cloned().ok_or("give the layer")?;
                 let d = o.design.as_mut().ok_or("this title has no design")?;
+                // A layer with no id (one of the `design_layer_kind` templates) is numbered here.
+                if lj
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                {
+                    let base = lj
+                        .get("shape")
+                        .or_else(|| lj.get("type"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("layer")
+                        .to_string();
+                    let id = (1..)
+                        .map(|n| format!("{base}-{n}"))
+                        .find(|c| !d.layers.iter().any(|l| &l.id == c))
+                        .expect("an unused number");
+                    lj["id"] = Value::String(id);
+                }
+                let layer: Layer =
+                    serde_json::from_value(lj).map_err(|e| format!("the layer: {e}"))?;
                 if d.layers.iter().any(|l| l.id == layer.id) {
                     return Err(format!("a layer called '{}' already exists", layer.id));
                 }

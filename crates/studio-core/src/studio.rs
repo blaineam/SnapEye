@@ -4370,6 +4370,13 @@ impl Studio {
             "anims": ANIM_KINDS.iter().map(|(k, l)| json!({"id": name_of(k), "label": l})).collect::<Vec<_>>(),
             "easings": EASINGS.iter().map(|(k, l)| json!({"id": name_of(k), "label": l})).collect::<Vec<_>>(),
         }));
+        // What can be added to a design as a layer: send `layer` to `design_layer_add` with the title's id.
+        for (id, label, layer) in crate::design::layer_templates() {
+            out.push(
+                json!({"kind": "design_layer_kind", "id": id, "label": label,
+                "add": {"press": "design_layer_add", "layer": layer}}),
+            );
+        }
         // What is already in the project: designed titles and the other overlays.
         for o in &p.overlays {
             let on = self.overlay_on(&o.id);

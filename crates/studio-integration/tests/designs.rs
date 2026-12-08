@@ -546,3 +546,55 @@ fn a_title_box_is_dragged_anywhere_and_snaps_back_to_an_anchor() {
     press(&mut s, 0, "design_edit", json!({"id": id, "x": null}));
     assert_eq!(item(&s)["y"], Value::Null);
 }
+
+#[test]
+fn every_layer_kind_in_the_list_can_be_added_to_a_title_and_is_numbered() {
+    let mut s = studio();
+    let r = press(
+        &mut s,
+        0,
+        "design_add",
+        json!({"id": "t", "preset": "lower-third-bar"}),
+    );
+    assert!(ok(&r), "{r}");
+    let kinds: Vec<Value> = s
+        .state()
+        .items
+        .into_iter()
+        .filter(|i| i["kind"] == "design_layer_kind")
+        .collect();
+    let ids: Vec<&str> = kinds.iter().map(|k| k["id"].as_str().unwrap()).collect();
+    for want in ["text", "box", "rounded-box", "circle", "line", "image"] {
+        assert!(ids.contains(&want), "{want} is offered: {ids:?}");
+    }
+    let before = s.project().overlays[0]
+        .design
+        .as_ref()
+        .unwrap()
+        .layers
+        .len();
+    // Each kind twice: the engine numbers the layers, so the second never clashes.
+    for _ in 0..2 {
+        for k in &kinds {
+            let mut arg = json!({"id": "t", "layer": k["add"]["layer"]});
+            assert!(
+                k["add"]["layer"].get("id").is_none(),
+                "a template has no id"
+            );
+            let r = press(&mut s, 0, k["add"]["press"].as_str().unwrap(), arg.take());
+            assert!(ok(&r), "{}: {r}", k["id"]);
+        }
+    }
+    let d = s.project().overlays[0].design.clone().unwrap();
+    assert_eq!(d.layers.len(), before + 2 * kinds.len());
+    let mut seen = std::collections::BTreeSet::new();
+    for l in &d.layers {
+        assert!(seen.insert(l.id.clone()), "two layers called {}", l.id);
+    }
+    assert!(d.problems().is_empty(), "{:?}", d.problems());
+    // The circle really is the circle kind.
+    assert!(d.layers.iter().any(|l| matches!(
+        &l.kind,
+        studio_core::design::LayerKind::Shape(sh) if sh.shape == studio_core::design::ShapeKind::Circle
+    )));
+}

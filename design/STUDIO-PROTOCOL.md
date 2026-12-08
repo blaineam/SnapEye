@@ -387,13 +387,17 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
     `type: "text"`: `field` (or literal `text`), `family`, `bold`, `italic`, `size` (a fraction of the
     box height), `color`, `align` (`left`, `center`, `right`), `letter_spacing` (em), `line_height`,
     `uppercase`, `shadow {dx, dy, blur, color}`, `outline {width, color}`, `fit` (`none`, `shrink`).
-    `type: "shape"`: `fill` (`{kind:"solid", color}` or `{kind:"gradient", angle, stops:[[0..1, color]]}`),
-    `radius` (0.5 is a pill), `border {width, color}`. `type: "image"`: `path` (a file, or `{field}` to
+    `type: "shape"`: `shape` (`rect` the default, `circle` the biggest round one in the layer's box,
+    `ellipse` an oval filling it, `line` a thin bar with round ends along the longer side), `fill`
+    (`{kind:"solid", color}` or `{kind:"gradient", angle, stops:[[0..1, color]]}`),
+    `radius` (rects only; 0.5 is a pill), `border {width, color}`. `type: "image"`: `path` (a file, or `{field}` to
     take it from a field), `fit` (`contain`, `cover`), `radius`. Colours are `#rgb`, `#rrggbb` or
     `#rrggbbaa`. Animations are `{kind, duration_us, easing, stagger_us}` in state and
     `{kind, duration_ms, easing, stagger_ms}` in presses; kinds `cut`, `fade`, `slide_left`,
     `slide_right`, `slide_up`, `slide_down` (the edge it comes from), `wipe_left`, `wipe_right`,
-    `wipe_up`, `wipe_down`, `scale`; easings `linear`, `ease_in`, `ease_out`, `ease_in_out`, `back`
+    `wipe_up`, `wipe_down`, `scale`, `rise`, `drop` (a short move with a fade), `zoom_out` (starts
+    large), `pop` (grows from nothing; with `back` it overshoots), `split_h` and `split_v` (open from
+    the middle); easings `linear`, `ease_in`, `ease_out`, `ease_in_out`, `back`
     (listed by the `design_anim` state item). Slides travel the box's own size again, so a bar then its
     text can follow one another. Total time in is the duration plus one stagger per step after the first.
   - **State items.** `{"kind":"design_preset", id, name, group (lower_third, strap, headline, bug,
@@ -408,7 +412,11 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
     and saved design; `{"kind":"design_safe_area", current, options:[{id, inset_pct}]}` (the margins in percent, so an editor snaps without constants); every `design_preset` item and its gallery entry carries `thumbnail`, a ready `design_preview` request (send it as is for the picture); `{"kind":"design_font", family, style, bold, weights: [400, 700], source:"bundled"}` (the real weights: regular, and bold where the family has a bold file; a text layer takes `bold`, and other weights wait for more font files) (eight open-licence
     families, listed in `studio-video/assets/fonts/README.md`; any other family name draws in Noto
     Sans, and any letter a family lacks comes from the next font that has it, including the platform's
-    CJK font); `{"kind":"design_anim", anims: [{id, label}], easings: [{id, label}]}`; and
+    CJK font); `{"kind":"design_anim", anims: [{id, label}], easings: [{id, label}]}`; one
+    `{"kind":"design_layer_kind", id, label, add: {press: "design_layer_add", layer}}` per kind a
+    person can add to a design (`text`, `box`, `rounded-box`, `circle`, `line`, `image`): send
+    `design_layer_add {id: <title>, layer: add.layer}`; the layer has no id and the engine numbers it
+    (`circle-1`, `text-2`); and
     `{"kind":"titles", gallery: [...]}`, the one list of everything a person can put on screen.
   - **The gallery.** Each entry has `source` (`design_preset`, `design`, `overlay`, `overlay_preset`,
     `template`, `bug`), `type` (the group or kind), `id`, `name`, and the presses to use: presets have

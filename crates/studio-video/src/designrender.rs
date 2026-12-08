@@ -7,7 +7,8 @@
 use std::collections::HashMap;
 
 use studio_core::design::{
-    parse_color, Align, Design, Dir, Fill, Fit, ImageFit, Layer, LayerKind, ShapeLayer, TextLayer,
+    parse_color, Align, Design, Dir, Fill, Fit, ImageFit, Layer, LayerKind, ShapeKind, ShapeLayer,
+    TextLayer,
 };
 use studio_core::overlay::OverlayDraw;
 
@@ -163,8 +164,25 @@ fn text_picture(t: &TextLayer, words: &str, w: u32, h: u32, box_h: f32) -> Optio
     Some(out)
 }
 
+/// How much of the pixel at (`x`, `y`) an ellipse centred at (`cx`, `cy`) with radii (`rx`, `ry`) covers.
+fn ellipse_cover(x: f32, y: f32, c: (f32, f32), r: (f32, f32)) -> f32 {
+    if r.0 <= 0.0 || r.1 <= 0.0 {
+        return 0.0;
+    }
+    let (dx, dy) = ((x + 0.5 - c.0) / r.0, (y + 0.5 - c.1) / r.1);
+    // Distance from the edge in pixels, about: the unit-circle distance times the smaller radius.
+    let d = ((dx * dx + dy * dy).sqrt() - 1.0) * r.0.min(r.1);
+    (0.5 - d).clamp(0.0, 1.0)
+}
+
 fn shape_picture(s: &ShapeLayer, w: u32, h: u32) -> Option<Img> {
-    let radius = (s.radius.clamp(0.0, 0.5) * w.min(h) as f32).round();
+    let round = matches!(s.shape, ShapeKind::Ellipse | ShapeKind::Circle);
+    let radius = match s.shape {
+        ShapeKind::Rect => (s.radius.clamp(0.0, 0.5) * w.min(h) as f32).round(),
+        ShapeKind::Line => (w.min(h) as f32 / 2.0).floor(),
+        // The renderer rounds corners only, so ovals and circles are cut from a filled box below.
+        ShapeKind::Ellipse | ShapeKind::Circle => 0.0,
+    };
     let bg = match &s.fill {
         Fill::Solid { color } => css(color),
         Fill::Gradient { angle, stops } => {
@@ -175,10 +193,12 @@ fn shape_picture(s: &ShapeLayer, w: u32, h: u32) -> Option<Img> {
             format!("linear-gradient({angle:.0}deg, {})", list.join(", "))
         }
     };
-    let border = s.border.as_ref().map_or(String::new(), |b| {
+    // A round shape's border is drawn here, with the shape, not by the box.
+    let box_border = if round { None } else { s.border.as_ref() };
+    let border = box_border.map_or(String::new(), |b| {
         format!("border:{:.1}px solid {};", b.width.max(0.0), css(&b.color))
     });
-    let bw = s.border.as_ref().map_or(0.0, |b| b.width.max(0.0));
+    let bw = box_border.map_or(0.0, |b| b.width.max(0.0));
     let html = format!(
         r#"<div style="width:{:.0}px;height:{:.0}px;background:{bg};border-radius:{radius:.0}px;{border}"></div>"#,
         w as f32 - 2.0 * bw,
@@ -196,6 +216,47 @@ fn shape_picture(s: &ShapeLayer, w: u32, h: u32) -> Option<Img> {
         (r.rect.x * w as f32).round() as i32,
         (r.rect.y * h as f32).round() as i32,
     );
+    if round {
+        // The shape's box: all of the layer for an oval, the biggest centred square for a circle.
+        let (bw_, bh_) = if s.shape == ShapeKind::Circle {
+            let d = w.min(h) as f32;
+            (d, d)
+        } else {
+            (w as f32, h as f32)
+        };
+        let c = (w as f32 / 2.0, h as f32 / 2.0);
+        let line = s.border.as_ref().map_or(0.0, |b| b.width.max(0.0));
+        let border_rgba = s.border.as_ref().and_then(|b| parse_color(&b.color));
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y as usize * w as usize + x as usize) * 4;
+                let outer = ellipse_cover(x as f32, y as f32, c, (bw_ / 2.0, bh_ / 2.0));
+                let inner = ellipse_cover(
+                    x as f32,
+                    y as f32,
+                    c,
+                    ((bw_ / 2.0 - line).max(0.0), (bh_ / 2.0 - line).max(0.0)),
+                );
+                match border_rgba {
+                    Some(b) if line > 0.0 => {
+                        // The fill inside the border, the border colour between, nothing outside.
+                        let fa = f32::from(out.rgba[i + 3]) / 255.0 * inner;
+                        let ba = f32::from(b[3]) / 255.0 * (outer - inner).max(0.0);
+                        let a = fa + ba;
+                        if a > 0.0 {
+                            for k in 0..3 {
+                                out.rgba[i + k] =
+                                    ((f32::from(out.rgba[i + k]) * fa + f32::from(b[k]) * ba) / a)
+                                        .round() as u8;
+                            }
+                        }
+                        out.rgba[i + 3] = (a.min(1.0) * 255.0).round() as u8;
+                    }
+                    _ => out.rgba[i + 3] = (f32::from(out.rgba[i + 3]) * outer).round() as u8,
+                }
+            }
+        }
+    }
     Some(out)
 }
 
