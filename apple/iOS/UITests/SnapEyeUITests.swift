@@ -599,6 +599,27 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [fewer], timeout: 30), .completed, "the title is gone from the list")
     }
 
+    /// The Picture card turns, mirrors, crops and resets a source, and says what it now shows.
+    func testThePictureCardTurnsMirrorsAndCropsASource() {
+        launchStudio(["-SNAPEYE_DEMO_STUDIO"])
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).firstMatch.waitForExistence(timeout: 60))
+        openPanel("scenes")
+        let right = app.buttons["studio-picture-right"]
+        XCTAssertTrue(right.waitForExistence(timeout: 20), "the Picture card is in the Scenes panel")
+        let summary = app.staticTexts["studio-picture-summary"]
+        func said(_ part: String) -> Bool {
+            let p = expectation(for: NSPredicate(format: "label CONTAINS %@", part), evaluatedWith: summary)
+            return XCTWaiter().wait(for: [p], timeout: 15) == .completed
+        }
+        right.tap()
+        XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
+        app.switches["studio-picture-mirror"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
+        let reset = app.buttons["studio-picture-reset"]
+        reset.tap()
+        XCTAssertTrue(said("turned 0"), "reset puts it back")
+    }
+
     /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
     /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {

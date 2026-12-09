@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone, iPad and Mac Studio: a Picture card in the Scenes panel turns (quarter turns or any angle), mirrors and crops each video source, with a preview and Reset.
+
 - Security: serde_json moves to 1.0.157 (RUSTSEC-2026-0650/0649/0659) and serde to 1.0.230; the browser output server's query decoder no longer panics on multi-byte text. See `SECURITY-AUDIT.md`.
 - iPhone, iPad and Mac Studio: a first-run welcome (sample studio or blank, with a How Studio works help for red, green and cues); saved projects in the Scenes panel (save, open, rename, delete, what opens at launch, new blank project); delete a scene (long-press a tile or the Scenes panel) or a title or overlay, each after a question. iOS no longer forces a blank start.
 

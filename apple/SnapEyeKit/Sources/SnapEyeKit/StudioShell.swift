@@ -342,7 +342,7 @@ extension StudioView {
         ScrollView {
             VStack(spacing: 14) {
                 switch p {
-                case .scenes: scenes; cameraCard; sceneDeleteCard; projectsCard
+                case .scenes: scenes; cameraCard; PictureCard(model: model); sceneDeleteCard; projectsCard
                 case .titles: titles; brandMarkCard
                 case .audio: mixer
                 case .media: mediaCard
