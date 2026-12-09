@@ -101,6 +101,12 @@ fn a_slim_poll_is_small_and_the_catalogs_rebuild_the_full_state() {
     fn still(v: &mut Value) {
         match v {
             Value::Object(o) => {
+                // A clean-up item's `source` is what the detector hears right now (unknown while
+                // the demo audio is still silent, then music), so two reads can differ. Nothing
+                // is left out of it by the slim path.
+                if o.get("kind") == Some(&json!("cleanup")) {
+                    o.remove("source");
+                }
                 for moving in [
                     "peak_db",
                     "hold_db",
