@@ -221,6 +221,41 @@ final class StudioHostTests: XCTestCase {
         XCTAssertNil(s.scenes.first { $0.itemID == scene.itemID })
     }
 
+    /// Quarter turns from the system's angle, and the engine standing a sideways camera picture upright: a frame that is red above and
+    /// blue below, sent with a half turn, comes out blue above and red below in the program.
+    func testACameraPictureSentUpsideDownComesOutUpright() throws {
+        XCTAssertEqual([0, 90, 180, 270, 360, -90, 89.9, 271].map { CaptureCameraSource.quarterTurns($0) }, [0, 90, 180, 270, 0, 270, 90, 270])
+        let h = host()
+        let c = StudioClient(transport: h)
+        try XCTSkipIf(try c.state().preview["video"] == .null, "the video engine did not start on this simulator (no graphics adapter)")
+        _ = try c.press("source_add", arg: ["id": "cam-turn", "name": "Turned camera", "kind": "external"])
+        let w = 64, ht = 36
+        var px = Data(count: w * ht * 4)
+        px.withUnsafeMutableBytes { b in for y in 0..<ht { for x in 0..<w {
+            let i = (y * w + x) * 4          // BGRA: red in the top half, blue in the bottom half
+            b[i] = y < ht / 2 ? 0 : 255; b[i + 1] = 0; b[i + 2] = y < ht / 2 ? 255 : 0; b[i + 3] = 255
+        } } }
+        XCTAssertEqual(h.pushFrame(source: "cam-turn", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: px, rotation: 180)), 1)
+        XCTAssertEqual(h.pushFrame(source: "no-such", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: px, rotation: 90)), 0)
+        XCTAssertEqual(h.pushFrame(source: "cam-turn", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: Data(count: 4), rotation: 0)), -1, "a short buffer is refused")
+        let scene = try XCTUnwrap(c.state().scenes.first { $0.itemID.contains("cam-turn") }, "a scene for the camera")
+        _ = try c.press("preview:" + scene.itemID); _ = try c.press("cut")
+        var picture: (width: Int, height: Int, rgba: Data)?
+        func sample(_ p: (width: Int, height: Int, rgba: Data), fx: Double, fy: Double) -> (r: Int, b: Int) {
+            let i = (Int(Double(p.height - 1) * fy) * p.width + Int(Double(p.width - 1) * fx)) * 4
+            return (Int(p.rgba[i]), Int(p.rgba[i + 2]))
+        }
+        for _ in 0..<60 {
+            _ = h.pushFrame(source: "cam-turn", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: px, rotation: 180))
+            if let p = h.frame(), p.rgba.contains(where: { $0 != 0 }) { picture = p; let top = sample(p, fx: 0.5, fy: 0.15), low = sample(p, fx: 0.5, fy: 0.85); if top.b > 150 && low.r > 150 { break } }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        let p = try XCTUnwrap(picture, "the program drew a picture")
+        let top = sample(p, fx: 0.5, fy: 0.15), low = sample(p, fx: 0.5, fy: 0.85)
+        XCTAssertGreaterThan(top.b, top.r, "the top of the program is blue after the half turn: \(top)")
+        XCTAssertGreaterThan(low.r, low.b, "the bottom of the program is red after the half turn: \(low)")
+    }
+
     /// A tone fed to the microphone input is in the recorded sound track.
     func testAToneFedToTheMicrophoneIsInTheRecording() throws {
         let (program, _, cleanup) = try recordTwoSeconds(tone: true); defer { cleanup() }

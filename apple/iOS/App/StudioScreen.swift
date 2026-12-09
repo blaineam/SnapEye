@@ -228,7 +228,7 @@ final class StudioController: ObservableObject {
                 ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
                 guard model.message == nil else { return }
                 let src = makeSource(choice), host = host, id = cam.id
-                do { try src.start { w, h, rgba in host.pushFrame(source: id, width: w, height: h, rgba: rgba) }; running[cam.id] = src }
+                do { try src.start { host.pushFrame(source: id, frame: $0) }; running[cam.id] = src }
                 catch { await model.press("source_remove", arg: ["id": cam.id]) }
             }
             cameras = cameras.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }

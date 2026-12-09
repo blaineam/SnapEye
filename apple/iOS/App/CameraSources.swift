@@ -3,10 +3,18 @@ import AVFoundation
 import Accelerate
 import SnapEyeKit
 
-/// A picture source that pushes frames (RGBA, top row first) to a handler: a real camera, or a generated picture
+/// One camera picture: BGRA, top row first, with the clockwise quarter turn (0, 90, 180, 270) that stands it upright.
+/// The engine does the turning, so the person's own rotate, crop and mirror in Studio sit on top of it.
+struct PictureFrame: Sendable {
+    var width: Int, height: Int, bytesPerRow: Int
+    var bgra: Data
+    var rotation: Int = 0
+}
+
+/// A picture source that pushes frames to a handler: a real camera, or a generated picture
 /// in tests and in the simulator, which has no camera.
 protocol PictureSource: AnyObject {
-    func start(_ handler: @escaping @Sendable (_ width: Int, _ height: Int, _ rgba: Data) -> Void) throws
+    func start(_ handler: @escaping @Sendable (PictureFrame) -> Void) throws
     func stop()
 }
 
@@ -23,7 +31,7 @@ enum CameraCatalog {
     /// On a Mac running this app every video input is a camera by its own name: built-in, USB, capture cards, virtual
     /// cameras, an iPhone through Continuity Camera. ("Front" and "Back" mean nothing on a Mac.)
     static func macDevices() -> [AVCaptureDevice] {
-        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera, .deskViewCamera],
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
                                          mediaType: .video, position: .unspecified).devices
     }
     /// The Studio's list from what the system found: each once, by name.
@@ -61,11 +69,11 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
     private let choice: CameraChoice
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "snapeye.camera")
-    private var handler: (@Sendable (Int, Int, Data) -> Void)?
-    private var rotation: (AVCaptureDevice.RotationCoordinator, NSKeyValueObservation)?
+    private var handler: (@Sendable (PictureFrame) -> Void)?
+    private var coordinator: AVCaptureDevice.RotationCoordinator?
     init(_ choice: CameraChoice) { self.choice = choice }
 
-    func start(_ handler: @escaping @Sendable (Int, Int, Data) -> Void) throws {
+    func start(_ handler: @escaping @Sendable (PictureFrame) -> Void) throws {
         guard let type = choice.deviceType,
               let device = choice.deviceID.flatMap({ AVCaptureDevice(uniqueID: $0) }) ?? AVCaptureDevice.default(type, for: .video, position: choice.position) else {
             throw NSError(domain: "snapeye", code: 2, userInfo: [NSLocalizedDescriptionKey: tr("That camera is not available.")])
@@ -80,26 +88,27 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
         out.setSampleBufferDelegate(self, queue: queue)
         session.addOutput(out)
         session.commitConfiguration()
-        // Upright pictures however the phone is held: the sensor is landscape, so a portrait phone would send its picture sideways.
-        // The coordinator knows the angle that puts the horizon level for this camera and the device's orientation, and tells us when it changes.
-        if let connection = out.connection(with: .video) {
-            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-            let apply: @Sendable (Double) -> Void = { angle in
-                if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
-            }
-            apply(coordinator.videoRotationAngleForHorizonLevelCapture)
-            rotation = (coordinator, coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { _, change in
-                if let angle = change.newValue { apply(angle) }
-            })
-        }
+        // Upright pictures however the phone is held: the sensor is landscape, so a portrait phone's picture arrives on its side.
+        // The system knows the angle that makes this camera level as it is held now; it goes to the engine with each picture.
+        coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         queue.async { [session] in session.startRunning() }
     }
 
-    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; rotation = nil }
+    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let handler else { return }
-        if let (w, h, data) = PixelConvert.rgba(from: pb) { handler(w, h, data) }
+        CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
+        let stride = CVPixelBufferGetBytesPerRow(pb), h = CVPixelBufferGetHeight(pb)
+        handler(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
+                             rotation: Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))))
+    }
+
+    /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
+    static func quarterTurns(_ degrees: Double) -> Int {
+        let n = Int((degrees / 90).rounded()) % 4
+        return (n < 0 ? n + 4 : n) * 90
     }
 }
 
@@ -138,11 +147,15 @@ final class TestPatternSource: PictureSource, @unchecked Sendable {
         return d
     }
 
-    func start(_ handler: @escaping @Sendable (Int, Int, Data) -> Void) throws {
+    func start(_ handler: @escaping @Sendable (PictureFrame) -> Void) throws {
         var tick = 0
         let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "snapeye.testpattern"))
         t.schedule(deadline: .now(), repeating: .milliseconds(66))
-        t.setEventHandler { [self] in handler(width, height, frame(tick: tick)); tick += 1 }
+        t.setEventHandler { [self] in
+            var px = frame(tick: tick)
+            px.withUnsafeMutableBytes { b in for i in stride(from: 0, to: b.count, by: 4) { b.swapAt(i, i + 2) } }     // RGBA to BGRA
+            handler(PictureFrame(width: width, height: height, bytesPerRow: width * 4, bgra: px)); tick += 1
+        }
         t.resume(); timer = t
     }
     func stop() { timer?.cancel(); timer = nil }

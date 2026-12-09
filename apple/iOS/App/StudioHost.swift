@@ -91,6 +91,19 @@ final class StudioHost: @unchecked Sendable {
         }
     }
 
+    /// A camera picture (BGRA with row padding) and the quarter turn that stands it upright; the engine turns it.
+    @discardableResult
+    func pushFrame(source: String, frame: PictureFrame) -> Int {
+        FFIFlight.begin("pushFrame"); defer { FFIFlight.end() }
+        lock.lock(); defer { lock.unlock() }
+        guard frame.bgra.count >= frame.bytesPerRow * frame.height else { return -1 }
+        return frame.bgra.withUnsafeBytes { raw -> Int in
+            guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
+            return Int(snapeye_studio_source_frame_bgra_rotated(handle, source, UInt32(frame.width), UInt32(frame.height), UInt(frame.bytesPerRow), p, 1,
+                                                                UInt32(((frame.rotation % 360) + 360) % 360)))
+        }
+    }
+
     /// Sound for a mixer input (mono, 48 kHz floats), for the recording and the autopilot. 1 accepted, 0 engine not running.
     @discardableResult
     func feedAudio(input: String, mono48k: [Float]) -> Int {
