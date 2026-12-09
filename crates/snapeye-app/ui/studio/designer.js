@@ -93,7 +93,7 @@ export const designerView = {
     const d = s.designer; const ui = ctx.ui.selection;
     if (!d) return `<div class="card"><div class="empty">This engine has no title designer.</div></div>`;
     const o = d.designs.find((x) => x.id === ui.design) ?? d.designs[0]; ui.design = o?.id;
-    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dadd="${esc(p.id)}"${p.own ? "" : ` title="${esc(p.name)}"`}><img data-dthumb="${esc(p.id)}" alt=""${pictures.has(p.id) ? ` src="${pictures.get(p.id)}"` : ""}><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>`;
+    const gallery = `<div class="card"><h2>Presets</h2><div class="dgallery" data-testid="design-gallery">${d.presets.map((p) => `<button class="dpreset" data-dpick="${esc(p.id)}" aria-pressed="${ui.preset === p.id}"${p.own ? "" : ` title="${esc(p.name)}"`}><img data-dthumb="${esc(p.id)}" alt=""${pictures.has(p.id) ? ` src="${pictures.get(p.id)}"` : ""}><span ${p.own ? "data-no-i18n" : ""}>${esc(p.name)}</span></button>${p.own ? `<button class="btn small quiet" data-dunsave="${esc(p.id)}" aria-label="Delete preset ${esc(p.name)}">✕</button>` : ""}`).join("")}</div></div>${ui.preset && d.presets.some((p) => p.id === ui.preset) ? `<div class="card" data-testid="design-preview"><h2>Preview</h2><img class="dbig" data-dbig="${esc(ui.preset)}" alt="" ${pictures.has("big:" + ui.preset) ? `src="${pictures.get("big:" + ui.preset)}"` : ""}><div class="row"><b ${d.presets.find((p) => p.id === ui.preset).own ? "data-no-i18n" : ""}>${esc(d.presets.find((p) => p.id === ui.preset).name)}</b><button class="btn primary" data-dadd="${esc(ui.preset)}" data-testid="design-add">Add this title</button></div><p class="muted small">Add it, then change the words, colours and movement.</p></div>` : ""}`;
     if (!o) return `<div class="grid">${gallery}<div class="card"><div class="empty" data-testid="design-none">Choose a preset to make your first title.</div></div></div>`;
     const L = o.design.layers.find((l) => l.id === ui.layer) ?? null;
     const inset = (d.safe.options.find((x) => x.id === d.safe.current)?.inset_pct ?? 0) / 100;
@@ -123,7 +123,14 @@ export const designerView = {
     const ui = ctx.ui.selection, o = d.designs.find((x) => x.id === ui.design);
     const send = (id, arg) => ctx.send(id, arg);
     const $ = (q) => main.querySelector(q), all = (q) => main.querySelectorAll(q);
-    all("[data-dadd]").forEach((b) => (b.onclick = () => { let n = 1; while (d.designs.some((x) => x.id === "title-" + n)) n++; ui.design = "title-" + n; ui.layer = null; send("design_add", { preset: b.dataset.dadd, id: ui.design }); }));
+    all("[data-dpick]").forEach((b) => (b.onclick = () => { ui.preset = b.dataset.dpick; ctx.rerender(); }));
+    all("[data-dbig]").forEach((img) => {
+      const id = img.dataset.dbig, key = "big:" + id; if (pictures.has(key)) return;
+      pictures.set(key, "");
+      const p = d.presets.find((x) => x.id === id);
+      ctx.engine.preview?.({ ...(p?.thumbnail ?? { preset: id }), width: 640 }).then((png) => { pictures.set(key, png); document.querySelectorAll(`img[data-dbig="${CSS.escape(id)}"]`).forEach((i) => { i.src = png; }); }, () => pictures.delete(key));
+    });
+    all("[data-dadd]").forEach((b) => (b.onclick = () => { ui.preset = null; let n = 1; while (d.designs.some((x) => x.id === "title-" + n)) n++; ui.design = "title-" + n; ui.layer = null; send("design_add", { preset: b.dataset.dadd, id: ui.design }); }));
     all("[data-dthumb]").forEach((img) => {
       const id = img.dataset.dthumb; if (pictures.has(id)) return;
       pictures.set(id, "");   // asked for once

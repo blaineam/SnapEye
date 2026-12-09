@@ -1257,7 +1257,9 @@ if (want("title-designer")) {
   const page = await open("&designer=1"); await tab(page, "Designer");
   const st = () => page.evaluate(() => window.studioTest.engine.state().designer);
   check(await tid(page, "design-none").count() === 1, "with no titles it says to choose a preset", "no hint");
-  await page.locator('[data-dadd="lower-third-bar"]').click();
+  await page.locator('[data-dpick="lower-third-bar"]').click();
+  check(await tid(page, "design-preview").count() === 1 && (await state(page)).designer.designs.length === 0, "picking a preset shows a preview and adds nothing yet", "added too early");
+  await tid(page, "design-add").click();
   await tid(page, "design-canvas").waitFor();
   await page.locator('[data-dword="name"]').fill("Sam"); await page.locator('[data-dword="name"]').press("Tab");
   check((await st()).designs[0].fields.name === "Sam", "the named fields are edited", JSON.stringify((await st()).designs[0].fields));

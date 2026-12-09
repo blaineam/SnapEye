@@ -278,7 +278,7 @@ if ($studio -ne [IntPtr]::Zero) {
         Panel 'titles'
         [void](Invoke-StudioPage "document.querySelector('#subtabs [data-tab=designer]').click(); 'ok'")
         Start-Sleep -Seconds 1
-        [void](Invoke-StudioPage "(document.querySelector('[data-dadd]') || {click(){}}).click(); 'ok'")
+        [void](Invoke-StudioPage "(document.querySelector('[data-dpick]') || {click(){}}).click(); (document.querySelector('[data-dadd]') || {click(){}}).click(); 'ok'")
         Start-Sleep -Seconds 4
         Shot 'studio-designer' { Snap-Studio 'studio-designer' }
         [void](Invoke-StudioPage "(document.querySelector('[data-ddelete]') || {click(){}}).click(); 'ok'")

@@ -101,6 +101,8 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   for (const d of await page.locator("[data-chedit] > summary").all()) await d.click();
   await snap();
   await area("titles", "Designer");
+  await press('[data-dpick="lower-third-bar"]');
+  await snap();
   await press('[data-dadd="lower-third-bar"]');
   await page.locator('[data-testid="design-canvas"]').waitFor();
   for (const kind of ["box", "text"]) {

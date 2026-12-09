@@ -1,0 +1,22 @@
+{
+ "Add this title": {
+  "de": "Diesen Titel hinzufügen",
+  "es": "Añadir este título",
+  "fr": "Ajouter ce titre",
+  "it": "Aggiungi questo titolo",
+  "ja": "このタイトルを追加",
+  "ko": "이 제목 추가",
+  "pt-BR": "Adicionar este título",
+  "zh-Hans": "添加此标题"
+ },
+ "Add it, then change the words, colours and movement.": {
+  "de": "Füge ihn hinzu und ändere dann Text, Farben und Bewegung.",
+  "es": "Añádelo y luego cambia el texto, los colores y el movimiento.",
+  "fr": "Ajoutez-le, puis modifiez le texte, les couleurs et le mouvement.",
+  "it": "Aggiungilo, poi cambia testo, colori e movimento.",
+  "ja": "追加してから、文言・色・動きを変更できます。",
+  "ko": "추가한 다음 문구, 색, 움직임을 바꿀 수 있습니다.",
+  "pt-BR": "Adicione e depois mude o texto, as cores e o movimento.",
+  "zh-Hans": "添加后即可修改文字、颜色和动画。"
+ }
+}

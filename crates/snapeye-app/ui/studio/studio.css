@@ -420,3 +420,6 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .crop-h { position: absolute; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px #0007; touch-action: none; }
 .crop-left, .crop-right { top: calc(50% - 18px); width: 10px; height: 36px; cursor: ew-resize; } .crop-left { left: 0; } .crop-right { right: 0; }
 .crop-top, .crop-bottom { left: calc(50% - 18px); height: 10px; width: 36px; cursor: ns-resize; } .crop-top { top: 0; } .crop-bottom { bottom: 0; }
+
+.dbig { width: 100%; max-width: 640px; border-radius: 8px; background: var(--surface-2, #0002); aspect-ratio: 16 / 9; object-fit: contain; display: block; margin-bottom: 8px; }
+.dpreset[aria-pressed="true"] { outline: 2px solid var(--ok, #1a9d6f); outline-offset: 2px; }
