@@ -75,6 +75,7 @@ async function open(query = "", opts = {}) {
   if (!opts.live && !opts.firstrun) { await page.locator("#previewmode").click(); await page.evaluate(() => document.activeElement?.blur()); }
   return page;
 }
+const open_ = (w, h) => open("", { viewport: { width: w, height: h } });
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
@@ -1635,6 +1636,26 @@ if (want("saved-library")) {
     check(await box.locator("[data-lib]").count() === 0, `and it can be deleted again (${key})`, JSON.stringify(await Lb()));
   }
   await page.context().close();
+}
+
+// ---- the page's own bars never collide: top bar, picture, rail, panel and the control bar, at phone and desktop sizes
+if (want("chrome-no-overlap")) {
+  for (const [w, h] of [[390, 844], [768, 1024], [900, 600], [1400, 900]]) {
+    for (const open of [false, true]) {
+      const page = await open_(w, h);
+      if (open) { await tab(page, "Mixer"); await page.waitForTimeout(700); }
+      const r = await page.evaluate(() => {
+        const box = (sel) => [...document.querySelectorAll(sel)].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== "hidden"; }).map((e) => { const b = e.getBoundingClientRect(); return { sel, x: b.left, y: b.top, r: b.right, b: b.bottom }; });
+        const narrow = innerWidth < 900, blocks = [...box("header.top"), ...box(narrow ? "#nothing" : ".pgmwrap"), ...box("#rail"), ...box("#panel"), ...box("#controls")];
+        const kids = [...document.querySelectorAll("header.top > *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const b = e.getBoundingClientRect(); return { sel: e.id || e.className || e.tagName, x: b.left, y: b.top, r: b.right, b: b.bottom }; });
+        const hit = (list) => { const out = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; const ox = Math.min(a.r, b.r) - Math.max(a.x, b.x), oy = Math.min(a.b, b.b) - Math.max(a.y, b.y); if (ox > 2 && oy > 2) out.push(`${a.sel} x ${b.sel} (${Math.round(ox)}x${Math.round(oy)})`); } return out; };
+        return { blocks: hit(blocks), kids: hit(kids), scrollX: document.documentElement.scrollWidth - innerWidth, offscreen: [...blocks, ...kids].filter((b) => b.r > innerWidth + 1 || b.x < -1).map((b) => b.sel) };
+      });
+      await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, `chrome-${w}${open ? "-panel" : ""}.png`) });
+      check(r.blocks.length === 0 && r.kids.length === 0 && r.scrollX <= 1 && r.offscreen.length === 0, `${w}x${h}${open ? " with a panel open" : ""}: top bar, picture, rail, panel and controls do not overlap or leave the window`, JSON.stringify(r));
+      await page.context().close();
+    }
+  }
 }
 
 // ---- edit timeline shows the titles that were on air
