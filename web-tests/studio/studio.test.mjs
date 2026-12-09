@@ -14,11 +14,11 @@ await mkdir(shots, { recursive: true });
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 // A stand-in for the app's /api/studio: speaks the StateView wire format of design/STUDIO-PROTOCOL.md
 // like studio-core does, so the page's adapter is tested against the real shape end to end.
-const mock = { program: "wide", preview: "closeup", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
+const mock = { orient: { turn_deg: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }, program: "wide", preview: "closeup", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
 const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
   controls: [...["wide", "closeup", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
   options: [{ id: "gain:mic1", type: "range", value: mock.gain, label: "g" }, { id: "busgain:master", type: "range", value: 0, label: "bg" }, { id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
-  items: [...["wide", "closeup", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Host mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "closeup", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
+  items: [{ kind: "source_orient", id: "wide", name: "Wide", ...mock.orient }, ...["wide", "closeup", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Host mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "closeup", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
   preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
 const mockPress = (r) => {
   mock.presses.push(r); mock.status = "";
@@ -31,6 +31,7 @@ const mockPress = (r) => {
     else if (id === "record") mock.rec = !mock.rec;
     else if (id === "auto") mock.auto = !mock.auto;
     else if (id === "mute:mic1") mock.mute = !mock.mute;
+    else if (id === "source_orient") { const a = r.arg, o = mock.orient; if (a.reset) Object.assign(o, { turn_deg: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }); if (a.turn_by !== undefined) o.turn_deg = (((o.turn_deg + a.turn_by) % 360) + 360) % 360; if (a.turn_deg !== undefined) o.turn_deg = a.turn_deg; if (a.mirror !== undefined) o.mirror = a.mirror === "toggle" ? !o.mirror : !!a.mirror; if (a.crop) Object.assign(o.crop, a.crop); }
     else if (id.startsWith("caption")) { /* accepted */ }
     else if (id === "cleanup_feature") mock.noise = r.arg.on;
     else if (id === "chroma_on") mock.chroma.on = r.arg.on ?? !mock.chroma.on;
@@ -1092,6 +1093,11 @@ if (want("the-page-against-the-real-wire-format")) {
   const f2 = page.getByLabel("Host mic level in dB"); await f2.focus(); await f2.press("ArrowUp");
   for (let i = 0; i < 50 && !mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1"); i++) await page.waitForTimeout(100);
   check(mock.presses.some((p) => p.id === "mute:mic1") && mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1" && p.value === -5.5), "wire format: mute and fader send mute:<channel> and set_option gain:<channel>", JSON.stringify(mock.presses.slice(-3)));
+  await tab(page, "Picture");
+  await tid(page, "picture-right").click(); await page.locator("[data-pcrop=left]").fill("25"); await page.locator("[data-pcrop=left]").press("Tab");
+  check(await until(() => mock.presses.some((p) => p.id === "source_orient" && p.arg.source === "wide" && p.arg.turn_by === 90) && mock.presses.some((p) => p.id === "source_orient" && p.arg.crop?.left === 0.25)), "wire format: Rotate right and a crop send source_orient for the source", JSON.stringify(mock.presses.slice(-3)));
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.turn === "90" && document.querySelector('[data-testid="picture-preview"]').dataset.crop === "25,0,0,0");
+  check(true, "wire format: the Picture preview follows the engine's source_orient item", "");
   await tab(page, "Switcher");
   await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
   await tab(page, "Record & stream");
