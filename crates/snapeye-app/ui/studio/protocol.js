@@ -54,6 +54,7 @@ export function toSnapshot(sv, ctx = {}) {
     items: items.filter((i) => i.kind === "overlay" && i.overlay_kind !== "design").map((o) => ({ id: o.id, name: o.name, kind: o.overlay_kind, on: !!o.on, fields: o.fields ?? {}, anchor: o.anchor, size_pct: o.size_pct, image: o.image ?? null,
       ticker: o.ticker ? { items: o.ticker.items ?? [], speed_pct: o.ticker.speed_pct, direction: o.ticker.direction ?? "left" } : null,
       countdown: o.countdown ? { duration_ms: (o.countdown.duration_us ?? 0) / 1000, hide_at_zero: !!o.countdown.hide_at_zero, zero_text: o.countdown.zero_text ?? "", manual_start: !!o.countdown.manual_start, state: o.countdown.state?.state ?? "auto" } : null,
+      opacity: o.opacity ?? 1, hold_ms: o.hold_ms ?? 0, margin_pct: o.margin_pct ?? 3, anim_in: o.anim_in?.kind ?? "fade", anim_out: o.anim_out?.kind ?? "fade",
       text_color: o.text_color ?? null, bg_color: o.bg_color ?? null, text_scale: o.text_scale ?? 1,
       clock: o.countdown_clock ? { running: !!o.countdown_clock.running, paused: !!o.countdown_clock.paused, left_ms: Math.round((o.countdown_clock.left_us ?? 0) / 1000), at_zero: !!o.countdown_clock.at_zero } : null })),
     presets: gallery.filter((g) => g.source === "overlay_preset").map((g) => ({ id: g.id, name: g.name, kind: g.type })),

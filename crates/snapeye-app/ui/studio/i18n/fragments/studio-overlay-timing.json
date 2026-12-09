@@ -1,0 +1,102 @@
+{
+ "Entrance": {
+  "de": "Einblenden",
+  "es": "Entrada",
+  "fr": "Entrée",
+  "it": "Ingresso",
+  "ja": "登場",
+  "ko": "등장",
+  "pt-BR": "Entrada",
+  "zh-Hans": "进入"
+ },
+ "Exit": {
+  "de": "Ausblenden",
+  "es": "Salida",
+  "fr": "Sortie",
+  "it": "Uscita",
+  "ja": "退場",
+  "ko": "퇴장",
+  "pt-BR": "Saída",
+  "zh-Hans": "退出"
+ },
+ "No movement": {
+  "de": "Keine Bewegung",
+  "es": "Sin movimiento",
+  "fr": "Aucun mouvement",
+  "it": "Nessun movimento",
+  "ja": "動きなし",
+  "ko": "움직임 없음",
+  "pt-BR": "Sem movimento",
+  "zh-Hans": "无动画"
+ },
+ "Fade": {
+  "de": "Überblenden",
+  "es": "Fundido",
+  "fr": "Fondu",
+  "it": "Dissolvenza",
+  "ja": "フェード",
+  "ko": "페이드",
+  "pt-BR": "Esmaecer",
+  "zh-Hans": "淡入淡出"
+ },
+ "Slide from the left": {
+  "de": "Von links hereingleiten",
+  "es": "Deslizar desde la izquierda",
+  "fr": "Glisser depuis la gauche",
+  "it": "Scorri da sinistra",
+  "ja": "左からスライド",
+  "ko": "왼쪽에서 밀기",
+  "pt-BR": "Deslizar da esquerda",
+  "zh-Hans": "从左滑入"
+ },
+ "Slide from the right": {
+  "de": "Von rechts hereingleiten",
+  "es": "Deslizar desde la derecha",
+  "fr": "Glisser depuis la droite",
+  "it": "Scorri da destra",
+  "ja": "右からスライド",
+  "ko": "오른쪽에서 밀기",
+  "pt-BR": "Deslizar da direita",
+  "zh-Hans": "从右滑入"
+ },
+ "Slide up": {
+  "de": "Nach oben gleiten",
+  "es": "Deslizar hacia arriba",
+  "fr": "Glisser vers le haut",
+  "it": "Scorri verso l'alto",
+  "ja": "上へスライド",
+  "ko": "위로 밀기",
+  "pt-BR": "Deslizar para cima",
+  "zh-Hans": "向上滑动"
+ },
+ "Slide down": {
+  "de": "Nach unten gleiten",
+  "es": "Deslizar hacia abajo",
+  "fr": "Glisser vers le bas",
+  "it": "Scorri verso il basso",
+  "ja": "下へスライド",
+  "ko": "아래로 밀기",
+  "pt-BR": "Deslizar para baixo",
+  "zh-Hans": "向下滑动"
+ },
+ "Zoom": {
+  "de": "Zoom",
+  "es": "Zoom",
+  "fr": "Zoom",
+  "it": "Zoom",
+  "ja": "ズーム",
+  "ko": "확대",
+  "pt-BR": "Zoom",
+  "zh-Hans": "缩放"
+ },
+ "Take it down by itself after (seconds, 0 for never)": {
+  "de": "Nach dieser Zeit selbst ausblenden (Sekunden, 0 für nie)",
+  "es": "Quitarlo solo después de (segundos, 0 para nunca)",
+  "fr": "Le retirer tout seul après (secondes, 0 pour jamais)",
+  "it": "Toglilo da solo dopo (secondi, 0 per mai)",
+  "ja": "自動で下げるまでの時間（秒、0で下げない）",
+  "ko": "자동으로 내리기까지 시간(초, 0은 안 내림)",
+  "pt-BR": "Retirar sozinho após (segundos, 0 para nunca)",
+  "zh-Hans": "自动撤下的时间（秒，0 表示不撤）"
+ }
+}

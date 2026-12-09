@@ -30,7 +30,11 @@ function settings(o) {
     <label class="f">Background colour <input type="color" value="${o.bg_color ?? "#14182e"}" data-ocolor="bg_color"></label>
     <label class="f">Text size <input type="range" min="0.5" max="2" step="0.05" value="${o.text_scale ?? 1}" data-oscale></label>
     <button class="btn small quiet" data-ostylereset ${o.text_color || o.bg_color || (o.text_scale ?? 1) !== 1 ? "" : "disabled"}>Original look</button></div>` : "";
-  return `${more}${style}<div class="row wrap"><label class="f">Position ${sel("Position", ANCHORS, o.anchor ?? "bottom_left", "data-oanchor")}</label>
+  const MOVES = [["none", "No movement"], ["fade", "Fade"], ["slide_left", "Slide from the left"], ["slide_right", "Slide from the right"], ["slide_up", "Slide up"], ["slide_down", "Slide down"], ["zoom", "Zoom"]];
+  const timing = `<div class="row wrap" data-testid="overlay-timing"><label class="f">Entrance ${sel("Entrance", MOVES, o.anim_in ?? "fade", 'data-oanim="anim_in"')}</label><label class="f">Exit ${sel("Exit", MOVES, o.anim_out ?? "fade", 'data-oanim="anim_out"')}</label>
+    <label class="f">Take it down by itself after (seconds, 0 for never) <input type="number" min="0" max="3600" step="1" value="${Math.round((o.hold_ms ?? 0) / 1000)}" data-ohold style="width:80px"></label>
+    <label class="f">Opacity <input type="range" min="0.1" max="1" step="0.05" value="${o.opacity ?? 1}" data-oopacity></label></div>`;
+  return `${more}${style}${timing}<div class="row wrap"><label class="f">Position ${sel("Position", ANCHORS, o.anchor ?? "bottom_left", "data-oanchor")}</label>
     <label class="f">Size <input type="range" min="5" max="100" step="1" value="${o.size_pct ?? 40}" data-osize></label></div>`;
 }
 
@@ -72,6 +76,9 @@ export const overlaysView = {
       card.querySelectorAll("[data-ocolor]").forEach((i) => (i.onchange = () => edit({ [i.dataset.ocolor]: i.value })));
       q("[data-oscale]")?.addEventListener("change", (e) => edit({ text_scale: +e.target.value }));
       q("[data-ostylereset]")?.addEventListener("click", () => edit({ text_color: null, bg_color: null, text_scale: null }));
+      card.querySelectorAll("[data-oanim]").forEach((i) => (i.onchange = () => edit({ [i.dataset.oanim]: { kind: i.value, duration_ms: 400 } })));
+      q("[data-ohold]")?.addEventListener("change", (e) => edit({ hold_ms: Math.max(0, +e.target.value || 0) * 1000 }));
+      q("[data-oopacity]")?.addEventListener("change", (e) => edit({ opacity: +e.target.value }));
       q("[data-oanchor]").onchange = (e) => edit({ anchor: e.target.value });
       q("[data-osize]").onchange = (e) => edit({ size_pct: +e.target.value });
       q("[data-opick]")?.addEventListener("click", async () => { try { const [p] = (await chooseFile("image")) ?? []; if (p) edit({ image: p }); } catch (e) { ctx.fail(e); } });

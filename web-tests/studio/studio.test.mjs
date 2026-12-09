@@ -1458,6 +1458,10 @@ if (want("overlays-panel")) {
   await ticker.locator("[data-ostylereset]").click();
   const tr = (await O()).find((o) => o.id === "ticker-bottom-1");
   check(tr.text_color === null && tr.bg_color === null && tr.text_scale === 1, "and Original look puts the preset's own back", JSON.stringify(tr));
+  await ticker.locator('[data-oanim="anim_in"]').selectOption("slide_left"); await ticker.locator("[data-ohold]").fill("20"); await ticker.locator("[data-ohold]").press("Tab");
+  await ticker.locator("[data-oopacity]").fill("0.6"); await ticker.locator("[data-oopacity]").dispatchEvent("change");
+  const tm = (await O()).find((o) => o.id === "ticker-bottom-1");
+  check(tm.anim_in === "slide_left" && tm.hold_ms === 20000 && tm.opacity === 0.6, "an overlay's entrance, time on air and opacity can be set", JSON.stringify(tm));
   await ticker.locator('[data-oticker="direction"]').selectOption("right");
   check((await O()).find((o) => o.id === "ticker-bottom-1").ticker.direction === "right", "a ticker can run left to right", JSON.stringify((await O()).find((o) => o.id === "ticker-bottom-1").ticker));
   await count.locator("[data-ozero]").fill("We are live"); await count.locator("[data-ozero]").press("Tab");
